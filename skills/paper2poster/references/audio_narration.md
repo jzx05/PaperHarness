@@ -45,7 +45,7 @@ prose — no markdown / HTML / `<strong>`; TTS reads numerals and `%` fine.
 ## 2. Synthesize (paper2poster Step 5)
 
 ```bash
-python ~/.claude/skills/paper2poster/scripts/generate_audio.py \
+python $PAPERHARNESS_SKILLS/paper2poster/scripts/generate_audio.py \
     <outdir>/assets/meta/narration.json --outdir <outdir>/assets/audio
 ```
 

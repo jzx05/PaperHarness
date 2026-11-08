@@ -20,4 +20,32 @@
 
 第一次提交是原样拷贝，之后的每处修改单独提交，并记在这里。
 
-- 暂无。
+- **脚本路径**：上游在命令里写死了 `~/.claude/skills/`，只有把 skill 装进全局 Claude 目录才能用。现在改为 `$PAPERHARNESS_SKILLS/`，共 34 处，分布在两个 `SKILL.md`、`paper2poster/references/` 下的两份说明和 `paper2poster/scripts/utils/deliverables.py` 的提示文字里。两个 `SKILL.md` 的标题下各加了一段说明。
+
+## 用法
+
+1. 设置脚本根目录：
+
+   ```bash
+   export PAPERHARNESS_SKILLS=/path/to/PaperHarness/skills
+   ```
+
+2. 让 agent 找到 skill。不要装进全局 `~/.claude/skills`，在工作目录里建链接即可：
+
+   ```bash
+   mkdir -p work/.claude/skills
+   ln -s "$PAPERHARNESS_SKILLS/paper2assets" "$PAPERHARNESS_SKILLS/paper2poster" work/.claude/skills/
+   cd work && claude
+   ```
+
+   然后在会话里先调用 `/paper2assets` 处理论文 PDF，再调用 `/paper2poster`。Reel 的安装脚本对 Codex 的做法相同，链接到 `.codex/skills/`。
+
+3. 依赖。上游只给了部分依赖清单（`paper2poster/requirements.txt`、`paper2poster/html2pptx/requirements.txt`），下面是按脚本里的 import 补全的：
+   - Python 包：PyMuPDF、cairosvg、numpy、Pillow、qrcode、playwright、lxml、python-pptx、pdf2image、pyphen、fonttools；配音还需要 edge-tts。
+   - Playwright 自带的 Chromium：脚本用 `p.chromium.launch()` 启动，需要先运行 `playwright install chromium`。PaperHarness 自己的渲染器用的是系统 Chrome，两者不共用。
+   - 系统工具：`pdfinfo`（poppler-utils）、`fc-cache`（fontconfig）。`html2pptx` 校验输出时还会用到 LibreOffice。
+
+## 注意
+
+- **`html2pptx` 会改用户目录下的字体配置。** 它会把字体装进 `~/.local/share/fonts` 并运行 `fc-cache`。`auto_correct_loop.py --reference-pdf` 还会写入 `~/.config/fontconfig/conf.d/00-html2pptx-runtime.conf`，强制把一些字体族映射成别的字体。这个文件靠进程正常退出时的清理钩子删除，进程被杀掉就会留下，影响整台机器的字体匹配。建议放在单独的用户或容器里运行。
+- `paper2assets` 的 logo 抓取（Wikimedia Commons、Wikidata）和 arXiv 原图下载需要联网。
