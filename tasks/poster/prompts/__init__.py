@@ -1,0 +1,1 @@
+"""Poster prompt content fragments."""

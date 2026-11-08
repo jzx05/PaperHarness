@@ -1,0 +1,12 @@
+{
+  "description": "Offline demo: draw a flawed figure, read the feedback, fix it, and finish. Exercises the full runner without a model.",
+  "steps": [
+    {"tool": "paper_outline"},
+    {"tool": "read_paper", "args": {"section": "Method"}},
+    {"tool": "write_text_file", "args": {"path": "figure.svg", "content_file": "v1.svg"}},
+    {"tool": "render", "args": {"note": "first draft"}},
+    {"tool": "write_text_file", "args": {"path": "figure.svg", "content_file": "v2.svg"}},
+    {"tool": "render", "args": {"note": "fixed overlap, overflow, and anchors; added the critic feedback loop"}},
+    {"tool": "finish", "args": {"status": "success", "summary": "TinyLoop overview: observation -> encoder -> planner -> critic with a dashed correction loop."}}
+  ]
+}

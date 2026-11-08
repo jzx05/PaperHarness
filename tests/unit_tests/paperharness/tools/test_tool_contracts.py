@@ -1,0 +1,155 @@
+"""Tool declaration and toolkit dispatch contracts."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from paperharness.tools import (
+    FileAccess,
+    Toolkit,
+    ToolResult,
+    Verdict,
+    get_profile,
+    iter_tools,
+    tool,
+)
+
+
+class _Owner:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    @tool(readonly=True)
+    def greet(
+        self, name: str, times: Annotated[int, Field(ge=1, le=3)] = 1
+    ) -> ToolResult:
+        """Say hello.
+
+        Args:
+            name: Who to greet.
+            times: How many
+                times to repeat.
+        """
+        return ToolResult(data={"text": " ".join([f"hi {name}"] * times)})
+
+    @tool
+    def advance(self, mode: Literal["fast", "slow"]) -> ToolResult:
+        """Change the state."""
+        self.calls += 1
+        return ToolResult(data={"mode": mode})
+
+    @tool(readonly=True)
+    def explode(self) -> ToolResult:
+        """Always fails."""
+        raise RuntimeError("boom")
+
+
+class _Toolkit(Toolkit):
+    def __init__(self, tmp: Path, *, strict: bool = False, passed: bool = True) -> None:
+        profile = get_profile("inspect" if strict else "render")
+        super().__init__(
+            access=FileAccess(base_dir=tmp, read_roots=(tmp,), write_roots=(tmp,)),
+            profile=profile,
+        )
+        self.owner = _Owner()
+        self.add_tools(iter_tools(self.owner))
+        self.observed: list[dict] = []
+        self.passed = passed
+
+    def observe(self, *, command, result):
+        self.observed.append(command)
+        result.data["observed"] = True
+        return result
+
+    def verdict(self) -> Verdict:
+        return Verdict(passed=self.passed, counts={"error": 0 if self.passed else 1})
+
+
+def test_docstring_and_signature_become_schema(tmp_path: Path) -> None:
+    declaration = next(t for t in iter_tools(_Owner()) if t.name == "greet")
+    assert declaration.description == "Say hello."
+    schema = declaration.input_schema
+    assert schema["required"] == ["name"]
+    assert schema["properties"]["name"]["description"] == "Who to greet."
+    assert schema["properties"]["times"]["description"] == "How many times to repeat."
+    assert schema["properties"]["times"]["maximum"] == 3
+    assert "title" not in schema
+
+
+def test_execute_validates_strictly_and_reports_errors(tmp_path: Path) -> None:
+    toolkit = _Toolkit(tmp_path)
+    assert (
+        toolkit.execute_tool("greet", {"name": "a", "times": 2}).data["text"]
+        == "hi a hi a"
+    )
+    bad = toolkit.execute_tool("greet", {"name": "a", "times": "2"})
+    assert bad.data["error"]["code"] == "bad_arguments"
+    extra = toolkit.execute_tool("greet", {"name": "a", "unknown": 1})
+    assert extra.data["error"]["code"] == "bad_arguments"
+    assert toolkit.execute_tool("nope", {}).data["error"]["code"] == "unknown_tool"
+    failed = toolkit.execute_tool("explode", {})
+    assert failed.data["error"]["code"] == "tool_exception"
+    assert "boom" in failed.data["error"]["message"]
+
+
+def test_only_stateful_tools_are_observed(tmp_path: Path) -> None:
+    toolkit = _Toolkit(tmp_path)
+    toolkit.execute_tool("greet", {"name": "a"})
+    result = toolkit.execute_tool("advance", {"mode": "fast"})
+    assert result.data == {"mode": "fast", "observed": True}
+    assert [c["tool"] for c in toolkit.observed] == ["advance"]
+    assert toolkit.tool_counts == {"greet": 1, "advance": 1}
+
+
+def test_strict_finish_refuses_success_a_bounded_number_of_times(
+    tmp_path: Path,
+) -> None:
+    toolkit = _Toolkit(tmp_path, strict=True, passed=False)
+    for _ in range(2):
+        refused = toolkit.execute_tool(
+            "finish", {"status": "success", "summary": "done"}
+        )
+        assert refused.data["error"]["code"] == "finish_refused"
+        assert toolkit.finish_result is None
+    accepted = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
+    assert accepted.data["_finish"] is True
+    assert toolkit.finish_result == {"status": "success", "summary": "done"}
+
+
+def test_failure_finish_is_never_refused(tmp_path: Path) -> None:
+    toolkit = _Toolkit(tmp_path, strict=True, passed=False)
+    assert toolkit.execute_tool("finish", {"status": "failure", "summary": "x"}).data[
+        "_finish"
+    ]
+
+
+def test_file_tools_respect_access_policy(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    (workspace / ".paperharness").mkdir(parents=True)
+    access = FileAccess(
+        base_dir=workspace,
+        read_roots=(workspace,),
+        write_roots=(workspace,),
+        protected=(workspace / ".paperharness",),
+    )
+    toolkit = Toolkit(access=access, profile=get_profile("code"))
+    assert (
+        toolkit.execute_tool("write_text_file", {"path": "a.txt", "content": "x"}).data[
+            "bytes_written"
+        ]
+        == 1
+    )
+    assert (
+        toolkit.execute_tool("read_text_file", {"path": "a.txt"}).data["content"] == "x"
+    )
+    denied = toolkit.execute_tool(
+        "write_text_file", {"path": ".paperharness/x", "content": "x"}
+    )
+    assert denied.data["error"]["code"] == "permission_denied"
+    outside = toolkit.execute_tool(
+        "read_text_file", {"path": str(tmp_path / "secret.txt")}
+    )
+    assert outside.data["error"]["code"] == "permission_denied"

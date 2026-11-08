@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paperharness"
+version = "0.0.1"
+description = "A domain harness that lets off-the-shelf coding agents draw, edit, and verify scientific figures and posters as code"
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.10"
+authors = [{ name = "PaperHarness Contributors" }]
+keywords = ["coding-agent", "harness", "scientific-figures", "poster", "svg"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+]
+# The core (tool contracts, toolkit, SVG scene parsing, checks, scripted planner)
+# needs only pydantic. Agent SDKs, renderers, and PDF parsing are optional extras
+# imported at their use sites.
+dependencies = ["pydantic>=2.6"]
+
+[project.optional-dependencies]
+claude = ["claude-agent-sdk>=0.1.60"]
+codex = ["openai-codex>=0.1.0b3", "mcp>=1.23,<2", "uvicorn>=0.27", "httpx>=0.27"]
+mcp = ["mcp>=1.23,<2"]
+render = ["playwright>=1.45", "cairosvg>=2.7"]
+pdf = ["pymupdf>=1.24"]
+test = ["pytest>=8", "pytest-timeout>=2.3"]
+dev = ["paperharness[test]", "ruff>=0.6", "pre-commit>=3.7"]
+all = ["paperharness[claude,codex,mcp,render,pdf]"]
+
+[project.scripts]
+paperharness = "paperharness.cli.main:main"
+
+[tool.uv]
+# openai-codex is published as a pre-release.
+prerelease = "if-necessary-or-explicit"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+# `tasks` is a top-level package of task plugins (sibling of `paperharness`),
+# mirroring how RPent keeps `robots/` next to `rpent/`.
+include = ["paperharness*", "tasks", "tasks.*"]
+exclude = ["tests*", "docs*", "examples*", "runs*"]
+
+[tool.setuptools.package-data]
+"tasks.figure" = ["guides/*.md", "templates/*"]
+"tasks.poster" = ["guides/*.md", "templates/*"]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
+pythonpath = ["."]
+testpaths = ["tests/unit_tests"]
+timeout = 60
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+extend-exclude = ["runs", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP", "RUF013"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["paperharness", "tasks"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

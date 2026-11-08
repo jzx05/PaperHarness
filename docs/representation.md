@@ -1,0 +1,42 @@
+# 表示约定
+
+PaperHarness 的产物是源代码：配图是 SVG，海报是单文件 HTML。harness 依靠少量 `data-ph-*` 属性从源码中读出对象结构。这些属性就是普通的 SVG/HTML 属性，任何编辑器都会保留。面向 agent 的版本见 `tasks/figure/guides/svg_conventions.md` 和 `tasks/poster/guides/poster_conventions.md`。三处必须同步修改。
+
+## SVG 配图
+
+| 属性 | 含义 |
+| --- | --- |
+| `data-ph-role` | `node`、`edge`、`group`、`label`、`legend`、`title`、`panel`、`figure` |
+| `id` | 有 role 的元素必须有 id，且唯一。id 是跨编辑稳定的对象标识 |
+| `data-ph-from` / `data-ph-to` | 边的起点、终点对象 id |
+| `data-ph-frame` | 指定节点的边框形状；默认取节点里第一个直属形状 |
+| `data-ph-label` | 规范标签；文字被缩写或折行时使用 |
+| `data-ph-source` | 来源论文小节 id（`paper_outline` 中的 `s3` 等） |
+
+有 `id` 但没有 role 的元素记为 `element` 对象，参与 diff，但不参与布局检查。
+
+## HTML 海报
+
+- 带 `data-ph-canvas` 的元素就是页面，尺寸即印刷尺寸。
+- 内容块用 `<section id="panel-..." data-ph-role="panel">`，图用 `<figure id="figure-..." data-ph-role="figure">`，标题区用 `data-ph-role="title"`。
+- 浏览器测量每个对象的框、内容溢出（`scrollHeight > clientHeight`）、最小字号，以及加载失败的图片。
+
+## 几何来源与严重程度
+
+| 来源 | 何时 | 精度 |
+| --- | --- | --- |
+| `exact` | 用 Playwright 渲染 | 浏览器测量所有元素的框（含文字） |
+| `approx` | null 或 CairoSVG | 形状和线段按属性精确计算；文字宽度按字符类别估算 |
+| `none` | 没有浏览器的 HTML | 只有结构，没有几何 |
+
+依赖文字几何的检查（文字溢出、文字碰撞、组包含）在 `approx` 下降级为 warning，避免误报变成"错误"。节点重叠在两边都有边框形状时按 error 处理。边的端点和节点边框都来自源码坐标，两种模式下都是准确的：端点离开节点边框（箭头悬空）记为 error；端点陷进节点内部（箭头可能被遮住）记为 warning。
+
+## Revision 与手动编辑
+
+源码是唯一真源。toolkit 每次构造时（`run`、`check`、`mcp`），以及交互模式每轮开始时，都会比较源码哈希与最新 revision。不一致就先记录一个 `manual_edit` revision。因此人和 agent 的修改落在同一条历史上，agent 总是在用户实际拥有的状态上继续工作。
+
+## 可编辑性与 diff
+
+这里的"可编辑"指对象级可编辑：文字、节点、边、分组、海报面板都是可以单独寻址、修改的源码元素。整张位图嵌进 SVG 或 HTML 不算。
+
+diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文字、自身边框（没有边框时用外接框）。成员节点改名不算分组本身改动，这样"无关元素保持率"不会因为容器关系被低估。HTML 场景没有直属文字的信息，会退回比较对象的全部文字。

@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Local environments and tool caches.
+.venv/
+.ruff_cache/
+.pytest_cache/
+.coverage
+
+# Run outputs: transcripts, traces, results, and scratch workspaces.
+/runs/
+/workspaces/
+
+# Local memory corpora are research data, not source.
+/memory/
+
+uv.lock
+.claude/settings.local.json
