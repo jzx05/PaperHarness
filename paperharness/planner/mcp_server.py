@@ -28,12 +28,18 @@ from paperharness.utils.logging import get_logger
 logger = get_logger("mcp")
 
 
-def build_server(toolkit: Toolkit) -> Any:
-    """Build a low-level MCP server whose tools are the toolkit's declarations."""
+def build_server(toolkit: Toolkit, *, instructions: str | None = None) -> Any:
+    """Build a low-level MCP server whose tools are the toolkit's declarations.
+
+    ``instructions`` is sent in the MCP initialize result; clients such as
+    DeepSeek Harness add it to the system prompt.
+    """
     from mcp import types
     from mcp.server.lowlevel import Server
 
-    server: Server = Server(MCP_SERVER_NAME, version=__version__)
+    server: Server = Server(
+        MCP_SERVER_NAME, version=__version__, instructions=instructions
+    )
 
     @server.list_tools()
     async def _list_tools() -> list[types.Tool]:
@@ -71,9 +77,15 @@ class HttpMcpServer:
     """Streamable-HTTP MCP server on a background thread bound to 127.0.0.1."""
 
     def __init__(
-        self, toolkit: Toolkit, *, host: str = "127.0.0.1", path: str = "/mcp"
+        self,
+        toolkit: Toolkit,
+        *,
+        host: str = "127.0.0.1",
+        path: str = "/mcp",
+        instructions: str | None = None,
     ) -> None:
         self._toolkit = toolkit
+        self._instructions = instructions
         self._host = host
         self._path = path
         self._port = _free_port(host)
@@ -90,7 +102,9 @@ class HttpMcpServer:
         from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
         manager = StreamableHTTPSessionManager(
-            app=build_server(self._toolkit), stateless=True, json_response=True
+            app=build_server(self._toolkit, instructions=self._instructions),
+            stateless=True,
+            json_response=True,
         )
 
         async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:

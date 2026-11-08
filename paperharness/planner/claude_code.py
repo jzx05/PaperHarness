@@ -28,6 +28,7 @@ from paperharness.planner.base import (
     mcp_tool_name,
     strip_mcp_prefix,
 )
+from paperharness.planner.registry import PlannerContext
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
@@ -38,6 +39,26 @@ class ClaudeCodePlanner(Planner):
     """Planner backed by ``claude_agent_sdk``."""
 
     name = "claude_code"
+
+    @classmethod
+    def from_context(cls, context: PlannerContext) -> ClaudeCodePlanner:
+        """Claude Code gets file tools; write tools and Bash follow the profile."""
+        context.take_options({})
+        builtins = ["Read", "Glob", "Grep"]
+        if context.direct_writes:
+            builtins[1:1] = ["Write", "Edit"]
+        if context.allow_bash:
+            builtins.append("Bash")
+        return cls(
+            cwd=context.cwd,
+            extra_dirs=context.extra_dirs,
+            model=context.model,
+            timeout_s=context.timeout_s,
+            max_budget_usd=context.max_budget_usd,
+            effort=context.effort,
+            builtin_tools=builtins,
+            transcript_path=context.transcript_path,
+        )
 
     def __init__(
         self,

@@ -16,7 +16,7 @@ PaperHarness 把"决定做什么"和"环境里发生了什么"分开：planner�
 
 | 组件 | 职责 |
 | --- | --- |
-| Planner | 驱动 agent 会话，返回 `PlannerResult`。`claude_code` 把工具挂在 Claude Agent SDK 的进程内 MCP server 上，领域说明追加到 Claude Code 默认 system prompt 之后，并忽略本机用户和项目配置；`codex` 通过本地 HTTP MCP server 提供工具，领域说明作为 `developer_instructions` 传入；`scripted` 回放 JSON 脚本。 |
+| Planner | 驱动 agent 会话，返回 `PlannerResult`。后端经注册表（`planner/registry.py`，支持 entry point）按名字构造，各自在 `from_context` 中处理 SDK 配置；`dsh` 通过 Cordis patch 把本地 HTTP MCP 挂进 DeepSeek Harness，详见 `docs/agents.md`。`claude_code` 把工具挂在 Claude Agent SDK 的进程内 MCP server 上，领域说明追加到 Claude Code 默认 system prompt 之后，并忽略本机用户和项目配置；`codex` 通过本地 HTTP MCP server 提供工具，领域说明作为 `developer_instructions` 传入；`scripted` 回放 JSON 脚本。 |
 | Toolkit | 工具注册、严格校验、读写调度（只读工具并发，改动源码的工具独占）、调用后观测、`finish` 协议、trace。 |
 | CanvasToolkit | 管理 workspace 和 revision；`capture`、`verdict`、`final_verdict`；轮次 baseline；编辑 diff；通用的渲染、恢复、查看、检查、diff 工具。 |
 | 任务 toolkit | `measure`：把源码变成 scene，渲染器能测量时给出精确几何。外加任务专属工具（figure 的 ops、poster 的 `import_figure`）和检查集合。 |
@@ -40,5 +40,5 @@ PaperHarness 把"决定做什么"和"环境里发生了什么"分开：planner�
 | 新任务（slides、数据图……） | `tasks/<name>/`，见 `.agents/skills/add-task` |
 | 新检查 | `paperharness/canvas/checks.py` 的 `register_check`，或任务自己的检查集合 |
 | 新渲染器 | `paperharness/canvas/render.py` 的 `Renderer` 子类，加入 `RENDERERS` |
-| 新 planner | `paperharness/planner/` 中实现 `Planner`，在 `build_planner` 中注册 |
+| 新 planner | `paperharness/planner/` 中实现 `Planner` 和 `from_context`，在注册表或 entry point 中注册，见 `docs/agents.md` |
 | 新 profile | `paperharness/tools/profile.py`，同步 `prompt/common.py` 和 `docs/harness_profiles.md` |

@@ -143,6 +143,7 @@ def run_session(
     max_turns: int,
     model: str | None = None,
     next_instruction: Callable[[], str | None] | None = None,
+    tool_budget: int | None = None,
 ) -> RunRecord:
     """Run a planner session and write ``result.json`` into the run directory."""
     config.run_dir.mkdir(parents=True, exist_ok=True)
@@ -153,6 +154,7 @@ def run_session(
         renderer=renderer,
         trace_path=config.run_dir / "trace.jsonl",
     )
+    toolkit.tool_budget = tool_budget
     revisions_before = len(workspace.history)
     try:
         variables = prompt_variables(spec, workspace, config)

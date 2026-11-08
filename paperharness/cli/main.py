@@ -26,7 +26,8 @@ from paperharness.canvas.checks import CheckReport
 from paperharness.canvas.render import RENDERERS, make_renderer
 from paperharness.canvas.workspace import Workspace
 from paperharness.memory import MemoryManager
-from paperharness.planner.base import PLANNERS, build_planner
+from paperharness.planner.base import build_planner
+from paperharness.planner.registry import available_planners, parse_planner_options
 from paperharness.session.runner import prepare_workspace, run_session, stored_options
 from paperharness.tasks.registry import enumerate_tasks, get_task_spec, get_toolkit
 from paperharness.tasks.spec import RunConfig, TaskSpec
@@ -86,7 +87,19 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="run an agent session on a workspace")
     _workspace_args(run, spec)
-    run.add_argument("--planner", choices=PLANNERS, required=True)
+    run.add_argument("--planner", choices=list(available_planners()), required=True)
+    run.add_argument(
+        "--planner-option",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="backend-specific setting (repeatable), e.g. dsh_home=/path",
+    )
+    run.add_argument(
+        "--max-tool-calls",
+        type=int,
+        help="tool-call budget enforced by the harness for every agent",
+    )
     run.add_argument(
         "--script", type=Path, help="tool-call script for --planner scripted"
     )
@@ -213,7 +226,7 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
         args.planner,
         cwd=workspace.root,
         run_dir=run_dir,
-        extra_dirs=extra_dirs,
+        extra_dirs=tuple(extra_dirs),
         model=args.model,
         timeout_s=args.timeout_s,
         max_budget_usd=args.budget_usd,
@@ -221,6 +234,8 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
         allow_bash=args.allow_bash,
         direct_writes=config.profile.direct_writes,
         script=args.script,
+        run_tag=run_tag,
+        options=parse_planner_options(args.planner_option),
     )
     with make_renderer(args.renderer) as renderer:
         record = run_session(
@@ -232,6 +247,7 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
             max_turns=args.max_turns,
             model=args.model,
             next_instruction=_stdin_instructions if args.interactive else None,
+            tool_budget=args.max_tool_calls,
         )
     verdict = record.verdict or {}
     print(json.dumps({

@@ -9,8 +9,9 @@ with documentation instead of assuming either is correct.
 
 ## Repository map
 
-- `paperharness/planner/`: planner adapters (Claude Agent SDK, Codex SDK,
-  scripted replay) and the MCP bridges (stdio, in-process HTTP).
+- `paperharness/planner/`: planner registry and adapters (Claude Agent SDK,
+  Codex SDK, DeepSeek Harness SDK, scripted replay), shared runtime helpers,
+  and the MCP bridges (stdio, in-process HTTP). See `docs/agents.md`.
 - `paperharness/tools/`: tool declarations, toolkit dispatch and observation,
   harness profiles, shared file tools.
 - `paperharness/canvas/`: the shared creation environment: workspace, scene
@@ -58,6 +59,7 @@ Read the relevant skill when the task calls for it.
 | Add a task plugin or extend a task's tools, checks, prompts, or templates | [add-task](.agents/skills/add-task/SKILL.md) |
 | Select and run checks for a change and report evidence | [verify-change](.agents/skills/verify-change/SKILL.md) |
 | Run or compare agent sessions across profiles and planners | [run-experiment](.agents/skills/run-experiment/SKILL.md) |
+| Connect a new coding agent as a planner backend | [add-planner](.agents/skills/add-planner/SKILL.md) |
 
 Skill sources live in `.agents/skills/`. `.claude/skills` links to that
 directory and `CLAUDE.md` links to this file, so both clients share them.

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from paperharness.planner.base import Followups, Planner, PlannerResult
+from paperharness.planner.registry import PlannerContext
 from paperharness.tools.toolkit import Toolkit
 
 
@@ -29,6 +30,13 @@ class ScriptedPlanner(Planner):
     """Executes scripted tool calls in order and stops at an accepted ``finish``."""
 
     name = "scripted"
+
+    @classmethod
+    def from_context(cls, context: PlannerContext) -> ScriptedPlanner:
+        context.take_options({})
+        if context.script is None:
+            raise ValueError("the scripted planner needs --script")
+        return cls(context.script, transcript_path=context.transcript_path)
 
     def __init__(self, script: Path, *, transcript_path: Path) -> None:
         self._script_path = script

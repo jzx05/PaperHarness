@@ -16,8 +16,8 @@ PaperHarness 是一个面向科研视觉创作的领域 harness。底座是 Clau
             │
             ▼
 ┌───────────────────────────┐   Claude Agent SDK（进程内 MCP server）
-│ Planner adapter           │◀─▶ Codex SDK（本地 streamable-HTTP MCP）
-│ claude_code│codex│scripted│   scripted：回放工具调用，用于测试和演示
+│ Planner adapter           │◀─▶ Codex SDK / DeepSeek Harness（本地 HTTP MCP）
+│ claude_code│codex│dsh│... │   scripted：回放工具调用；第三方可用 entry point 注册
 └─────────────┬─────────────┘
               │ list_tools / execute_tool（严格参数校验）
               ▼
@@ -49,7 +49,7 @@ PaperHarness 是一个面向科研视觉创作的领域 harness。底座是 Clau
 | `EnvState`（单次会话） | `Workspace` + `RevisionHistory`（跨会话持久，手动编辑也计入） |
 | `solved()` 以环境为准 | `verdict()` 以确定性检查为准 |
 | VLA 和运动原语 | 直接写代码（agent 原生文件工具），或基于 ID 的语义操作（`ops` profile） |
-| planner：`claude_code`、`codex`、`api`、`flash` | planner：`claude_code`、`codex`、`scripted` |
+| planner：`claude_code`、`codex`、`api`、`flash` | planner：`claude_code`、`codex`、`dsh`（DeepSeek Harness）、`scripted`；注册表加 entry point，任何 agent 都可以接入 |
 | memory（inbox → 合并发布） | memory（可选，默认关闭） |
 | Dashboard | 尚无；`paperharness mcp` 可把工具挂到任意 MCP 客户端，做交互式编辑 |
 
@@ -110,6 +110,16 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
   --planner codex --profile inspect
 ```
 
+### 用 DeepSeek Harness
+
+```bash
+UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dsh]"
+paperharness run --task figure --workspace workspaces/myfig --paper path/to/paper.md \
+  --planner dsh --model deepseek-v4-flash --profile inspect --max-tool-calls 150
+```
+
+需要提供 `DEEPSEEK_API_KEY`，或使用 harness home 里的登录凭据；home 默认是 `~/.paperharness/dsh-home`，可以用 `--planner-option dsh_home=...` 修改。其他 agent 的接入方式、各 planner 的参数和注意事项见 [docs/agents.md](docs/agents.md)。
+
 ### 连续编辑
 
 ```bash
@@ -168,8 +178,10 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 ## 当前状态
 
 已验证：
-- 55 个离线单元测试；
-- 2 个浏览器端到端测试，用本机 Chrome 通过 Playwright 跑；
+- 61 个离线单元测试；
+- 4 个端到端测试：
+  - 2 个浏览器测试，用本机 Chrome 通过 Playwright 跑；
+  - 2 个 DeepSeek Harness 测试，在真实的 dsh 运行时（deepseek-harness-sdk 0.2.1rc2）里加载脚本化的假模型，经 MCP 调用 harness 工具；
 - scripted 端到端演示，null 和 Chrome 两种渲染器都跑过；
 - Claude、Codex adapter 已对照已安装的 SDK（claude-agent-sdk 0.2.179、openai-codex 0.167.0）做了离线构造测试。
 
@@ -191,6 +203,7 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 - [docs/representation.md](docs/representation.md)：SVG/HTML 表示约定、几何来源、可编辑性
 - [docs/harness_profiles.md](docs/harness_profiles.md)：消融阶梯与不变量
 - [docs/experiments.md](docs/experiments.md)：第一阶段实验协议
+- [docs/agents.md](docs/agents.md)：已支持的 agent，以及接入新 agent 的方法
 - [CONTRIBUTING.md](CONTRIBUTING.md)、[tests/README.md](tests/README.md)、[AGENTS.md](AGENTS.md)
 
 ## 致谢

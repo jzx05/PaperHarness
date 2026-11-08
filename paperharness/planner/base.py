@@ -13,9 +13,8 @@ import asyncio
 import base64
 import os
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from paperharness.tools.base import ToolResult
@@ -23,7 +22,6 @@ from paperharness.tools.toolkit import Toolkit
 
 MCP_SERVER_NAME = "paperharness"
 MCP_TOOL_PREFIX = f"mcp__{MCP_SERVER_NAME}__"
-PLANNERS = ("claude_code", "codex", "scripted")
 
 Followups = Callable[[], "str | None"]
 
@@ -103,61 +101,21 @@ def loopback_environment() -> dict[str, str]:
     return env
 
 
-def build_planner(
-    kind: str,
-    *,
-    cwd: Path,
-    run_dir: Path,
-    extra_dirs: Sequence[Path] = (),
-    model: str | None = None,
-    timeout_s: int = 1800,
-    max_budget_usd: float | None = None,
-    effort: str | None = None,
-    allow_bash: bool = False,
-    direct_writes: bool = True,
-    script: Path | None = None,
-) -> Planner:
-    """Construct a planner backend. SDK imports happen inside the backends.
+def build_planner(kind: str, **settings: Any) -> Planner:
+    """Construct a registered planner backend.
 
-    ``direct_writes=False`` removes the agent's own write tools (Claude: no
-    Write/Edit/Bash; Codex: read-only sandbox) so harness tools are the only
-    way to change files.
+    Keyword arguments become a :class:`~paperharness.planner.registry.PlannerContext`
+    (``cwd``, ``run_dir``, ``model``, ``timeout_s``, ``direct_writes``, ``options``,
+    ...). Backends own their SDK configuration in ``from_context``; SDK imports
+    happen inside the backends.
+
+    ``direct_writes=False`` must remove the agent's own write tools so harness
+    tools are the only way to change files; backends that cannot guarantee
+    this raise ``ValueError``.
     """
-    if allow_bash and not direct_writes:
+    from paperharness.planner.registry import PlannerContext, resolve_planner_class
+
+    context = PlannerContext(**settings)
+    if context.allow_bash and not context.direct_writes:
         raise ValueError("--allow-bash would bypass a profile without direct writes")
-    if kind == "scripted":
-        from paperharness.planner.scripted import ScriptedPlanner
-
-        if script is None:
-            raise ValueError("the scripted planner needs --script")
-        return ScriptedPlanner(script, transcript_path=run_dir / "transcript.jsonl")
-    if kind == "claude_code":
-        from paperharness.planner.claude_code import ClaudeCodePlanner
-
-        builtins = ["Read", "Glob", "Grep"]
-        if direct_writes:
-            builtins[1:1] = ["Write", "Edit"]
-        if allow_bash:
-            builtins.append("Bash")
-        return ClaudeCodePlanner(
-            cwd=cwd,
-            extra_dirs=extra_dirs,
-            model=model,
-            timeout_s=timeout_s,
-            max_budget_usd=max_budget_usd,
-            effort=effort,
-            builtin_tools=builtins,
-            transcript_path=run_dir / "transcript.jsonl",
-        )
-    if kind == "codex":
-        from paperharness.planner.codex import CodexPlanner
-
-        return CodexPlanner(
-            cwd=cwd,
-            model=model or os.environ.get("CODEX_MODEL"),
-            timeout_s=timeout_s,
-            effort=effort,
-            sandbox="workspace_write" if direct_writes else "read_only",
-            transcript_path=run_dir / "transcript.jsonl",
-        )
-    raise ValueError(f"unknown planner {kind!r}; choose from {', '.join(PLANNERS)}")
+    return resolve_planner_class(kind).from_context(context)

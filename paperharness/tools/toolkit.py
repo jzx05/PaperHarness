@@ -128,6 +128,9 @@ class Toolkit:
         self._finish: dict[str, Any] | None = None
         self._finish_refusals = 0
         self.tool_counts: Counter[str] = Counter()
+        #: Maximum tool calls per session, enforced here so every agent gets the
+        #: same budget; ``finish`` is always allowed. ``None`` means unlimited.
+        self.tool_budget: int | None = None
         self.add_tools(
             item
             for item in iter_tools(FileTools(access))
@@ -179,6 +182,18 @@ class Toolkit:
                 "unknown_tool", f"unknown tool: {name}", available=sorted(self._tools)
             )
         arguments = dict(arguments or {})
+        spent = sum(self.tool_counts.values())
+        if (
+            self.tool_budget is not None
+            and spent >= self.tool_budget
+            and name != "finish"
+        ):
+            result = tool_error(
+                "budget_exhausted",
+                f"The tool-call budget ({self.tool_budget}) is spent. Call finish now.",
+            )
+            self._trace(name, arguments, result, 0.0)
+            return result
         try:
             parsed = declaration.args_model.model_validate(arguments, strict=True)
         except ValidationError as exc:

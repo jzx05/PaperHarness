@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -26,6 +27,7 @@ from paperharness.planner.base import (
     strip_mcp_prefix,
 )
 from paperharness.planner.mcp_server import HttpMcpServer
+from paperharness.planner.registry import PlannerContext
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
@@ -38,6 +40,19 @@ class CodexPlanner(Planner):
     """Planner backed by ``openai_codex``."""
 
     name = "codex"
+
+    @classmethod
+    def from_context(cls, context: PlannerContext) -> CodexPlanner:
+        """Codex writes under a workspace sandbox, or read-only for ``ops_only``."""
+        context.take_options({})
+        return cls(
+            cwd=context.cwd,
+            model=context.model or os.environ.get("CODEX_MODEL"),
+            timeout_s=context.timeout_s,
+            effort=context.effort,
+            sandbox="workspace_write" if context.direct_writes else "read_only",
+            transcript_path=context.transcript_path,
+        )
 
     def __init__(
         self,
