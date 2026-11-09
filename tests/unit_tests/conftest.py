@@ -57,3 +57,52 @@ def figure_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
     yield build
     for toolkit in created:
         toolkit.close()
+
+
+@pytest.fixture
+def poster_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
+    """Build a poster toolkit on a fresh workspace holding ``html``.
+
+    Uses the null renderer unless ``renderer`` is given.
+    """
+    created = []
+
+    def build(
+        html: str | None = None,
+        *,
+        profile: str = "inspect",
+        paper: bool = False,
+        renderer: object | None = None,
+        **options: object,
+    ):
+        spec = get_task_spec("poster")
+        merged = spec.parse_options(UnsetArgs(), options)
+        workspace, loaded = prepare_workspace(
+            spec,
+            tmp_path / "poster-ws",
+            options=merged,
+            paper_file=TOY_PAPER if paper else None,
+        )
+        if html is not None:
+            workspace.write_source(html)
+        config = RunConfig(
+            task="poster",
+            run_tag="test",
+            run_dir=tmp_path / "run",
+            profile=get_profile(profile),
+            options=merged,
+            paper=loaded,
+        )
+        toolkit = get_toolkit(
+            "poster",
+            workspace=workspace,
+            config=config,
+            renderer=renderer or NullRenderer(),
+            trace_path=tmp_path / "poster-trace.jsonl",
+        )
+        created.append(toolkit)
+        return toolkit
+
+    yield build
+    for toolkit in created:
+        toolkit.close()

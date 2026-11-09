@@ -31,10 +31,12 @@ def test_prompt_rendering_is_strict() -> None:
 @pytest.mark.parametrize("task", ["figure", "poster"])
 @pytest.mark.parametrize("profile", list(PROFILES))
 def test_prompts_render_and_name_only_registered_tools(
-    task, profile, figure_toolkit
+    task, profile, figure_toolkit, poster_toolkit
 ) -> None:
     if task == "poster" and PROFILES[profile].semantic_ops:
         pytest.skip("the poster task has no semantic operations")
+    if task == "figure" and profile == "fill":
+        pytest.skip("the figure task has no panels to fill")
     spec = get_task_spec(task)
     options = spec.parse_options(UnsetArgs(), {})
     variables = {
@@ -47,12 +49,17 @@ def test_prompts_render_and_name_only_registered_tools(
         "user", variables
     )
     assert "{{" not in text
-    if task == "figure":
-        tools = set(figure_toolkit(profile=profile, paper=True).tool_names())
-        mentioned = set(re.findall(r"`([a-z_]+)`", text))
-        known_tools = {"render", "restore_revision", "view_revision", "inspect_objects", "diff_revisions",
-                       "set_text", "set_attributes", "move_objects", "delete_objects", "add_node", "connect",
-                       "paper_outline", "read_paper", "finish"}  # fmt: skip
-        named_tools = mentioned & known_tools
-        unavailable = named_tools - tools - {"view_revision", "inspect_objects"}
-        assert not unavailable, f"prompt names unregistered tools: {unavailable}"
+    build = figure_toolkit if task == "figure" else poster_toolkit
+    tools = set(build(profile=profile, paper=True).tool_names())
+    mentioned = set(re.findall(r"`([a-z_]+)`", text))
+    known_tools = {"render", "restore_revision", "view_revision", "inspect_objects", "diff_revisions",
+                   "set_text", "set_attributes", "move_objects", "delete_objects", "add_node", "connect",
+                   "paper_outline", "read_paper", "finish", "import_figure", "measure_fill"}  # fmt: skip
+    named_tools = mentioned & known_tools
+    unavailable = named_tools - tools - {"view_revision", "inspect_objects"}
+    assert not unavailable, f"prompt names unregistered tools: {unavailable}"
+
+
+def test_figure_task_refuses_the_fill_profile(figure_toolkit) -> None:
+    with pytest.raises(ValueError, match="no panels to fill"):
+        figure_toolkit(profile="fill")

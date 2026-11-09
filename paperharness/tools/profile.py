@@ -26,6 +26,9 @@ class HarnessProfile:
     semantic_ops: bool
     #: Refuse ``finish(status="success")`` while checks report errors.
     strict_finish: bool
+    #: Report how full each poster panel and column is (``measure_fill``).
+    #: Posters only; figures have no panels and ignore it.
+    fill_report: bool = False
     #: Let the agent write files directly (native write tools, ``write_text_file``).
     #: Without it, semantic operations are the only way to change the source.
     direct_writes: bool = True
@@ -67,12 +70,23 @@ PROFILES: dict[str, HarnessProfile] = {
             summary="Adds the object scene, check findings, an ID overlay, and a finish guard.",
         ),
         HarnessProfile(
+            name="fill",
+            render_image=True,
+            structured_report=True,
+            overlay=True,
+            semantic_ops=False,
+            strict_finish=True,
+            fill_report=True,
+            summary="Posters only: adds how full each panel and column is, with exact source to edit.",
+        ),
+        HarnessProfile(
             name="ops",
             render_image=True,
             structured_report=True,
             overlay=True,
             semantic_ops=True,
             strict_finish=True,
+            fill_report=True,
             summary="Adds semantic edit operations addressed by stable object IDs.",
         ),
         HarnessProfile(
@@ -82,6 +96,7 @@ PROFILES: dict[str, HarnessProfile] = {
             overlay=True,
             semantic_ops=True,
             strict_finish=True,
+            fill_report=True,
             direct_writes=False,
             summary="Semantic operations are the only way to change the source.",
         ),

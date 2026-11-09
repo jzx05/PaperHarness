@@ -34,7 +34,7 @@
 | Planner | 编程 agent | Claude Code、Codex、DeepSeek Harness，原样使用 | 已实现（planner 注册表） |
 | 解析型 primitive | 预置位、搬运、夹爪等 | 基于浏览器等成熟工具，覆盖观测、判定、操作、版本、输入、输出（§4.1） | 部分实现 |
 | 模型型 primitive | 冻结 VLA | `generate_asset`：用冻结的生图模型画配图里的局部素材 | 计划 |
-| 观测 | RGB-D | 渲染图、ID 叠加图、对象场景、检查报告；计划加填充测量（`measure_fill`） | 部分实现 |
+| 观测 | RGB-D | 渲染图、ID 叠加图、对象场景、检查报告、海报的填充测量（`measure_fill`） | 已实现 |
 | 环境判定 | `terminated` | verdict（确定性检查）；计划加交付门禁 | verdict 已实现 |
 | 记忆 | task-specific、global | 全局、任务族、单任务三层经验 | 读写权限框架已实现；三层经验内容和发布流程等 primitive 稳定后再做 |
 
@@ -53,12 +53,12 @@ planner 的闭环是"看 → 查 → 改 → 存或退"，对应前四类；输�
 
 | 类别 | 作用 | 已有 | 计划 |
 |---|---|---|---|
-| 观测（看） | 把产物当前的样子交给 planner | `render`（浏览器渲染成 PNG，同时测每个元素的框；HTML 还测溢出和字号）、ID 叠加图、`inspect_objects`、`view_revision` | `measure_fill`：测每个 section 的填充比和差多少像素，只返回不达标的片段。不叫 `measure`，是为了避免和任务内部把源码转成 scene 的 `CanvasToolkit.measure()` 重名 |
+| 观测（看） | 把产物当前的样子交给 planner | `render`（浏览器渲染成 PNG，同时测每个元素的框；HTML 还测溢出和字号）、ID 叠加图、`inspect_objects`、`view_revision`；海报的 `measure_fill`：每个面板和栏的填充比、差多少像素，只返回不达标面板的源码原文。不叫 `measure`，是为了避免和任务内部把源码转成 scene 的 `CanvasToolkit.measure()` 重名 | — |
 | 判定（查） | 做确定性检查，汇总成 verdict | 配图 15 项、海报 11 项检查（重叠、文字溢出与碰撞、越界、连线端点、字号、缺素材等）、finish 守卫 | Reel 的填充分档、预检（LaTeX 残留、缺图）、交付门禁（文件齐全，用 `pdfinfo` 校验画布尺寸） |
 | 操作（改） | 修改产物 | agent 自带的文件读写；配图语义操作 `add_node`、`connect`、`move_objects`、`set_text`、`set_attributes`、`delete_objects`；海报的 `import_figure` | 海报语义操作：补一段备用内容、删掉可选 section、调整图片高度上限 |
 | 版本（存或退） | 每次渲染存一版，可以对比、回退 | `restore_revision`、`diff_revisions`（按图元 ID 对比） | — |
 | 输入 | 把论文变成素材包；每篇论文做一次，冻结后共用 | 读取 `.md`、`.tex`、`.txt`、`.pdf` | 接入 paper2assets：用 PyMuPDF 抽文字和图，用 Pillow 裁图、去白边，另取 logo、生成二维码。方法图还要能直接接收"方法那一节 + 图注 + 宽高比"，这是 PaperBanana-Bench 给的输入 |
-| 输出 | 生成交付物 | — | `print_pdf`（浏览器按固定画布打印）、PNG 缩略图、html2pptx（用 python-pptx 生成原生 PPT 对象） |
+| 输出 | 生成交付物 | `print_pdf`：浏览器按画布尺寸打印一页 PDF，存进 revision，命令行入口是 `paperharness export` | PNG 缩略图、html2pptx（用 python-pptx 生成原生 PPT 对象） |
 
 工具选择：
 
@@ -97,14 +97,14 @@ planner 的闭环是"看 → 查 → 改 → 存或退"，对应前四类；输�
 | `ops` | 语义操作 |
 | `ops_only` | 不多给，反而拿掉直接写文件，只能用语义操作 |
 
-**海报**（计划）：
+**海报**（`code` 到 `fill` 已实现，`ops` 计划）：
 
 | 档 | 比上一档多什么 |
 |---|---|
-| `code` | 起点：只能写 `poster.html`，过程中看不到渲染结果；harness 只在最后渲染并判定 |
+| `code` | 起点：只写代码，过程中看不到渲染图 |
 | `render` | 渲染图 |
 | `inspect` | 检查报告和 ID 叠加图 |
-| `fill` | 每个 section 的填充档位和差多少像素，只返回不达标 section 的源码片段 |
+| `fill` | 每个面板和栏的填充档位和差多少像素，只返回不达标面板的源码原文 |
 | `ops` | 海报语义操作 |
 
 - **所有档共用、不参与消融**：Reel 的组合式版式（栏布局 × 主题 × 标题带 × 扫码区），以及最后一次渲染。
@@ -114,7 +114,7 @@ planner 的闭环是"看 → 查 → 改 → 存或退"，对应前四类；输�
 ## 6. 借鉴 ResearchStudio-Reel
 
 - **原版保留作对照。** `skills/` 下原样保留 Reel 的 `paper2assets` 和 `paper2poster`（MIT 许可），只把写死的脚本路径换成 `$PAPERHARNESS_SKILLS`，用来原样跑一遍 Reel 作对照。
-- **机制并进 `tasks/poster`**：组合式版式、分档填充、只返回不达标的片段、交付门禁。
+- **机制并进 `tasks/poster`**：分档填充和只返回不达标片段已经实现（`measure_fill`）；组合式版式和交付门禁待做。
 - **`SKILL.md` 拆开使用。** 海报那份有 651 行，不整份交给 agent，而是分成三部分：
   - **能由环境强制的规则，改成 primitive 和门禁的行为。** 例如：
     - "不要整读、整写文件"：由 `measure_fill` 只返回片段来保证；
@@ -160,10 +160,9 @@ Gemini 不参与生成，只作评审。这样评审模型和三个生成模型�
 
 真实的 agent 会话暂时不跑，先用 scripted planner 和离线测试验证。下面几项按 [roadmap.md](roadmap.md) 的顺序补齐：
 
-1. **浏览器 primitive**：渲染和元素测量已经有了；还缺 `measure_fill`，以及按固定画布打印 PDF 的 `print_pdf`。
-2. **海报**：还是一个模板加 11 项检查。Reel 的组合式版式、`fill` 档、海报语义操作、交付门禁都还没合进来。
-3. **输入**：素材包还没接上；方法图也还不能直接接收基准给的输入。
-4. **`generate_asset`**：还没有。
-5. **dsh 默认模型**：planner 没有指定模型时，用的是 SDK 默认的纯文本模型 `deepseek-v4-flash`，要改成 `deepseek-flash`。
-6. **汇总脚本**：还没有。
-7. **经验层**：只有读写权限框架，没有三层经验内容和发布流程。
+1. **海报**：还是一个模板加 11 项检查，以及 `fill` 档的填充测量。Reel 的组合式版式、海报语义操作、交付门禁都还没合进来。
+2. **输入**：素材包还没接上；方法图也还不能直接接收基准给的输入。
+3. **`generate_asset`**：还没有。
+4. **dsh 默认模型**：planner 没有指定模型时，用的是 SDK 默认的纯文本模型 `deepseek-v4-flash`，要改成 `deepseek-flash`。
+5. **汇总脚本**：还没有。
+6. **经验层**：只有读写权限框架，没有三层经验内容和发布流程。

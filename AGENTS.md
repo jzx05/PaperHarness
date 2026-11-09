@@ -15,8 +15,8 @@ with documentation instead of assuming either is correct.
 - `paperharness/tools/`: tool declarations, toolkit dispatch and observation,
   harness profiles, shared file tools.
 - `paperharness/canvas/`: the shared creation environment: workspace, scene
-  model, SVG/HTML parsing, renderers, checks, diffs, overlays, and
-  `CanvasToolkit`.
+  model, SVG/HTML parsing, renderers (including PDF printing), checks, diffs,
+  overlays, poster fill measurement, and `CanvasToolkit`.
 - `paperharness/session/`: revision history and the session runner (run
   records).
 - `paperharness/tasks/`: task contracts and discovery. `tasks/<task>/` owns each

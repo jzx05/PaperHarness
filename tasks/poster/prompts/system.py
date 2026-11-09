@@ -36,6 +36,17 @@ QUALITY = [
     "Balanced: columns end at similar heights; no panel overflows; consistent spacing and colors.",
 ]
 
+FILL = [
+    "`render` also counts the panels and columns in each fill band. The target is content "
+    "using 90-100% of each panel's and each column's height.",
+    "`measure_fill` lists the panels and columns outside that band with the signed px of "
+    "content to add (+) or remove (-), and returns the exact source of the panels to edit. "
+    "Edit those snippets in place instead of re-reading the whole page.",
+    "Under-filled (`EMPTY`, `SPARSE`): add content from the paper or enlarge a figure. "
+    "Over-filled (`SPILLAGE`, `OVERFLOW`): tighten text, shrink a figure, or move content "
+    "to another column. A `SMALL` figure should span at least 90% of its panel's width or height.",
+]
+
 GENERATE_WORKFLOW = [
     "Read the guides and the paper. Write `poster_plan.md`: the key message, the panels "
     "(each traced to section IDs), the figures to reuse, and the column layout.",

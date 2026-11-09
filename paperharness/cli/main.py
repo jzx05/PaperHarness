@@ -6,6 +6,7 @@ Subcommands:
 * ``init``   create a workspace (optionally attaching a paper).
 * ``run``    run an agent session that generates the figure or poster.
 * ``check``  render and check the current source, recording it if it changed.
+* ``export`` print a revision to a one-page PDF of the canvas size.
 * ``mcp``    serve a workspace's tools over stdio for any MCP client.
 
 Task plugins add their own options; the task comes from ``--task`` or, for an
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import shutil
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -124,6 +126,17 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
     _workspace_args(check, spec, create=False)
     check.add_argument("--renderer", choices=["auto", *RENDERERS], default="auto")
     check.set_defaults(handler=_cmd_check)
+
+    export = commands.add_parser(
+        "export", help="print a revision to a PDF of the canvas size"
+    )
+    _workspace_args(export, spec, create=False)
+    export.add_argument(
+        "--revision", type=int, default=-1, help="revision index (default: latest)"
+    )
+    export.add_argument("--out", type=Path, help="also copy the PDF to this path")
+    export.add_argument("--renderer", choices=["auto", *RENDERERS], default="auto")
+    export.set_defaults(handler=_cmd_export)
 
     mcp = commands.add_parser("mcp", help="serve workspace tools over stdio (MCP)")
     _workspace_args(mcp, spec, create=False)
@@ -295,6 +308,33 @@ def _cmd_check(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     }
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if report is not None and report.passed and not error else 1
+
+
+def _cmd_export(args: argparse.Namespace, spec: TaskSpec | None) -> int:
+    spec = _require_spec(spec)
+    with make_renderer(args.renderer) as renderer:
+        # Opening the toolkit records the current source as a baseline if it changed.
+        toolkit = _toolkit_for(args, spec, "inspect", renderer)
+        try:
+            revision, output = toolkit.print_pdf(args.revision)
+        finally:
+            toolkit.close()
+    summary: dict[str, Any] = {"revision": revision.index, "error": output.error}
+    if output.pdf is not None:
+        pdf = toolkit.history.path(revision.index, "print.pdf")
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(pdf, args.out)
+        summary.update({
+            "pdf": str(pdf),
+            "copied_to": str(args.out) if args.out else None,
+            "pages": len(output.pages),
+            "page_size_pt": list(output.pages[0]) if output.pages else None,
+            "canvas_px": list(output.canvas) if output.canvas else None,
+            "fits_canvas": output.fits_canvas(),
+        })  # fmt: skip
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0 if output.pdf is not None and output.fits_canvas() else 1
 
 
 def _cmd_mcp(args: argparse.Namespace, spec: TaskSpec | None) -> int:

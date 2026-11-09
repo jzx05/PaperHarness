@@ -18,15 +18,18 @@ def system_prompt(variables: Mapping[str, Any]) -> PromptNode:
     workspace = list(parts.WORKSPACE)
     if variables.get("has_paper"):
         workspace.insert(1, parts.PAPER)
-    return {
+    sections: dict[str, Any] = {
         "Role": parts.ROLE,
         "Workspace": workspace,
         "Representation contract": parts.CONTRACT,
         "Feedback": feedback_section(profile),
-        "Workflow": Numbered(parts.GENERATE_WORKFLOW),
-        "Quality bar": parts.QUALITY,
-        "Output discipline": OUTPUT_DISCIPLINE,
     }
+    if profile.fill_report:
+        sections["Fill"] = parts.FILL
+    sections["Workflow"] = Numbered(parts.GENERATE_WORKFLOW)
+    sections["Quality bar"] = parts.QUALITY
+    sections["Output discipline"] = OUTPUT_DISCIPLINE
+    return sections
 
 
 def user_prompt(variables: Mapping[str, Any]) -> PromptNode:

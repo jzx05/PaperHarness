@@ -1,4 +1,4 @@
-"""Poster toolkit: HTML measurement and figure reuse across workspaces."""
+"""Poster toolkit: HTML measurement, panel fill, and figure reuse across workspaces."""
 
 from __future__ import annotations
 
@@ -7,12 +7,13 @@ import time
 from typing import Any
 
 from paperharness.canvas.checks import POSTER_CHECKS
+from paperharness.canvas.fill import FillReport, element_sources, fill_report
 from paperharness.canvas.html import parse_html_structure, scene_from_probe
 from paperharness.canvas.svg import SvgParseError, parse_svg
 from paperharness.canvas.toolkit import CanvasToolkit, Measurement
 from paperharness.canvas.workspace import Workspace
 from paperharness.session.history import sha256
-from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
+from paperharness.tools.base import ToolResult, tool, tool_error
 from paperharness.utils.io import write_bytes_atomic, write_json_atomic
 
 
@@ -25,7 +26,13 @@ class PosterToolkit(CanvasToolkit):
         # Set before the base class records the baseline revision.
         self.page_size = page_size
         super().__init__(**kwargs)
-        self.add_tools(iter_tools(PosterTools(self)))
+        tools = PosterTools(self)
+        self.add_tool(tools.import_figure)
+        if self.profile.fill_report:
+            self.add_tool(tools.measure_fill)
+
+    def canvas_size(self) -> tuple[int, int]:
+        return self.page_size
 
     def measure(self, source: str, *, rasterize: bool, overlay: bool) -> Measurement:
         width, height = self.page_size
@@ -44,6 +51,7 @@ class PosterToolkit(CanvasToolkit):
                 overlay_png=output.overlay_png,
                 error=output.error,
                 backend=output.backend,
+                fill=fill_report(output.fill).to_dict() if output.fill else None,
             )
         # Without a browser only structure is available; that is a limitation
         # of the environment, not an error in the poster.
@@ -111,3 +119,39 @@ class PosterTools:
                 "markup": markup,
             }
         )
+
+    @tool(readonly=True)
+    def measure_fill(self, revision: int = -1) -> ToolResult:
+        """Show how full the panels and columns of a revision are (default: latest). Lists only those outside the target band (content using 90-100% of the height), each with the signed px of content to add (+) or remove (-), and returns the exact source of the panels to edit.
+
+        Args:
+            revision: Revision index; negative values count from the latest.
+        """
+        toolkit = self._toolkit
+        stored = toolkit.history.get(revision)
+        data = toolkit.structured(stored, "fill.json")
+        if data is None:
+            return tool_error(
+                "no_fill",
+                f"revision {stored.index} has no fill measurement; it needs a browser renderer",
+            )
+        report = FillReport.from_dict(data)
+        entries = report.off_band()
+        source = toolkit.history.read_bytes(stored.index, stored.source_name)
+        targets = [entry["edit"] for entry in entries if entry.get("edit")]
+        result: dict[str, Any] = {
+            "revision": stored.index,
+            "target": "content uses 90-100% of each panel's and each column's height",
+            "counts": report.counts(),
+            "off_band": entries,
+            "sources": element_sources(
+                source.decode("utf-8", errors="replace"), targets
+            ),
+        }
+        if not entries:
+            result["all_full"] = True
+        if toolkit.workspace.source_sha256() != stored.source_sha256:
+            result["stale"] = (
+                "the source changed after this revision; call render to measure it"
+            )
+        return ToolResult(data=result)

@@ -20,6 +20,7 @@ PaperHarness 的产物是源代码：配图是 SVG，海报是单文件 HTML。h
 - 带 `data-ph-canvas` 的元素就是页面，尺寸即印刷尺寸。
 - 内容块用 `<section id="panel-..." data-ph-role="panel">`，图用 `<figure id="figure-..." data-ph-role="figure">`，标题区用 `data-ph-role="title"`。
 - 浏览器测量每个对象的框、内容溢出（`scrollHeight > clientHeight`）、最小字号，以及加载失败的图片。
+- 填充：每个面板是一张卡片，它的父元素是一栏。卡片的填充比 = 内容需要的高度 ÷ 布局给它的高度；栏的填充比 = 最后一个子元素的底边到栏顶的距离 ÷ 栏高。与有面板的栏同级、`class` 相同、但没有面板的元素算作空栏。目标区间是 0.90–1.00，算法见 `paperharness/canvas/fill.py`。
 
 ## 几何来源与严重程度
 

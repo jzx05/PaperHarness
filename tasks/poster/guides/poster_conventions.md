@@ -35,5 +35,9 @@ and keep the HTML editable.
 - The template uses three columns of panels; change the column count or spans
   when the content calls for it, but keep the grid.
 - Balance column heights; leave consistent gaps; align figure widths to columns.
+- Keep panels as direct children of their column element. The harness measures
+  fill per panel (content height over the height the layout gives it) and per
+  column (how far down the last panel reaches); an empty column bottom or a
+  stretched, half-empty panel counts as under-filled. The target is 90-100%.
 - Body text 24 to 30 px, headings 36 to 44 px, title 56 to 72 px at the default
   page size (1684 px wide, printed A0).

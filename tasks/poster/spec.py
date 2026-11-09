@@ -60,7 +60,7 @@ def get_toolkit(
     if config.profile.semantic_ops:
         raise ValueError(
             f"the poster task has no semantic operations yet; profile {config.profile.name!r} "
-            "is not available (use code, render, or inspect)"
+            "is not available (use code, render, inspect, or fill)"
         )
     options = config.options
     memory = config.memory

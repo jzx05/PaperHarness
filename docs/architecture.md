@@ -18,9 +18,9 @@ PaperHarness 把"决定做什么"和"环境里发生了什么"分开：planner�
 | --- | --- |
 | Planner | 驱动 agent 会话，返回 `PlannerResult`。后端经注册表（`planner/registry.py`，支持 entry point）按名字构造，各自在 `from_context` 中处理 SDK 配置；`dsh` 通过 Cordis patch 把本地 HTTP MCP 挂进 DeepSeek Harness，详见 `docs/agents.md`。`claude_code` 把工具挂在 Claude Agent SDK 的进程内 MCP server 上，领域说明追加到 Claude Code 默认 system prompt 之后，并忽略本机用户和项目配置；`codex` 通过本地 HTTP MCP server 提供工具，领域说明作为 `developer_instructions` 传入；`scripted` 回放 JSON 脚本。 |
 | Toolkit | 工具注册、严格校验、读写调度（只读工具并发，改动源码的工具独占）、调用后观测、`finish` 协议、trace。 |
-| CanvasToolkit | 管理 workspace 和 revision；`capture`、`verdict`、`final_verdict`；会话 baseline；通用的渲染、恢复、查看、检查、diff 工具。 |
-| 任务 toolkit | `measure`：把源码变成 scene，渲染器能测量时给出精确几何。外加任务专属工具（figure 的 ops、poster 的 `import_figure`）和检查集合。 |
-| Renderer | `playwright`、`null`。Playwright 在独立线程里驱动浏览器，测量每个元素的框；HTML 还测量溢出和字号。`null` 不出图，只给估算几何，供离线测试使用。 |
+| CanvasToolkit | 管理 workspace 和 revision；`capture`、`verdict`、`final_verdict`；会话 baseline；通用的渲染、恢复、查看、检查、diff 工具；`print_pdf` 把一个 revision 按画布尺寸打印成 PDF。 |
+| 任务 toolkit | `measure`：把源码变成 scene，渲染器能测量时给出精确几何。外加任务专属工具（figure 的 ops；poster 的 `import_figure`，以及 `fill` 档的 `measure_fill`）和检查集合。 |
+| Renderer | `playwright`、`null`。Playwright 在独立线程里驱动浏览器，测量每个元素的框；HTML 还测量溢出、字号，以及每个面板和栏的填充（`canvas/fill.py`）；`print_pdf` 把 SVG 或 HTML 打印成一页画布尺寸的 PDF。`null` 不出图，只给估算几何，供离线测试使用。 |
 | Checks | 确定性检查，按严重程度给出 finding。只依赖估算几何的发现降级为 warning。 |
 | RevisionHistory | 位于 `.paperharness/` 下，只追加。保存源码快照和产物，跨会话持久。 |
 

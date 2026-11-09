@@ -66,3 +66,63 @@ def test_html_probe_measures_panels_and_overflow(renderer, tmp_path: Path) -> No
     assert scene.objects["panel-a"].overflow is True
     assert scene.objects["panel-b"].overflow is False
     assert scene.objects["panel-b"].min_font_size == 14
+
+
+FILL_PAGE = """<!doctype html><html><body style="margin:0">
+<main data-ph-canvas style="width:600px;height:400px;box-sizing:border-box;padding:20px;
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;font:16px/1.3 sans-serif">
+  <div id="col-a" class="col" style="display:flex;flex-direction:column;gap:10px;min-height:0">
+    <section id="panel-fit" data-ph-role="panel" style="padding:10px"><p style="margin:0">Fits its content.</p></section>
+    <section id="panel-grow" data-ph-role="panel" style="flex:1;padding:10px"><p style="margin:0">Little.</p></section>
+  </div>
+  <div id="col-b" class="col" style="display:flex;flex-direction:column;gap:10px;min-height:0">
+    <section id="panel-clipped" data-ph-role="panel" style="height:100px;overflow:hidden;padding:10px">
+      <p style="margin:0">__WORDS__</p>
+      <img id="figure-tiny" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E" width="20" height="20">
+    </section>
+  </div>
+  <div id="col-c" class="col"></div>
+</main></body></html>""".replace("__WORDS__", "word " * 300)
+
+
+def test_fill_probe_classifies_panels_and_columns(renderer, tmp_path: Path) -> None:
+    from paperharness.canvas.fill import fill_report
+
+    page = tmp_path / "poster.html"
+    page.write_text(FILL_PAGE, encoding="utf-8")
+    output = renderer.render_html(page, width=600, height=400)
+    assert output.error is None and output.fill is not None
+    report = fill_report(output.fill)
+    panels = {item.id: item.band for item in report.panels}
+    columns = {item.id: item.band for item in report.columns}
+    assert panels == {
+        "panel-fit": "FULL",
+        "panel-grow": "EMPTY",
+        "panel-clipped": "OVERFLOW",
+    }
+    # The growing panel fills its column; the other column has a short panel.
+    assert columns == {"col-a": "FULL", "col-b": "EMPTY", "col-c": "EMPTY"}
+    assert [item.id for item in report.columns] == ["col-a", "col-b", "col-c"]
+    assert [figure.id for figure in report.figures if not figure.ok] == ["figure-tiny"]
+    # Measuring restored the page: a second render gives the same boxes.
+    again = renderer.render_html(page, width=600, height=400)
+    assert again.probe == output.probe
+
+
+def test_print_pdf_matches_the_canvas(renderer, tmp_path: Path) -> None:
+    page = tmp_path / "poster.html"
+    page.write_text(
+        '<!doctype html><html><body style="margin:0"><main data-ph-canvas style="'
+        'width:1684px;height:2380px;box-sizing:border-box;padding:40px;overflow:hidden">'
+        "<h1>Title</h1></main></body></html>",
+        encoding="utf-8",
+    )
+    html_pdf = renderer.print_pdf(page, width=1684, height=2380)
+    assert html_pdf.error is None and html_pdf.pdf.startswith(b"%PDF")
+    assert html_pdf.fits_canvas(), html_pdf.pages
+    figure = tmp_path / "figure.svg"
+    figure.write_text(
+        svg_doc(node("node-a", 40, 40, 160, 80, "Encoder")), encoding="utf-8"
+    )
+    svg_pdf = renderer.print_pdf(figure)
+    assert svg_pdf.error is None and svg_pdf.fits_canvas(), svg_pdf.pages

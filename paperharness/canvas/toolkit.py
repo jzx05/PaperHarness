@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import uuid
 from abc import abstractmethod
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -24,7 +25,7 @@ from typing import Any
 
 from paperharness.canvas.checks import CheckContext, CheckReport, run_checks
 from paperharness.canvas.diff import diff_scenes
-from paperharness.canvas.render import Renderer
+from paperharness.canvas.render import PdfOutput, Renderer
 from paperharness.canvas.scene import Scene
 from paperharness.canvas.workspace import Workspace
 from paperharness.session.history import Revision
@@ -47,6 +48,8 @@ class Measurement:
     overlay_png: bytes | None = None
     error: str | None = None
     backend: str = "null"
+    #: Panel and column fill (``FillReport.to_dict()``); HTML with a browser only.
+    fill: dict[str, Any] | None = None
 
 
 class CanvasToolkit(Toolkit):
@@ -92,6 +95,10 @@ class CanvasToolkit(Toolkit):
     def measure(self, source: str, *, rasterize: bool, overlay: bool) -> Measurement:
         """Parse and render ``source``; geometry is exact when the renderer measures it."""
 
+    def canvas_size(self) -> tuple[int, int] | None:
+        """Canvas size in CSS px for printing; ``None`` reads it from the source."""
+        return None
+
     # ------------------------------------------------------------------
     # Revisions
     # ------------------------------------------------------------------
@@ -120,6 +127,8 @@ class CanvasToolkit(Toolkit):
             structured["scene.json"] = measurement.scene.to_dict()
         if report is not None:
             structured["report.json"] = report.to_dict()
+        if measurement.fill is not None:
+            structured["fill.json"] = measurement.fill
         summary = {
             "passed": bool(report and report.passed and not measurement.error),
             "counts": report.counts() if report else None,
@@ -127,17 +136,20 @@ class CanvasToolkit(Toolkit):
             "renderer": measurement.backend,
             "geometry": measurement.scene.geometry if measurement.scene else None,
         }
-        # Profiles that hide structured feedback must not leave it where the
-        # agent's own file tools can read it: hold it back until the session ends.
-        hide = not self.profile.structured_report
-        artifacts: dict[str, Any] = {} if hide else dict(structured)
+        # Feedback the profile hides must not sit where the agent's own file
+        # tools can read it: hold it back until the session ends.
+        hide_report = not self.profile.structured_report
+        held = {name: value for name, value in structured.items() if self._hidden(name)}
+        artifacts: dict[str, Any] = {
+            name: value for name, value in structured.items() if name not in held
+        }
         if measurement.png:
             artifacts["render.png"] = measurement.png
         if measurement.overlay_png:
             artifacts["overlay.png"] = measurement.overlay_png
         visible = (
             {k: summary[k] for k in ("error", "renderer", "geometry")}
-            if hide
+            if hide_report
             else summary
         )
         revision = self.history.record(
@@ -148,12 +160,18 @@ class CanvasToolkit(Toolkit):
             summary=visible,
             command=command,
         )
-        if hide:
+        if held or hide_report:
             self._deferred[revision.index] = {
-                "artifacts": structured,
-                "summary": summary,
+                "artifacts": held,
+                "summary": summary if hide_report else {},
             }
         return revision, report, measurement
+
+    def _hidden(self, name: str) -> bool:
+        """Whether the profile keeps a structured artifact from the agent."""
+        if name == "fill.json":
+            return not self.profile.fill_report
+        return not self.profile.structured_report
 
     def structured(self, revision: Revision, name: str) -> Any | None:
         """Read ``scene.json`` or ``report.json`` of a revision, including held-back results."""
@@ -242,6 +260,11 @@ class CanvasToolkit(Toolkit):
                 "objects_by_role": dict(roles),
             }
             data["report"] = CheckReport.from_dict(report).to_dict(limit=25)
+        fill = (
+            self.structured(revision, "fill.json") if self.profile.fill_report else None
+        )
+        if fill is not None:
+            data["fill"] = fill.get("counts")
         if self.profile.render_image and "render.png" in revision.files:
             images.append(self.history.read_bytes(revision.index, "render.png"))
         if self.profile.overlay and "overlay.png" in revision.files:
@@ -292,6 +315,41 @@ class CanvasToolkit(Toolkit):
             revision=revision.index,
             geometry=report.geometry,
         )
+
+    def print_pdf(self, revision: int = -1) -> tuple[Revision, PdfOutput]:
+        """Print a revision's source to a PDF of the canvas size.
+
+        The PDF is stored with the revision as ``print.pdf``. Printing works on
+        a copy beside the workspace source so relative asset links resolve.
+        """
+        stored = self.history.get(revision)
+        source = self.history.read_bytes(stored.index, stored.source_name)
+        suffix = Path(stored.source_name).suffix
+        temporary = self.workspace.source_path.with_name(
+            f".ph-print-{uuid.uuid4().hex}{suffix}"
+        )
+        temporary.write_bytes(source)
+        try:
+            size = self.canvas_size()
+            output = self.renderer.print_pdf(
+                temporary,
+                width=size[0] if size else None,
+                height=size[1] if size else None,
+            )
+        finally:
+            temporary.unlink(missing_ok=True)
+        if output.pdf is not None:
+            stored = self.history.amend(
+                stored.index,
+                artifacts={"print.pdf": output.pdf},
+                summary={
+                    "print": {
+                        "pages": len(output.pages),
+                        "fits_canvas": output.fits_canvas(),
+                    }
+                },
+            )
+        return stored, output
 
     # ------------------------------------------------------------------
     # Tool registration

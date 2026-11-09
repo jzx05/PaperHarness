@@ -56,6 +56,11 @@ def get_toolkit(
     from paperharness.session.runner import prompt_variables
     from tasks.figure.toolkit import FigureToolkit
 
+    if config.profile.name == "fill":
+        raise ValueError(
+            "the figure task has no panels to fill; profile 'fill' is not available "
+            "(use code, render, inspect, ops, or ops_only)"
+        )
     options = config.options
     memory = config.memory
     access = FileAccess(

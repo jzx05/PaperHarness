@@ -132,6 +132,14 @@ paperharness check --workspace workspaces/myfig
 
 渲染并检查 workspace 当前的源码，输出检查报告。如果源码与最新的 revision 不一致，会先把当前源码记为一个新的 revision。
 
+### 导出 PDF
+
+```bash
+paperharness export --workspace workspaces/myposter --out myposter.pdf
+```
+
+用浏览器把最新的 revision（或用 `--revision N` 指定）按画布尺寸打印成一页 PDF，存为该 revision 的 `print.pdf`；给了 `--out` 时再复制一份。命令会输出页数、页面尺寸，以及是否与画布一致；不是正好一页、或尺寸不符时退出码为 1。需要 Playwright 渲染器。
+
 ### 在 Claude Code 或 Codex 的交互界面里使用
 
 ```bash
@@ -155,6 +163,7 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 | `code` | 写代码；`render` 只报告解析或渲染错误，不返回图 |
 | `render` | 增加渲染图 |
 | `inspect` | 增加对象场景、检查结果、ID 叠加图；检查有错误时拒绝 `finish(success)`，最多两次 |
+| `fill` | 只限海报：增加每个面板和栏的填充档位，以及 `measure_fill`，它列出不达标的面板和栏、要增减的像素和要改的源码原文 |
 | `ops` | 增加基于稳定 ID 的语义操作 |
 | `ops_only` | 只能通过语义操作修改源码，关闭直接写文件 |
 
@@ -163,14 +172,14 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 ## 运行产物
 
 - `runs/<tag>/`：tag 默认为 `<task>-<时间戳>`，也可以用 `--run-dir` 指定目录。其中有 `result.json`（verdict、agent 自报、revision、工具调用、token/成本）、`trace.jsonl`、`transcript.jsonl`、渲染后的 prompt 与 `tools.json`。
-- `<workspace>/.paperharness/revisions/rNNN/`：每个 revision 的源码快照、`render.png`、`overlay.png`、`scene.json`、`report.json`。
+- `<workspace>/.paperharness/revisions/rNNN/`：每个 revision 的源码快照、`render.png`、`overlay.png`、`scene.json`、`report.json`；海报还有 `fill.json`，导出过的还有 `print.pdf`。
 
 ## 当前状态
 
 已验证：
-- 54 个离线单元测试；
-- 4 个端到端测试：
-  - 2 个浏览器测试，用本机 Chrome 通过 Playwright 跑；
+- 64 个离线单元测试；
+- 6 个端到端测试：
+  - 4 个浏览器测试，用本机 Chrome 通过 Playwright 跑；
   - 2 个 DeepSeek Harness 测试，在真实的 dsh 运行时（deepseek-harness-sdk 0.2.1rc2）里加载脚本化的假模型，经 MCP 调用 harness 工具；
 - scripted 端到端演示，null 和 Chrome 两种渲染器都跑过；
 - Claude、Codex adapter 已对照已安装的 SDK（claude-agent-sdk 0.2.179、openai-codex 0.167.0）做了离线构造测试。
