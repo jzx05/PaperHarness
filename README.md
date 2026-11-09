@@ -73,6 +73,8 @@ tasks/
 examples/      示例论文（虚构）与 scripted 演示
 tests/         unit_tests（离线）、e2e_tests（需浏览器）
 docs/          设计决策、架构、表示约定、profile、实验、路线图
+skills/        从 ResearchStudio-Reel 拷来的 skill（paper2assets、paper2poster）
+research/      调研笔记快照：相关工作、近邻系统、评测基准、Harness VLA
 ```
 
 ## 快速开始

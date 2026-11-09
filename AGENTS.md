@@ -30,6 +30,9 @@ with documentation instead of assuming either is correct.
 - `skills/`: agent skills vendored from ResearchStudio-Reel (`paper2assets`,
   `paper2poster`); see [skills/README.md](skills/README.md). Ruff skips this
   directory. Development skills live in `.agents/skills/` instead.
+- `research/`: research notes (Chinese) copied on 2026-11-09: related work,
+  neighbor systems, Reel, benchmarks, Harness VLA. They are snapshots;
+  `docs/design.md` wins where they conflict.
 
 ## Principles
 
