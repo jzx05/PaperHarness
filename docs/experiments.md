@@ -9,7 +9,7 @@
 | 视觉反馈有多大作用 | `code` → `render` | 模型、effort、预算、轮数、任务 |
 | 结构化观测和检查是否带来额外改善 | `render` → `inspect` | 同上 |
 | 增加语义操作有什么影响 | `inspect` → `ops`（仅配图） | 同上 |
-| 结构化操作能否替代自由改代码 | `ops` ↔ `ops_only`（仅配图） | 同上 |
+| 填充测量是否带来改善 | `inspect` → `fill`（仅海报） | 同上 |
 | 底座差异 | `claude_code` ↔ `codex` | profile、任务、预算 |
 | 同预算重复采样能否替代 harness | `code` 跑 N 次，按 verdict 选最好的 ↔ `inspect` 跑 1 次 | 总 token 或总费用 |
 

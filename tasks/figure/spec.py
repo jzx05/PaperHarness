@@ -59,7 +59,7 @@ def get_toolkit(
     if config.profile.name == "fill":
         raise ValueError(
             "the figure task has no panels to fill; profile 'fill' is not available "
-            "(use code, render, inspect, ops, or ops_only)"
+            "(use code, render, inspect, or ops)"
         )
     options = config.options
     memory = config.memory

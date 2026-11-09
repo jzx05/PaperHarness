@@ -49,18 +49,6 @@ OPTIONS = {
     "session_id": "dsh session id (default paperharness-<run tag>)",
 }
 
-#: Native rows that can change files or spawn writers; disabled for ``ops_only``.
-WRITE_CAPABLE_ROWS = (
-    "tool-bash",
-    "tool-pwsh",
-    "tool-jobs",
-    "tool-fs",
-    "tool-subagent",
-    "tool-subagent-fork",
-    "tool-workflow",
-    "tool-plugin-manager",
-)
-
 
 def default_dsh_home() -> Path:
     """A home shared by PaperHarness runs, separate from a personal ``~/.dsh``."""
@@ -68,10 +56,8 @@ def default_dsh_home() -> Path:
     return Path(env).expanduser() if env else Path.home() / ".paperharness" / "dsh-home"
 
 
-def mcp_patch_rows(
-    url: str, *, tool_timeout_s: float, direct_writes: bool
-) -> list[dict[str, Any]]:
-    """Cordis patch operations that mount the harness MCP server (and lock writes)."""
+def mcp_patch_rows(url: str, *, tool_timeout_s: float) -> list[dict[str, Any]]:
+    """Cordis patch operations that mount the harness MCP server."""
     rows: list[dict[str, Any]] = [
         {
             "insert": [
@@ -90,8 +76,6 @@ def mcp_patch_rows(
             ]
         }
     ]
-    if not direct_writes:
-        rows.extend({"id": row, "disabled": True} for row in WRITE_CAPABLE_ROWS)
     return rows
 
 
@@ -127,7 +111,6 @@ class DeepSeekHarnessPlanner(Planner):
             system_prompt_channel=channel,
             session_id=options.get("session_id", f"paperharness-{context.run_tag}"),
             timeout_s=context.timeout_s,
-            direct_writes=context.direct_writes,
         )
 
     def __init__(
@@ -146,7 +129,6 @@ class DeepSeekHarnessPlanner(Planner):
         system_prompt_channel: str = "instructions",
         session_id: str = "paperharness",
         timeout_s: int = 1800,
-        direct_writes: bool = True,
     ) -> None:
         self._cwd = cwd
         self._run_dir = run_dir
@@ -161,7 +143,6 @@ class DeepSeekHarnessPlanner(Planner):
         self._channel = system_prompt_channel
         self._session_id = session_id
         self._timeout_s = timeout_s
-        self._direct_writes = direct_writes
 
     def harness_config(self, patch_path: Path) -> dict[str, Any]:
         """Keyword arguments for ``DeepSeekHarness``; unset options keep SDK defaults."""
@@ -199,11 +180,7 @@ class DeepSeekHarnessPlanner(Planner):
         url = server.start()
         patch_path = self._run_dir / "dsh-mcp.patch.yml"
         patch_path.parent.mkdir(parents=True, exist_ok=True)
-        rows = mcp_patch_rows(
-            url,
-            tool_timeout_s=min(self._timeout_s, 600),
-            direct_writes=self._direct_writes,
-        )
+        rows = mcp_patch_rows(url, tool_timeout_s=min(self._timeout_s, 600))
         # JSON is valid YAML, and Cordis reads patch files as YAML.
         patch_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
         first = (

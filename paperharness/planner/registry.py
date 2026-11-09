@@ -42,8 +42,6 @@ class PlannerContext:
     max_budget_usd: float | None = None
     effort: str | None = None
     allow_bash: bool = False
-    #: False removes the agent's own write tools (profile ``ops_only``).
-    direct_writes: bool = True
     script: Path | None = None
     run_tag: str = "run"
     #: Backend-specific settings from ``--planner-option KEY=VALUE``.

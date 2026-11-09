@@ -98,17 +98,11 @@ def build_planner(kind: str, **settings: Any) -> Planner:
     """Construct a registered planner backend.
 
     Keyword arguments become a :class:`~paperharness.planner.registry.PlannerContext`
-    (``cwd``, ``run_dir``, ``model``, ``timeout_s``, ``direct_writes``, ``options``,
-    ...). Backends own their SDK configuration in ``from_context``; SDK imports
-    happen inside the backends.
-
-    ``direct_writes=False`` must remove the agent's own write tools so harness
-    tools are the only way to change files; backends that cannot guarantee
-    this raise ``ValueError``.
+    (``cwd``, ``run_dir``, ``model``, ``timeout_s``, ``options``, ...). Backends
+    own their SDK configuration in ``from_context``; SDK imports happen inside
+    the backends.
     """
     from paperharness.planner.registry import PlannerContext, resolve_planner_class
 
     context = PlannerContext(**settings)
-    if context.allow_bash and not context.direct_writes:
-        raise ValueError("--allow-bash would bypass a profile without direct writes")
     return resolve_planner_class(kind).from_context(context)

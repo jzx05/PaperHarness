@@ -9,12 +9,12 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 
 ## 已支持的 agent
 
-| planner | 底座 | 工具接入 | 领域说明 | `ops_only` 写权限控制 | 预算 |
-| --- | --- | --- | --- | --- | --- |
-| `claude_code` | Claude Agent SDK | 进程内 SDK MCP server | 追加到 Claude Code 默认系统提示词 | 去掉 Write、Edit、Bash | `--max-turns`、`--budget-usd` |
-| `codex` | Codex SDK | 本地 HTTP MCP（config override） | `developer_instructions` | 只读沙箱 | `--max-turns` |
-| `dsh` | DeepSeek Harness SDK | 本地 HTTP MCP（Cordis patch 插入 `dsh-mcp-client`） | MCP server instructions（进入系统提示词） | patch 禁用 bash、fs、jobs、subagent、workflow 等行 | `--timeout-s` |
-| `scripted` | 无模型，回放脚本 | 直接调用 toolkit | — | — | 脚本长度 |
+| planner | 底座 | 工具接入 | 领域说明 | 预算 |
+| --- | --- | --- | --- | --- |
+| `claude_code` | Claude Agent SDK | 进程内 SDK MCP server | 追加到 Claude Code 默认系统提示词 | `--max-turns`、`--budget-usd` |
+| `codex` | Codex SDK | 本地 HTTP MCP（config override） | `developer_instructions` | `--max-turns` |
+| `dsh` | DeepSeek Harness SDK | 本地 HTTP MCP（Cordis patch 插入 `dsh-mcp-client`） | MCP server instructions（进入系统提示词） | `--timeout-s` |
+| `scripted` | 无模型，回放脚本 | 直接调用 toolkit | — | 脚本长度 |
 
 所有 planner 都受 `--max-tool-calls` 约束。这个预算由 harness 统一执行，用于跨 agent 的公平比较：用完后只剩 `finish` 可调用。
 
@@ -57,7 +57,7 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
 - **离线验证**：`tests/e2e_tests/test_dsh_planner.py` 在真实的 dsh 运行时里加载一个脚本化的假模型插件（`tests/fixtures/dsh_scripted_model.mjs`）。它验证了以下几点：
   - 工具经 MCP 被发现并调用；
   - 领域说明进入了系统提示词；
-  - `ops_only` 下原生写工具确实被移除。
+  - `ops` 档的语义操作经 MCP 传给了 dsh。
 
 ## 接入新的 agent
 
@@ -73,8 +73,7 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
    my_agent = "my_package.planner:MyAgentPlanner"
    ```
 
-4. **处理写权限。** `direct_writes=False`（`ops_only` 档）时，必须去掉 agent 的原生写工具；做不到时在 `from_context` 里抛出 `ValueError`，不能静默放行。
-5. **测试。** 加离线构造测试（参数和选项映射）；能离线跑完整链路时再加 e2e 测试（假模型或本地 stub）。
+4. **测试。** 加离线构造测试（参数和选项映射）；能离线跑完整链路时再加 e2e 测试（假模型或本地 stub）。
 
 ### 通用路线：ACP
 

@@ -41,11 +41,9 @@ class ClaudeCodePlanner(Planner):
 
     @classmethod
     def from_context(cls, context: PlannerContext) -> ClaudeCodePlanner:
-        """Claude Code gets file tools; write tools and Bash follow the profile."""
+        """Claude Code gets its file tools; Bash only with ``--allow-bash``."""
         context.take_options({})
-        builtins = ["Read", "Glob", "Grep"]
-        if context.direct_writes:
-            builtins[1:1] = ["Write", "Edit"]
+        builtins = ["Read", "Write", "Edit", "Glob", "Grep"]
         if context.allow_bash:
             builtins.append("Bash")
         return cls(

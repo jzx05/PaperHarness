@@ -165,7 +165,6 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 | `inspect` | 增加对象场景、检查结果、ID 叠加图；检查有错误时拒绝 `finish(success)`，最多两次 |
 | `fill` | 只限海报：增加每个面板和栏的填充档位，以及 `measure_fill`，它列出不达标的面板和栏、要增减的像素和要改的源码原文 |
 | `ops` | 增加基于稳定 ID 的语义操作 |
-| `ops_only` | 只能通过语义操作修改源码，关闭直接写文件 |
 
 各档之间只有返回给 agent 的观测和注册的工具不同；revision 的记录方式和 verdict 的计算方式完全一致，所以结果可以直接比较。`code` 和 `render` 档隐藏的检查结果，会话期间不会写盘，agent 用自己的文件工具也读不到。详见 [docs/harness_profiles.md](docs/harness_profiles.md)。
 
@@ -177,7 +176,7 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 ## 当前状态
 
 已验证：
-- 64 个离线单元测试；
+- 63 个离线单元测试；
 - 6 个端到端测试：
   - 4 个浏览器测试，用本机 Chrome 通过 Playwright 跑；
   - 2 个 DeepSeek Harness 测试，在真实的 dsh 运行时（deepseek-harness-sdk 0.2.1rc2）里加载脚本化的假模型，经 MCP 调用 harness 工具；

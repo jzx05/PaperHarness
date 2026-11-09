@@ -24,9 +24,7 @@ or [deepseek_harness.py](../../../paperharness/planner/deepseek_harness.py)
 4. Treat `toolkit.finish_result` as the only finish signal. Record with
    `runtime.TranscriptWriter`; sum usage from one event type to avoid double
    counting.
-5. Honor `context.direct_writes`: remove the agent's native write tools for
-   `ops_only`, or raise `ValueError` when that cannot be guaranteed.
-6. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
+5. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
 
 ## Validate
 

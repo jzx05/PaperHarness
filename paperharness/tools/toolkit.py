@@ -131,11 +131,7 @@ class Toolkit:
         #: Maximum tool calls per session, enforced here so every agent gets the
         #: same budget; ``finish`` is always allowed. ``None`` means unlimited.
         self.tool_budget: int | None = None
-        self.add_tools(
-            item
-            for item in iter_tools(FileTools(access))
-            if profile.direct_writes or item.name != "write_text_file"
-        )
+        self.add_tools(iter_tools(FileTools(access)))
         self.add_tool(self.finish)
 
     # ------------------------------------------------------------------

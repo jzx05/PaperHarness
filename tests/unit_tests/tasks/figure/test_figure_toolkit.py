@@ -60,18 +60,17 @@ def test_hidden_feedback_stays_off_disk_until_the_session_ends(figure_toolkit) -
     assert toolkit.history.get(revision).summary["counts"]["error"] == 0
 
 
-def test_ops_only_removes_direct_writes(figure_toolkit, tmp_path: Path) -> None:
-    toolkit = figure_toolkit(GOOD, profile="ops_only")
-    assert "write_text_file" not in toolkit.tool_names()
-    assert "set_text" in toolkit.tool_names()
+def test_ops_profile_adds_operations_and_keeps_file_writes(
+    figure_toolkit, tmp_path: Path
+) -> None:
+    toolkit = figure_toolkit(GOOD, profile="ops")
+    assert {"write_text_file", "set_text", "connect"} <= set(toolkit.tool_names())
     from paperharness.planner.base import build_planner
 
-    planner = build_planner(
-        "claude_code", cwd=tmp_path, run_dir=tmp_path, direct_writes=False
-    )
-    assert planner._builtin_tools == ["Read", "Glob", "Grep"]
-    codex = build_planner("codex", cwd=tmp_path, run_dir=tmp_path, direct_writes=False)
-    assert codex._sandbox == "read_only"
+    planner = build_planner("claude_code", cwd=tmp_path, run_dir=tmp_path)
+    assert planner._builtin_tools == ["Read", "Write", "Edit", "Glob", "Grep"]
+    codex = build_planner("codex", cwd=tmp_path, run_dir=tmp_path)
+    assert codex._sandbox == "workspace_write"
 
 
 def test_parse_errors_reach_the_agent(figure_toolkit) -> None:

@@ -16,24 +16,17 @@ def system_prompt(variables: Mapping[str, Any]) -> PromptNode:
     """Assemble the system prompt for the session's profile."""
     profile = get_profile(str(variables["profile"]))
     workspace = list(parts.WORKSPACE)
-    if not profile.direct_writes:
-        workspace[0] = parts.SOURCE_OPS_ONLY
     if variables.get("has_paper"):
         workspace.insert(1, parts.PAPER)
     feedback: list[Any] = feedback_section(profile)
     if profile.semantic_ops:
-        feedback.append(parts.OPS if profile.direct_writes else parts.OPS_ONLY)
-    workflow = (
-        parts.GENERATE_WORKFLOW
-        if profile.direct_writes
-        else parts.GENERATE_WORKFLOW_OPS
-    )
+        feedback.append(parts.OPS)
     return {
         "Role": parts.ROLE,
         "Workspace": workspace,
         "Representation contract": parts.CONTRACT,
         "Feedback": feedback,
-        "Workflow": Numbered(workflow),
+        "Workflow": Numbered(parts.GENERATE_WORKFLOW),
         "Quality bar": parts.QUALITY,
         "Output discipline": OUTPUT_DISCIPLINE,
     }

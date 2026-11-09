@@ -69,7 +69,6 @@ def _run(
         run_dir=run_dir,
         model="scripted",
         timeout_s=180,
-        direct_writes=config.profile.direct_writes,
         run_tag="dsh-e2e",
         options={
             "dsh_home": str(tmp_path / "dsh-home"),
@@ -107,8 +106,8 @@ def test_dsh_drives_harness_tools_over_mcp(tmp_path: Path) -> None:
     assert mcp_tool_name("render") in first_request
 
 
-def test_ops_only_removes_native_write_tools(tmp_path: Path) -> None:
-    record, sent = _run(tmp_path, "ops_only", [
+def test_ops_profile_advertises_semantic_operations(tmp_path: Path) -> None:
+    record, sent = _run(tmp_path, "ops", [
         {"calls": [{"name": mcp_tool_name("finish"),
                     "arguments": {"status": "failure", "summary": "nothing to do"}}]},
         {"text": "Stopped."},
@@ -116,12 +115,4 @@ def test_ops_only_removes_native_write_tools(tmp_path: Path) -> None:
     assert record["agent_error"] is None, record["agent_error"]
     advertised = {tool["name"] for tool in sent[0]["tools"]}
     assert mcp_tool_name("set_text") in advertised
-    assert mcp_tool_name("write_text_file") not in advertised
-    assert not advertised & {
-        "bash",
-        "write",
-        "edit",
-        "multi_edit",
-        "spawn_agent",
-        "jobs",
-    }
+    assert mcp_tool_name("write_text_file") in advertised

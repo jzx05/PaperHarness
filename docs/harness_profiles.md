@@ -9,9 +9,8 @@ profile 决定 agent 能看到什么、能调用什么，对应第一阶段的�
 | `inspect` | + 场景摘要、检查结果（最多 25 条）、ID 叠加图 | + `inspect_objects`、`diff_revisions` | 是（最多拒绝两次） |
 | `fill` | + 海报每个面板和栏的填充档位计数（只限海报） | + `measure_fill`：只列出内容用量不在目标区间 0.90–1.00 的面板和栏，附带要增减的像素，以及要改的面板源码原文 | 是 |
 | `ops` | 同 `inspect` | + `set_text`、`set_attributes`、`move_objects`、`delete_objects`、`add_node`、`connect` | 是 |
-| `ops_only` | 同 `inspect` | 同 `ops`，但关闭直接写文件：没有 `write_text_file`；Claude 没有 Write/Edit/Bash；Codex 使用只读沙箱 | 是 |
 
-除 `ops_only` 外，所有 profile 都有文件工具（`read_text_file`、`write_text_file`、`list_dir`）；所有 profile 都有论文工具（有论文时）和 `finish`。Claude Code 和 Codex 还会用各自的原生文件工具直接改源码。`ops` 与 `ops_only` 的对照用来回答"结构化操作本身带来什么"：前者允许自由改代码，后者只能用语义操作。poster 任务暂无语义操作，不支持这两档。`fill` 只对海报有意义：配图没有面板，figure 任务不接受这一档。`ops` 和 `ops_only` 也打开了填充测量，海报以后有了语义操作时同样适用。
+所有 profile 都有文件工具（`read_text_file`、`write_text_file`、`list_dir`）、论文工具（有论文时）和 `finish`。Claude Code 和 Codex 还会用各自的原生文件工具直接改源码。`ops` 在自由改代码之外增加语义操作，与 `inspect` 对照，回答"结构化操作带来什么"。poster 任务暂无语义操作，不支持 `ops`。`fill` 只对海报有意义：配图没有面板，figure 任务不接受这一档。`ops` 也打开了填充测量，海报以后有了语义操作时同样适用。
 
 ## 不变量
 

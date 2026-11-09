@@ -227,7 +227,6 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
         max_budget_usd=args.budget_usd,
         effort=args.effort,
         allow_bash=args.allow_bash,
-        direct_writes=config.profile.direct_writes,
         script=args.script,
         run_tag=run_tag,
         options=parse_planner_options(args.planner_option),

@@ -42,14 +42,13 @@ class CodexPlanner(Planner):
 
     @classmethod
     def from_context(cls, context: PlannerContext) -> CodexPlanner:
-        """Codex writes under a workspace sandbox, or read-only for ``ops_only``."""
+        """Codex writes inside a workspace sandbox."""
         context.take_options({})
         return cls(
             cwd=context.cwd,
             model=context.model or os.environ.get("CODEX_MODEL"),
             timeout_s=context.timeout_s,
             effort=context.effort,
-            sandbox="workspace_write" if context.direct_writes else "read_only",
             transcript_path=context.transcript_path,
         )
 

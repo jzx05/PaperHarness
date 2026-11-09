@@ -29,9 +29,6 @@ class HarnessProfile:
     #: Report how full each poster panel and column is (``measure_fill``).
     #: Posters only; figures have no panels and ignore it.
     fill_report: bool = False
-    #: Let the agent write files directly (native write tools, ``write_text_file``).
-    #: Without it, semantic operations are the only way to change the source.
-    direct_writes: bool = True
     summary: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -88,17 +85,6 @@ PROFILES: dict[str, HarnessProfile] = {
             strict_finish=True,
             fill_report=True,
             summary="Adds semantic edit operations addressed by stable object IDs.",
-        ),
-        HarnessProfile(
-            name="ops_only",
-            render_image=True,
-            structured_report=True,
-            overlay=True,
-            semantic_ops=True,
-            strict_finish=True,
-            fill_report=True,
-            direct_writes=False,
-            summary="Semantic operations are the only way to change the source.",
         ),
     )
 }

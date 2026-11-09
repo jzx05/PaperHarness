@@ -54,21 +54,3 @@ Semantic operations are available: `set_text`, `set_attributes`, `move_objects`,
 render immediately. Prefer them for local edits; edit the file directly for
 anything they cannot express.
 """
-
-SOURCE_OPS_ONLY = (
-    "Source of truth: `{{source_path}}`. You may read it, but change it only through the "
-    "semantic operations; direct file writes are disabled."
-)
-
-OPS_ONLY = """
-Semantic operations are the only way to change the source: `set_text`,
-`set_attributes`, `move_objects`, `delete_objects`, `add_node`, and `connect`.
-Each one renders immediately.
-"""
-
-GENERATE_WORKFLOW_OPS = [
-    "Read the guides and the paper's method sections; plan components, relations, and layout.",
-    "Build the figure with `add_node` and `connect`, then refine it with the other operations.",
-    "Study the feedback after each operation and fix problems.",
-    "Call `finish`.",
-]

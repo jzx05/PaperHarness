@@ -8,7 +8,6 @@ import pytest
 
 from paperharness.planner.base import build_planner
 from paperharness.planner.deepseek_harness import (
-    WRITE_CAPABLE_ROWS,
     DeepSeekHarnessPlanner,
     mcp_patch_rows,
 )
@@ -36,14 +35,6 @@ def test_planner_options_are_parsed_and_validated(tmp_path: Path) -> None:
         parse_planner_options(["novalue"])
     with pytest.raises(ValueError, match="unknown planner options"):
         build_planner("codex", cwd=tmp_path, run_dir=tmp_path, options={"bogus": "1"})
-    with pytest.raises(ValueError, match="allow-bash"):
-        build_planner(
-            "claude_code",
-            cwd=tmp_path,
-            run_dir=tmp_path,
-            allow_bash=True,
-            direct_writes=False,
-        )
 
 
 def test_dsh_options_and_harness_config(tmp_path: Path) -> None:
@@ -79,19 +70,14 @@ def test_dsh_options_and_harness_config(tmp_path: Path) -> None:
         )
 
 
-def test_dsh_patch_mounts_mcp_and_locks_writes() -> None:
-    rows = mcp_patch_rows(
-        "http://127.0.0.1:9/mcp", tool_timeout_s=30, direct_writes=True
-    )
+def test_dsh_patch_mounts_mcp() -> None:
+    rows = mcp_patch_rows("http://127.0.0.1:9/mcp", tool_timeout_s=30)
     client = rows[0]["insert"][0]
     assert client["name"] == "@deepseek-ai/dsh-mcp-client"
     assert client["config"]["url"] == "http://127.0.0.1:9/mcp"
     assert client["config"]["failOnStartupError"] is True
     assert client["config"]["toolCallTimeoutMs"] == 30_000
     assert len(rows) == 1
-    locked = mcp_patch_rows("http://x", tool_timeout_s=1, direct_writes=False)
-    assert {row["id"] for row in locked[1:]} == set(WRITE_CAPABLE_ROWS)
-    assert all(row["disabled"] is True for row in locked[1:])
 
 
 def test_tool_budget_applies_to_every_agent(figure_toolkit) -> None:
