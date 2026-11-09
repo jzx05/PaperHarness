@@ -25,7 +25,11 @@ with documentation instead of assuming either is correct.
   paper loading, optional memory, run records, prompt rendering, entry points.
 - `tests/unit_tests/` (offline) and `tests/e2e_tests/` (browser); see
   [tests/README.md](tests/README.md).
-- `docs/`: architecture, representation contract, profiles, experiments, roadmap.
+- `docs/`: design decisions, architecture, representation contract, profiles,
+  experiments, roadmap.
+- `skills/`: agent skills vendored from ResearchStudio-Reel (`paper2assets`,
+  `paper2poster`); see [skills/README.md](skills/README.md). Ruff skips this
+  directory. Development skills live in `.agents/skills/` instead.
 
 ## Principles
 

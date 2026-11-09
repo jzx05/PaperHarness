@@ -72,7 +72,7 @@ tasks/
   poster/      学术海报：spec、toolkit（含 import_figure）、prompts、guides、templates
 examples/      示例论文（虚构）与 scripted 演示
 tests/         unit_tests（离线）、e2e_tests（需浏览器）
-docs/          架构、表示约定、profile、实验、路线图
+docs/          设计决策、架构、表示约定、profile、实验、路线图
 ```
 
 ## 快速开始
@@ -187,6 +187,7 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 
 ## 文档
 
+- [docs/design.md](docs/design.md)：设计决策、对 Harness VLA 的观察、primitive 分类
 - [docs/architecture.md](docs/architecture.md)：执行流程、组件职责、扩展入口
 - [docs/representation.md](docs/representation.md)：SVG/HTML 表示约定、几何来源、可编辑性
 - [docs/harness_profiles.md](docs/harness_profiles.md)：消融阶梯与不变量
