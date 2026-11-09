@@ -2,9 +2,6 @@
 
 A planner receives the rendered prompts and a toolkit, drives an agent until
 it finishes (or a budget runs out), and returns a :class:`PlannerResult`.
-Interactive sessions pass ``followups``: after each round the planner asks it
-for the next user instruction and continues the same conversation until it
-returns ``None``.
 """
 
 from __future__ import annotations
@@ -13,7 +10,6 @@ import asyncio
 import base64
 import os
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,8 +18,6 @@ from paperharness.tools.toolkit import Toolkit
 
 MCP_SERVER_NAME = "paperharness"
 MCP_TOOL_PREFIX = f"mcp__{MCP_SERVER_NAME}__"
-
-Followups = Callable[[], "str | None"]
 
 
 @dataclass
@@ -49,9 +43,8 @@ class Planner(ABC):
         user_message: str,
         toolkit: Toolkit,
         max_turns: int,
-        followups: Followups | None = None,
     ) -> PlannerResult:
-        """Run until the agent finishes, a budget is exhausted, or ``followups`` returns ``None``."""
+        """Run until the agent finishes or a budget is exhausted."""
 
 
 def mcp_tool_name(name: str) -> str:

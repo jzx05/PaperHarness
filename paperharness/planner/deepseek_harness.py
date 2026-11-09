@@ -26,7 +26,6 @@ from typing import Any
 
 from paperharness.planner.base import (
     MCP_SERVER_NAME,
-    Followups,
     Planner,
     PlannerResult,
     loopback_environment,
@@ -191,7 +190,6 @@ class DeepSeekHarnessPlanner(Planner):
         user_message: str,
         toolkit: Toolkit,
         max_turns: int,
-        followups: Followups | None = None,
     ) -> PlannerResult:
         self._dsh_home.mkdir(parents=True, exist_ok=True)
         server = HttpMcpServer(
@@ -218,7 +216,7 @@ class DeepSeekHarnessPlanner(Planner):
         started = time.perf_counter()
         worker = threading.Thread(
             target=self._run,
-            args=(patch_path, first, recorder, state, followups),
+            args=(patch_path, first, recorder, state),
             name="dsh-sdk",
             daemon=True,
         )
@@ -255,10 +253,9 @@ class DeepSeekHarnessPlanner(Planner):
     def _run(
         self,
         patch_path: Path,
-        message: str | None,
+        message: str,
         recorder: _Recorder,
         state: dict[str, Any],
-        followups: Followups | None,
     ) -> None:
         try:
             from deepseek_harness import DeepSeekHarness
@@ -266,11 +263,9 @@ class DeepSeekHarnessPlanner(Planner):
             with DeepSeekHarness(**self.harness_config(patch_path)) as harness:
                 state["harness"] = harness
                 session = harness.start_session(self._session_id)
-                while message is not None:
-                    recorder.user(message)
-                    result = session.run(message, on_notification=recorder.notification)
-                    recorder.result(result)
-                    message = followups() if followups else None
+                recorder.user(message)
+                result = session.run(message, on_notification=recorder.notification)
+                recorder.result(result)
         except Exception as exc:
             logger.exception("DeepSeek Harness session failed")
             state["error"] = exc

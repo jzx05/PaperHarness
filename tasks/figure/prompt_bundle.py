@@ -1,4 +1,4 @@
-"""Figure prompt assembly. Sections follow the session's mode and harness profile."""
+"""Figure prompt assembly. Sections follow the session's harness profile."""
 
 from __future__ import annotations
 
@@ -13,9 +13,8 @@ from tasks.figure.prompts import user as user_parts
 
 
 def system_prompt(variables: Mapping[str, Any]) -> PromptNode:
-    """Assemble the system prompt for the session's mode and profile."""
+    """Assemble the system prompt for the session's profile."""
     profile = get_profile(str(variables["profile"]))
-    edit = variables.get("mode") == "edit"
     workspace = list(parts.WORKSPACE)
     if not profile.direct_writes:
         workspace[0] = parts.SOURCE_OPS_ONLY
@@ -24,14 +23,11 @@ def system_prompt(variables: Mapping[str, Any]) -> PromptNode:
     feedback: list[Any] = feedback_section(profile)
     if profile.semantic_ops:
         feedback.append(parts.OPS if profile.direct_writes else parts.OPS_ONLY)
-    if edit:
-        workflow = parts.EDIT_WORKFLOW
-    else:
-        workflow = (
-            parts.GENERATE_WORKFLOW
-            if profile.direct_writes
-            else parts.GENERATE_WORKFLOW_OPS
-        )
+    workflow = (
+        parts.GENERATE_WORKFLOW
+        if profile.direct_writes
+        else parts.GENERATE_WORKFLOW_OPS
+    )
     return {
         "Role": parts.ROLE,
         "Workspace": workspace,
@@ -48,16 +44,9 @@ def user_prompt(variables: Mapping[str, Any]) -> PromptNode:
     paper = (
         "{{paper_title}} (`{{paper_path}}`)" if variables.get("has_paper") else "none"
     )
-    if variables.get("mode") == "edit":
-        task = user_parts.TASK_EDIT.replace("<paper>", paper)
-        begin = user_parts.BEGIN_EDIT
-    else:
-        brief = _literal(str(variables.get("brief") or user_parts.DEFAULT_BRIEF))
-        task = user_parts.TASK_GENERATE.replace("<brief>", brief).replace(
-            "<paper>", paper
-        )
-        begin = user_parts.BEGIN_GENERATE
-    return {"Task": task, "Begin": begin}
+    brief = _literal(str(variables.get("brief") or user_parts.DEFAULT_BRIEF))
+    task = user_parts.TASK_GENERATE.replace("<brief>", brief).replace("<paper>", paper)
+    return {"Task": task, "Begin": user_parts.BEGIN_GENERATE}
 
 
 def _literal(text: str) -> str:

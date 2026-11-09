@@ -10,7 +10,7 @@ profile 决定 agent 能看到什么、能调用什么，对应第一阶段的�
 | `ops` | 同 `inspect` | + `set_text`、`set_attributes`、`move_objects`、`delete_objects`、`add_node`、`connect` | 是 |
 | `ops_only` | 同 `inspect` | 同 `ops`，但关闭直接写文件：没有 `write_text_file`；Claude 没有 Write/Edit/Bash；Codex 使用只读沙箱 | 是 |
 
-除 `ops_only` 外，所有 profile 都有文件工具（`read_text_file`、`write_text_file`、`list_dir`）；所有 profile 都有论文工具（有论文时）和 `finish`。Claude Code 和 Codex 还会用各自的原生文件工具直接改源码。`ops` 与 `ops_only` 的对照用来回答"结构化编辑操作本身带来什么"：前者允许自由改代码，后者只能用语义操作。poster 任务暂无语义操作，不支持这两档。
+除 `ops_only` 外，所有 profile 都有文件工具（`read_text_file`、`write_text_file`、`list_dir`）；所有 profile 都有论文工具（有论文时）和 `finish`。Claude Code 和 Codex 还会用各自的原生文件工具直接改源码。`ops` 与 `ops_only` 的对照用来回答"结构化操作本身带来什么"：前者允许自由改代码，后者只能用语义操作。poster 任务暂无语义操作，不支持这两档。
 
 ## 不变量
 

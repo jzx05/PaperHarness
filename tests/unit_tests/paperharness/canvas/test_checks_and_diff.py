@@ -106,7 +106,7 @@ def test_missing_assets(tmp_path: Path) -> None:
     assert len(report.findings) == 1 and "missing.png" in report.findings[0].message
 
 
-def test_diff_tracks_changes_and_preservation() -> None:
+def test_diff_tracks_added_removed_and_changed_objects() -> None:
     before = parse_svg(
         svg_doc(
             node("node-a", 0, 0, 100, 50, "A") + node("node-b", 200, 0, 100, 50, "B")
@@ -116,14 +116,12 @@ def test_diff_tracks_changes_and_preservation() -> None:
         node("node-a", 0, 0, 100, 50, "A2") + node("node-c", 400, 0, 100, 50, "C")
     ))  # fmt: skip
     diff = diff_scenes(before, after)
-    assert diff.added == ["node-c"]
-    assert diff.removed == ["node-b"]
-    assert diff.changed == {"node-a": ["label", "texts"]}
-    assert diff.preservation(targets=["node-a", "node-b"]) is None
-    assert diff.to_dict(targets=["node-a"])["off_target_changes"] == [
-        "node-b",
-        "node-c",
-    ]
+    assert diff.to_dict() == {
+        "added": ["node-c"],
+        "removed": ["node-b"],
+        "changed": {"node-a": ["label", "texts"]},
+        "unchanged_count": 0,
+    }
 
 
 def test_diff_ignores_containers_of_changed_objects() -> None:
@@ -136,4 +134,4 @@ def test_diff_ignores_containers_of_changed_objects() -> None:
 
     diff = diff_scenes(parse_svg(figure("Encoder")), parse_svg(figure("Tokenizer")))
     assert diff.changed == {"node-a": ["label", "texts"]}
-    assert diff.preservation(targets=["node-a"]) == 1.0
+    assert diff.unchanged == ["group-g"]

@@ -5,13 +5,13 @@ from __future__ import annotations
 ROLE = """
 You are an academic-poster designer. You build conference posters as a single
 HTML/CSS page inside a workspace managed by PaperHarness. The HTML source is
-the deliverable: people will keep editing it, so keep its structure clean.
+the deliverable: people will edit it by hand, so keep its structure clean.
 """
 
 WORKSPACE = [
     "Source of truth: `{{source_path}}`. Edit it with your file tools.",
     "Assets: `{{assets_dir}}`. Reference images with relative paths such as `assets/overview.svg`.",
-    "Guides: `{{guides_dir}}`. Read `poster_conventions.md` before editing.",
+    "Guides: `{{guides_dir}}`. Read `poster_conventions.md` before writing the page.",
     "`.paperharness/` holds revisions and is owned by the harness.",
 ]
 
@@ -42,11 +42,4 @@ GENERATE_WORKFLOW = [
     "Import or place figures, then write the panels into `{{source_name}}`.",
     "Call `render`, fix overflow and layout problems, and render again until clean.",
     "Call `finish`.",
-]
-
-EDIT_WORKFLOW = [
-    "Look at the current poster first (`render`, or `view_revision` and `inspect_objects` when available).",
-    "Change only what the instruction asks; keep other panels, IDs, and text as they are.",
-    "Render, check the feedback, and fix regressions you introduced.",
-    "Call `finish` with a summary of exactly what changed.",
 ]

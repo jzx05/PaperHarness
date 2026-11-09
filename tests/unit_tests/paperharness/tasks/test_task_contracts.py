@@ -30,18 +30,17 @@ def test_prompt_rendering_is_strict() -> None:
 
 @pytest.mark.parametrize("task", ["figure", "poster"])
 @pytest.mark.parametrize("profile", list(PROFILES))
-@pytest.mark.parametrize("mode", ["generate", "edit"])
 def test_prompts_render_and_name_only_registered_tools(
-    task, profile, mode, figure_toolkit
+    task, profile, figure_toolkit
 ) -> None:
     if task == "poster" and PROFILES[profile].semantic_ops:
         pytest.skip("the poster task has no semantic operations")
     spec = get_task_spec(task)
     options = spec.parse_options(UnsetArgs(), {})
     variables = {
-        "task": task, "mode": mode, "profile": profile, "workspace": "/w", "source_name": spec.source_name,
+        "task": task, "profile": profile, "workspace": "/w", "source_name": spec.source_name,
         "source_path": f"/w/{spec.source_name}", "assets_dir": "/w/assets", "guides_dir": "/g",
-        "has_paper": True, "paper_path": "/w/paper/paper.md", "paper_title": "T", "instruction": "do x",
+        "has_paper": True, "paper_path": "/w/paper/paper.md", "paper_title": "T",
         "memory_index": "", **options,
     }  # fmt: skip
     text = spec.prompts.render("system", variables) + spec.prompts.render(

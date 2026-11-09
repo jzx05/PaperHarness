@@ -20,7 +20,6 @@ from typing import Any
 from paperharness import __version__
 from paperharness.planner.base import (
     MCP_SERVER_NAME,
-    Followups,
     Planner,
     PlannerResult,
     call_tool_async,
@@ -88,11 +87,8 @@ class ClaudeCodePlanner(Planner):
         user_message: str,
         toolkit: Toolkit,
         max_turns: int,
-        followups: Followups | None = None,
     ) -> PlannerResult:
-        return asyncio.run(
-            self._solve(system_prompt, user_message, toolkit, max_turns, followups)
-        )
+        return asyncio.run(self._solve(system_prompt, user_message, toolkit, max_turns))
 
     def _options(
         self, sdk: Any, system_prompt: str, toolkit: Toolkit, max_turns: int
@@ -123,7 +119,6 @@ class ClaudeCodePlanner(Planner):
         user_message: str,
         toolkit: Toolkit,
         max_turns: int,
-        followups: Followups | None,
     ) -> PlannerResult:
         import claude_agent_sdk as sdk
 
@@ -133,14 +128,11 @@ class ClaudeCodePlanner(Planner):
         error: str | None = None
         try:
             async with sdk.ClaudeSDKClient(options=options) as client:
-                message: str | None = user_message
-                while message is not None:
-                    recorder.user(message)
-                    await client.query(message)
-                    await asyncio.wait_for(
-                        _drain(client, recorder), timeout=self._timeout_s
-                    )
-                    message = await asyncio.to_thread(followups) if followups else None
+                recorder.user(user_message)
+                await client.query(user_message)
+                await asyncio.wait_for(
+                    _drain(client, recorder), timeout=self._timeout_s
+                )
         except asyncio.TimeoutError:
             error = f"Claude Agent SDK timed out after {self._timeout_s}s"
         except Exception as exc:

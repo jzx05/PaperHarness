@@ -19,7 +19,6 @@ from paperharness.sources.paper import Paper
 from paperharness.tools.profile import HarnessProfile
 
 PromptFactory = Callable[[Mapping[str, Any]], PromptNode]
-Mode = Literal["generate", "edit"]
 
 
 @dataclass(frozen=True)
@@ -41,15 +40,11 @@ class RunConfig:
     """Everything a task needs to build its toolkit and prompts for one run."""
 
     task: str
-    mode: Mode
     run_tag: str
     run_dir: Path
     profile: HarnessProfile
     #: Task-specific options parsed by ``TaskSpec.parse_options``.
     options: dict[str, Any] = field(default_factory=dict)
-    instruction: str | None = None
-    #: Object IDs an edit is expected to touch (for edit-locality metrics).
-    edit_targets: tuple[str, ...] = ()
     paper: Paper | None = None
     memory: MemoryManager = field(default_factory=lambda: MemoryManager(None))
 

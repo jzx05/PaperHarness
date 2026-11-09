@@ -1,10 +1,11 @@
 """Revision history stored inside a workspace.
 
-Unlike RPent's per-session ``EnvState``, a figure outlives any single agent
-session: users edit it by hand, resume it with new instructions, and reuse it
-in a poster. Every committed state (agent render, manual edit, restore)
-becomes a numbered revision under ``<workspace>/.paperharness/revisions/``
-holding the source snapshot plus the render, scene, and check report.
+Unlike RPent's per-session ``EnvState``, the history lives in the workspace
+and outlives any single agent session, so a figure can be checked again later
+or reused in a poster. Every committed state (session baseline, agent render,
+restore) becomes a numbered revision under
+``<workspace>/.paperharness/revisions/`` holding the source snapshot plus the
+render, scene, and check report.
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ class RevisionHistory:
         """Store the source snapshot and artifacts as the next revision.
 
         Args:
-            action: What produced the revision, e.g. ``render`` or ``manual_edit``.
+            action: What produced the revision, e.g. ``baseline`` or ``render``.
             source_name: Workspace-relative name of the source file.
             source: Source bytes at commit time.
             artifacts: Extra files by name; dicts and lists are stored as JSON.

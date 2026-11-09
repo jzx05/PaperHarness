@@ -26,7 +26,7 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dsh]"
 
 paperharness run --task figure --workspace workspaces/myfig --paper path/to/paper.md \
-  --planner dsh --model deepseek-v4-flash --profile inspect --renderer playwright \
+  --planner dsh --model deepseek-flash --profile inspect --renderer playwright \
   --max-tool-calls 150
 ```
 
@@ -47,11 +47,11 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
 | `system_prompt` | `instructions`（经 MCP server instructions）或 `message`（拼在首条消息前） | `instructions` |
 | `session_id` | dsh 会话 id | `paperharness-<run tag>` |
 
-`--model` 和 `--effort` 对应 SDK 的 `model` 和 `reasoning_effort`。不指定时沿用 SDK 的默认值（`deepseek-v4-flash`）。
+`--model` 和 `--effort` 对应 SDK 的 `model` 和 `reasoning_effort`。不指定时沿用 SDK 的默认值（`deepseek-v4-flash`，纯文本，见下）。
 
 注意事项：
 
-- **图片反馈**：渲染图能否被模型看到，取决于模型是否接受图像输入。对纯文本模型，图片会被替换成一条提示，此时请使用 `inspect` 档，靠结构化的检查报告提供反馈。
+- **图片反馈**：dsh 里只有 `deepseek-flash` 能接收图像。SDK 默认的 `deepseek-v4-flash` 会被当成纯文本模型：渲染图会被替换成一段文字占位，`render`、`inspect` 等档的视觉反馈就此丢失，而且不会报错。需要视觉反馈时请显式传 `--model deepseek-flash`；如果只能用纯文本模型，`inspect` 档仍然会返回结构化的检查报告。
 - **审批**：SDK 默认不把审批请求转给客户端，需要审批的动作会直接失败，不会让无人值守的运行卡住。沙箱为 dsh 的默认值 `workspace-write`。
 - **轮数**：dsh 没有通过 SDK 暴露每会话的步数上限，所以 `--max-turns` 对它不起作用。请用 `--max-tool-calls` 和 `--timeout-s` 控制预算。
 - **离线验证**：`tests/e2e_tests/test_dsh_planner.py` 在真实的 dsh 运行时里加载一个脚本化的假模型插件（`tests/fixtures/dsh_scripted_model.mjs`）。它验证了以下几点：
@@ -65,8 +65,7 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
 2. **编写 planner。** 新建 `paperharness/planner/<agent>.py`，实现 `Planner.solve` 和 `from_context`：
    - agent 需要 URL 连接时复用 `HttpMcpServer`，stdio 或进程内连接用 `build_server`；
    - 用 `runtime.TranscriptWriter` 记录 transcript，用 `loopback_environment()` 让本地连接绕过代理；
-   - 以 `toolkit.finish_result` 作为 finish 的唯一来源；
-   - 交互模式下，每轮结束调用 `followups()` 取下一条指令。
+   - 以 `toolkit.finish_result` 作为 finish 的唯一来源。
 3. **注册。** 在 `paperharness/planner/registry.py` 的 `BUILTIN_PLANNERS` 里加一行；或者在外部包里声明 entry point：
 
    ```toml

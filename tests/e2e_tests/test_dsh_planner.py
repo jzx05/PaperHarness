@@ -60,7 +60,7 @@ def _run(
     )
     run_dir = tmp_path / "run"
     config = RunConfig(
-        task="figure", mode="generate", run_tag="dsh-e2e", run_dir=run_dir,
+        task="figure", run_tag="dsh-e2e", run_dir=run_dir,
         profile=get_profile(profile), options=options, paper=paper,
     )  # fmt: skip
     planner = build_planner(

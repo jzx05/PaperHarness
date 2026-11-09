@@ -1,17 +1,16 @@
 """Object-level diff between two scenes, keyed by stable IDs.
 
-Diffs drive edit evaluation: which objects an instruction touched, whether
-unrelated objects stayed put, and how much of the figure was preserved.
+``diff_revisions`` uses it to show what changed between two revisions: which
+objects were added, removed, or changed, and which fields changed.
 
 An object counts as changed only when its *own* content changes: its
 attributes, its directly owned text, or its own frame (or box when it has no
-frame). A group whose member node was renamed is not itself changed, so
-preservation is not penalized for containment.
+frame). A group whose member node was renamed is not itself changed, so a
+diff names the objects that actually changed rather than their containers.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,45 +28,22 @@ class SceneDiff:
     changed: dict[str, list[str]] = field(default_factory=dict)
     unchanged: list[str] = field(default_factory=list)
 
-    @property
-    def touched(self) -> set[str]:
-        return {*self.added, *self.removed, *self.changed}
-
-    def preservation(self, targets: Iterable[str] = ()) -> float | None:
-        """Share of non-target base objects left unchanged (``None`` if there are none)."""
-        target_set = set(targets)
-        kept = set(self.unchanged)
-        candidates = [
-            i
-            for i in (*self.unchanged, *self.changed, *self.removed)
-            if i not in target_set
-        ]
-        if not candidates:
-            return None
-        return sum(1 for i in candidates if i in kept) / len(candidates)
-
-    def to_dict(self, *, targets: Iterable[str] = ()) -> dict[str, Any]:
-        targets = list(targets)
-        data: dict[str, Any] = {
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable summary."""
+        return {
             "added": self.added,
             "removed": self.removed,
             "changed": self.changed,
             "unchanged_count": len(self.unchanged),
         }
-        if (rate := self.preservation(targets)) is not None:
-            data["preservation"] = round(rate, 4)
-        if targets:
-            data["targets"] = targets
-            data["off_target_changes"] = sorted(self.touched - set(targets))
-        return data
 
 
 def diff_scenes(base: Scene, target: Scene, *, tolerance: float = 0.5) -> SceneDiff:
     """Compare two scenes object by object.
 
     Args:
-        base: Scene before the edit.
-        target: Scene after the edit.
+        base: Scene to compare from.
+        target: Scene to compare to.
         tolerance: Geometry changes up to this many canvas units are ignored.
 
     Returns:

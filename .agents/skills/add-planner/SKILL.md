@@ -21,8 +21,7 @@ or [deepseek_harness.py](../../../paperharness/planner/deepseek_harness.py)
 3. Expose tools through `HttpMcpServer` (URL-based agents) or `build_server`
    (stdio/in-process). Pass the system prompt through the agent's native
    instruction channel; MCP server `instructions` work for clients that read them.
-4. Treat `toolkit.finish_result` as the only finish signal. Call `followups()`
-   after each round for interactive editing. Record with
+4. Treat `toolkit.finish_result` as the only finish signal. Record with
    `runtime.TranscriptWriter`; sum usage from one event type to avoid double
    counting.
 5. Honor `context.direct_writes`: remove the agent's native write tools for

@@ -1,8 +1,9 @@
-"""Figure toolkit: revisions, profiles, manual edits, rounds, and the offline CLI run."""
+"""Figure toolkit: revisions, profiles, semantic operations, and the offline CLI run."""
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from paperharness.cli.main import main
@@ -83,19 +84,24 @@ def test_parse_errors_reach_the_agent(figure_toolkit) -> None:
     assert toolkit.verdict().passed is False
 
 
-def test_manual_edits_become_revisions_and_unchanged_render_is_reused(
-    figure_toolkit,
-) -> None:
+def test_unchanged_render_is_reused(figure_toolkit) -> None:
     toolkit = figure_toolkit(GOOD)
     first = toolkit.execute_tool("render", {})
     again = toolkit.execute_tool("render", {})
     assert again.data["revision"] == first.data["revision"]
     assert "unchanged" in again.data["note"]
-    toolkit.workspace.write_source(GOOD.replace("Decoder", "Generator"))
-    toolkit.begin_round("rename the decoder")
-    latest = toolkit.history.latest()
-    assert latest.action == "manual_edit"
-    assert toolkit.round_baseline == latest.index
+
+
+def test_each_session_starts_from_a_baseline_revision(figure_toolkit) -> None:
+    first = figure_toolkit(GOOD)
+    assert first.baseline == 0
+    first.close()
+    # A source that changed between sessions becomes the next session's baseline.
+    second = figure_toolkit(GOOD.replace("Decoder", "Generator"))
+    assert second.baseline == 1
+    assert [r.action for r in second.history.all()] == ["baseline", "baseline"]
+    second.close()
+    assert figure_toolkit().baseline == 1
 
 
 def test_restore_and_diff(figure_toolkit) -> None:
@@ -108,6 +114,9 @@ def test_restore_and_diff(figure_toolkit) -> None:
     toolkit.execute_tool("render", {})
     diff = toolkit.execute_tool("diff_revisions", {"base": base}).data
     assert diff["changed"] == {"node-a": ["label", "texts"]}
+    # Without a base, the diff starts from the session's baseline revision.
+    assert base == toolkit.baseline
+    assert toolkit.execute_tool("diff_revisions", {}).data == diff
     restored = toolkit.execute_tool("restore_revision", {"revision": base})
     assert restored.data["restored_from"] == base
     assert "Encoder" in toolkit.workspace.read_source()
@@ -149,7 +158,7 @@ def test_semantic_ops_edit_by_id(figure_toolkit) -> None:
     )
 
 
-def test_offline_cli_run_and_edit(tmp_path: Path) -> None:
+def test_offline_cli_run(tmp_path: Path) -> None:
     workspace, run_dir = tmp_path / "ws", tmp_path / "run"
     status = main([
         "--log-level", "WARNING", "run", "--task", "figure", "--workspace", str(workspace),
@@ -158,10 +167,11 @@ def test_offline_cli_run_and_edit(tmp_path: Path) -> None:
     ])  # fmt: skip
     assert status == 0
     record = json.loads((run_dir / "result.json").read_text())
+    assert re.fullmatch(r"figure-\d{8}-\d{6}", record["run_tag"])
     assert record["agent_finish"]["status"] == "success"
     assert record["verdict"]["passed"] is True
     # The baseline (template) is recorded before the session; the agent's two renders follow.
-    assert record["revisions"]["session_baseline"] == 0
+    assert record["revisions"]["baseline"] == 0
     assert record["revisions"]["created"] == 2
     assert (run_dir / "trace.jsonl").read_text().count("\n") == 7
     assert (
@@ -169,23 +179,3 @@ def test_offline_cli_run_and_edit(tmp_path: Path) -> None:
         in (run_dir / "system_prompt.md").read_text()
         + (run_dir / "tools.json").read_text()
     )
-
-    script = tmp_path / "edit.json"
-    script.write_text(json.dumps({"steps": [
-        {"tool": "set_text", "args": {"id": "node-critic", "text": "Scorer"}},
-        {"tool": "finish", "args": {"status": "success", "summary": "renamed critic"}},
-    ]}))  # fmt: skip
-    edit_dir = tmp_path / "edit"
-    status = main([
-        "--log-level", "WARNING", "run", "--workspace", str(workspace), "--planner", "scripted",
-        "--script", str(script), "--renderer", "null", "--profile", "ops", "--run-dir", str(edit_dir),
-        "--instruction", "Rename the critic to Scorer", "--edit-target", "node-critic",
-    ])  # fmt: skip
-    assert status == 0
-    edit = json.loads((edit_dir / "result.json").read_text())
-    assert edit["mode"] == "edit"
-    session_edit = edit["metrics"]["session_edit"]
-    # Only the renamed node changed; its enclosing group is not counted as changed.
-    assert session_edit["changed"] == {"node-critic": ["label", "texts"]}
-    assert session_edit["off_target_changes"] == []
-    assert session_edit["preservation"] == 1.0

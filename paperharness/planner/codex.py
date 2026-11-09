@@ -20,7 +20,6 @@ from typing import Any
 
 from paperharness.planner.base import (
     MCP_SERVER_NAME,
-    Followups,
     Planner,
     PlannerResult,
     loopback_environment,
@@ -78,7 +77,6 @@ class CodexPlanner(Planner):
         user_message: str,
         toolkit: Toolkit,
         max_turns: int,
-        followups: Followups | None = None,
     ) -> PlannerResult:
         server = HttpMcpServer(toolkit)
         url = server.start()
@@ -88,7 +86,7 @@ class CodexPlanner(Planner):
         error: str | None = None
         worker = threading.Thread(
             target=self._run,
-            args=(url, system_prompt, user_message, recorder, state, followups),
+            args=(url, system_prompt, user_message, recorder, state),
             name="codex-sdk",
             daemon=True,
         )
@@ -122,7 +120,6 @@ class CodexPlanner(Planner):
         user_message: str,
         recorder: _Recorder,
         state: dict[str, Any],
-        followups: Followups | None,
     ) -> None:
         import openai_codex
         from openai_codex.generated.v2_all import ReasoningEffort
@@ -147,19 +144,16 @@ class CodexPlanner(Planner):
                     sandbox=openai_codex.Sandbox[self._sandbox],
                     developer_instructions=system_prompt,
                 )
-                message: str | None = user_message
-                while message is not None:
-                    recorder.user(message)
-                    turn = thread.turn(message, **turn_options)
-                    state["turn"] = turn
-                    for event in turn.stream():
-                        recorder.observe(event)
-                        if recorder.turns >= recorder.max_turns and not state.get(
-                            "interrupted"
-                        ):
-                            state["interrupted"] = True
-                            _interrupt(state)
-                    message = followups() if followups else None
+                recorder.user(user_message)
+                turn = thread.turn(user_message, **turn_options)
+                state["turn"] = turn
+                for event in turn.stream():
+                    recorder.observe(event)
+                    if recorder.turns >= recorder.max_turns and not state.get(
+                        "interrupted"
+                    ):
+                        state["interrupted"] = True
+                        _interrupt(state)
         except Exception as exc:
             logger.exception("Codex SDK session failed")
             state["error"] = exc

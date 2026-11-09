@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from paperharness.planner.base import Followups, Planner, PlannerResult
+from paperharness.planner.base import Planner, PlannerResult
 from paperharness.planner.registry import PlannerContext
 from paperharness.tools.toolkit import Toolkit
 
@@ -60,7 +60,6 @@ class ScriptedPlanner(Planner):
         user_message: str,
         toolkit: Toolkit,
         max_turns: int,
-        followups: Followups | None = None,
     ) -> PlannerResult:
         started = time.perf_counter()
         calls = 0

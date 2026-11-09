@@ -17,8 +17,8 @@ with documentation instead of assuming either is correct.
 - `paperharness/canvas/`: the shared creation environment: workspace, scene
   model, SVG/HTML parsing, renderers, checks, diffs, overlays, and
   `CanvasToolkit`.
-- `paperharness/session/`: revision history and the session runner (rounds,
-  run records).
+- `paperharness/session/`: revision history and the session runner (run
+  records).
 - `paperharness/tasks/`: task contracts and discovery. `tasks/<task>/` owns each
   concrete task: spec and options, toolkit, prompts, guides, templates.
 - `paperharness/sources/`, `memory/`, `evaluation/`, `prompt/`, `cli/`, `utils/`:

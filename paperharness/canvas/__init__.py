@@ -1,7 +1,7 @@
 """The shared creation environment: workspace, scene model, rendering, checks, diffs.
 
 Figures (SVG) and posters (HTML) use the same scene model, checks, and diff,
-which is what lets a figure be edited, re-checked, and reused in a poster.
+which is what lets a figure be re-checked later and reused in a poster.
 """
 
 from paperharness.canvas.checks import (

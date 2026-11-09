@@ -27,6 +27,6 @@ def get_runs_dir() -> Path:
     return get_repo_root() / "runs"
 
 
-def default_run_tag(task: str, mode: str) -> str:
-    """Build a sortable run tag such as ``figure-generate-20261108-213000``."""
-    return f"{task}-{mode}-{time.strftime('%Y%m%d-%H%M%S')}"
+def default_run_tag(task: str) -> str:
+    """Build a sortable run tag such as ``figure-20261108-213000``."""
+    return f"{task}-{time.strftime('%Y%m%d-%H%M%S')}"

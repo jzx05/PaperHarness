@@ -11,19 +11,11 @@ DEFAULT_BRIEF = (
 )
 
 TASK_GENERATE = """
-- mode: generate
 - poster: <brief>
 - paper: <paper>
 - page: {{page_width}} x {{page_height}} CSS px
 """
 
-TASK_EDIT = """
-- mode: edit
-- instruction: {{instruction}}
-- paper: <paper>
-"""
-
 BEGIN_GENERATE = (
     "Read the guides and the paper, plan the poster, then build, render, and iterate."
 )
-BEGIN_EDIT = "Inspect the current poster, then apply the instruction."

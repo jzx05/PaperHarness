@@ -28,7 +28,6 @@ the rendered prompts, and `tools.json`; the workspace holds every revision.
 Report:
 
 - verdict pass rate and error/warning counts (`result.json:verdict`);
-- for edits, `metrics.session_edit` (changed, off-target changes, preservation);
 - cost and effort: `planner_stats` (tokens, cost), tool calls, revisions, time.
 
 The agent's `finish` status is a claim; never report it as success. Visual

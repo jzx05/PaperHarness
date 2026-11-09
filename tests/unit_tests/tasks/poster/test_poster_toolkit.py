@@ -45,7 +45,7 @@ def test_import_figure_records_provenance(tmp_path: Path) -> None:
         poster_spec, tmp_path / "poster", options=options, paper_file=None
     )
     config = RunConfig(
-        task="poster", mode="generate", run_tag="t", run_dir=tmp_path / "run",
+        task="poster", run_tag="t", run_dir=tmp_path / "run",
         profile=get_profile("inspect"), options=options,
     )  # fmt: skip
     toolkit = get_toolkit(

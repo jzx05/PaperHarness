@@ -36,7 +36,7 @@ from paperharness.utils.templates import substitute
 
 logger = get_logger("toolkit")
 
-#: ``finish(status="success")`` is refused at most this many times per round
+#: ``finish(status="success")`` is refused at most this many times per session
 #: when checks fail, so imperfect checks cannot trap the agent.
 MAX_FINISH_REFUSALS = 2
 
@@ -279,13 +279,8 @@ class Toolkit:
 
     @property
     def finish_result(self) -> dict[str, Any] | None:
-        """The accepted ``finish`` call of the current round, if any."""
+        """The accepted ``finish`` call of this session, if any."""
         return self._finish
-
-    def reset_finish(self) -> None:
-        """Start a new round of an interactive session."""
-        self._finish = None
-        self._finish_refusals = 0
 
     # ------------------------------------------------------------------
     # Trace

@@ -4,8 +4,8 @@ Subcommands:
 
 * ``tasks``  list task plugins.
 * ``init``   create a workspace (optionally attaching a paper).
-* ``run``    run an agent session (generate, edit, or interactive editing).
-* ``check``  render and check the current source, recording manual edits.
+* ``run``    run an agent session that generates the figure or poster.
+* ``check``  render and check the current source, recording it if it changed.
 * ``mcp``    serve a workspace's tools over stdio for any MCP client.
 
 Task plugins add their own options; the task comes from ``--task`` or, for an
@@ -107,27 +107,13 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
     run.add_argument("--effort", help="reasoning effort passed to the agent SDK")
     run.add_argument("--profile", choices=list(PROFILES), default="inspect")
     run.add_argument("--renderer", choices=["auto", *RENDERERS], default="auto")
-    run.add_argument("--instruction", help="edit instruction; implies edit mode")
-    run.add_argument(
-        "--edit-target",
-        action="append",
-        default=[],
-        help="object ID the edit should touch (repeatable)",
-    )
-    run.add_argument(
-        "--interactive",
-        action="store_true",
-        help="read further instructions from stdin after each round",
-    )
     run.add_argument("--max-turns", type=int, default=80)
     run.add_argument("--timeout-s", type=int, default=1800)
     run.add_argument("--budget-usd", type=float, help="Claude Agent SDK spending cap")
     run.add_argument(
         "--allow-bash", action="store_true", help="give Claude Code the Bash tool"
     )
-    run.add_argument(
-        "--run-dir", type=Path, help="defaults to runs/<task>-<mode>-<timestamp>"
-    )
+    run.add_argument("--run-dir", type=Path, help="defaults to runs/<task>-<timestamp>")
     run.add_argument("--memory-dir", type=Path)
     run.add_argument(
         "--memory-access", choices=["none", "read_only", "inbox_write"], default="none"
@@ -198,10 +184,9 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     workspace, paper = prepare_workspace(
         spec, args.workspace, options=options, paper_file=args.paper
     )
-    mode = "edit" if args.instruction else "generate"
-    if mode == "generate" and paper is None and not options.get("brief"):
+    if paper is None and not options.get("brief"):
         raise ValueError("generation needs --paper or a task brief")
-    run_tag = default_run_tag(spec.name, mode)
+    run_tag = default_run_tag(spec.name)
     run_dir = (args.run_dir or get_runs_dir() / run_tag).resolve()
     setup_logging(args.log_level, run_dir / "run.log")
     memory = MemoryManager(
@@ -211,13 +196,10 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     )
     config = RunConfig(
         task=spec.name,
-        mode=mode,
         run_tag=run_tag,
         run_dir=run_dir,
         profile=get_profile(args.profile),
         options=options,
-        instruction=args.instruction,
-        edit_targets=tuple(args.edit_target),
         paper=paper,
         memory=memory,
     )
@@ -246,7 +228,6 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
             renderer=renderer,
             max_turns=args.max_turns,
             model=args.model,
-            next_instruction=_stdin_instructions if args.interactive else None,
             tool_budget=args.max_tool_calls,
         )
     verdict = record.verdict or {}
@@ -261,14 +242,6 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     return 0 if verdict.get("passed") else 1
 
 
-def _stdin_instructions() -> str | None:
-    try:
-        line = input("\nNext instruction (empty line or 'exit' to stop)> ").strip()
-    except EOFError:
-        return None
-    return None if line.lower() in ("", "exit", "quit") else line
-
-
 def _toolkit_for(
     args: argparse.Namespace, spec: TaskSpec, profile: str, renderer: Any
 ) -> Any:
@@ -277,8 +250,7 @@ def _toolkit_for(
     _, paper = prepare_workspace(spec, args.workspace, options=options, paper_file=None)
     config = RunConfig(
         task=spec.name,
-        mode="edit",
-        run_tag=default_run_tag(spec.name, args.command),
+        run_tag=default_run_tag(spec.name),
         run_dir=get_runs_dir() / "adhoc",
         profile=get_profile(profile),
         options=options,
@@ -296,7 +268,7 @@ def _toolkit_for(
 def _cmd_check(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     spec = _require_spec(spec)
     with make_renderer(args.renderer) as renderer:
-        # Opening the toolkit records the current source if it changed (manual edits).
+        # Opening the toolkit records the current source as a baseline if it changed.
         toolkit = _toolkit_for(args, spec, "inspect", renderer)
         try:
             revision = toolkit.history.get(-1)

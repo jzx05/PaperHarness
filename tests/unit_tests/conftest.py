@@ -38,7 +38,6 @@ def figure_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
             workspace.write_source(svg)
         config = RunConfig(
             task="figure",
-            mode="generate",
             run_tag="test",
             run_dir=tmp_path / "run",
             profile=get_profile(profile),

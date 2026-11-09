@@ -2,17 +2,17 @@
 
 PaperHarness 是一个面向科研视觉创作的领域 harness。底座是 Claude Code、Codex 等现成 coding agent，agent 直接编写、渲染、检查、修改论文配图和学术海报的源代码，harness 负责其余部分：
 
-- **代码即真源**：产物是带语义标注的 SVG（配图）或 HTML（海报）。人可以用任意编辑器改，agent 可以接着改，也可以复用进海报。
+- **代码即真源**：产物是带语义标注的 SVG（配图）或 HTML（海报）。人可以用任意编辑器修改，也可以把配图复用进海报。
 - **可观察、可检查的闭环**：每次提交都记为一个 revision，包含源码快照、渲染图、对象场景（ID、角色、框、关系）和确定性检查报告，agent 据此决定下一步。
 - **环境判定与 agent 自报分开**：`finish` 只是 agent 的声明；成功与否以环境对最终产物的检查结果（verdict）为准。
-- **三类任务共用一套环境**：配图生成、连续编辑、论文转海报共用工作区、场景模型、检查和 diff；配图可以连同来源记录一起导入海报。
+- **两类任务共用一套环境**：配图生成（论文 → 方法图）和论文转海报共用工作区、场景模型、检查和 diff；配图可以连同来源记录一起导入海报。
 
 架构参考 [RPent](https://github.com/RLinf/RPent)（[Harness VLA](https://arxiv.org/abs/2607.08448)）的组织方式：现成 agent、领域操作、环境状态、执行反馈组成闭环。
 
 ## 架构
 
 ```text
-论文 / 绘图需求 / 编辑指令
+论文 / 绘图需求
             │
             ▼
 ┌───────────────────────────┐   Claude Agent SDK（进程内 MCP server）
@@ -46,12 +46,12 @@ PaperHarness 是一个面向科研视觉创作的领域 harness。底座是 Clau
 | `robots/<robot>/` 环境插件 | `tasks/<task>/` 任务插件：`figure`、`poster` |
 | `RobotSpec` + `get_toolkit` | `TaskSpec` + `get_toolkit` |
 | 动作工具执行后自动采集环境状态 | 改动源码的工具执行后自动记录 revision（渲染、测量、检查） |
-| `EnvState`（单次会话） | `Workspace` + `RevisionHistory`（跨会话持久，手动编辑也计入） |
+| `EnvState`（单次会话） | `Workspace` + `RevisionHistory`（跨会话持久） |
 | `solved()` 以环境为准 | `verdict()` 以确定性检查为准 |
 | VLA 和运动原语 | 直接写代码（agent 原生文件工具），或基于 ID 的语义操作（`ops` profile） |
 | planner：`claude_code`、`codex`、`api`、`flash` | planner：`claude_code`、`codex`、`dsh`（DeepSeek Harness）、`scripted`；注册表加 entry point，任何 agent 都可以接入 |
 | memory（inbox → 合并发布） | memory（可选，默认关闭） |
-| Dashboard | 尚无；`paperharness mcp` 可把工具挂到任意 MCP 客户端，做交互式编辑 |
+| Dashboard | 尚无；`paperharness mcp` 可把工具挂到任意 MCP 客户端上使用 |
 
 ## 目录
 
@@ -60,7 +60,7 @@ paperharness/
   planner/     Claude / Codex / scripted adapter；MCP 桥（stdio、HTTP）
   tools/       @tool 声明、Toolkit 调度与观测、harness profile、文件工具
   canvas/      workspace、scene、SVG/HTML 解析、渲染器、检查、diff、叠加图、CanvasToolkit
-  session/     revision 历史；session runner（多轮编辑、运行记录）
+  session/     revision 历史；session runner（运行记录）
   tasks/       任务契约与注册表
   sources/     论文加载（Markdown、LaTeX、TXT、PDF 文本）与论文工具
   memory/      可选的跨会话记忆（只读语料 + 写入 inbox）
@@ -115,32 +115,20 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
 ```bash
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dsh]"
 paperharness run --task figure --workspace workspaces/myfig --paper path/to/paper.md \
-  --planner dsh --model deepseek-v4-flash --profile inspect --max-tool-calls 150
+  --planner dsh --model deepseek-flash --profile inspect --max-tool-calls 150
 ```
+
+dsh 里只有 `deepseek-flash` 能接收图像。SDK 默认的 `deepseek-v4-flash` 会被当成纯文本模型：渲染图会被替换成一段文字占位，`render`、`inspect` 等档的视觉反馈就此丢失，而且不会报错。所以示例显式指定了 `--model deepseek-flash`。
 
 需要提供 `DEEPSEEK_API_KEY`，或使用 harness home 里的登录凭据；home 默认是 `~/.paperharness/dsh-home`，可以用 `--planner-option dsh_home=...` 修改。其他 agent 的接入方式、各 planner 的参数和注意事项见 [docs/agents.md](docs/agents.md)。
 
-### 连续编辑
-
-```bash
-# 单条指令；--edit-target 用于统计编辑局部性
-paperharness run --workspace workspaces/myfig --planner claude_code \
-  --instruction "改成纵向布局，并加一条从 Critic 指回 Planner 的虚线反馈边" \
-  --edit-target node-critic --edit-target node-planner
-# 交互式：每轮结束后从终端读取下一条指令
-paperharness run --workspace workspaces/myfig --planner claude_code --interactive \
-  --instruction "先把配色换成灰度友好的"
-```
-
-### 手动编辑
-
-用 Inkscape 或任意编辑器修改 `workspaces/myfig/figure.svg`，然后运行：
+### 重新检查
 
 ```bash
 paperharness check --workspace workspaces/myfig
 ```
 
-这条命令把手动编辑记为一个新的 revision，渲染并检查后输出报告。之后 agent 在这个状态上继续工作。
+渲染并检查 workspace 当前的源码，输出检查报告。如果源码与最新的 revision 不一致，会先把当前源码记为一个新的 revision。
 
 ### 在 Claude Code 或 Codex 的交互界面里使用
 
@@ -165,20 +153,20 @@ paperharness run --task poster --workspace workspaces/myposter --paper path/to/p
 | `code` | 写代码；`render` 只报告解析或渲染错误，不返回图 |
 | `render` | 增加渲染图 |
 | `inspect` | 增加对象场景、检查结果、ID 叠加图；检查有错误时拒绝 `finish(success)`，最多两次 |
-| `ops` | 增加基于稳定 ID 的语义编辑操作 |
-| `ops_only` | 只能通过语义操作修改源码，关闭直接写文件（用于编辑实验） |
+| `ops` | 增加基于稳定 ID 的语义操作 |
+| `ops_only` | 只能通过语义操作修改源码，关闭直接写文件 |
 
 各档之间只有返回给 agent 的观测和注册的工具不同；revision 的记录方式和 verdict 的计算方式完全一致，所以结果可以直接比较。`code` 和 `render` 档隐藏的检查结果，会话期间不会写盘，agent 用自己的文件工具也读不到。详见 [docs/harness_profiles.md](docs/harness_profiles.md)。
 
 ## 运行产物
 
-- `runs/<tag>/`：`result.json`（verdict、agent 自报、revision、工具调用、token/成本、每轮编辑的 diff）、`trace.jsonl`、`transcript.jsonl`、渲染后的 prompt 与 `tools.json`。
+- `runs/<tag>/`：tag 默认为 `<task>-<时间戳>`，也可以用 `--run-dir` 指定目录。其中有 `result.json`（verdict、agent 自报、revision、工具调用、token/成本）、`trace.jsonl`、`transcript.jsonl`、渲染后的 prompt 与 `tools.json`。
 - `<workspace>/.paperharness/revisions/rNNN/`：每个 revision 的源码快照、`render.png`、`overlay.png`、`scene.json`、`report.json`。
 
 ## 当前状态
 
 已验证：
-- 61 个离线单元测试；
+- 54 个离线单元测试；
 - 4 个端到端测试：
   - 2 个浏览器测试，用本机 Chrome 通过 Playwright 跑；
   - 2 个 DeepSeek Harness 测试，在真实的 dsh 运行时（deepseek-harness-sdk 0.2.1rc2）里加载脚本化的假模型，经 MCP 调用 harness 工具；

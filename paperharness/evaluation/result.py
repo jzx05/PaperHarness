@@ -19,7 +19,6 @@ class RunRecord:
     """Everything needed to compare runs across planners and profiles."""
 
     task: str
-    mode: str
     run_tag: str
     planner: str
     model: str | None
@@ -33,8 +32,6 @@ class RunRecord:
     revisions: dict[str, Any] = field(default_factory=dict)
     tool_calls: dict[str, int] = field(default_factory=dict)
     planner_stats: dict[str, Any] = field(default_factory=dict)
-    rounds: list[dict[str, Any]] = field(default_factory=list)
-    metrics: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

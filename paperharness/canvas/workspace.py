@@ -11,9 +11,9 @@ Layout::
         revisions.json             # revision manifest
         revisions/r000/ ...        # source snapshot, render, scene, report
 
-Agents, people, and other tools may all edit the source. The harness turns
-every observed state into a revision, so manual edits and agent edits share
-one history.
+The source file is the source of truth. The harness records its states as
+revisions (the baseline each session starts from, every render, restores, and
+the final state), so all sessions on a workspace share one history.
 """
 
 from __future__ import annotations

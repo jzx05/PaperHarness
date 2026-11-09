@@ -3,13 +3,14 @@
 ``CanvasToolkit`` turns the workspace into an observable environment:
 
 * ``capture`` commits the current source as a revision: measure (parse and
-  render), run checks, store artifacts. ``render`` and every editing tool end
-  with a capture, so each step of the agent leaves an inspectable state.
+  render), run checks, store artifacts. ``render`` and every tool that changes
+  the source end with a capture, so each step of the agent leaves an
+  inspectable state.
 * Observations are filtered by the harness profile; the stored revision and
   the verdict are not, which keeps profiles comparable.
-* Sessions start by syncing a baseline: if the source changed since the last
-  revision (a manual edit, another tool), that state is recorded first, so
-  agents always edit on top of what the person actually has.
+* Each session starts from a baseline revision that holds the starting
+  source; it is recorded first unless the latest revision already matches.
+  ``diff_revisions`` compares against it by default.
 """
 
 from __future__ import annotations
@@ -80,9 +81,8 @@ class CanvasToolkit(Toolkit):
         self._register_canvas_tools()
         if paper is not None:
             self.add_tools(iter_tools(PaperTools(paper)))
-        self.session_baseline = self.sync_baseline()
-        self.round_baseline = self.session_baseline
-        self.round_instruction: str | None = None
+        #: Revision holding the source this session started from.
+        self.baseline = self.sync_baseline()
 
     # ------------------------------------------------------------------
     # Subclass hooks
@@ -162,6 +162,11 @@ class CanvasToolkit(Toolkit):
         held = self._deferred.get(revision.index)
         return held["artifacts"].get(name) if held else None
 
+    def scene_at(self, index: int) -> Scene | None:
+        """Scene of a revision, including held-back results; ``None`` if it has none."""
+        data = self.structured(self.history.get(index), "scene.json")
+        return Scene.from_dict(data) if data is not None else None
+
     def flush_deferred(self) -> None:
         """Write held-back scenes, reports, and summaries into their revisions."""
         for index, held in sorted(self._deferred.items()):
@@ -176,15 +181,11 @@ class CanvasToolkit(Toolkit):
         super().close()
 
     def sync_baseline(self) -> int:
-        """Record the current source if it differs from the latest revision; return its index."""
-        latest = self.history.latest()
-        if (
-            latest is not None
-            and latest.source_sha256 == self.workspace.source_sha256()
-        ):
+        """Return the revision holding the current source, recording a ``baseline`` if none does."""
+        latest = self._source_unchanged()
+        if latest is not None:
             return latest.index
-        action = "baseline" if latest is None else "manual_edit"
-        revision, _, _ = self.capture(action)
+        revision, _, _ = self.capture("baseline")
         return revision.index
 
     def _source_unchanged(self) -> Revision | None:
@@ -293,33 +294,6 @@ class CanvasToolkit(Toolkit):
         )
 
     # ------------------------------------------------------------------
-    # Rounds (continuous editing)
-    # ------------------------------------------------------------------
-
-    def begin_round(self, instruction: str) -> None:
-        """Start a new instruction round, picking up edits made in between."""
-        self.reset_finish()
-        self.round_baseline = self.sync_baseline()
-        self.round_instruction = instruction
-
-    def scene_at(self, index: int) -> Scene | None:
-        data = self.structured(self.history.get(index), "scene.json")
-        return Scene.from_dict(data) if data is not None else None
-
-    def edit_metrics(self, base: int, *, targets: Sequence[str] = ()) -> dict[str, Any]:
-        """Diff the latest revision against ``base``."""
-        latest = self.history.latest()
-        before, after = self.scene_at(base), self.scene_at(-1)
-        if latest is None or before is None or after is None:
-            return {"available": False}
-        diff = diff_scenes(before, after)
-        return {
-            "base_revision": base,
-            "final_revision": latest.index,
-            **diff.to_dict(targets=targets),
-        }
-
-    # ------------------------------------------------------------------
     # Tool registration
     # ------------------------------------------------------------------
 
@@ -423,12 +397,12 @@ class CanvasTools:
         """Compare two revisions object by object: added, removed, and changed IDs.
 
         Args:
-            base: Base revision; defaults to the revision this instruction started from.
+            base: Base revision; defaults to the revision this session started from.
             target: Target revision; defaults to the latest.
         """
         toolkit = self._toolkit
         base_index = (
-            toolkit.round_baseline if base is None else toolkit.history.get(base).index
+            toolkit.baseline if base is None else toolkit.history.get(base).index
         )
         target_index = toolkit.history.get(target).index
         before, after = toolkit.scene_at(base_index), toolkit.scene_at(target_index)

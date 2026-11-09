@@ -7,7 +7,7 @@ PaperHarness 的产物是源代码：配图是 SVG，海报是单文件 HTML。h
 | 属性 | 含义 |
 | --- | --- |
 | `data-ph-role` | `node`、`edge`、`group`、`label`、`legend`、`title`、`panel`、`figure` |
-| `id` | 有 role 的元素必须有 id，且唯一。id 是跨编辑稳定的对象标识 |
+| `id` | 有 role 的元素必须有 id，且唯一。id 是跨 revision 稳定的对象标识 |
 | `data-ph-from` / `data-ph-to` | 边的起点、终点对象 id |
 | `data-ph-frame` | 指定节点的边框形状；默认取节点里第一个直属形状 |
 | `data-ph-label` | 规范标签；文字被缩写或折行时使用 |
@@ -31,12 +31,12 @@ PaperHarness 的产物是源代码：配图是 SVG，海报是单文件 HTML。h
 
 依赖文字几何的检查（文字溢出、文字碰撞、组包含）在 `approx` 下降级为 warning，避免误报变成"错误"。节点重叠在两边都有边框形状时按 error 处理。边的端点和节点边框都来自源码坐标，两种模式下都是准确的：端点离开节点边框（箭头悬空）记为 error；端点陷进节点内部（箭头可能被遮住）记为 warning。
 
-## Revision 与手动编辑
+## Revision 与 baseline
 
-源码是唯一真源。toolkit 每次构造时（`run`、`check`、`mcp`），以及交互模式每轮开始时，都会比较源码哈希与最新 revision。不一致就先记录一个 `manual_edit` revision。因此人和 agent 的修改落在同一条历史上，agent 总是在用户实际拥有的状态上继续工作。
+源码是唯一真源。toolkit 每次构造时（`run`、`check`、`mcp`）都会比较源码哈希与最新 revision；不一致时（包括新 workspace 还没有任何 revision），先把当前源码记为一个 `baseline` revision。本次会话就从这个 baseline 开始，`diff_revisions` 默认也以它为对比基准。
 
 ## 可编辑性与 diff
 
 这里的"可编辑"指对象级可编辑：文字、节点、边、分组、海报面板都是可以单独寻址、修改的源码元素。整张位图嵌进 SVG 或 HTML 不算。
 
-diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文字、自身边框（没有边框时用外接框）。成员节点改名不算分组本身改动，这样"无关元素保持率"不会因为容器关系被低估。HTML 场景没有直属文字的信息，会退回比较对象的全部文字。
+diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文字、自身边框（没有边框时用外接框）。成员节点改名不算分组本身改动，所以 diff 只列出真正改动的对象，不会把外层容器也算进去。HTML 场景没有直属文字的信息，会退回比较对象的全部文字。

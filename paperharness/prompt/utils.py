@@ -2,8 +2,8 @@
 
 Prompts are nested Python values: strings, lists (bullets), ``Numbered``
 lists, and mappings (titled sections). Keeping prompts in code lets tasks
-assemble them from the active profile and mode, and keeps ``{{variables}}``
-checked: rendering fails on unknown placeholders.
+assemble them from the active profile and run variables, and keeps
+``{{variables}}`` checked: rendering fails on unknown placeholders.
 """
 
 from __future__ import annotations

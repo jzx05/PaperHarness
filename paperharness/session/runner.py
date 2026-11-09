@@ -1,8 +1,8 @@
 """Run one agent session on a workspace.
 
 The runner owns everything around the planner: preparing the workspace and
-paper, rendering prompts, tracking instruction rounds (continuous editing),
-and writing the run record with the environment's final verdict.
+paper, rendering prompts, and writing the run record with the environment's
+final verdict.
 """
 
 from __future__ import annotations
@@ -10,11 +10,10 @@ from __future__ import annotations
 import json
 import shutil
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from paperharness.canvas.toolkit import CanvasToolkit
 from paperharness.canvas.workspace import Workspace
 from paperharness.evaluation.result import RunRecord, write_run_record
 from paperharness.planner.base import Planner
@@ -77,7 +76,6 @@ def prompt_variables(
     normalized = workspace.paper_dir / NORMALIZED_PAPER
     variables: dict[str, Any] = {
         "task": spec.name,
-        "mode": config.mode,
         "profile": config.profile.name,
         "workspace": str(workspace.root),
         "source_name": workspace.source_name,
@@ -87,50 +85,12 @@ def prompt_variables(
         "has_paper": normalized.is_file(),
         "paper_path": str(normalized) if normalized.is_file() else "(none)",
         "paper_title": config.paper.title if config.paper else "(none)",
-        "instruction": config.instruction or "",
         "memory_index": config.memory.index_text(),
     }
     for key, value in config.options.items():
         if isinstance(value, (str, int, float, bool)):
             variables.setdefault(key, value)
     return variables
-
-
-class _Rounds:
-    """Track instruction rounds and close each with a verdict and an edit diff."""
-
-    def __init__(self, toolkit: CanvasToolkit, config: RunConfig) -> None:
-        self._toolkit = toolkit
-        self._config = config
-        self.records: list[dict[str, Any]] = []
-        self.open = True
-
-    def close(self) -> None:
-        if not self.open:
-            return
-        toolkit = self._toolkit
-        targets = self._config.edit_targets if not self.records else ()
-        self.records.append(
-            {
-                "instruction": toolkit.round_instruction
-                or self._config.instruction
-                or self._config.mode,
-                "baseline_revision": toolkit.round_baseline,
-                "agent_finish": toolkit.finish_result,
-                "verdict": toolkit.verdict().to_dict(limit=10),
-                "edit": toolkit.edit_metrics(toolkit.round_baseline, targets=targets),
-            }
-        )
-        self.open = False
-
-    def next(self, source: Callable[[], str | None]) -> str | None:
-        self.close()
-        instruction = source()
-        if not instruction:
-            return None
-        self._toolkit.begin_round(instruction)
-        self.open = True
-        return instruction
 
 
 def run_session(
@@ -142,7 +102,6 @@ def run_session(
     renderer: Any,
     max_turns: int,
     model: str | None = None,
-    next_instruction: Callable[[], str | None] | None = None,
     tool_budget: int | None = None,
 ) -> RunRecord:
     """Run a planner session and write ``result.json`` into the run directory."""
@@ -166,10 +125,6 @@ def run_session(
             {"name": t.name, "description": t.description, "input_schema": t.input_schema}
             for t in toolkit.list_tools()
         ])  # fmt: skip
-        rounds = _Rounds(toolkit, config)
-        followups = (
-            (lambda: rounds.next(next_instruction)) if next_instruction else None
-        )
         logger.info(
             "planner %s starting (%d tools)", planner.name, len(toolkit.tool_names())
         )
@@ -179,10 +134,8 @@ def run_session(
             user_message=user_message,
             toolkit=toolkit,
             max_turns=max_turns,
-            followups=followups,
         )
         elapsed = time.perf_counter() - started
-        rounds.close()
         final = toolkit.final_verdict()
         if final.geometry != "exact":
             logger.warning(
@@ -193,7 +146,6 @@ def run_session(
             )
         record = RunRecord(
             task=spec.name,
-            mode=config.mode,
             run_tag=config.run_tag,
             planner=planner.name,
             model=model,
@@ -205,19 +157,13 @@ def run_session(
             agent_error=result.error,
             verdict=final.to_dict(limit=50),
             revisions={
-                "session_baseline": toolkit.session_baseline,
+                "baseline": toolkit.baseline,
                 "final": final.revision,
                 "created": len(workspace.history) - revisions_before,
                 "total": len(workspace.history),
             },
             tool_calls=dict(toolkit.tool_counts),
             planner_stats=result.stats,
-            rounds=rounds.records,
-            metrics={
-                "session_edit": toolkit.edit_metrics(
-                    toolkit.session_baseline, targets=config.edit_targets
-                )
-            },
         )
         write_run_record(config.run_dir / "result.json", record)
         return record
