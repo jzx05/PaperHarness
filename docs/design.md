@@ -34,9 +34,9 @@
 | Planner | 编程 agent | Claude Code、Codex、DeepSeek Harness，原样使用 | 已实现（planner 注册表） |
 | 解析型 primitive | 预置位、搬运、夹爪等 | 基于浏览器等成熟工具，覆盖观测、判定、操作、版本、输入、输出（§4.1） | 部分实现 |
 | 模型型 primitive | 冻结 VLA | `generate_asset`：用冻结的生图模型画配图里的局部素材 | 计划 |
-| 观测 | RGB-D | 渲染图、ID 叠加图、对象场景、检查报告；计划加 DOM 测量 | 部分实现 |
+| 观测 | RGB-D | 渲染图、ID 叠加图、对象场景、检查报告；计划加填充测量（`measure_fill`） | 部分实现 |
 | 环境判定 | `terminated` | verdict（确定性检查）；计划加交付门禁 | verdict 已实现 |
-| 记忆 | task-specific、global | 全局、任务族、单任务三层经验 | 计划，等 primitive 稳定后再做 |
+| 记忆 | task-specific、global | 全局、任务族、单任务三层经验 | 读写权限框架已实现；三层经验内容和发布流程等 primitive 稳定后再做 |
 
 原则：
 
@@ -53,18 +53,18 @@ planner 的闭环是"看 → 查 → 改 → 存或退"，对应前四类；输�
 
 | 类别 | 作用 | 已有 | 计划 |
 |---|---|---|---|
-| 观测（看） | 把产物当前的样子交给 planner | `render`（浏览器渲染成 PNG）、ID 叠加图、`inspect_objects`、`view_revision` | `measure`：测 DOM 几何、溢出、每个 section 的填充比和差多少像素，只返回不达标的片段 |
+| 观测（看） | 把产物当前的样子交给 planner | `render`（浏览器渲染成 PNG，同时测每个元素的框；HTML 还测溢出和字号）、ID 叠加图、`inspect_objects`、`view_revision` | `measure_fill`：测每个 section 的填充比和差多少像素，只返回不达标的片段。不叫 `measure`，是为了避免和任务内部把源码转成 scene 的 `CanvasToolkit.measure()` 重名 |
 | 判定（查） | 做确定性检查，汇总成 verdict | 配图 15 项、海报 11 项检查（重叠、文字溢出与碰撞、越界、连线端点、字号、缺素材等）、finish 守卫 | Reel 的填充分档、预检（LaTeX 残留、缺图）、交付门禁（文件齐全，用 `pdfinfo` 校验画布尺寸） |
 | 操作（改） | 修改产物 | agent 自带的文件读写；配图语义操作 `add_node`、`connect`、`move_objects`、`set_text`、`set_attributes`、`delete_objects`；海报的 `import_figure` | 海报语义操作：补一段备用内容、删掉可选 section、调整图片高度上限 |
 | 版本（存或退） | 每次渲染存一版，可以对比、回退 | `restore_revision`、`diff_revisions`（按图元 ID 对比） | — |
-| 输入 | 把论文变成素材包；每篇论文做一次，冻结后共用 | 读取 `.md`、`.tex`、`.txt`、`.pdf` | 接入 paper2assets：用 PyMuPDF 抽文字和图，用 Pillow 裁图、去白边，另取 logo、生成二维码 |
+| 输入 | 把论文变成素材包；每篇论文做一次，冻结后共用 | 读取 `.md`、`.tex`、`.txt`、`.pdf` | 接入 paper2assets：用 PyMuPDF 抽文字和图，用 Pillow 裁图、去白边，另取 logo、生成二维码。方法图还要能直接接收"方法那一节 + 图注 + 宽高比"，这是 PaperBanana-Bench 给的输入 |
 | 输出 | 生成交付物 | — | `print_pdf`（浏览器按固定画布打印）、PNG 缩略图、html2pptx（用 python-pptx 生成原生 PPT 对象） |
 
 工具选择：
 
-- **浏览器负责渲染、测量和打印。** 用 Playwright 驱动系统 Chrome，整个会话共用一个实例。
-  - SVG 也改在浏览器里渲染，计划去掉 CairoSVG 渲染器；单元测试继续用不出图的 null 渲染器。
-  - Reel 的测量逻辑也搬进这个实例，不再另外启动 Playwright 自带的 Chromium。
+- **浏览器负责渲染、测量和打印。** 用 Playwright 驱动浏览器，整个会话共用一个实例。优先用 Playwright 自带的 Chromium，没有时退回系统 Chrome，也可以用 `PAPERHARNESS_BROWSER` 指定。
+  - SVG 和 HTML 都在浏览器里渲染。CairoSVG 渲染器已去掉；单元测试用不出图的 null 渲染器。
+  - Reel 的测量逻辑也搬进这个实例，不再由它的脚本另起浏览器。
 - **html2pptx 会改动用户目录。** 它往 `~/.local/share/fonts` 安装字体，还会写一个强制替换字体的 fontconfig 配置，需要隔离运行（见 `skills/README.md`）。
 
 ### 4.2 模型型
@@ -117,16 +117,18 @@ planner 的闭环是"看 → 查 → 改 → 存或退"，对应前四类；输�
 - **机制并进 `tasks/poster`**：组合式版式、分档填充、只返回不达标的片段、交付门禁。
 - **`SKILL.md` 拆开使用。** 海报那份有 651 行，不整份交给 agent，而是分成三部分：
   - **能由环境强制的规则，改成 primitive 和门禁的行为。** 例如：
-    - "不要整读、整写文件"：由 `measure` 只返回片段来保证；
+    - "不要整读、整写文件"：由 `measure_fill` 只返回片段来保证；
     - "不许改画布尺寸"：由 harness 校验；
     - "填满不等于完成"：由交付门禁把关。
   - **操作步骤，写成简短的任务指南**，放在 `tasks/poster/guides/`。
   - **经验性规则，作为经验层的初始条目。** 例如：所有 logo 用同一高度；图多于三张换成三栏；学术海报默认浅色；每节放一个视觉组件。
 - **素材包只抽一次。** 每篇论文用固定配置（Claude Code + Opus 5.5）跑一次 paper2assets，人工抽查裁图后冻结，所有 agent、所有档共用。这样实验中的差异只来自生成阶段。
 
-## 7. 经验层（计划）
+## 7. 经验层
 
-等 primitive 稳定之后再做。经验记录的是怎么组合、调用已有的 primitive，primitive 还在改的时候写下的经验很快会过时。
+读写权限框架已经有了，照 RPent 的做法：`--memory-dir` 指定经验目录，`--memory-access` 分三档（`none`、`read_only`、`inbox_write`），已发布的语料只读，新写的经验先进 inbox。
+
+还没有的是三层经验的内容和发布流程，等 primitive 稳定之后再做。经验记录的是怎么组合、调用已有的 primitive，primitive 还在改的时候写下的经验很快会过时。
 
 - 沿用 RPent 的三层：全局、任务族（如方法图、某种海报版式）、单任务。
 - 探索阶段可写，评测阶段只读。
@@ -148,5 +150,20 @@ Gemini 不参与生成，只作评审。这样评审模型和三个生成模型�
 ## 9. 未决事项
 
 - `generate_asset` 用哪个生图模型。
-- 用哪些公开基准、哪种评审方式来检验 harness（正在核查）。
+- 用哪些公开基准、哪种评审方式来检验 harness。已核查的事实见 `research/benchmarks_protocols.md`：
+  - PaperBanana-Bench 只给方法那一节、图注和宽高比；
+  - Paper2Poster 给论文 PDF；
+  - 分数很依赖评审模型，和已发表的数字比较时，所有系统都要用同一个评审模型重新打分。
 - 经验条目的格式，等 primitive 稳定后再定。
+
+## 10. 现状与差距（2026-11-09）
+
+真实的 agent 会话暂时不跑，先用 scripted planner 和离线测试验证。下面几项按 [roadmap.md](roadmap.md) 的顺序补齐：
+
+1. **浏览器 primitive**：渲染和元素测量已经有了；还缺 `measure_fill`，以及按固定画布打印 PDF 的 `print_pdf`。
+2. **海报**：还是一个模板加 11 项检查。Reel 的组合式版式、`fill` 档、海报语义操作、交付门禁都还没合进来。
+3. **输入**：素材包还没接上；方法图也还不能直接接收基准给的输入。
+4. **`generate_asset`**：还没有。
+5. **dsh 默认模型**：planner 没有指定模型时，用的是 SDK 默认的纯文本模型 `deepseek-v4-flash`，要改成 `deepseek-flash`。
+6. **汇总脚本**：还没有。
+7. **经验层**：只有读写权限框架，没有三层经验内容和发布流程。
