@@ -42,7 +42,7 @@
 
 3. 依赖。上游只给了部分依赖清单（`paper2poster/requirements.txt`、`paper2poster/html2pptx/requirements.txt`），下面是按脚本里的 import 补全的：
    - Python 包：PyMuPDF、cairosvg、numpy、Pillow、qrcode、playwright、lxml、python-pptx、pdf2image、pyphen、fonttools；配音还需要 edge-tts。
-   - Playwright 自带的 Chromium：脚本用 `p.chromium.launch()` 启动，需要先运行 `playwright install chromium`。PaperHarness 自己的渲染器用的是系统 Chrome，两者不共用。
+   - Playwright 自带的 Chromium：脚本用 `p.chromium.launch()` 启动，需要先运行 `playwright install chromium`。PaperHarness 自己的渲染器优先用 Playwright 自带的 Chromium，没有时退回系统 Chrome；Reel 的脚本只用自带的 Chromium。
    - 系统工具：`pdfinfo`（poppler-utils）、`fc-cache`（fontconfig）。`html2pptx` 校验输出时还会用到 LibreOffice。
 
 ## 注意

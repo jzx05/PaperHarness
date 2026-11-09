@@ -45,7 +45,7 @@ with documentation instead of assuming either is correct.
 - The representation contract is shared by code, prompts, and guides. Change
   `docs/representation.md`, `tasks/figure/guides/svg_conventions.md`, and
   `paperharness/canvas/svg.py` together.
-- Keep optional imports (agent SDKs, `mcp`, Playwright, CairoSVG, PyMuPDF) at
+- Keep optional imports (agent SDKs, `mcp`, Playwright, PyMuPDF) at
   their use sites so the core, task discovery, and CLI help work without them.
 - Keep prompts and tool descriptions short and model-facing; name only tools
   the active profile registers.

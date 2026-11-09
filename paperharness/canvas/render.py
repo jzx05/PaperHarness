@@ -1,12 +1,11 @@
 """Renderers: rasterize sources and, when possible, measure exact element boxes.
 
 * ``null``: no rasterization; geometry stays approximate. Used by offline tests.
-* ``cairosvg``: rasterizes SVG; geometry stays approximate.
 * ``playwright``: drives Chromium/Chrome. Rasterizes SVG and HTML and measures
   every element's box, which makes geometry ``exact``.
 
-``auto`` prefers Playwright, then CairoSVG, then null. Renderer packages are
-imported lazily so the core works without them.
+``auto`` uses Playwright and falls back to null when no browser can start.
+Playwright is imported lazily so the core works without it.
 """
 
 from __future__ import annotations
@@ -125,30 +124,6 @@ class NullRenderer(Renderer):
 
     def render_html(self, html_path: Path, **kwargs: Any) -> RenderOutput:
         return RenderOutput(backend=self.name)
-
-
-class CairoSvgRenderer(Renderer):
-    """Rasterizes SVG with CairoSVG. Linked external images are not loaded."""
-
-    name = "cairosvg"
-
-    def render_svg(
-        self,
-        svg_text: str,
-        *,
-        base_dir: Path,
-        scale: float = 1.0,
-        rasterize: bool = True,
-    ) -> RenderOutput:
-        if not rasterize:
-            return RenderOutput(backend=self.name)
-        import cairosvg
-
-        try:
-            png = cairosvg.svg2png(bytestring=svg_text.encode("utf-8"), scale=scale)
-        except Exception as exc:
-            return RenderOutput(backend=self.name, error=f"{type(exc).__name__}: {exc}")
-        return RenderOutput(backend=self.name, png=png)
 
 
 class PlaywrightRenderer(Renderer):
@@ -326,7 +301,6 @@ def _pixels(value: str | None) -> float | None:
 
 RENDERERS: dict[str, type[Renderer]] = {
     "null": NullRenderer,
-    "cairosvg": CairoSvgRenderer,
     "playwright": PlaywrightRenderer,
 }
 
@@ -344,15 +318,13 @@ def make_renderer(name: str = "auto") -> Renderer:
         renderer.start()
         return renderer
     except Exception as exc:
-        logger.warning("playwright unavailable (%s); trying cairosvg", exc)
+        logger.warning(
+            "playwright unavailable (%s); using the null renderer: no images, "
+            "approximate geometry",
+            exc,
+        )
         try:
             renderer.close()
         except Exception:
             pass
-    try:
-        import cairosvg  # noqa: F401
-
-        return CairoSvgRenderer()
-    except Exception as exc:
-        logger.warning("cairosvg unavailable (%s); using the null renderer", exc)
     return NullRenderer()

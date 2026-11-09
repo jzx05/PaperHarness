@@ -33,7 +33,7 @@ PaperHarness 是一个面向科研视觉创作的领域 harness。底座是 Clau
 │ Canvas 环境                                         │
 │ Workspace：figure.svg / poster.html、assets、paper  │
 │ 解析 → Scene（对象、关系、文字、框）                  │
-│ 渲染：Playwright+Chrome（精确测量）│CairoSVG│null    │
+│ 渲染：Playwright 浏览器（精确测量）│null（离线测试） │
 │ 确定性检查 → report；diff；ID 叠加图                  │
 │ RevisionHistory：.paperharness/revisions/rNNN/      │
 └────────────────────────────────────────────────────┘
@@ -91,7 +91,7 @@ uv pip install --default-index https://pypi.org/simple "openai-codex>=0.160" "uv
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[pdf]"
 ```
 
-Playwright 渲染会优先用自带的 Chromium，找不到时退回系统 Chrome（`channel="chrome"`）；也可以设置 `PAPERHARNESS_BROWSER=/path/to/chrome`，或者运行 `playwright install chromium`。没有浏览器时，`--renderer auto` 依次退回 CairoSVG 和 null，此时几何为估算值。
+Playwright 渲染会优先用自带的 Chromium，找不到时退回系统 Chrome（`channel="chrome"`）；也可以设置 `PAPERHARNESS_BROWSER=/path/to/chrome`，或者运行 `playwright install chromium`。没有浏览器时，`--renderer auto` 退回 null 渲染器：不出图，几何为估算值。
 
 ### 离线演示
 

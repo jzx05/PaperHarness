@@ -20,7 +20,7 @@ PaperHarness 把"决定做什么"和"环境里发生了什么"分开：planner�
 | Toolkit | 工具注册、严格校验、读写调度（只读工具并发，改动源码的工具独占）、调用后观测、`finish` 协议、trace。 |
 | CanvasToolkit | 管理 workspace 和 revision；`capture`、`verdict`、`final_verdict`；会话 baseline；通用的渲染、恢复、查看、检查、diff 工具。 |
 | 任务 toolkit | `measure`：把源码变成 scene，渲染器能测量时给出精确几何。外加任务专属工具（figure 的 ops、poster 的 `import_figure`）和检查集合。 |
-| Renderer | `null`、`cairosvg`、`playwright`。Playwright 在独立线程里驱动浏览器，测量每个元素的框；HTML 还测量溢出和字号。 |
+| Renderer | `playwright`、`null`。Playwright 在独立线程里驱动浏览器，测量每个元素的框；HTML 还测量溢出和字号。`null` 不出图，只给估算几何，供离线测试使用。 |
 | Checks | 确定性检查，按严重程度给出 finding。只依赖估算几何的发现降级为 warning。 |
 | RevisionHistory | 位于 `.paperharness/` 下，只追加。保存源码快照和产物，跨会话持久。 |
 
