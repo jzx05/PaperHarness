@@ -43,6 +43,7 @@ def get_task_spec() -> TaskSpec:
         parse_options=_parse_options,
         new_source=_new_source,
         guides_dir=GUIDES_DIR,
+        default_profile="fill",
     )
 
 

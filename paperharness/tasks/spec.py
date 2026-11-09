@@ -67,3 +67,6 @@ class TaskSpec:
     new_source: Callable[[Mapping[str, Any]], str]
     #: Model-facing guides the agent may read.
     guides_dir: Path | None = None
+    #: Profile used when ``--profile`` is omitted: the task's full set of tools.
+    #: Lower profiles exist for ablations and are chosen explicitly.
+    default_profile: str = "inspect"

@@ -107,7 +107,11 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
     )
     run.add_argument("--model", help="model name passed to the agent SDK")
     run.add_argument("--effort", help="reasoning effort passed to the agent SDK")
-    run.add_argument("--profile", choices=list(PROFILES), default="inspect")
+    run.add_argument(
+        "--profile",
+        choices=list(PROFILES),
+        help="harness profile; defaults to the task's full set (figure: ops, poster: fill)",
+    )
     run.add_argument("--renderer", choices=["auto", *RENDERERS], default="auto")
     run.add_argument("--max-turns", type=int, default=80)
     run.add_argument("--timeout-s", type=int, default=1800)
@@ -140,7 +144,11 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
 
     mcp = commands.add_parser("mcp", help="serve workspace tools over stdio (MCP)")
     _workspace_args(mcp, spec, create=False)
-    mcp.add_argument("--profile", choices=list(PROFILES), default="inspect")
+    mcp.add_argument(
+        "--profile",
+        choices=list(PROFILES),
+        help="harness profile; defaults to the task's full set (figure: ops, poster: fill)",
+    )
     mcp.add_argument("--renderer", choices=["auto", *RENDERERS], default="auto")
     mcp.set_defaults(handler=_cmd_mcp)
     return parser
@@ -211,7 +219,7 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
         task=spec.name,
         run_tag=run_tag,
         run_dir=run_dir,
-        profile=get_profile(args.profile),
+        profile=get_profile(args.profile or spec.default_profile),
         options=options,
         paper=paper,
         memory=memory,
@@ -341,7 +349,9 @@ def _cmd_mcp(args: argparse.Namespace, spec: TaskSpec | None) -> int:
 
     spec = _require_spec(spec)
     with make_renderer(args.renderer) as renderer:
-        toolkit = _toolkit_for(args, spec, args.profile, renderer)
+        toolkit = _toolkit_for(
+            args, spec, args.profile or spec.default_profile, renderer
+        )
         try:
             asyncio.run(serve_stdio(toolkit))
         finally:

@@ -12,6 +12,10 @@ profile 决定 agent 能看到什么、能调用什么，对应第一阶段的�
 
 所有 profile 都有文件工具（`read_text_file`、`write_text_file`、`list_dir`）、论文工具（有论文时）和 `finish`。Claude Code 和 Codex 还会用各自的原生文件工具直接改源码。`ops` 在自由改代码之外增加语义操作，与 `inspect` 对照，回答"结构化操作带来什么"。poster 任务暂无语义操作，不支持 `ops`。`fill` 只对海报有意义：配图没有面板，figure 任务不接受这一档。`ops` 也打开了填充测量，海报以后有了语义操作时同样适用。
 
+## 默认档位
+
+命令行（`run`、`mcp`）不指定 `--profile` 时，按任务给全套工具：方法图用 `ops`，海报用 `fill`。这是正常使用时的配置：primitive 都开放，每一步做什么由 agent 自己决定。更低的档位只用于消融实验，需要显式指定。任务通过 `TaskSpec.default_profile` 声明自己的默认档位。
+
 ## 不变量
 
 - revision 的记录和 verdict 的计算与 profile 无关：解析、测量、检查完全相同，只是返回给 agent 的内容不同。

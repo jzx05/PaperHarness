@@ -26,7 +26,7 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dsh]"
 
 paperharness run --task figure --workspace workspaces/myfig --paper path/to/paper.md \
-  --planner dsh --model deepseek-flash --profile inspect --renderer playwright \
+  --planner dsh --model deepseek-flash --renderer playwright \
   --max-tool-calls 150
 ```
 

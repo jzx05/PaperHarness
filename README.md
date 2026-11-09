@@ -107,17 +107,19 @@ paperharness run --task figure --workspace workspaces/tinyloop \
 
 ```bash
 paperharness run --task figure --workspace workspaces/myfig --paper path/to/paper.md \
-  --planner claude_code --model sonnet --profile inspect --budget-usd 5
+  --planner claude_code --model sonnet --budget-usd 5
 paperharness run --task figure --workspace workspaces/myfig --paper path/to/paper.md \
-  --planner codex --profile inspect
+  --planner codex
 ```
+
+不指定 `--profile` 时，按任务给 agent 全套工具：方法图用 `ops`，海报用 `fill`。做消融实验时再用 `--profile` 指定更低的档位。
 
 ### 用 DeepSeek Harness
 
 ```bash
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dsh]"
 paperharness run --task figure --workspace workspaces/myfig --paper path/to/paper.md \
-  --planner dsh --model deepseek-flash --profile inspect --max-tool-calls 150
+  --planner dsh --model deepseek-flash --max-tool-calls 150
 ```
 
 dsh 里只有 `deepseek-flash` 能接收图像。SDK 默认的 `deepseek-v4-flash` 会被当成纯文本模型：渲染图会被替换成一段文字占位，`render`、`inspect` 等档的视觉反馈就此丢失，而且不会报错。所以示例显式指定了 `--model deepseek-flash`。
@@ -143,15 +145,15 @@ paperharness export --workspace workspaces/myposter --out myposter.pdf
 ### 在 Claude Code 或 Codex 的交互界面里使用
 
 ```bash
-claude mcp add paperharness -- "$PWD/.venv/bin/paperharness" mcp --workspace "$PWD/workspaces/myfig" --profile inspect
-codex mcp add paperharness -- "$PWD/.venv/bin/paperharness" mcp --workspace "$PWD/workspaces/myfig" --profile inspect
+claude mcp add paperharness -- "$PWD/.venv/bin/paperharness" mcp --workspace "$PWD/workspaces/myfig"
+codex mcp add paperharness -- "$PWD/.venv/bin/paperharness" mcp --workspace "$PWD/workspaces/myfig"
 ```
 
 ### 论文转海报
 
 ```bash
 paperharness run --task poster --workspace workspaces/myposter --paper path/to/paper.md \
-  --planner claude_code --profile inspect
+  --planner claude_code
 ```
 
 海报会话里，agent 可以调用 `import_figure`（例如 `{"workspace": "../myfig"}`）复用配图。工具会把图复制到 `assets/`，并记录来源 workspace、源码哈希，以及是否与最新 revision 一致。

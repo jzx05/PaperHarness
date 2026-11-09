@@ -12,7 +12,8 @@ Read [docs/experiments.md](../../../docs/experiments.md) and
 
 - Fix planner, model, reasoning effort, `--max-turns`, `--timeout-s`, budget,
   renderer, and task options across the conditions being compared. Change one
-  factor at a time (usually `--profile`).
+  factor at a time (usually `--profile`). Always pass `--profile` explicitly;
+  without it the CLI uses the task's full set (figure `ops`, poster `fill`).
 - Give every condition a fresh workspace created from the same template and
   paper. Never reuse a workspace across conditions; revisions accumulate.
 - Claude runs ignore user and project settings (`setting_sources=[]`). Codex

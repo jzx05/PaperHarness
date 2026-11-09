@@ -60,6 +60,13 @@ def test_prompts_render_and_name_only_registered_tools(
     assert not unavailable, f"prompt names unregistered tools: {unavailable}"
 
 
+def test_default_profiles_are_the_full_sets(figure_toolkit, poster_toolkit) -> None:
+    assert get_task_spec("figure").default_profile == "ops"
+    assert get_task_spec("poster").default_profile == "fill"
+    assert "set_text" in figure_toolkit(profile="ops").tool_names()
+    assert "measure_fill" in poster_toolkit(profile="fill").tool_names()
+
+
 def test_figure_task_refuses_the_fill_profile(figure_toolkit) -> None:
     with pytest.raises(ValueError, match="no panels to fill"):
         figure_toolkit(profile="fill")

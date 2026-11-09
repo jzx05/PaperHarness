@@ -167,6 +167,8 @@ def test_offline_cli_run(tmp_path: Path) -> None:
     assert status == 0
     record = json.loads((run_dir / "result.json").read_text())
     assert re.fullmatch(r"figure-\d{8}-\d{6}", record["run_tag"])
+    # Without --profile the figure task gets its full set of tools.
+    assert record["profile"]["name"] == "ops"
     assert record["agent_finish"]["status"] == "success"
     assert record["verdict"]["passed"] is True
     # The baseline (template) is recorded before the session; the agent's two renders follow.
