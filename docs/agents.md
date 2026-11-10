@@ -7,6 +7,8 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 
 接入一个 agent，只需要回答三个问题：怎么启动它（SDK、CLI 还是 ACP）；怎么把 MCP server 告诉它；怎么把领域说明放进它的系统提示词。
 
+在 v1 里，agent 由 dashboard 或命令行通过下面的后端启动，默认是 `claude_code`。设计里的三条强制规则（改后自动采集、门槛不过不许停、规格和版本记录只读，见 [design.md](design.md) §5）在 Claude Code 里由 hooks 执行；其他后端没有同样的 hook，只能在调用 harness 工具时把关。
+
 ## 已支持的 agent
 
 | planner | 底座 | 工具接入 | 领域说明 | 预算 |
@@ -16,7 +18,19 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 | `dsh` | DeepSeek Harness SDK | 本地 HTTP MCP（Cordis patch 插入 `dsh-mcp-client`） | MCP server instructions（进入系统提示词） | `--timeout-s` |
 | `scripted` | 无模型，回放脚本 | 直接调用 toolkit | — | 脚本长度 |
 
-所有 planner 都受 `--max-tool-calls` 约束。这个预算由 harness 统一执行，用于跨 agent 的公平比较：用完后只剩 `finish` 可调用。
+所有 planner 都受 `--max-tool-calls` 约束。这个上限由 harness 统一执行，用完后只能调用 `finish`。它以前用于跨 agent 的公平比较，v1 里只用来防止失控。
+
+## Claude Code（默认）
+
+- **现状**：工具挂在进程内的 SDK MCP server 上。领域说明追加到 Claude Code 默认的系统提示词后面。为了隔离，设置了 `setting_sources=[]`，不加载用户的 CLAUDE.md、hooks、插件和设置。
+- **认证问题**：用 `setting_sources=[]` 时，`~/.claude/settings.json` 里的 `env` 也不会被加载。如果你的中转站（`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`）就配在那里，在普通终端里启动就连不上模型。从 Claude Code 自己的 Bash 里启动时，这些变量会被继承，所以不受影响。
+- **计划**：
+
+| 里程碑 | 变更 |
+| --- | --- |
+| M0 | 启动时只从 `settings.json` 的 `env` 里读取 `ANTHROPIC_*`，通过 SDK 的 `env` 参数传入；终端里设了同名变量时以终端为准；token 不写进日志。很长的 system prompt 改用文件传入，避免 Windows 命令行长度上限 |
+| M1 | 用 hooks 执行三条强制规则：PreToolUse（规格和版本记录只读）、PostToolUse（改后自动采集）、Stop（门槛） |
+| M2 | 把推理过程、工具调用和版本事件推给 dashboard |
 
 ## DeepSeek Harness
 
@@ -51,13 +65,13 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
 
 注意事项：
 
-- **图片反馈**：dsh 里只有 `deepseek-flash` 能接收图像。SDK 默认的 `deepseek-v4-flash` 会被当成纯文本模型：渲染图会被替换成一段文字占位，`render`、`inspect` 等档的视觉反馈就此丢失，而且不会报错。需要视觉反馈时请显式传 `--model deepseek-flash`；如果只能用纯文本模型，`inspect` 档仍然会返回结构化的检查报告。
+- **图片反馈**：dsh 里只有 `deepseek-flash` 能接收图像。SDK 默认的 `deepseek-v4-flash` 会被当成纯文本模型：渲染图会被替换成一段文字占位，视觉反馈就此丢失，而且不会报错。需要视觉反馈时请显式传 `--model deepseek-flash`；如果只能用纯文本模型，检查报告仍然会以结构化文本返回。
 - **审批**：SDK 默认不把审批请求转给客户端，需要审批的动作会直接失败，不会让无人值守的运行卡住。沙箱为 dsh 的默认值 `workspace-write`。
 - **轮数**：dsh 没有通过 SDK 暴露每会话的步数上限，所以 `--max-turns` 对它不起作用。请用 `--max-tool-calls` 和 `--timeout-s` 控制预算。
 - **离线验证**：`tests/e2e_tests/test_dsh_planner.py` 在真实的 dsh 运行时里加载一个脚本化的假模型插件（`tests/fixtures/dsh_scripted_model.mjs`）。它验证了以下几点：
   - 工具经 MCP 被发现并调用；
   - 领域说明进入了系统提示词；
-  - `ops` 档的语义操作经 MCP 传给了 dsh。
+  - 语义编辑操作经 MCP 传给了 dsh。
 
 ## 接入新的 agent
 
@@ -77,4 +91,4 @@ paperharness run --task figure --workspace workspaces/myfig --paper path/to/pape
 
 ### 通用路线：ACP
 
-[Agent Client Protocol](https://agentclientprotocol.com) 是驱动 coding agent 的通用协议，客户端在 `session/new` 中把 MCP server 交给 agent。RPent 就是通过 ACP 接入 Gemini CLI 的（[RPent PR #292](https://github.com/RLinf/RPent/pull/292)）。一个通用的 ACP planner 可以覆盖所有支持 ACP 的 agent，已列入[路线图](roadmap.md)。
+[Agent Client Protocol](https://agentclientprotocol.com) 是驱动 coding agent 的通用协议，客户端在 `session/new` 中把 MCP server 交给 agent。RPent 就是通过 ACP 接入 Gemini CLI 的（[RPent PR #292](https://github.com/RLinf/RPent/pull/292)）。一个通用的 ACP planner 可以覆盖所有支持 ACP 的 agent。v1 不做，以后需要接入更多 agent 时再做。

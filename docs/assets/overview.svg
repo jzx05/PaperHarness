@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+    <marker id="ph-arrow-fail" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#B91C1C"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="630" fill="#FFFFFF"/>
+
+  <g id="title" data-ph-role="title">
+    <text x="1170" y="80" text-anchor="end" font-size="26" font-weight="700" fill="#0F172A">PaperHarness</text>
+    <text x="1170" y="106" text-anchor="end" font-size="15" fill="#64748B">v1 · editable method figures</text>
+  </g>
+
+  <!-- Preparation: input → pack → brief → spec -->
+  <g id="node-input" data-ph-role="node" data-ph-label="Paper or idea">
+    <rect x="30" y="40" width="200" height="96" rx="12" fill="#EEF4FB" stroke="#4A78B5" stroke-width="1.5"/>
+    <text x="130" y="74" text-anchor="middle" font-size="19" font-weight="600" fill="#0F172A">Paper or idea</text>
+    <text x="130" y="99" text-anchor="middle" font-size="14" fill="#475569">arXiv · LaTeX</text>
+    <text x="130" y="118" text-anchor="middle" font-size="14" fill="#475569">PDF · idea text</text>
+  </g>
+  <g id="node-pack" data-ph-role="node" data-ph-label="Paper pack">
+    <rect x="273" y="40" width="200" height="96" rx="12" fill="#EEF4FB" stroke="#4A78B5" stroke-width="1.5"/>
+    <text x="373" y="74" text-anchor="middle" font-size="19" font-weight="600" fill="#0F172A">Paper pack</text>
+    <text x="373" y="99" text-anchor="middle" font-size="14" fill="#475569">extracted once,</text>
+    <text x="373" y="118" text-anchor="middle" font-size="14" fill="#475569">then frozen</text>
+  </g>
+  <g id="node-brief" data-ph-role="node" data-ph-label="Brief">
+    <rect x="516" y="40" width="200" height="96" rx="12" fill="#EEF4FB" stroke="#4A78B5" stroke-width="1.5"/>
+    <text x="616" y="74" text-anchor="middle" font-size="19" font-weight="600" fill="#0F172A">Brief</text>
+    <text x="616" y="99" text-anchor="middle" font-size="14" fill="#475569">what to show</text>
+    <text x="616" y="118" text-anchor="middle" font-size="14" fill="#475569">size · style</text>
+  </g>
+  <g id="node-spec" data-ph-role="node" data-ph-label="Figure spec">
+    <rect x="760" y="40" width="200" height="96" rx="12" fill="#EEF4FB" stroke="#4A78B5" stroke-width="1.5"/>
+    <text x="860" y="74" text-anchor="middle" font-size="19" font-weight="600" fill="#0F172A">Figure spec</text>
+    <text x="860" y="99" text-anchor="middle" font-size="14" fill="#475569">components · relations</text>
+    <text x="860" y="118" text-anchor="middle" font-size="14" fill="#475569">frozen before drawing</text>
+  </g>
+
+  <!-- Style sources, in priority order -->
+  <g id="node-style" data-ph-role="node" data-ph-label="Style sources">
+    <rect x="30" y="250" width="200" height="150" rx="12" fill="#FFF7E8" stroke="#C98A1B" stroke-width="1.5"/>
+    <text x="130" y="284" text-anchor="middle" font-size="18" font-weight="600" fill="#0F172A">Style sources</text>
+    <text x="56" y="316" font-size="14" fill="#475569">1  run references</text>
+    <text x="56" y="342" font-size="14" fill="#475569">2  preferences</text>
+    <text x="56" y="368" font-size="14" fill="#475569">3  style library</text>
+  </g>
+
+  <!-- The drawing loop -->
+  <g id="group-loop" data-ph-role="group">
+    <rect x="290" y="200" width="650" height="305" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <g id="label-loop" data-ph-role="label">
+      <text x="312" y="232" font-size="17" font-weight="700" fill="#334155">Drawing loop</text>
+    </g>
+    <g id="node-agent" data-ph-role="node" data-ph-label="Coding agent">
+      <rect x="315" y="290" width="160" height="90" rx="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2"/>
+      <text x="395" y="330" text-anchor="middle" font-size="18" font-weight="600" fill="#0F172A">Coding agent</text>
+      <text x="395" y="354" text-anchor="middle" font-size="14" fill="#475569">Claude Code</text>
+    </g>
+    <g id="node-primitives" data-ph-role="node" data-ph-label="Analytic primitives">
+      <rect x="530" y="245" width="200" height="90" rx="12" fill="#EAF6EF" stroke="#2F855A" stroke-width="1.5"/>
+      <text x="630" y="277" text-anchor="middle" font-size="16" font-weight="600" fill="#0F172A">Analytic primitives</text>
+      <text x="630" y="300" text-anchor="middle" font-size="14" fill="#475569">render · inspect</text>
+      <text x="630" y="319" text-anchor="middle" font-size="14" fill="#475569">diff · edit ops</text>
+    </g>
+    <g id="node-model" data-ph-role="node" data-ph-label="Frozen model">
+      <rect x="530" y="360" width="200" height="90" rx="12" fill="#F3EEFC" stroke="#7C4DCC" stroke-width="1.5"/>
+      <text x="630" y="392" text-anchor="middle" font-size="16" font-weight="600" fill="#0F172A">Frozen model</text>
+      <text x="630" y="415" text-anchor="middle" font-size="14" fill="#475569">gpt-image-2</text>
+      <text x="630" y="434" text-anchor="middle" font-size="14" fill="#475569">icons · illustrations</text>
+    </g>
+    <g id="node-reviewer" data-ph-role="node" data-ph-label="Visual reviewer">
+      <rect x="770" y="245" width="150" height="90" rx="12" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5"/>
+      <text x="845" y="277" text-anchor="middle" font-size="16" font-weight="600" fill="#0F172A">Visual reviewer</text>
+      <text x="845" y="300" text-anchor="middle" font-size="14" fill="#475569">fresh context</text>
+      <text x="845" y="319" text-anchor="middle" font-size="14" fill="#475569">advisory only</text>
+    </g>
+    <g id="label-hooks" data-ph-role="label">
+      <text x="315" y="486" font-size="13" fill="#475569">Hooks: capture after every edit · no stop until the gate passes · spec is read-only</text>
+    </g>
+  </g>
+
+  <!-- Gate and exports -->
+  <g id="node-gate" data-ph-role="node" data-ph-label="Hard gate">
+    <rect x="1010" y="245" width="160" height="90" rx="12" fill="#FDEDED" stroke="#C53030" stroke-width="1.5"/>
+    <text x="1090" y="279" text-anchor="middle" font-size="18" font-weight="600" fill="#0F172A">Hard gate</text>
+    <text x="1090" y="302" text-anchor="middle" font-size="14" fill="#475569">spec coverage</text>
+    <text x="1090" y="321" text-anchor="middle" font-size="14" fill="#475569">layout · legibility</text>
+  </g>
+  <g id="node-exports" data-ph-role="node" data-ph-label="Exports">
+    <rect x="1010" y="395" width="160" height="90" rx="12" fill="#E7F6F4" stroke="#2C7A7B" stroke-width="1.5"/>
+    <text x="1090" y="429" text-anchor="middle" font-size="18" font-weight="600" fill="#0F172A">Exports</text>
+    <text x="1090" y="452" text-anchor="middle" font-size="14" fill="#475569">SVG · PDF</text>
+    <text x="1090" y="471" text-anchor="middle" font-size="14" fill="#475569">PNG · PPTX</text>
+  </g>
+
+  <!-- Everything runs and is watched in the local dashboard -->
+  <g id="node-dashboard" data-ph-role="node" data-ph-label="Local dashboard">
+    <rect x="30" y="540" width="1140" height="60" rx="12" fill="#1E293B" stroke="#1E293B" stroke-width="1.5"/>
+    <text x="600" y="576" text-anchor="middle" font-size="16" fill="#E2E8F0"><tspan font-weight="700" fill="#FFFFFF">Local dashboard</tspan>  ·  new task · live run · results · revise · variants · preferences · history</text>
+  </g>
+
+  <!-- Edges -->
+  <g id="edge-input-pack" data-ph-role="edge" data-ph-from="node-input" data-ph-to="node-pack">
+    <path d="M 230 88 L 273 88" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-pack-brief" data-ph-role="edge" data-ph-from="node-pack" data-ph-to="node-brief">
+    <path d="M 473 88 L 516 88" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-brief-spec" data-ph-role="edge" data-ph-from="node-brief" data-ph-to="node-spec">
+    <path d="M 716 88 L 760 88" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-spec-loop" data-ph-role="edge" data-ph-from="node-spec" data-ph-to="group-loop">
+    <path d="M 860 136 L 860 200" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-style-loop" data-ph-role="edge" data-ph-from="node-style" data-ph-to="group-loop">
+    <path d="M 230 325 L 290 325" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-agent-primitives" data-ph-role="edge" data-ph-from="node-agent" data-ph-to="node-primitives">
+    <path d="M 475 310 L 530 290" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-agent-model" data-ph-role="edge" data-ph-from="node-agent" data-ph-to="node-model">
+    <path d="M 475 360 L 530 405" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-primitives-reviewer" data-ph-role="edge" data-ph-from="node-primitives" data-ph-to="node-reviewer">
+    <path d="M 730 290 L 770 290" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-loop-gate" data-ph-role="edge" data-ph-from="group-loop" data-ph-to="node-gate">
+    <path d="M 940 270 L 1010 270" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+  <g id="edge-gate-loop" data-ph-role="edge" data-ph-from="node-gate" data-ph-to="group-loop">
+    <path d="M 1010 310 L 940 310" fill="none" stroke="#B91C1C" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ph-arrow-fail)"/>
+    <text x="975" y="332" text-anchor="middle" font-size="13" fill="#B91C1C">fail</text>
+  </g>
+  <g id="edge-gate-exports" data-ph-role="edge" data-ph-from="node-gate" data-ph-to="node-exports">
+    <path d="M 1090 335 L 1090 395" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#ph-arrow)"/>
+  </g>
+</svg>

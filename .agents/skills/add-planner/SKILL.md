@@ -24,7 +24,14 @@ or [deepseek_harness.py](../../../paperharness/planner/deepseek_harness.py)
 4. Treat `toolkit.finish_result` as the only finish signal. Record with
    `runtime.TranscriptWriter`; sum usage from one event type to avoid double
    counting.
-5. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
+5. Enforce the three run rules (docs/design.md §5) as far as the agent allows:
+   capture after every edit, no stop before the gate passes, spec and history
+   read-only. Claude Code does this with hooks; other agents can only be
+   checked when they call harness tools, so document that gap.
+6. Pass credentials explicitly (SDK options or environment), never through
+   logs or transcripts. From M2 on, also emit transcript and revision events
+   for the dashboard.
+7. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
 
 ## Validate
 

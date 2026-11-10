@@ -15,17 +15,22 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
   extend tests for new behavior or a concrete regression.
 - Renderer, HTML probe, or measurement changes: also
   `pytest tests/e2e_tests -v` (needs Playwright and a Chrome/Chromium).
-- Prompt, profile, or tool-set changes: the prompt/tool consistency test in
+- Prompt or tool-set changes: the prompt/tool consistency test in
   `tests/unit_tests/paperharness/tasks/` must pass; read the rendered prompts
   in a run directory (`system_prompt.md`, `tools.json`).
 - Planner adapter changes: the offline adapter tests, then one short real
-  session if credentials are available (state the model and cost).
+  session if credentials are available (state the model and cost). Never print
+  or log `ANTHROPIC_AUTH_TOKEN` or any other key while debugging.
 - End-to-end flow: the scripted demo:
 
   ```bash
-  paperharness run --task figure --workspace /tmp/ph-demo --paper examples/papers/tinyloop.md \
+  paperharness run --task figure --workspace workspaces/ph-demo --paper examples/papers/tinyloop.md \
     --planner scripted --script examples/scripts/figure_demo/script.json --renderer auto
   ```
+
+- Windows: run the checks on Windows (Git Bash or PowerShell), the only
+  supported platform. Changes to file I/O or paths need a case with a
+  non-ASCII path, because the user's projects live under `科研项目`.
 
 ## Run repository checks
 

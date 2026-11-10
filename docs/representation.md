@@ -15,7 +15,9 @@ PaperHarness 的产物是源代码：配图是 SVG，海报是单文件 HTML。h
 
 有 `id` 但没有 role 的元素记为 `element` 对象，参与 diff，但不参与布局检查。
 
-## HTML 海报
+## HTML 海报（冻结）
+
+paper2poster 已暂停，这部分约定保持现状，不再扩展。
 
 - 带 `data-ph-canvas` 的元素就是页面，尺寸即印刷尺寸。
 - 内容块用 `<section id="panel-..." data-ph-role="panel">`，图用 `<figure id="figure-..." data-ph-role="figure">`，标题区用 `data-ph-role="title"`。
@@ -41,3 +43,11 @@ PaperHarness 的产物是源代码：配图是 SVG，海报是单文件 HTML。h
 这里的"可编辑"指对象级可编辑：文字、节点、边、分组、海报面板都是可以单独寻址、修改的源码元素。整张位图嵌进 SVG 或 HTML 不算。
 
 diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文字、自身边框（没有边框时用外接框）。成员节点改名不算分组本身改动，所以 diff 只列出真正改动的对象，不会把外层容器也算进去。HTML 场景没有直属文字的信息，会退回比较对象的全部文字。
+
+## 计划中的变更（M1）
+
+下面这些会和 `tasks/figure/guides/svg_conventions.md`、`paperharness/canvas/svg.py` 一起改，属性名到时再定：
+
+- **和图规格对应。** 规格里的每个组件对应一个节点，每条关系对应一条边，按 ID 或规范标签 `data-ph-label` 对应起来。硬门槛的"规格覆盖"检查靠这层对应关系。
+- **素材出处。** 嵌入的每张图片（`<image>`）都标明来源：论文原图、图标库，还是生成的素材。生成的素材关联到 `assets/provenance.json` 里的记录。
+- **文字只写在 SVG 里。** 生成的素材里不能有文字，由 OCR 检查。图里所有文字都必须是 `<text>`，这样才能编辑、能检查。

@@ -1,23 +1,38 @@
-# 贡献指南
+# 开发指南
+
+PaperHarness 只供个人使用。本文是开发约定，项目定位和各项决策见 [docs/design.md](docs/design.md)。
 
 ## 环境
 
+目标平台是 Windows 11。下面的命令用 Git Bash；用 PowerShell 的话，激活命令换成 `.venv\Scripts\Activate.ps1`。
+
 ```bash
-uv venv --python 3.12 .venv && source .venv/bin/activate
+uv venv --python 3.12 .venv && source .venv/Scripts/activate
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dev,render,claude,mcp]"
-uv pip install --default-index https://pypi.org/simple "openai-codex>=0.160" "uvicorn>=0.27" httpx
+uv pip install --default-index https://pypi.org/simple "openai-codex>=0.160" "uvicorn>=0.27" httpx   # 只有用 codex 后端时才需要
 pre-commit install
 ```
+
+这组命令还没在 Windows 上实测过，M0 会验证并更新，到时也会把 Python 版本要求提到 3.12。
 
 ## 开发约定
 
 - **改动聚焦**：功能、重构、全仓清理分开提交。
 - **代码放对位置**：任务专属的放在 `tasks/<name>/`，多个任务共用的放在 `paperharness/` 下职责匹配的模块。修改共享接口前，先检查所有调用方和子类。
 - **可选依赖在使用处导入**：agent SDK、`mcp`、Playwright、PyMuPDF 都在用到的地方导入，保证 `import paperharness`、任务发现和 `--help` 在只装核心依赖时也能工作。
-- **保持接口和数据兼容**：workspace 布局、`revisions.json`、`result.json` 的字段是实验数据的一部分。需要改动时，说明影响和迁移方式。
-- **测试随改动提交**：单元测试必须离线、只用 CPU。需要模型输出时，用 scripted planner 或桩代替。依赖浏览器的测试放在 `tests/e2e_tests/`。
-- **代码风格**：Ruff 负责格式和 lint；公共 API 写类型注解和 Google 风格 docstring；运行时信息用项目 logger，不用 `print`（CLI 输出结果除外）。
-- **prompt 和工具描述**：面向模型、简短、与实际注册的工具一致。
+- **Windows 优先**：
+  - 文本文件一律显式用 UTF-8 读写，路径用 `pathlib`，并支持中文路径。
+  - 只依赖 pip 能装的库和系统自带的 Edge，不引入 poppler、Ghostscript、LibreOffice、fontconfig、cairo，也不依赖 WSL。
+- **英文产品文本**：dashboard、意图问题、报告、提示词和图里的文字都用英文；`docs/` 和 README 用中文。
+- **保持数据兼容**：素材包布局、`revisions.json`、`result.json` 的字段，是已有素材包和评测记录的一部分。需要改动时，说明影响和迁移方式。
+- **测试随改动提交**：
+  - 单元测试必须离线、只用 CPU；需要模型输出时，用 scripted planner 或桩代替。
+  - 依赖浏览器的测试放在 `tests/e2e_tests/`。
+- **代码风格**：
+  - Ruff 负责格式和 lint。
+  - 公共 API 写类型注解和 Google 风格 docstring。
+  - 运行时信息用项目 logger，不用 `print`（CLI 输出结果除外）。
+- **prompt 和工具描述**：面向模型、简短，和实际注册的工具保持一致。
 
 ## 提交前检查
 
@@ -27,12 +42,14 @@ pytest tests/unit_tests -v
 pytest tests/e2e_tests -v   # 改动渲染或测量时运行
 ```
 
-## 提交信息
+## 分支与提交
 
-使用 [Conventional Commits](https://www.conventionalcommits.org/)：`<type>(<scope>): <description>`，例如 `feat(canvas): add label collision check`、`fix(planner): keep codex usage totals`。
+- 在 `v1` 分支上开发。每个里程碑演示通过、经确认后提交一次；推送前先确认。
+- 提交信息使用 [Conventional Commits](https://www.conventionalcommits.org/)：`<type>(<scope>): <description>`，例如 `feat(canvas): add label collision check`、`fix(planner): pass relay settings to the SDK`。
 
 ## 红线
 
-- 不为了通过 CI 而削弱或删除失败的测试。
-- 不提交凭据、运行产物（`runs/`、`workspaces/`）、模型输出的大文件。
+- 不为了通过检查而削弱或删除失败的测试。
+- 不提交、不打印、不记录任何 key 或 token，包括中转站和 CommonStack 的。
+- 不提交运行产物（`runs/`、`workspaces/`、素材包）、论文源码、开发集下载的文件和模型输出的大文件。
 - 必需的 CI 不依赖网络、模型服务或浏览器。

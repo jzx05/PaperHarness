@@ -1,5 +1,7 @@
 # skills
 
+> **只作参考实现。** PaperHarness 本身不调用这里的脚本，只借鉴其中的机制（见 [docs/design.md](../docs/design.md) §4）。M0 会把整个目录挪到 `reference/reel/`。
+
 这里放交给 coding agent 直接使用的 skill（`SKILL.md` 加脚本）。目前只有从 ResearchStudio-Reel 拷来的两个：
 
 | skill | 作用 |
@@ -49,3 +51,5 @@
 
 - **`html2pptx` 会改用户目录下的字体配置。** 它会把字体装进 `~/.local/share/fonts` 并运行 `fc-cache`。`auto_correct_loop.py --reference-pdf` 还会写入 `~/.config/fontconfig/conf.d/00-html2pptx-runtime.conf`，强制把一些字体族映射成别的字体。这个文件靠进程正常退出时的清理钩子删除，进程被杀掉就会留下，影响整台机器的字体匹配。建议放在单独的用户或容器里运行。
 - `paper2assets` 的 logo 抓取（Wikimedia Commons、Wikidata）和 arXiv 原图下载需要联网。
+- **不要用 `generate_audio.py --provider azure`。** 它写死了上游作者自己的 Azure 地址（`paper2poster/scripts/generate_audio.py:90`），你的 `AZURE_API_KEY` 和要转语音的文本会被发到别人的资源上。默认的 Edge TTS 不需要 key。
+- `html2pptx` 的视觉校验默认开启：只要设置了 Anthropic 的 key，就会把渲染图发给付费的视觉模型。另外，`paper2poster/references/fit_logos.py` 以 `--no-sandbox` 启动 Chromium。
