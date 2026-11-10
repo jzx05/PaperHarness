@@ -15,6 +15,7 @@ from paperharness.tools import (
     iter_tools,
     tool,
 )
+from paperharness.tools.toolkit import MAX_GATE_REFUSALS
 
 
 class _Owner:
@@ -101,24 +102,27 @@ def test_only_stateful_tools_are_observed(tmp_path: Path) -> None:
     assert toolkit.tool_counts == {"greet": 1, "advance": 1}
 
 
-def test_finish_refuses_success_a_bounded_number_of_times(tmp_path: Path) -> None:
+def test_finish_is_refused_while_the_gate_fails_at_most_three_times(
+    tmp_path: Path,
+) -> None:
     toolkit = _Toolkit(tmp_path, passed=False)
-    for _ in range(2):
-        refused = toolkit.execute_tool(
-            "finish", {"status": "success", "summary": "done"}
-        )
+    # Every claim is judged, whatever its status.
+    for status in ("success", "failure", "stuck"):
+        refused = toolkit.execute_tool("finish", {"status": status, "summary": "done"})
         assert refused.data["error"]["code"] == "finish_refused"
         assert toolkit.finish_result is None
+    assert toolkit.gate_refusals == MAX_GATE_REFUSALS
     accepted = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
     assert accepted.data["_finish"] is True
     assert toolkit.finish_result == {"status": "success", "summary": "done"}
+    assert toolkit.before_stop() is None
 
 
-def test_failure_finish_is_never_refused(tmp_path: Path) -> None:
+def test_ending_the_turn_without_finish_is_judged_too(tmp_path: Path) -> None:
     toolkit = _Toolkit(tmp_path, passed=False)
-    assert toolkit.execute_tool("finish", {"status": "failure", "summary": "x"}).data[
-        "_finish"
-    ]
+    assert "refusal 1 of 3" in toolkit.before_stop()
+    toolkit.passed = True
+    assert toolkit.before_stop() is None
 
 
 def test_success_is_accepted_when_nothing_is_judged(tmp_path: Path) -> None:
@@ -135,7 +139,7 @@ def test_file_tools_respect_access_policy(tmp_path: Path) -> None:
         base_dir=workspace,
         read_roots=(workspace,),
         write_roots=(workspace,),
-        protected=(workspace / ".paperharness",),
+        protected=lambda: (workspace / ".paperharness",),
     )
     toolkit = Toolkit(access=access)
     assert (

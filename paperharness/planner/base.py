@@ -1,11 +1,12 @@
 """Planner protocol, result type, MCP naming, and backend construction.
 
 A planner receives the rendered prompts and a toolkit, drives an agent until
-it finishes (or a budget runs out), and returns a :class:`PlannerResult`.
-Model-backed agents reach the harness tools through MCP, and the toolkit
-records ``finish``, tool counts, and revisions itself. A backend only decides
-how to launch its agent, how to hand it the MCP server, and how to deliver the
-domain instructions.
+it ends its session, and returns a :class:`PlannerResult`. There are no turn,
+time, or cost limits (``docs/design.md`` §5): the agent ends the session, and
+the toolkit's gate decides when it may. Model-backed agents reach the harness
+tools through MCP, and the toolkit records ``finish``, tool counts, and
+revisions itself. A backend only decides how to launch its agent, how to hand
+it the MCP server, and how to deliver the domain instructions.
 """
 
 from __future__ import annotations
@@ -42,8 +43,8 @@ class PlannerResult:
     transcript_path: str | None = None
     #: Backend-specific statistics (time, turns, tool calls, usage).
     stats: dict[str, Any] = field(default_factory=dict)
-    #: What went wrong in the session (e.g. an exception, a timeout, an SDK
-    #: error result, or no accepted ``finish``), or ``None``.
+    #: What went wrong in the session (e.g. an exception, an SDK error result,
+    #: or no accepted ``finish``), or ``None``.
     error: str | None = None
 
 
@@ -59,26 +60,20 @@ class Planner(ABC):
 
     @abstractmethod
     def solve(
-        self,
-        *,
-        system_prompt: str,
-        user_message: str,
-        toolkit: Toolkit,
-        max_turns: int,
+        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
     ) -> PlannerResult:
-        """Run until the agent finishes or a budget is exhausted.
+        """Run until the agent ends its session.
 
-        Failures of the agent session (exceptions, timeouts, error results)
-        are reported in :attr:`PlannerResult.error` rather than raised, so the
-        runner still judges the artifact and writes the run record.
+        Failures of the agent session (exceptions, error results) are reported
+        in :attr:`PlannerResult.error` rather than raised, so the runner still
+        judges the artifact and writes the run record.
 
         Args:
             system_prompt: Domain instructions; each backend delivers them
                 through its own channel.
             user_message: The message that starts the session.
-            toolkit: The harness tools. It enforces the tool-call budget and
-                records the accepted ``finish``.
-            max_turns: Turn budget, for backends that can enforce one.
+            toolkit: The harness tools. It records the accepted ``finish`` and
+                judges whether the agent may stop.
         """
 
 
@@ -147,7 +142,7 @@ def build_planner(kind: str, **settings: Any) -> Planner:
     """Construct a registered planner backend.
 
     Keyword arguments become a :class:`~paperharness.planner.registry.PlannerContext`
-    (``cwd``, ``run_dir``, ``model``, ``timeout_s``, ``options``, ...). Backends
+    (``cwd``, ``run_dir``, ``phase``, ``model``, ``options``, ...). Backends
     own their SDK configuration in ``from_context``; SDK imports happen inside
     the backends.
     """

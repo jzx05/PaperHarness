@@ -1,10 +1,24 @@
 """Claude Agent SDK planner (Claude Code as the agent).
 
 The harness tools are served by an in-process SDK MCP server; Claude Code's
-own file tools (Read/Write/Edit/Glob/Grep, optionally Bash) edit the
-workspace directly. User/project settings are ignored (``setting_sources=[]``)
-so runs do not depend on the operator's local configuration, with two
-exceptions handled here:
+own file tools (Read/Write/Edit/Glob/Grep, optionally Bash) work in the pack
+directly. Three hooks enforce the harness rules on those tools
+(``docs/design.md`` §5), so they hold however the agent edits:
+
+* **PreToolUse** checks every path a file tool is about to touch against the
+  toolkit's policy (:meth:`Toolkit.guard_edit`, :meth:`Toolkit.guard_read`):
+  writes stay in the pack and off its read-only parts (inputs, harness state,
+  the frozen spec); reads stay in the pack and the guides, which also keeps
+  an evaluation run from finding the paper's unmasked original elsewhere.
+* **PostToolUse** records a revision after each edit of the figure source and
+  returns the check findings to the agent (:meth:`Toolkit.after_edit`).
+* **Stop** judges the gate when the agent tries to end its turn and sends it
+  back with the failing findings (:meth:`Toolkit.before_stop`), at most
+  ``MAX_GATE_REFUSALS`` times.
+
+Bash (``--allow-bash``) is not guarded. User/project settings are ignored
+(``setting_sources=[]``; hooks given here still run) so runs do not depend on
+the operator's local configuration, with two exceptions handled here:
 
 * **Authentication and model routing.** Many users route Claude Code through
   an API relay configured in the ``env`` block of ``~/.claude/settings.json``.
@@ -51,9 +65,42 @@ RELAY_ENV_KEYS = re.compile(
     r"ANTHROPIC_(BASE_URL|AUTH_TOKEN|API_KEY|MODEL|SMALL_FAST_MODEL|DEFAULT_[A-Z]+_MODEL)"
     r"|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_GIT_BASH_PATH"
 )
+#: Variables a running Claude Code sets for the processes it starts. A harness
+#: run launched from inside a Claude Code session inherits them, and the agent
+#: would take that session's effort level and attach to its session. They are
+#: blanked for the agent; Claude Code treats an empty value as unset.
+PARENT_SESSION_KEYS = re.compile(
+    r"CLAUDE_EFFORT|CLAUDE_CODE_(EFFORT_LEVEL|CHILD_SESSION|SESSION_ID|SESSION_ATTENDED"
+    r"|ENTRYPOINT|EXECPATH|MESSAGING_\w+)"
+)
 
 #: File (next to the transcript) holding the appended domain instructions.
 APPEND_PROMPT_FILE = "append_system_prompt.md"
+
+#: Claude Code's file tools and the input fields that hold their paths. An
+#: absolute Glob pattern is checked as well (see ``tool_paths``).
+WRITE_TOOLS = {
+    "Write": "file_path",
+    "Edit": "file_path",
+    "NotebookEdit": "notebook_path",
+}
+READ_TOOLS = {"Read": "file_path", "Glob": "path", "Grep": "path"}
+#: Seconds a hook may take. Recording an edit renders it, and judging a stop
+#: also prints the PDF; the session's first render starts the browser.
+GUARD_TIMEOUT_S = 60
+JUDGE_TIMEOUT_S = 600
+#: Claude Code caps hook feedback at 10,000 characters.
+MAX_FEEDBACK_CHARS = 9_000
+#: Bytes the SDK may buffer for one message from Claude Code. One message can
+#: hold several page images and renders read in parallel, far beyond the SDK's
+#: 1 MB default, which ends the session with a JSON decode error.
+MAX_MESSAGE_BYTES = 64 * 1024 * 1024
+#: Reasoning effort unless ``--effort`` says otherwise. At the SDK's default
+#: (``high``) one response can think for over ten minutes, longer than API
+#: relays commonly keep a stream open; a cut stream is retried from the start
+#: and the thinking is lost. The harness's measured feedback makes such long
+#: single-shot planning unnecessary.
+DEFAULT_EFFORT = "medium"
 
 
 def claude_settings_path() -> Path:
@@ -121,8 +168,6 @@ class ClaudeCodePlanner(Planner):
             cwd=context.cwd,
             extra_dirs=context.extra_dirs,
             model=context.model,
-            timeout_s=context.timeout_s,
-            max_budget_usd=context.max_budget_usd,
             effort=context.effort,
             builtin_tools=builtins,
             transcript_path=context.transcript_path,
@@ -135,8 +180,6 @@ class ClaudeCodePlanner(Planner):
         transcript_path: Path,
         extra_dirs: Sequence[Path] = (),
         model: str | None = None,
-        timeout_s: int = 1800,
-        max_budget_usd: float | None = None,
         effort: str | None = None,
         builtin_tools: Sequence[str] = ("Read", "Write", "Edit", "Glob", "Grep"),
         settings_path: Path | None = None,
@@ -146,27 +189,36 @@ class ClaudeCodePlanner(Planner):
         self._transcript_path = transcript_path
         self._extra_dirs = list(extra_dirs)
         self._model = model
-        self._timeout_s = timeout_s
-        self._max_budget_usd = max_budget_usd
-        self._effort = effort
+        self._effort = effort or DEFAULT_EFFORT
         self._builtin_tools = list(builtin_tools)
         self._settings_path = settings_path
         self._environ = environ
 
     def solve(
-        self,
-        *,
-        system_prompt: str,
-        user_message: str,
-        toolkit: Toolkit,
-        max_turns: int,
+        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
     ) -> PlannerResult:
         """Run the async session on its own event loop."""
-        return asyncio.run(self._solve(system_prompt, user_message, toolkit, max_turns))
+        return asyncio.run(self._solve(system_prompt, user_message, toolkit))
 
-    def _options(
-        self, sdk: Any, system_prompt: str, toolkit: Toolkit, max_turns: int
-    ) -> Any:
+    def _environment(self) -> dict[str, str]:
+        """Variables the SDK sets for Claude Code over the inherited environment.
+
+        The relay settings from ``settings.json``; a parent session's variables
+        blanked; the effort level, which Claude Code takes from the environment
+        before its ``--effort`` flag; and auto memory off, which would keep a
+        folder per pack under ``~/.claude``, outside the pack the hooks confine
+        the agent to.
+        """
+        environ = os.environ if self._environ is None else self._environ
+        inherited = {key: "" for key in environ if PARENT_SESSION_KEYS.fullmatch(key)}
+        return {
+            **inherited,
+            **relay_environment(self._settings_path, self._environ),
+            "CLAUDE_CODE_EFFORT_LEVEL": self._effort,
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+        }
+
+    def _options(self, sdk: Any, system_prompt: str, toolkit: Toolkit) -> Any:
         tool_names = [mcp_tool_name(item.name) for item in toolkit.list_tools()]
         prompt_file = self._transcript_path.with_name(APPEND_PROMPT_FILE)
         prompt_file.parent.mkdir(parents=True, exist_ok=True)
@@ -176,31 +228,27 @@ class ClaudeCodePlanner(Planner):
             model=self._model,
             system_prompt={"type": "preset", "preset": "claude_code"},
             extra_args={"append-system-prompt-file": str(prompt_file)},
-            env=relay_environment(self._settings_path, self._environ),
+            env=self._environment(),
             # `tools` limits Claude Code's built-in tools to these; `allowed_tools`
             # pre-approves them and every harness tool, so the unattended run never
             # waits on a permission prompt.
             tools=self._builtin_tools,
             allowed_tools=[*self._builtin_tools, *tool_names],
             mcp_servers={MCP_SERVER_NAME: _sdk_server(sdk, toolkit)},
+            hooks=harness_hooks(sdk, toolkit),
             add_dirs=[str(path) for path in self._extra_dirs],
             setting_sources=[],
-            max_turns=max_turns,
-            max_budget_usd=self._max_budget_usd,
             effort=self._effort,
+            max_buffer_size=MAX_MESSAGE_BYTES,
             stderr=lambda line: logger.debug("[claude] %s", line.rstrip()),
         )
 
     async def _solve(
-        self,
-        system_prompt: str,
-        user_message: str,
-        toolkit: Toolkit,
-        max_turns: int,
+        self, system_prompt: str, user_message: str, toolkit: Toolkit
     ) -> PlannerResult:
         import claude_agent_sdk as sdk
 
-        options = self._options(sdk, system_prompt, toolkit, max_turns)
+        options = self._options(sdk, system_prompt, toolkit)
         recorder = _Recorder(self._transcript_path)
         started = time.perf_counter()
         error: str | None = None
@@ -208,14 +256,9 @@ class ClaudeCodePlanner(Planner):
             async with sdk.ClaudeSDKClient(options=options) as client:
                 recorder.user(user_message)
                 await client.query(user_message)
-                # The response stream ends with the ResultMessage, so the timeout
-                # covers the agent's whole run. Leaving the client context always
-                # disconnects Claude Code, timeouts included.
-                await asyncio.wait_for(
-                    _drain(client, recorder), timeout=self._timeout_s
-                )
-        except TimeoutError:
-            error = f"Claude Agent SDK timed out after {self._timeout_s}s"
+                # The response stream ends with the ResultMessage, once the Stop
+                # hook has let the agent stop.
+                await _drain(client, recorder)
         except Exception as exc:
             logger.exception("Claude Agent SDK session failed")
             error = f"{type(exc).__name__}: {exc}"
@@ -237,6 +280,106 @@ async def _drain(client: Any, recorder: _Recorder) -> None:
     """Record every message; ``receive_response`` stops after the ResultMessage."""
     async for message in client.receive_response():
         recorder.observe(message)
+
+
+def harness_hooks(sdk: Any, toolkit: Toolkit) -> dict[str, list[Any]]:
+    """The three hooks that hold Claude Code's own tools to the harness rules.
+
+    Callbacks run on the SDK's event loop, so toolkit calls that render or
+    judge run on worker threads. A callback with no objection returns ``{}``.
+    A path that cannot be checked is refused; a failed recording or stop
+    judgement is logged and lets the agent go on, since the final verdict
+    judges the end state anyway.
+    """
+
+    async def pre_tool_use(
+        data: Any, tool_use_id: str | None, context: Any
+    ) -> dict[str, Any]:
+        name, arguments = data.get("tool_name", ""), data.get("tool_input") or {}
+        guard = toolkit.guard_edit if name in WRITE_TOOLS else toolkit.guard_read
+        try:
+            reasons = [
+                reason
+                for path in tool_paths(name, arguments)
+                if (reason := guard(path))
+            ]
+        except Exception as exc:
+            reasons = [f"the harness could not check this path: {exc}"]
+        if not reasons:
+            return {}
+        logger.info("refused %s: %s", name, reasons[0])
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reasons[0],
+            }
+        }
+
+    async def post_tool_use(
+        data: Any, tool_use_id: str | None, context: Any
+    ) -> dict[str, Any]:
+        feedback = []
+        try:
+            for path in tool_paths(
+                data.get("tool_name", ""), data.get("tool_input") or {}
+            ):
+                if text := await asyncio.to_thread(toolkit.after_edit, path):
+                    feedback.append(text)
+        except Exception:
+            logger.exception("recording the edit failed")
+        if not feedback:
+            return {}
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": "\n".join(feedback)[:MAX_FEEDBACK_CHARS],
+            }
+        }
+
+    async def stop(data: Any, tool_use_id: str | None, context: Any) -> dict[str, Any]:
+        try:
+            reason = await asyncio.to_thread(toolkit.before_stop)
+        except Exception:
+            logger.exception("judging the stop failed")
+            return {}
+        if reason is None:
+            return {}
+        logger.info("the gate sent the agent back (refusal %d)", toolkit.gate_refusals)
+        return {"decision": "block", "reason": reason[:MAX_FEEDBACK_CHARS]}
+
+    edits, reads = "|".join(WRITE_TOOLS), "|".join(READ_TOOLS)
+    return {
+        "PreToolUse": [
+            sdk.HookMatcher(
+                matcher=edits, hooks=[pre_tool_use], timeout=GUARD_TIMEOUT_S
+            ),
+            sdk.HookMatcher(
+                matcher=reads, hooks=[pre_tool_use], timeout=GUARD_TIMEOUT_S
+            ),
+        ],
+        "PostToolUse": [
+            sdk.HookMatcher(
+                matcher=edits, hooks=[post_tool_use], timeout=JUDGE_TIMEOUT_S
+            )
+        ],
+        "Stop": [sdk.HookMatcher(hooks=[stop], timeout=JUDGE_TIMEOUT_S)],
+    }
+
+
+def tool_paths(name: str, arguments: Mapping[str, Any]) -> list[Path]:
+    """Paths a Claude Code file tool call touches, as given (absolute or relative to the pack).
+
+    Glob and Grep without a ``path`` search the working directory, the pack.
+    An absolute Glob pattern searches from its fixed leading part.
+    """
+    field = WRITE_TOOLS.get(name) or READ_TOOLS.get(name)
+    paths = [Path(value)] if field and (value := arguments.get(field)) else []
+    if name == "Glob" and (pattern := arguments.get("pattern")):
+        head = re.split(r"[*?\[{]", pattern, maxsplit=1)[0]
+        if head and Path(head).anchor:
+            paths.append(Path(head))
+    return paths
 
 
 def _sdk_server(sdk: Any, toolkit: Toolkit) -> Any:
@@ -282,12 +425,35 @@ class _Recorder:
         self.usage: dict[str, Any] = {}
         self.error: str | None = None
         self.results = 0
+        #: The model Claude Code reports at start, which a relay may choose.
+        self.model: str | None = None
+        #: Thinking tokens of the response in progress, as last reported.
+        self._thinking = 0
 
     def user(self, text: str) -> None:
         self._write({"type": "user_input", "text": text})
 
     def observe(self, message: Any) -> None:
         kind = type(message).__name__
+        subtype = getattr(message, "subtype", None) if kind == "SystemMessage" else None
+        if subtype == "thinking_tokens":
+            # Claude Code reports thinking progress every ~150 tokens. Each
+            # report would bury the transcript; a log line every 20k tokens
+            # shows that a long silence is thinking, not a hang.
+            tokens = int(
+                (getattr(message, "data", None) or {}).get("estimated_tokens", 0)
+            )
+            if tokens // 20_000 > self._thinking // 20_000:
+                logger.info("[claude] thinking: %dk tokens so far", tokens // 1000)
+            self._thinking = tokens
+            return
+        if subtype == "api_retry":
+            # A stream the relay cut off is retried from the start of the response.
+            logger.warning(
+                "[claude] the API connection dropped; Claude Code is retrying"
+            )
+        elif subtype == "init":
+            self.model = (getattr(message, "data", None) or {}).get("model")
         self._write({"type": kind, "data": _jsonable(message)})
         if kind == "AssistantMessage":
             for block in getattr(message, "content", []) or []:
@@ -316,6 +482,7 @@ class _Recorder:
 
     def stats(self) -> dict[str, Any]:
         return {
+            "model": self.model,
             "turns_used": self.turns,
             "tool_calls": self.tool_calls,
             "total_cost_usd": self.cost_usd,

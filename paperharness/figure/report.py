@@ -1,0 +1,245 @@
+"""The final report: what was asked, what the agent claimed, what the gate found, what you decided.
+
+``report.md`` sits at the pack root. It is rebuilt from ``pack.json``, the
+spec, and the quick version's record whenever the result or the decision
+changes, so it never disagrees with them.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from paperharness.canvas.checks import GATE_CLASSES
+from paperharness.figure.spec import FigureSpec, load_spec, spec_markdown, table_cell
+from paperharness.pack import Pack
+from paperharness.utils.io import write_text_atomic
+
+#: Findings listed in the report; the rest are counted.
+MAX_FINDINGS = 20
+
+
+def write_report(pack: Pack) -> Path:
+    """Write ``report.md`` for the pack's current state."""
+    write_text_atomic(pack.report_path, render_report(pack))
+    return pack.report_path
+
+
+def render_report(pack: Pack) -> str:
+    result = pack.meta["result"] or {}
+    spec = _spec(pack)
+    parts = [
+        f"# {spec.title if spec else pack.paper().title}",
+        _status(pack, result),
+        "![The figure](exports/figure.png)"
+        if "exports/figure.png" in result.get("exports", [])
+        else None,
+        _overview(pack, result),
+        _verdict(pack, result),
+        _draft(pack),
+        _spec_section(pack, spec) if spec else None,
+        _sessions(pack),
+    ]
+    return "\n\n".join(part for part in parts if part) + "\n"
+
+
+def _spec(pack: Pack) -> FigureSpec | None:
+    """The frozen spec; ``None`` if there is none (or it no longer validates)."""
+    if not pack.spec_frozen:
+        return None
+    try:
+        return load_spec(pack.spec_path)
+    except ValueError:
+        return None
+
+
+def _status(pack: Pack, result: dict[str, Any]) -> str:
+    decision = pack.meta["decision"] or {}
+    if decision:
+        verb = "Accepted" if decision["choice"] == "accept" else "Rejected"
+        return f"**{verb}** by you on {decision['decided_at'][:10]}."
+    if result.get("status") == "passed":
+        return "**Passed.** The figure meets every class of the gate."
+    return (
+        "**Needs your decision.** The gate still failed when the agent stopped "
+        f"(it was sent back {result.get('gate_refusals', 0)} time(s)). Accept or reject "
+        f'the figure: `paperharness decide "{pack.root}" accept` (or `reject`).'
+    )
+
+
+def _overview(pack: Pack, result: dict[str, Any]) -> str:
+    inputs, options = pack.meta["inputs"], pack.options
+    paper = pack.paper()
+    if inputs["kind"] == "pdf":
+        source = f"{table_cell(paper.title)} (`input/paper.pdf`, {paper.pages} pages)"
+        if mask := inputs.get("mask"):
+            source += f"; page {mask['page']} masked for evaluation"
+    else:
+        source = f"Idea (`input/idea.md`): {table_cell(paper.title)}"
+    rows = [
+        ("Input", source),
+        ("Sketch", _sketch(pack)),
+        ("Printed width", f"{options.width_cm:g} cm"),
+        ("Style", table_cell(options.style) if options.style else None),
+        (
+            "Files",
+            " · ".join(
+                f"`{name}`" for name in ["figure.svg", *result.get("exports", [])]
+            ),
+        ),
+        ("In the paper project", _copied(pack, result)),
+    ]
+    lines = ["| | |", "|---|---|"]
+    lines += [f"| {name} | {value} |" for name, value in rows if value]
+    return "\n".join(lines)
+
+
+def _sketch(pack: Pack) -> str:
+    sketch = pack.sketch
+    if not sketch:
+        return "none"
+    if sketch["kind"] == "image":
+        return f"`input/sketch.png`, from `{sketch['source']}`"
+    if "page" in sketch:
+        return f"{table_cell(sketch['figure'])} of the paper, page {sketch['page']} (`input/sketch.png`)"
+    return f"{table_cell(sketch['hint'])} of the paper, which the agent did not find"
+
+
+def _copied(pack: Pack, result: dict[str, Any]) -> str | None:
+    copied = (pack.meta["decision"] or {}).get("copied_to") or result.get("copied_to")
+    return f"`{copied}`" if copied else None
+
+
+def _verdict(pack: Pack, result: dict[str, Any]) -> str:
+    verdict = result.get("verdict") or {}
+    finish = result.get("agent_finish")
+    claim = (
+        f"**{finish['status']}**: {table_cell(_first_sentence(finish['summary']))}"
+        if finish
+        else f"did not finish ({table_cell(result.get('agent_error') or 'no finish call')})"
+    )
+    classes = verdict.get("classes", {})
+    failed = [name for name, entry in classes.items() if not entry["passed"]]
+    counts = verdict.get("counts", {})
+    gate = (
+        f"**passed** at revision {verdict.get('revision')}"
+        if verdict.get("passed")
+        else f"**failed** at revision {verdict.get('revision')}: "
+        f"{counts.get('error', 0)} error(s) in {', '.join(failed) or 'measurement'}"
+    )
+    decision = pack.meta["decision"]
+    if decision:
+        choice = "**accepted**" if decision["choice"] == "accept" else "**rejected**"
+        mine = (
+            f"{choice}: {table_cell(decision['note'])}" if decision["note"] else choice
+        )
+    else:
+        mine = "not needed" if verdict.get("passed") else "**pending**"
+    lines = [
+        "## Verdict",
+        "",
+        "| Agent claim | Gate verdict | Your decision |",
+        "|---|---|---|",
+        f"| {claim} | {gate} | {mine} |",
+    ]
+    if classes:
+        lines += [
+            "",
+            "| Gate class | Result | Errors | Warnings |",
+            "|---|---|---|---|",
+        ]
+        for name in [*GATE_CLASSES, *(c for c in classes if c not in GATE_CLASSES)]:
+            if entry := classes.get(name):
+                outcome = "pass" if entry["passed"] else "**fail**"
+                lines.append(
+                    f"| {name.capitalize()} | {outcome} | {entry['errors']} | {entry['warnings']} |"
+                )
+    if finish and _first_sentence(finish["summary"]) != finish["summary"].strip():
+        lines += ["", "### The agent's summary", "", finish["summary"].strip()]
+    findings = [
+        item for item in verdict.get("findings", []) if item["severity"] != "info"
+    ]
+    if findings:
+        lines += ["", "Findings, errors first:", ""]
+        lines += [
+            f"- {item['severity']} `{item['check']}`: {item['message']}"
+            for item in findings[:MAX_FINDINGS]
+        ]
+        if len(findings) > MAX_FINDINGS:
+            lines.append(f"- and {len(findings) - MAX_FINDINGS} more")
+    return "\n".join(lines)
+
+
+def _first_sentence(text: str, limit: int = 200) -> str:
+    """The summary's first sentence, for the verdict table; the full text follows it."""
+    first = text.strip().split("\n", 1)[0]
+    end = first.find(". ")
+    first = first[: end + 1] if end != -1 else first
+    return first if len(first) <= limit else first[: limit - 1] + "…"
+
+
+def _draft(pack: Pack) -> str:
+    draft = pack.meta["draft"] or {}
+    lines = ["## Quick version", ""]
+    if draft.get("status") == "ok":
+        source = " from the sketch" if draft.get("endpoint") == "edits" else ""
+        lines += [
+            "![The quick version](draft/draft.png)",
+            "",
+            f"`{draft['model']}`{source}, {draft['size']}, {draft['quality']} quality, "
+            f"{draft['elapsed_s']:.0f} s. It is delivered for reference; the gate does not judge it.",
+        ]
+    elif draft.get("status") == "failed":
+        lines.append(
+            f"The image model failed, so the figure was drawn without it: {draft['error']}"
+        )
+    else:
+        lines.append("Not made (`--no-draft`).")
+    return "\n".join(lines)
+
+
+def _spec_section(pack: Pack, spec: FigureSpec) -> str:
+    frozen = pack.meta["spec"]
+    author = "you" if frozen["by"] == "user" else "the agent"
+    lines = [
+        "## Spec",
+        "",
+        f"Written by {author}, frozen on {frozen['frozen_at'][:10]} "
+        f"(sha256 `{frozen['sha256'][:12]}`).",
+        "",
+        spec_markdown(spec),
+    ]
+    if spec.sketch_differences:
+        lines += ["", "### Where the sketch and the paper disagree", ""]
+        lines.append("The figure follows the sketch. Check each:")
+        lines += [""] + [f"- {item}" for item in spec.sketch_differences]
+    return "\n".join(lines)
+
+
+def _sessions(pack: Pack) -> str:
+    sessions = pack.meta["sessions"]
+    if not sessions:
+        return ""
+    lines = [
+        "## Sessions",
+        "",
+        "| Phase | Agent | Model | Time | Claim | Gate | Refusals | Cost |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for item in sessions:
+        cost = f"${item['cost_usd']:.2f}" if item.get("cost_usd") is not None else "-"
+        gate = "passed" if item["gate_passed"] else "failed"
+        lines.append(
+            f"| {item['phase']} | {item['planner']} | {item['model'] or 'default'} | "
+            f"{item['elapsed_s'] / 60:.1f} min | {item['agent'] or 'none'} | {gate} | "
+            f"{item['gate_refusals']} | {cost} |"
+        )
+    errors = [item for item in sessions if item.get("agent_error")]
+    lines += [""] + [
+        f"- {item['phase']} session error: {item['agent_error']}" for item in errors
+    ]
+    lines.append(
+        "Transcripts, traces, and prompts are in `.paperharness/runs/`; every revision "
+        "is in `.paperharness/revisions/`."
+    )
+    return "\n".join(lines)

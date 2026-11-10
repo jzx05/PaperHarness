@@ -1,12 +1,13 @@
-"""Revision history stored inside a workspace.
+"""Revision history stored inside a pack.
 
-Unlike RPent's per-session ``EnvState``, the history lives in the workspace
-and outlives any single agent session, so a figure can be checked again later
-or reused in a poster. Every committed state becomes a numbered revision under
-``<workspace>/.paperharness/revisions/`` holding the source snapshot plus the
-render, scene, and check report: a session's baseline, the state after a
-stateful tool call (``render``, a restore, a semantic edit), a verdict taken
-after unrendered edits, the final state, and ``paperharness check`` runs.
+Unlike RPent's per-session ``EnvState``, the history lives in the pack and
+outlives any single agent session, so a figure can be checked again later and
+revised from any earlier state. Every committed state becomes a numbered
+revision under ``<pack>/.paperharness/revisions/`` holding the source snapshot
+plus the render, scene, and check report: a session's baseline, the state
+after a stateful tool call (``render``, a restore, a semantic edit) or an edit
+with the agent's own tools, a verdict taken after unrendered edits, and the
+final state.
 
 The manifest ``revisions.json`` is the index: a revision exists once its entry
 is written, and that happens only after all of its files are in place.
@@ -50,14 +51,14 @@ def _write_artifact(path: Path, value: bytes | str | dict | list) -> None:
 
 @dataclass
 class Revision:
-    """One committed state of the workspace source."""
+    """One committed state of the figure source."""
 
     index: int
     #: What produced it: ``baseline``, a stateful tool's name such as
     #: ``render``, ``verdict``, ``final``, or ``manual_check`` from the CLI.
     action: str
     source_name: str
-    #: Hash of the source snapshot; tells whether the workspace source has
+    #: Hash of the source snapshot; tells whether the pack's source has
     #: changed since this revision.
     source_sha256: str
     #: Local time with UTC offset (ISO 8601).
@@ -80,7 +81,7 @@ class RevisionHistory:
 
     Thread safety covers one instance: the manifest is read once at
     construction and rewritten from memory, so two instances (or processes)
-    recording into one workspace would overwrite each other's revisions.
+    recording into one pack would overwrite each other's revisions.
     """
 
     def __init__(self, root: Path) -> None:
@@ -109,7 +110,7 @@ class RevisionHistory:
 
         Args:
             action: What produced the revision, e.g. ``baseline`` or ``render``.
-            source_name: Workspace-relative name of the source file.
+            source_name: Pack-relative name of the source file.
             source: Source bytes at commit time.
             artifacts: Extra files by name; dicts and lists are stored as JSON.
             summary: Small JSON summary kept in the manifest.
@@ -154,7 +155,7 @@ class RevisionHistory:
         """Add artifacts and summary fields to an existing revision.
 
         Used for artifacts produced after the revision was recorded, such as a
-        printed PDF (``CanvasToolkit.print_pdf``); the source snapshot never
+        printed PDF (``FigureToolkit.print_pdf``); the source snapshot never
         changes.
         """
         with self._lock:

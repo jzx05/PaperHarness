@@ -7,26 +7,21 @@
 **给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF），或者一个讲清楚的 idea，coding agent 就在一个可观测、可判定的环境里画出可编辑的 SVG 方法图，再导出 PDF、PNG 和 PPTX。架构参照 [Harness VLA](https://arxiv.org/abs/2607.08448)（代码是 [RPent](https://github.com/RLinf/RPent)），并吸收了 [ResearchStudio-Reel](https://arxiv.org/abs/2607.04438) 的设计。
 
 > **当前状态**
-> - v1 在 `v1` 分支上按[路线图](docs/roadmap.md)开发。M0（打地基）已完成：删掉了消融档位；改为 Windows 原生、Edge 优先；修好了 Claude Code 走中转站的认证。下一步是 M1 核心闭环。
-> - 方法图的规格冻结、硬门槛和素材包都还没实现，这是 M1 的内容。海报任务冻结。
-> - 已用真实模型在示例论文上跑通一次完整会话：`claude_code` 经中转站连接，约 2 分钟画完，verdict 通过。
+> - v1 按[路线图](docs/roadmap.md)开发。M0（打地基）和 M1（核心闭环）已完成：论文 PDF 或 idea 进来，经过冻结的图规格、gpt-image-2 快速版、带三条强制规则的绘图会话和 6 类硬门槛，交付可编辑的 SVG、PDF 和 PNG。
+> - 下一步是 M2 dashboard。现在用命令行。
 
 ## 它怎么工作
 
-1. **素材包**：从论文里抽取章节、方法描述、原图、图注和元数据。只抽一次，之后冻结共用。
-2. **任务书和图规格**：
-   - 把你的意图整理成任务书。
-   - agent 写出图规格：有哪些组件、什么关系、怎么分组、按什么方向阅读，每项都标明出处。规格写完就冻结。
-3. **绘图闭环**：
+1. **素材包**：论文按章节抽出文字，每页渲染成图片，只抽一次，之后冻结。可以附一张初步框架图（草图），也可以指定论文里的某张图当草图。
+2. **图规格**：第一个 agent 会话读论文和草图，写出图规格：有哪些组件、什么关系、怎么分组、按什么方向阅读、宽高比，每项都标明出处。规格提交后就冻结。
+3. **快速版**：gpt-image-2 按规格里的提示词画一张整图（有草图时以图改图），随结果交付，给第二个会话参考。
+4. **绘图会话**：
    - agent 直接改 SVG，调用渲染、检查、版本对比、语义编辑等基础操作。
-   - 代码画不好的图标和插画，交给冻结的生图模型 gpt-image-2。
-   - 三条规则由程序强制执行：每次改动后自动渲染和检查；门槛不过不许结束；规格和版本记录只读。
-4. **硬门槛**：规格覆盖、版面、可读性、尺寸、素材、导出，6 类检查全部通过才算完成。agent 自己说"完成"不算数。
-5. **交付**：
-   - 产出 SVG（唯一的源码）、矢量 PDF、PNG，以及能在 PowerPoint 里直接改的 PPTX。
-   - 之后可以写修改意见再修一轮，也可以生成几个变体并排挑选。
+   - 三条规则由程序强制执行：每次改动后自动渲染和检查；门槛不过就打回，最多三次；规格和版本记录只读。
+5. **硬门槛**：规格覆盖、版面、可读性、尺寸、素材、导出，6 类检查全部通过才算完成。agent 自己说"完成"不算数。打回三次仍不过，就交给你判定。
+6. **交付**：SVG（唯一的源码）、矢量 PDF、PNG、快速版和一份报告。门槛通过或你采用之后，复制进论文工程。PPTX、修订和变体在后面的里程碑。
 
-所有任务都在本地 dashboard 里发起和观看。风格有三个来源，优先级依次是：你这次给的参考图、你的喜好库、从真实论文图整理出的内置风格库。你只需要做选择，不需要写提示词。
+以后所有任务都在本地 dashboard 里发起和观看（M2）。风格有三个来源，优先级依次是：你这次给的参考图、你的喜好库、从真实论文图整理出的内置风格库。你只需要做选择，不需要写提示词。
 
 ## 设计要点
 
@@ -54,40 +49,52 @@
 ```bash
 # Git Bash；用 PowerShell 的话，激活命令换成 .venv\Scripts\Activate.ps1
 uv venv --python 3.13 .venv && source .venv/Scripts/activate
-UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[test,render,claude,mcp]"
+UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[test,render,pdf,claude,mcp]"
 ```
 
-渲染和测量默认用系统自带的 Edge；没有 Edge 就用 Chrome；两者都没有时，用 Playwright 自带的 Chromium，需要先运行 `playwright install chromium`。要指定浏览器，就设置 `PAPERHARNESS_BROWSER`，取值为 `msedge`、`chrome`、`chromium` 或浏览器可执行文件的路径。每个版本都会记下实际所用浏览器的名称和版本号。
+渲染和测量默认用系统自带的 Edge；没有 Edge 就用 Chrome；两者都没有时，用 Playwright 自带的 Chromium，需要先运行 `playwright install chromium`。要指定浏览器，就设置 `PAPERHARNESS_BROWSER`，取值为 `msedge`、`chrome`、`chromium` 或浏览器可执行文件的路径。一个都找不到就报错。
 
-**离线演示**：不需要模型。脚本化的 agent 先画一张有缺陷的图，读到检查结果后改好，再结束。
+**画一张方法图**：
 
 ```bash
-paperharness run --task figure --workspace workspaces/tinyloop \
-  --paper examples/papers/tinyloop.md \
+paperharness new path/to/paper.pdf --copy-to path/to/paper/fig/method.pdf
+paperharness new path/to/paper.pdf --sketch-figure "Fig. 2"     # 拿论文里的图当草图
+paperharness new idea.md --sketch sketch.png --aspect 2.4        # idea 加一张手画草图
+```
+
+- 素材包建在仓库的 `packs/<日期>-<名字>/`（设置 `PAPERHARNESS_HOME` 可以换位置），结果看里面的 `report.md`。
+- 快速版的接口和 key 写在仓库根目录的 `config.toml` 里（不进 git，格式见 design §16）；不要快速版就加 `--no-draft`。
+- 想先审规格，加 `--stop-after-spec`，改好 `figure_spec.json` 后运行 `paperharness resume <素材包>`。
+- 目标宽度默认 17.5 cm（双栏论文的通栏），用 `--width-cm` 改；字号按这个宽度换算，不低于 6 pt。
+
+**离线演示**：不需要模型和网络。脚本化的 agent 先读 idea、写出并提交规格；再画一张有缺陷的图，`finish` 被门槛打回一次，改好后通过。
+
+```bash
+paperharness new examples/papers/tinyloop.md --no-draft \
   --planner scripted --script examples/scripts/figure_demo/script.json
 ```
 
-第一版有 4 个 error：两条边的端点没接到节点上，两个节点重叠，一个标签超出了框。第二版全部改好，verdict 通过。每一版的渲染图、叠加图和检查报告都在 `workspaces/tinyloop/.paperharness/revisions/` 下。
+第一版有 10 个 error：两条边的端点没接到节点上，两个节点重叠，一个标签超出了框，内容没占满画布，还缺了规格里的分组和反馈边。第二版全部改好，6 类门槛通过。
 
 **其他命令**：
 
 | 命令 | 作用 |
 |---|---|
-| `paperharness check --workspace <ws>` | 渲染并检查当前源码 |
-| `paperharness export --workspace <ws> --out figure.pdf` | 按画布尺寸打印一页 PDF |
-| `paperharness mcp --workspace <ws>` | 把工具挂到交互式 Claude Code 上用（`claude mcp add paperharness -- <项目>/.venv/Scripts/paperharness mcp --workspace <ws>`） |
+| `paperharness resume <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
+| `paperharness decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
+| `paperharness check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
+| `paperharness mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add paperharness -- <项目>/.venv/Scripts/paperharness mcp <素材包>`）；这种用法不执行三条规则 |
 
 ## 目录
 
 ```text
-paperharness/    核心：agent 适配、工具层、canvas 环境（解析、渲染、检查、diff）、版本记录、命令行
-tasks/figure/    方法图任务：规格、工具、语义编辑、提示词、SVG 约定
-tasks/poster/    海报任务（冻结）
-docs/            设计、架构、路线图、表示约定、agent 接入
-examples/        虚构的示例论文和离线演示脚本
-tests/           离线单元测试、浏览器端到端测试
-reference/reel/  Reel 原版，只作参考，harness 不调用
-research/        定位调整前的调研笔记，只作背景
+paperharness/         核心：素材包、输入、生图、canvas 环境（解析、渲染、检查、diff）、工具层、agent 适配、版本记录、命令行
+paperharness/figure/  方法图任务：规格、门槛、两个会话的工具和提示词、流水线、报告、绘图指南
+docs/                 设计、架构、路线图、表示约定、agent 接入
+examples/             虚构的示例 idea 和离线演示脚本
+tests/                离线单元测试、端到端测试（都用浏览器，都不联网）
+reference/reel/       Reel 原版，只作参考，harness 不调用
+research/             定位调整前的调研笔记，只作背景
 ```
 
 ## 文档
@@ -96,7 +103,7 @@ research/        定位调整前的调研笔记，只作背景
 |---|---|
 | [docs/design.md](docs/design.md) | 定位和全部设计决策 |
 | [docs/architecture.md](docs/architecture.md) | 组件、数据流、素材包布局、现状和计划 |
-| [docs/roadmap.md](docs/roadmap.md) | 里程碑 M0–M9 |
+| [docs/roadmap.md](docs/roadmap.md) | 里程碑 M0–M8 |
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
 | [docs/agents.md](docs/agents.md) | agent 后端和认证 |
 | [CONTRIBUTING.md](CONTRIBUTING.md)、[AGENTS.md](AGENTS.md) | 开发约定 |
@@ -107,4 +114,4 @@ research/        定位调整前的调研笔记，只作背景
 - **致谢**：
   - 整体组织方式参照 RPent（Apache-2.0）。
   - `reference/reel/` 下保留的 Reel 原版是 MIT 许可，版权声明见 `reference/reel/LICENSE`。
-- **关于顶部的总览图**：它按本项目自己的 SVG 标注约定写成，用项目自己的 15 项配图检查验证过，没有 error。
+- **关于顶部的总览图**：它按本项目自己的 SVG 标注约定写成，用项目自己的配图检查验证过版面，没有 error。

@@ -16,15 +16,21 @@ and §17 (dev set and evaluation) first.
 - Regression: about 30 items from the PaperBanana-Bench test split. Never use
   its reference split for evaluation, and never show test-split figures to
   the agent.
-- Sources live in `~/PaperHarness/devset/<arxiv-id>/`, never in the repository.
+- Sources live in the checkout's `devset/<arxiv-id>/`, which git ignores.
+  `devset/devset.json` lists each starter paper's PDF (relative to that
+  file), the
+  page and box of its method figure (fractions of the page, origin at the
+  top left), and its caption.
 
 ## Control the conditions
 
-- Withhold the target method figure from everything the agent can see: the
-  LaTeX source, PDF crops, references, and retrieved style examples. Only the
-  judge and the user see it.
-- Use a fresh pack (or, before M1, a fresh workspace) for every run.
-- Keep the planner, model, reasoning effort, and limits identical across runs.
+- Withhold the target method figure from everything the agent can see: pass
+  its page and box as `--mask PAGE:L,T,R,B`, which removes it (text, images,
+  and drawings) from the PDF before extraction, so only the redacted copy
+  enters the pack. Only the judge and the user see the original. The agent's
+  reads are confined to the pack, so do not pass `--allow-bash`.
+- Use a fresh pack for every run.
+- Keep the planner, model, and reasoning effort identical across runs.
 - Pin the renderer to the Playwright Chromium build so geometry is comparable:
   run `playwright install chromium` once, then set
   `PAPERHARNESS_BROWSER=chromium`. Every revision and `result.json` record the
@@ -33,12 +39,13 @@ and §17 (dev set and evaluation) first.
 
 ## Collect evidence
 
-- Gate result per check class, pass or fail, and whether a limit stopped the run.
+- Gate result per class from `pack.json` (`result.verdict.classes`) and the
+  report, the number of gate refusals, and the user's decision if any.
 - Time, tool calls, revisions, and cost. Record cost; it is not an acceptance
   criterion.
 - Blind pairwise comparison against the original figure:
   `google/gemini-3.1-pro-preview` through CommonStack, both image orders,
-  3 runs. Store judgements in `~/PaperHarness/evaluations/<study>/`, not in
+  3 runs. Store judgements in `evaluations/<study>/`, not in
   the packs.
 - For starter papers, the user's manual edit time to make the figure
   submission-ready.
@@ -46,17 +53,16 @@ and §17 (dev set and evaluation) first.
 Acceptance: at least 8 of 9 starter runs pass the gate, and at least 2 of the
 3 starter figures need 15 minutes or less of manual editing.
 
-## Before M1 and M8 land
+## Run
 
-- Before M1, run the current CLI with the method section saved as Markdown:
+```bash
+paperharness new devset/2605.11987/paper.pdf --mask "5:0.1683,0.1086,0.799,0.2866"
+```
 
-  ```bash
-  paperharness run --task figure --workspace workspaces/<id>-<n> \
-    --paper <method.md> --planner claude_code --renderer playwright
-  ```
-
-  `claude_code` picks up an API relay configured in the `env` block of
+- `claude_code` picks up an API relay configured in the `env` block of
   `~/.claude/settings.json`; variables already set in the shell win.
+- The quick version needs the `[image]` table of `config.toml` (endpoint and
+  key; see docs/design.md §16); runs without it record the failure and go on.
 - The judge and the aggregation tooling arrive in M8. Until then, report raw
   outputs and note what was not scored.
 

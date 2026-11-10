@@ -1,5 +1,23 @@
-"""Paper sources: load a paper into addressable sections for the agent."""
+"""Input sources: papers (PDF) and ideas (Markdown), extracted into sections."""
 
-from paperharness.sources.paper import Paper, PaperSection, load_paper
+from paperharness.sources.paper import (
+    Mask,
+    Paper,
+    PaperSection,
+    PaperTools,
+    crop_page,
+    extract_pdf,
+    load_idea,
+    split_markdown,
+)
 
-__all__ = ["Paper", "PaperSection", "load_paper"]
+__all__ = [
+    "Mask",
+    "Paper",
+    "PaperSection",
+    "PaperTools",
+    "crop_page",
+    "extract_pdf",
+    "load_idea",
+    "split_markdown",
+]

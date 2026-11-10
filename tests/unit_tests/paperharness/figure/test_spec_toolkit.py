@@ -1,0 +1,113 @@
+"""The spec session's toolkit: submitting and freezing the spec, and choosing the sketch."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from paperharness.figure.pipeline import create_pack
+from paperharness.figure.spec_toolkit import SpecToolkit
+from paperharness.pack import FigureOptions
+from paperharness.tools.toolkit import MAX_GATE_REFUSALS
+from tests.unit_tests.helpers import make_pdf, spec_data
+
+
+def _toolkit(pack) -> SpecToolkit:
+    return SpecToolkit(pack=pack, paper=pack.paper())
+
+
+def _write(toolkit: SpecToolkit, data: dict | str) -> dict:
+    content = data if isinstance(data, str) else json.dumps(data)
+    toolkit.execute_tool(
+        "write_text_file", {"path": "figure_spec.json", "content": content}
+    )
+    return toolkit.execute_tool("submit_spec", {}).data
+
+
+def test_a_valid_spec_is_frozen_and_becomes_read_only(make_pack) -> None:
+    pack = make_pack()
+    toolkit = _toolkit(pack)
+    assert "use_paper_figure" not in toolkit.tool_names()
+    assert _write(toolkit, "{oops")["error"]["code"] == "invalid_spec"
+    problems = _write(toolkit, spec_data(title=""))["error"]["message"]
+    assert problems.startswith("title:")
+    assert not pack.spec_frozen
+    accepted = _write(toolkit, spec_data())
+    assert accepted["frozen"] is True and accepted["components"] == 2
+    assert pack.spec_frozen and pack.meta["spec"]["by"] == "agent"
+    # Frozen: neither the file tools nor another submission can change it.
+    denied = toolkit.execute_tool(
+        "write_text_file", {"path": "figure_spec.json", "content": "{}"}
+    )
+    assert denied.data["error"]["code"] == "permission_denied"
+    assert (
+        toolkit.execute_tool("submit_spec", {}).data["error"]["code"] == "spec_frozen"
+    )
+    assert "read-only" in toolkit.guard_edit(pack.spec_path)
+
+
+def test_the_session_may_not_end_without_a_spec(make_pack) -> None:
+    toolkit = _toolkit(make_pack())
+    for _ in range(MAX_GATE_REFUSALS):
+        refused = toolkit.execute_tool(
+            "finish", {"status": "success", "summary": "done"}
+        )
+        assert refused.data["error"]["code"] == "finish_refused"
+    assert toolkit.before_stop() is None  # the refusals are spent
+    assert toolkit.verdict().passed is False
+
+
+def test_the_spec_must_agree_with_the_inputs(make_pack) -> None:
+    pack = make_pack(aspect_ratio=2.0)
+    toolkit = _toolkit(pack)
+    assert "the user asked for 2" in _write(toolkit, spec_data())["error"]["message"]
+    # There is no sketch, so the spec may not describe one.
+    sketched = spec_data(aspect_ratio=2.0, sketch="Fig. 1")
+    assert "there is no sketch" in _write(toolkit, sketched)["error"]["message"]
+    assert _write(toolkit, spec_data(aspect_ratio=2.0))["frozen"] is True
+
+
+def test_a_paper_figure_is_cropped_as_the_sketch(tmp_path: Path) -> None:
+    pdf = make_pdf(
+        tmp_path / "paper.pdf", ["# Method\n\nThe encoder.", "Figure 2: overview."]
+    )
+    pack = create_pack(
+        pdf,
+        options=FigureOptions(draft=False),
+        sketch_figure="Fig. 2",
+        root=tmp_path / "pack",
+    )
+    toolkit = _toolkit(pack)
+    assert "use_paper_figure" in toolkit.tool_names()
+    assert (
+        "use_paper_figure"
+        in _write(toolkit, spec_data(sketch="Fig. 2"))["error"]["message"]
+    )
+    assert toolkit.verdict().findings[0]["check"] == "sketch"
+    bad = toolkit.execute_tool(
+        "use_paper_figure", {"page": 9, "box": [0, 0, 1, 1], "figure": "Fig. 2"}
+    )
+    assert bad.data["error"]["code"] == "bad_box"
+    cropped = toolkit.execute_tool(
+        "use_paper_figure",
+        {"page": 2, "box": [0.1, 0.05, 0.9, 0.3], "figure": "Fig. 2"},
+    )
+    assert cropped.images and pack.sketch_path.is_file()
+    assert pack.sketch == {
+        "kind": "paper_figure",
+        "hint": "Fig. 2",
+        "figure": "Fig. 2",
+        "page": 2,
+        "box": [0.1, 0.05, 0.9, 0.3],
+    }
+    # With a sketch, the spec must say where it comes from.
+    assert (
+        "where the sketch comes from"
+        in _write(toolkit, spec_data())["error"]["message"]
+    )
+    assert _write(toolkit, spec_data(sketch="Fig. 2 on page 2"))["frozen"] is True
+    assert toolkit.verdict().passed
+    late = toolkit.execute_tool(
+        "use_paper_figure", {"page": 1, "box": [0, 0, 1, 1], "figure": "x"}
+    )
+    assert late.data["error"]["code"] == "spec_frozen"

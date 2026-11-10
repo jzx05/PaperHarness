@@ -7,7 +7,6 @@ An object counts as changed only when its *own* content changes: its
 attributes, its directly owned text, or its own frame (or box when it has no
 frame). A group whose member node was renamed is not itself changed, so a
 diff names the objects that actually changed rather than their containers.
-HTML scenes record no text runs, so there an object's whole text is compared.
 """
 
 from __future__ import annotations
@@ -60,11 +59,7 @@ def diff_scenes(base: Scene, target: Scene, *, tolerance: float = 0.5) -> SceneD
             diff.removed.append(object_id)
             continue
         fields = _changed_fields(before, after, tolerance)
-        texts_before = (
-            before.texts if own_before is None else own_before.get(object_id, [])
-        )
-        texts_after = after.texts if own_after is None else own_after.get(object_id, [])
-        if texts_before != texts_after:
+        if own_before.get(object_id, []) != own_after.get(object_id, []):
             fields.append("texts")
         if fields:
             diff.changed[object_id] = fields
@@ -76,10 +71,8 @@ def diff_scenes(base: Scene, target: Scene, *, tolerance: float = 0.5) -> SceneD
     return diff
 
 
-def _own_texts(scene: Scene) -> dict[str, list[str]] | None:
-    """Text grouped by nearest owning object; ``None`` when the scene has no text runs (HTML)."""
-    if not scene.texts:
-        return None
+def _own_texts(scene: Scene) -> dict[str, list[str]]:
+    """Text grouped by its nearest owning object."""
     owned: dict[str, list[str]] = {}
     for run in scene.texts:
         if run.owner:

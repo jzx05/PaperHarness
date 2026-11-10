@@ -1,4 +1,4 @@
-"""Run result records shared by all tasks."""
+"""Run records: one per agent session."""
 
 from paperharness.evaluation.result import RunRecord, write_run_record
 

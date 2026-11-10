@@ -1,20 +1,26 @@
-"""Scripted planner: replays a fixed list of tool calls.
+"""Scripted planner: replays a fixed list of tool calls per session phase.
 
-It exercises the full runner, toolkit, and environment without a model, which
-makes it the backbone of offline tests and demos (like RPent's offline planner
-and Flash replay). A script is JSON::
+It exercises the full pipeline, toolkits, and environment without a model,
+which makes it the backbone of offline tests and demos (like RPent's offline
+planner and Flash replay). A script is JSON with one list of steps per
+phase::
 
-    {"steps": [
-      {"tool": "paper_outline"},
-      {"tool": "write_text_file", "args": {"path": "figure.svg", "content_file": "v1.svg"}},
-      {"tool": "render", "args": {"note": "first draft"}},
-      {"tool": "finish", "args": {"status": "success", "summary": "..."}}
-    ]}
+    {
+      "spec": [
+        {"tool": "write_text_file", "args": {"path": "figure_spec.json", "content_file": "spec.json"}},
+        {"tool": "submit_spec"},
+        {"tool": "finish", "args": {"status": "success", "summary": "spec frozen"}}
+      ],
+      "draw": [
+        {"tool": "write_text_file", "args": {"path": "figure.svg", "content_file": "v1.svg"}},
+        {"tool": "render", "args": {"note": "first draft"}},
+        {"tool": "finish", "args": {"status": "success", "summary": "..."}}
+      ]
+    }
 
 ``content_file`` is resolved relative to the script and inlined as ``content``.
-A bare list of steps is accepted too. Each step writes one summary line to the
-transcript: tool, argument names, error code, revision, check counts, and the
-number of images.
+Each step writes one summary line to the transcript: tool, argument names,
+error code, revision, check counts, and the number of images.
 """
 
 from __future__ import annotations
@@ -30,11 +36,10 @@ from paperharness.tools.toolkit import Toolkit
 
 
 class ScriptedPlanner(Planner):
-    """Executes scripted tool calls in order and stops at an accepted ``finish``.
+    """Executes the phase's scripted tool calls in order; stops at an accepted ``finish``.
 
     Calls go straight to ``toolkit.execute_tool`` on the caller's thread, with
-    no MCP layer. Each step counts as one turn, so ``max_turns`` truncates the
-    script.
+    no MCP layer.
     """
 
     name = "scripted"
@@ -44,15 +49,18 @@ class ScriptedPlanner(Planner):
         context.take_options({})
         if context.script is None:
             raise ValueError("the scripted planner needs --script")
-        return cls(context.script, transcript_path=context.transcript_path)
+        return cls(
+            context.script, phase=context.phase, transcript_path=context.transcript_path
+        )
 
-    def __init__(self, script: Path, *, transcript_path: Path) -> None:
+    def __init__(self, script: Path, *, phase: str, transcript_path: Path) -> None:
         self._script_path = script
         self._transcript_path = transcript_path
         data = json.loads(script.read_text(encoding="utf-8"))
-        self._steps: list[dict[str, Any]] = (
-            data["steps"] if isinstance(data, dict) else data
-        )
+        if not isinstance(data, dict) or not isinstance(data.get(phase, []), list):
+            raise ValueError(f"{script} must map each phase to a list of steps")
+        #: A phase the script does not mention runs no steps.
+        self._steps: list[dict[str, Any]] = data.get(phase, [])
 
     def _arguments(self, step: dict[str, Any]) -> dict[str, Any]:
         arguments = dict(step.get("args", {}))
@@ -62,18 +70,13 @@ class ScriptedPlanner(Planner):
         return arguments
 
     def solve(
-        self,
-        *,
-        system_prompt: str,
-        user_message: str,
-        toolkit: Toolkit,
-        max_turns: int,
+        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
     ) -> PlannerResult:
         started = time.perf_counter()
         calls = 0
         self._transcript_path.parent.mkdir(parents=True, exist_ok=True)
         with self._transcript_path.open("w", encoding="utf-8") as transcript:
-            for step in self._steps[:max_turns]:
+            for step in self._steps:
                 arguments = self._arguments(step)
                 result = toolkit.execute_tool(step["tool"], arguments)
                 calls += 1
@@ -100,7 +103,6 @@ class ScriptedPlanner(Planner):
             transcript_path=str(self._transcript_path),
             stats={
                 "backend": "scripted",
-                "turns_used": calls,
                 "tool_calls": calls,
                 "elapsed_s": round(time.perf_counter() - started, 2),
             },

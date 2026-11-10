@@ -1,0 +1,21 @@
+{
+  "title": "TinyLoop: an encoder, a planner, and a critic in a correction loop",
+  "reading_direction": "left-to-right",
+  "aspect_ratio": 3.0,
+  "components": [
+    {"id": "node-observation", "label": "Observation", "kind": "input", "ref": "s5"},
+    {"id": "node-encoder", "label": "Encoder", "kind": "module", "group": "group-tinyloop", "ref": "s5"},
+    {"id": "node-planner", "label": "Planner", "kind": "module", "group": "group-tinyloop", "ref": "s6"},
+    {"id": "node-critic", "label": "Critic", "kind": "module", "group": "group-tinyloop", "ref": "s7"}
+  ],
+  "relations": [
+    {"source": "node-observation", "target": "node-encoder", "ref": "s5"},
+    {"source": "node-encoder", "target": "node-planner", "ref": "s6"},
+    {"source": "node-planner", "target": "node-critic", "ref": "s7"},
+    {"source": "node-critic", "target": "node-planner", "label": "correction", "kind": "feedback", "ref": "s7"}
+  ],
+  "groups": [{"id": "group-tinyloop", "label": "TinyLoop", "ref": "s4"}],
+  "sketch": "",
+  "sketch_differences": [],
+  "image_prompt": "A clean, flat method-overview diagram on a white background, reading left to right: a gray box labeled \"Observation\" feeds a dashed frame titled \"TinyLoop\" that holds three rounded boxes in a row, \"Encoder\" (light blue), \"Planner\" (light orange), and \"Critic\" (light green), joined by arrows. A dashed arrow labeled \"correction\" loops from Critic back to Planner below the boxes."
+}

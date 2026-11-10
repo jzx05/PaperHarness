@@ -1,46 +1,44 @@
 ---
 name: add-task
-description: Add a PaperHarness task plugin (figure, poster, slides, chart, ...) or extend a task's tools, checks, prompts, guides, or templates using the existing task contracts.
+description: Extend the PaperHarness method-figure task (tools, checks, prompts, guides, template, pipeline stages) using the existing contracts.
 ---
 
-# Add or extend a task
+# Extend the figure task
 
-Read [docs/architecture.md](../../../docs/architecture.md), the task contracts
-in [paperharness/tasks/spec.py](../../../paperharness/tasks/spec.py) and
-[registry.py](../../../paperharness/tasks/registry.py), and
-[CanvasToolkit](../../../paperharness/canvas/toolkit.py). Use `tasks/figure`
-as the template; it is the only task under active development. `tasks/poster`
-is frozen while paper2poster is paused: don't extend it. A new kind of
-paper2assets output (for example a teaser figure) is a new task.
+Read [docs/architecture.md](../../../docs/architecture.md) first. The figure
+task lives in [paperharness/figure/](../../../paperharness/figure/): the spec
+(`spec.py`), the gate's figure checks (`gate.py`), the two toolkits
+(`spec_toolkit.py` for the spec session, `toolkit.py` for the draw session),
+semantic edits (`ops.py`), prompts (`prompts.py`), the pipeline
+(`pipeline.py`), the report (`report.py`), and the model-facing `guides/` and
+`templates/`. paper2poster is paused; a new kind of output (for example a
+teaser figure) would follow the same shape in its own package.
 
-## Wire the task
+## Where changes go
 
-1. Create `tasks/<name>/` with a lazy `__init__.py` exposing `get_task_spec`
-   and `get_toolkit` (copy the figure task's pattern so discovery stays cheap).
-2. `spec.py`: `TaskSpec` (name, source file, prompts, CLI options with `None`
-   defaults, option parsing merged over stored workspace options, template)
-   and `get_toolkit(workspace, config, renderer, trace_path)` building a
-   `FileAccess` policy and `CheckContext`.
-3. `toolkit.py`: subclass `CanvasToolkit`; set `checks`; implement
-   `measure(source, rasterize, overlay)` returning a `Measurement`. Set any
-   attribute `measure` needs before calling `super().__init__()`, because the
-   base records the baseline revision during construction.
-4. New checks go through `register_check` in `paperharness/canvas/checks.py`
-   when they apply to more than one task; otherwise keep them in the task and
-   append them to the task's check list. A check that decides whether the
-   artifact is done belongs to the hard gate (docs/design.md §8); keep its
+1. **Checks.** Scene checks go through `register_check(name, gate_class)` in
+   `paperharness/canvas/checks.py` and are listed in `FIGURE_CHECKS`; checks
+   that read the frozen spec belong in `figure/gate.py` (`SPEC_CHECKS`). Every
+   check belongs to one of the six gate classes (docs/design.md §8). Keep
    findings specific: which object, and by how much.
-5. Tools: methods decorated with `@tool` on an owner class, registered by the
-   toolkit. Stateful tools (those that change the source) are followed by a
-   capture. Every run gets the task's full tool set; don't add switches that
-   hide tools or feedback.
-6. Prompts in `prompt_bundle.py` and `prompts/`; model-facing guides in
-   `guides/`; the source template in `templates/`. All model-facing and
-   user-facing text is English. Mention only tools the toolkit registers.
+2. **Tools.** Methods decorated with `@tool` on an owner class, registered by
+   the toolkit. Stateful tools (those that change the source) are followed by
+   a capture. Every run gets the full tool set; don't add switches that hide
+   tools or feedback.
+3. **Hooks.** Claude Code's own edits reach the toolkit through
+   `guard_edit`, `guard_read`, `after_edit`, and `before_stop`; keep those
+   entry points consistent with the harness file tools' `FileAccess` policy.
+4. **Spec fields.** Change `FigureSpec`, the example and rules in
+   `prompts.py`, the gate checks that read them, and `spec_markdown` together.
+5. **Prompts and guides.** All model-facing and user-facing text is English.
+   Mention only tools the session's toolkit registers; text from the user or
+   the paper goes in as a variable value, never into a template.
+6. **Pipeline stages.** Each stage records its outcome in `pack.json` so
+   `resume` can continue after it; the report is rebuilt from `pack.json`.
 
 ## Validate
 
-Extend the unit tests under `tests/unit_tests/tasks/<name>/` (null renderer)
-and, if measurement depends on the browser, `tests/e2e_tests/`. Add a scripted
-demo under `examples/scripts/` when the task has an end-to-end flow. Then
-follow [verify-change](../verify-change/SKILL.md).
+Extend the tests under `tests/unit_tests/paperharness/figure/` (they use the
+session browser and never reach the network). Update the scripted demo under
+`examples/scripts/figure_demo/` when the end-to-end flow changes. Then follow
+[verify-change](../verify-change/SKILL.md).

@@ -2,32 +2,38 @@
 
 These tools serve planners without native file access (the scripted planner)
 and give every planner the same scoped view. They do not sandbox the native
-tools of Claude Code or Codex; those are scoped by each SDK's own working
-directory, extra directories, and sandbox settings.
+tools of Claude Code or Codex; Claude Code's own edits are guarded by the
+toolkit's hooks instead (``Toolkit.guard_edit``).
 """
 
 from __future__ import annotations
 
-import threading
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 from paperharness.tools.base import ToolResult, tool, tool_error
+from paperharness.utils.io import write_text_atomic
+
+#: Image files ``view_image`` returns, by suffix.
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 
 @dataclass(frozen=True)
 class FileAccess:
     """Resolve agent-supplied paths against readable and writable roots."""
 
-    #: Directory that relative paths resolve against (the workspace root).
+    #: Directory that relative paths resolve against (the pack root).
     base_dir: Path
     #: Readable roots in addition to the writable ones.
     read_roots: tuple[Path, ...] = ()
     write_roots: tuple[Path, ...] = ()
-    #: Writable-root subtrees that stay read-only, e.g. harness-owned state.
-    protected: tuple[Path, ...] = field(default_factory=tuple)
+    #: Returns the subtrees and files under the writable roots that stay
+    #: read-only: the inputs, harness state, and the spec once it is frozen.
+    #: It is asked on every write, so the set can grow during a session.
+    protected: Callable[[], Iterable[Path]] = lambda: ()
 
-    def resolve(self, path: str, *, write: bool) -> Path:
+    def resolve(self, path: str | Path, *, write: bool) -> Path:
         """Return the absolute path, or raise ``PermissionError`` outside the policy."""
         candidate = Path(path).expanduser()
         if not candidate.is_absolute():
@@ -39,8 +45,8 @@ class FileAccess:
         if not any(_within(candidate, root) for root in roots):
             action = "write" if write else "read"
             raise PermissionError(f"{action} outside allowed directories: {candidate}")
-        if write and any(_within(candidate, root) for root in self.protected):
-            raise PermissionError(f"harness-owned path is read-only: {candidate}")
+        if write and any(_within(candidate, root) for root in self.protected()):
+            raise PermissionError(f"read-only path: {candidate}")
         return candidate
 
 
@@ -51,24 +57,22 @@ def _within(path: Path, root: Path) -> bool:
 
 
 class FileTools:
-    """Read, write, and list files under a ``FileAccess`` policy.
+    """Read, write, and list files, and view images, under a ``FileAccess`` policy.
 
-    All three tools are readonly in the toolkit's sense (shared lock, no capture
-    afterwards), ``write_text_file`` included: writing records no revision, and
-    the agent calls ``render`` when the source is ready. The instance lock
-    serializes writes from parallel calls.
+    ``write_text_file`` is stateful in the toolkit's sense: it runs exclusively
+    and is followed by an observation, so a write to the figure source records
+    a revision like any other edit. The other tools are readonly.
     """
 
     def __init__(self, access: FileAccess) -> None:
         self._access = access
-        self._lock = threading.Lock()
 
     @tool(readonly=True)
     def read_text_file(self, path: str, max_chars: int = 40_000) -> ToolResult:
-        """Read a UTF-8 text file from the workspace (including the paper) or the guides. Long files are truncated.
+        """Read a UTF-8 text file from the pack or the guides. Long files are truncated.
 
         Args:
-            path: Absolute path, or a path relative to the workspace.
+            path: Absolute path, or a path relative to the pack.
             max_chars: Maximum characters to return.
         """
         resolved = self._access.resolve(path, write=False)
@@ -84,28 +88,26 @@ class FileTools:
             data={"path": str(resolved), "chars": len(text), "content": content}
         )
 
-    @tool(readonly=True)
+    @tool
     def write_text_file(self, path: str, content: str) -> ToolResult:
-        """Write a UTF-8 text file in the workspace, creating parent directories. Writing does not render; call `render` afterwards.
+        """Write a UTF-8 text file in the pack, creating parent directories. Writing the figure source renders and checks it.
 
         Args:
-            path: Absolute path, or a path relative to the workspace.
+            path: Absolute path, or a path relative to the pack.
             content: Complete new file content.
         """
         resolved = self._access.resolve(path, write=True)
-        resolved.parent.mkdir(parents=True, exist_ok=True)
-        with self._lock:
-            resolved.write_text(content, encoding="utf-8")
+        write_text_atomic(resolved, content)
         return ToolResult(
             data={"path": str(resolved), "bytes_written": len(content.encode("utf-8"))}
         )
 
     @tool(readonly=True)
     def list_dir(self, path: str = "") -> ToolResult:
-        """List a directory non-recursively. Defaults to the workspace.
+        """List a directory non-recursively. Defaults to the pack.
 
         Args:
-            path: Absolute path, or a path relative to the workspace.
+            path: Absolute path, or a path relative to the pack.
         """
         resolved = self._access.resolve(path or ".", write=False)
         if not resolved.is_dir():
@@ -115,3 +117,24 @@ class FileTools:
             for child in resolved.iterdir()
         )
         return ToolResult(data={"path": str(resolved), "entries": entries})
+
+    @tool(readonly=True)
+    def view_image(self, path: str) -> ToolResult:
+        """Show a PNG or JPEG image from the pack, e.g. a paper page, the sketch, or the draft.
+
+        Args:
+            path: Absolute path, or a path relative to the pack.
+        """
+        resolved = self._access.resolve(path, write=False)
+        if resolved.suffix.lower() not in IMAGE_SUFFIXES or not resolved.is_file():
+            return tool_error("not_found", f"not a PNG or JPEG file: {resolved}")
+        return ToolResult(data={"path": str(resolved)}, images=[png_bytes(resolved)])
+
+
+def png_bytes(path: Path) -> bytes:
+    """A PNG or JPEG file as PNG bytes; tool results and the image model take PNG."""
+    if path.suffix.lower() == ".png":
+        return path.read_bytes()
+    import pymupdf
+
+    return pymupdf.Pixmap(str(path)).tobytes("png")

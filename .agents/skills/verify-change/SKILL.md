@@ -11,22 +11,21 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
 
 ## Select checks
 
-- Core or task Python: `pytest tests/unit_tests -v` (offline, CPU). Add or
-  extend tests for new behavior or a concrete regression.
-- Renderer, HTML probe, or measurement changes: also
-  `pytest tests/e2e_tests -v` (needs Playwright and a browser: the system
-  Edge or Chrome, or the Playwright Chromium).
-- Prompt or tool-set changes: the prompt/tool consistency test in
-  `tests/unit_tests/paperharness/tasks/` must pass; read the rendered prompts
-  in a run directory (`system_prompt.md`, `tools.json`).
+- Any Python change: `pytest tests/unit_tests tests/e2e_tests -v`. Tests are
+  offline but need Playwright and a browser (the system Edge or Chrome, or the
+  Playwright Chromium), as real runs do. Add or extend tests for new behavior
+  or a concrete regression.
+- Prompt or tool-set changes: read the rendered prompts and declarations in a
+  run directory (`.paperharness/runs/<id>/system_prompt.md`, `tools.json`) and
+  check that they name only registered tools.
 - Planner adapter changes: the offline adapter tests, then one short real
   session if credentials are available (state the model and cost). Never print
   or log `ANTHROPIC_AUTH_TOKEN` or any other key while debugging.
-- End-to-end flow: the scripted demo:
+- End-to-end flow: the scripted demo, in a scratch home:
 
   ```bash
-  paperharness run --task figure --workspace workspaces/ph-demo --paper examples/papers/tinyloop.md \
-    --planner scripted --script examples/scripts/figure_demo/script.json --renderer auto
+  PAPERHARNESS_HOME=$(mktemp -d) paperharness new examples/papers/tinyloop.md --no-draft \
+    --planner scripted --script examples/scripts/figure_demo/script.json
   ```
 
 - Windows: run the checks on Windows (Git Bash or PowerShell), the only
@@ -37,11 +36,11 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
 
 ```bash
 ruff check . && ruff format --check .
-pytest tests/unit_tests -v
+pytest tests/unit_tests tests/e2e_tests -v
 ```
 
 ## Report evidence
 
-State the exact commands, results, and environment (renderer, browser,
-planner, model). Name checks that were not run and why. Keep integration
+State the exact commands, results, and environment (browser, planner,
+model). Name checks that were not run and why. Keep integration
 evidence (the pipeline ran) separate from task quality (the figure is good).

@@ -1,10 +1,9 @@
-"""The scene: an object-level view of a figure or poster that checks and diffs read.
+"""The scene: an object-level view of a figure that checks and diffs read.
 
 Objects come from source annotations (``data-ph-role`` and ``id``; see
-``docs/representation.md``), so the same scene model serves SVG figures and
-HTML posters. Geometry is ``exact`` when a browser measured it, ``approx``
-when it was estimated from source (text width is the main approximation), and
-``none`` when no layout was available.
+``docs/representation.md``); their boxes, text boxes, font sizes, and edge
+endpoints were measured by the browser. Coordinates are canvas units: the
+SVG's user units, with the viewBox origin at (0, 0).
 """
 
 from __future__ import annotations
@@ -16,29 +15,18 @@ from typing import Any
 from paperharness.canvas.geometry import BBox
 
 #: Roles with layout meaning. Elements with an ``id`` but no role become ``element``.
-SEMANTIC_ROLES = (
-    "node",
-    "edge",
-    "group",
-    "label",
-    "panel",
-    "figure",
-    "title",
-    "legend",
-)
+SEMANTIC_ROLES = ("node", "edge", "group", "label", "title", "legend")
 
 
 @dataclass
 class TextRun:
-    """One ``<text>`` element of an SVG figure, its ``<tspan>`` lines included.
-
-    HTML scenes have no text runs; their objects carry their text directly.
-    """
+    """One ``<text>`` element, its ``<tspan>`` lines included."""
 
     #: Whitespace-collapsed text; multiple lines are joined with " / ".
     text: str
     bbox: BBox | None
-    #: In canvas units, not points; checks convert with the print width.
+    #: Smallest font size of its runs, in canvas units (not points); checks
+    #: convert with the print width.
     font_size: float | None
     #: Nearest enclosing object with a role and an id.
     owner: str | None
@@ -56,40 +44,33 @@ class TextRun:
 
 @dataclass
 class SceneObject:
-    """An addressable object: a node, edge, group, label, panel, or plain element."""
+    """An addressable object: a node, edge, group, label, or plain element."""
 
     id: str
     role: str
     tag: str
-    #: Box in canvas coordinates: the element's measured box with ``exact``
-    #: geometry; with ``approx`` geometry the union of the estimated boxes of the
-    #: element and its descendants.
+    #: The element's measured box; ``None`` when it renders nothing.
     bbox: BBox | None = None
-    #: Outline of a node, group, legend, or panel; its text and members must
-    #: stay inside it.
+    #: Outline of a node, group, or legend; its text and members must stay
+    #: inside it.
     frame: BBox | None = None
-    #: ``data-ph-label`` if set, else derived from text (for SVG, the directly
-    #: owned text).
+    #: ``data-ph-label`` if set, else derived from the directly owned text.
     label: str | None = None
-    #: Text inside the object in document order (for SVG, nested objects
-    #: included).
+    #: Text inside the object in document order, nested objects included.
     texts: list[str] = field(default_factory=list)
     #: Nearest enclosing object with a role and an id.
     parent: str | None = None
-    #: ``data-ph-source``: the paper section the object comes from.
+    #: ``data-ph-source``: where in the input the object comes from.
     source: str | None = None
     #: ``data-ph-from`` and ``data-ph-to``: the objects an edge connects.
     edge_from: str | None = None
     edge_to: str | None = None
-    #: Start and end of an edge in canvas coordinates, from the source even
-    #: when geometry is exact.
+    #: First and last point of an edge's drawn path, in canvas coordinates.
     endpoints: tuple[tuple[float, float], tuple[float, float]] | None = None
     #: Presentation attributes compared by diffs (``svg.KEPT_ATTRS``).
     attrs: dict[str, str] = field(default_factory=dict)
     #: Smallest font size of text inside the object, in canvas units.
     min_font_size: float | None = None
-    #: Measured content overflow (HTML panels); ``None`` when unknown.
-    overflow: bool | None = None
     #: Element index (``data-ph-idx``); not stored in ``scene.json``.
     element_index: int = -1
 
@@ -108,7 +89,7 @@ class SceneObject:
             data["bbox"] = self.bbox.to_list()
         if self.frame:
             data["frame"] = self.frame.to_list()
-        for key in ("parent", "source", "edge_from", "edge_to", "overflow"):
+        for key in ("parent", "source", "edge_from", "edge_to"):
             if (value := getattr(self, key)) is not None:
                 data[key] = value
         if self.endpoints:
@@ -140,17 +121,14 @@ class SceneObject:
             endpoints=(tuple(endpoints[0]), tuple(endpoints[1])) if endpoints else None,
             attrs=dict(data.get("attrs", {})),
             min_font_size=data.get("min_font_size"),
-            overflow=data.get("overflow"),
         )
 
 
 @dataclass
 class Scene:
-    """All objects and text of one artifact, in canvas coordinates."""
+    """All objects and text of one figure, in canvas coordinates."""
 
-    #: ``svg`` or ``html``.
-    kind: str
-    #: Canvas size: viewBox units for SVG, CSS px for HTML.
+    #: Canvas size in viewBox units.
     width: float
     height: float
     objects: dict[str, SceneObject] = field(default_factory=dict)
@@ -159,11 +137,8 @@ class Scene:
     duplicate_ids: list[str] = field(default_factory=list)
     #: Elements carrying ``data-ph-role`` without an ``id``.
     unnamed_semantic: list[str] = field(default_factory=list)
-    #: Referenced external files (``<image href>``, ``<img src>``).
+    #: Referenced external files (``<image href>``).
     assets: list[str] = field(default_factory=list)
-    #: ``exact`` (measured by a browser), ``approx`` (estimated from the
-    #: source), or ``none`` (structure only).
-    geometry: str = "approx"
     #: Problems met while building the scene, such as an unknown canvas size.
     warnings: list[str] = field(default_factory=list)
 
@@ -189,16 +164,14 @@ class Scene:
         return chain
 
     def summary(self) -> dict[str, Any]:
-        """Kind, canvas size, geometry source, object counts by role, run count.
+        """Canvas size, object counts by role, and the number of text runs.
 
         :meth:`to_dict` starts from these fields and replaces the counts with
         the full object list.
         """
         roles = Counter(obj.role for obj in self.objects.values())
         return {
-            "kind": self.kind,
             "canvas": [round(self.width, 1), round(self.height, 1)],
-            "geometry": self.geometry,
             "objects": dict(roles),
             "text_runs": len(self.texts),
         }
@@ -230,7 +203,6 @@ class Scene:
             for item in data.get("texts", [])
         ]
         return cls(
-            kind=data.get("kind", "svg"),
             width=float(canvas[0]),
             height=float(canvas[1]),
             objects={obj.id: obj for obj in objects},
@@ -238,6 +210,5 @@ class Scene:
             duplicate_ids=list(data.get("duplicate_ids", [])),
             unnamed_semantic=list(data.get("unnamed_semantic", [])),
             assets=list(data.get("assets", [])),
-            geometry=data.get("geometry", "approx"),
             warnings=list(data.get("warnings", [])),
         )

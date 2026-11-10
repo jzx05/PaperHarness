@@ -1,7 +1,8 @@
-"""Planner registry, backend options, and the harness-enforced tool budget."""
+"""Planner registry and backend options."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,6 @@ from paperharness.planner.registry import (
     resolve_planner_class,
 )
 from paperharness.planner.runtime import add_usage, jsonable
-from tests.unit_tests.helpers import node, svg_doc
 
 
 def test_builtin_planners_resolve_without_their_sdks() -> None:
@@ -44,7 +44,6 @@ def test_dsh_options_and_harness_config(tmp_path: Path) -> None:
         run_dir=tmp_path / "run",
         model="deepseek-v4-pro",
         effort="max",
-        run_tag="t1",
         options={
             "dsh_home": str(tmp_path / "home"),
             "max_tokens": "4096",
@@ -80,16 +79,18 @@ def test_dsh_patch_mounts_mcp() -> None:
     assert len(rows) == 1
 
 
-def test_tool_budget_applies_to_every_agent(figure_toolkit) -> None:
-    toolkit = figure_toolkit(svg_doc(node("node-a", 10, 10, 100, 50, "A")))
-    toolkit.tool_budget = 2
-    assert "error" not in toolkit.execute_tool("list_dir", {}).data
-    assert "error" not in toolkit.execute_tool("render", {}).data
-    blocked = toolkit.execute_tool("list_dir", {})
-    assert blocked.data["error"]["code"] == "budget_exhausted"
-    assert toolkit.execute_tool("finish", {"status": "failure", "summary": "out"}).data[
-        "_finish"
-    ]
+def test_the_scripted_planner_replays_one_phase(tmp_path: Path) -> None:
+    script = tmp_path / "script.json"
+    script.write_text(
+        json.dumps({"spec": [{"tool": "list_dir"}], "draw": []}), encoding="utf-8"
+    )
+    planner = build_planner(
+        "scripted", cwd=tmp_path, run_dir=tmp_path, phase="spec", script=script
+    )
+    assert len(planner._steps) == 1
+    script.write_text(json.dumps([{"tool": "list_dir"}]), encoding="utf-8")
+    with pytest.raises(ValueError, match="each phase"):
+        build_planner("scripted", cwd=tmp_path, run_dir=tmp_path, script=script)
 
 
 def test_runtime_helpers() -> None:

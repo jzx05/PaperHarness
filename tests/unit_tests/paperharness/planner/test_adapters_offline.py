@@ -9,13 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit_tests.helpers import edge, node, svg_doc
-
-FIGURE = svg_doc(
-    node("node-a", 40, 150, 160, 80, "Encoder")
-    + node("node-b", 400, 150, 160, 80, "Decoder")
-    + edge("edge-a-b", "node-a", "node-b", "M 200 190 L 400 190")
-)
+from tests.unit_tests.helpers import GOOD as FIGURE
 
 
 def test_in_memory_mcp_session_lists_and_calls_tools(figure_toolkit) -> None:
@@ -83,17 +77,14 @@ def test_codex_reports_failures_before_its_session_starts(
         cwd=tmp_path,
         transcript_path=tmp_path / "transcript.jsonl",
         effort="not-an-effort",
-        timeout_s=60,
     )
     result = planner.solve(
         system_prompt="instructions",
         user_message="draw",
         toolkit=figure_toolkit(FIGURE),
-        max_turns=3,
     )
     # Without the SDK the import fails; with it the effort is invalid. Either
-    # way the failure must reach the run record instead of vanishing with the
-    # worker thread.
+    # way the failure must reach the run record.
     assert result.error is not None
     assert result.finish_result is None
 
@@ -111,12 +102,17 @@ def test_claude_options_match_the_installed_sdk(figure_toolkit, tmp_path: Path) 
         settings_path=tmp_path / "no-settings.json",
         environ={},
     )
-    options = planner._options(sdk, "domain instructions", toolkit, max_turns=5)
+    options = planner._options(sdk, "domain instructions", toolkit)
     assert options.setting_sources == []
+    assert options.max_turns is None and options.max_budget_usd is None
+    assert set(options.hooks) == {"PreToolUse", "PostToolUse", "Stop"}
     assert options.system_prompt == {"type": "preset", "preset": "claude_code"}
     prompt_file = Path(options.extra_args["append-system-prompt-file"])
     assert prompt_file.read_text(encoding="utf-8") == "domain instructions"
-    assert options.env == {}
+    assert options.env == {
+        "CLAUDE_CODE_EFFORT_LEVEL": "low",
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    }
     assert mcp_tool_name("connect") in options.allowed_tools
     assert "paperharness" in options.mcp_servers
 
@@ -164,3 +160,137 @@ def test_relay_settings_reach_claude_code_without_overriding_the_shell(
     assert relay_environment(tmp_path / "missing.json", environ={}) == {}
     settings.write_text("{not json", encoding="utf-8")
     assert relay_environment(settings, environ={}) == {}
+
+
+def test_hook_paths_cover_every_file_tool() -> None:
+    from paperharness.planner.claude_code import tool_paths
+
+    assert tool_paths("Write", {"file_path": "figure.svg"}) == [Path("figure.svg")]
+    assert tool_paths("NotebookEdit", {"notebook_path": "C:/x.ipynb"}) == [
+        Path("C:/x.ipynb")
+    ]
+    assert tool_paths("Grep", {"pattern": "node-"}) == []  # searches the pack itself
+    pattern = r"C:\data\papers\**\*.pdf"
+    assert tool_paths("Glob", {"pattern": pattern}) == [Path(r"C:\data\papers")]
+    assert tool_paths("Glob", {"pattern": "**/*.png", "path": "extracted"}) == [
+        Path("extracted")
+    ]
+    assert tool_paths("Bash", {"command": "ls"}) == []
+
+
+def test_the_three_hooks_enforce_the_harness_rules(figure_toolkit) -> None:
+    sdk = pytest.importorskip("claude_agent_sdk")
+    from paperharness.planner.claude_code import harness_hooks
+
+    toolkit = figure_toolkit(FIGURE.replace('x="390"', 'x="100"'), spec=True)
+    hooks = harness_hooks(sdk, toolkit)
+    pre_edit, pre_read = (matcher.hooks[0] for matcher in hooks["PreToolUse"])
+    post, stop = hooks["PostToolUse"][0].hooks[0], hooks["Stop"][0].hooks[0]
+    assert hooks["PreToolUse"][0].matcher == "Write|Edit|NotebookEdit"
+
+    def call(hook, data):
+        return asyncio.run(hook(data, None, None))
+
+    spec = str(toolkit.pack.spec_path)
+    denied = call(pre_edit, {"tool_name": "Write", "tool_input": {"file_path": spec}})
+    assert denied["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert (
+        call(pre_edit, {"tool_name": "Edit", "tool_input": {"file_path": "figure.svg"}})
+        == {}
+    )
+    outside = str(toolkit.pack.root.parent / "paper.pdf")
+    read = call(pre_read, {"tool_name": "Read", "tool_input": {"file_path": outside}})
+    assert read["hookSpecificOutput"]["permissionDecision"] == "deny"
+    # An edit of the source is recorded and its findings go back to the agent.
+    toolkit.pack.source_path.write_text(
+        FIGURE.replace("Decoder", "Dec"), encoding="utf-8"
+    )
+    edited = call(
+        post, {"tool_name": "Write", "tool_input": {"file_path": "figure.svg"}}
+    )
+    assert "error" in edited["hookSpecificOutput"]["additionalContext"]
+    assert toolkit.history.latest().action == "edit"
+    blocked = call(stop, {"stop_hook_active": False})
+    assert blocked["decision"] == "block" and "refusal 1 of 3" in blocked["reason"]
+
+
+def test_agents_without_hooks_are_sent_back_by_the_gate(figure_toolkit) -> None:
+    from paperharness.tools.toolkit import MAX_GATE_REFUSALS
+
+    toolkit = figure_toolkit(FIGURE.replace('x="390"', 'x="100"'), spec=True)
+    # What the Codex and dsh loops do after each turn: ask the gate for the next message.
+    messages = []
+    while (message := toolkit.before_stop()) is not None:
+        messages.append(message)
+    assert len(messages) == MAX_GATE_REFUSALS
+    assert all("node-a and node-b overlap" in m for m in messages)
+
+
+def test_claude_code_defaults_to_medium_effort(tmp_path: Path) -> None:
+    from paperharness.planner.base import build_planner
+
+    assert (
+        build_planner("claude_code", cwd=tmp_path, run_dir=tmp_path)._effort == "medium"
+    )
+    assert (
+        build_planner(
+            "claude_code", cwd=tmp_path, run_dir=tmp_path, effort="high"
+        )._effort
+        == "high"
+    )
+
+
+def test_thinking_progress_is_logged_not_recorded(tmp_path: Path) -> None:
+    from dataclasses import dataclass
+
+    from paperharness.planner.claude_code import _Recorder
+
+    @dataclass
+    class SystemMessage:  # the SDK's message classes are dataclasses too
+        subtype: str
+        data: dict
+
+    recorder = _Recorder(tmp_path / "transcript.jsonl")
+    for tokens in (150, 20_100, 40_200):
+        recorder.observe(SystemMessage("thinking_tokens", {"estimated_tokens": tokens}))
+    recorder.observe(SystemMessage("api_retry", {"attempt": 1}))
+    recorder.close()
+    records = [
+        json.loads(line)
+        for line in (tmp_path / "transcript.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    assert [record["data"]["subtype"] for record in records] == ["api_retry"]
+
+
+def test_a_parent_claude_session_does_not_leak_into_the_agent(tmp_path: Path) -> None:
+    from paperharness.planner.claude_code import ClaudeCodePlanner
+
+    # What a harness run inherits when it is started from inside Claude Code.
+    parent = {
+        "CLAUDE_CODE_EFFORT_LEVEL": "max",
+        "CLAUDE_EFFORT": "max",
+        "CLAUDE_CODE_CHILD_SESSION": "1",
+        "CLAUDE_CODE_SESSION_ID": "parent-session",
+        "CLAUDE_CODE_MESSAGING_SOCKET": r"\.\pipe\parent",
+        "CLAUDE_CODE_MESSAGING_TOKEN": "parent-token",
+        "PATH": "C:/Windows",
+    }
+    planner = ClaudeCodePlanner(
+        cwd=tmp_path,
+        transcript_path=tmp_path / "t.jsonl",
+        settings_path=tmp_path / "no-settings.json",
+        environ=parent,
+    )
+    env = planner._environment()
+    assert env["CLAUDE_CODE_EFFORT_LEVEL"] == "medium"
+    for key in (
+        "CLAUDE_EFFORT",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+    ):
+        assert env[key] == ""
+    assert "PATH" not in env  # everything else is inherited unchanged

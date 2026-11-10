@@ -35,28 +35,26 @@ ENTRY_POINT_GROUP = "paperharness.planners"
 class PlannerContext:
     """Everything a backend may need to construct itself for one run.
 
-    Built from the CLI arguments of ``paperharness run`` (see
-    :func:`~paperharness.planner.base.build_planner`). Each backend reads the
-    fields it supports and ignores the rest.
+    Built by the pipeline for each agent session from the command's agent
+    options (see :func:`~paperharness.planner.base.build_planner`). Each
+    backend reads the fields it supports and ignores the rest.
     """
 
-    #: Agent working directory: the workspace root.
+    #: Agent working directory: the pack root.
     cwd: Path
     #: Run directory for the transcript and backend files.
     run_dir: Path
+    #: The session's phase: ``spec`` or ``draw``.
+    phase: str = "draw"
     #: Extra directories the agent may read (the task guides).
     extra_dirs: tuple[Path, ...] = ()
     model: str | None = None
-    #: Wall-clock limit for the whole agent session, in seconds.
-    timeout_s: int = 1800
-    #: Spending cap in USD; only ``claude_code`` enforces it.
-    max_budget_usd: float | None = None
     effort: str | None = None
-    #: Give Claude Code its Bash tool (``--allow-bash``).
+    #: Give Claude Code its Bash tool (``--allow-bash``). Bash is not guarded
+    #: by the hooks, so it weakens the read-only and evaluation-masking rules.
     allow_bash: bool = False
-    #: Tool-call script for the ``scripted`` backend.
+    #: Tool-call script for the ``scripted`` backend: one list of steps per phase.
     script: Path | None = None
-    run_tag: str = "run"
     #: Backend-specific settings from ``--planner-option KEY=VALUE``.
     options: Mapping[str, str] = field(default_factory=dict)
 

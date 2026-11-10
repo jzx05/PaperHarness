@@ -1,56 +1,80 @@
-"""Shared fixtures for offline unit tests (no browser, no network, no model)."""
+"""Shared fixtures for the unit tests: offline, no network, no model.
+
+Measurement needs a browser, as it does in the product; the session-scoped
+``renderer`` fixture lives in ``tests/conftest.py``.
+"""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from paperharness.canvas.render import NullRenderer
-from paperharness.session.runner import prepare_workspace
-from paperharness.tasks import RunConfig, get_task_spec, get_toolkit
-from tests.unit_tests.helpers import TOY_PAPER, UnsetArgs
+from paperharness.figure.pipeline import create_pack
+from paperharness.figure.spec import FigureSpec
+from paperharness.figure.toolkit import FigureToolkit
+from paperharness.pack import FigureOptions, Pack
+from tests.unit_tests.helpers import TOY_PAPER, spec_data
+
+
+@pytest.fixture(autouse=True)
+def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Keep packs and config out of the user's ``~/PaperHarness``, and keys out of reach."""
+    home = tmp_path / "home"
+    monkeypatch.setenv("PAPERHARNESS_HOME", str(home))
+    monkeypatch.delenv("PAPERHARNESS_IMAGE_API_KEY", raising=False)
+    return home
 
 
 @pytest.fixture
-def figure_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
-    """Build a figure toolkit on a fresh workspace holding ``svg``.
+def make_pack(tmp_path: Path) -> Callable[..., Pack]:
+    """Create a pack from the toy idea; ``spec`` (a dict) is written and frozen."""
+    counter = iter(range(1000))
 
-    Uses the null renderer unless ``renderer`` is given.
+    def build(spec: dict[str, Any] | None = None, **options: Any) -> Pack:
+        root = tmp_path / f"pack{next(counter)}"
+        pack = create_pack(
+            TOY_PAPER, options=FigureOptions(**{"draft": False, **options}), root=root
+        )
+        if spec is not None:
+            pack.spec_path.write_text(json.dumps(spec), encoding="utf-8")
+            pack.freeze_spec(by="user")
+        return pack
+
+    return build
+
+
+@pytest.fixture
+def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]]:
+    """Build a figure toolkit on a fresh pack holding ``svg``.
+
+    ``spec=True`` freezes the spec that ``helpers.GOOD`` covers; a dict
+    freezes that spec. Uses the session's browser unless ``renderer`` is given.
     """
     created = []
+    shared_renderer = renderer
 
     def build(
         svg: str | None = None,
         *,
-        paper: bool = False,
+        spec: bool | dict[str, Any] = False,
         renderer: object | None = None,
-        **options: object,
-    ):
-        spec = get_task_spec("figure")
-        merged = spec.parse_options(UnsetArgs(), options)
-        workspace, loaded = prepare_workspace(
-            spec,
-            tmp_path / "ws",
-            options=merged,
-            paper_file=TOY_PAPER if paper else None,
-        )
+        pack: Pack | None = None,
+    ) -> FigureToolkit:
+        data = spec_data() if spec is True else (spec or None)
+        pack = pack or make_pack(data)
         if svg is not None:
-            workspace.write_source(svg)
-        config = RunConfig(
-            task="figure",
-            run_tag="test",
-            run_dir=tmp_path / "run",
-            options=merged,
-            paper=loaded,
-        )
-        toolkit = get_toolkit(
-            "figure",
-            workspace=workspace,
-            config=config,
-            renderer=renderer or NullRenderer(),
-            trace_path=tmp_path / "trace.jsonl",
+            pack.write_source(svg)
+        toolkit = FigureToolkit(
+            pack=pack,
+            renderer=renderer or shared_renderer,
+            spec=FigureSpec.model_validate(data) if data else None,
+            paper=pack.paper(),
+            print_width_pt=pack.options.print_width_pt,
+            trace_path=pack.state_dir / "trace.jsonl",
         )
         created.append(toolkit)
         return toolkit
@@ -61,47 +85,15 @@ def figure_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
 
 
 @pytest.fixture
-def poster_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
-    """Build a poster toolkit on a fresh workspace holding ``html``.
+def measure(renderer, tmp_path: Path) -> Callable[[str], object]:
+    """Measure SVG source in the browser and return its scene."""
+    from paperharness.canvas.svg import annotate_indices, parse_svg
 
-    Uses the null renderer unless ``renderer`` is given.
-    """
-    created = []
+    def run(svg: str):
+        output = renderer.render_svg(
+            annotate_indices(svg), base_dir=tmp_path, rasterize=False
+        )
+        assert output.error is None, output.error
+        return parse_svg(svg, output.measured)
 
-    def build(
-        html: str | None = None,
-        *,
-        paper: bool = False,
-        renderer: object | None = None,
-        **options: object,
-    ):
-        spec = get_task_spec("poster")
-        merged = spec.parse_options(UnsetArgs(), options)
-        workspace, loaded = prepare_workspace(
-            spec,
-            tmp_path / "poster-ws",
-            options=merged,
-            paper_file=TOY_PAPER if paper else None,
-        )
-        if html is not None:
-            workspace.write_source(html)
-        config = RunConfig(
-            task="poster",
-            run_tag="test",
-            run_dir=tmp_path / "run",
-            options=merged,
-            paper=loaded,
-        )
-        toolkit = get_toolkit(
-            "poster",
-            workspace=workspace,
-            config=config,
-            renderer=renderer or NullRenderer(),
-            trace_path=tmp_path / "poster-trace.jsonl",
-        )
-        created.append(toolkit)
-        return toolkit
-
-    yield build
-    for toolkit in created:
-        toolkit.close()
+    return run
