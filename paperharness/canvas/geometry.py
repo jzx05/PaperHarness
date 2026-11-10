@@ -10,7 +10,10 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class BBox:
-    """Axis-aligned box in canvas units."""
+    """Axis-aligned box in canvas units; ``(x, y)`` is the top-left corner.
+
+    As in SVG, y grows downward.
+    """
 
     x: float
     y: float
@@ -82,7 +85,11 @@ class BBox:
         )
 
     def boundary_offset(self, px: float, py: float) -> float:
-        """Signed distance from a point to the box boundary: negative inside, positive outside."""
+        """Signed distance from a point to the box boundary: negative inside, positive outside.
+
+        ``edge_anchors`` uses it to tell a floating arrow end (positive) from
+        one buried inside its node (negative).
+        """
         dx = max(self.x - px, 0.0, px - self.x2)
         dy = max(self.y - py, 0.0, py - self.y2)
         if dx == 0.0 and dy == 0.0:
@@ -126,7 +133,10 @@ class Affine:
         return (self.a * x + self.c * y + self.e, self.b * x + self.d * y + self.f)
 
     def apply_box(self, box: BBox) -> BBox:
-        """Transform a box's corners and return their enclosing box."""
+        """Transform a box's corners and return their enclosing box.
+
+        Under rotation or skew the result is larger than the transformed shape.
+        """
         corners = [
             self.apply(box.x, box.y),
             self.apply(box.x2, box.y),
@@ -139,7 +149,10 @@ class Affine:
 
     @property
     def scale_factor(self) -> float:
-        """Geometric mean of the axis scales, used to scale font sizes."""
+        """Geometric mean of the axis scales, used to scale font sizes.
+
+        A degenerate matrix (zero determinant) gives 1.
+        """
         return math.sqrt(abs(self.a * self.d - self.b * self.c)) or 1.0
 
 
@@ -148,7 +161,11 @@ _NUMBER = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 
 
 def parse_transform(text: str | None) -> Affine:
-    """Parse an SVG ``transform`` attribute. Unknown parts are ignored."""
+    """Parse an SVG ``transform`` attribute. Unknown parts are ignored.
+
+    Functions compose left to right, so the rightmost one applies to points
+    first, as SVG specifies.
+    """
     result = Affine()
     if not text:
         return result
@@ -159,6 +176,11 @@ def parse_transform(text: str | None) -> Affine:
 
 
 def _transform_matrix(name: str, v: list[float]) -> Affine:
+    """Matrix of one transform function.
+
+    Optional arguments take their SVG defaults; a function missing its required
+    arguments, or an unknown one, is the identity.
+    """
     if name == "matrix" and len(v) == 6:
         return Affine(*v)
     if name == "translate" and v:

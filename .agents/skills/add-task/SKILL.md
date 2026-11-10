@@ -32,8 +32,8 @@ paper2assets output (for example a teaser figure) is a new task.
    findings specific: which object, and by how much.
 5. Tools: methods decorated with `@tool` on an owner class, registered by the
    toolkit. Stateful tools (those that change the source) are followed by a
-   capture. Don't add profile gates: the ablation profiles are removed in M0,
-   and every run gets the task's full tool set.
+   capture. Every run gets the task's full tool set; don't add switches that
+   hide tools or feedback.
 6. Prompts in `prompt_bundle.py` and `prompts/`; model-facing guides in
    `guides/`; the source template in `templates/`. All model-facing and
    user-facing text is English. Mention only tools the toolkit registers.

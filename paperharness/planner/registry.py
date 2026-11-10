@@ -21,6 +21,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 
+#: Built-in backends as ``module:Class`` strings, imported only when chosen.
 BUILTIN_PLANNERS: dict[str, str] = {
     "scripted": "paperharness.planner.scripted:ScriptedPlanner",
     "claude_code": "paperharness.planner.claude_code:ClaudeCodePlanner",
@@ -32,16 +33,28 @@ ENTRY_POINT_GROUP = "paperharness.planners"
 
 @dataclass(frozen=True)
 class PlannerContext:
-    """Everything a backend may need to construct itself for one run."""
+    """Everything a backend may need to construct itself for one run.
 
+    Built from the CLI arguments of ``paperharness run`` (see
+    :func:`~paperharness.planner.base.build_planner`). Each backend reads the
+    fields it supports and ignores the rest.
+    """
+
+    #: Agent working directory: the workspace root.
     cwd: Path
+    #: Run directory for the transcript and backend files.
     run_dir: Path
+    #: Extra directories the agent may read (the task guides).
     extra_dirs: tuple[Path, ...] = ()
     model: str | None = None
+    #: Wall-clock limit for the whole agent session, in seconds.
     timeout_s: int = 1800
+    #: Spending cap in USD; only ``claude_code`` enforces it.
     max_budget_usd: float | None = None
     effort: str | None = None
+    #: Give Claude Code its Bash tool (``--allow-bash``).
     allow_bash: bool = False
+    #: Tool-call script for the ``scripted`` backend.
     script: Path | None = None
     run_tag: str = "run"
     #: Backend-specific settings from ``--planner-option KEY=VALUE``.
@@ -71,7 +84,10 @@ class PlannerContext:
 
 
 def available_planners() -> dict[str, str]:
-    """Built-in and entry-point backends, name to ``module:Class``."""
+    """Built-in and entry-point backends, name to ``module:Class``.
+
+    A built-in name wins over an entry point that reuses it.
+    """
     planners = dict(BUILTIN_PLANNERS)
     for point in entry_points(group=ENTRY_POINT_GROUP):
         planners.setdefault(point.name, point.value)
@@ -88,7 +104,11 @@ def resolve_planner_class(kind: str) -> Any:
 
 
 def parse_planner_options(pairs: list[str] | None) -> dict[str, str]:
-    """Parse ``KEY=VALUE`` strings from the command line."""
+    """Parse ``KEY=VALUE`` strings from the command line.
+
+    Values keep any further ``=`` and surrounding spaces; the last value for a
+    repeated key wins.
+    """
     options: dict[str, str] = {}
     for pair in pairs or ():
         key, sep, value = pair.partition("=")

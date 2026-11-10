@@ -9,8 +9,8 @@ ResearchStudio-Reel's mechanisms.
 
 The project was repositioned on 2026-11-10. [docs/design.md](docs/design.md)
 records the decisions, and [docs/roadmap.md](docs/roadmap.md) the milestones
-(M0–M9) on the `v1` branch. Until M0 lands, the code still has the old
-structure: ablation profiles, the poster task, and Reel under `skills/`.
+(M0–M9) on the `v1` branch. M0, the Windows-native foundation, is done; the
+figure spec, the hard gate, and the assets package arrive with M1.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, testing, and
 commits. Use the implementation and its callers to verify behavior; report
 disagreements with documentation instead of assuming either is correct.
@@ -21,7 +21,7 @@ disagreements with documentation instead of assuming either is correct.
   Codex SDK, DeepSeek Harness SDK, scripted replay), shared runtime helpers,
   and the MCP bridges (stdio, in-process HTTP). See `docs/agents.md`.
 - `paperharness/tools/`: tool declarations, toolkit dispatch and observation,
-  shared file tools. `profile.py` holds the ablation profiles that M0 removes.
+  shared file tools.
 - `paperharness/canvas/`: the creation environment: workspace, scene model,
   SVG/HTML parsing, renderers (including PDF printing), checks, diffs,
   overlays, and `CanvasToolkit`.
@@ -30,16 +30,16 @@ disagreements with documentation instead of assuming either is correct.
 - `paperharness/tasks/`: task contracts and discovery. `tasks/figure/` is the
   task under development; `tasks/poster/` is frozen while paper2poster is
   paused.
-- `paperharness/sources/`, `memory/`, `evaluation/`, `prompt/`, `cli/`, `utils/`:
-  paper loading, optional memory, run records, prompt rendering, entry points.
+- `paperharness/sources/`, `evaluation/`, `prompt/`, `cli/`, `utils/`: paper
+  loading, run records, prompt rendering, entry points.
 - `tests/unit_tests/` (offline) and `tests/e2e_tests/` (browser); see
   [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,
   roadmap. Docs are written in Chinese.
-- `skills/`: ResearchStudio-Reel's `paper2assets` and `paper2poster`, kept
-  as a reference implementation only; the harness never calls them. M0 moves
-  them to `reference/reel/`. Ruff skips this directory. Development skills
-  live in `.agents/skills/` instead.
+- `reference/reel/`: ResearchStudio-Reel's `paper2assets` and
+  `paper2poster`, kept as a reference implementation only; the harness never
+  calls them. Ruff skips this directory. Development skills live in
+  `.agents/skills/` instead.
 - `research/`: research notes (Chinese) from before the repositioning. They
   are background only; `docs/design.md` wins where they conflict.
 
@@ -78,8 +78,16 @@ disagreements with documentation instead of assuming either is correct.
 - Test observable behavior with offline unit tests; use the scripted planner
   for end-to-end flows and `tests/e2e_tests` for browser-dependent behavior.
   Never weaken a failing test to make a change pass.
-- The ablation profiles are being removed (M0): don't extend them or add new
-  profile gates.
+- Every run gets the full tool set and full observations. This is a
+  goal-oriented tool, not an ablation bench: don't add switches that hide
+  tools or feedback.
+- Keep code lean and readable: modules with one job, plain names, direct
+  control flow, no speculative options. Delete what the design no longer
+  needs instead of keeping it behind a flag.
+- Comment important code in English: protocols, concurrency, units and
+  coordinate systems, thresholds, Windows-specific handling, and any branch
+  whose reason is not obvious. Say why and what must hold; don't narrate
+  what the code already says, and leave trivial code uncommented.
 - Workflow: develop on `v1`; commit once per milestone after the user confirms
   the demo; never push without asking.
 

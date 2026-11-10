@@ -37,7 +37,6 @@ class StubRenderer(Renderer):
     """Pretends to be a browser: fixed boxes and fill, a one-page PDF."""
 
     name = "stub"
-    exact_geometry = True
 
     def render_svg(self, svg_text: str, **kwargs: Any) -> RenderOutput:
         return RenderOutput(backend=self.name)
@@ -68,11 +67,12 @@ class StubRenderer(Renderer):
         )
 
 
-def test_fill_profile_returns_off_band_panels_with_exact_source(poster_toolkit) -> None:
-    toolkit = poster_toolkit(POSTER, profile="fill", renderer=StubRenderer())
+def test_measure_fill_returns_off_band_panels_with_exact_source(poster_toolkit) -> None:
+    toolkit = poster_toolkit(POSTER, renderer=StubRenderer())
     assert "measure_fill" in toolkit.tool_names()
     observation = toolkit.execute_tool("render", {})
     assert observation.data["fill"]["panels"] == {"FULL": 1, "EMPTY": 1}
+    assert "fill.json" in toolkit.history.latest().files
     result = toolkit.execute_tool("measure_fill", {}).data
     assert [(entry["kind"], entry["id"]) for entry in result["off_band"]] == [
         ("panel", "panel-b")
@@ -84,19 +84,8 @@ def test_fill_profile_returns_off_band_panels_with_exact_source(poster_toolkit) 
     assert "stale" in toolkit.execute_tool("measure_fill", {}).data
 
 
-def test_fill_is_held_back_when_the_profile_hides_it(poster_toolkit) -> None:
-    toolkit = poster_toolkit(POSTER, profile="inspect", renderer=StubRenderer())
-    assert "measure_fill" not in toolkit.tool_names()
-    observation = toolkit.execute_tool("render", {})
-    assert "fill" not in observation.data
-    latest = toolkit.history.latest()
-    assert "report.json" in latest.files and "fill.json" not in latest.files
-    toolkit.close()
-    assert "fill.json" in toolkit.history.get(latest.index).files
-
-
 def test_measure_fill_needs_a_browser(poster_toolkit) -> None:
-    toolkit = poster_toolkit(POSTER, profile="fill", renderer=NullRenderer())
+    toolkit = poster_toolkit(POSTER, renderer=NullRenderer())
     toolkit.execute_tool("render", {})
     error = toolkit.execute_tool("measure_fill", {}).data["error"]
     assert error["code"] == "no_fill"

@@ -6,7 +6,7 @@ allowed-tools: Bash(*), Read, Write, Edit, Grep, Glob, AskUserQuestion, WebFetch
 
 # paper2assets — paper PDF → reusable assets
 
-> **Script paths (PaperHarness).** Commands in this skill use `$PAPERHARNESS_SKILLS`, the directory that holds this skill and its sibling skills (`skills/` in the PaperHarness repo). Set it before use, for example `export PAPERHARNESS_SKILLS=/path/to/PaperHarness/skills`. Upstream hardcodes `~/.claude/skills/` instead.
+> **Script paths (PaperHarness).** Commands in this skill use `$PAPERHARNESS_SKILLS`, the directory that holds this skill and its sibling skills (`reference/reel/` in the PaperHarness repo). Set it before use, for example `export PAPERHARNESS_SKILLS=/path/to/PaperHarness/reference/reel`. Upstream hardcodes `~/.claude/skills/` instead.
 
 One paper PDF in, a single `<outdir>/` of poster-agnostic assets out, ready for any downstream renderer.
 

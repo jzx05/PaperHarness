@@ -2,6 +2,14 @@
 
 Figures (SVG) and posters (HTML) use the same scene model, checks, and diff,
 which is what lets a figure be re-checked later and reused in a poster.
+
+Each capture runs one pass through the modules: ``svg`` or ``html`` parses the
+source into a ``scene`` (objects, text runs, boxes from ``geometry``),
+``render`` measures it exactly in a browser when one is available, ``checks``
+reports findings on it (posters also get panel ratios from ``fill``), and
+``toolkit`` stores the result as a revision of the ``workspace``. ``diff``
+compares two revisions object by object, and ``overlay`` draws object IDs over
+a figure's render for the agent.
 """
 
 from paperharness.canvas.checks import (

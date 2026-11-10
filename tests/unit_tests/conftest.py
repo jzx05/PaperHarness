@@ -10,20 +10,22 @@ import pytest
 from paperharness.canvas.render import NullRenderer
 from paperharness.session.runner import prepare_workspace
 from paperharness.tasks import RunConfig, get_task_spec, get_toolkit
-from paperharness.tools.profile import get_profile
 from tests.unit_tests.helpers import TOY_PAPER, UnsetArgs
 
 
 @pytest.fixture
 def figure_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
-    """Build a figure toolkit (null renderer) on a fresh workspace holding ``svg``."""
+    """Build a figure toolkit on a fresh workspace holding ``svg``.
+
+    Uses the null renderer unless ``renderer`` is given.
+    """
     created = []
 
     def build(
         svg: str | None = None,
         *,
-        profile: str = "inspect",
         paper: bool = False,
+        renderer: object | None = None,
         **options: object,
     ):
         spec = get_task_spec("figure")
@@ -40,7 +42,6 @@ def figure_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
             task="figure",
             run_tag="test",
             run_dir=tmp_path / "run",
-            profile=get_profile(profile),
             options=merged,
             paper=loaded,
         )
@@ -48,7 +49,7 @@ def figure_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
             "figure",
             workspace=workspace,
             config=config,
-            renderer=NullRenderer(),
+            renderer=renderer or NullRenderer(),
             trace_path=tmp_path / "trace.jsonl",
         )
         created.append(toolkit)
@@ -70,7 +71,6 @@ def poster_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
     def build(
         html: str | None = None,
         *,
-        profile: str = "inspect",
         paper: bool = False,
         renderer: object | None = None,
         **options: object,
@@ -89,7 +89,6 @@ def poster_toolkit(tmp_path: Path) -> Iterator[Callable[..., object]]:
             task="poster",
             run_tag="test",
             run_dir=tmp_path / "run",
-            profile=get_profile(profile),
             options=merged,
             paper=loaded,
         )

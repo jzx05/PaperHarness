@@ -25,8 +25,10 @@ and §17 (dev set and evaluation) first.
   judge and the user see it.
 - Use a fresh pack (or, before M1, a fresh workspace) for every run.
 - Keep the planner, model, reasoning effort, and limits identical across runs.
-- Pin the renderer to the Playwright Chromium build so geometry is comparable,
-  and record the browser version.
+- Pin the renderer to the Playwright Chromium build so geometry is comparable:
+  run `playwright install chromium` once, then set
+  `PAPERHARNESS_BROWSER=chromium`. Every revision and `result.json` record the
+  browser name and version; check that they match across runs.
 - Run each starter paper 3 times; agent runs are stochastic.
 
 ## Collect evidence
@@ -53,8 +55,8 @@ Acceptance: at least 8 of 9 starter runs pass the gate, and at least 2 of the
     --paper <method.md> --planner claude_code --renderer playwright
   ```
 
-  Until M0 fixes relay authentication, `claude_code` only connects when it is
-  launched from a shell that already has the `ANTHROPIC_*` variables set.
+  `claude_code` picks up an API relay configured in the `env` block of
+  `~/.claude/settings.json`; variables already set in the shell win.
 - The judge and the aggregation tooling arrive in M8. Until then, report raw
   outputs and note what was not scored.
 

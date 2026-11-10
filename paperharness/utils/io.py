@@ -1,4 +1,13 @@
-"""Atomic file writes: write a sibling temporary file, then rename over the target."""
+"""Atomic file writes: write a sibling temporary file, then rename over the target.
+
+A reader sees the old file or the new one, never a partial write. The
+temporary file sits in the target's directory because a rename is atomic only
+within one volume; ``os.replace`` (unlike ``os.rename``) also overwrites an
+existing target on Windows. On Windows the replace fails with
+``PermissionError`` while another handle has the target open, and the target
+keeps its old content. The temporary name is fixed per target, so callers must
+serialize concurrent writes to the same path.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +25,7 @@ def write_bytes_atomic(path: Path, data: bytes) -> Path:
         temporary.write_bytes(data)
         os.replace(temporary, path)
     finally:
+        # Only does something on failure; the target is then left untouched.
         temporary.unlink(missing_ok=True)
     return path
 

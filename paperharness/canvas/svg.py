@@ -12,6 +12,13 @@ Geometry comes from one of two sources:
   classes, so text-related findings are reported as warnings.
 * ``exact``: measured by a browser renderer. :func:`annotate_indices` tags
   every element with ``data-ph-idx`` so measured boxes map back to elements.
+
+Only boxes are measured: edge endpoints and font sizes come from the source
+attributes in both modes.
+
+Each element's *owner* is its nearest ancestor that carries both a role and an
+id. Ownership gives an object its ``parent``, its directly owned text (the
+fallback label), and its default frame (see :func:`_frame_of`).
 """
 
 from __future__ import annotations
@@ -27,9 +34,12 @@ from paperharness.canvas.scene import SEMANTIC_ROLES, Scene, SceneObject, TextRu
 
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK_NS = "http://www.w3.org/1999/xlink"
+#: Maps browser-measured boxes back to elements (see :func:`annotate_indices`).
 INDEX_ATTR = "data-ph-idx"
 ROLE_ATTR = "data-ph-role"
 
+# Register the usual prefixes so serialize() writes SVG as the default
+# namespace and uses xlink:, inkscape:, sodipodi: instead of ns0:, ns1:, ...
 for _prefix, _uri in {
     "": SVG_NS,
     "xlink": XLINK_NS,
@@ -38,13 +48,20 @@ for _prefix, _uri in {
 }.items():
     ET.register_namespace(_prefix, _uri)
 
+#: Elements that never draw where they appear (definitions, resources,
+#: metadata). Their subtrees are skipped, so IDs inside them are not objects.
 NON_RENDERED = {
     "defs", "marker", "clipPath", "mask", "pattern", "linearGradient",
     "radialGradient", "symbol", "style", "script", "title", "desc",
     "metadata", "filter",
 }  # fmt: skip
+#: Shapes that can be an object's frame: the outline its content stays inside.
 FRAME_TAGS = {"rect", "circle", "ellipse", "polygon", "path"}
+#: Shapes whose first and last points can be an edge's endpoints.
 LINE_TAGS = {"line", "polyline", "path"}
+#: Presentation attributes copied into ``SceneObject.attrs``; diffs report a
+#: change to any of them as ``style``. Declarations inside a ``style``
+#: attribute are not compared.
 KEPT_ATTRS = (
     "fill",
     "stroke",
@@ -60,6 +77,7 @@ _NUMBER = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 _PATH_TOKEN = re.compile(
     r"[MmZzLlHhVvCcSsQqTtAa]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?"
 )
+#: Number of parameters each path command takes.
 _PATH_ARITY = {
     "M": 2,
     "L": 2,
@@ -72,6 +90,7 @@ _PATH_ARITY = {
     "A": 7,
     "Z": 0,
 }
+#: Browser default font size (CSS ``medium``) in px, used when nothing sets one.
 DEFAULT_FONT_SIZE = 16.0
 
 
@@ -85,7 +104,11 @@ def local_name(tag: str) -> str:
 
 
 def parse_tree(text: str) -> ET.Element:
-    """Parse SVG text into an element tree, keeping comments."""
+    """Parse SVG text into an element tree, keeping comments.
+
+    Semantic edits (``tasks/figure/ops.py``) write the tree back with
+    :func:`serialize`, so keeping comments preserves the author's notes.
+    """
     parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
     try:
         root = ET.fromstring(text, parser=parser)
@@ -109,7 +132,12 @@ def serialize(root: ET.Element) -> str:
 
 
 def annotate_indices(text: str) -> str:
-    """Return a copy of the source with ``data-ph-idx`` on every element."""
+    """Return a copy of the source with ``data-ph-idx`` on every element.
+
+    Indices follow :func:`iter_elements` order, the same order
+    :func:`parse_svg` numbers elements in, so a box measured on the annotated
+    copy belongs to the element with that index in the original source.
+    """
     root = parse_tree(text)
     for index, element in enumerate(iter_elements(root)):
         element.set(INDEX_ATTR, str(index))
@@ -125,7 +153,12 @@ def find_by_id(root: ET.Element, element_id: str) -> ET.Element | None:
 
 
 def canvas_box(root: ET.Element) -> tuple[BBox, list[str]]:
-    """Return the canvas in user units (from ``viewBox`` or ``width``/``height``)."""
+    """Return the canvas in user units, plus warnings about how it was found.
+
+    A valid ``viewBox`` wins: it defines the user coordinate system, while
+    ``width`` and ``height`` only size the viewport. Without either, the box
+    is empty and a warning says so.
+    """
     warnings: list[str] = []
     if view_box := root.get("viewBox"):
         values = [float(v) for v in _NUMBER.findall(view_box)]
@@ -146,17 +179,25 @@ def canvas_box(root: ET.Element) -> tuple[BBox, list[str]]:
 
 @dataclass
 class _Info:
+    """What the parser knows about one rendered element."""
+
+    #: Position in :func:`iter_elements` order, equal to the ``data-ph-idx``.
     index: int
     element: ET.Element
     tag: str
+    #: Maps the element's user units to canvas coordinates.
     ctm: Affine
+    #: Font size in canvas units: the local size times the CTM's scale.
     font_size: float
     #: Nearest ancestor (excluding self) that carries a role and an id.
     owner: str | None
     #: IDs of this element and all its ancestors that have one.
     chain: tuple[str, ...]
+    #: Canvas box, estimated from the source or measured by the browser.
     box: BBox | None
+    #: First and last points of a line-like shape, from the source.
     line: tuple[tuple[float, float], tuple[float, float]] | None
+    #: Collapsed text of a ``<text>`` element, its lines joined with " / ".
     text: str | None
 
 
@@ -177,9 +218,14 @@ def parse_svg(text: str, *, exact_boxes: Mapping[int, BBox] | None = None) -> Sc
     """
     root = parse_tree(text)
     canvas, warnings = canvas_box(root)
+    # Scene coordinates put the viewBox origin at (0, 0): with viewBox
+    # "-50 -50 W H", objects, checks, and diffs still work in 0..W x 0..H.
     root_ctm = Affine(e=-canvas.x, f=-canvas.y)
     infos = _collect(root, root_ctm, warnings)
     if exact_boxes:
+        # Measured boxes are in root user units (viewBox coordinates); shift them
+        # like the estimates. Elements the browser reported no box for keep
+        # their estimate.
         shift = Affine(e=-canvas.x, f=-canvas.y)
         for info in infos:
             measured = exact_boxes.get(info.index)
@@ -197,6 +243,7 @@ def parse_svg(text: str, *, exact_boxes: Mapping[int, BBox] | None = None) -> Sc
 
 
 def _collect(root: ET.Element, root_ctm: Affine, warnings: list[str]) -> list[_Info]:
+    """Walk the rendered tree in document order and describe every element."""
     indices = {id(element): i for i, element in enumerate(iter_elements(root))}
     infos: list[_Info] = []
 
@@ -240,7 +287,11 @@ def _collect(root: ET.Element, root_ctm: Affine, warnings: list[str]) -> list[_I
                 text=text,
             )
         )
+        # Only elements with both a role and an id own their descendants;
+        # elements with just an id are transparent to ownership.
         child_owner = element_id if (element_id and element.get(ROLE_ATTR)) else owner
+        # <tspan> children are folded into their <text> by _text_geometry, so
+        # they never become objects or text runs of their own.
         if tag == "text":
             return
         for child in element:
@@ -251,6 +302,7 @@ def _collect(root: ET.Element, root_ctm: Affine, warnings: list[str]) -> list[_I
 
 
 def _build_objects(scene: Scene, infos: list[_Info]) -> None:
+    """Fill ``scene`` with objects, text runs, frames, and edge endpoints."""
     counts: Counter[str] = Counter()
     for info in infos:
         if info.tag == "image":
@@ -260,10 +312,13 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
         element_id = info.element.get("id")
         role = info.element.get(ROLE_ATTR)
         if role and not element_id:
+            # Not addressable; the semantic_ids check reports these.
             scene.unnamed_semantic.append(f"<{info.tag}> #{info.index}")
             continue
         if not element_id:
             continue
+        # The first element with an id defines the object; later ones are only
+        # listed in duplicate_ids.
         counts[element_id] += 1
         if counts[element_id] > 1:
             continue
@@ -286,6 +341,8 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
     for info in infos:
         # Approximate object boxes are unions of their rendered descendants;
         # exact boxes are replaced below by the element's own measured box.
+        # <svg> elements are skipped: their measured box is the viewport, not
+        # drawn content.
         if info.box is not None and info.tag != "svg":
             for object_id in info.chain:
                 if (obj := scene.objects.get(object_id)) is not None:
@@ -301,6 +358,8 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
                 element_index=info.index,
             )
             scene.texts.append(run)
+            # Every enclosing object collects the text and its smallest size;
+            # labels below use only directly owned text.
             for object_id in info.chain:
                 if (obj := scene.objects.get(object_id)) is not None:
                     obj.texts.append(info.text)
@@ -320,6 +379,7 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
         if obj.role in ("node", "panel", "group", "legend"):
             obj.frame = _frame_of(obj, infos, by_index)
         if obj.role == "edge":
+            # The first line-like shape inside the edge, in document order.
             obj.endpoints = next(
                 (info.line for info in infos if obj.id in info.chain and info.line),
                 None,
@@ -329,6 +389,13 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
 def _frame_of(
     obj: SceneObject, infos: list[_Info], by_index: dict[int, _Info]
 ) -> BBox | None:
+    """Box of the shape that frames ``obj``, or ``None``.
+
+    In order of preference: the first element marked ``data-ph-frame``
+    anywhere inside the object (nested objects included), the object's own
+    element when it is a shape, then the first shape without a role that the
+    object directly owns.
+    """
     for info in infos:
         if (
             obj.id in info.chain
@@ -350,6 +417,7 @@ def _frame_of(
 # Geometry estimation
 # ---------------------------------------------------------------------------
 
+#: Text properties that descendants inherit unless they set their own.
 _INHERITED = {
     "font-size",
     "text-anchor",
@@ -360,6 +428,10 @@ _INHERITED = {
 
 
 def _style(element: ET.Element) -> dict[str, str]:
+    """Presentation attributes, overridden by inline ``style`` declarations.
+
+    Rules from ``<style>`` elements and classes are not applied.
+    """
     style: dict[str, str] = {}
     for key in (
         "font-size",
@@ -379,6 +451,11 @@ def _style(element: ET.Element) -> dict[str, str]:
 
 
 def _length(value: str | None, *, em: float = DEFAULT_FONT_SIZE) -> float | None:
+    """Convert an SVG length to user units (CSS px, 96 per inch).
+
+    ``em`` and ``rem`` resolve against ``em``; percentages and unparseable
+    values give ``None``; unknown units are read as px.
+    """
     if value is None:
         return None
     value = value.strip()
@@ -409,6 +486,10 @@ def _font_size(value: str | None, inherited: float) -> float:
 
 
 def _element_transform(element: ET.Element, tag: str) -> Affine:
+    """Local transform: ``transform``, plus ``x``/``y`` for a nested ``<svg>``.
+
+    A nested ``<svg>``'s own viewBox scaling is not modeled.
+    """
     transform = parse_transform(element.get("transform"))
     if tag == "svg":
         x, y = _length(element.get("x")) or 0.0, _length(element.get("y")) or 0.0
@@ -430,6 +511,7 @@ def _geometry(
 ) -> tuple[
     BBox | None, tuple[tuple[float, float], tuple[float, float]] | None, str | None
 ]:
+    """Estimate an element's canvas box, its endpoints if line-like, and its text."""
     get = element.get
     local: BBox | None = None
     points: list[tuple[float, float]] = []
@@ -472,7 +554,12 @@ def _geometry(
 
 
 def path_points(d: str) -> list[tuple[float, float]]:
-    """Return the vertices and control points of path data (a conservative outline)."""
+    """Return the vertices and control points of path data.
+
+    Bézier control points bound their curve, so the box of these points
+    encloses it; an arc adds only its end point, so its bulge can extend past
+    that box. Parsing stops at the first malformed segment.
+    """
     tokens = _PATH_TOKEN.findall(d)
     points: list[tuple[float, float]] = []
     x = y = start_x = start_y = 0.0
@@ -497,6 +584,8 @@ def path_points(d: str) -> list[tuple[float, float]]:
         values = [float(v) for v in chunk]
         i += arity
         relative = command.islower()
+        # Every coordinate of a relative segment, control points included, is
+        # an offset from the current point at the start of the segment.
         ox, oy = (x, y) if relative else (0.0, 0.0)
         if upper == "H":
             x = values[0] + (x if relative else 0.0)
@@ -514,14 +603,17 @@ def path_points(d: str) -> list[tuple[float, float]]:
             x, y = pairs[-1][0] + ox, pairs[-1][1] + oy
             if upper == "M":
                 start_x, start_y = x, y
+                # Extra coordinate pairs after a moveto are implicit linetos.
                 command = "l" if relative else "L"
     return points
 
 
 def _char_width(char: str) -> float:
+    """Advance width of a character in em, by character class."""
     code = ord(char)
     if char.isspace():
         return 0.28
+    # CJK, Hangul syllables, and full-width forms are one em wide.
     if 0x2E80 <= code <= 0x9FFF or 0xAC00 <= code <= 0xD7AF or 0xFF00 <= code <= 0xFFEF:
         return 1.0
     if char in "il.,:;|!'`()[]{}":
@@ -543,12 +635,21 @@ def estimate_text_width(text: str, font_size: float) -> float:
 def _text_geometry(
     element: ET.Element, ctm: Affine, font_size: float, style: dict[str, str]
 ) -> tuple[BBox | None, None, str | None]:
+    """Estimate the canvas box and the text of a ``<text>`` element.
+
+    The element's own position starts the first line. A child with ``x``,
+    ``y``, or ``dy`` starts a new line; other children continue the current
+    one. Only the first value of a coordinate list is used. Child font sizes
+    shape only this estimate: the run's recorded font size is the element's
+    own (see :func:`_collect`).
+    """
     x = (_numbers(element.get("x")) or [0.0])[0] + (
         _numbers(element.get("dx")) or [0.0]
     )[0]
     y = (_numbers(element.get("y")) or [0.0])[0] + (
         _numbers(element.get("dy")) or [0.0]
     )[0]
+    # Each line is [x, y, font size, text] in the element's user units.
     lines: list[list] = [[x, y, font_size, element.text or ""]]
     for child in element:
         if not isinstance(child.tag, str):
@@ -589,6 +690,8 @@ def _text_geometry(
             if anchor == "end"
             else line_x
         )
+        # Vertical extent assumes an ascent of about 0.8 em above an alphabetic
+        # baseline and a line box of 1.05 em.
         if baseline in ("middle", "central"):
             top = line_y - 0.6 * size
         elif baseline in ("hanging", "text-before-edge"):

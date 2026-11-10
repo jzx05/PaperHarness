@@ -11,6 +11,14 @@ Subcommands:
 
 Task plugins add their own options; the task comes from ``--task`` or, for an
 existing workspace, from its metadata.
+
+Commands that render own their renderer: each opens one with
+``make_renderer`` for the length of the command and passes it to the toolkit,
+which only borrows it. Exit codes report the environment's judgement, never
+the agent's claim: ``run`` returns 0 only when the final verdict passes,
+``check`` only when the checked revision has no error findings and no parse or
+render error, and ``export`` only when the PDF is one page of the canvas size.
+Usage errors exit with 2.
 """
 
 from __future__ import annotations
@@ -27,13 +35,11 @@ from typing import Any
 from paperharness.canvas.checks import CheckReport
 from paperharness.canvas.render import RENDERERS, make_renderer
 from paperharness.canvas.workspace import Workspace
-from paperharness.memory import MemoryManager
 from paperharness.planner.base import build_planner
 from paperharness.planner.registry import available_planners, parse_planner_options
 from paperharness.session.runner import prepare_workspace, run_session, stored_options
 from paperharness.tasks.registry import enumerate_tasks, get_task_spec, get_toolkit
 from paperharness.tasks.spec import RunConfig, TaskSpec
-from paperharness.tools.profile import PROFILES, get_profile
 from paperharness.utils.config import default_run_tag, get_runs_dir
 from paperharness.utils.logging import get_logger, setup_logging
 
@@ -42,6 +48,7 @@ logger = get_logger("cli")
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point of the ``paperharness`` command."""
+    _utf8_console()
     arguments = list(sys.argv[1:] if argv is None else argv)
     spec = _early_task(arguments)
     parser = _build_parser(spec)
@@ -53,12 +60,34 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return int(args.handler(args, spec) or 0)
     except (ValueError, FileNotFoundError, FileExistsError) as exc:
+        # Expected user errors (bad option values, a missing task, workspace, or
+        # file) print one line and exit 2 like argparse errors; anything else
+        # keeps its traceback.
         parser.exit(2, f"paperharness: error: {exc}\n")
     return 0
 
 
+def _utf8_console() -> None:
+    """Write UTF-8 to stdout and stderr.
+
+    On Windows, redirected streams default to the ANSI code page (GBK on
+    Chinese systems), which garbles paths like ``科研项目`` in pipes and fails
+    on characters outside the code page.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def _early_task(arguments: list[str]) -> TaskSpec | None:
-    """Resolve the task before full parsing so its options can be registered."""
+    """Resolve the task before full parsing so its options can be registered.
+
+    Task options live on the subcommand parsers, so the task must be known
+    first: from ``--task``, else from the metadata of an existing workspace.
+    ``None`` leaves the error to the full parser, whose ``--task`` choices
+    report an unknown name, or to the commands that need a task.
+    """
     early = argparse.ArgumentParser(add_help=False)
     early.add_argument("--task")
     early.add_argument("--workspace", type=Path)
@@ -70,7 +99,7 @@ def _early_task(arguments: list[str]) -> TaskSpec | None:
         and Workspace.is_workspace(known.workspace)
     ):
         name = Workspace.open(known.workspace).task
-    return get_task_spec(name) if name else None
+    return get_task_spec(name) if name in enumerate_tasks() else None
 
 
 def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
@@ -107,11 +136,6 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
     )
     run.add_argument("--model", help="model name passed to the agent SDK")
     run.add_argument("--effort", help="reasoning effort passed to the agent SDK")
-    run.add_argument(
-        "--profile",
-        choices=list(PROFILES),
-        help="harness profile; defaults to the task's full set (figure: ops, poster: fill)",
-    )
     run.add_argument("--renderer", choices=["auto", *RENDERERS], default="auto")
     run.add_argument("--max-turns", type=int, default=80)
     run.add_argument("--timeout-s", type=int, default=1800)
@@ -120,10 +144,6 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
         "--allow-bash", action="store_true", help="give Claude Code the Bash tool"
     )
     run.add_argument("--run-dir", type=Path, help="defaults to runs/<task>-<timestamp>")
-    run.add_argument("--memory-dir", type=Path)
-    run.add_argument(
-        "--memory-access", choices=["none", "read_only", "inbox_write"], default="none"
-    )
     run.set_defaults(handler=_cmd_run)
 
     check = commands.add_parser("check", help="render and check the current source")
@@ -144,11 +164,6 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
 
     mcp = commands.add_parser("mcp", help="serve workspace tools over stdio (MCP)")
     _workspace_args(mcp, spec, create=False)
-    mcp.add_argument(
-        "--profile",
-        choices=list(PROFILES),
-        help="harness profile; defaults to the task's full set (figure: ops, poster: fill)",
-    )
     mcp.add_argument("--renderer", choices=["auto", *RENDERERS], default="auto")
     mcp.set_defaults(handler=_cmd_mcp)
     return parser
@@ -157,6 +172,11 @@ def _build_parser(spec: TaskSpec | None) -> argparse.ArgumentParser:
 def _workspace_args(
     parser: argparse.ArgumentParser, spec: TaskSpec | None, *, create: bool = True
 ) -> None:
+    """Add ``--task``, ``--workspace``, and the task's own options.
+
+    ``create`` marks commands that may create the workspace or attach a paper;
+    only they accept ``--paper``.
+    """
     tasks = enumerate_tasks()
     parser.add_argument(
         "--task",
@@ -205,31 +225,29 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     workspace, paper = prepare_workspace(
         spec, args.workspace, options=options, paper_file=args.paper
     )
+    # Without a paper, the brief is the only description of what to draw.
     if paper is None and not options.get("brief"):
         raise ValueError("generation needs --paper or a task brief")
     run_tag = default_run_tag(spec.name)
     run_dir = (args.run_dir or get_runs_dir() / run_tag).resolve()
+    # Reconfigure logging now that the run directory is known, adding run.log.
     setup_logging(args.log_level, run_dir / "run.log")
-    memory = MemoryManager(
-        args.memory_dir.resolve() if args.memory_dir else None,
-        access=args.memory_access if args.memory_dir else "none",
-        run_tag=run_tag,
-    )
     config = RunConfig(
         task=spec.name,
         run_tag=run_tag,
         run_dir=run_dir,
-        profile=get_profile(args.profile or spec.default_profile),
         options=options,
         paper=paper,
-        memory=memory,
     )
-    extra_dirs = [p for p in (spec.guides_dir, *memory.read_roots()) if p is not None]
+    # The guides live outside the workspace; planners that support extra
+    # directories (Claude Code's ``add_dirs``) open them to the agent's own file
+    # tools.
+    extra_dirs = (spec.guides_dir,) if spec.guides_dir is not None else ()
     planner = build_planner(
         args.planner,
         cwd=workspace.root,
         run_dir=run_dir,
-        extra_dirs=tuple(extra_dirs),
+        extra_dirs=extra_dirs,
         model=args.model,
         timeout_s=args.timeout_s,
         max_budget_usd=args.budget_usd,
@@ -239,6 +257,8 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
         run_tag=run_tag,
         options=parse_planner_options(args.planner_option),
     )
+    # run_session builds the toolkit on this renderer and closes the toolkit
+    # when the session ends; the renderer itself is closed here.
     with make_renderer(args.renderer) as renderer:
         record = run_session(
             spec=spec,
@@ -259,12 +279,19 @@ def _cmd_run(args: argparse.Namespace, spec: TaskSpec | None) -> int:
         "final_revision": record.revisions.get("final"),
         "agent_error": record.agent_error,
     }, indent=2, ensure_ascii=False))  # fmt: skip
+    # Success is the environment's verdict on the final source, not the
+    # agent's finish status.
     return 0 if verdict.get("passed") else 1
 
 
-def _toolkit_for(
-    args: argparse.Namespace, spec: TaskSpec, profile: str, renderer: Any
-) -> Any:
+def _toolkit_for(args: argparse.Namespace, spec: TaskSpec, renderer: Any) -> Any:
+    """Toolkit for ``check``, ``export``, and ``mcp``, outside any agent session.
+
+    Options come from the workspace (flags may override them) and the paper
+    from its normalized copy; no trace is written. Constructing the toolkit
+    records the current source as a ``baseline`` revision when it differs from
+    the latest revision or there is none yet.
+    """
     workspace = Workspace.open(args.workspace)
     options = spec.parse_options(args, stored_options(args.workspace))
     _, paper = prepare_workspace(spec, args.workspace, options=options, paper_file=None)
@@ -272,7 +299,6 @@ def _toolkit_for(
         task=spec.name,
         run_tag=default_run_tag(spec.name),
         run_dir=get_runs_dir() / "adhoc",
-        profile=get_profile(profile),
         options=options,
         paper=paper,
     )
@@ -289,9 +315,12 @@ def _cmd_check(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     spec = _require_spec(spec)
     with make_renderer(args.renderer) as renderer:
         # Opening the toolkit records the current source as a baseline if it changed.
-        toolkit = _toolkit_for(args, spec, "inspect", renderer)
+        toolkit = _toolkit_for(args, spec, renderer)
         try:
             revision = toolkit.history.get(-1)
+            # Reuse the latest revision unless it lacks a report, or lacks a
+            # render this renderer could produce (verdict-only captures skip
+            # rasterizing).
             needs_render = (
                 "render.png" not in revision.files and renderer.name != "null"
             )
@@ -309,6 +338,7 @@ def _cmd_check(args: argparse.Namespace, spec: TaskSpec | None) -> int:
         "revision": revision.index,
         "action": revision.action,
         "renderer": revision.summary.get("renderer"),
+        "browser": revision.summary.get("browser"),
         "error": error,
         "report": report.to_dict(limit=40) if report else None,
         "files": [str(directory / name) for name in revision.files],
@@ -321,7 +351,7 @@ def _cmd_export(args: argparse.Namespace, spec: TaskSpec | None) -> int:
     spec = _require_spec(spec)
     with make_renderer(args.renderer) as renderer:
         # Opening the toolkit records the current source as a baseline if it changed.
-        toolkit = _toolkit_for(args, spec, "inspect", renderer)
+        toolkit = _toolkit_for(args, spec, renderer)
         try:
             revision, output = toolkit.print_pdf(args.revision)
         finally:
@@ -349,10 +379,10 @@ def _cmd_mcp(args: argparse.Namespace, spec: TaskSpec | None) -> int:
 
     spec = _require_spec(spec)
     with make_renderer(args.renderer) as renderer:
-        toolkit = _toolkit_for(
-            args, spec, args.profile or spec.default_profile, renderer
-        )
+        toolkit = _toolkit_for(args, spec, renderer)
         try:
+            # Stdout carries the MCP protocol, so this command prints nothing;
+            # logs go to stderr.
             asyncio.run(serve_stdio(toolkit))
         finally:
             toolkit.close()

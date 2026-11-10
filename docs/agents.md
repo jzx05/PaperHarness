@@ -22,13 +22,18 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 
 ## Claude Code（默认）
 
-- **现状**：工具挂在进程内的 SDK MCP server 上。领域说明追加到 Claude Code 默认的系统提示词后面。为了隔离，设置了 `setting_sources=[]`，不加载用户的 CLAUDE.md、hooks、插件和设置。
-- **认证问题**：用 `setting_sources=[]` 时，`~/.claude/settings.json` 里的 `env` 也不会被加载。如果你的中转站（`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`）就配在那里，在普通终端里启动就连不上模型。从 Claude Code 自己的 Bash 里启动时，这些变量会被继承，所以不受影响。
+- **现状**：工具挂在进程内的 SDK MCP server 上。为了隔离，设置了 `setting_sources=[]`，不加载用户的 CLAUDE.md、hooks、插件和设置。
+- **领域说明**：写进运行目录下的 `append_system_prompt.md`，再用 `--append-system-prompt-file` 追加到 Claude Code 默认的系统提示词后面。走文件是为了避开 Windows 命令行的长度上限。
+- **认证**：`setting_sources=[]` 时，`~/.claude/settings.json` 里的 `env` 不会被加载，配在那里的中转站也就连不上。所以 harness 启动时自己读这份 `env`，只挑出连接需要的变量，通过 SDK 的 `env` 参数传入：
+  - `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_API_KEY`；
+  - 模型名：`ANTHROPIC_MODEL`、`ANTHROPIC_SMALL_FAST_MODEL`、`ANTHROPIC_DEFAULT_*_MODEL`、`CLAUDE_CODE_SUBAGENT_MODEL`；
+  - `CLAUDE_CODE_GIT_BASH_PATH`。
+
+  终端里已经设了的变量以终端为准，不会被覆盖。设置了 `CLAUDE_CONFIG_DIR` 时，读那个目录下的 `settings.json`。日志里只记变量名，不记值。
 - **计划**：
 
 | 里程碑 | 变更 |
 | --- | --- |
-| M0 | 启动时只从 `settings.json` 的 `env` 里读取 `ANTHROPIC_*`，通过 SDK 的 `env` 参数传入；终端里设了同名变量时以终端为准；token 不写进日志。很长的 system prompt 改用文件传入，避免 Windows 命令行长度上限 |
 | M1 | 用 hooks 执行三条强制规则：PreToolUse（规格和版本记录只读）、PostToolUse（改后自动采集）、Stop（门槛） |
 | M2 | 把推理过程、工具调用和版本事件推给 dashboard |
 

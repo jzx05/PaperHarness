@@ -60,7 +60,7 @@ Reel 有几处不足，正是 PaperHarness 要补的：
 - **不读本地 LaTeX。** 用 `--images` 传入的本地原图图注为空，选图脚本永远不会用它们。
 - **只能在 Linux 上跑。** 它依赖 poppler、fontconfig、LibreOffice；html2pptx 还会往用户目录装字体、改字体配置。
 
-Reel 原版只作参考，M0 时挪到 `reference/reel/`，产品里不调用它的脚本。
+Reel 原版只作参考，放在 `reference/reel/`，产品里不调用它的脚本。
 
 ## 5. 一次运行
 
@@ -216,17 +216,17 @@ dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面
 
 - **默认用 `claude_code`**（Claude Agent SDK）。SDK 的 Windows 安装包自带 `claude.exe`。很长的 system prompt 改用文件形式传入，避免超出命令行长度上限。
 - **认证**：
-  - 启动时，只从 `~/.claude/settings.json` 的 `env` 里读取 `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_*MODEL`，通过 SDK 的 `env` 参数传进去。终端里设了同名变量的话，以终端为准。
+  - 启动时，只从 `~/.claude/settings.json` 的 `env` 里读取连接中转站所需的变量（`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、各个模型名等），通过 SDK 的 `env` 参数传进去。终端里设了同名变量的话，以终端为准。
   - 仍然保持 `setting_sources=[]`，不加载 CLAUDE.md、hooks、其他插件和记忆。
   - token 不写进任何日志和运行记录。
-  - **现状**：设置了 `setting_sources=[]` 时，`settings.json` 里的 `env` 不会被加载，所以在普通终端里连不上中转站。M0 修。
+  - **现状**：M0 已按上面的做法实现，在普通终端里启动也能连上中转站。
 - **`codex`** 用现有的 CommonStack 配置；**`dsh`** 暂时保留。这两个后端的规则只能在调用工具时把关（§5）。
 - **`scripted`** 只用于离线测试和演示。
 
 ## 15. 运行环境与依赖
 
-- **系统和工具链**：Windows 11，Python 3.12，用 uv 管理环境。
-- **浏览器**：按 Edge → Chrome → Playwright 固定版本 Chromium 的顺序找。评测和 CI 固定用一个 Chromium 版本；每条版本记录都写下浏览器名称和版本号。本机已有 Edge 157 和 Chrome。
+- **系统和工具链**：Windows 11，Python 3.12 及以上（本机用 3.13），用 uv 管理环境。
+- **浏览器**：按 Edge → Chrome → Playwright 固定版本 Chromium 的顺序找，也可以用 `PAPERHARNESS_BROWSER` 指定。评测固定用 Playwright 的 Chromium，保证几何测量在不同机器上可比；每条版本记录都写下浏览器名称和版本号。本机已有 Edge 157 和 Chrome。
 
 | 用途 | 库 |
 |---|---|
@@ -305,7 +305,7 @@ tool_calls_per_run = 300
 
 | 方向 | 处理 | 原因 |
 |---|---|---|
-| 消融阶梯（code、render、inspect、fill、ops 五档）和跨 agent 的公平对比 | M0 删除，git 历史里能找回 | 不再以消融作为研究贡献 |
+| 消融阶梯（code、render、inspect、fill、ops 五档）和跨 agent 的公平对比 | M0 已删除，git 历史里能找回 | 不再以消融作为研究贡献 |
 | paper2poster | 暂停，poster 任务冻结 | 先做方法图；以后恢复时直接读素材包 |
 | 开源和许可证 | 不做 | 只供个人使用 |
 | 自动记忆 | 不做 | 先靠手动维护的喜好库，用一段时间再说 |

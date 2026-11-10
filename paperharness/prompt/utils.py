@@ -2,8 +2,8 @@
 
 Prompts are nested Python values: strings, lists (bullets), ``Numbered``
 lists, and mappings (titled sections). Keeping prompts in code lets tasks
-assemble them from the active profile and run variables, and keeps
-``{{variables}}`` checked: rendering fails on unknown placeholders.
+assemble them from run variables, and keeps ``{{variables}}`` checked:
+rendering fails on unknown placeholders.
 """
 
 from __future__ import annotations
@@ -26,13 +26,22 @@ class Numbered:
         object.__setattr__(self, "items", tuple(items))
 
 
+#: A prompt tree: text, a mapping of titled sections, a bullet sequence, a
+#: ``Numbered`` list, or ``None`` for a part that is left out.
 PromptNode = str | Mapping[str, Any] | Sequence[Any] | Numbered | None
 
 
 def format_prompt(
     prompt: PromptNode, *, variables: Mapping[str, object] | None = None
 ) -> str:
-    """Render a prompt tree; unknown ``{{placeholders}}`` raise ``KeyError``."""
+    """Render a prompt tree; unknown ``{{placeholders}}`` raise ``KeyError``.
+
+    Strings are dedented and stripped. Mapping keys become section headings,
+    starting at ``##`` and getting deeper with nesting (``######`` at most).
+    Parts that render empty, ``None`` included, are dropped together with their
+    headings, so optional parts need no special casing. Variable values are
+    converted with ``str``.
+    """
     values = {key: str(value) for key, value in (variables or {}).items()}
     return _render(prompt, values, depth=0).strip() + "\n"
 
@@ -63,6 +72,8 @@ def _render_list(
     lines = []
     for index, item in enumerate(filter(None, rendered), 1):
         marker = f"{index}." if ordered else "-"
+        # Indent continuation lines under the marker so multi-line items, nested
+        # lists included, stay inside their list item.
         first, *rest = item.splitlines()
         indent = " " * (len(marker) + 1)
         lines.append(

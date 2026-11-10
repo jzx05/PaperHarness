@@ -2,7 +2,9 @@
 
 Adapters differ in how they launch an agent and read its events; they should
 not differ in how runs are recorded. New adapters use these helpers so every
-backend leaves the same kind of transcript in the run directory.
+backend leaves the same kind of transcript in the run directory. The DeepSeek
+Harness adapter uses them; the Claude Code and Codex adapters have their own
+recorders that write records of the same shape.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+#: Strings longer than this are truncated in transcripts.
 _MAX_STRING = 20_000
 
 
@@ -46,7 +49,12 @@ def jsonable(value: Any, *, limit: int = _MAX_STRING) -> Any:
 
 
 class TranscriptWriter:
-    """Append JSON records to a run's ``transcript.jsonl`` (thread-safe)."""
+    """Append JSON records to a run's ``transcript.jsonl`` (thread-safe).
+
+    The file is truncated on open, and each record is flushed as it is written,
+    so the transcript stays readable while the run is in progress and after a
+    crash. Writes and ``close`` are serialized, so any thread may write.
+    """
 
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

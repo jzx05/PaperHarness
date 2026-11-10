@@ -1,35 +1,31 @@
-"""Poster prompt assembly. Sections follow the session's harness profile."""
+"""Poster prompt assembly."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
 
-from paperharness.prompt.common import OUTPUT_DISCIPLINE, feedback_section
+from paperharness.prompt.common import FEEDBACK, OUTPUT_DISCIPLINE
 from paperharness.prompt.utils import Numbered, PromptNode
-from paperharness.tools.profile import get_profile
 from tasks.poster.prompts import system as parts
 from tasks.poster.prompts import user as user_parts
 
 
 def system_prompt(variables: Mapping[str, Any]) -> PromptNode:
-    """Assemble the system prompt for the session's profile."""
-    profile = get_profile(str(variables["profile"]))
+    """Assemble the system prompt."""
     workspace = list(parts.WORKSPACE)
     if variables.get("has_paper"):
         workspace.insert(1, parts.PAPER)
-    sections: dict[str, Any] = {
+    return {
         "Role": parts.ROLE,
         "Workspace": workspace,
         "Representation contract": parts.CONTRACT,
-        "Feedback": feedback_section(profile),
+        "Feedback": FEEDBACK,
+        "Fill": parts.FILL,
+        "Workflow": Numbered(parts.GENERATE_WORKFLOW),
+        "Quality bar": parts.QUALITY,
+        "Output discipline": OUTPUT_DISCIPLINE,
     }
-    if profile.fill_report:
-        sections["Fill"] = parts.FILL
-    sections["Workflow"] = Numbered(parts.GENERATE_WORKFLOW)
-    sections["Quality bar"] = parts.QUALITY
-    sections["Output discipline"] = OUTPUT_DISCIPLINE
-    return sections
 
 
 def user_prompt(variables: Mapping[str, Any]) -> PromptNode:

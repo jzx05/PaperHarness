@@ -1,4 +1,4 @@
-"""Figure toolkit: revisions, profiles, semantic operations, and the offline CLI run."""
+"""Figure toolkit: revisions, feedback, semantic operations, and the offline CLI run."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
+from paperharness.canvas.render import NullRenderer, RenderOutput
 from paperharness.cli.main import main
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, edge, node, svg_doc
 
@@ -18,52 +21,34 @@ GOOD = svg_doc(
 )
 
 
-def test_profiles_control_tools_and_observations(figure_toolkit) -> None:
-    code = figure_toolkit(GOOD, profile="code")
-    assert {"render", "restore_revision"} <= set(code.tool_names())
-    assert "inspect_objects" not in code.tool_names()
-    observation = code.execute_tool("render", {})
-    assert observation.data["rendered"] is True
-    assert "report" not in observation.data
-    code.close()
-
-    ops = figure_toolkit(GOOD, profile="ops")
-    assert {"inspect_objects", "diff_revisions", "add_node", "connect"} <= set(
-        ops.tool_names()
+def test_render_returns_scene_and_findings(figure_toolkit) -> None:
+    toolkit = figure_toolkit(GOOD)
+    assert {"inspect_objects", "diff_revisions", "view_revision"} <= set(
+        toolkit.tool_names()
     )
-    observation = ops.execute_tool("render", {"note": "x"})
+    observation = toolkit.execute_tool("render", {"note": "x"})
+    assert observation.data["rendered"] is True
     assert observation.data["report"]["passed"] is True
     assert observation.data["scene"]["objects_by_role"] == {"node": 2, "edge": 1}
 
 
-def test_verdict_is_profile_independent(figure_toolkit) -> None:
+def test_verdict_fails_on_a_broken_figure(figure_toolkit) -> None:
     broken = GOOD.replace('x="400"', 'x="100"')
-    for profile in ("code", "inspect"):
-        toolkit = figure_toolkit(broken, profile=profile)
-        assert toolkit.verdict().passed is False
-        toolkit.close()
+    assert figure_toolkit(broken).verdict().passed is False
 
 
-def test_hidden_feedback_stays_off_disk_until_the_session_ends(figure_toolkit) -> None:
-    toolkit = figure_toolkit(GOOD, profile="code")
+def test_scene_and_report_are_stored_with_each_revision(figure_toolkit) -> None:
+    toolkit = figure_toolkit(GOOD)
     revision = toolkit.execute_tool("render", {}).data["revision"]
-    stored = toolkit.history.get(revision)
     directory = toolkit.history.directory(revision)
-    assert (
-        not (directory / "report.json").exists()
-        and not (directory / "scene.json").exists()
-    )
-    assert "counts" not in stored.summary
-    assert toolkit.verdict().passed is True
-    toolkit.close()
-    assert (directory / "report.json").exists()
+    assert (directory / "report.json").exists() and (directory / "scene.json").exists()
     assert toolkit.history.get(revision).summary["counts"]["error"] == 0
 
 
-def test_ops_profile_adds_operations_and_keeps_file_writes(
+def test_operations_and_file_writes_are_both_available(
     figure_toolkit, tmp_path: Path
 ) -> None:
-    toolkit = figure_toolkit(GOOD, profile="ops")
+    toolkit = figure_toolkit(GOOD)
     assert {"write_text_file", "set_text", "connect"} <= set(toolkit.tool_names())
     from paperharness.planner.base import build_planner
 
@@ -73,13 +58,32 @@ def test_ops_profile_adds_operations_and_keeps_file_writes(
     assert codex._sandbox == "workspace_write"
 
 
-def test_parse_errors_reach_the_agent(figure_toolkit) -> None:
-    toolkit = figure_toolkit(GOOD, profile="code")
-    toolkit.execute_tool(
-        "write_text_file", {"path": "figure.svg", "content": "<svg><g></svg>"}
-    )
+@pytest.mark.parametrize(
+    "source", ["<svg><g></svg>", "<html><body/></html>"], ids=["xml", "root"]
+)
+def test_parse_errors_reach_the_agent(figure_toolkit, source: str) -> None:
+    toolkit = figure_toolkit(GOOD)
+    toolkit.execute_tool("write_text_file", {"path": "figure.svg", "content": source})
     result = toolkit.execute_tool("render", {})
     assert result.data["error"]["code"] == "parse_error"
+    assert toolkit.verdict().passed is False
+
+
+class _CrashingRenderer(NullRenderer):
+    """A browser that fails on every page."""
+
+    name = "crashing"
+
+    def render_svg(self, svg_text: str, **kwargs: object) -> RenderOutput:
+        return RenderOutput(backend=self.name, error="TargetClosedError: page crashed")
+
+
+def test_render_errors_are_told_apart_from_parse_errors(figure_toolkit) -> None:
+    toolkit = figure_toolkit(GOOD, renderer=_CrashingRenderer())
+    result = toolkit.execute_tool("render", {})
+    assert result.data["error"]["code"] == "render_error"
+    # The source still parsed, so the agent keeps the scene and the findings.
+    assert result.data["scene"]["objects_by_role"] == {"node": 2, "edge": 1}
     assert toolkit.verdict().passed is False
 
 
@@ -122,7 +126,7 @@ def test_restore_and_diff(figure_toolkit) -> None:
 
 
 def test_semantic_ops_edit_by_id(figure_toolkit) -> None:
-    toolkit = figure_toolkit(GOOD, profile="ops")
+    toolkit = figure_toolkit(GOOD)
     added = toolkit.execute_tool(
         "add_node",
         {
@@ -157,26 +161,24 @@ def test_semantic_ops_edit_by_id(figure_toolkit) -> None:
     )
 
 
-def test_offline_cli_run(tmp_path: Path) -> None:
-    workspace, run_dir = tmp_path / "ws", tmp_path / "run"
+@pytest.mark.parametrize("folder", ["plain", "科研 项目"])
+def test_offline_cli_run(tmp_path: Path, folder: str) -> None:
+    # Non-ASCII paths with spaces are the norm on the user's machine.
+    workspace, run_dir = tmp_path / folder / "ws", tmp_path / folder / "run"
     status = main([
         "--log-level", "WARNING", "run", "--task", "figure", "--workspace", str(workspace),
         "--paper", str(TOY_PAPER), "--planner", "scripted", "--script", str(DEMO_DIR / "script.json"),
         "--renderer", "null", "--run-dir", str(run_dir),
     ])  # fmt: skip
     assert status == 0
-    record = json.loads((run_dir / "result.json").read_text())
+    record = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
     assert re.fullmatch(r"figure-\d{8}-\d{6}", record["run_tag"])
-    # Without --profile the figure task gets its full set of tools.
-    assert record["profile"]["name"] == "ops"
     assert record["agent_finish"]["status"] == "success"
     assert record["verdict"]["passed"] is True
     # The baseline (template) is recorded before the session; the agent's two renders follow.
     assert record["revisions"]["baseline"] == 0
     assert record["revisions"]["created"] == 2
-    assert (run_dir / "trace.jsonl").read_text().count("\n") == 7
-    assert (
-        "paper_outline"
-        in (run_dir / "system_prompt.md").read_text()
-        + (run_dir / "tools.json").read_text()
-    )
+    assert (run_dir / "trace.jsonl").read_text(encoding="utf-8").count("\n") == 7
+    assert "paper_outline" in (run_dir / "system_prompt.md").read_text(
+        encoding="utf-8"
+    ) + (run_dir / "tools.json").read_text(encoding="utf-8")

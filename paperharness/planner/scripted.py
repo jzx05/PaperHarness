@@ -12,6 +12,9 @@ and Flash replay). A script is JSON::
     ]}
 
 ``content_file`` is resolved relative to the script and inlined as ``content``.
+A bare list of steps is accepted too. Each step writes one summary line to the
+transcript: tool, argument names, error code, revision, check counts, and the
+number of images.
 """
 
 from __future__ import annotations
@@ -27,7 +30,12 @@ from paperharness.tools.toolkit import Toolkit
 
 
 class ScriptedPlanner(Planner):
-    """Executes scripted tool calls in order and stops at an accepted ``finish``."""
+    """Executes scripted tool calls in order and stops at an accepted ``finish``.
+
+    Calls go straight to ``toolkit.execute_tool`` on the caller's thread, with
+    no MCP layer. Each step counts as one turn, so ``max_turns`` truncates the
+    script.
+    """
 
     name = "scripted"
 
@@ -71,6 +79,7 @@ class ScriptedPlanner(Planner):
                 calls += 1
                 error = result.data.get("error")
                 report = result.data.get("report") or {}
+                # Argument names only: file contents would bloat the transcript.
                 record = {
                     "tool": step["tool"],
                     "arguments": sorted(arguments),
@@ -82,6 +91,8 @@ class ScriptedPlanner(Planner):
                 transcript.write(
                     json.dumps(record, ensure_ascii=False, default=str) + "\n"
                 )
+                # A refused finish leaves finish_result unset, so the script
+                # continues with its next step.
                 if toolkit.finish_result is not None:
                     break
         return PlannerResult(

@@ -1,4 +1,11 @@
-"""Figure task spec, options, and toolkit factory."""
+"""Figure task spec, options, and toolkit factory.
+
+Options resolve in three layers: the ``DEFAULTS`` below, then the options
+stored when the workspace was created (``.paperharness/options.json``), then
+the flags of the current command. The merged options are stored only when the
+command creates the workspace; later flags apply to that command alone.
+Numeric options must be positive.
+"""
 
 from __future__ import annotations
 
@@ -20,6 +27,11 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 GUIDES_DIR = PACKAGE_DIR / "guides"
 TEMPLATE = PACKAGE_DIR / "templates" / "blank.svg"
 
+#: Option defaults. Canvas sizes are in SVG user units. ``print_width_pt`` is
+#: the width the figure is assumed to print at; with ``min_font_pt`` it sets the
+#: legibility floor of the ``min_font_size`` check. ``render_scale`` is the
+#: device pixel ratio of renders. ``brief`` and ``required_labels`` describe
+#: what to draw and which labels must appear.
 DEFAULTS: dict[str, Any] = {
     "canvas_width": 1200,
     "canvas_height": 600,
@@ -42,7 +54,6 @@ def get_task_spec() -> TaskSpec:
         parse_options=_parse_options,
         new_source=_new_source,
         guides_dir=GUIDES_DIR,
-        default_profile="ops",
     )
 
 
@@ -53,22 +64,23 @@ def get_toolkit(
     renderer: Renderer,
     trace_path: Path | None = None,
 ):
-    """Build the figure toolkit for one session."""
+    """Build the figure toolkit for one session.
+
+    The harness file tools (``read_text_file``, ``write_text_file``,
+    ``list_dir``) may read the workspace and the guides and may write the
+    workspace; ``.paperharness/`` (revision history and stored options) stays
+    read-only. The agent's own file tools are outside this policy.
+    """
+    # Imported here so task discovery and CLI help stay cheap.
     from paperharness.session.runner import prompt_variables
     from tasks.figure.toolkit import FigureToolkit
 
-    if config.profile.name == "fill":
-        raise ValueError(
-            "the figure task has no panels to fill; profile 'fill' is not available "
-            "(use code, render, inspect, or ops)"
-        )
     options = config.options
-    memory = config.memory
     access = FileAccess(
         base_dir=workspace.root,
-        read_roots=(workspace.root, GUIDES_DIR, *memory.read_roots()),
-        write_roots=(workspace.root, *memory.write_roots()),
-        protected=(workspace.state_dir, *memory.protected()),
+        read_roots=(workspace.root, GUIDES_DIR),
+        write_roots=(workspace.root,),
+        protected=(workspace.state_dir,),
     )
     context = CheckContext(
         print_width_pt=float(options["print_width_pt"]),
@@ -79,7 +91,6 @@ def get_toolkit(
     return FigureToolkit(
         workspace=workspace,
         renderer=renderer,
-        profile=config.profile,
         check_context=context,
         access=access,
         paper=config.paper,
@@ -90,6 +101,8 @@ def get_toolkit(
 
 
 def _add_cli_args(parser: argparse.ArgumentParser) -> None:
+    # Every option defaults to None so the stored workspace options apply unless
+    # a flag overrides them (see ``TaskSpec.add_cli_args``).
     group = parser.add_argument_group("figure options")
     group.add_argument(
         "--canvas", help="canvas size WxH in SVG units (default 1200x600)"
@@ -118,6 +131,7 @@ def _parse_options(
 ) -> dict[str, Any]:
     options = {**DEFAULTS, **stored}
     if canvas := getattr(args, "canvas", None):
+        # Accepts "1200x600", "1200 X 600", or "1200×600".
         match = re.fullmatch(r"\s*(\d+)\s*[xX×]\s*(\d+)\s*", canvas)
         if not match:
             raise ValueError(f"--canvas must look like 1200x600, got {canvas!r}")
@@ -143,4 +157,6 @@ def _parse_options(
 
 
 def _new_source(options: Mapping[str, Any]) -> str:
+    # Strict: a placeholder in the template without a matching option raises
+    # instead of reaching the workspace as literal ``{{name}}`` text.
     return substitute_text(TEMPLATE.read_text(encoding="utf-8"), options, strict=True)

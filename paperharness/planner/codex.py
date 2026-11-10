@@ -6,6 +6,13 @@ Codex edits the workspace with its own tools under a workspace-write sandbox.
 Project docs (AGENTS.md) are disabled for the thread. User-level Codex
 configuration under ``CODEX_HOME`` still applies; point ``CODEX_HOME`` at a
 clean directory for controlled experiments.
+
+The blocking SDK session runs on a worker thread so ``--timeout-s`` can bound
+it: on timeout the turn is interrupted and the worker gets 15 s to stop.
+``--max-turns`` is approximated by counting token-usage updates (see
+:class:`_Recorder`); the turn is interrupted when the count reaches the limit.
+Codex gets :func:`loopback_environment`, so a configured proxy does not
+intercept the MCP URL.
 """
 
 from __future__ import annotations
@@ -32,6 +39,8 @@ from paperharness.utils.logging import get_logger
 
 logger = get_logger("codex")
 
+#: Completed thread items counted as tool calls: MCP and dynamic tool calls,
+#: shell commands, and file changes.
 _TOOL_ITEMS = {"mcpToolCall", "dynamicToolCall", "commandExecution", "fileChange"}
 
 
@@ -80,6 +89,8 @@ class CodexPlanner(Planner):
         server = HttpMcpServer(toolkit)
         url = server.start()
         recorder = _Recorder(self._transcript_path, max_turns=max_turns)
+        # Shared with the worker: the running turn (for interrupts), whether the
+        # turn budget interrupted it, and any error.
         state: dict[str, Any] = {}
         started = time.perf_counter()
         error: str | None = None
@@ -120,21 +131,25 @@ class CodexPlanner(Planner):
         recorder: _Recorder,
         state: dict[str, Any],
     ) -> None:
-        import openai_codex
-        from openai_codex.generated.v2_all import ReasoningEffort
-
-        config = openai_codex.CodexConfig(
-            config_overrides=(
-                f"mcp_servers.{MCP_SERVER_NAME}.url={json.dumps(url)}",
-                "project_doc_max_bytes=0",
-            ),
-            cwd=str(self._cwd),
-            env=loopback_environment(),
-        )
-        turn_options: dict[str, Any] = {}
-        if self._effort:
-            turn_options["effort"] = ReasoningEffort(self._effort)
+        # Everything runs inside the try: any failure on this thread, including a
+        # missing SDK or an invalid effort, must reach ``state`` for ``solve`` to
+        # report it.
         try:
+            import openai_codex
+            from openai_codex.generated.v2_all import ReasoningEffort
+
+            config = openai_codex.CodexConfig(
+                # Mount the harness MCP server by URL; disable project docs.
+                config_overrides=(
+                    f"mcp_servers.{MCP_SERVER_NAME}.url={json.dumps(url)}",
+                    "project_doc_max_bytes=0",
+                ),
+                cwd=str(self._cwd),
+                env=loopback_environment(),
+            )
+            turn_options: dict[str, Any] = {}
+            if self._effort:
+                turn_options["effort"] = ReasoningEffort(self._effort)
             with openai_codex.Codex(config=config) as codex:
                 thread = codex.thread_start(
                     approval_mode=openai_codex.ApprovalMode.deny_all,
@@ -159,6 +174,7 @@ class CodexPlanner(Planner):
 
 
 def _interrupt(state: dict[str, Any]) -> None:
+    """Interrupt the running turn, if one has started; failures are only logged."""
     if (turn := state.get("turn")) is not None:
         try:
             turn.interrupt()
@@ -167,7 +183,12 @@ def _interrupt(state: dict[str, Any]) -> None:
 
 
 class _Recorder:
-    """Write Codex notifications to JSONL and accumulate usage statistics."""
+    """Write Codex notifications to JSONL and accumulate usage statistics.
+
+    Each notification becomes one ``{"type": "event", "data": ...}`` record.
+    Each token-usage update whose total was not seen before counts as one
+    model turn; that count is what ``max_turns`` is checked against.
+    """
 
     def __init__(self, path: Path, *, max_turns: int) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -209,6 +230,7 @@ class _Recorder:
                 self.usage = numbers
                 self.turns += 1
         elif method in ("error", "fatal") and not _get(payload, "will_retry", False):
+            # Errors that Codex will retry are not final; they don't fail the run.
             self.error = json.dumps(payload, ensure_ascii=False, default=str)[:500]
 
     def stats(self) -> dict[str, Any]:

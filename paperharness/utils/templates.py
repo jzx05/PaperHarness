@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+#: ``{{name}}`` with optional inner spaces; names are ASCII identifiers.
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 
 
@@ -18,7 +19,8 @@ def substitute_text(
         text: Template text.
         variables: Values keyed by placeholder name.
         strict: Raise ``KeyError`` for unknown placeholders instead of leaving
-            them untouched. Prompt rendering is strict to catch authoring typos.
+            them untouched. Prompt rendering is strict to catch authoring typos;
+            tool descriptions are substituted leniently.
 
     Returns:
         The substituted text.

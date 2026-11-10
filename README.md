@@ -7,9 +7,9 @@
 **给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF），或者一个讲清楚的 idea，coding agent 就在一个可观测、可判定的环境里画出可编辑的 SVG 方法图，再导出 PDF、PNG 和 PPTX。架构参照 [Harness VLA](https://arxiv.org/abs/2607.08448)（代码是 [RPent](https://github.com/RLinf/RPent)），并吸收了 [ResearchStudio-Reel](https://arxiv.org/abs/2607.04438) 的设计。
 
 > **当前状态**
-> - 2026-11-10 完成定位调整。v1 在 `v1` 分支上按[路线图](docs/roadmap.md)开发，共 M0–M9 十个里程碑，都还没开始。
-> - 现有代码仍是调整前的结构，带着消融档位和海报任务，从 M0 开始改造。
-> - 还没有用真实模型跑过一次完整会话。
+> - v1 在 `v1` 分支上按[路线图](docs/roadmap.md)开发。M0（打地基）已完成：删掉了消融档位；改为 Windows 原生、Edge 优先；修好了 Claude Code 走中转站的认证。下一步是 M1 核心闭环。
+> - 方法图的规格冻结、硬门槛和素材包都还没实现，这是 M1 的内容。海报任务冻结。
+> - 已用真实模型在示例论文上跑通一次完整会话：`claude_code` 经中转站连接，约 2 分钟画完，verdict 通过。
 
 ## 它怎么工作
 
@@ -49,13 +49,15 @@
 
 ## 现在能跑的
 
-下面是调整前的代码，M0 会在 Windows 上实测这些命令并更新。
+下面的命令都在 Windows 11 上实测过（Python 3.13，Edge 157）。
 
 ```bash
 # Git Bash；用 PowerShell 的话，激活命令换成 .venv\Scripts\Activate.ps1
-uv venv --python 3.12 .venv && source .venv/Scripts/activate
+uv venv --python 3.13 .venv && source .venv/Scripts/activate
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[test,render,claude,mcp]"
 ```
+
+渲染和测量默认用系统自带的 Edge；没有 Edge 就用 Chrome；两者都没有时，用 Playwright 自带的 Chromium，需要先运行 `playwright install chromium`。要指定浏览器，就设置 `PAPERHARNESS_BROWSER`，取值为 `msedge`、`chrome`、`chromium` 或浏览器可执行文件的路径。每个版本都会记下实际所用浏览器的名称和版本号。
 
 **离线演示**：不需要模型。脚本化的 agent 先画一张有缺陷的图，读到检查结果后改好，再结束。
 
@@ -64,6 +66,8 @@ paperharness run --task figure --workspace workspaces/tinyloop \
   --paper examples/papers/tinyloop.md \
   --planner scripted --script examples/scripts/figure_demo/script.json
 ```
+
+第一版有 4 个 error：两条边的端点没接到节点上，两个节点重叠，一个标签超出了框。第二版全部改好，verdict 通过。每一版的渲染图、叠加图和检查报告都在 `workspaces/tinyloop/.paperharness/revisions/` 下。
 
 **其他命令**：
 
@@ -82,7 +86,7 @@ tasks/poster/    海报任务（冻结）
 docs/            设计、架构、路线图、表示约定、agent 接入
 examples/        虚构的示例论文和离线演示脚本
 tests/           离线单元测试、浏览器端到端测试
-skills/          Reel 原版，只作参考（M0 挪到 reference/reel/）
+reference/reel/  Reel 原版，只作参考，harness 不调用
 research/        定位调整前的调研笔记，只作背景
 ```
 
@@ -102,5 +106,5 @@ research/        定位调整前的调研笔记，只作背景
 - **使用范围**：仅供个人使用，不开源、不分发。
 - **致谢**：
   - 整体组织方式参照 RPent（Apache-2.0）。
-  - `skills/` 下保留的 Reel 原版是 MIT 许可，版权声明见 `skills/LICENSE`。
+  - `reference/reel/` 下保留的 Reel 原版是 MIT 许可，版权声明见 `reference/reel/LICENSE`。
 - **关于顶部的总览图**：它按本项目自己的 SVG 标注约定写成，用项目自己的 15 项配图检查验证过，没有 error。

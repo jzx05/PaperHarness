@@ -19,8 +19,12 @@ from typing import Annotated, Any, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
+#: Upper bound on the JSON text of one tool result sent to a model; images are
+#: sent separately and do not count.
 MAX_TOOL_TEXT_CHARS = 60_000
 
+#: Google-style docstring section headers, and ``name (type): description``
+#: entries inside ``Args``.
 _SECTION = re.compile(
     r"^\s*(Args|Arguments|Returns|Raises|Yields|Examples?|Notes?|Attributes):\s*$"
 )
@@ -29,7 +33,11 @@ _ARG_LINE = re.compile(r"^\s*\**(\w+)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$")
 
 @dataclass
 class ToolResult:
-    """Tool payload plus PNG images. Errors live under the payload's ``error`` key."""
+    """Tool payload plus PNG images. Errors live under the payload's ``error`` key.
+
+    Planners send ``data`` to the model as JSON text (:meth:`to_text`) and each
+    image as a separate PNG image block.
+    """
 
     data: dict[str, Any] = field(default_factory=dict)
     images: list[bytes] = field(default_factory=list)
@@ -46,6 +54,7 @@ class ToolResult:
         )
         if len(text) <= MAX_TOOL_TEXT_CHARS:
             return text
+        # The cut text is no longer valid JSON; the marker tells the model so.
         suffix = "\n[truncated]"
         return text[: MAX_TOOL_TEXT_CHARS - len(suffix)] + suffix
 
@@ -69,9 +78,12 @@ class Tool:
 
     name: str
     description: str
+    #: Pydantic model of the model-facing arguments (see :func:`_declare`).
     args_model: type[BaseModel]
     handler: Callable[..., ToolResult]
     readonly: bool = False
+    #: Declared on a class and not yet bound to an instance. Such a tool would
+    #: be called without ``self``, so ``Toolkit.add_tool`` refuses it.
     unbound_method: bool = False
 
     @property
@@ -118,6 +130,9 @@ def tool(
     Returns:
         A ``Tool``, or a decorator producing one.
     """
+    # Capture the scope applying the decorator (a class body or a function).
+    # Annotations are strings under ``from __future__ import annotations``, and
+    # this namespace lets ``_declare`` resolve the ones naming local types.
     namespace = dict(sys._getframe(1).f_locals)
 
     def decorate(handler: Callable[..., ToolResult]) -> Tool:
@@ -136,6 +151,8 @@ def iter_tools(*owners: Any) -> Iterator[Tool]:
     for owner in owners:
         cls = owner if isinstance(owner, type) else type(owner)
         members: dict[str, Any] = {}
+        # Walk the MRO from ``object`` down to ``cls``: an override replaces the
+        # inherited value but keeps its position, so base-class tools come first.
         for base in reversed(cls.__mro__):
             members.update(vars(base))
         if not isinstance(owner, type):
@@ -154,6 +171,7 @@ def _declare(
     namespace: dict[str, Any],
 ) -> Tool:
     parameters = list(inspect.signature(function).parameters.values())
+    # A leading ``self`` marks a method; ``Tool.__get__`` binds it later.
     unbound_method = bool(parameters) and parameters[0].name == "self"
     if unbound_method:
         parameters = parameters[1:]
@@ -181,12 +199,16 @@ def _declare(
     fields: dict[str, Any] = {}
     for parameter in parameters:
         annotation = hints[parameter.name]
+        # Descriptions from ``Args`` become part of the JSON Schema planners publish.
         if description := arg_docs.get(parameter.name):
             annotation = Annotated[annotation, Field(description=description)]
         default = (
             ... if parameter.default is inspect.Parameter.empty else parameter.default
         )
         fields[parameter.name] = (annotation, default)
+    # Unknown argument names are errors rather than silently dropped, and NaN and
+    # infinity are rejected. ``Toolkit.execute_tool`` also validates in strict
+    # mode, so strings are never coerced into numbers or booleans.
     args_model = create_model(
         f"{function.__name__}_arguments",
         __config__=ConfigDict(extra="forbid", allow_inf_nan=False),
@@ -203,7 +225,13 @@ def _declare(
 
 
 def _parse_docstring(docstring: str | None) -> tuple[str, dict[str, str]]:
-    """Split a Google-style docstring into its summary and per-argument descriptions."""
+    """Split a Google-style docstring into its summary and per-argument descriptions.
+
+    The summary is everything before the first section header; it becomes the
+    tool description. Inside ``Args``, a ``name: description`` line starts a new
+    entry unless it is indented deeper than the previous entry; other lines
+    continue the current entry.
+    """
     lines = inspect.cleandoc(docstring or "").splitlines()
     summary: list[str] = []
     arguments: dict[str, str] = {}

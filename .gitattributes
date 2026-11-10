@@ -1,0 +1,18 @@
+# Keep LF in the repository and in the working tree on every platform.
+# Git for Windows defaults to core.autocrlf=true, which would check text out as CRLF.
+* text=auto eol=lf
+
+# Binary assets.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary
+*.pptx binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.zip binary

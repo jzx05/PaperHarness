@@ -81,9 +81,7 @@ def test_dsh_patch_mounts_mcp() -> None:
 
 
 def test_tool_budget_applies_to_every_agent(figure_toolkit) -> None:
-    toolkit = figure_toolkit(
-        svg_doc(node("node-a", 10, 10, 100, 50, "A")), profile="code"
-    )
+    toolkit = figure_toolkit(svg_doc(node("node-a", 10, 10, 100, 50, "A")))
     toolkit.tool_budget = 2
     assert "error" not in toolkit.execute_tool("list_dir", {}).data
     assert "error" not in toolkit.execute_tool("render", {}).data

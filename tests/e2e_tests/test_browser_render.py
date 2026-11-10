@@ -1,8 +1,9 @@
 """Browser-backed checks: exact geometry for SVG figures and HTML posters.
 
-Requires the ``render`` extra and a Chromium/Chrome (``playwright install
-chromium`` or ``PAPERHARNESS_BROWSER=/path/to/chrome``). Skipped otherwise.
-Run with ``pytest tests/e2e_tests``.
+Requires the ``render`` extra and a Chromium-based browser: the system Edge or
+Chrome, or Playwright's pinned build (``playwright install chromium``). Set
+``PAPERHARNESS_BROWSER`` (``msedge``, ``chrome``, ``chromium``, or a path) to
+pick one. Skipped when none starts. Run with ``pytest tests/e2e_tests``.
 """
 
 from __future__ import annotations
@@ -30,6 +31,15 @@ def renderer():
         pytest.skip(f"no browser for Playwright: {exc}")
     yield instance
     instance.close()
+
+
+def test_the_browser_in_use_is_reported(renderer) -> None:
+    from paperharness.canvas.render import BROWSER_CHANNELS
+
+    info = renderer.browser_info
+    assert info is not None
+    assert info["name"] in (*BROWSER_CHANNELS, "custom")
+    assert info["version"]
 
 
 def test_svg_geometry_is_measured(renderer, tmp_path: Path) -> None:
