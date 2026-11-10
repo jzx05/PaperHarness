@@ -14,79 +14,72 @@ from pathlib import Path
 
 import pytest
 
-from paperharness.canvas.render import NullRenderer
+from paperharness.figure.pipeline import create_pack, figure_toolkit
+from paperharness.figure.spec import FigureSpec
+from paperharness.pack import FigureOptions
 from paperharness.planner.base import build_planner, mcp_tool_name
-from paperharness.session.runner import prepare_workspace, run_session
-from paperharness.tasks import RunConfig, get_task_spec
-from tests.unit_tests.helpers import TOY_PAPER, UnsetArgs, edge, node, svg_doc
+from paperharness.session.runner import run_session
+from tests.unit_tests.helpers import GOOD, TOY_PAPER, spec_data
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "dsh_scripted_model.mjs"
-FIGURE = svg_doc(
-    node("node-a", 40, 150, 160, 80, "Encoder")
-    + node("node-b", 400, 150, 160, 80, "Decoder")
-    + edge("edge-a-b", "node-a", "node-b", "M 200 190 L 400 190")
-)
 
 
-def _run(tmp_path: Path, responses: list[dict]) -> tuple[dict, list[dict]]:
+def _run(tmp_path: Path, renderer, responses: list[dict]) -> tuple[dict, list[dict]]:
     pytest.importorskip("deepseek_harness")
     requests = tmp_path / "requests.jsonl"
     patch = tmp_path / "model.patch.yml"
-    patch.write_text(
-        json.dumps(
-            [
+    rows = [
+        {
+            "insert": [
                 {
-                    "insert": [
-                        {
-                            "id": "paperharness-scripted-model",
-                            "name": str(FIXTURE),
-                            "config": {
-                                "responses": responses,
-                                "requestsPath": str(requests),
-                            },
-                        }
-                    ]
+                    "id": "paperharness-scripted-model",
+                    "name": str(FIXTURE),
+                    "config": {"responses": responses, "requestsPath": str(requests)},
                 }
             ]
-        ),  # fmt: skip
-        encoding="utf-8",
+        }
+    ]
+    patch.write_text(json.dumps(rows), encoding="utf-8")
+    pack = create_pack(
+        TOY_PAPER, options=FigureOptions(draft=False), root=tmp_path / "pack"
     )
-    spec = get_task_spec("figure")
-    options = spec.parse_options(UnsetArgs(), {})
-    workspace, paper = prepare_workspace(
-        spec, tmp_path / "ws", options=options, paper_file=TOY_PAPER
+    pack.spec_path.write_text(json.dumps(spec_data()), encoding="utf-8")
+    pack.freeze_spec(by="user")
+    run_dir = pack.new_run_dir("draw")
+    toolkit = figure_toolkit(
+        pack,
+        FigureSpec.model_validate(spec_data()),
+        renderer,
+        trace_path=run_dir / "trace.jsonl",
     )
-    run_dir = tmp_path / "run"
-    config = RunConfig(
-        task="figure", run_tag="dsh-e2e", run_dir=run_dir,
-        options=options, paper=paper,
-    )  # fmt: skip
     planner = build_planner(
         "dsh",
-        cwd=workspace.root,
+        cwd=pack.root,
         run_dir=run_dir,
         model="scripted",
-        timeout_s=180,
-        run_tag="dsh-e2e",
         options={
             "dsh_home": str(tmp_path / "dsh-home"),
             "provider": "paperharness-scripted",
             "patch": str(patch),
         },
     )
-    record = run_session(
-        spec=spec, workspace=workspace, config=config, planner=planner,
-        renderer=NullRenderer(), max_turns=20,
-    )  # fmt: skip
+    try:
+        record = run_session(
+            phase="draw", pack=pack, run_dir=run_dir, toolkit=toolkit, planner=planner,
+            system_prompt="You are a scientific-figure engineer.", user_message="Draw.",
+            model="scripted",
+        )  # fmt: skip
+    finally:
+        toolkit.close()
     lines = requests.read_text(encoding="utf-8").splitlines()
     sent = [json.loads(line) for line in lines if line.strip()]
     return record.to_dict(), sent
 
 
-def test_dsh_drives_harness_tools_over_mcp(tmp_path: Path) -> None:
-    record, sent = _run(tmp_path, [
+def test_dsh_drives_harness_tools_over_mcp(tmp_path: Path, renderer) -> None:
+    record, sent = _run(tmp_path, renderer, [
         {"calls": [{"name": mcp_tool_name("write_text_file"),
-                    "arguments": {"path": "figure.svg", "content": FIGURE}}]},
+                    "arguments": {"path": "figure.svg", "content": GOOD}}]},
         {"calls": [{"name": mcp_tool_name("render"), "arguments": {"note": "draft"}}]},
         {"calls": [{"name": mcp_tool_name("finish"),
                     "arguments": {"status": "success", "summary": "drew it"}}]},
@@ -103,8 +96,10 @@ def test_dsh_drives_harness_tools_over_mcp(tmp_path: Path) -> None:
     assert mcp_tool_name("render") in first_request
 
 
-def test_semantic_operations_are_advertised(tmp_path: Path) -> None:
-    record, sent = _run(tmp_path, [
+def test_semantic_operations_are_advertised(tmp_path: Path, renderer) -> None:
+    record, sent = _run(tmp_path, renderer, [
+        {"calls": [{"name": mcp_tool_name("write_text_file"),
+                    "arguments": {"path": "figure.svg", "content": GOOD}}]},
         {"calls": [{"name": mcp_tool_name("finish"),
                     "arguments": {"status": "failure", "summary": "nothing to do"}}]},
         {"text": "Stopped."},

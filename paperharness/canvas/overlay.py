@@ -20,8 +20,6 @@ ROLE_COLORS = {
     "edge": "#ff7f0e",
     "group": "#2ca02c",
     "label": "#9467bd",
-    "panel": "#1f77b4",
-    "figure": "#2ca02c",
     "title": "#8c564b",
     "legend": "#7f7f7f",
 }

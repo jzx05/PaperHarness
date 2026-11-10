@@ -1,4 +1,4 @@
-"""Workspace revision history: the persistent state of an artifact across sessions."""
+"""Revision history and the agent-session runner."""
 
 from paperharness.session.history import Revision, RevisionHistory
 

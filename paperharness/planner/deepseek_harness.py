@@ -11,12 +11,10 @@ prepends them to the first message instead).
 
 Options (``--planner-option KEY=VALUE``): see :data:`OPTIONS`.
 
-Budgets: the SDK session runs on a worker thread. When ``--timeout-s``
-expires, the harness is closed, which shuts the dsh runtime down, and the
-worker gets 15 s to return. One harness tool call may take the session
-timeout, capped at 600 s. ``--max-turns`` has no effect because the SDK
-exposes no per-session step limit; use ``--max-tool-calls`` and
-``--timeout-s``.
+dsh has no hooks, so its own edits are neither guarded nor recorded until it
+calls a harness tool. The gate still decides when it may stop: when a run of
+the session ends, :meth:`Toolkit.before_stop` judges it, and a failing gate
+runs the session again with the findings.
 
 Approvals: the SDK does not ask the client for approvals unless requested, so
 actions that need one fail closed instead of blocking an unattended run.
@@ -26,7 +24,6 @@ from __future__ import annotations
 
 import json
 import os
-import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -45,6 +42,9 @@ from paperharness.utils.logging import get_logger
 
 logger = get_logger("dsh")
 
+#: Seconds one harness tool call may take before dsh gives up on it.
+TOOL_TIMEOUT_S = 600
+
 #: Accepted ``--planner-option`` keys and their help text.
 OPTIONS = {
     "dsh_home": "Harness home holding profiles, credentials, sessions "
@@ -54,7 +54,7 @@ OPTIONS = {
     "max_tokens": "per-request output token cap",
     "patch": "extra Cordis patch files, comma-separated",
     "system_prompt": "'instructions' (MCP server instructions, default) or 'message'",
-    "session_id": "dsh session id (default paperharness-<run tag>)",
+    "session_id": "dsh session id (default paperharness-<run id>)",
 }
 
 
@@ -103,7 +103,7 @@ class DeepSeekHarnessPlanner(Planner):
         channel = options.get("system_prompt", "instructions")
         if channel not in ("instructions", "message"):
             raise ValueError("system_prompt must be 'instructions' or 'message'")
-        # Resolve against the caller's directory: dsh runs in the workspace.
+        # Resolve against the caller's directory: dsh runs in the pack.
         patches = tuple(
             str(Path(item).expanduser().resolve())
             for item in options.get("patch", "").split(",")
@@ -123,8 +123,9 @@ class DeepSeekHarnessPlanner(Planner):
             profile=options.get("profile", "sdk"),
             extra_patches=patches,
             system_prompt_channel=channel,
-            session_id=options.get("session_id", f"paperharness-{context.run_tag}"),
-            timeout_s=context.timeout_s,
+            session_id=options.get(
+                "session_id", f"paperharness-{context.run_dir.name}"
+            ),
         )
 
     def __init__(
@@ -142,7 +143,6 @@ class DeepSeekHarnessPlanner(Planner):
         extra_patches: tuple[str, ...] = (),
         system_prompt_channel: str = "instructions",
         session_id: str = "paperharness",
-        timeout_s: int = 1800,
     ) -> None:
         self._cwd = cwd
         self._run_dir = run_dir
@@ -156,7 +156,6 @@ class DeepSeekHarnessPlanner(Planner):
         self._extra_patches = extra_patches
         self._channel = system_prompt_channel
         self._session_id = session_id
-        self._timeout_s = timeout_s
 
     def harness_config(self, patch_path: Path) -> dict[str, Any]:
         """Keyword arguments for ``DeepSeekHarness``; unset options keep SDK defaults.
@@ -183,12 +182,7 @@ class DeepSeekHarnessPlanner(Planner):
         return config
 
     def solve(
-        self,
-        *,
-        system_prompt: str,
-        user_message: str,
-        toolkit: Toolkit,
-        max_turns: int,
+        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
     ) -> PlannerResult:
         self._dsh_home.mkdir(parents=True, exist_ok=True)
         server = HttpMcpServer(
@@ -198,7 +192,7 @@ class DeepSeekHarnessPlanner(Planner):
         url = server.start()
         patch_path = self._run_dir / "dsh-mcp.patch.yml"
         patch_path.parent.mkdir(parents=True, exist_ok=True)
-        rows = mcp_patch_rows(url, tool_timeout_s=min(self._timeout_s, 600))
+        rows = mcp_patch_rows(url, tool_timeout_s=TOOL_TIMEOUT_S)
         # JSON is valid YAML, and Cordis reads patch files as YAML.
         patch_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
         first = (
@@ -207,30 +201,13 @@ class DeepSeekHarnessPlanner(Planner):
             else f"{system_prompt}\n\n{user_message}"
         )
         recorder = _Recorder(self._transcript_path)
-        state: dict[str, Any] = {}
         started = time.perf_counter()
-        worker = threading.Thread(
-            target=self._run,
-            args=(patch_path, first, recorder, state),
-            name="dsh-sdk",
-            daemon=True,
-        )
         error: str | None = None
         try:
-            worker.start()
-            worker.join(timeout=self._timeout_s)
-            if worker.is_alive():
-                error = f"DeepSeek Harness timed out after {self._timeout_s}s"
-                # Close from this thread: it shuts the dsh runtime down so the
-                # worker's blocking session can return.
-                if (harness := state.get("harness")) is not None:
-                    try:
-                        harness.close()
-                    except Exception as exc:
-                        logger.debug("closing dsh after timeout failed: %s", exc)
-                worker.join(timeout=15)
-            elif "error" in state:
-                error = f"{type(state['error']).__name__}: {state['error']}"
+            self._run(patch_path, first, toolkit, recorder)
+        except Exception as exc:
+            logger.exception("DeepSeek Harness session failed")
+            error = f"{type(exc).__name__}: {exc}"
         finally:
             server.stop()
             recorder.close()
@@ -248,25 +225,22 @@ class DeepSeekHarnessPlanner(Planner):
         )
 
     def _run(
-        self,
-        patch_path: Path,
-        message: str,
-        recorder: _Recorder,
-        state: dict[str, Any],
+        self, patch_path: Path, message: str, toolkit: Toolkit, recorder: _Recorder
     ) -> None:
-        try:
-            from deepseek_harness import DeepSeekHarness
+        from deepseek_harness import DeepSeekHarness
 
-            with DeepSeekHarness(**self.harness_config(patch_path)) as harness:
-                # Published for solve(), which closes it on timeout.
-                state["harness"] = harness
-                session = harness.start_session(self._session_id)
-                recorder.user(message)
-                result = session.run(message, on_notification=recorder.notification)
+        with DeepSeekHarness(**self.harness_config(patch_path)) as harness:
+            session = harness.start_session(self._session_id)
+            next_message: str | None = message
+            # Each pass is one run of the session; the gate decides whether
+            # another follows.
+            while next_message is not None:
+                recorder.user(next_message)
+                result = session.run(
+                    next_message, on_notification=recorder.notification
+                )
                 recorder.result(result)
-        except Exception as exc:
-            logger.exception("DeepSeek Harness session failed")
-            state["error"] = exc
+                next_message = toolkit.before_stop()
 
 
 class _Recorder:

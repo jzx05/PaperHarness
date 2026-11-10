@@ -1,32 +1,48 @@
-"""Path resolution and environment-variable configuration."""
+"""User-level locations, the user's ``config.toml``, and run stamps."""
 
 from __future__ import annotations
 
 import os
 import time
+import tomllib
 from pathlib import Path
+from typing import Any
+
+#: The source checkout this package runs from (an editable install).
+CHECKOUT = Path(__file__).resolve().parents[2]
 
 
-def get_repo_root() -> Path:
-    """Return the repository root.
+def home_dir() -> Path:
+    """Root of the user's PaperHarness data: packs, preferences, styles, dev set.
 
-    Resolution order: ``PAPERHARNESS_REPO_ROOT``, then the parent of the
-    ``paperharness`` package directory.
+    The data lives in the checkout, next to the code, in directories git
+    ignores (see ``.gitignore``). ``PAPERHARNESS_HOME`` overrides it, for
+    example to keep the data on another drive.
     """
-    env = os.environ.get("PAPERHARNESS_REPO_ROOT")
-    if env:
-        return Path(env).expanduser().resolve()
-    return Path(__file__).resolve().parents[2]
+    env = os.environ.get("PAPERHARNESS_HOME")
+    return Path(env).expanduser().resolve() if env else CHECKOUT
 
 
-def get_runs_dir() -> Path:
-    """Return the directory that holds per-run outputs."""
-    env = os.environ.get("PAPERHARNESS_RUNS_DIR")
-    if env:
-        return Path(env).expanduser().resolve()
-    return get_repo_root() / "runs"
+def packs_dir() -> Path:
+    """Directory that holds one pack per task."""
+    return home_dir() / "packs"
 
 
-def default_run_tag(task: str) -> str:
-    """Build a sortable run tag such as ``figure-20261108-213000``."""
-    return f"{task}-{time.strftime('%Y%m%d-%H%M%S')}"
+def run_stamp() -> str:
+    """Sortable local timestamp such as ``20261110-213000``."""
+    return time.strftime("%Y%m%d-%H%M%S")
+
+
+def load_config() -> dict[str, Any]:
+    """The user's ``<home>/config.toml`` (``docs/design.md`` §16); empty if absent.
+
+    Raises:
+        ValueError: If the file is not valid TOML.
+    """
+    path = home_dir() / "config.toml"
+    if not path.is_file():
+        return {}
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"{path} is not valid TOML: {exc}") from exc

@@ -7,14 +7,15 @@ description: Connect a new coding agent (SDK, CLI, or ACP based) to PaperHarness
 
 Read [docs/agents.md](../../../docs/agents.md), then the closest existing
 backend: [claude_code.py](../../../paperharness/planner/claude_code.py) (in-process
-SDK MCP), [codex.py](../../../paperharness/planner/codex.py) (HTTP MCP via config),
-or [deepseek_harness.py](../../../paperharness/planner/deepseek_harness.py)
-(HTTP MCP via a runtime patch, worker-thread timeout).
+SDK MCP and hooks), [codex.py](../../../paperharness/planner/codex.py) (HTTP MCP
+via config), or [deepseek_harness.py](../../../paperharness/planner/deepseek_harness.py)
+(HTTP MCP via a runtime patch).
 
 ## Wire the backend
 
 1. Confirm the agent can use the harness interactively first:
-   `paperharness mcp --workspace <ws>` plus the agent's own MCP registration.
+   `paperharness mcp <pack>` (a pack with a frozen spec) plus the agent's own
+   MCP registration.
 2. Implement `Planner.solve` and `from_context(context)` in
    `paperharness/planner/<agent>.py`. Validate backend options with
    `context.take_options({...})`. Import the agent SDK inside the methods.
@@ -24,10 +25,13 @@ or [deepseek_harness.py](../../../paperharness/planner/deepseek_harness.py)
 4. Treat `toolkit.finish_result` as the only finish signal. Record with
    `runtime.TranscriptWriter`; sum usage from one event type to avoid double
    counting.
-5. Enforce the three run rules (docs/design.md §5) as far as the agent allows:
-   capture after every edit, no stop before the gate passes, spec and history
-   read-only. Claude Code does this with hooks; other agents can only be
-   checked when they call harness tools, so document that gap.
+5. Enforce the three run rules (docs/design.md §5) as far as the agent allows.
+   With hooks, route the agent's own file tools through `toolkit.guard_edit`,
+   `guard_read`, and `after_edit`, and its stop through `before_stop`. Without
+   them, call `toolkit.before_stop()` after each turn and start another turn
+   with the returned message until it returns `None`; edits are then checked
+   only when the agent calls harness tools, so document that gap. Set no
+   turn, time, or cost limits.
 6. Pass credentials explicitly (SDK options or environment), never through
    logs or transcripts. From M2 on, also emit transcript and revision events
    for the dashboard.

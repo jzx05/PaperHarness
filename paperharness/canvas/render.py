@@ -1,22 +1,17 @@
-"""Renderers: rasterize sources and, when possible, measure exact element boxes.
+"""The browser: rasterize SVG figures, measure them exactly, and print them to PDF.
 
-* ``null``: no rasterization; geometry stays approximate. Used by offline tests.
-* ``playwright``: drives a Chromium-based browser. Rasterizes SVG and HTML,
-  measures every element's box, which makes geometry ``exact``, measures how
-  full the panels of an HTML page are, and prints sources to PDF at their
-  canvas size.
+PaperHarness requires a browser; there is no fallback that estimates geometry
+from the source. :class:`Renderer` drives a Chromium-based browser through
+Playwright. It prefers the system Edge (present on every Windows machine,
+nothing to download), then Chrome, then Playwright's own pinned Chromium.
+``PAPERHARNESS_BROWSER`` selects one explicitly: ``msedge``, ``chrome``,
+``chromium`` (the pinned build, for reproducible evaluations), or a path to a
+browser executable. The browser actually used is reported by
+:attr:`Renderer.browser_info` and recorded with every revision.
 
-The Playwright renderer prefers the system Edge (present on every Windows
-machine, nothing to download), then Chrome, then Playwright's own pinned
-Chromium. ``PAPERHARNESS_BROWSER`` selects one explicitly: ``msedge``,
-``chrome``, ``chromium`` (the pinned build, for reproducible evaluations), or a
-path to a browser executable. The browser actually used is reported by
-``Renderer.browser_info`` and recorded with every revision.
-
-``auto`` uses Playwright and falls back to null when no browser can start.
-Playwright is imported lazily so the core works without it. A Playwright
-renderer owns a browser process: whoever creates a renderer closes it
-(renderers are context managers; the CLI opens one per command).
+A renderer owns a browser process: whoever opens one closes it (renderers are
+context managers; the CLI opens one per command). Playwright is imported lazily
+so the core works without it.
 """
 
 from __future__ import annotations
@@ -24,17 +19,14 @@ from __future__ import annotations
 import os
 import re
 import uuid
-from abc import ABC, abstractmethod
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypeVar
 
-from paperharness.canvas.fill import FILL_PROBE_JS
 from paperharness.canvas.geometry import BBox
-from paperharness.canvas.html import HTML_OVERLAY_JS, HTML_PROBE_JS
-from paperharness.canvas.svg import canvas_box, parse_tree
+from paperharness.canvas.svg import canvas_box, length, parse_tree
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("render")
@@ -50,52 +42,94 @@ _MEDIABOX = re.compile(
     rb"/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]"
 )
 
-#: Measures every element tagged with ``data-ph-idx`` below the root and returns
-#: ``{idx: [x, y, w, h]}`` in the root's user units: each client box is offset
-#: from the root's box, scaled per axis from CSS px to viewBox units, and shifted
-#: by the viewBox origin. The per-axis scale is exact when ``width``/``height``
-#: match the viewBox, as the SVG conventions require; letterboxing from a
-#: mismatched aspect ratio is not modeled. Elements with a zero-size box are
-#: skipped and keep their estimated geometry.
+#: Measures every element tagged with ``data-ph-idx`` and returns
+#: ``{idx: {box, font, ends}}`` in the root's user units (viewBox coordinates):
+#:
+#: * ``box``: the element's bounding box ``[x, y, w, h]``, mapped from screen
+#:   pixels through the inverse of the root's screen CTM, which accounts for
+#:   the viewBox scale and any letterboxing. Elements that render nothing
+#:   (zero-size boxes, ``display: none``) have no box.
+#: * ``font``: for ``<text>``, the smallest computed font size among the element
+#:   and its ``<tspan>`` children that hold text, scaled by the element's
+#:   transform. CSS rules from ``<style>`` and classes apply, as they render.
+#: * ``ends``: for ``line``, ``polyline``, and ``path``, the first and last
+#:   point of the drawn geometry with all transforms applied; edge anchoring is
+#:   judged on these.
 SVG_PROBE_JS = """
 () => {
   const svg = document.documentElement;
-  const rect = svg.getBoundingClientRect();
-  const vb = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width
-    ? svg.viewBox.baseVal : null;
-  const sx = vb ? vb.width / rect.width : 1, sy = vb ? vb.height / rect.height : 1;
-  const ox = vb ? vb.x : 0, oy = vb ? vb.y : 0;
+  const toRoot = svg.getScreenCTM().inverse();
+  const point = (x, y, matrix) => {
+    const p = new DOMPoint(x, y).matrixTransform(matrix);
+    return [p.x, p.y];
+  };
+  const ownText = (node) => Array.from(node.childNodes)
+    .some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
   const out = {};
   for (const el of svg.querySelectorAll('[data-ph-idx]')) {
-    const b = el.getBoundingClientRect();
-    if (b.width === 0 && b.height === 0) continue;
-    out[el.getAttribute('data-ph-idx')] = [
-      (b.left - rect.left) * sx + ox, (b.top - rect.top) * sy + oy,
-      b.width * sx, b.height * sy,
-    ];
+    const item = {};
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      const [x0, y0] = point(rect.left, rect.top, toRoot);
+      const [x1, y1] = point(rect.right, rect.bottom, toRoot);
+      item.box = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)];
+    }
+    const ctm = typeof el.getScreenCTM === 'function' ? el.getScreenCTM() : null;
+    if (ctm && item.box) {
+      const local = toRoot.multiply(ctm);
+      const scale = Math.sqrt(Math.abs(local.a * local.d - local.b * local.c));
+      const tag = el.localName;
+      if (tag === 'text') {
+        const runs = [el, ...el.querySelectorAll('tspan')].filter(ownText);
+        const sizes = runs.map((run) => parseFloat(getComputedStyle(run).fontSize));
+        if (sizes.length) item.font = Math.min(...sizes) * scale;
+      }
+      if ((tag === 'line' || tag === 'polyline' || tag === 'path')
+          && typeof el.getTotalLength === 'function') {
+        const total = el.getTotalLength();
+        if (total > 0) {
+          const first = el.getPointAtLength(0);
+          const last = el.getPointAtLength(total);
+          item.ends = [point(first.x, first.y, local), point(last.x, last.y, local)];
+        }
+      }
+    }
+    if (Object.keys(item).length) out[el.getAttribute('data-ph-idx')] = item;
   }
   return out;
 }
 """
 
 
+@dataclass(frozen=True)
+class Measured:
+    """Browser measurements of one element, in the root's user units."""
+
+    box: BBox | None = None
+    #: Smallest font size of a ``<text>`` element's runs.
+    font_size: float | None = None
+    #: First and last point of a line-like shape.
+    ends: tuple[tuple[float, float], tuple[float, float]] | None = None
+
+    @classmethod
+    def from_probe(cls, raw: dict[str, Any]) -> Measured:
+        ends = raw.get("ends")
+        return cls(
+            box=BBox.from_list(raw["box"]) if raw.get("box") else None,
+            font_size=raw.get("font"),
+            ends=(tuple(ends[0]), tuple(ends[1])) if ends else None,
+        )
+
+
 @dataclass
 class RenderOutput:
     """Raster and measurements of one render."""
 
-    backend: str
     #: Screenshot at ``scale`` device pixels per CSS px.
     png: bytes | None = None
-    #: SVG element boxes in user units, keyed by ``data-ph-idx``.
-    boxes: dict[int, BBox] | None = None
-    #: HTML page measurements (see ``canvas.html.HTML_PROBE_JS``).
-    probe: dict[str, Any] | None = None
-    #: Raw panel and column fill measurements (see ``canvas.fill.FILL_PROBE_JS``).
-    fill: dict[str, Any] | None = None
-    #: ID overlay of an HTML page. SVG overlays are separate renders of an
-    #: overlay source (see ``canvas.overlay``).
-    overlay_png: bytes | None = None
-    #: Why the render failed; the raster and measurement fields are then empty.
+    #: Element measurements keyed by ``data-ph-idx``.
+    measured: dict[int, Measured] = field(default_factory=dict)
+    #: Why the render failed; the other fields are then empty.
     error: str | None = None
 
 
@@ -103,7 +137,6 @@ class RenderOutput:
 class PdfOutput:
     """A source printed to PDF at its canvas size."""
 
-    backend: str
     pdf: bytes | None = None
     #: Page sizes in PDF points, in page order.
     pages: list[tuple[float, float]] = field(default_factory=list)
@@ -135,106 +168,14 @@ def pdf_page_sizes(data: bytes) -> list[tuple[float, float]]:
     return sizes
 
 
-class Renderer(ABC):
-    """Rasterize and measure SVG figures and HTML pages."""
-
-    #: Backend name, recorded with every revision and run.
-    name = "base"
-
-    @property
-    def browser_info(self) -> dict[str, str] | None:
-        """Browser name and version once one has started; ``None`` without a browser."""
-        return None
-
-    @abstractmethod
-    def render_svg(
-        self,
-        svg_text: str,
-        *,
-        base_dir: Path,
-        scale: float = 1.0,
-        rasterize: bool = True,
-    ) -> RenderOutput:
-        """Render SVG source and measure its annotated elements.
-
-        Args:
-            svg_text: SVG source. Only elements carrying ``data-ph-idx`` (see
-                ``canvas.svg.annotate_indices``) are measured.
-            base_dir: Directory that relative asset references resolve against.
-            scale: Device pixels per CSS px of the screenshot.
-            rasterize: Whether to take a screenshot; measuring does not depend on it.
-        """
-
-    def render_html(
-        self,
-        html_path: Path,
-        *,
-        width: int,
-        height: int,
-        scale: float = 1.0,
-        rasterize: bool = True,
-        overlay: bool = False,
-    ) -> RenderOutput:
-        """Render an HTML file with a viewport of ``width`` x ``height`` CSS pixels."""
-        return RenderOutput(
-            backend=self.name,
-            error=f"{self.name} renderer cannot render HTML; use playwright",
-        )
-
-    def print_pdf(
-        self, path: Path, *, width: int | None = None, height: int | None = None
-    ) -> PdfOutput:
-        """Print an SVG or HTML file to a one-page PDF of the canvas size.
-
-        Args:
-            path: Source file; relative asset references resolve against its directory.
-            width: Canvas width in CSS px; read from the SVG root when omitted.
-            height: Canvas height in CSS px; read from the SVG root when omitted.
-        """
-        return PdfOutput(
-            backend=self.name,
-            error=f"{self.name} renderer cannot print PDF; use playwright",
-        )
-
-    def close(self) -> None:  # noqa: B027 - optional hook; most renderers hold nothing
-        """Release browser processes or other resources."""
-
-    def __enter__(self) -> Renderer:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.close()
-
-
-class NullRenderer(Renderer):
-    """Produces no raster; scenes keep approximate geometry."""
-
-    name = "null"
-
-    def render_svg(
-        self,
-        svg_text: str,
-        *,
-        base_dir: Path,
-        scale: float = 1.0,
-        rasterize: bool = True,
-    ) -> RenderOutput:
-        return RenderOutput(backend=self.name)
-
-    def render_html(self, html_path: Path, **kwargs: Any) -> RenderOutput:
-        return RenderOutput(backend=self.name)
-
-
-class PlaywrightRenderer(Renderer):
-    """Chromium-based renderer with exact measurement.
+class Renderer:
+    """A Chromium-based browser driven by Playwright.
 
     All Playwright calls run on one dedicated thread because the sync API is
     bound to the thread that started it, while tool calls arrive on worker
-    threads. The browser starts on first use (or on :meth:`start`); every
-    render and print opens a fresh page and closes it afterwards.
+    threads. Every render and print opens a fresh page and closes it
+    afterwards.
     """
-
-    name = "playwright"
 
     def __init__(
         self, *, executable_path: str | None = None, channel: str | None = None
@@ -258,15 +199,21 @@ class PlaywrightRenderer(Renderer):
 
     @property
     def browser_info(self) -> dict[str, str] | None:
+        """Browser name and version once the browser has started."""
         return self._browser_info
 
     def _call(self, function: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         """Run ``function`` on the Playwright thread and wait for its result."""
         return self._executor.submit(function, *args, **kwargs).result()
 
-    def start(self) -> None:
-        """Launch the browser now instead of on the first render."""
+    def start(self) -> Renderer:
+        """Launch the browser now instead of on the first render.
+
+        Raises:
+            RuntimeError: If no browser can be launched.
+        """
         self._call(self._ensure_browser)
+        return self
 
     def _ensure_browser(self) -> None:
         """Start Playwright and the first candidate browser that launches."""
@@ -290,7 +237,7 @@ class PlaywrightRenderer(Renderer):
         self._playwright.stop()
         self._playwright = None
         raise RuntimeError(
-            "no browser available for Playwright ("
+            "no browser available ("
             + "; ".join(errors)
             + "). Install Microsoft Edge or Chrome, run `playwright install chromium`,"
             " or set PAPERHARNESS_BROWSER."
@@ -305,7 +252,9 @@ class PlaywrightRenderer(Renderer):
         if self._executable_path:
             return [("custom", {"executable_path": self._executable_path})]
         names = [self._channel] if self._channel else BROWSER_CHANNELS
-        return [(name, _launch_options(name)) for name in names]
+        return [
+            (name, {} if name == "chromium" else {"channel": name}) for name in names
+        ]
 
     def render_svg(
         self,
@@ -315,18 +264,27 @@ class PlaywrightRenderer(Renderer):
         scale: float = 1.0,
         rasterize: bool = True,
     ) -> RenderOutput:
+        """Render SVG source and measure its annotated elements.
+
+        Args:
+            svg_text: SVG source. Only elements carrying ``data-ph-idx`` (see
+                ``canvas.svg.annotate_indices``) are measured.
+            base_dir: Directory that relative asset references resolve against.
+            scale: Device pixels per CSS px of the screenshot.
+            rasterize: Whether to take a screenshot; measuring does not depend on it.
+        """
         return self._call(self._render_svg, svg_text, base_dir, scale, rasterize)
 
     def _render_svg(
         self, svg_text: str, base_dir: Path, scale: float, rasterize: bool
     ) -> RenderOutput:
         self._ensure_browser()
-        viewport = _svg_viewport(svg_text)
+        viewport = svg_viewport(svg_text)
         # Place the file beside the source so relative asset links resolve.
         temporary = base_dir / f".ph-render-{uuid.uuid4().hex}.svg"
         temporary.write_text(svg_text, encoding="utf-8")
         # The viewport is the canvas in CSS px; ``scale`` only sets the pixel
-        # density of the screenshot, so measured boxes do not depend on it.
+        # density of the screenshot, so measurements do not depend on it.
         page = self._browser.new_page(viewport=viewport, device_scale_factor=scale)
         try:
             page.goto(temporary.as_uri())
@@ -339,87 +297,27 @@ class PlaywrightRenderer(Renderer):
             )
         except Exception as exc:
             # Page failures are reported in the output, not raised.
-            return RenderOutput(backend=self.name, error=f"{type(exc).__name__}: {exc}")
+            return RenderOutput(error=f"{type(exc).__name__}: {exc}")
         finally:
             page.close()
             temporary.unlink(missing_ok=True)
         # JSON object keys arrive as strings.
-        boxes = {int(index): BBox.from_list(values) for index, values in raw.items()}
-        return RenderOutput(backend=self.name, png=png, boxes=boxes)
+        measured = {
+            int(index): Measured.from_probe(item) for index, item in raw.items()
+        }
+        return RenderOutput(png=png, measured=measured)
 
-    def render_html(
-        self,
-        html_path: Path,
-        *,
-        width: int,
-        height: int,
-        scale: float = 1.0,
-        rasterize: bool = True,
-        overlay: bool = False,
-    ) -> RenderOutput:
-        return self._call(
-            self._render_html, html_path, width, height, scale, rasterize, overlay
-        )
+    def print_pdf(self, path: Path) -> PdfOutput:
+        """Print an SVG file to a one-page PDF of its canvas size.
 
-    def _render_html(
-        self,
-        html_path: Path,
-        width: int,
-        height: int,
-        scale: float,
-        rasterize: bool,
-        overlay: bool,
-    ) -> RenderOutput:
+        Args:
+            path: Source file; relative asset references resolve against its directory.
+        """
+        return self._call(self._print_pdf, path)
+
+    def _print_pdf(self, path: Path) -> PdfOutput:
         self._ensure_browser()
-        page = self._browser.new_page(
-            viewport={"width": width, "height": height}, device_scale_factor=scale
-        )
-        try:
-            page.goto(html_path.resolve().as_uri())
-            page.wait_for_load_state("load")
-            # Wait for web fonts so measurements and screenshots use final metrics.
-            page.evaluate(
-                "() => document.fonts ? document.fonts.ready.then(() => true) : true"
-            )
-            probe = page.evaluate(HTML_PROBE_JS)
-            png = page.screenshot(full_page=True) if rasterize else None
-            fill = None
-            try:
-                # Restores every style it touches, so later screenshots are unaffected.
-                fill = page.evaluate(FILL_PROBE_JS)
-            except Exception as exc:
-                logger.warning("fill measurement failed: %s", exc)
-            overlay_png = None
-            if overlay:
-                # The overlay adds elements to the page, so it comes after every
-                # measurement and the plain screenshot.
-                page.evaluate(HTML_OVERLAY_JS)
-                overlay_png = page.screenshot(full_page=True)
-        except Exception as exc:
-            return RenderOutput(backend=self.name, error=f"{type(exc).__name__}: {exc}")
-        finally:
-            page.close()
-        return RenderOutput(
-            backend=self.name, png=png, probe=probe, fill=fill, overlay_png=overlay_png
-        )
-
-    def print_pdf(
-        self, path: Path, *, width: int | None = None, height: int | None = None
-    ) -> PdfOutput:
-        return self._call(self._print_pdf, path, width, height)
-
-    def _print_pdf(
-        self, path: Path, width: int | None, height: int | None
-    ) -> PdfOutput:
-        self._ensure_browser()
-        if width is None or height is None:
-            if path.suffix.lower() != ".svg":
-                return PdfOutput(
-                    backend=self.name, error="width and height are required for HTML"
-                )
-            viewport = _svg_viewport(path.read_text(encoding="utf-8"))
-        else:
-            viewport = {"width": max(1, round(width)), "height": max(1, round(height))}
+        viewport = svg_viewport(path.read_text(encoding="utf-8"))
         page = self._browser.new_page(viewport=viewport)
         try:
             page.goto(path.resolve().as_uri())
@@ -438,11 +336,10 @@ class PlaywrightRenderer(Renderer):
                 margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
             )
         except Exception as exc:
-            return PdfOutput(backend=self.name, error=f"{type(exc).__name__}: {exc}")
+            return PdfOutput(error=f"{type(exc).__name__}: {exc}")
         finally:
             page.close()
         return PdfOutput(
-            backend=self.name,
             pdf=data,
             pages=pdf_page_sizes(data),
             canvas=(viewport["width"], viewport["height"]),
@@ -462,58 +359,42 @@ class PlaywrightRenderer(Renderer):
         finally:
             self._executor.shutdown(wait=True)
 
+    def __enter__(self) -> Renderer:
+        return self
 
-def _launch_options(name: str) -> dict[str, Any]:
-    """Playwright launch options for a name in ``BROWSER_CHANNELS``."""
-    return {} if name == "chromium" else {"channel": name}
-
-
-def _pixels(value: str | None) -> float | None:
-    """A length attribute in CSS px; ``None`` if missing, a percentage, or invalid."""
-    if not value or value.strip().endswith("%"):
-        return None
-    from paperharness.canvas.svg import _length
-
-    return _length(value)
+    def __exit__(self, *exc: object) -> None:
+        self.close()
 
 
-def _svg_viewport(svg_text: str) -> dict[str, int]:
+def open_renderer() -> Renderer:
+    """Start the browser now, so a missing browser fails before any work starts.
+
+    Raises:
+        RuntimeError: If Playwright is not installed or no browser launches.
+    """
+    try:
+        import playwright  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "rendering needs the 'render' extra: pip install 'paperharness[render]'"
+        ) from exc
+    renderer = Renderer()
+    try:
+        return renderer.start()
+    except Exception:
+        renderer.close()
+        raise
+
+
+def svg_viewport(svg_text: str) -> dict[str, int]:
     """Canvas size of an SVG in CSS px: ``width``/``height``, else the viewBox."""
     root = parse_tree(svg_text)
     canvas, _ = canvas_box(root)
-    width = _pixels(root.get("width")) or canvas.w or 1024
-    height = _pixels(root.get("height")) or canvas.h or 768
+
+    def pixels(value: str | None) -> float | None:
+        # Percentages size the SVG relative to the page, not the canvas.
+        return None if not value or value.strip().endswith("%") else length(value)
+
+    width = pixels(root.get("width")) or canvas.w or 1024
+    height = pixels(root.get("height")) or canvas.h or 768
     return {"width": max(1, round(width)), "height": max(1, round(height))}
-
-
-RENDERERS: dict[str, type[Renderer]] = {
-    "null": NullRenderer,
-    "playwright": PlaywrightRenderer,
-}
-
-
-def make_renderer(name: str = "auto") -> Renderer:
-    """Build a renderer by name; ``auto`` picks the best installed one."""
-    if name != "auto":
-        if name not in RENDERERS:
-            raise ValueError(
-                f"unknown renderer {name!r}; choose from auto, {', '.join(RENDERERS)}"
-            )
-        return RENDERERS[name]()
-    try:
-        # Start now so a missing browser falls back to null here rather than
-        # failing at the first render.
-        renderer = PlaywrightRenderer()
-        renderer.start()
-        return renderer
-    except Exception as exc:
-        logger.warning(
-            "playwright unavailable (%s); using the null renderer: no images, "
-            "approximate geometry",
-            exc,
-        )
-        try:
-            renderer.close()
-        except Exception:
-            pass
-    return NullRenderer()

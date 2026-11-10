@@ -1,1 +1,0 @@
-"""Figure prompt content fragments."""

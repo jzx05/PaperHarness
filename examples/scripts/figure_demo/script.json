@@ -1,12 +1,16 @@
 {
-  "description": "Offline demo: draw a flawed figure, read the feedback, fix it, and finish. Exercises the full runner without a model.",
-  "steps": [
+  "description": "Offline demo of both sessions without a model. Spec: read the idea, then write and submit the spec. Draw: write a flawed figure, get refused by the gate, fix it, and finish.",
+  "spec": [
     {"tool": "paper_outline"},
     {"tool": "read_paper", "args": {"section": "Method"}},
+    {"tool": "write_text_file", "args": {"path": "figure_spec.json", "content_file": "spec.json"}},
+    {"tool": "submit_spec"},
+    {"tool": "finish", "args": {"status": "success", "summary": "Spec frozen: 4 components, 4 relations, 1 group."}}
+  ],
+  "draw": [
     {"tool": "write_text_file", "args": {"path": "figure.svg", "content_file": "v1.svg"}},
-    {"tool": "render", "args": {"note": "first draft"}},
+    {"tool": "finish", "args": {"status": "success", "summary": "First draft done."}},
     {"tool": "write_text_file", "args": {"path": "figure.svg", "content_file": "v2.svg"}},
-    {"tool": "render", "args": {"note": "fixed overlap, overflow, and anchors; added the critic feedback loop"}},
-    {"tool": "finish", "args": {"status": "success", "summary": "TinyLoop overview: observation -> encoder -> planner -> critic with a dashed correction loop."}}
+    {"tool": "finish", "args": {"status": "success", "summary": "TinyLoop overview: observation, then encoder, planner, and critic in a group, with a dashed correction loop."}}
   ]
 }

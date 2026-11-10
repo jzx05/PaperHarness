@@ -1,8 +1,10 @@
-"""Builders for small SVG fixtures used across unit tests."""
+"""Builders for small fixtures used across unit tests: SVG snippets, specs, PDFs."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOY_PAPER = REPO_ROOT / "examples" / "papers" / "tinyloop.md"
@@ -36,8 +38,46 @@ def edge(edge_id: str, source: str, target: str, d: str) -> str:
     )
 
 
-class UnsetArgs:
-    """Namespace stand-in with every task option unset."""
+#: Two nodes that fill their canvas, joined by one arrow: passes every check.
+GOOD = svg_doc(
+    node("node-a", 10, 10, 160, 210, "Encoder")
+    + node("node-b", 390, 10, 160, 210, "Decoder")
+    + edge("edge-a-b", "node-a", "node-b", "M 170 115 L 390 115"),
+    width=560,
+    height=230,
+)
 
-    def __getattr__(self, name: str) -> None:
-        return None
+
+def spec_data(**overrides: Any) -> dict[str, Any]:
+    """A valid spec that :data:`GOOD` covers exactly."""
+    data: dict[str, Any] = {
+        "title": "Encoder and decoder",
+        "reading_direction": "left-to-right",
+        "aspect_ratio": 560 / 230,
+        "components": [
+            {"id": "node-a", "label": "Encoder", "ref": "s1"},
+            {"id": "node-b", "label": "Decoder", "ref": "s1"},
+        ],
+        "relations": [{"source": "node-a", "target": "node-b", "ref": "s1"}],
+        "image_prompt": "A flat diagram: an Encoder box with an arrow to a Decoder box, on white.",
+    }
+    data.update(overrides)
+    return data
+
+
+def write_spec(path: Path, **overrides: Any) -> Path:
+    path.write_text(json.dumps(spec_data(**overrides)), encoding="utf-8")
+    return path
+
+
+def make_pdf(path: Path, pages: list[str]) -> Path:
+    """A PDF with one Markdown-like text block per page (headings as bold lines)."""
+    import pymupdf
+
+    document = pymupdf.open()
+    for text in pages:
+        page = document.new_page(width=595, height=842)
+        page.insert_textbox(pymupdf.Rect(72, 72, 523, 770), text, fontsize=11)
+    document.save(path)
+    document.close()
+    return path

@@ -1,1 +1,1 @@
-"""Prompt construction shared by tasks."""
+"""Prompt trees rendered to Markdown."""

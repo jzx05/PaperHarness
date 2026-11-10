@@ -1,24 +1,23 @@
-"""Load papers (Markdown, plain text, LaTeX, PDF) into sections.
+"""Papers as sections: extract a PDF or read an idea, then serve it to agents.
 
-Section access gives every planner the same grounded view of the paper and
-keeps long papers out of the initial prompt.
+A paper is extracted once, when its pack is created, and frozen as
+``extracted/sections.json``; every later session loads that file, so section
+IDs never change. ``extracted/paper.md`` renders the same sections with their
+IDs for the agent's file tools, and ``extracted/pages/`` holds one image per
+PDF page, so the agent sees figures, tables, and equations too.
 
-Splitting rules:
-
-* Markdown: ATX headings (``#`` to ``######``) outside backtick code fences;
-  the number of ``#`` is the level.
-* LaTeX: ``\\section``, ``\\subsection``, and ``\\subsubsection`` (starred
-  too) as levels 1 to 3.
-* Plain text: one ``Full text`` section.
-* PDF: one section per page (``p1``, ``p2``, ...), text only, through the
-  optional ``pymupdf`` package; figures are not extracted.
-
-Headed sections are numbered ``s1``, ``s2``, ... in document order; text
-before the first heading becomes ``s0`` (``Front matter``).
+Splitting rules for Markdown (ideas, and the Markdown that ``pymupdf4llm``
+writes for a PDF): ATX headings (``#`` to ``######``) outside backtick code
+fences start sections, and the number of ``#`` is the level. Headed sections
+are numbered ``s1``, ``s2``, ... in document order; text before the first
+heading becomes ``s0`` (``Front matter``). Text without headings is one
+``s1`` section.
 """
 
 from __future__ import annotations
 
+import contextlib
+import io
 import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
@@ -28,8 +27,10 @@ from typing import Any
 from paperharness.tools.base import ToolResult, tool, tool_error
 
 _MD_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
-# The title stops at the first "}", so a title with nested braces is cut short.
-_TEX_HEADING = re.compile(r"\\(section|subsection|subsubsection)\*?\{([^}]*)\}")
+#: Resolution of the page images agents read, in dots per inch.
+PAGE_DPI = 150
+#: Resolution of crops taken from pages, e.g. a sketch, in dots per inch.
+CROP_DPI = 220
 
 
 @dataclass
@@ -46,9 +47,10 @@ class PaperSection:
 class Paper:
     """A paper split into sections."""
 
-    path: Path
     title: str
     sections: list[PaperSection] = field(default_factory=list)
+    #: Number of PDF pages rendered to ``extracted/pages/``; 0 for an idea.
+    pages: int = 0
 
     def outline(self) -> list[dict[str, Any]]:
         """Section IDs, titles, levels, and sizes."""
@@ -74,8 +76,7 @@ class Paper:
 
         The title becomes the only level-1 heading, so every section moves one
         level down, and each heading carries its section ID, e.g.
-        ``## [s3] Method``. This is a view: the harness never parses it back
-        (see :meth:`to_dict`).
+        ``## [s3] Method``. This is a view: it is never parsed back.
         """
         parts = [f"# {self.title}\n"]
         for section in self.sections:
@@ -86,48 +87,47 @@ class Paper:
         return "\n".join(parts)
 
     def to_dict(self) -> dict[str, Any]:
-        """The extraction as JSON: title and sections, IDs included.
-
-        Stored once when a paper is attached and loaded by later sessions, so
-        section IDs never change after the first extraction.
-        """
-        return {"title": self.title, "sections": [asdict(s) for s in self.sections]}
+        """The extraction as JSON, stored as ``extracted/sections.json``."""
+        return {
+            "title": self.title,
+            "pages": self.pages,
+            "sections": [asdict(s) for s in self.sections],
+        }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any], *, path: Path) -> Paper:
+    def from_dict(cls, data: Mapping[str, Any]) -> Paper:
         """Read back a paper written by :meth:`to_dict`."""
         return cls(
-            path=path,
             title=data["title"],
+            pages=int(data.get("pages", 0)),
             sections=[PaperSection(**section) for section in data["sections"]],
         )
 
 
-def load_paper(path: Path) -> Paper:
-    """Load a paper by file extension.
+def split_markdown(text: str, *, title: str) -> Paper:
+    """Cut Markdown at its headings; a section runs to the next heading of any level.
 
     Args:
-        path: ``.md``/``.markdown``, ``.txt``, ``.tex``, or ``.pdf`` file. Other
-            extensions load as plain text.
-
-    Returns:
-        The paper split into sections (IDs as described in the module
-        docstring).
-
-    Raises:
-        RuntimeError: For a PDF when ``pymupdf`` is not installed.
+        text: The Markdown.
+        title: Title to use unless the text opens with a level-1 heading.
     """
-    suffix = path.suffix.lower()
-    if suffix == ".pdf":
-        return _load_pdf(path)
-    # Undecodable bytes become U+FFFD instead of failing the run, e.g. for a
-    # LaTeX source saved in a legacy code page.
-    text = path.read_text(encoding="utf-8", errors="replace")
-    if suffix == ".tex":
-        return _split(path, text, _tex_headings(text))
-    if suffix in (".md", ".markdown"):
-        return _split(path, text, _markdown_headings(text), markdown=True)
-    return _split(path, text, [])
+    headings = _markdown_headings(text)
+    if not headings:
+        return Paper(
+            title=title, sections=[PaperSection("s1", "Full text", 1, text.strip())]
+        )
+    # A level-1 heading at the very top is the title (it also stays a section).
+    if headings[0][2] == 1 and not text[: headings[0][0]].strip():
+        title = headings[0][3]
+    sections: list[PaperSection] = []
+    if preamble := text[: headings[0][0]].strip():
+        sections.append(PaperSection("s0", "Front matter", 1, preamble))
+    for index, (_start, body_start, level, heading) in enumerate(headings):
+        end = headings[index + 1][0] if index + 1 < len(headings) else len(text)
+        sections.append(
+            PaperSection(f"s{index + 1}", heading, level, text[body_start:end].strip())
+        )
+    return Paper(title=title, sections=sections)
 
 
 def _markdown_headings(text: str) -> list[tuple[int, int, int, str]]:
@@ -135,7 +135,8 @@ def _markdown_headings(text: str) -> list[tuple[int, int, int, str]]:
 
     Returns ``(heading start, body start, level, title)`` tuples; the starts
     are offsets into ``text``. Lines between backtick fences are skipped, so
-    ``#`` comments in code blocks are not headings.
+    ``#`` comments in code blocks are not headings. Emphasis markers around a
+    title (``**3 Method**``) are dropped.
     """
     headings = []
     offset = 0
@@ -144,74 +145,146 @@ def _markdown_headings(text: str) -> list[tuple[int, int, int, str]]:
         if line.lstrip().startswith("```"):
             in_code = not in_code
         elif not in_code and (match := _MD_HEADING.match(line.rstrip("\n"))):
-            headings.append(
-                (offset, offset + len(line), len(match.group(1)), match.group(2))
-            )
+            title = match.group(2).replace("**", "").replace("__", "").strip(" *_")
+            if title:
+                headings.append(
+                    (offset, offset + len(line), len(match.group(1)), title)
+                )
         offset += len(line)
     return headings
 
 
-def _tex_headings(text: str) -> list[tuple[int, int, int, str]]:
-    """Sectioning commands, in the same tuple shape as :func:`_markdown_headings`."""
-    levels = {"section": 1, "subsection": 2, "subsubsection": 3}
-    return [
-        (m.start(), m.end(), levels[m.group(1)], m.group(2))
-        for m in _TEX_HEADING.finditer(text)
-    ]
+def load_idea(path: Path) -> Paper:
+    """Read an idea written as Markdown or plain text."""
+    # Undecodable bytes become U+FFFD instead of failing the run.
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return split_markdown(text, title=path.stem)
 
 
-def _split(
-    path: Path,
-    text: str,
-    headings: list[tuple[int, int, int, str]],
-    *,
-    markdown: bool = False,
-) -> Paper:
-    """Cut ``text`` at headings; a section runs to the next heading of any level."""
-    title = path.stem
-    sections: list[PaperSection] = []
-    # In Markdown, a level-1 heading at the very top is the title (it also stays
-    # a section). LaTeX titles live in \title, never in \section, so other
-    # formats keep the file stem.
-    if (
-        markdown
-        and headings
-        and headings[0][2] == 1
-        and text[: headings[0][0]].strip() == ""
-    ):
-        title = headings[0][3]
-    if not headings:
-        return Paper(
-            path=path, title=title, sections=[PaperSection("s1", "Full text", 1, text)]
-        )
-    if preamble := text[: headings[0][0]].strip():
-        sections.append(PaperSection("s0", "Front matter", 1, preamble))
-    for index, (_start, body_start, level, heading) in enumerate(headings):
-        end = headings[index + 1][0] if index + 1 < len(headings) else len(text)
-        sections.append(
-            PaperSection(
-                f"s{index + 1}", heading.strip(), level, text[body_start:end].strip()
+@dataclass(frozen=True)
+class Mask:
+    """A region of one PDF page to remove before the agent sees the paper.
+
+    Evaluation runs hide the paper's own method figure this way
+    (``docs/design.md`` §6). ``box`` is ``[left, top, right, bottom]`` as
+    fractions of the page width and height, origin at the top left.
+    """
+
+    page: int
+    box: tuple[float, float, float, float]
+
+    @classmethod
+    def parse(cls, text: str) -> Mask:
+        """Parse ``PAGE:LEFT,TOP,RIGHT,BOTTOM``, e.g. ``5:0.17,0.11,0.80,0.29``."""
+        match = re.fullmatch(r"\s*(\d+)\s*:\s*([\d.,\s]+)", text)
+        values = [float(v) for v in match.group(2).split(",")] if match else []
+        if not match or len(values) != 4 or not _valid_box(values):
+            raise ValueError(
+                f"a mask looks like PAGE:LEFT,TOP,RIGHT,BOTTOM with fractions, got {text!r}"
             )
-        )
-    return Paper(path=path, title=title, sections=sections)
+        return cls(int(match.group(1)), tuple(values))  # type: ignore[arg-type]
 
 
-def _load_pdf(path: Path) -> Paper:
+def _valid_box(values: list[float]) -> bool:
+    left, top, right, bottom = values
+    return 0 <= left < right <= 1 and 0 <= top < bottom <= 1
+
+
+def extract_pdf(pdf: Path, *, out_pdf: Path, out_dir: Path, mask: Mask | None) -> Paper:
+    """Extract a PDF into sections and page images.
+
+    Args:
+        pdf: The original PDF; it is only read.
+        out_pdf: Where to keep the PDF the agent may read. With a mask this is
+            the redacted copy, so the original figure exists nowhere in the pack.
+        out_dir: The pack's ``extracted/`` directory.
+        mask: Region to redact first: its text, images, and drawings are removed
+            before text extraction and page rendering.
+    """
     # Imported here: PyMuPDF is optional (the ``pdf`` extra).
     try:
         import pymupdf
+        import pymupdf4llm
     except ImportError as exc:
         raise RuntimeError(
             "PDF input needs the 'pdf' extra: pip install 'paperharness[pdf]'"
         ) from exc
-    with pymupdf.open(path) as document:
-        pages = [page.get_text("text") for page in document]
-        title = (document.metadata or {}).get("title") or path.stem
-    sections = [
-        PaperSection(f"p{index + 1}", f"Page {index + 1}", 1, text)
-        for index, text in enumerate(pages)
-    ]
-    return Paper(path=path, title=title, sections=sections)
+    with pymupdf.open(pdf) as document:
+        if mask is not None:
+            if not 1 <= mask.page <= document.page_count:
+                raise ValueError(
+                    f"mask page {mask.page} is outside 1..{document.page_count}"
+                )
+            page = document[mask.page - 1]
+            page.add_redact_annot(_page_rect(page, mask.box), fill=(1, 1, 1))
+            page.apply_redactions()
+        out_pdf.parent.mkdir(parents=True, exist_ok=True)
+        document.save(out_pdf, garbage=3, deflate=True)
+        pages_dir = out_dir / "pages"
+        pages_dir.mkdir(parents=True, exist_ok=True)
+        digits = len(str(document.page_count))
+        for number, page in enumerate(document, start=1):
+            page.get_pixmap(dpi=PAGE_DPI).save(pages_dir / f"p{number:0{digits}d}.png")
+        # pymupdf4llm prints parser notes to stdout, which belongs to the CLI's
+        # JSON output (and to the MCP protocol in ``paperharness mcp``).
+        with contextlib.redirect_stdout(io.StringIO()):
+            markdown = pymupdf4llm.to_markdown(
+                document, use_ocr=False, show_progress=False
+            )
+        title = (document.metadata or {}).get("title", "").strip()
+        count = document.page_count
+    paper = split_markdown(markdown, title=title or pdf.stem)
+    if title:
+        paper.title = title
+    paper.pages = count
+    return paper
+
+
+def pdf_title(pdf: Path) -> str:
+    """The title in a PDF's metadata, or an empty string."""
+    import pymupdf
+
+    with pymupdf.open(pdf) as document:
+        return ((document.metadata or {}).get("title") or "").strip()
+
+
+def page_image_name(paper: Paper, page: int) -> str:
+    """File name of a page image under ``extracted/pages/``."""
+    return f"p{page:0{len(str(paper.pages))}d}.png"
+
+
+def crop_page(
+    pdf: Path, *, page: int, box: tuple[float, float, float, float], out: Path
+) -> Path:
+    """Render a region of a PDF page to a PNG, e.g. a figure used as the sketch."""
+    import pymupdf
+
+    if not _valid_box(list(box)):
+        raise ValueError(
+            f"box must be fractions with left < right and top < bottom, got {box}"
+        )
+    with pymupdf.open(pdf) as document:
+        if not 1 <= page <= document.page_count:
+            raise ValueError(f"page {page} is outside 1..{document.page_count}")
+        target = document[page - 1]
+        pixmap = target.get_pixmap(dpi=CROP_DPI, clip=_page_rect(target, box))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    pixmap.save(out)
+    return out
+
+
+def _page_rect(page: Any, box: tuple[float, float, float, float]) -> Any:
+    """A PyMuPDF rectangle from fractions of the page, origin at the top left."""
+    import pymupdf
+
+    rect = page.rect
+    left, top, right, bottom = box
+    return pymupdf.Rect(
+        rect.x0 + left * rect.width,
+        rect.y0 + top * rect.height,
+        rect.x0 + right * rect.width,
+        rect.y0 + bottom * rect.height,
+    )
 
 
 class PaperTools:
@@ -225,9 +298,13 @@ class PaperTools:
 
     @tool(readonly=True)
     def paper_outline(self) -> ToolResult:
-        """List the paper's sections with IDs, titles, and sizes."""
+        """List the paper's sections with IDs, titles, and sizes, and its page count."""
         return ToolResult(
-            data={"title": self._paper.title, "sections": self._paper.outline()}
+            data={
+                "title": self._paper.title,
+                "pages": self._paper.pages,
+                "sections": self._paper.outline(),
+            }
         )
 
     @tool(readonly=True)

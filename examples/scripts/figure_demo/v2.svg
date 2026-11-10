@@ -1,43 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5568"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="1200" height="600" fill="#ffffff"/>
-  <g id="node-observation" data-ph-role="node" data-ph-source="s1">
-    <rect x="60" y="250" width="180" height="100" rx="10" fill="#f2f2f2" stroke="#4a5568" stroke-width="1.5"/>
-    <text x="150" y="300" text-anchor="middle" dominant-baseline="middle" font-size="22">Observation</text>
+  <rect x="0" y="0" width="1200" height="400" fill="#ffffff"/>
+  <g id="node-observation" data-ph-role="node" data-ph-label="Observation">
+    <rect x="20" y="150" width="190" height="100" rx="10" fill="#f2f2f2" stroke="#4a5568" stroke-width="1.5"/>
+    <text x="115" y="200" text-anchor="middle" dominant-baseline="middle" font-size="22">Observation</text>
   </g>
   <g id="group-tinyloop" data-ph-role="group">
-    <rect x="300" y="150" width="840" height="330" rx="16" fill="#fafbfd" stroke="#c3cbd8" stroke-dasharray="6 4"/>
+    <rect x="270" y="15" width="910" height="370" rx="16" fill="#fafbfd" stroke="#c3cbd8" stroke-dasharray="6 4"/>
     <g id="label-tinyloop" data-ph-role="label">
-      <text x="320" y="185" font-size="20" font-weight="bold" fill="#4a5568">TinyLoop</text>
+      <text x="295" y="55" font-size="22" font-weight="bold" fill="#4a5568">TinyLoop</text>
     </g>
-    <g id="node-encoder" data-ph-role="node" data-ph-source="s5">
-      <rect x="340" y="250" width="200" height="100" rx="10" fill="#e8f0fb" stroke="#4a5568" stroke-width="1.5"/>
-      <text x="440" y="300" text-anchor="middle" dominant-baseline="middle" font-size="22">Encoder</text>
+    <g id="node-encoder" data-ph-role="node" data-ph-label="Encoder">
+      <rect x="320" y="150" width="220" height="100" rx="10" fill="#e8f0fb" stroke="#4a5568" stroke-width="1.5"/>
+      <text x="430" y="200" text-anchor="middle" dominant-baseline="middle" font-size="22">Encoder</text>
     </g>
-    <g id="node-planner" data-ph-role="node" data-ph-source="s6">
-      <rect x="620" y="250" width="200" height="100" rx="10" fill="#fdf0e2" stroke="#4a5568" stroke-width="1.5"/>
-      <text x="720" y="300" text-anchor="middle" dominant-baseline="middle" font-size="22">Planner</text>
+    <g id="node-planner" data-ph-role="node" data-ph-label="Planner">
+      <rect x="620" y="150" width="220" height="100" rx="10" fill="#fdf0e2" stroke="#4a5568" stroke-width="1.5"/>
+      <text x="730" y="200" text-anchor="middle" dominant-baseline="middle" font-size="22">Planner</text>
     </g>
-    <g id="node-critic" data-ph-role="node" data-ph-source="s7">
-      <rect x="900" y="250" width="200" height="100" rx="10" fill="#e7f5ea" stroke="#4a5568" stroke-width="1.5"/>
-      <text x="1000" y="300" text-anchor="middle" dominant-baseline="middle" font-size="22">Critic</text>
+    <g id="node-critic" data-ph-role="node" data-ph-label="Critic">
+      <rect x="920" y="150" width="220" height="100" rx="10" fill="#e7f5ea" stroke="#4a5568" stroke-width="1.5"/>
+      <text x="1030" y="200" text-anchor="middle" dominant-baseline="middle" font-size="22">Critic</text>
     </g>
   </g>
   <g id="edge-observation-encoder" data-ph-role="edge" data-ph-from="node-observation" data-ph-to="node-encoder">
-    <path d="M 240 300 L 340 300" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#ph-arrow)"/>
+    <path d="M 210 200 L 320 200" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#ph-arrow)"/>
   </g>
   <g id="edge-encoder-planner" data-ph-role="edge" data-ph-from="node-encoder" data-ph-to="node-planner">
-    <path d="M 540 300 L 620 300" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#ph-arrow)"/>
+    <path d="M 540 200 L 620 200" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#ph-arrow)"/>
   </g>
   <g id="edge-planner-critic" data-ph-role="edge" data-ph-from="node-planner" data-ph-to="node-critic">
-    <path d="M 820 300 L 900 300" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#ph-arrow)"/>
+    <path d="M 840 200 L 920 200" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#ph-arrow)"/>
   </g>
   <g id="edge-critic-planner" data-ph-role="edge" data-ph-from="node-critic" data-ph-to="node-planner">
-    <path d="M 1000 350 L 1000 420 L 720 420 L 720 350" fill="none" stroke="#4a5568" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ph-arrow)"/>
-    <text x="860" y="445" text-anchor="middle" font-size="16" fill="#4a5568">correction</text>
+    <path d="M 1030 250 L 1030 320 L 730 320 L 730 250" fill="none" stroke="#4a5568" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ph-arrow)"/>
+    <text x="880" y="346" text-anchor="middle" font-size="18" fill="#4a5568">correction</text>
   </g>
 </svg>

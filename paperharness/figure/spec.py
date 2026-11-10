@@ -1,0 +1,192 @@
+"""The figure spec: what the figure shows, frozen before drawing starts.
+
+The agent writes ``figure_spec.json`` after reading the inputs and submits it;
+the harness validates it with :class:`FigureSpec`, records its hash, and makes
+it read-only. The draw session must cover it, and the gate checks that it does
+(``paperharness.figure.gate``):
+
+* every component is a node whose SVG ``id`` is the component's ``id`` and
+  whose label (``data-ph-label``, else its own text) is the component's label;
+* every relation is an edge with ``data-ph-from`` and ``data-ph-to`` naming the
+  relation's endpoints;
+* every group exists, and every component of a group sits inside it;
+* the canvas has the spec's aspect ratio.
+
+Keying components by SVG ID makes coverage exact: a component is either drawn
+under its ID or missing, whatever its visible text says.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from paperharness.session.history import sha256
+
+#: Accepted aspect ratios (width / height): from 1:3 to 3:1.
+MIN_ASPECT, MAX_ASPECT = 1 / 3, 3.0
+
+
+class _Strict(BaseModel):
+    # Unknown keys are errors, so a misspelled field cannot vanish silently.
+    model_config = ConfigDict(extra="forbid")
+
+
+class Component(_Strict):
+    """One box of the figure: a module, an input, an output, or an operation."""
+
+    id: str = Field(
+        pattern=r"^node-[a-z0-9][a-z0-9-]*$",
+        description="SVG id of the node, e.g. 'node-encoder'.",
+    )
+    label: str = Field(
+        min_length=1, description="Canonical label; the node's data-ph-label."
+    )
+    kind: Literal["input", "output", "module", "operation", "data", "loss", "other"] = (
+        "module"
+    )
+    group: str | None = Field(None, description="Id of the group the node sits in.")
+    ref: str = Field(
+        min_length=1,
+        description="Where it comes from: a section id, 'sketch', or the idea's words.",
+    )
+    note: str = Field(
+        "", description="Visual hints: icon, shape, emphasis, math symbols."
+    )
+
+
+class Relation(_Strict):
+    """One arrow between two components or groups."""
+
+    source: str = Field(description="Id of the component or group the arrow leaves.")
+    target: str = Field(description="Id of the component or group the arrow enters.")
+    label: str = ""
+    kind: Literal["flow", "feedback", "optional"] = "flow"
+    ref: str = Field(min_length=1)
+
+
+class Group(_Strict):
+    """A frame around components that form one stage or module."""
+
+    id: str = Field(pattern=r"^group-[a-z0-9][a-z0-9-]*$")
+    label: str = Field(min_length=1)
+    ref: str = Field(min_length=1)
+
+
+class FigureSpec(_Strict):
+    """Everything the figure must show, and the prompt for its quick version."""
+
+    title: str = Field(min_length=1, description="What the figure shows, in one line.")
+    reading_direction: Literal[
+        "left-to-right", "top-to-bottom", "right-to-left", "bottom-to-top", "radial"
+    ]
+    aspect_ratio: float = Field(
+        ge=MIN_ASPECT, le=MAX_ASPECT, description="Canvas width / height."
+    )
+    components: list[Component] = Field(min_length=1)
+    relations: list[Relation] = Field(default_factory=list)
+    groups: list[Group] = Field(default_factory=list)
+    sketch: str = Field(
+        "", description="Where the sketch came from, empty without one."
+    )
+    sketch_differences: list[str] = Field(
+        default_factory=list,
+        description="Where the sketch and the paper disagree; the figure follows the sketch.",
+    )
+    image_prompt: str = Field(
+        min_length=40, description="Prompt for the image model's quick version."
+    )
+
+    @model_validator(mode="after")
+    def _references_resolve(self) -> FigureSpec:
+        ids = [c.id for c in self.components] + [g.id for g in self.groups]
+        duplicates = sorted({i for i in ids if ids.count(i) > 1})
+        if duplicates:
+            raise ValueError(f"ids must be unique: {duplicates}")
+        known, groups = set(ids), {g.id for g in self.groups}
+        for component in self.components:
+            if component.group is not None and component.group not in groups:
+                raise ValueError(
+                    f"{component.id}: group {component.group!r} is not a spec group"
+                )
+        for relation in self.relations:
+            for end in (relation.source, relation.target):
+                if end not in known:
+                    raise ValueError(
+                        f"relation {relation.source} -> {relation.target}: {end!r} is not a spec id"
+                    )
+        return self
+
+    def canvas(self, width: int) -> tuple[int, int]:
+        """Canvas size in SVG units for a given width, with the spec's aspect ratio."""
+        return width, max(1, round(width / self.aspect_ratio))
+
+
+def load_spec(path: Path) -> FigureSpec:
+    """Read and validate a spec file.
+
+    Raises:
+        ValueError: With every problem listed, if the file is not a valid spec.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise ValueError(f"{path.name} does not exist") from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path.name} is not valid JSON: {exc}") from exc
+    try:
+        return FigureSpec.model_validate(data)
+    except ValidationError as exc:
+        raise ValueError(describe_errors(exc)) from exc
+
+
+def describe_errors(exc: ValidationError) -> str:
+    """Validation errors as ``field.path: message`` lines the agent can act on."""
+    lines = []
+    for error in exc.errors(include_url=False):
+        location = ".".join(str(part) for part in error["loc"]) or "spec"
+        lines.append(f"{location}: {error['msg']}")
+    return "\n".join(lines)
+
+
+def spec_hash(path: Path) -> str:
+    """Hash of the spec file as frozen."""
+    return sha256(path.read_bytes())
+
+
+def spec_markdown(spec: FigureSpec) -> str:
+    """The spec as Markdown tables, for prompts and the report."""
+    lines = [
+        f"**{spec.title}** — reading direction {spec.reading_direction}, "
+        f"aspect ratio {spec.aspect_ratio:.2f}:1",
+        "",
+        "| Component | Label | Kind | Group | From | Note |",
+        "|---|---|---|---|---|---|",
+    ]
+    for c in spec.components:
+        # The label is the exact text data-ph-label must carry, so the note
+        # gets its own column instead of sharing the label's cell.
+        lines.append(
+            f"| `{c.id}` | {table_cell(c.label)} | {c.kind} | {c.group or ''} | "
+            f"{table_cell(c.ref)} | {table_cell(c.note)} |"
+        )
+    if spec.relations:
+        lines += ["", "| Relation | Label | Kind | From |", "|---|---|---|---|"]
+        for r in spec.relations:
+            lines.append(
+                f"| `{r.source}` → `{r.target}` | {table_cell(r.label)} | {r.kind} | {table_cell(r.ref)} |"
+            )
+    if spec.groups:
+        lines += ["", "| Group | Label | From |", "|---|---|---|"]
+        for g in spec.groups:
+            lines.append(f"| `{g.id}` | {table_cell(g.label)} | {table_cell(g.ref)} |")
+    return "\n".join(lines)
+
+
+def table_cell(text: str) -> str:
+    """Keep a value inside one Markdown table cell."""
+    return re.sub(r"\s+", " ", text).replace("|", "\\|")

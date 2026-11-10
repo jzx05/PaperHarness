@@ -9,12 +9,18 @@ environment:
 - Readonly tools run concurrently. Stateful tools run exclusively and are
   followed by :meth:`Toolkit.observe`, which records the new state and returns
   the observation (for figures: a new revision with render and checks).
-- :meth:`Toolkit.verdict` is the environment's judgement of the artifact. The
-  agent's ``finish`` call is a claim; results report both separately. A
-  ``success`` claim is refused while the verdict fails, at most
-  :data:`MAX_FINISH_REFUSALS` times per session.
-- Validated calls are counted against an optional tool-call budget and, when a
-  trace path is set, appended to a JSONL trace.
+- :meth:`Toolkit.verdict` is the environment's judgement of the artifact (for
+  figures, the hard gate). The agent's ``finish`` call is a claim; results
+  report both separately. While the verdict fails, the agent may not stop: a
+  ``finish`` call, or the end of its turn (Claude Code's Stop hook), is sent
+  back with the failing findings, at most :data:`MAX_GATE_REFUSALS` times per
+  session. After that the session may end and the user decides.
+- Planners with hooks (Claude Code) also route the agent's own file access
+  through :meth:`Toolkit.guard_edit`, :meth:`Toolkit.guard_read`, and
+  :meth:`Toolkit.after_edit`, so reads and edits made without harness tools
+  are guarded and edits are recorded too.
+- Validated calls are counted and, when a trace path is set, appended to a
+  JSONL trace.
 """
 
 from __future__ import annotations
@@ -39,9 +45,10 @@ from paperharness.utils.templates import substitute
 
 logger = get_logger("toolkit")
 
-#: ``finish(status="success")`` is refused at most this many times per session
-#: when checks fail, so imperfect checks cannot trap the agent.
-MAX_FINISH_REFUSALS = 2
+#: How many times per session the gate sends the agent back to work. After
+#: that the agent may stop with the gate still failing, and the user decides
+#: (``docs/design.md`` §8).
+MAX_GATE_REFUSALS = 3
 
 
 @dataclass
@@ -57,16 +64,16 @@ class Verdict:
     findings: list[dict[str, Any]] = field(default_factory=list)
     #: Revision that was judged.
     revision: int | None = None
-    #: Geometry source of the judged scene: "exact", "approx", or "none".
-    geometry: str | None = None
+    #: Pass/fail and finding counts per gate class (``CheckReport.classes``).
+    classes: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self, *, limit: int = 20) -> dict[str, Any]:
         """Return a JSON-serializable summary with at most ``limit`` findings."""
         return {
             "passed": self.passed,
             "counts": self.counts,
+            "classes": self.classes,
             "revision": self.revision,
-            "geometry": self.geometry,
             "findings": self.findings[:limit],
         }
 
@@ -137,14 +144,11 @@ class Toolkit:
         self._trace_path = trace_path
         self._trace_lock = threading.Lock()
         self._finish: dict[str, Any] | None = None
-        self._finish_refusals = 0
-        #: Calls per tool name: every validated call and every budget refusal.
-        #: Unknown tools and invalid arguments are rejected before counting.
+        #: Times the gate has sent the agent back (see :meth:`stop_decision`).
+        self.gate_refusals = 0
+        #: Calls per tool name. Unknown tools and invalid arguments are rejected
+        #: before counting.
         self.tool_counts: Counter[str] = Counter()
-        #: Maximum tool calls per session, enforced here for every planner alike
-        #: to stop runaway sessions; ``finish`` is always allowed. ``None`` means
-        #: unlimited.
-        self.tool_budget: int | None = None
         self.add_tools(iter_tools(FileTools(access)))
         self.add_tool(self.finish)
 
@@ -190,8 +194,8 @@ class Toolkit:
     ) -> ToolResult:
         """Validate and run one call; observe the state after stateful tools.
 
-        Never raises for agent mistakes: an unknown tool, a spent budget, invalid
-        arguments, and handler exceptions all come back as structured errors.
+        Never raises for agent mistakes: an unknown tool, invalid arguments, and
+        handler exceptions all come back as structured errors.
         """
         declaration = self._tools.get(name)
         if declaration is None:
@@ -199,22 +203,6 @@ class Toolkit:
                 "unknown_tool", f"unknown tool: {name}", available=sorted(self._tools)
             )
         arguments = dict(arguments or {})
-        # The budget never blocks ``finish``, so a spent agent can still end the
-        # session and state what remains. Calls are counted when they complete,
-        # so concurrent readonly calls can overshoot the budget by a few; it only
-        # guards against runaway sessions.
-        spent = sum(self.tool_counts.values())
-        if (
-            self.tool_budget is not None
-            and spent >= self.tool_budget
-            and name != "finish"
-        ):
-            result = tool_error(
-                "budget_exhausted",
-                f"The tool-call budget ({self.tool_budget}) is spent. Call finish now.",
-            )
-            self._trace(name, arguments, result, 0.0)
-            return result
         try:
             parsed = declaration.args_model.model_validate(arguments, strict=True)
         except ValidationError as exc:
@@ -280,6 +268,70 @@ class Toolkit:
         """
         return None
 
+    def final_verdict(self) -> Verdict | None:
+        """The verdict recorded when a session ends; by default :meth:`verdict`."""
+        return self.verdict()
+
+    def stop_decision(self) -> tuple[bool, Verdict | None]:
+        """Whether the agent may stop now, and the verdict that decided it.
+
+        A failing verdict sends the agent back, which counts as one refusal;
+        once :data:`MAX_GATE_REFUSALS` are used up the agent may stop anyway.
+        Callers hold the exclusive lock, because judging may record a revision.
+        """
+        verdict = self.verdict()
+        if verdict is None or verdict.passed:
+            return True, verdict
+        if self.gate_refusals >= MAX_GATE_REFUSALS:
+            return True, verdict
+        self.gate_refusals += 1
+        return False, verdict
+
+    def guard_edit(self, path: Path) -> str | None:
+        """Why the agent's own tools may not write ``path``, or ``None`` to allow.
+
+        The same policy as the harness file tools: the agent writes only where
+        ``write_text_file`` may.
+        """
+        try:
+            self._access.resolve(path, write=True)
+        except PermissionError as exc:
+            return str(exc)
+        return None
+
+    def guard_read(self, path: Path) -> str | None:
+        """Why the agent's own tools may not read ``path``, or ``None`` to allow."""
+        try:
+            self._access.resolve(path, write=False)
+        except PermissionError as exc:
+            return str(exc)
+        return None
+
+    def after_edit(self, path: Path) -> str | None:
+        """Record the state after the agent's own tools wrote ``path``.
+
+        Returns feedback for the agent, or ``None`` when there is nothing to say.
+        """
+        return None
+
+    def before_stop(self) -> str | None:
+        """Why the agent may not end its turn yet, or ``None`` to let it stop.
+
+        Claude Code's Stop hook calls this. An accepted ``finish`` already went
+        through the gate, so only a turn that ends without one is judged here.
+        """
+        if self._finish is not None:
+            return None
+        with self._lock.write():
+            may_stop, verdict = self.stop_decision()
+        if may_stop:
+            return None
+        return (
+            "The gate has not passed, so you may not stop yet "
+            f"(refusal {self.gate_refusals} of {MAX_GATE_REFUSALS}). Fix these "
+            "findings, then call finish:\n" + findings_text(verdict)
+        )
+
     def close(self) -> None:
         """Release resources the toolkit owns; the base toolkit holds none."""
 
@@ -287,36 +339,29 @@ class Toolkit:
     # Finish protocol
     # ------------------------------------------------------------------
 
-    # Readonly, so no ``observe`` follows the claim and records another
-    # revision; ``verdict`` captures one itself when the source has changed.
-    @tool(readonly=True)
+    # Stateful: judging may record a revision, so ``finish`` runs exclusively and
+    # cannot interleave with an edit.
+    @tool
     def finish(
         self, status: Literal["success", "failure", "stuck"], summary: str
     ) -> ToolResult:
-        """End the current task. Use status 'success' only when the artifact is complete and the latest render has no check errors.
+        """End the current task. The harness judges the result itself and sends you back to work while its gate fails.
 
         Args:
             status: 'success', 'failure', or 'stuck'.
             summary: What was produced or changed, and any known remaining problems.
         """
-        verdict: Verdict | None = None
-        # Only a success claim is checked against the environment. Refusals are
-        # capped so imperfect checks cannot trap the agent; past the cap the
-        # claim is accepted, and the run record still reports the verdict.
-        if status == "success":
-            verdict = self.verdict()
-            if (
-                verdict is not None
-                and not verdict.passed
-                and self._finish_refusals < MAX_FINISH_REFUSALS
-            ):
-                self._finish_refusals += 1
-                return tool_error(
-                    "finish_refused",
-                    "Checks still report errors. Fix them and render again, or "
-                    "finish with status 'failure' and explain what remains.",
-                    verdict=verdict.to_dict(limit=10),
-                )
+        # Every claim is judged, whatever its status: the gate decides when the
+        # agent may stop, up to MAX_GATE_REFUSALS refusals.
+        may_stop, verdict = self.stop_decision()
+        if not may_stop:
+            assert verdict is not None
+            return tool_error(
+                "finish_refused",
+                f"The gate has not passed (refusal {self.gate_refusals} of "
+                f"{MAX_GATE_REFUSALS}). Fix the findings and render again.",
+                verdict=verdict.to_dict(limit=10),
+            )
         # The latest accepted call wins. Planners read it from ``finish_result``;
         # ``_finish`` only marks the payload.
         self._finish = {"status": status, "summary": summary}
@@ -361,6 +406,17 @@ class Toolkit:
             self._trace_path.parent.mkdir(parents=True, exist_ok=True)
             with self._trace_path.open("a", encoding="utf-8") as file:
                 file.write(line + "\n")
+
+
+def findings_text(verdict: Verdict | None, limit: int = 10) -> str:
+    """Errors first, one line each, for messages that go back to the agent."""
+    if verdict is None:
+        return "- no verdict"
+    lines = [
+        f"- [{item['severity']}] {item['check']}: {item['message']}"
+        for item in verdict.findings[:limit]
+    ]
+    return "\n".join(lines) or "- no findings"
 
 
 def _shorten(value: Any, limit: int = 300) -> Any:
