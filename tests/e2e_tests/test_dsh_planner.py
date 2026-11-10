@@ -18,7 +18,6 @@ from paperharness.canvas.render import NullRenderer
 from paperharness.planner.base import build_planner, mcp_tool_name
 from paperharness.session.runner import prepare_workspace, run_session
 from paperharness.tasks import RunConfig, get_task_spec
-from paperharness.tools.profile import get_profile
 from tests.unit_tests.helpers import TOY_PAPER, UnsetArgs, edge, node, svg_doc
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "dsh_scripted_model.mjs"
@@ -29,9 +28,7 @@ FIGURE = svg_doc(
 )
 
 
-def _run(
-    tmp_path: Path, profile: str, responses: list[dict]
-) -> tuple[dict, list[dict]]:
+def _run(tmp_path: Path, responses: list[dict]) -> tuple[dict, list[dict]]:
     pytest.importorskip("deepseek_harness")
     requests = tmp_path / "requests.jsonl"
     patch = tmp_path / "model.patch.yml"
@@ -51,7 +48,8 @@ def _run(
                     ]
                 }
             ]
-        )  # fmt: skip
+        ),  # fmt: skip
+        encoding="utf-8",
     )
     spec = get_task_spec("figure")
     options = spec.parse_options(UnsetArgs(), {})
@@ -61,7 +59,7 @@ def _run(
     run_dir = tmp_path / "run"
     config = RunConfig(
         task="figure", run_tag="dsh-e2e", run_dir=run_dir,
-        profile=get_profile(profile), options=options, paper=paper,
+        options=options, paper=paper,
     )  # fmt: skip
     planner = build_planner(
         "dsh",
@@ -80,14 +78,13 @@ def _run(
         spec=spec, workspace=workspace, config=config, planner=planner,
         renderer=NullRenderer(), max_turns=20,
     )  # fmt: skip
-    sent = [
-        json.loads(line) for line in requests.read_text().splitlines() if line.strip()
-    ]
+    lines = requests.read_text(encoding="utf-8").splitlines()
+    sent = [json.loads(line) for line in lines if line.strip()]
     return record.to_dict(), sent
 
 
 def test_dsh_drives_harness_tools_over_mcp(tmp_path: Path) -> None:
-    record, sent = _run(tmp_path, "inspect", [
+    record, sent = _run(tmp_path, [
         {"calls": [{"name": mcp_tool_name("write_text_file"),
                     "arguments": {"path": "figure.svg", "content": FIGURE}}]},
         {"calls": [{"name": mcp_tool_name("render"), "arguments": {"note": "draft"}}]},
@@ -106,8 +103,8 @@ def test_dsh_drives_harness_tools_over_mcp(tmp_path: Path) -> None:
     assert mcp_tool_name("render") in first_request
 
 
-def test_ops_profile_advertises_semantic_operations(tmp_path: Path) -> None:
-    record, sent = _run(tmp_path, "ops", [
+def test_semantic_operations_are_advertised(tmp_path: Path) -> None:
+    record, sent = _run(tmp_path, [
         {"calls": [{"name": mcp_tool_name("finish"),
                     "arguments": {"status": "failure", "summary": "nothing to do"}}]},
         {"text": "Stopped."},

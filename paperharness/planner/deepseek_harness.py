@@ -11,6 +11,13 @@ prepends them to the first message instead).
 
 Options (``--planner-option KEY=VALUE``): see :data:`OPTIONS`.
 
+Budgets: the SDK session runs on a worker thread. When ``--timeout-s``
+expires, the harness is closed, which shuts the dsh runtime down, and the
+worker gets 15 s to return. One harness tool call may take the session
+timeout, capped at 600 s. ``--max-turns`` has no effect because the SDK
+exposes no per-session step limit; use ``--max-tool-calls`` and
+``--timeout-s``.
+
 Approvals: the SDK does not ask the client for approvals unless requested, so
 actions that need one fail closed instead of blocking an unattended run.
 """
@@ -38,6 +45,7 @@ from paperharness.utils.logging import get_logger
 
 logger = get_logger("dsh")
 
+#: Accepted ``--planner-option`` keys and their help text.
 OPTIONS = {
     "dsh_home": "Harness home holding profiles, credentials, sessions "
     "(default $PAPERHARNESS_DSH_HOME or ~/.paperharness/dsh-home)",
@@ -57,7 +65,12 @@ def default_dsh_home() -> Path:
 
 
 def mcp_patch_rows(url: str, *, tool_timeout_s: float) -> list[dict[str, Any]]:
-    """Cordis patch operations that mount the harness MCP server."""
+    """Cordis patch operations that mount the harness MCP server.
+
+    One ``insert`` adds a ``@deepseek-ai/dsh-mcp-client`` row for the loopback
+    server. dsh fails at startup if the server is unreachable and does not
+    reconnect later.
+    """
     rows: list[dict[str, Any]] = [
         {
             "insert": [
@@ -90,6 +103,7 @@ class DeepSeekHarnessPlanner(Planner):
         channel = options.get("system_prompt", "instructions")
         if channel not in ("instructions", "message"):
             raise ValueError("system_prompt must be 'instructions' or 'message'")
+        # Resolve against the caller's directory: dsh runs in the workspace.
         patches = tuple(
             str(Path(item).expanduser().resolve())
             for item in options.get("patch", "").split(",")
@@ -145,7 +159,11 @@ class DeepSeekHarnessPlanner(Planner):
         self._timeout_s = timeout_s
 
     def harness_config(self, patch_path: Path) -> dict[str, Any]:
-        """Keyword arguments for ``DeepSeekHarness``; unset options keep SDK defaults."""
+        """Keyword arguments for ``DeepSeekHarness``; unset options keep SDK defaults.
+
+        The runtime inherits this process's environment (``DEEPSEEK_API_KEY``
+        included), so ``env`` only adds the loopback proxy bypass.
+        """
         env = loopback_environment()
         config: dict[str, Any] = {
             "dsh_home": str(self._dsh_home),
@@ -203,6 +221,8 @@ class DeepSeekHarnessPlanner(Planner):
             worker.join(timeout=self._timeout_s)
             if worker.is_alive():
                 error = f"DeepSeek Harness timed out after {self._timeout_s}s"
+                # Close from this thread: it shuts the dsh runtime down so the
+                # worker's blocking session can return.
                 if (harness := state.get("harness")) is not None:
                     try:
                         harness.close()
@@ -238,6 +258,7 @@ class DeepSeekHarnessPlanner(Planner):
             from deepseek_harness import DeepSeekHarness
 
             with DeepSeekHarness(**self.harness_config(patch_path)) as harness:
+                # Published for solve(), which closes it on timeout.
                 state["harness"] = harness
                 session = harness.start_session(self._session_id)
                 recorder.user(message)
@@ -249,7 +270,10 @@ class DeepSeekHarnessPlanner(Planner):
 
 
 class _Recorder:
-    """Write notifications and run results; tally turns, event types, and usage."""
+    """Write notifications and run results; tally turns, event types, and usage.
+
+    Turns are the session's ``turn/end`` events.
+    """
 
     def __init__(self, path: Path) -> None:
         self._writer = TranscriptWriter(path)

@@ -1,4 +1,8 @@
-"""Poster toolkit: HTML measurement, panel fill, and figure reuse across workspaces."""
+"""Poster toolkit: HTML measurement, panel fill, and figure reuse across workspaces.
+
+Frozen while paper2poster is paused (docs/design.md §1): keep it working, don't
+extend it.
+"""
 
 from __future__ import annotations
 
@@ -28,8 +32,7 @@ class PosterToolkit(CanvasToolkit):
         super().__init__(**kwargs)
         tools = PosterTools(self)
         self.add_tool(tools.import_figure)
-        if self.profile.fill_report:
-            self.add_tool(tools.measure_fill)
+        self.add_tool(tools.measure_fill)
 
     def canvas_size(self) -> tuple[int, int]:
         return self.page_size

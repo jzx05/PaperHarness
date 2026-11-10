@@ -38,10 +38,10 @@
 | Run manager | 准备素材包、渲染提示词、启动 planner、计算门槛、写运行记录 | `session/runner.py`：单次会话，写 `result.json` | M1 改成按素材包运行；M6 加修订和变体 |
 | Input pipeline | 4 种输入 → 素材包 → 任务书 | `sources/paper.py`：把 Markdown、LaTeX、TXT、PDF 文本按节切开 | M1 支持 idea；M3 支持 arXiv、LaTeX（pylatexenc）、PDF（PyMuPDF） |
 | Style system | 参考图和风格分析、喜好库、内置风格库、参考图检索、图标库 | 没有 | M4 |
-| Planner adapter | 驱动 agent；Claude 用 hooks 执行三条强制规则 | `planner/`：`claude_code`、`codex`、`dsh`、`scripted`；`setting_sources=[]` 时连不上中转站 | M0 认证；M1 hooks；M2 为 dashboard 输出事件流 |
-| Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议 | `tools/`：还带着消融档位（`profile.py`） | M0 删除档位 |
+| Planner adapter | 驱动 agent；Claude 用 hooks 执行三条强制规则 | `planner/`：`claude_code`、`codex`、`dsh`、`scripted`；`claude_code` 从 `settings.json` 转交中转站配置 | M1 hooks；M2 为 dashboard 输出事件流 |
+| Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议 | `tools/`：每次运行都提供全部工具和完整观测 | M1 接入硬门槛 |
 | Figure toolkit | SVG 测量、语义编辑、检查集合、任务专属工具 | `tasks/figure/`：15 项检查，6 个语义编辑操作 | M1 规格覆盖和硬门槛；M4 图标和评审；M5 生图 |
-| Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/`：Playwright 先找自带的 Chromium，再找 Chrome | M0 改成 Edge 优先并记录版本；M1 导出；M7 PPTX |
+| Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/`：按 Edge → Chrome → Chromium 的顺序找浏览器，每个版本记下浏览器名称和版本号 | M1 导出；M7 PPTX |
 | Gate | design §8 的 6 类硬门槛 | `verdict()` 只查缺陷，空白模板也能通过；`finish` 拒绝两次就放行 | M1 |
 | Storage | 素材包、喜好库、风格库、开发集、评测结果 | 每个 workspace 一个 `.paperharness/revisions/` | M1 |
 | Poster task | — | `tasks/poster/` | 冻结；paper2poster 暂停 |

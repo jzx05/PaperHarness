@@ -1,21 +1,34 @@
 """Load papers (Markdown, plain text, LaTeX, PDF) into sections.
 
 Section access gives every planner the same grounded view of the paper and
-keeps long papers out of the initial prompt. PDF text extraction uses the
-optional ``pymupdf`` package; figure extraction from PDFs is not implemented
-yet (see ``docs/roadmap.md``).
+keeps long papers out of the initial prompt.
+
+Splitting rules:
+
+* Markdown: ATX headings (``#`` to ``######``) outside backtick code fences;
+  the number of ``#`` is the level.
+* LaTeX: ``\\section``, ``\\subsection``, and ``\\subsubsection`` (starred
+  too) as levels 1 to 3.
+* Plain text: one ``Full text`` section.
+* PDF: one section per page (``p1``, ``p2``, ...), text only, through the
+  optional ``pymupdf`` package; figures are not extracted.
+
+Headed sections are numbered ``s1``, ``s2``, ... in document order; text
+before the first heading becomes ``s0`` (``Front matter``).
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from paperharness.tools.base import ToolResult, tool, tool_error
 
 _MD_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+# The title stops at the first "}", so a title with nested braces is cut short.
 _TEX_HEADING = re.compile(r"\\(section|subsection|subsubsection)\*?\{([^}]*)\}")
 
 
@@ -45,7 +58,11 @@ class Paper:
         ]
 
     def find(self, key: str) -> PaperSection | None:
-        """Find a section by ID, exact title, or title substring (case-insensitive)."""
+        """Find a section by ID, exact title, or title substring (case-insensitive).
+
+        An exact ID or title match is tried first, in section order; the first
+        section whose title contains ``key`` is the fallback.
+        """
         lowered = key.strip().casefold()
         for section in self.sections:
             if section.id == key or section.title.casefold() == lowered:
@@ -53,7 +70,13 @@ class Paper:
         return next((s for s in self.sections if lowered in s.title.casefold()), None)
 
     def to_markdown(self) -> str:
-        """Render the normalized paper as Markdown for native file tools."""
+        """Render the paper as Markdown for the agent's file tools.
+
+        The title becomes the only level-1 heading, so every section moves one
+        level down, and each heading carries its section ID, e.g.
+        ``## [s3] Method``. This is a view: the harness never parses it back
+        (see :meth:`to_dict`).
+        """
         parts = [f"# {self.title}\n"]
         for section in self.sections:
             heading = "#" * min(section.level + 1, 6)
@@ -62,28 +85,58 @@ class Paper:
             )
         return "\n".join(parts)
 
+    def to_dict(self) -> dict[str, Any]:
+        """The extraction as JSON: title and sections, IDs included.
+
+        Stored once when a paper is attached and loaded by later sessions, so
+        section IDs never change after the first extraction.
+        """
+        return {"title": self.title, "sections": [asdict(s) for s in self.sections]}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any], *, path: Path) -> Paper:
+        """Read back a paper written by :meth:`to_dict`."""
+        return cls(
+            path=path,
+            title=data["title"],
+            sections=[PaperSection(**section) for section in data["sections"]],
+        )
+
 
 def load_paper(path: Path) -> Paper:
     """Load a paper by file extension.
 
     Args:
-        path: ``.md``/``.markdown``, ``.txt``, ``.tex``, or ``.pdf`` file.
+        path: ``.md``/``.markdown``, ``.txt``, ``.tex``, or ``.pdf`` file. Other
+            extensions load as plain text.
 
     Returns:
-        The paper with numbered section IDs (``s1``, ``s2``, ...).
+        The paper split into sections (IDs as described in the module
+        docstring).
+
+    Raises:
+        RuntimeError: For a PDF when ``pymupdf`` is not installed.
     """
     suffix = path.suffix.lower()
     if suffix == ".pdf":
         return _load_pdf(path)
+    # Undecodable bytes become U+FFFD instead of failing the run, e.g. for a
+    # LaTeX source saved in a legacy code page.
     text = path.read_text(encoding="utf-8", errors="replace")
     if suffix == ".tex":
         return _split(path, text, _tex_headings(text))
     if suffix in (".md", ".markdown"):
-        return _split(path, text, _markdown_headings(text))
+        return _split(path, text, _markdown_headings(text), markdown=True)
     return _split(path, text, [])
 
 
 def _markdown_headings(text: str) -> list[tuple[int, int, int, str]]:
+    """Find Markdown headings.
+
+    Returns ``(heading start, body start, level, title)`` tuples; the starts
+    are offsets into ``text``. Lines between backtick fences are skipped, so
+    ``#`` comments in code blocks are not headings.
+    """
     headings = []
     offset = 0
     in_code = False
@@ -99,6 +152,7 @@ def _markdown_headings(text: str) -> list[tuple[int, int, int, str]]:
 
 
 def _tex_headings(text: str) -> list[tuple[int, int, int, str]]:
+    """Sectioning commands, in the same tuple shape as :func:`_markdown_headings`."""
     levels = {"section": 1, "subsection": 2, "subsubsection": 3}
     return [
         (m.start(), m.end(), levels[m.group(1)], m.group(2))
@@ -106,14 +160,24 @@ def _tex_headings(text: str) -> list[tuple[int, int, int, str]]:
     ]
 
 
-def _split(path: Path, text: str, headings: list[tuple[int, int, int, str]]) -> Paper:
+def _split(
+    path: Path,
+    text: str,
+    headings: list[tuple[int, int, int, str]],
+    *,
+    markdown: bool = False,
+) -> Paper:
+    """Cut ``text`` at headings; a section runs to the next heading of any level."""
     title = path.stem
     sections: list[PaperSection] = []
+    # In Markdown, a level-1 heading at the very top is the title (it also stays
+    # a section). LaTeX titles live in \title, never in \section, so other
+    # formats keep the file stem.
     if (
-        headings
+        markdown
+        and headings
         and headings[0][2] == 1
         and text[: headings[0][0]].strip() == ""
-        and path.suffix != ".tex"
     ):
         title = headings[0][3]
     if not headings:
@@ -133,13 +197,14 @@ def _split(path: Path, text: str, headings: list[tuple[int, int, int, str]]) -> 
 
 
 def _load_pdf(path: Path) -> Paper:
+    # Imported here: PyMuPDF is optional (the ``pdf`` extra).
     try:
-        import fitz  # pymupdf
+        import pymupdf
     except ImportError as exc:
         raise RuntimeError(
             "PDF input needs the 'pdf' extra: pip install 'paperharness[pdf]'"
         ) from exc
-    with fitz.open(path) as document:
+    with pymupdf.open(path) as document:
         pages = [page.get_text("text") for page in document]
         title = (document.metadata or {}).get("title") or path.stem
     sections = [
@@ -150,7 +215,10 @@ def _load_pdf(path: Path) -> Paper:
 
 
 class PaperTools:
-    """Read-only access to the task paper."""
+    """Read-only access to the task paper.
+
+    The toolkit registers these tools only when the run has a paper.
+    """
 
     def __init__(self, paper: Paper) -> None:
         self._paper = paper
@@ -172,6 +240,7 @@ class PaperTools:
         """
         found = self._paper.find(section)
         if found is None:
+            # Return the outline so the agent can pick a valid ID next.
             return tool_error(
                 "not_found",
                 f"no section matches {section!r}",

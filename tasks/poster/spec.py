@@ -43,7 +43,6 @@ def get_task_spec() -> TaskSpec:
         parse_options=_parse_options,
         new_source=_new_source,
         guides_dir=GUIDES_DIR,
-        default_profile="fill",
     )
 
 
@@ -58,18 +57,12 @@ def get_toolkit(
     from paperharness.session.runner import prompt_variables
     from tasks.poster.toolkit import PosterToolkit
 
-    if config.profile.semantic_ops:
-        raise ValueError(
-            f"the poster task has no semantic operations yet; profile {config.profile.name!r} "
-            "is not available (use code, render, inspect, or fill)"
-        )
     options = config.options
-    memory = config.memory
     access = FileAccess(
         base_dir=workspace.root,
-        read_roots=(workspace.root, GUIDES_DIR, *memory.read_roots()),
-        write_roots=(workspace.root, *memory.write_roots()),
-        protected=(workspace.state_dir, *memory.protected()),
+        read_roots=(workspace.root, GUIDES_DIR),
+        write_roots=(workspace.root,),
+        protected=(workspace.state_dir,),
     )
     context = CheckContext(
         print_width_pt=float(options["print_width_pt"]),
@@ -81,7 +74,6 @@ def get_toolkit(
         page_size=(int(options["page_width"]), int(options["page_height"])),
         workspace=workspace,
         renderer=renderer,
-        profile=config.profile,
         check_context=context,
         access=access,
         paper=config.paper,

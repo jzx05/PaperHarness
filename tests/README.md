@@ -14,7 +14,7 @@ tests/
 │   └── tasks/             # 镜像 tasks/ 插件
 │       ├── figure/
 │       └── poster/
-└── e2e_tests/             # 需要 Playwright 和 Chrome/Chromium，缺失时跳过
+└── e2e_tests/             # 需要 Playwright 和浏览器，缺失时跳过
 ```
 
 ## 放置规则
@@ -30,3 +30,6 @@ tests/
 pytest tests/unit_tests -v
 pytest tests/e2e_tests -v
 ```
+
+- 端到端测试用的浏览器和正式运行一样，依次找 Edge、Chrome、Playwright 的 Chromium；要固定某一个，设置 `PAPERHARNESS_BROWSER`（例如 `chromium`）。
+- `test_dsh_planner.py` 需要 `dsh` 依赖，没装时跳过。

@@ -12,7 +12,6 @@ from paperharness.tools import (
     Toolkit,
     ToolResult,
     Verdict,
-    get_profile,
     iter_tools,
     tool,
 )
@@ -48,11 +47,9 @@ class _Owner:
 
 
 class _Toolkit(Toolkit):
-    def __init__(self, tmp: Path, *, strict: bool = False, passed: bool = True) -> None:
-        profile = get_profile("inspect" if strict else "render")
+    def __init__(self, tmp: Path, *, passed: bool = True) -> None:
         super().__init__(
             access=FileAccess(base_dir=tmp, read_roots=(tmp,), write_roots=(tmp,)),
-            profile=profile,
         )
         self.owner = _Owner()
         self.add_tools(iter_tools(self.owner))
@@ -104,10 +101,8 @@ def test_only_stateful_tools_are_observed(tmp_path: Path) -> None:
     assert toolkit.tool_counts == {"greet": 1, "advance": 1}
 
 
-def test_strict_finish_refuses_success_a_bounded_number_of_times(
-    tmp_path: Path,
-) -> None:
-    toolkit = _Toolkit(tmp_path, strict=True, passed=False)
+def test_finish_refuses_success_a_bounded_number_of_times(tmp_path: Path) -> None:
+    toolkit = _Toolkit(tmp_path, passed=False)
     for _ in range(2):
         refused = toolkit.execute_tool(
             "finish", {"status": "success", "summary": "done"}
@@ -120,10 +115,17 @@ def test_strict_finish_refuses_success_a_bounded_number_of_times(
 
 
 def test_failure_finish_is_never_refused(tmp_path: Path) -> None:
-    toolkit = _Toolkit(tmp_path, strict=True, passed=False)
+    toolkit = _Toolkit(tmp_path, passed=False)
     assert toolkit.execute_tool("finish", {"status": "failure", "summary": "x"}).data[
         "_finish"
     ]
+
+
+def test_success_is_accepted_when_nothing_is_judged(tmp_path: Path) -> None:
+    toolkit = Toolkit(access=FileAccess(base_dir=tmp_path, read_roots=(tmp_path,)))
+    accepted = toolkit.execute_tool("finish", {"status": "success", "summary": "ok"})
+    assert accepted.data["_finish"] is True
+    assert "verdict" not in accepted.data
 
 
 def test_file_tools_respect_access_policy(tmp_path: Path) -> None:
@@ -135,7 +137,7 @@ def test_file_tools_respect_access_policy(tmp_path: Path) -> None:
         write_roots=(workspace,),
         protected=(workspace / ".paperharness",),
     )
-    toolkit = Toolkit(access=access, profile=get_profile("code"))
+    toolkit = Toolkit(access=access)
     assert (
         toolkit.execute_tool("write_text_file", {"path": "a.txt", "content": "x"}).data[
             "bytes_written"

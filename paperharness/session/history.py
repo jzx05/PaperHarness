@@ -2,10 +2,14 @@
 
 Unlike RPent's per-session ``EnvState``, the history lives in the workspace
 and outlives any single agent session, so a figure can be checked again later
-or reused in a poster. Every committed state (session baseline, agent render,
-restore) becomes a numbered revision under
+or reused in a poster. Every committed state becomes a numbered revision under
 ``<workspace>/.paperharness/revisions/`` holding the source snapshot plus the
-render, scene, and check report.
+render, scene, and check report: a session's baseline, the state after a
+stateful tool call (``render``, a restore, a semantic edit), a verdict taken
+after unrendered edits, the final state, and ``paperharness check`` runs.
+
+The manifest ``revisions.json`` is the index: a revision exists once its entry
+is written, and that happens only after all of its files are in place.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from paperharness.utils.io import (
     write_text_atomic,
 )
 
+#: Manifest of all revisions, rewritten in full on every change.
 MANIFEST = "revisions.json"
 
 
@@ -34,6 +39,7 @@ def sha256(data: bytes) -> str:
 
 
 def _write_artifact(path: Path, value: bytes | str | dict | list) -> None:
+    """Store bytes as they are, text as UTF-8, and dicts and lists as JSON."""
     if isinstance(value, bytes):
         write_bytes_atomic(path, value)
     elif isinstance(value, str):
@@ -47,12 +53,21 @@ class Revision:
     """One committed state of the workspace source."""
 
     index: int
+    #: What produced it: ``baseline``, a stateful tool's name such as
+    #: ``render``, ``verdict``, ``final``, or ``manual_check`` from the CLI.
     action: str
     source_name: str
+    #: Hash of the source snapshot; tells whether the workspace source has
+    #: changed since this revision.
     source_sha256: str
+    #: Local time with UTC offset (ISO 8601).
     created_at: str
+    #: Stored file names: the source snapshot first, then the artifacts.
     files: list[str] = field(default_factory=list)
+    #: Small JSON summary kept in the manifest, e.g. check counts, renderer,
+    #: geometry, and browser.
     summary: dict[str, Any] = field(default_factory=dict)
+    #: The stateful tool call that produced it (``tool`` and ``arguments``), if any.
     command: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -61,7 +76,12 @@ class Revision:
 
 
 class RevisionHistory:
-    """Append-only revisions with a JSON manifest, safe across threads."""
+    """Append-only revisions with a JSON manifest, safe across threads.
+
+    Thread safety covers one instance: the manifest is read once at
+    construction and rewritten from memory, so two instances (or processes)
+    recording into one workspace would overwrite each other's revisions.
+    """
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -102,6 +122,9 @@ class RevisionHistory:
             index = len(self._revisions)
             directory = self.directory(index)
             directory.mkdir(parents=True, exist_ok=True)
+            # Files first, manifest last. If a write fails, the revision never
+            # reaches the manifest and the next record reuses its index and
+            # directory.
             files = [source_name]
             write_bytes_atomic(directory / source_name, source)
             for name, value in artifacts.items():
@@ -130,8 +153,9 @@ class RevisionHistory:
     ) -> Revision:
         """Add artifacts and summary fields to an existing revision.
 
-        Used to write results that were held back while a session ran (see
-        ``CanvasToolkit.flush_deferred``); the source snapshot never changes.
+        Used for artifacts produced after the revision was recorded, such as a
+        printed PDF (``CanvasToolkit.print_pdf``); the source snapshot never
+        changes.
         """
         with self._lock:
             revision = self._revisions[index]

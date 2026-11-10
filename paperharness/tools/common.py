@@ -19,7 +19,9 @@ from paperharness.tools.base import ToolResult, tool, tool_error
 class FileAccess:
     """Resolve agent-supplied paths against readable and writable roots."""
 
+    #: Directory that relative paths resolve against (the workspace root).
     base_dir: Path
+    #: Readable roots in addition to the writable ones.
     read_roots: tuple[Path, ...] = ()
     write_roots: tuple[Path, ...] = ()
     #: Writable-root subtrees that stay read-only, e.g. harness-owned state.
@@ -30,6 +32,8 @@ class FileAccess:
         candidate = Path(path).expanduser()
         if not candidate.is_absolute():
             candidate = self.base_dir / candidate
+        # Resolve ``..`` and symlinks before the check, so neither can escape
+        # the allowed roots.
         candidate = candidate.resolve()
         roots = self.write_roots if write else (*self.read_roots, *self.write_roots)
         if not any(_within(candidate, root) for root in roots):
@@ -41,12 +45,19 @@ class FileAccess:
 
 
 def _within(path: Path, root: Path) -> bool:
+    # Path equality follows the platform: case-insensitive on Windows.
     root = root.resolve()
     return path == root or root in path.parents
 
 
 class FileTools:
-    """Read, write, and list files under a ``FileAccess`` policy."""
+    """Read, write, and list files under a ``FileAccess`` policy.
+
+    All three tools are readonly in the toolkit's sense (shared lock, no capture
+    afterwards), ``write_text_file`` included: writing records no revision, and
+    the agent calls ``render`` when the source is ready. The instance lock
+    serializes writes from parallel calls.
+    """
 
     def __init__(self, access: FileAccess) -> None:
         self._access = access
@@ -54,7 +65,7 @@ class FileTools:
 
     @tool(readonly=True)
     def read_text_file(self, path: str, max_chars: int = 40_000) -> ToolResult:
-        """Read a UTF-8 text file from the workspace, the paper, guides, or memory. Long files are truncated.
+        """Read a UTF-8 text file from the workspace (including the paper) or the guides. Long files are truncated.
 
         Args:
             path: Absolute path, or a path relative to the workspace.

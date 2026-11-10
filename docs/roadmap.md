@@ -4,7 +4,7 @@ v1 在 `v1` 分支上开发。每个里程碑结束时演示（M2 起在 dashboa
 
 | 里程碑 | 内容 | 结束时的演示 | 状态 |
 |---|---|---|---|
-| M0 打地基 | 清理旧结构，切换到 Windows 和 Edge，修好认证 | 单元测试在 Windows 上全部通过；离线演示用 Edge 渲染出图 | 未开始 |
+| M0 打地基 | 清理旧结构，切换到 Windows 和 Edge，修好认证 | 单元测试在 Windows 上全部通过；离线演示用 Edge 渲染出图 | 完成 |
 | M1 核心闭环 | 任务书 → 冻结规格 → 画 SVG（三条强制规则）→ 硬门槛 → 导出 → 素材包 | 用命令行把三篇入门论文各跑一遍 | 未开始 |
 | M2 Dashboard MVP | New Task（先只支持 idea）、Live Run、Results（导出）、History | 在 dashboard 里发起任务，实时看着它跑完 | 未开始 |
 | M3 输入 | arXiv 编号、LaTeX、PDF 都整理成任务书；示例图片取自论文 | 输入 arXiv 编号直接出图 | 未开始 |
@@ -15,19 +15,29 @@ v1 在 `v1` 分支上开发。每个里程碑结束时演示（M2 起在 dashboa
 | M8 评测和验收 | 开发集按验收标准评测；PaperBanana-Bench 回归 | 验收报告 | 未开始 |
 | M9 整图草稿 | 先生成整图草稿，再用代码重建成可编辑的 SVG | 同一篇论文，对比有草稿和没草稿两种出图 | 未开始 |
 
-## M0 打地基
+## M0 打地基（完成）
 
 - **环境**：
-  - 换成 Python 3.12，用 uv 管理环境。PyMuPDF 在 Windows 上要求 Python 3.11 以上。
-  - 处理中文路径和编码：所有文件读写都显式指定 UTF-8。
-  - 加 `.gitattributes`，把换行符统一成 LF。现在 Windows 上的 Git 会自动把换行转成 CRLF。
-  - CI 只跑 Windows。
+  - 要求 Python 3.12 及以上（本机用 3.13），用 uv 管理环境。PyMuPDF 在 Windows 上要求 Python 3.11 以上。
+  - 处理中文路径和编码：所有文件读写都显式指定 UTF-8；命令行输出也固定用 UTF-8，经过管道时中文路径不再乱码。
+  - 加 `.gitattributes`，把换行符统一成 LF，避免 Windows 上的 Git 自动转成 CRLF。
+  - CI 只跑 Windows，Python 3.12 和 3.13 各跑一遍。
 - **删除和挪动**：
-  - 删掉消融档位（`code`、`render`、`inspect`、`fill`、`ops`），以及会话期间对 agent 隐藏检查结果的机制。figure 任务固定按满配运行。
+  - 删掉消融档位（`code`、`render`、`inspect`、`fill`、`ops`），以及会话期间对 agent 隐藏检查结果的机制。每次运行都提供全部工具和完整观测。
+  - 删掉没有用上的记忆模块（`paperharness/memory/` 和 `run` 的 `--memory-*` 参数）；不做自动记忆，见 design §19。
   - 把 Reel 原版从 `skills/` 挪到 `reference/reel/`；poster 任务冻结。
-- **浏览器**：按 Edge → Chrome → Playwright 固定版本 Chromium 的顺序找，每个版本都记下浏览器名称和版本号。
-- **认证**：`claude_code` 后端从 `~/.claude/settings.json` 读取 `ANTHROPIC_*`，通过 SDK 的 `env` 参数传入；很长的 system prompt 改用文件传入。
+- **浏览器**：按 Edge → Chrome → Playwright 固定版本 Chromium 的顺序找，也可以用 `PAPERHARNESS_BROWSER` 指定；每个版本和运行结果都记下浏览器名称和版本号。
+- **认证**：`claude_code` 后端从 `~/.claude/settings.json` 读取连接中转站所需的变量，通过 SDK 的 `env` 参数传入；很长的 system prompt 改用文件传入。
+- **修正的缺陷**：
+  - 论文章节号：以前每次打开工作区都会把 `paper.md` 重新解析一遍，章节号整体错一位。现在章节只在附上论文时抽取一次，存进 `paper/sections.json`，之后直接读取；`paper.md` 只给 agent 阅读，不再回读。
+  - Codex 后端：SDK 没装或推理强度写错时，会话启动前就失败了，`result.json` 却不显示错误。现在这类错误会写进运行记录。
+  - 解析错误和渲染错误：以前按报错文字里有没有 "parse" 来区分，现在按源码能否解析来区分。
+  - 命令行：`--task` 写错时只打印一行用法错误，不再输出整段 traceback。
+  - 提示词：`render` 实际只返回各类对象的数量，提示词以前说它返回对象 ID 和位置框，现已改正，并指向 `inspect_objects`。
+- **代码注释**：重要代码补上英文注释（协议、并发、坐标和单位、阈值、Windows 特有的处理）。只改注释的那一轮，用脚本核对过去掉注释后的语法树没有变化。
 - **README 和开发者指南**：随代码改动保持同步。
+- **演示结果**：单元测试和浏览器端到端测试在 Windows 上全部通过，工作区路径含中文和空格也能跑通。离线演示用 Edge 157 渲染：第一版有 4 个 error，第二版全部改好，verdict 通过。
+- **真实模型验证**：在终端里清掉所有中转站变量后，用 `claude_code` 在示例论文上跑了一次完整会话。harness 从 `settings.json` 转交了 7 个变量（日志只记变量名），agent 渲染 2 次后结束，verdict 通过（0 error、0 warning、几何精确），用时约 2 分钟，SDK 估算花费 0.5 美元。图的主要不足是上下留白过多，画布只用了一半；现有检查发现不了，留给 M1 硬门槛的版面检查。
 
 ## M1 核心闭环
 

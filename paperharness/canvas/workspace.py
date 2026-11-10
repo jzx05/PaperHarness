@@ -7,13 +7,17 @@ Layout::
       assets/                      # imported images and figures
       paper/                       # normalized paper text for the agent
       .paperharness/               # harness-owned; agents must not edit
-        workspace.json             # task and source name
+        workspace.json             # task, source name, creation time, version
+        options.json               # task options, fixed at creation
         revisions.json             # revision manifest
-        revisions/r000/ ...        # source snapshot, render, scene, report
+        revisions/r000/ ...        # source snapshot, render, overlay, scene, report
 
 The source file is the source of truth. The harness records its states as
-revisions (the baseline each session starts from, every render, restores, and
-the final state), so all sessions on a workspace share one history.
+revisions (the baseline each session starts from, the state after every tool
+call that renders or changes the source, and every state judged by ``finish``,
+at the end of a session, or by ``paperharness check``), so all sessions on a
+workspace share one history. The harness's own file tools refuse writes under
+``.paperharness/``.
 """
 
 from __future__ import annotations
@@ -57,22 +61,27 @@ class Workspace:
 
     @cached_property
     def history(self) -> RevisionHistory:
+        """The workspace's revision history, loaded once per instance."""
         return RevisionHistory(self.state_dir)
 
     def read_source(self) -> str:
         return self.source_path.read_text(encoding="utf-8")
 
     def source_bytes(self) -> bytes:
+        """Raw source bytes; revisions snapshot and hash these, not decoded text."""
         return self.source_path.read_bytes()
 
     def write_source(self, text: str) -> None:
+        """Write the source as UTF-8, atomically, so readers never see a partial file."""
         write_text_atomic(self.source_path, text)
 
     def source_sha256(self) -> str:
+        """Hash compared with the latest revision to tell whether the source changed."""
         return sha256(self.source_bytes())
 
     @staticmethod
     def is_workspace(root: Path) -> bool:
+        """Whether ``root`` holds a workspace; ``workspace.json`` marks one."""
         return (root / STATE_DIR_NAME / META_NAME).is_file()
 
     @classmethod
@@ -88,6 +97,7 @@ class Workspace:
             write_text_atomic(workspace.source_path, template)
         workspace.assets_dir.mkdir(exist_ok=True)
         workspace.paper_dir.mkdir(exist_ok=True)
+        # Written last: this file is the marker is_workspace() looks for.
         write_json_atomic(
             workspace.state_dir / META_NAME,
             {

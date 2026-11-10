@@ -25,6 +25,7 @@ from paperharness.canvas.geometry import BBox
 from paperharness.canvas.scene import SEMANTIC_ROLES, Scene, SceneObject
 
 Severity = Literal["error", "warning", "info"]
+#: Sort rank of severities: errors first.
 _ORDER = {"error": 0, "warning": 1, "info": 2}
 
 
@@ -35,6 +36,7 @@ class Finding:
     check: str
     severity: Severity
     message: str
+    #: IDs of the objects the finding concerns.
     ids: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
@@ -60,7 +62,8 @@ class CheckContext:
     required_labels: Sequence[str] = ()
     #: Allowed slack in canvas units for containment and anchoring.
     tolerance: float = 2.0
-    #: Overlap ratio above which two nodes count as overlapping.
+    #: Overlap, as a fraction of the smaller box's area, above which two nodes
+    #: or panels count as overlapping.
     overlap_ratio: float = 0.02
     #: Directory that relative asset references resolve against.
     base_dir: Path | None = None
@@ -71,7 +74,9 @@ class CheckReport:
     """All findings of one check run."""
 
     findings: list[Finding] = field(default_factory=list)
+    #: Names of the checks that ran, in order.
     checks: list[str] = field(default_factory=list)
+    #: Geometry source of the checked scene: ``exact``, ``approx``, or ``none``.
     geometry: str = "approx"
 
     @property
@@ -86,6 +91,12 @@ class CheckReport:
         }
 
     def to_dict(self, *, limit: int | None = None) -> dict[str, Any]:
+        """Serialize with findings sorted by severity, errors first.
+
+        Args:
+            limit: Maximum findings to list; the rest are counted in
+                ``omitted_findings``. Counts always cover every finding.
+        """
         findings = sorted(self.findings, key=lambda f: _ORDER[f.severity])
         shown = findings if limit is None else findings[:limit]
         data: dict[str, Any] = {
@@ -116,7 +127,10 @@ class CheckReport:
         )
 
 
+#: A check reads the scene and the task options and yields findings. It must not
+#: modify the scene, which is stored after the checks run.
 Check = Callable[[Scene, CheckContext], Iterable[Finding]]
+#: Registered checks by name; each task lists the ones it runs.
 CHECKS: dict[str, Check] = {}
 
 #: Checks applied to SVG figures by default.
@@ -157,7 +171,11 @@ def run_checks(
 
 
 def _geometric(scene: Scene) -> Severity:
-    """Severity for findings that depend on estimated text geometry."""
+    """Severity for findings that depend on text geometry.
+
+    Under ``approx`` geometry text boxes are estimated from character classes,
+    so such findings are errors only when a browser measured the scene.
+    """
     return "error" if scene.geometry == "exact" else "warning"
 
 
@@ -244,6 +262,10 @@ def _edge_references(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 def _required_labels(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     if not context.required_labels:
         return
+    # Labels match anywhere in the figure's text, ignoring case and runs of
+    # whitespace. The lines of one SVG <text> are joined with " / " (see
+    # ``svg._text_geometry``), so a label wrapped with <tspan> lines matches
+    # only through its ``data-ph-label``, as the SVG conventions ask.
     corpus = _normalize(
         " ".join(
             " ".join([obj.label or "", *obj.texts]) for obj in scene.objects.values()
@@ -268,6 +290,7 @@ def _normalize(text: str) -> str:
 
 
 def _shape(obj: SceneObject) -> BBox | None:
+    """The object's frame shape when it has one, else the box of its content."""
     return obj.frame or obj.bbox
 
 
@@ -279,12 +302,16 @@ def _node_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     for i, first in enumerate(boxes):
         first_ancestors = set(scene.ancestors(first.id))
         for second in boxes[i + 1 :]:
+            # Nesting is not overlap: skip pairs where one is an ancestor of the other.
             if second.id in first_ancestors or first.id in scene.ancestors(second.id):
                 continue
             box_a, box_b = _shape(first), _shape(second)
             assert box_a is not None and box_b is not None
             ratio = box_a.overlap_ratio(box_b)
             if ratio > context.overlap_ratio:
+                # Frames are shape geometry, reliable in either mode. A frameless
+                # box may include estimated text, so it is an error only when
+                # measured.
                 exact_shapes = first.frame is not None and second.frame is not None
                 severity: Severity = (
                     "error" if exact_shapes or scene.geometry == "exact" else "warning"
@@ -300,6 +327,8 @@ def _node_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 @register_check("text_overflow")
 def _text_overflow(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     for run in scene.texts:
+        # Only text owned by a framed node, panel, or legend has a box to stay in;
+        # the owner is the nearest ancestor with a role and an id.
         owner = scene.objects.get(run.owner) if run.owner else None
         if (
             owner is None
@@ -323,6 +352,7 @@ def _text_collision(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     for i, first in enumerate(runs):
         for second in runs[i + 1 :]:
             assert first.bbox is not None and second.bbox is not None
+            # Texts collide when they share more than 15% of the smaller box.
             if first.bbox.overlap_ratio(second.bbox) > 0.15:
                 ids = tuple(sorted({o for o in (first.owner, second.owner) if o}))
                 yield Finding(
@@ -335,6 +365,8 @@ def _text_collision(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 
 @register_check("edge_anchors")
 def _edge_anchors(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    # Allowed gap: twice the containment slack, or 0.6% of the canvas's longer
+    # side when that is larger, so the slack grows with the canvas.
     tolerance = max(context.tolerance * 2, 0.006 * max(scene.width, scene.height))
     for edge in scene.by_role("edge"):
         source, target = (
@@ -346,9 +378,15 @@ def _edge_anchors(scene: Scene, context: CheckContext) -> Iterable[Finding]:
         box_s, box_t = _shape(source), _shape(target)
         if box_s is None or box_t is None:
             continue
+        # Offsets are signed distances to each node's shape: positive outside
+        # (a gap), negative inside.
         start, end = edge.endpoints
         forward = (box_s.boundary_offset(*start), box_t.boundary_offset(*end))
         backward = (box_t.boundary_offset(*start), box_s.boundary_offset(*end))
+        # If the path fits the reversed pairing better by more than the
+        # tolerance, it was drawn from target to source: warn about the
+        # arrowhead and judge the anchors on the reversed pairing, so the
+        # reversal is not also reported as two gaps.
         if max(map(abs, backward)) + tolerance < max(map(abs, forward)):
             yield Finding(
                 "edge_anchors",
@@ -382,6 +420,8 @@ def _edge_anchors(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 @register_check("group_containment")
 def _group_containment(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     for obj in scene.objects.values():
+        # ``parent`` is the nearest annotated ancestor, so only direct members
+        # of a framed group are checked against it.
         if obj.role not in ("node", "label") or not obj.parent:
             continue
         group = scene.objects.get(obj.parent)
@@ -416,6 +456,8 @@ def _canvas_bounds(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             "Objects extend beyond the canvas.",
             tuple(outside),
         )
+    # Text runs are checked on their own too, which covers text outside any
+    # annotated object.
     clipped = [
         run.text[:30]
         for run in scene.texts
@@ -433,8 +475,12 @@ def _canvas_bounds(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 def _min_font_size(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     if scene.width <= 0:
         return
+    # Font sizes are in canvas units with transforms applied; printing the
+    # canvas ``print_width_pt`` wide converts them to points.
     points_per_unit = context.print_width_pt / scene.width
     sizes = [run.font_size for run in scene.texts if run.font_size]
+    # HTML scenes have no text runs; the browser's smallest font per object
+    # stands in for them.
     sizes += [
         o.min_font_size
         for o in scene.objects.values()
@@ -468,6 +514,8 @@ def _panel_overflow(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 def _missing_assets(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     if context.base_dir is None:
         return
+    # Data URIs, remote URLs, and same-document references need no file; a
+    # fragment after a file name is dropped before the lookup.
     missing = [
         ref
         for ref in scene.assets

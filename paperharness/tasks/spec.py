@@ -3,6 +3,11 @@
 A task (``tasks/<name>/``) is the analogue of a robot in RPent: it owns its
 prompts, CLI options, source template, tools, and checks, and plugs into the
 shared runner through :class:`TaskSpec` and a ``get_toolkit`` factory.
+
+Contract of a task package: ``get_task_spec()`` returns its :class:`TaskSpec`
+and ``get_toolkit(*, workspace, config, renderer, trace_path)`` builds the
+toolkit for one session. The toolkit borrows the renderer; the caller owns
+it.
 """
 
 from __future__ import annotations
@@ -13,11 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from paperharness.memory import MemoryManager
 from paperharness.prompt.utils import PromptNode, format_prompt
 from paperharness.sources.paper import Paper
-from paperharness.tools.profile import HarnessProfile
 
+#: Builds a prompt tree from the run variables (see ``paperharness.prompt.utils``).
 PromptFactory = Callable[[Mapping[str, Any]], PromptNode]
 
 
@@ -40,20 +44,26 @@ class RunConfig:
     """Everything a task needs to build its toolkit and prompts for one run."""
 
     task: str
+    #: Tag of the run, e.g. ``figure-20261108-213000``; recorded in ``result.json``.
     run_tag: str
+    #: Receives the rendered prompts, tool list, trace, and ``result.json`` of an
+    #: agent session.
     run_dir: Path
-    profile: HarnessProfile
     #: Task-specific options parsed by ``TaskSpec.parse_options``.
     options: dict[str, Any] = field(default_factory=dict)
+    #: The workspace's normalized paper; ``None`` when the task brief stands
+    #: alone.
     paper: Paper | None = None
-    memory: MemoryManager = field(default_factory=lambda: MemoryManager(None))
 
 
 @dataclass(frozen=True)
 class TaskSpec:
     """Static description of a task plugin."""
 
+    #: Package name under ``tasks/``. Workspaces record it, and later commands
+    #: use it to find the task again.
     name: str
+    #: One line shown by ``paperharness tasks``.
     description: str
     #: Workspace-relative file that holds the editable source.
     source_name: str
@@ -65,8 +75,6 @@ class TaskSpec:
     parse_options: Callable[[argparse.Namespace, Mapping[str, Any]], dict[str, Any]]
     #: Initial source text for a new workspace, given task options.
     new_source: Callable[[Mapping[str, Any]], str]
-    #: Model-facing guides the agent may read.
+    #: Model-facing guides the agent may read; the CLI also opens this directory
+    #: to planners that accept extra directories.
     guides_dir: Path | None = None
-    #: Profile used when ``--profile`` is omitted: the task's full set of tools.
-    #: Lower profiles exist for ablations and are chosen explicitly.
-    default_profile: str = "inspect"

@@ -14,7 +14,8 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
 - Core or task Python: `pytest tests/unit_tests -v` (offline, CPU). Add or
   extend tests for new behavior or a concrete regression.
 - Renderer, HTML probe, or measurement changes: also
-  `pytest tests/e2e_tests -v` (needs Playwright and a Chrome/Chromium).
+  `pytest tests/e2e_tests -v` (needs Playwright and a browser: the system
+  Edge or Chrome, or the Playwright Chromium).
 - Prompt or tool-set changes: the prompt/tool consistency test in
   `tests/unit_tests/paperharness/tasks/` must pass; read the rendered prompts
   in a run directory (`system_prompt.md`, `tools.json`).

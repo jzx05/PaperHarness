@@ -2,9 +2,19 @@
 
 The harness tools are served by an in-process SDK MCP server; Claude Code's
 own file tools (Read/Write/Edit/Glob/Grep, optionally Bash) edit the
-workspace directly. Domain instructions are appended to Claude Code's default
-system prompt, and user/project settings are ignored (``setting_sources=[]``)
-so runs do not depend on the operator's local configuration.
+workspace directly. User/project settings are ignored (``setting_sources=[]``)
+so runs do not depend on the operator's local configuration, with two
+exceptions handled here:
+
+* **Authentication and model routing.** Many users route Claude Code through
+  an API relay configured in the ``env`` block of ``~/.claude/settings.json``.
+  ``setting_sources=[]`` drops that block, so :func:`relay_environment` copies
+  just the authentication and model variables into the SDK's ``env``.
+  Variables already set in the process environment win. Values are never
+  logged.
+* **Domain instructions** are appended to Claude Code's default system prompt
+  from a file (``--append-system-prompt-file``), which keeps long prompts clear
+  of the Windows command-line length limit.
 """
 
 from __future__ import annotations
@@ -12,8 +22,10 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import os
+import re
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +44,65 @@ from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("claude_code")
+
+#: ``settings.json`` env variables copied into the SDK environment: credentials,
+#: the relay endpoint, model routing, and the Git Bash location on Windows.
+RELAY_ENV_KEYS = re.compile(
+    r"ANTHROPIC_(BASE_URL|AUTH_TOKEN|API_KEY|MODEL|SMALL_FAST_MODEL|DEFAULT_[A-Z]+_MODEL)"
+    r"|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_GIT_BASH_PATH"
+)
+
+#: File (next to the transcript) holding the appended domain instructions.
+APPEND_PROMPT_FILE = "append_system_prompt.md"
+
+
+def claude_settings_path() -> Path:
+    """User settings file of Claude Code (honors ``CLAUDE_CONFIG_DIR``)."""
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    root = Path(config_dir) if config_dir else Path.home() / ".claude"
+    return root / "settings.json"
+
+
+def relay_environment(
+    settings_path: Path | None = None, environ: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    """Authentication and model variables from the ``env`` block of Claude Code's settings.
+
+    The SDK merges its ``env`` over the inherited environment, so a key
+    returned here would override the shell. Only names matching
+    :data:`RELAY_ENV_KEYS` are taken, and only when the process environment
+    does not already set them to a non-empty value. Missing or unreadable
+    settings yield an empty mapping.
+
+    Args:
+        settings_path: Settings file; defaults to :func:`claude_settings_path`.
+        environ: Process environment; defaults to ``os.environ``.
+    """
+    path = settings_path or claude_settings_path()
+    environ = os.environ if environ is None else environ
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        logger.warning("ignoring unreadable Claude settings %s (%s)", path, exc)
+        return {}
+    block = settings.get("env") if isinstance(settings, dict) else None
+    if not isinstance(block, dict):
+        return {}
+    selected = {
+        key: value
+        for key, value in block.items()
+        if isinstance(value, str)
+        and RELAY_ENV_KEYS.fullmatch(key)
+        and not environ.get(key)
+    }
+    if selected:
+        # Key names only: the values include credentials.
+        logger.info(
+            "passing %s from %s to Claude Code", ", ".join(sorted(selected)), path
+        )
+    return selected
 
 
 class ClaudeCodePlanner(Planner):
@@ -68,6 +139,8 @@ class ClaudeCodePlanner(Planner):
         max_budget_usd: float | None = None,
         effort: str | None = None,
         builtin_tools: Sequence[str] = ("Read", "Write", "Edit", "Glob", "Grep"),
+        settings_path: Path | None = None,
+        environ: Mapping[str, str] | None = None,
     ) -> None:
         self._cwd = cwd
         self._transcript_path = transcript_path
@@ -77,6 +150,8 @@ class ClaudeCodePlanner(Planner):
         self._max_budget_usd = max_budget_usd
         self._effort = effort
         self._builtin_tools = list(builtin_tools)
+        self._settings_path = settings_path
+        self._environ = environ
 
     def solve(
         self,
@@ -86,20 +161,25 @@ class ClaudeCodePlanner(Planner):
         toolkit: Toolkit,
         max_turns: int,
     ) -> PlannerResult:
+        """Run the async session on its own event loop."""
         return asyncio.run(self._solve(system_prompt, user_message, toolkit, max_turns))
 
     def _options(
         self, sdk: Any, system_prompt: str, toolkit: Toolkit, max_turns: int
     ) -> Any:
         tool_names = [mcp_tool_name(item.name) for item in toolkit.list_tools()]
+        prompt_file = self._transcript_path.with_name(APPEND_PROMPT_FILE)
+        prompt_file.parent.mkdir(parents=True, exist_ok=True)
+        prompt_file.write_text(system_prompt, encoding="utf-8")
         return sdk.ClaudeAgentOptions(
             cwd=str(self._cwd),
             model=self._model,
-            system_prompt={
-                "type": "preset",
-                "preset": "claude_code",
-                "append": system_prompt,
-            },
+            system_prompt={"type": "preset", "preset": "claude_code"},
+            extra_args={"append-system-prompt-file": str(prompt_file)},
+            env=relay_environment(self._settings_path, self._environ),
+            # `tools` limits Claude Code's built-in tools to these; `allowed_tools`
+            # pre-approves them and every harness tool, so the unattended run never
+            # waits on a permission prompt.
             tools=self._builtin_tools,
             allowed_tools=[*self._builtin_tools, *tool_names],
             mcp_servers={MCP_SERVER_NAME: _sdk_server(sdk, toolkit)},
@@ -128,10 +208,13 @@ class ClaudeCodePlanner(Planner):
             async with sdk.ClaudeSDKClient(options=options) as client:
                 recorder.user(user_message)
                 await client.query(user_message)
+                # The response stream ends with the ResultMessage, so the timeout
+                # covers the agent's whole run. Leaving the client context always
+                # disconnects Claude Code, timeouts included.
                 await asyncio.wait_for(
                     _drain(client, recorder), timeout=self._timeout_s
                 )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             error = f"Claude Agent SDK timed out after {self._timeout_s}s"
         except Exception as exc:
             logger.exception("Claude Agent SDK session failed")
@@ -151,11 +234,17 @@ class ClaudeCodePlanner(Planner):
 
 
 async def _drain(client: Any, recorder: _Recorder) -> None:
+    """Record every message; ``receive_response`` stops after the ResultMessage."""
     async for message in client.receive_response():
         recorder.observe(message)
 
 
 def _sdk_server(sdk: Any, toolkit: Toolkit) -> Any:
+    """In-process MCP server that exposes the toolkit's tools to Claude Code.
+
+    Each handler binds its tool name through a default argument; a plain
+    closure would see only the loop's last declaration.
+    """
     tools = []
     for declaration in toolkit.list_tools():
 
@@ -176,7 +265,13 @@ def _sdk_server(sdk: Any, toolkit: Toolkit) -> Any:
 
 
 class _Recorder:
-    """Write the raw message stream to JSONL and accumulate usage statistics."""
+    """Write the raw message stream to JSONL and accumulate usage statistics.
+
+    Each SDK message becomes one record,
+    ``{"type": <message class name>, "data": ...}``. ``tool_calls`` counts every
+    tool-use block under its bare name, Claude Code's own file tools included;
+    ``result.json`` also keeps the toolkit's count of harness tool calls.
+    """
 
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -204,6 +299,8 @@ class _Recorder:
                         "[claude] %s", str(getattr(block, "text", "")).strip()[:500]
                     )
         elif kind == "ResultMessage":
+            # A ResultMessage ends each response and carries its turn count,
+            # cost, and token usage.
             self.results += 1
             self.turns += int(getattr(message, "num_turns", 0) or 0)
             if (cost := getattr(message, "total_cost_usd", None)) is not None:
@@ -235,6 +332,7 @@ class _Recorder:
 
 
 def _jsonable(value: Any) -> Any:
+    """JSON form of SDK messages (dataclasses), with long values truncated."""
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {
             f.name: _jsonable(getattr(value, f.name)) for f in dataclasses.fields(value)

@@ -1,10 +1,18 @@
-"""Semantic edit operations on stable object IDs (the ``ops`` profile).
+"""Semantic edit operations on stable object IDs.
 
-Each operation rewrites the SVG source deterministically: it touches only the
-addressed elements and leaves everything else byte-for-byte equivalent after
-re-serialization. The toolkit renders and checks the result like any other
-edit. These operations are an experimental condition: compare them against
-free-form source editing to measure what structured editing buys.
+Each operation parses the SVG source, changes only the elements it addresses
+(``connect`` also adds the shared arrowhead marker when it is missing), and
+writes the tree back. Everything else comes out as a parse-and-serialize round
+trip leaves it: element order, attribute order, and comments survive; the XML
+declaration, DOCTYPE, and processing instructions are dropped, and quoting,
+attribute spacing, and character references are normalized. The toolkit
+renders and checks the result like any other edit. Agents use them for local
+edits and keep editing the file directly for anything they cannot express.
+
+Elements created here follow the representation contract
+(``docs/representation.md``): a node is a ``data-ph-role="node"`` group with
+its frame shape before its text, and an edge names its endpoints in
+``data-ph-from`` and ``data-ph-to``. No operation renames an object.
 """
 
 from __future__ import annotations
@@ -29,7 +37,11 @@ from paperharness.tools.base import ToolResult, tool, tool_error
 if TYPE_CHECKING:
     from tasks.figure.toolkit import FigureToolkit
 
+#: ID of the shared arrowhead marker; the blank figure template defines it too.
 ARROW_MARKER = "ph-arrow"
+#: Attributes ``set_attributes`` refuses: ``id`` is the object's identity across
+#: revisions, and ``data-ph-idx`` is reserved for mapping browser measurements
+#: back to elements.
 PROTECTED_ATTRIBUTES = {"id", "data-ph-idx"}
 
 
@@ -79,6 +91,11 @@ class FigureOps:
         )
         if target is None:
             return tool_error("no_text", f"{id!r} contains no <text> element")
+        # Replace the content (text and any <tspan> children) but keep the
+        # element and its attributes. With several lines, every line becomes a
+        # <tspan> at the element's x, so text-anchor aligns each line; the first
+        # stays on the original baseline and the rest stack 1.2em apart below
+        # it, so the block is not re-centered on its node.
         for child in list(target):
             target.remove(child)
         lines = text.split("\n")
@@ -135,6 +152,8 @@ class FigureOps:
         for object_id in ids:
             element = find_by_id(root, object_id)
             assert element is not None
+            # Prepending applies the shift after the element's own transform, so
+            # (dx, dy) are in the parent's units even if the element is scaled.
             existing = element.get("transform", "")
             element.set("transform", f"translate({dx:g} {dy:g}) {existing}".strip())
         self._save(root)
@@ -150,6 +169,9 @@ class FigureOps:
         """
         root = self._load()
         doomed = set(ids)
+        # The cascade follows only the IDs passed in: an edge attached to a node
+        # nested inside a deleted group stays, and edge_references then reports
+        # it as dangling.
         if cascade_edges:
             doomed |= {
                 e.get("id", "")
@@ -157,6 +179,7 @@ class FigureOps:
                 if e.get(ROLE_ATTR) == "edge"
                 and ({e.get("data-ph-from"), e.get("data-ph-to")} & set(ids))
             }
+        # ElementTree has no parent links; map every child to its parent once.
         parents = {child: parent for parent in root.iter() for child in parent}
         removed = []
         for element in list(iter_elements(root)):
@@ -198,6 +221,10 @@ class FigureOps:
         container = find_by_id(root, parent) if parent else root
         if container is None:
             return tool_error("unknown_id", f"no parent with id {parent!r}")
+        # The contract's node shape: a group with the role and canonical label,
+        # its frame rect first (the first unannotated shape it owns), then the
+        # text. Layout checks (overlap, text overflow, edge anchors,
+        # containment) measure against that frame.
         node = ET.SubElement(
             container,
             _tag(root, "g"),
@@ -207,6 +234,8 @@ class FigureOps:
             "x": f"{x:g}", "y": f"{y:g}", "width": f"{width:g}", "height": f"{height:g}",
             "rx": "8", "fill": fill, "stroke": "#4a5568", "stroke-width": "1.5",
         })  # fmt: skip
+        # The label is centered in the frame; its size follows the node height,
+        # clamped to 12-20 units.
         text = ET.SubElement(node, _tag(root, "text"), {
             "x": f"{x + width / 2:g}", "y": f"{y + height / 2:g}", "text-anchor": "middle",
             "dominant-baseline": "middle", "font-size": f"{max(12, min(20, round(height * 0.28)))}",
@@ -233,6 +262,9 @@ class FigureOps:
         root = parse_tree(text)
         if find_by_id(root, id) is not None:
             return tool_error("duplicate_id", f"id {id!r} already exists")
+        # Boxes come from source geometry (no browser): frame shapes are exact up
+        # to stroke width; an object without a frame falls back to its estimated
+        # bounding box.
         boxes = {}
         for name in (source, target):
             obj = scene.objects.get(name)
@@ -242,6 +274,9 @@ class FigureOps:
                     "unknown_id", f"no measurable object with id {name!r}"
                 )
             boxes[name] = box
+        # Each end sits where the line between the two centers leaves that
+        # object's box. Scene boxes are in canvas coordinates (origin at the
+        # viewBox origin); the path lives in the root's user units.
         start = _boundary_point(boxes[source], boxes[target].cx, boxes[target].cy)
         end = _boundary_point(boxes[target], boxes[source].cx, boxes[source].cy)
         canvas, _ = canvas_box(root)
@@ -252,6 +287,7 @@ class FigureOps:
             end[1] + canvas.y,
         )
         _ensure_marker(root)
+        # Appended to the root, so the edge paints above existing content.
         edge = ET.SubElement(root, _tag(root, "g"), {
             "id": id, ROLE_ATTR: "edge", "data-ph-from": source, "data-ph-to": target,
         })  # fmt: skip
@@ -285,6 +321,7 @@ def _boundary_point(box: BBox, toward_x: float, toward_y: float) -> tuple[float,
 
 
 def _ensure_marker(root: ET.Element) -> None:
+    """Add the shared arrowhead marker to ``<defs>`` unless an element has its ID."""
     if find_by_id(root, ARROW_MARKER) is not None:
         return
     defs = next(
@@ -294,6 +331,8 @@ def _ensure_marker(root: ET.Element) -> None:
     if defs is None:
         defs = ET.Element(_tag(root, "defs"))
         root.insert(0, defs)
+    # refX/refY put the tip of the arrowhead on the end of the path, which
+    # ``connect`` places on the target's frame.
     marker = ET.SubElement(defs, _tag(root, "marker"), {
         "id": ARROW_MARKER, "viewBox": "0 0 10 10", "refX": "10", "refY": "5",
         "markerWidth": "7", "markerHeight": "7", "orient": "auto-start-reverse",

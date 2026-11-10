@@ -1,12 +1,22 @@
 """Renderers: rasterize sources and, when possible, measure exact element boxes.
 
 * ``null``: no rasterization; geometry stays approximate. Used by offline tests.
-* ``playwright``: drives Chromium/Chrome. Rasterizes SVG and HTML, measures
-  every element's box, which makes geometry ``exact``, measures how full the
-  panels of an HTML page are, and prints sources to PDF at their canvas size.
+* ``playwright``: drives a Chromium-based browser. Rasterizes SVG and HTML,
+  measures every element's box, which makes geometry ``exact``, measures how
+  full the panels of an HTML page are, and prints sources to PDF at their
+  canvas size.
+
+The Playwright renderer prefers the system Edge (present on every Windows
+machine, nothing to download), then Chrome, then Playwright's own pinned
+Chromium. ``PAPERHARNESS_BROWSER`` selects one explicitly: ``msedge``,
+``chrome``, ``chromium`` (the pinned build, for reproducible evaluations), or a
+path to a browser executable. The browser actually used is reported by
+``Renderer.browser_info`` and recorded with every revision.
 
 ``auto`` uses Playwright and falls back to null when no browser can start.
-Playwright is imported lazily so the core works without it.
+Playwright is imported lazily so the core works without it. A Playwright
+renderer owns a browser process: whoever creates a renderer closes it
+(renderers are context managers; the CLI opens one per command).
 """
 
 from __future__ import annotations
@@ -30,13 +40,23 @@ from paperharness.utils.logging import get_logger
 logger = get_logger("render")
 T = TypeVar("T")
 
+#: Browsers tried in order when none is configured: the system Edge, the system
+#: Chrome, then Playwright's pinned Chromium build (``playwright install chromium``).
+BROWSER_CHANNELS = ("msedge", "chrome", "chromium")
+
 #: CSS pixels are 1/96 inch; PDF points are 1/72 inch.
 PT_PER_PX = 0.75
 _MEDIABOX = re.compile(
     rb"/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]"
 )
 
-#: Measures every element tagged with data-ph-idx, in the root's user units.
+#: Measures every element tagged with ``data-ph-idx`` below the root and returns
+#: ``{idx: [x, y, w, h]}`` in the root's user units: each client box is offset
+#: from the root's box, scaled per axis from CSS px to viewBox units, and shifted
+#: by the viewBox origin. The per-axis scale is exact when ``width``/``height``
+#: match the viewBox, as the SVG conventions require; letterboxing from a
+#: mismatched aspect ratio is not modeled. Elements with a zero-size box are
+#: skipped and keep their estimated geometry.
 SVG_PROBE_JS = """
 () => {
   const svg = document.documentElement;
@@ -64,6 +84,7 @@ class RenderOutput:
     """Raster and measurements of one render."""
 
     backend: str
+    #: Screenshot at ``scale`` device pixels per CSS px.
     png: bytes | None = None
     #: SVG element boxes in user units, keyed by ``data-ph-idx``.
     boxes: dict[int, BBox] | None = None
@@ -71,7 +92,10 @@ class RenderOutput:
     probe: dict[str, Any] | None = None
     #: Raw panel and column fill measurements (see ``canvas.fill.FILL_PROBE_JS``).
     fill: dict[str, Any] | None = None
+    #: ID overlay of an HTML page. SVG overlays are separate renders of an
+    #: overlay source (see ``canvas.overlay``).
     overlay_png: bytes | None = None
+    #: Why the render failed; the raster and measurement fields are then empty.
     error: str | None = None
 
 
@@ -114,8 +138,13 @@ def pdf_page_sizes(data: bytes) -> list[tuple[float, float]]:
 class Renderer(ABC):
     """Rasterize and measure SVG figures and HTML pages."""
 
+    #: Backend name, recorded with every revision and run.
     name = "base"
-    exact_geometry = False
+
+    @property
+    def browser_info(self) -> dict[str, str] | None:
+        """Browser name and version once one has started; ``None`` without a browser."""
+        return None
 
     @abstractmethod
     def render_svg(
@@ -126,7 +155,15 @@ class Renderer(ABC):
         scale: float = 1.0,
         rasterize: bool = True,
     ) -> RenderOutput:
-        """Render SVG source; relative asset references resolve against ``base_dir``."""
+        """Render SVG source and measure its annotated elements.
+
+        Args:
+            svg_text: SVG source. Only elements carrying ``data-ph-idx`` (see
+                ``canvas.svg.annotate_indices``) are measured.
+            base_dir: Directory that relative asset references resolve against.
+            scale: Device pixels per CSS px of the screenshot.
+            rasterize: Whether to take a screenshot; measuring does not depend on it.
+        """
 
     def render_html(
         self,
@@ -193,27 +230,38 @@ class PlaywrightRenderer(Renderer):
 
     All Playwright calls run on one dedicated thread because the sync API is
     bound to the thread that started it, while tool calls arrive on worker
-    threads. Set ``PAPERHARNESS_BROWSER`` to a Chrome/Chromium executable to
-    skip ``playwright install chromium``.
+    threads. The browser starts on first use (or on :meth:`start`); every
+    render and print opens a fresh page and closes it afterwards.
     """
 
     name = "playwright"
-    exact_geometry = True
 
     def __init__(
         self, *, executable_path: str | None = None, channel: str | None = None
     ) -> None:
-        self._executable_path = executable_path or os.environ.get(
-            "PAPERHARNESS_BROWSER"
-        )
+        # Explicit arguments win; otherwise PAPERHARNESS_BROWSER names a channel
+        # from BROWSER_CHANNELS or the path of a browser executable.
+        choice = os.environ.get("PAPERHARNESS_BROWSER", "").strip()
+        if executable_path is None and channel is None and choice:
+            if choice.lower() in BROWSER_CHANNELS:
+                channel = choice.lower()
+            else:
+                executable_path = choice
+        self._executable_path = executable_path
         self._channel = channel
         self._executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="playwright"
         )
         self._playwright: Any = None
         self._browser: Any = None
+        self._browser_info: dict[str, str] | None = None
+
+    @property
+    def browser_info(self) -> dict[str, str] | None:
+        return self._browser_info
 
     def _call(self, function: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+        """Run ``function`` on the Playwright thread and wait for its result."""
         return self._executor.submit(function, *args, **kwargs).result()
 
     def start(self) -> None:
@@ -221,36 +269,43 @@ class PlaywrightRenderer(Renderer):
         self._call(self._ensure_browser)
 
     def _ensure_browser(self) -> None:
+        """Start Playwright and the first candidate browser that launches."""
         if self._browser is not None:
             return
         from playwright.sync_api import sync_playwright
 
         self._playwright = sync_playwright().start()
-        if self._executable_path:
-            attempts: list[dict[str, Any]] = [
-                {"executable_path": self._executable_path}
-            ]
-        elif self._channel:
-            attempts = [{"channel": self._channel}]
-        else:
-            attempts = [{}, {"channel": "chrome"}]
         errors: list[str] = []
-        for kwargs in attempts:
+        for label, kwargs in self._candidates():
             try:
                 self._browser = self._playwright.chromium.launch(**kwargs)
-                logger.info(
-                    "playwright browser launched (%s)", kwargs or "bundled chromium"
-                )
-                return
             except Exception as exc:
-                errors.append(f"{kwargs or 'bundled'}: {str(exc).splitlines()[0]}")
+                # Keep the first line of each error so the final message stays short.
+                errors.append(f"{label}: {str(exc).splitlines()[0]}")
+                continue
+            self._browser_info = {"name": label, "version": self._browser.version}
+            logger.info("browser launched: %s %s", label, self._browser.version)
+            return
+        # Stop the driver so nothing is left running; a later call starts over.
         self._playwright.stop()
         self._playwright = None
         raise RuntimeError(
             "no browser available for Playwright ("
             + "; ".join(errors)
-            + "). Run `playwright install chromium` or set PAPERHARNESS_BROWSER."
+            + "). Install Microsoft Edge or Chrome, run `playwright install chromium`,"
+            " or set PAPERHARNESS_BROWSER."
         )
+
+    def _candidates(self) -> list[tuple[str, dict[str, Any]]]:
+        """Browsers to try, in order, as (label, launch options).
+
+        An explicit executable or channel is the only candidate: a configured
+        choice never falls back to another browser.
+        """
+        if self._executable_path:
+            return [("custom", {"executable_path": self._executable_path})]
+        names = [self._channel] if self._channel else BROWSER_CHANNELS
+        return [(name, _launch_options(name)) for name in names]
 
     def render_svg(
         self,
@@ -270,6 +325,8 @@ class PlaywrightRenderer(Renderer):
         # Place the file beside the source so relative asset links resolve.
         temporary = base_dir / f".ph-render-{uuid.uuid4().hex}.svg"
         temporary.write_text(svg_text, encoding="utf-8")
+        # The viewport is the canvas in CSS px; ``scale`` only sets the pixel
+        # density of the screenshot, so measured boxes do not depend on it.
         page = self._browser.new_page(viewport=viewport, device_scale_factor=scale)
         try:
             page.goto(temporary.as_uri())
@@ -281,10 +338,12 @@ class PlaywrightRenderer(Renderer):
                 else None
             )
         except Exception as exc:
+            # Page failures are reported in the output, not raised.
             return RenderOutput(backend=self.name, error=f"{type(exc).__name__}: {exc}")
         finally:
             page.close()
             temporary.unlink(missing_ok=True)
+        # JSON object keys arrive as strings.
         boxes = {int(index): BBox.from_list(values) for index, values in raw.items()}
         return RenderOutput(backend=self.name, png=png, boxes=boxes)
 
@@ -318,6 +377,7 @@ class PlaywrightRenderer(Renderer):
         try:
             page.goto(html_path.resolve().as_uri())
             page.wait_for_load_state("load")
+            # Wait for web fonts so measurements and screenshots use final metrics.
             page.evaluate(
                 "() => document.fonts ? document.fonts.ready.then(() => true) : true"
             )
@@ -331,6 +391,8 @@ class PlaywrightRenderer(Renderer):
                 logger.warning("fill measurement failed: %s", exc)
             overlay_png = None
             if overlay:
+                # The overlay adds elements to the page, so it comes after every
+                # measurement and the plain screenshot.
                 page.evaluate(HTML_OVERLAY_JS)
                 overlay_png = page.screenshot(full_page=True)
         except Exception as exc:
@@ -367,6 +429,8 @@ class PlaywrightRenderer(Renderer):
             )
             # Print the layout that was rendered and measured, not print styles.
             page.emulate_media(media="screen")
+            # One page of exactly the canvas size with no margins, so the PDF
+            # has the geometry of the render (``PdfOutput.fits_canvas`` checks it).
             data = page.pdf(
                 width=f"{viewport['width']}px",
                 height=f"{viewport['height']}px",
@@ -385,6 +449,7 @@ class PlaywrightRenderer(Renderer):
         )
 
     def close(self) -> None:
+        # Playwright objects must be closed on the thread that created them.
         def shutdown() -> None:
             if self._browser is not None:
                 self._browser.close()
@@ -398,7 +463,13 @@ class PlaywrightRenderer(Renderer):
             self._executor.shutdown(wait=True)
 
 
+def _launch_options(name: str) -> dict[str, Any]:
+    """Playwright launch options for a name in ``BROWSER_CHANNELS``."""
+    return {} if name == "chromium" else {"channel": name}
+
+
 def _pixels(value: str | None) -> float | None:
+    """A length attribute in CSS px; ``None`` if missing, a percentage, or invalid."""
     if not value or value.strip().endswith("%"):
         return None
     from paperharness.canvas.svg import _length
@@ -430,6 +501,8 @@ def make_renderer(name: str = "auto") -> Renderer:
             )
         return RENDERERS[name]()
     try:
+        # Start now so a missing browser falls back to null here rather than
+        # failing at the first render.
         renderer = PlaywrightRenderer()
         renderer.start()
         return renderer

@@ -7,6 +7,7 @@ An object counts as changed only when its *own* content changes: its
 attributes, its directly owned text, or its own frame (or box when it has no
 frame). A group whose member node was renamed is not itself changed, so a
 diff names the objects that actually changed rather than their containers.
+HTML scenes record no text runs, so there an object's whole text is compared.
 """
 
 from __future__ import annotations
@@ -24,12 +25,14 @@ class SceneDiff:
 
     added: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
-    #: Changed object ID to the names of the changed fields.
+    #: Changed object ID to the names of the changed fields: ``role``, ``tag``,
+    #: ``label``, ``parent``, ``edge_from``, ``edge_to``, ``source``, ``style``
+    #: (presentation attributes), ``geometry`` (frame, else box), ``texts``.
     changed: dict[str, list[str]] = field(default_factory=dict)
     unchanged: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable summary."""
+        """Return a JSON-serializable summary; unchanged objects are only counted."""
         return {
             "added": self.added,
             "removed": self.removed,
@@ -99,6 +102,7 @@ def _changed_fields(
 
 
 def _moved(a: BBox | None, b: BBox | None, tolerance: float) -> bool:
+    """Whether x, y, w, or h differ by more than ``tolerance``, or only one box exists."""
     if a is None or b is None:
         return (a is None) != (b is None)
     return any(

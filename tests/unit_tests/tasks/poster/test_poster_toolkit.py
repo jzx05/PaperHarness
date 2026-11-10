@@ -8,7 +8,6 @@ from paperharness.canvas.html import parse_html_structure
 from paperharness.canvas.render import NullRenderer
 from paperharness.session.runner import prepare_workspace
 from paperharness.tasks import RunConfig, get_task_spec, get_toolkit
-from paperharness.tools.profile import get_profile
 from tests.unit_tests.helpers import UnsetArgs, edge, node, svg_doc
 
 
@@ -45,9 +44,8 @@ def test_import_figure_records_provenance(tmp_path: Path) -> None:
         poster_spec, tmp_path / "poster", options=options, paper_file=None
     )
     config = RunConfig(
-        task="poster", run_tag="t", run_dir=tmp_path / "run",
-        profile=get_profile("inspect"), options=options,
-    )  # fmt: skip
+        task="poster", run_tag="t", run_dir=tmp_path / "run", options=options
+    )
     toolkit = get_toolkit(
         "poster", workspace=poster_ws, config=config, renderer=NullRenderer()
     )

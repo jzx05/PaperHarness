@@ -5,12 +5,17 @@
 * ``capture`` commits the current source as a revision: measure (parse and
   render), run checks, store artifacts. ``render`` and every tool that changes
   the source end with a capture, so each step of the agent leaves an
-  inspectable state.
-* Observations are filtered by the harness profile; the stored revision and
-  the verdict are not, which keeps profiles comparable.
+  inspectable state, and every observation returns the full feedback: the
+  render, the ID overlay, the object scene, and the check findings.
 * Each session starts from a baseline revision that holds the starting
   source; it is recorded first unless the latest revision already matches.
   ``diff_revisions`` compares against it by default.
+* A revision stands for the current source only while their hashes match.
+  The agent can also edit the source with its own file tools, which bypass
+  capture, so the toolkit compares hashes before reusing a revision.
+* ``verdict`` is the environment's judgement of the current source, kept
+  apart from the agent's ``finish`` claim; ``final_verdict`` judges the state
+  a run ends in.
 """
 
 from __future__ import annotations
@@ -32,7 +37,6 @@ from paperharness.session.history import Revision
 from paperharness.sources.paper import Paper, PaperTools
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess
-from paperharness.tools.profile import HarnessProfile
 from paperharness.tools.toolkit import Toolkit, Verdict
 from paperharness.utils.logging import get_logger
 
@@ -43,10 +47,16 @@ logger = get_logger("canvas_toolkit")
 class Measurement:
     """Result of measuring one source state."""
 
+    #: Parsed scene; ``None`` when the source does not parse.
     scene: Scene | None
+    #: Render of the source; ``None`` when nothing was rasterized.
     png: bytes | None = None
+    #: The render with object IDs and boxes drawn on top.
     overlay_png: bytes | None = None
+    #: Parse or render error. The scene may still be set, e.g. parsed from
+    #: source when the browser failed.
     error: str | None = None
+    #: Name of the renderer that measured the source.
     backend: str = "null"
     #: Panel and column fill (``FillReport.to_dict()``); HTML with a browser only.
     fill: dict[str, Any] | None = None
@@ -63,7 +73,6 @@ class CanvasToolkit(Toolkit):
         *,
         workspace: Workspace,
         renderer: Renderer,
-        profile: HarnessProfile,
         check_context: CheckContext,
         access: FileAccess,
         paper: Paper | None = None,
@@ -71,16 +80,13 @@ class CanvasToolkit(Toolkit):
         trace_path: Path | None = None,
         render_scale: float = 1.0,
     ) -> None:
-        super().__init__(
-            access=access, profile=profile, variables=variables, trace_path=trace_path
-        )
+        super().__init__(access=access, variables=variables, trace_path=trace_path)
         self.workspace = workspace
         self.history = workspace.history
         self.renderer = renderer
         self.check_context = check_context
+        #: Device pixels per CSS px of stored renders.
         self.render_scale = render_scale
-        #: Scenes and reports held back from disk while the profile hides them.
-        self._deferred: dict[int, dict[str, Any]] = {}
         self._register_canvas_tools()
         if paper is not None:
             self.add_tools(iter_tools(PaperTools(paper)))
@@ -108,27 +114,36 @@ class CanvasToolkit(Toolkit):
         action: str,
         command: Mapping[str, Any] | None = None,
         *,
-        rasterize: bool | None = None,
+        rasterize: bool = True,
     ) -> tuple[Revision, CheckReport | None, Measurement]:
-        """Measure the current source, run checks, and record a revision."""
+        """Measure the current source, run checks, and record a revision.
+
+        ``rasterize=False`` skips the render and overlay images, e.g. when only
+        the verdict is needed. Measuring is unaffected.
+        """
+        # The revision keeps the exact bytes (they are hashed); measuring reads
+        # a decoded copy.
         source = self.workspace.source_bytes()
-        if rasterize is None:
-            rasterize = self.profile.render_image or self.profile.overlay
         measurement = self.measure(
             source.decode("utf-8", errors="replace"),
             rasterize=rasterize,
-            overlay=self.profile.overlay and rasterize,
+            overlay=rasterize,
         )
+        # Observations and verdicts are rebuilt from these stored files, so the
+        # agent sees exactly what the history records.
         report = None
+        artifacts: dict[str, Any] = {}
         if measurement.scene is not None:
             report = run_checks(measurement.scene, self.checks, self.check_context)
-        structured: dict[str, Any] = {}
-        if measurement.scene is not None:
-            structured["scene.json"] = measurement.scene.to_dict()
-        if report is not None:
-            structured["report.json"] = report.to_dict()
+            artifacts["scene.json"] = measurement.scene.to_dict()
+            artifacts["report.json"] = report.to_dict()
         if measurement.fill is not None:
-            structured["fill.json"] = measurement.fill
+            artifacts["fill.json"] = measurement.fill
+        if measurement.png:
+            artifacts["render.png"] = measurement.png
+        if measurement.overlay_png:
+            artifacts["overlay.png"] = measurement.overlay_png
+        # Small status kept in the manifest (see ``RevisionHistory.record``).
         summary = {
             "passed": bool(report and report.passed and not measurement.error),
             "counts": report.counts() if report else None,
@@ -136,67 +151,28 @@ class CanvasToolkit(Toolkit):
             "renderer": measurement.backend,
             "geometry": measurement.scene.geometry if measurement.scene else None,
         }
-        # Feedback the profile hides must not sit where the agent's own file
-        # tools can read it: hold it back until the session ends.
-        hide_report = not self.profile.structured_report
-        held = {name: value for name, value in structured.items() if self._hidden(name)}
-        artifacts: dict[str, Any] = {
-            name: value for name, value in structured.items() if name not in held
-        }
-        if measurement.png:
-            artifacts["render.png"] = measurement.png
-        if measurement.overlay_png:
-            artifacts["overlay.png"] = measurement.overlay_png
-        visible = (
-            {k: summary[k] for k in ("error", "renderer", "geometry")}
-            if hide_report
-            else summary
-        )
+        if (browser := self.renderer.browser_info) is not None:
+            summary["browser"] = browser
         revision = self.history.record(
             action=action,
             source_name=self.workspace.source_name,
             source=source,
             artifacts=artifacts,
-            summary=visible,
+            summary=summary,
             command=command,
         )
-        if held or hide_report:
-            self._deferred[revision.index] = {
-                "artifacts": held,
-                "summary": summary if hide_report else {},
-            }
         return revision, report, measurement
 
-    def _hidden(self, name: str) -> bool:
-        """Whether the profile keeps a structured artifact from the agent."""
-        if name == "fill.json":
-            return not self.profile.fill_report
-        return not self.profile.structured_report
-
     def structured(self, revision: Revision, name: str) -> Any | None:
-        """Read ``scene.json`` or ``report.json`` of a revision, including held-back results."""
+        """Read a JSON artifact (``scene.json``, ``report.json``, ``fill.json``) of a revision."""
         if name in revision.files:
             return self.history.read_json(revision.index, name)
-        held = self._deferred.get(revision.index)
-        return held["artifacts"].get(name) if held else None
+        return None
 
     def scene_at(self, index: int) -> Scene | None:
-        """Scene of a revision, including held-back results; ``None`` if it has none."""
+        """Scene of a revision; ``None`` if it has none."""
         data = self.structured(self.history.get(index), "scene.json")
         return Scene.from_dict(data) if data is not None else None
-
-    def flush_deferred(self) -> None:
-        """Write held-back scenes, reports, and summaries into their revisions."""
-        for index, held in sorted(self._deferred.items()):
-            self.history.amend(
-                index, artifacts=held["artifacts"], summary=held["summary"]
-            )
-        self._deferred.clear()
-
-    def close(self) -> None:
-        """Persist held-back results so the history is complete after the session."""
-        self.flush_deferred()
-        super().close()
 
     def sync_baseline(self) -> int:
         """Return the revision holding the current source, recording a ``baseline`` if none does."""
@@ -207,6 +183,7 @@ class CanvasToolkit(Toolkit):
         return revision.index
 
     def _source_unchanged(self) -> Revision | None:
+        """The latest revision if it holds the current source, else ``None``."""
         latest = self.history.latest()
         if (
             latest is not None
@@ -220,9 +197,18 @@ class CanvasToolkit(Toolkit):
     # ------------------------------------------------------------------
 
     def observe(self, *, command: dict[str, Any], result: ToolResult) -> ToolResult:
+        """Record the state after a stateful tool and return what the agent sees.
+
+        The tool's own data and images come first; the new revision's
+        observation is merged after them and wins on conflicting keys.
+        """
         unchanged = self._source_unchanged()
+        # A failed call leaves nothing new to record while the source still
+        # matches the latest revision.
         if result.is_error and unchanged is not None:
             return result
+        # Rendering an unchanged, measured source reuses its revision instead of
+        # recording a duplicate.
         if (
             unchanged is not None
             and command["tool"] == "render"
@@ -240,18 +226,26 @@ class CanvasToolkit(Toolkit):
         return observation
 
     def _observation(self, revision: Revision) -> ToolResult:
-        """Build the agent-facing view of a revision under the active profile."""
+        """Build the agent-facing view of a revision from its stored files.
+
+        ``data`` holds the revision index, ``rendered`` or an ``error``, a scene
+        summary and the check report (at most 25 findings, errors first), and
+        fill counts when measured; ``images`` holds the render and the ID
+        overlay when stored.
+        """
         data: dict[str, Any] = {"revision": revision.index}
+        scene = self.structured(revision, "scene.json")
+        report = self.structured(revision, "report.json")
         error = revision.summary.get("error")
         if error:
-            code = "parse_error" if "parse" in error.lower() else "render_error"
+            # Without a scene the source itself did not parse; with one, it
+            # parsed and the browser failed to render it.
+            code = "parse_error" if scene is None else "render_error"
             data["error"] = {"code": code, "message": error}
         else:
             data["rendered"] = True
         images: list[bytes] = []
-        scene = self.structured(revision, "scene.json")
-        report = self.structured(revision, "report.json")
-        if self.profile.structured_report and scene is not None and report is not None:
+        if scene is not None and report is not None:
             roles = Counter(item["role"] for item in scene.get("objects", []))
             data["scene"] = {
                 "kind": scene.get("kind"),
@@ -260,26 +254,32 @@ class CanvasToolkit(Toolkit):
                 "objects_by_role": dict(roles),
             }
             data["report"] = CheckReport.from_dict(report).to_dict(limit=25)
-        fill = (
-            self.structured(revision, "fill.json") if self.profile.fill_report else None
-        )
+        fill = self.structured(revision, "fill.json")
         if fill is not None:
             data["fill"] = fill.get("counts")
-        if self.profile.render_image and "render.png" in revision.files:
-            images.append(self.history.read_bytes(revision.index, "render.png"))
-        if self.profile.overlay and "overlay.png" in revision.files:
-            images.append(self.history.read_bytes(revision.index, "overlay.png"))
+        for name in ("render.png", "overlay.png"):
+            if name in revision.files:
+                images.append(self.history.read_bytes(revision.index, name))
         return ToolResult(data=data, images=images)
 
     def verdict(self) -> Verdict:
-        """Judge the current source with this task's checks."""
+        """Judge the current source with this task's checks.
+
+        ``finish`` consults this. The latest revision is reused when it holds
+        the current source and has a report; otherwise a revision is recorded
+        without images, which the judgement does not need.
+        """
         latest = self._source_unchanged()
         if latest is None or self.structured(latest, "report.json") is None:
             latest, _, _ = self.capture("verdict", rasterize=False)
         return self._verdict_of(latest)
 
     def final_verdict(self) -> Verdict:
-        """Verdict of the final state, recording a rasterized revision for review."""
+        """Verdict of the state a run ends in, as reported in the run record.
+
+        Unlike :meth:`verdict`, the judged revision must include a render when a
+        browser is available, so the final state can be reviewed.
+        """
         latest = self._source_unchanged()
         if (
             latest is None
@@ -290,7 +290,9 @@ class CanvasToolkit(Toolkit):
         return self._verdict_of(latest)
 
     def _verdict_of(self, revision: Revision) -> Verdict:
+        """Verdict from a revision's stored report and measurement error."""
         data = self.structured(revision, "report.json")
+        # No report means the source could not be measured; that alone fails.
         if data is None:
             message = revision.summary.get("error") or "no report"
             return Verdict(
@@ -304,6 +306,8 @@ class CanvasToolkit(Toolkit):
         report = CheckReport.from_dict(data)
         error = revision.summary.get("error")
         findings = report.to_dict()["findings"]
+        # A render error fails the verdict even when the checks passed on the
+        # scene parsed from source.
         if error:
             findings.insert(
                 0, {"check": "render", "severity": "error", "message": error}
@@ -319,8 +323,10 @@ class CanvasToolkit(Toolkit):
     def print_pdf(self, revision: int = -1) -> tuple[Revision, PdfOutput]:
         """Print a revision's source to a PDF of the canvas size.
 
-        The PDF is stored with the revision as ``print.pdf``. Printing works on
-        a copy beside the workspace source so relative asset links resolve.
+        The PDF is stored with the revision as ``print.pdf``, and the page check
+        goes into its summary. Printing works on a copy of the revision's
+        snapshot placed beside the workspace source, so relative asset links
+        resolve as they do for the live source.
         """
         stored = self.history.get(revision)
         source = self.history.read_bytes(stored.index, stored.source_name)
@@ -359,11 +365,9 @@ class CanvasToolkit(Toolkit):
         tools = CanvasTools(self)
         self.add_tool(tools.render)
         self.add_tool(tools.restore_revision)
-        if self.profile.render_image:
-            self.add_tool(tools.view_revision)
-        if self.profile.structured_report:
-            self.add_tool(tools.inspect_objects)
-            self.add_tool(tools.diff_revisions)
+        self.add_tool(tools.view_revision)
+        self.add_tool(tools.inspect_objects)
+        self.add_tool(tools.diff_revisions)
 
 
 class CanvasTools:
@@ -379,6 +383,8 @@ class CanvasTools:
         Args:
             note: One line describing what changed since the last render.
         """
+        # The capture happens in ``CanvasToolkit.observe``, which runs after
+        # every stateful tool; this tool only passes the note along.
         return ToolResult(data={"note": note} if note else {})
 
     @tool
@@ -388,6 +394,8 @@ class CanvasTools:
         Args:
             revision: Revision index to restore.
         """
+        # History is append-only: the capture after this tool records the
+        # restored source as a new revision.
         history = self._toolkit.history
         stored = history.get(revision)
         source = history.read_bytes(stored.index, stored.source_name)
@@ -437,6 +445,7 @@ class CanvasTools:
             if (not ids or obj.id in ids) and (not role or obj.role == role)
         ]
         missing = sorted(set(ids or ()) - set(scene.objects))
+        # The listing is capped at 200 objects; ``ids`` and ``role`` narrow it.
         data: dict[str, Any] = {
             "revision": latest.index,
             "geometry": scene.geometry,
@@ -444,6 +453,8 @@ class CanvasTools:
         }
         if missing:
             data["missing_ids"] = missing
+        # Edits made outside the toolkit, e.g. with the agent's own file tools,
+        # are not measured until the next capture; say when the scene lags.
         if toolkit.workspace.source_sha256() != latest.source_sha256:
             data["stale"] = (
                 "the source changed after this revision; call render to refresh"

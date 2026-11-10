@@ -2,8 +2,9 @@
 
 * stdio: lets any MCP client (an interactive Claude Code or Codex session,
   an IDE) use the harness tools on a workspace. See ``paperharness mcp``.
-* HTTP: an in-process server for the Codex SDK, which reaches MCP servers by
-  URL; the toolkit and its renderer stay in this process.
+* HTTP: a loopback server for agents that reach MCP servers by URL (the Codex
+  SDK, and DeepSeek Harness through a Cordis patch). The toolkit and its
+  renderer stay in this process.
 
 Both serve the same declarations; the toolkit validates arguments.
 """
@@ -52,8 +53,11 @@ def build_server(toolkit: Toolkit, *, instructions: str | None = None) -> Any:
             for item in toolkit.list_tools()
         ]
 
+    # Arguments are validated by the toolkit, which returns structured
+    # `bad_arguments` errors.
     @server.call_tool(validate_input=False)
     async def _call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
+        # Namespaced names (mcp__paperharness__render) are accepted as well.
         result = await call_tool_async(toolkit, strip_mcp_prefix(name), arguments or {})
         return types.CallToolResult(
             content=mcp_content(result), isError=result.is_error
@@ -63,7 +67,10 @@ def build_server(toolkit: Toolkit, *, instructions: str | None = None) -> Any:
 
 
 async def serve_stdio(toolkit: Toolkit) -> None:
-    """Serve the toolkit over stdio until the client disconnects."""
+    """Serve the toolkit over stdio until the client disconnects.
+
+    stdout carries the protocol; project logs go to stderr.
+    """
     from mcp.server.stdio import stdio_server
 
     server = build_server(toolkit)
@@ -74,7 +81,12 @@ async def serve_stdio(toolkit: Toolkit) -> None:
 
 
 class HttpMcpServer:
-    """Streamable-HTTP MCP server on a background thread bound to 127.0.0.1."""
+    """Streamable-HTTP MCP server on a background thread bound to 127.0.0.1.
+
+    uvicorn runs its own event loop on a daemon thread. Requests are stateless
+    and answered with plain JSON rather than SSE streams; all run state lives
+    in the toolkit.
+    """
 
     def __init__(
         self,
@@ -107,6 +119,8 @@ class HttpMcpServer:
             json_response=True,
         )
 
+        # The session manager's task group must run before any request arrives,
+        # so the ASGI lifespan enters it at startup and holds it until shutdown.
         async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
             if scope["type"] == "lifespan":
                 await receive()
@@ -130,6 +144,8 @@ class HttpMcpServer:
             target=self._server.run, name="mcp-http", daemon=True
         )
         self._thread.start()
+        # Wait until uvicorn listens; a thread that died (e.g. the port was
+        # taken) fails fast instead of waiting out the timeout.
         deadline = time.monotonic() + timeout_s
         while not self._server.started:
             if not self._thread.is_alive() or time.monotonic() > deadline:
@@ -148,6 +164,11 @@ class HttpMcpServer:
 
 
 def _free_port(host: str) -> int:
+    """A port the OS reports free on ``host``.
+
+    The probe socket closes before uvicorn binds the port, so a rare collision
+    in between surfaces as a start failure.
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind((host, 0))
         return int(probe.getsockname()[1])
