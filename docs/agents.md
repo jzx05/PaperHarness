@@ -34,7 +34,7 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 ## Claude Code（默认）
 
 - **隔离**：工具挂在进程内的 SDK MCP server 上。设置了 `setting_sources=[]`，不加载用户的 CLAUDE.md、hooks、插件和设置；harness 自己的 hooks 照常生效。
-- **领域说明**：写进运行目录下的 `append_system_prompt.md`，再用 `--append-system-prompt-file` 追加到 Claude Code 默认的系统提示词后面。走文件是为了避开 Windows 命令行的长度上限。
+- **领域说明**：写进运行目录下的 `append_system_prompt.md`，再用 `--append-system-prompt-file` 追加到 Claude Code 默认的系统提示词后面。走文件是为了支持较长的提示词内容。
 - **认证**：`setting_sources=[]` 时，`~/.claude/settings.json` 里的 `env` 不会被加载，配在那里的中转站也就连不上。所以 harness 启动时自己读这份 `env`，只挑出连接需要的变量，通过 SDK 的 `env` 参数传入：
   - `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_API_KEY`；
   - 模型名：`ANTHROPIC_MODEL`、`ANTHROPIC_SMALL_FAST_MODEL`、`ANTHROPIC_DEFAULT_*_MODEL`、`CLAUDE_CODE_SUBAGENT_MODEL`；

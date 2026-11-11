@@ -15,11 +15,22 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from paperharness.fonts.sets import FontSet, get_font_set
-from paperharness.toolbox.docker import run_container
 from paperharness.utils.io import write_text_atomic
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("texrender")
+
+# Check if TeX Live is available on the system
+def _check_tex_available() -> tuple[bool, str]:
+    """Check if xelatex and dvisvgm are available."""
+    import shutil
+    xelatex = shutil.which("xelatex")
+    dvisvgm = shutil.which("dvisvgm")
+    if not xelatex:
+        return False, "xelatex not found. Install TeX Live: apt install texlive-xetex"
+    if not dvisvgm:
+        return False, "dvisvgm not found. Install TeX Live: apt install texlive-binaries"
+    return True, ""
 
 #: Template for a standalone LaTeX document with one inline math formula.
 TEX_TEMPLATE = r"""\documentclass{{standalone}}
@@ -92,13 +103,21 @@ def render_formula(
     tex_file = cache_dir / f"{key}.tex"
     write_text_atomic(tex_file, tex_source)
 
+    # Check if TeX is available
+    tex_ok, tex_error = _check_tex_available()
+    if not tex_ok:
+        return FormulaResult(svg="", bbox=(0, 0, 0, 0), error=tex_error)
+
     try:
         # Step 1: XeLaTeX compiles .tex → .xdv (no PDF)
         try:
-            run_container(
-                f"xelatex -no-pdf -interaction=nonstopmode -output-directory=/work /work/{tex_file.name}",
-                volumes={cache_dir: "/work"},
+            result = subprocess.run(
+                ["xelatex", "-no-pdf", "-interaction=nonstopmode",
+                 f"-output-directory={cache_dir}", str(tex_file)],
+                cwd=cache_dir,
+                capture_output=True,
                 timeout=30.0,
+                check=True,
             )
         except subprocess.CalledProcessError as exc:
             log = (exc.stdout or b"").decode("utf-8", errors="replace")
@@ -110,10 +129,13 @@ def render_formula(
         if not xdv_file.is_file():
             return FormulaResult(svg="", bbox=(0, 0, 0, 0), error="XeLaTeX did not produce XDV")
 
-        run_container(
-            f"dvisvgm --no-fonts --exact-bbox --output=/work/{key}.svg /work/{key}.xdv",
-            volumes={cache_dir: "/work"},
+        subprocess.run(
+            ["dvisvgm", "--no-fonts", "--exact-bbox",
+             f"--output={svg_path}", str(xdv_file)],
+            cwd=cache_dir,
+            capture_output=True,
             timeout=15.0,
+            check=True,
         )
 
         if not svg_path.is_file():

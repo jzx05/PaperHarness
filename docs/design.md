@@ -9,7 +9,7 @@
 - **工具优先。** 目标是在真实论文上稳定地出图。研究主张不在当前范围内，等工具在足够多的论文上跑通、看清失败模式之后再考虑。
 - **目标导向。** 按 Harness VLA 的思路组织：agent 负责规划，一组固定的成熟工具负责执行，成败由环境判定，不看 agent 自己怎么说。
 - **生产级的质量标准，只供个人使用。** 不开源、不分发、不商业化。选型只看好不好用，不考虑许可证。
-- **Windows 原生。** 不依赖 WSL，也不依赖需要另装的系统软件。
+- **跨平台支持。** 主要在 Linux 上使用，只依赖 pip 能装的库和 Playwright 自带的 Chromium。
 - **产品全英文。** 界面、意图问题、报告、给模型的提示词、图里的文字都用英文。项目文档仍用中文。
 - **v1 只做方法图。** 方法图是 paper2assets 产出的第一种素材。paper2poster 暂停，poster 任务的代码在 M1 删除，以后恢复时直接读素材包重写。
 
@@ -32,7 +32,7 @@
 | Harness VLA | PaperHarness |
 |---|---|
 | 现成 coding agent 当 planner | Claude Code（默认），可切换 Codex 或 DeepSeek Harness |
-| 解析型 primitive：少而固定，agent 不能扩充 | 渲染、测量、检查、版本对比、语义编辑、导出。都封装成熟工具：Edge/Playwright、PyMuPDF、pylatexenc、python-pptx |
+| 解析型 primitive：少而固定，agent 不能扩充 | 渲染、测量、检查、版本对比、语义编辑、导出。都封装成熟工具：Chromium/Playwright、PyMuPDF、pylatexenc、python-pptx |
 | 模型型 primitive：冻结的 VLA，可重试 | 冻结的生图模型 gpt-image-2：画整图快速版，以及代码画不好的局部素材（§10） |
 | 观测：RGB-D | 渲染图、ID 叠加图、对象场景、检查报告 |
 | 成败以仿真器的 `terminated` 为准 | 成败以硬门槛为准（§8）；agent 调用 `finish` 只是声明 |
@@ -58,7 +58,7 @@ Reel 有几处不足，正是 PaperHarness 要补的：
 
 - **最终检查太弱。** 它只检查 4 个文件存在、并且超过一定大小（`paper2poster/scripts/utils/deliverables.py:45`）。填充达标只写在指令里，最终检查并不查；"填满"的阈值在文档和代码里也不一致。
 - **不读本地 LaTeX。** 用 `--images` 传入的本地原图图注为空，选图脚本永远不会用它们。
-- **只能在 Linux 上跑。** 它依赖 poppler、fontconfig、LibreOffice；html2pptx 还会往用户目录装字体、改字体配置。
+- **依赖系统软件。** 它依赖 poppler、fontconfig、LibreOffice；html2pptx 还会往用户目录装字体、改字体配置。
 
 Reel 原版只作参考，放在 `reference/reel/`，产品里不调用它的脚本。
 
@@ -214,7 +214,7 @@ agent 同时写出给生图模型的提示词。规格写完就冻结，记下�
 
 ## 12. Dashboard
 
-dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面并用 Edge 打开，由 harness 启动 agent。
+dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面并在默认浏览器中打开，由 harness 启动 agent。
 
 | 页面 | 内容 |
 |---|---|
@@ -240,7 +240,7 @@ dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面
 
 ## 14. Agent 与认证
 
-- **默认用 `claude_code`**（Claude Agent SDK）。SDK 的 Windows 安装包自带 `claude.exe`。很长的 system prompt 改用文件形式传入，避免超出命令行长度上限。
+- **默认用 `claude_code`**（Claude Agent SDK）。很长的 system prompt 改用文件形式传入，避免超出命令行长度上限。
 - **认证**：
   - 启动时，只从 `~/.claude/settings.json` 的 `env` 里读取连接中转站所需的变量（`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、各个模型名等），通过 SDK 的 `env` 参数传进去。终端里设了同名变量的话，以终端为准。
   - 仍然保持 `setting_sources=[]`，不加载 CLAUDE.md、hooks、其他插件和记忆。
@@ -251,21 +251,21 @@ dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面
 
 ## 15. 运行环境与依赖
 
-- **系统和工具链**：Windows 11，Python 3.12 及以上（本机用 3.13），用 uv 管理环境。
-- **浏览器**：必须有，按 Edge → Chrome → Playwright 固定版本 Chromium 的顺序找，也可以用 `PAPERHARNESS_BROWSER` 指定；一个都找不到就报错，不做估算兜底。评测固定用 Playwright 的 Chromium，保证几何测量在不同机器上可比；每条版本记录都写下浏览器名称和版本号。本机已有 Edge 157 和 Chrome。
+- **系统和工具链**：Linux，Python 3.12 及以上（推荐 3.13），用 pip 或 uv 管理环境。
+- **浏览器**：必须有，按 Playwright 固定版本 Chromium → Chrome 的顺序找，也可以用 `PAPERHARNESS_BROWSER` 指定；一个都找不到就报错，不做估算兜底。评测固定用 Playwright 的 Chromium，保证几何测量在不同机器上可比；每条版本记录都写下浏览器名称和版本号。
 
 | 用途 | 库 |
 |---|---|
-| 渲染、测量、打印 PDF | Playwright（驱动 Edge） |
+| 渲染、测量、打印 PDF | Playwright（驱动 Chromium） |
 | PDF 解析 | PyMuPDF 2.1（版面模型已打包在安装包里，国内能装） |
 | LaTeX 解析 | pylatexenc |
-| PPTX 导出和验证 | python-pptx；pywin32 或 comtypes 调用本机 PowerPoint 渲染后比对 |
+| PPTX 导出和验证 | python-pptx |
 | 生成素材的文字检查 | RapidOCR |
 | 抠图 | rembg（isnet-general-use） |
 | Dashboard | FastAPI、uvicorn |
 
-- **不依赖**：poppler、ghostscript、LibreOffice、fontconfig、cairo、WSL。
-- **CI**：只跑 Windows。GitHub 的 Windows 机器自带 Edge，所以依赖浏览器的测试也在 CI 里跑；全部测试都不联网、不调模型。
+- **不依赖**：poppler、ghostscript、LibreOffice、fontconfig、cairo。
+- **CI**：只跑 Linux。GitHub 的 Linux 机器安装 Playwright 的 Chromium，所以依赖浏览器的测试也在 CI 里跑；全部测试都不联网、不调模型。
 
 ## 16. 存储与配置
 

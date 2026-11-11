@@ -30,8 +30,8 @@
 | 以环境判定为准 | 成败只看硬门槛；agent 调用 `finish` 只是它自己的声明 |
 | 规格先行并冻结 | 先定"画什么"再动笔；门槛对照规格检查，agent 没法靠删掉难画的组件过关 |
 | 源码就是产物 | SVG 带 `data-ph-*` 标注，浏览器精确测量每个元素；对象 ID 跨版本稳定，可以对比、可以回退 |
-| 用成熟工具 | 渲染和测量用 Edge（Playwright），PDF 用 PyMuPDF，LaTeX 用 pylatexenc，PPTX 用 python-pptx |
-| Windows 原生 | 只依赖 pip 能装的库和系统自带的 Edge |
+| 用成熟工具 | 渲染和测量用 Chromium（Playwright），PDF 用 PyMuPDF，LaTeX 用 pylatexenc，PPTX 用 python-pptx |
+| 跨平台支持 | 主要在 Linux 上使用，只依赖 pip 能装的库和 Playwright 自带的 Chromium |
 
 ## 参照的两个项目
 
@@ -44,15 +44,18 @@
 
 ## 现在能跑的
 
-下面的命令都在 Windows 11 上实测过（Python 3.13，Edge 157）。
+下面的命令在 Linux 上测试通过（推荐 Python 3.12 或 3.13）。
 
 ```bash
-# Git Bash；用 PowerShell 的话，激活命令换成 .venv\Scripts\Activate.ps1
-uv venv --python 3.13 .venv && source .venv/Scripts/activate
-UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[test,render,pdf,claude,mcp]"
+# 创建虚拟环境并安装依赖
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[test,render,pdf,claude,mcp]"
+
+# 安装 Playwright 浏览器（Chromium）
+playwright install chromium --with-deps
 ```
 
-渲染和测量默认用系统自带的 Edge；没有 Edge 就用 Chrome；两者都没有时，用 Playwright 自带的 Chromium，需要先运行 `playwright install chromium`。要指定浏览器，就设置 `PAPERHARNESS_BROWSER`，取值为 `msedge`、`chrome`、`chromium` 或浏览器可执行文件的路径。一个都找不到就报错。
+渲染和测量默认用 Playwright 自带的 Chromium（最稳定、跨平台一致）；也可以用系统的 Chrome。要指定浏览器，就设置 `PAPERHARNESS_BROWSER` 环境变量，取值为 `chromium`、`chrome` 或浏览器可执行文件的路径。
 
 **画一张方法图**：
 
@@ -83,7 +86,7 @@ paperharness new examples/papers/tinyloop.md --no-draft \
 | `paperharness resume <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
 | `paperharness decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
 | `paperharness check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
-| `paperharness mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add paperharness -- <项目>/.venv/Scripts/paperharness mcp <素材包>`）；这种用法不执行三条规则 |
+| `paperharness mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add paperharness -- <项目>/.venv/bin/paperharness mcp <素材包>`）；这种用法不执行三条规则 |
 
 ## 目录
 

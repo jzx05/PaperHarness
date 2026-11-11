@@ -60,10 +60,10 @@ disagreements with documentation instead of assuming either is correct.
 - The representation contract is shared by code, prompts, and guides. Change
   `docs/representation.md`, `paperharness/figure/guides/svg_conventions.md`,
   and `paperharness/canvas/svg.py` together.
-- Windows first. Read and write text as UTF-8 explicitly, use `pathlib`, and
+- Linux first. Read and write text as UTF-8 explicitly, use `pathlib`, and
   support non-ASCII paths (the user's projects live under `科研项目`). Depend
-  only on pip-installable packages plus the system Edge: no poppler,
-  Ghostscript, LibreOffice, fontconfig, cairo, or WSL.
+  only on pip-installable packages plus Playwright's bundled Chromium: no
+  system-specific binaries like poppler, Ghostscript, LibreOffice, or cairo.
 - Product text is English: dashboard, intent questions, reports, prompts, and
   text inside figures.
 - Prefer mature, widely used tools (Playwright, PyMuPDF, pylatexenc,

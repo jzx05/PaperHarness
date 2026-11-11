@@ -2,12 +2,12 @@
 
 PaperHarness requires a browser; there is no fallback that estimates geometry
 from the source. :class:`Renderer` drives a Chromium-based browser through
-Playwright. It prefers the system Edge (present on every Windows machine,
-nothing to download), then Chrome, then Playwright's own pinned Chromium.
-``PAPERHARNESS_BROWSER`` selects one explicitly: ``msedge``, ``chrome``,
-``chromium`` (the pinned build, for reproducible evaluations), or a path to a
-browser executable. The browser actually used is reported by
-:attr:`Renderer.browser_info` and recorded with every revision.
+Playwright. It prefers Playwright's own pinned Chromium (consistent across
+environments), then system Chrome if available.
+``PAPERHARNESS_BROWSER`` selects one explicitly: ``chromium`` (the pinned build,
+for reproducible evaluations), ``chrome``, or a path to a browser executable.
+The browser actually used is reported by :attr:`Renderer.browser_info` and
+recorded with every revision.
 
 A renderer owns a browser process: whoever opens one closes it (renderers are
 context managers; the CLI opens one per command). Playwright is imported lazily
@@ -32,9 +32,9 @@ from paperharness.utils.logging import get_logger
 logger = get_logger("render")
 T = TypeVar("T")
 
-#: Browsers tried in order when none is configured: the system Edge, the system
-#: Chrome, then Playwright's pinned Chromium build (``playwright install chromium``).
-BROWSER_CHANNELS = ("msedge", "chrome", "chromium")
+#: Browsers tried in order when none is configured: Playwright's pinned Chromium
+#: build (``playwright install chromium``), then system Chrome.
+BROWSER_CHANNELS = ("chromium", "chrome")
 
 #: CSS pixels are 1/96 inch; PDF points are 1/72 inch.
 PT_PER_PX = 0.75
@@ -239,7 +239,7 @@ class Renderer:
         raise RuntimeError(
             "no browser available ("
             + "; ".join(errors)
-            + "). Install Microsoft Edge or Chrome, run `playwright install chromium`,"
+            + "). Run `playwright install chromium`, install Chrome,"
             " or set PAPERHARNESS_BROWSER."
         )
 
