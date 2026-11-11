@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from paperharness.figure import pipeline
-from paperharness.pack import FigureOptions, Pack
+from paperharness.pack import FigureOptions
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("dashboard.runner")
@@ -44,15 +44,15 @@ async def run_pipeline_task(
         emit("status", {"status": "initializing"})
         emit("log", {"message": f"Processing {input_path.name}"})
 
-        # Create pack
-        figure_opts = FigureOptions(
-            target_width_cm=17.5,
-            sketch=sketch_path,
-            stop_after_spec=stop_after_spec,
-        )
+        # Create pack using pipeline
+        options = FigureOptions(width_cm=17.5, draft=False)
 
         emit("log", {"message": "Creating pack..."})
-        pack = Pack.create_figure(input_path, options=figure_opts)
+        pack = pipeline.create_pack(
+            source=input_path,
+            options=options,
+            sketch=sketch_path,
+        )
         emit("log", {"message": f"Pack created: {pack.root.name}"})
 
         # Run pipeline in executor
@@ -81,7 +81,7 @@ async def run_pipeline_task(
 
 
 def _run_sync_pipeline(
-    pack: Pack,
+    pack,
     stop_after_spec: bool,
     emit: Callable[[str, dict[str, Any]], None],
 ) -> dict[str, Any]:
