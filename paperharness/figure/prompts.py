@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from paperharness.figure.intent import MAX_QUESTIONS
+from paperharness.figure.intent import MAX_QUESTIONS, load_brief, load_questions
 from paperharness.figure.spec import FigureSpec, spec_markdown
 from paperharness.pack import Pack
 from paperharness.prompt.utils import Numbered, format_prompt
@@ -90,6 +90,44 @@ def _inputs(pack: Pack, paper: Paper) -> list[str]:
     return lines
 
 
+def _asked_before(pack: Pack) -> str:
+    """What an earlier session of this run already asked, for a resumed spec session.
+
+    A resumed session is a new model conversation: it knows nothing of the
+    questions and answers ``brief.json`` holds unless the prompt says so. The
+    text carries the user's own words, so the caller passes it as a variable,
+    never inside a template. Empty when nothing was asked yet.
+    """
+    brief = load_brief(pack.brief_path)
+    if brief is None:
+        return ""
+    try:
+        asked = {item.id: item for item in load_questions(pack.questions_path).questions}
+    except ValueError:
+        asked = {}
+    lines = [
+        "An earlier session of this run already asked the user. Their answers stand: "
+        "never ask these again, and extend `notes/questions.json` instead of rewriting it "
+        "(answers are in `input/brief.json`):"
+    ]
+    for answer in brief.answers.values():
+        question = asked[answer.question_id].question if answer.question_id in asked else answer.question_id
+        lines.append(f"- {question} -> {answer.answer}")
+    if brief.finished:
+        lines.append(
+            "The user ended the questions: ask nothing more, and fill the rest from "
+            "the inputs and your judgement."
+        )
+    else:
+        pending = [key for key in asked if brief.answered(key) is None]
+        if pending:
+            lines.append(
+                f"Still unanswered in `notes/questions.json`: {', '.join(pending)}. Ask "
+                "them with `ask_user`, or drop one if the answers above already settle it."
+            )
+    return "\n".join(lines)
+
+
 def spec_prompts(
     pack: Pack, paper: Paper, *, may_ask: bool = False
 ) -> tuple[str, str]:
@@ -108,6 +146,7 @@ def spec_prompts(
         "sketch_hint": sketch.get("hint", ""),
         "example": json.dumps(SPEC_EXAMPLE, indent=2),
         "max_questions": MAX_QUESTIONS,
+        "earlier": _asked_before(pack) if may_ask else "",
     }
     variables["aspect"] = (
         f"Use {options.aspect_ratio:.3g}, the user's choice."
@@ -147,6 +186,7 @@ def spec_prompts(
             "the figure (see below).",
         ],
         "Clarify first": [
+            "{{earlier}}" if may_ask and variables["earlier"] else None,
             "Before the spec, find out what only the user knows: what the figure must "
             "stress, how it should differ from the paper's own method figure, the aspect "
             "ratio, the audience. Read the paper or the idea first; never ask what the "

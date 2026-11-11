@@ -24,8 +24,11 @@ import argparse
 import asyncio
 import json
 import re
+import signal
 import sys
-from collections.abc import Sequence
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -333,9 +336,27 @@ def _run(
 ) -> int:
     # From here on the pack keeps its own log, appended across commands.
     setup_logging(args.log_level, pack.state_dir / "paperharness.log")
-    status = pipeline.run(
-        pack, agent, renderer=renderer, stop_after_spec=args.stop_after_spec
-    )
+    try:
+        with _interruptible(agent.asker):
+            status = pipeline.run(
+                pack, agent, renderer=renderer, stop_after_spec=args.stop_after_spec
+            )
+    except KeyboardInterrupt:
+        # The pack keeps what it reached (answers, spec, revisions), so the
+        # next step is a command to paste, not a traceback.
+        print(
+            json.dumps(
+                {
+                    "pack": str(pack.root),
+                    "status": pack.status,
+                    "interrupted": True,
+                    "next": f'`paperharness resume "{pack.root}"` continues from here',
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 130
     summary: dict[str, Any] = {"pack": str(pack.root), "status": status}
     if status == "new":
         summary["error"] = (
@@ -365,6 +386,33 @@ def _run(
             )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if status in ("passed", "spec_ready") else 1
+
+
+@contextmanager
+def _interruptible(asker: Asker | None) -> Iterator[None]:
+    """Let Ctrl-C wake a question that is waiting for an answer.
+
+    A question blocks an executor thread, which ``asyncio.run`` waits for when
+    it shuts down, so a plain Ctrl-C would hang until Enter. The handler wakes
+    the question first and then raises ``KeyboardInterrupt`` in the main thread
+    as usual. Only the main thread can install a signal handler.
+    """
+    if (
+        not isinstance(asker, DialogueAsker)
+        or threading.current_thread() is not threading.main_thread()
+    ):
+        yield
+        return
+
+    def on_sigint(signum: int, frame: Any) -> None:
+        asker.interrupt()
+        signal.default_int_handler(signum, frame)
+
+    previous = signal.signal(signal.SIGINT, on_sigint)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
 
 
 def _cmd_decide(args: argparse.Namespace) -> int:

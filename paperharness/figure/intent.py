@@ -15,15 +15,20 @@ already asked without replaying a model conversation.
 from __future__ import annotations
 
 import json
+import select
 import sys
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal, Protocol, TextIO
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from paperharness.utils.io import write_json_atomic
+
+#: Seconds a pending question waits between looks at its interrupt flag.
+POLL_S = 0.2
 
 #: Questions one run may ask. A judgement, not a limit anyone should hit: the
 #: asker stops when the spec is decidable, and this only ends a runaway loop.
@@ -163,8 +168,14 @@ class DialogueAsker:
     """Ask on a terminal: one question, numbered options, a line of input.
 
     Enter takes the recommendation, a number picks that option, and anything
-    else is a typed answer. ``done`` ends the questions. The streams are
-    injected so tests and the dashboard can drive the same dialogue.
+    else is a typed answer. ``done`` ends the questions, and so does end of
+    input (Ctrl-D). The streams are injected so tests and other front ends can
+    drive the same dialogue.
+
+    The planner runs a tool call on an executor thread, and ``asyncio.run``
+    waits for that thread when it shuts down. A blocking ``input()`` cannot be
+    woken from outside, so Ctrl-C during a question would hang until Enter.
+    The default reader therefore polls, and :meth:`interrupt` ends the wait.
     """
 
     def __init__(
@@ -172,9 +183,37 @@ class DialogueAsker:
         *,
         read: Callable[[str], str] | None = None,
         write: Callable[[str], None] | None = None,
+        stdin: TextIO | None = None,
     ) -> None:
         self._write = write or _stdout
-        self._read = read or (lambda prompt: input(prompt))
+        self._stdin = stdin if stdin is not None else sys.stdin
+        self._read = read or self._read_line
+        self._interrupted = threading.Event()
+
+    @property
+    def interrupted(self) -> bool:
+        return self._interrupted.is_set()
+
+    def interrupt(self) -> None:
+        """End a pending question with ``KeyboardInterrupt``; later ones fail at once."""
+        self._interrupted.set()
+
+    def _read_line(self, prompt: str) -> str:
+        """One line from the terminal, or ``done`` at end of input.
+
+        Raises:
+            KeyboardInterrupt: Once :meth:`interrupt` was called.
+        """
+        sys.stderr.write(prompt)
+        sys.stderr.flush()
+        # A terminal in line mode hands over one line per read, so the stream's
+        # own buffer never holds a line that ``select`` cannot see.
+        while not self._interrupted.is_set():
+            ready, _, _ = select.select([self._stdin], [], [], POLL_S)
+            if ready:
+                line = self._stdin.readline()
+                return line.rstrip("\r\n") if line else "done"
+        raise KeyboardInterrupt
 
     def ask(self, question: Question, *, accepted: Brief) -> Answer:
         self._write(_render(question, len(accepted.answers)))

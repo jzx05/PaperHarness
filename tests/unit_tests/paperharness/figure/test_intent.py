@@ -196,3 +196,161 @@ def test_the_report_quotes_the_questions_and_answers(make_pack) -> None:
     assert "2.4 (wide, two panels) (recommended)" in report
     assert "You were not asked" in report
 
+
+
+# ---------------------------------------------------------------------------
+# Ctrl-C and resume: the two ways a terminal session is cut short
+# ---------------------------------------------------------------------------
+
+
+def _terminal():
+    """A stand-in terminal: the stream the asker reads, and the end we type into."""
+    import os
+
+    read_fd, write_fd = os.pipe()
+    return os.fdopen(read_fd, "r"), os.fdopen(write_fd, "w")
+
+
+def _ask_with(typed: str | None):
+    from paperharness.figure.intent import DialogueAsker
+
+    reader, writer = _terminal()
+    if typed is not None:
+        writer.write(typed)
+        writer.flush()
+    else:
+        writer.close()  # end of input: Ctrl-D, or the terminal went away
+    asker = DialogueAsker(write=lambda text: None, stdin=reader)
+    return asker.ask(Question.model_validate(_question()), accepted=Brief())
+
+
+def test_the_default_reader_takes_a_typed_line_and_end_of_input() -> None:
+    assert _ask_with("2\n").option == 1
+    assert _ask_with("\n").accepted_default
+    assert _ask_with(None).answer == "done"  # Ctrl-D ends the questions
+
+
+def test_interrupt_wakes_a_question_that_is_waiting() -> None:
+    import threading
+    import time
+
+    from paperharness.figure.intent import DialogueAsker
+
+    reader, _writer = _terminal()  # nobody types
+    asker = DialogueAsker(write=lambda text: None, stdin=reader)
+    outcome: dict[str, BaseException] = {}
+
+    def wait() -> None:
+        try:
+            asker.ask(Question.model_validate(_question()), accepted=Brief())
+        except BaseException as exc:  # the thread must end with this one
+            outcome["raised"] = exc
+
+    thread = threading.Thread(target=wait, daemon=True)
+    thread.start()
+    time.sleep(0.4)
+    assert thread.is_alive()  # it really is waiting
+    asker.interrupt()
+    thread.join(timeout=3)
+    assert not thread.is_alive() and isinstance(outcome["raised"], KeyboardInterrupt)
+
+
+def test_ctrl_c_ends_a_run_that_is_waiting_for_an_answer() -> None:
+    """Regression: a question blocks an executor thread that ``asyncio.run`` waits for.
+
+    Ctrl-C used to leave the process hanging until Enter, and a second Ctrl-C did
+    not help; the same program now ends within a moment. It runs the way the
+    planner does: a tool call on a thread, under ``asyncio.run``.
+    """
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    program = """
+import asyncio
+from paperharness.cli.main import _interruptible
+from paperharness.figure.intent import Brief, DialogueAsker, Question
+
+question = Question.model_validate(
+    {"id": "q-x", "question": "?", "options": ["a", "b"]}
+)
+asker = DialogueAsker(write=lambda text: None)
+
+async def main():
+    print("ready", flush=True)
+    await asyncio.to_thread(asker.ask, question, accepted=Brief())
+
+with _interruptible(asker):
+    asyncio.run(main())
+"""
+    read_fd, write_fd = os.pipe()  # a terminal nobody types on
+    process = subprocess.Popen(
+        [sys.executable, "-c", program],
+        stdin=read_fd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        assert process.stdout.readline().strip() == b"ready"
+        time.sleep(0.5)  # let the question start waiting
+        process.send_signal(signal.SIGINT)
+        started = time.time()
+        process.wait(timeout=10)
+        assert time.time() - started < 5
+        assert b"KeyboardInterrupt" in process.stderr.read()
+    finally:
+        process.kill()
+        os.close(write_fd)
+
+
+def test_the_sigint_handler_wakes_the_asker_and_is_restored() -> None:
+    import os
+    import signal
+    import time
+
+    from paperharness.cli.main import _interruptible
+    from paperharness.figure.intent import DialogueAsker
+
+    before = signal.getsignal(signal.SIGINT)
+    asker = DialogueAsker(write=lambda text: None)
+    with pytest.raises(KeyboardInterrupt):
+        with _interruptible(asker):
+            os.kill(os.getpid(), signal.SIGINT)
+            time.sleep(1)  # the handler runs between bytecodes
+    assert asker.interrupted and signal.getsignal(signal.SIGINT) is before
+    # Another asker needs no handler of its own.
+    with _interruptible(DefaultAsker()):
+        assert signal.getsignal(signal.SIGINT) is before
+
+
+def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> None:
+    from paperharness.figure.prompts import spec_prompts
+
+    pack = make_pack()
+    _write_questions(pack, [_question(), _question(id="q-emphasis", question="What first?")])
+    brief = Brief()
+    # The user's own words may contain what looks like a template placeholder.
+    brief.record(
+        __import__("paperharness.figure.intent", fromlist=["Answer"]).Answer(
+            "q-aspect", "wide, about {{2.4}}", option=None
+        )
+    )
+    save_brief(pack.brief_path, brief)
+
+    system, _ = spec_prompts(pack, pack.paper(), may_ask=True)
+    assert "already asked the user" in system and "never ask these again" in system
+    assert "What shape should the figure be? -> wide, about {{2.4}}" in system
+    assert "Still unanswered in `notes/questions.json`: q-emphasis" in system
+
+    # A first session, with nothing asked yet, gets no such section; neither does a
+    # session that may not ask.
+    fresh = make_pack()
+    assert "already asked the user" not in spec_prompts(fresh, fresh.paper(), may_ask=True)[0]
+    assert "already asked the user" not in spec_prompts(pack, pack.paper(), may_ask=False)[0]
+
+    # If the user ended the questions, the new session is told to ask nothing more.
+    brief.finished, brief.finished_by = True, "user"
+    save_brief(pack.brief_path, brief)
+    assert "ask nothing more" in spec_prompts(pack, pack.paper(), may_ask=True)[0]
