@@ -79,7 +79,7 @@ def render_formula(
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     # Hash (latex, font) to identify the cached SVG
-    key = hashlib.sha256(f"{latex}\x00{font_set.name}".encode("utf-8")).hexdigest()[:16]
+    key = hashlib.sha256(f"{latex}\x00{font_set.name}".encode()).hexdigest()[:16]
     svg_path = cache_dir / f"{key}.svg"
 
     # Return cached result if available
@@ -111,7 +111,7 @@ def render_formula(
     try:
         # Step 1: XeLaTeX compiles .tex → .xdv (no PDF)
         try:
-            result = subprocess.run(
+            subprocess.run(
                 ["xelatex", "-no-pdf", "-interaction=nonstopmode",
                  f"-output-directory={cache_dir}", str(tex_file)],
                 cwd=cache_dir,

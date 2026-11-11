@@ -10,7 +10,9 @@ the run record. It knows nothing about phases; the pipeline
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from paperharness.evaluation.result import RunRecord, write_run_record
 from paperharness.pack import Pack
@@ -32,6 +34,7 @@ def run_session(
     system_prompt: str,
     user_message: str,
     model: str | None,
+    events: Callable[[str, Any], None] | None = None,
 ) -> RunRecord:
     """Run a planner session and write ``result.json`` into ``run_dir``.
 
@@ -55,7 +58,10 @@ def run_session(
     )
     started = time.perf_counter()
     result = planner.solve(
-        system_prompt=system_prompt, user_message=user_message, toolkit=toolkit
+        system_prompt=system_prompt,
+        user_message=user_message,
+        toolkit=toolkit,
+        events=events,
     )
     elapsed = time.perf_counter() - started
     # The environment judges the end state on its own; the agent's ``finish``
@@ -82,6 +88,20 @@ def run_session(
         planner_stats=result.stats,
     )
     write_run_record(run_dir / "result.json", record)
+    if events is not None:
+        events(
+            "session",
+            {
+                "phase": phase,
+                "planner": planner.name,
+                "elapsed_s": record.elapsed_s,
+                "agent": (result.finish_result or {}).get("status"),
+                "agent_error": result.error,
+                "gate_passed": (final.passed if final is not None else None),
+                "gate_refusals": record.gate_refusals,
+                "cost_usd": result.stats.get("total_cost_usd"),
+            },
+        )
     logger.info(
         "%s session ended after %.0f s: gate %s, agent %s",
         phase,

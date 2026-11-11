@@ -109,7 +109,7 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
         total_formulas = sum(len(fs) for fs in formulas_by_id.values())
         # For now, verify that components with formulas exist
         missing_formula_components = []
-        for component_id, formulas in formulas_by_id.items():
+        for component_id in formulas_by_id:
             if component_id not in scene.objects:
                 missing_formula_components.append(component_id)
 

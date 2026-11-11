@@ -5,119 +5,152 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PaperHarness</title>
     <link rel="stylesheet" href="/static/css/main.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 </head>
 <body>
     <header>
-        <div class="container">
-            <h1>PaperHarness</h1>
-            <p class="subtitle">Generate method figures from papers and ideas</p>
+        <div class="container header-row">
+            <div>
+                <h1>PaperHarness</h1>
+                <p class="subtitle">Method figures from papers and ideas</p>
+            </div>
+            <nav class="tabs" aria-label="Pages">
+                <button class="tab active" data-view="new-task">New Task</button>
+                <button class="tab" data-view="live-run">Live Run</button>
+                <button class="tab" data-view="results">Results</button>
+                <button class="tab" data-view="history">History</button>
+            </nav>
         </div>
     </header>
 
-    <div class="container">
-        <nav class="tabs">
-            <button class="tab active" data-view="new-task">New Task</button>
-            <button class="tab" data-view="history">History</button>
-        </nav>
-
-        <main id="content">
-            <!-- New Task View -->
-            <div id="new-task" class="view active">
-                <h2>Create Figure</h2>
-
-                <form id="new-task-form">
-                    <div class="form-group">
-                        <label for="input-type">Input Type</label>
-                        <select id="input-type" required>
-                            <option value="pdf">Paper PDF</option>
-                            <option value="idea">Idea (Markdown)</option>
+    <main class="container">
+        <!-- New Task -->
+        <section id="new-task" class="view active" aria-labelledby="new-task-title">
+            <h2 id="new-task-title">New figure</h2>
+            <p class="lede">
+                A run writes the figure spec, draws the quick version with the image
+                model, then draws the editable SVG under the gate. Only the gate decides
+                whether it passed.
+            </p>
+            <form id="new-task-form">
+                <div class="grid-2">
+                    <label class="field">
+                        <span>Paper PDF or idea</span>
+                        <input type="file" id="input-file" accept=".pdf,.md,.txt" required>
+                        <small>PDF for a paper; <code>.md</code> or <code>.txt</code> for an idea.</small>
+                    </label>
+                    <label class="field">
+                        <span>Sketch <small>(optional)</small></span>
+                        <input type="file" id="sketch" accept="image/png,image/jpeg">
+                        <small>A preliminary drawing; the figure follows its layout.</small>
+                    </label>
+                    <label class="field">
+                        <span>Printed width <small>(cm)</small></span>
+                        <input type="number" id="width-cm" value="17.5" min="4" max="40" step="0.5">
+                        <small>Defaults to the full text width of a two-column paper.</small>
+                    </label>
+                    <label class="field">
+                        <span>Aspect ratio <small>(optional)</small></span>
+                        <select id="aspect">
+                            <option value="">Let the agent propose</option>
+                            <option value="2.4">2.4 — wide, two panels</option>
+                            <option value="2.0">2.0 — wide</option>
+                            <option value="1.6">1.6 — near square</option>
+                            <option value="3.0">3.0 — one long row</option>
+                            <option value="1.0">1.0 — square</option>
                         </select>
-                    </div>
+                    </label>
+                    <label class="field span-2">
+                        <span>What the figure must show <small>(optional)</small></span>
+                        <textarea id="caption" rows="2" placeholder="The caption, or the one thing a reader should see first."></textarea>
+                    </label>
+                    <label class="field span-2">
+                        <span>Style <small>(optional)</small></span>
+                        <input type="text" id="style" placeholder="e.g. flat, muted colours, thin arrows">
+                    </label>
+                    <label class="field span-2">
+                        <span>Copy the figure into the paper project <small>(optional)</small></span>
+                        <input type="text" id="copy-to" placeholder="/path/to/paper/fig/method.pdf">
+                        <small>Done only when the gate passed or you accept the figure.</small>
+                    </label>
+                </div>
+                <div class="row gap align-center">
+                    <label class="check">
+                        <input type="checkbox" id="stop-after-spec">
+                        Stop after the spec, to review it
+                    </label>
+                    <label class="check">
+                        <input type="checkbox" id="draft" checked>
+                        Make the quick version
+                    </label>
+                    <button type="submit" class="btn-primary" id="start-btn">Start run</button>
+                </div>
+                <p class="hint">
+                    A run uses a paid agent session; watch it on Live Run and stop it any time.
+                </p>
+            </form>
+        </section>
 
-                    <div class="form-group">
-                        <label for="input-file">Source File</label>
-                        <input type="file" id="input-file" accept=".pdf,.md" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="sketch">Sketch (optional)</label>
-                        <input type="file" id="sketch" accept="image/*,.pdf">
-                    </div>
-
-                    <div class="form-group">
-                        <label>
-                            <input type="checkbox" id="stop-after-spec">
-                            Stop after spec for review
+        <!-- Live Run -->
+        <section id="live-run" class="view" aria-labelledby="live-title">
+            <div class="row space-between align-center">
+                <h2 id="live-title">Live run</h2>
+                <div class="row gap align-center">
+                    <span class="status" id="task-status">No run yet</span>
+                    <button id="stop-btn" class="btn-danger" disabled>Stop</button>
+                </div>
+            </div>
+            <div class="live-grid">
+                <div class="panel">
+                    <div class="row space-between align-center">
+                        <h3>Agent</h3>
+                        <label class="check small">
+                            <input type="checkbox" id="show-thinking">
+                            Show reasoning
                         </label>
                     </div>
-
-                    <button type="submit" class="btn-primary">Generate Figure</button>
-                </form>
-            </div>
-
-            <!-- History View -->
-            <div id="history" class="view">
-                <h2>Previous Tasks</h2>
-                <div id="pack-list" class="pack-list">
-                    <p class="empty-state">No tasks yet</p>
+                    <div id="agent-log" class="log" aria-live="polite">
+                        <p class="empty">Start a run to follow it here.</p>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="row space-between align-center">
+                        <h3>Figure</h3>
+                        <label class="check small">
+                            <input type="checkbox" id="show-overlay">
+                            Object IDs
+                        </label>
+                    </div>
+                    <div id="render-preview" class="render">
+                        <p class="empty">Waiting for the first render.</p>
+                    </div>
+                    <p class="meta" id="render-meta"></p>
                 </div>
             </div>
-
-            <!-- Live Run View -->
-            <div id="live-run" class="view">
-                <h2>Generating</h2>
-
-                <div class="progress-container">
-                    <div class="status">Status: <span id="task-status">Initializing</span></div>
-                    <button id="stop-btn" class="btn-danger">Stop Task</button>
-                </div>
-
-                <div class="live-panels">
-                    <div class="panel">
-                        <h3>Agent Log</h3>
-                        <div id="agent-log" class="log-container"></div>
-                    </div>
-
-                    <div class="panel">
-                        <h3>Current Render</h3>
-                        <div id="render-preview" class="render-preview">
-                            <p class="empty-state">Waiting for first render</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="gate-checks">
-                    <h3>Gate Checks</h3>
-                    <div id="checks-list">
-                        <p class="empty-state">Checks will appear here</p>
-                    </div>
-                </div>
+            <div class="panel">
+                <h3>Gate</h3>
+                <div id="checks-list"><p class="empty">No revision measured yet.</p></div>
             </div>
-
-            <!-- Results View -->
-            <div id="results" class="view">
-                <h2>Result</h2>
-                <div class="results-container">
-                    <div class="panel">
-                        <h3>Final Figure</h3>
-                        <div class="render-preview">
-                            <img id="final-figure" alt="Generated figure">
-                        </div>
-                    </div>
-
-                    <div style="margin-top: var(--space-lg); display: flex; gap: var(--space-md);">
-                        <button class="btn-primary">Accept</button>
-                        <button class="btn-secondary">Download SVG</button>
-                        <button class="btn-secondary">Download PDF</button>
-                        <button class="btn-secondary">Download PNG</button>
-                    </div>
-                </div>
+            <div class="panel">
+                <h3>Versions</h3>
+                <ol id="revision-timeline" class="timeline"><li class="empty">No revisions yet.</li></ol>
             </div>
-        </main>
-    </div>
+        </section>
+
+        <!-- Results -->
+        <section id="results" class="view" aria-labelledby="results-title">
+            <h2 id="results-title">Results</h2>
+            <div id="results-body"><p class="empty">Pick a pack in History, or finish a run.</p></div>
+        </section>
+
+        <!-- History -->
+        <section id="history" class="view" aria-labelledby="history-title">
+            <div class="row space-between align-center">
+                <h2 id="history-title">History</h2>
+                <button class="btn-secondary" id="refresh-packs">Refresh</button>
+            </div>
+            <div id="pack-list" class="packs"><p class="empty">No packs yet.</p></div>
+        </section>
+    </main>
 
     <script src="/static/js/main.js"></script>
 </body>

@@ -1,4 +1,4 @@
-"""The image model behind the quick version: gpt-image-2 through an OpenAI-compatible images API.
+"""The image model behind the quick version: gpt-image-2.5 through an OpenAI-compatible images API.
 
 ``generations`` draws from a prompt alone; ``edits`` also takes input images,
 which is how the sketch reaches the model. A request takes up to a few minutes
@@ -29,7 +29,7 @@ from paperharness.utils.logging import get_logger
 logger = get_logger("imagegen")
 
 BASE_URL = "https://api.openai.com/v1"
-MODEL = "gpt-image-2"
+MODEL = "gpt-image-2.5"
 KEY_ENV = "PAPERHARNESS_IMAGE_API_KEY"
 #: Output sizes every gpt-image-2 endpoint accepts, as (width, height).
 SIZES = ((1024, 1024), (1536, 1024), (1024, 1536))

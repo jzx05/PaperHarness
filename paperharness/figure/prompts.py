@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from paperharness.figure.intent import MAX_QUESTIONS
 from paperharness.figure.spec import FigureSpec, spec_markdown
 from paperharness.pack import Pack
 from paperharness.prompt.utils import Numbered, format_prompt
@@ -89,8 +90,14 @@ def _inputs(pack: Pack, paper: Paper) -> list[str]:
     return lines
 
 
-def spec_prompts(pack: Pack, paper: Paper) -> tuple[str, str]:
-    """Prompts of the spec session."""
+def spec_prompts(
+    pack: Pack, paper: Paper, *, may_ask: bool = False
+) -> tuple[str, str]:
+    """Prompts of the spec session; with ``may_ask``, it clarifies before writing.
+
+    ``may_ask`` mirrors whether the toolkit registered ``ask_user``: prompts
+    name only tools the session has.
+    """
     options = pack.options
     sketch = pack.sketch or {}
     variables: dict[str, Any] = {
@@ -100,6 +107,7 @@ def spec_prompts(pack: Pack, paper: Paper) -> tuple[str, str]:
         "style": options.style,
         "sketch_hint": sketch.get("hint", ""),
         "example": json.dumps(SPEC_EXAMPLE, indent=2),
+        "max_questions": MAX_QUESTIONS,
     }
     variables["aspect"] = (
         f"Use {options.aspect_ratio:.3g}, the user's choice."
@@ -129,13 +137,40 @@ def spec_prompts(pack: Pack, paper: Paper) -> tuple[str, str]:
             "with `kind` flow, feedback, or optional, and a short `label` only where the "
             "arrow's meaning is not obvious.",
             "`groups`: frames around the components of one stage or module, with `group-` ids.",
-            "`aspect_ratio` is the canvas width / height. {{aspect}}",
+            "`aspect_ratio` is the canvas width / height. {{aspect}} "
+            "When an answer carries `field: aspect`, the user chose the shape: read "
+            "the number from their answer and use exactly that ratio.",
             "`sketch` says where the sketch comes from (e.g. 'Fig. 2 on page 5'); "
             "`sketch_differences` lists each place the sketch and the paper disagree. "
             "Leave both empty without a sketch.",
             "`image_prompt` is the prompt for an image model that draws a quick version of "
             "the figure (see below).",
         ],
+        "Clarify first": [
+            "Before the spec, find out what only the user knows: what the figure must "
+            "stress, how it should differ from the paper's own method figure, the aspect "
+            "ratio, the audience. Read the paper or the idea first; never ask what the "
+            "inputs already answer (component names, structure, section numbers) or what "
+            "you can decide yourself (shapes, colors, spacing).",
+            "Ask what must be settled before drawing, nothing else: a question whose "
+            "answer would not change a component, a relation, a label, the layout, or "
+            "the image prompt does not belong here.",
+            "Write all questions to `notes/questions.json` first, one object per "
+            "question: `id` (e.g. `q-aspect`), `question`, `why` (one line on what it "
+            "changes), `options` (2 to 4 likely answers), `recommended` (the index you "
+            "would choose), and `field` (`\"aspect\"` when the answer is the canvas "
+            "width / height, else omitted). At most {{max_questions}}.",
+            "Then ask them one at a time with `ask_user(question_id)`, in the order you "
+            "wrote them. Read each answer and write the spec from them; do not call "
+            "`ask_user` again for an id you already asked.",
+            "If an answer opens a question worth asking that the paper cannot settle, "
+            "append it to `notes/questions.json` and ask it too.",
+            "Stop as soon as every component, relation, label, and the aspect ratio can "
+            "be traced to the paper, the idea, the sketch, or an answer. The user may "
+            "end the questions early; then fill the rest from the paper and your judgement.",
+        ]
+        if may_ask
+        else None,
         "Rules": [
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
@@ -160,6 +195,10 @@ def spec_prompts(pack: Pack, paper: Paper) -> tuple[str, str]:
         "Workflow": Numbered(
             [
                 "Read the outline and the method sections; look at the pages with figures.",
+                "Write `notes/questions.json` and ask its questions with `ask_user`, one "
+                "call each, then write the spec from the answers."
+                if may_ask
+                else None,
                 "Crop the sketch with `use_paper_figure`."
                 if sketch.get("kind") == "paper_figure"
                 else None,
@@ -176,7 +215,9 @@ def spec_prompts(pack: Pack, paper: Paper) -> tuple[str, str]:
             "Figure: the method overview (framework) figure.",
             "Printed width: {{width_cm}} cm.",
         ],
-        "Begin": "Read the inputs, then write and submit the spec.",
+        "Begin": "Read the inputs, then write and submit the spec."
+        if not may_ask
+        else "Read the inputs, settle what only the user knows, then write and submit the spec.",
     }
     return format_prompt(system, variables=variables), format_prompt(
         user, variables=variables

@@ -299,7 +299,7 @@ def test_the_quick_version_is_recorded_with_its_provenance(
     provenance = json.loads((pack.draft_dir / "draft.json").read_text(encoding="utf-8"))
     assert (
         provenance["prompt"] == spec.image_prompt
-        and provenance["model"] == "gpt-image-2"
+        and provenance["model"] == "gpt-image-2.5"
     )
     assert "test-key" not in json.dumps(provenance) + json.dumps(pack.meta)
     assert requests[0].url.path.endswith("/images/generations")

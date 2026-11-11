@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -70,8 +71,15 @@ class ScriptedPlanner(Planner):
         return arguments
 
     def solve(
-        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        toolkit: Toolkit,
+        events: Callable[[str, Any], None] | None = None,
     ) -> PlannerResult:
+        # No message stream here; the toolkit's tool events still narrate the
+        # run, and gate verdicts still reach the viewer between rounds.
         started = time.perf_counter()
         calls = 0
         self._transcript_path.parent.mkdir(parents=True, exist_ok=True)

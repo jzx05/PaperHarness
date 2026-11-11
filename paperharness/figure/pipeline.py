@@ -22,7 +22,7 @@ from __future__ import annotations
 import math
 import shutil
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,7 @@ import httpx
 
 from paperharness.canvas.render import Renderer
 from paperharness.evaluation.result import RunRecord
+from paperharness.figure.intent import Asker
 from paperharness.figure.prompts import draw_prompts, spec_prompts
 from paperharness.figure.report import write_report
 from paperharness.figure.spec import FigureSpec, load_spec, spec_hash
@@ -39,6 +40,7 @@ from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
 from paperharness.imagegen import generate_image
 from paperharness.pack import FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
+from paperharness.session.control import RunControl
 from paperharness.session.history import sha256
 from paperharness.session.runner import run_session
 from paperharness.sources.paper import Mask, extract_pdf, load_idea, pdf_title
@@ -65,6 +67,10 @@ EXPORT_SCALE = 2.0
 COPY_FORMATS = (".pdf", ".png", ".svg")
 
 
+#: A live event channel (``session.events.EventSink``): ``emit(type, data, **fields)``.
+Emit = Callable[[str, Any], None]
+
+
 @dataclass(frozen=True)
 class AgentOptions:
     """Which agent runs the sessions, and how; from the command line."""
@@ -77,6 +83,10 @@ class AgentOptions:
     script: Path | None = None
     #: Backend-specific settings (``--planner-option KEY=VALUE``).
     planner_options: Mapping[str, str] = field(default_factory=dict)
+    #: Who answers the spec session's clarifying questions; ``None`` runs
+    #: without the ``ask_user`` tool. A live object (it may read a terminal),
+    #: so it is not a command-line value.
+    asker: Asker | None = field(default=None, compare=False)
 
     def planner_for(
         self, pack: Pack, run_dir: Path, phase: str, extra_dirs: tuple[Path, ...] = ()
@@ -188,12 +198,27 @@ def create_pack(
 # ---------------------------------------------------------------------------
 
 
+def _enter(stage: str, events: Emit | None, control: RunControl | None) -> None:
+    """Start a stage: leave the run if it was stopped, and say the stage began."""
+    if control is not None:
+        control.raise_if_stopped()
+    if events is not None:
+        events("stage", {"stage": stage})
+
+
+def _end(stage: str, events: Emit | None) -> None:
+    if events is not None:
+        events("stage", {"stage": stage, "done": True})
+
+
 def run(
     pack: Pack,
     agent: AgentOptions,
     *,
     renderer: Renderer,
     stop_after_spec: bool = False,
+    events: Emit | None = None,
+    control: RunControl | None = None,
 ) -> str:
     """Take a pack from where it stands to delivery, and return its status.
 
@@ -209,21 +234,40 @@ def run(
             f"{pack.root.name} was already delivered ({pack.status}); record your "
             "decision with `paperharness decide`"
         )
+    _enter("run", events, control)
     if pack.spec_frozen:
         adopt_user_spec(pack)
     else:
-        write_spec(pack, agent)
+        write_spec(pack, agent, events=events, control=control)
         if not pack.spec_frozen:
             return pack.status
     if stop_after_spec:
+        _end("spec", events)
         return pack.status
     spec = load_spec(pack.spec_path)
+    _end("spec", events)
     # A quick version that failed is tried again: the endpoint may have been
     # down or misconfigured.
     if (pack.meta["draft"] or {}).get("status") in (None, "failed"):
+        _enter("draft", events, control)
         make_draft(pack, spec)
-    record = draw(pack, spec, agent, renderer)
+        _end("draft", events)
+    record = draw(pack, spec, agent, renderer, events=events, control=control)
+    _enter("deliver", events, control)
     deliver(pack, renderer, record)
+    _end("deliver", events)
+    if events is not None:
+        result = pack.meta["result"] or {}
+        events(
+            "result",
+            {
+                "status": result.get("status"),
+                "revision": result.get("revision"),
+                "exports": result.get("exports"),
+                "gate_passed": (result.get("verdict") or {}).get("passed"),
+                "copied_to": result.get("copied_to"),
+            },
+        )
     return pack.status
 
 
@@ -248,13 +292,26 @@ def adopt_user_spec(pack: Pack) -> None:
     logger.info("froze the spec the user gave")
 
 
-def write_spec(pack: Pack, agent: AgentOptions) -> RunRecord:
-    """The spec session: the agent reads the inputs, then writes and submits the spec."""
+def write_spec(
+    pack: Pack,
+    agent: AgentOptions,
+    *,
+    events: Emit | None = None,
+    control: RunControl | None = None,
+) -> RunRecord:
+    """The spec session: the agent reads the inputs, asks what only you know, and submits the spec."""
     paper = pack.paper()
     run_dir = pack.new_run_dir("spec")
-    toolkit = SpecToolkit(pack=pack, paper=paper, trace_path=run_dir / "trace.jsonl")
+    toolkit = SpecToolkit(
+        pack=pack,
+        paper=paper,
+        asker=agent.asker,
+        trace_path=run_dir / "trace.jsonl",
+        events=events,
+        control=control,
+    )
     try:
-        system, user = spec_prompts(pack, paper)
+        system, user = spec_prompts(pack, paper, may_ask=agent.asker is not None)
         record = run_session(
             phase="spec",
             pack=pack,
@@ -264,6 +321,7 @@ def write_spec(pack: Pack, agent: AgentOptions) -> RunRecord:
             system_prompt=system,
             user_message=user,
             model=agent.model,
+            events=events,
         )
     finally:
         toolkit.close()
@@ -328,6 +386,8 @@ def figure_toolkit(
     renderer: Renderer,
     *,
     trace_path: Path | None = None,
+    events: Emit | None = None,
+    control: RunControl | None = None,
 ) -> FigureToolkit:
     """The drawing environment of a pack: tools, checks, and the gate.
 
@@ -342,15 +402,30 @@ def figure_toolkit(
         paper=pack.paper(),
         print_width_pt=pack.options.print_width_pt,
         trace_path=trace_path,
+        events=events,
+        control=control,
     )
 
 
 def draw(
-    pack: Pack, spec: FigureSpec, agent: AgentOptions, renderer: Renderer
+    pack: Pack,
+    spec: FigureSpec,
+    agent: AgentOptions,
+    renderer: Renderer,
+    *,
+    events: Emit | None = None,
+    control: RunControl | None = None,
 ) -> RunRecord:
     """The draw session: the agent draws ``figure.svg`` until the gate lets it stop."""
     run_dir = pack.new_run_dir("draw")
-    toolkit = figure_toolkit(pack, spec, renderer, trace_path=run_dir / "trace.jsonl")
+    toolkit = figure_toolkit(
+        pack,
+        spec,
+        renderer,
+        trace_path=run_dir / "trace.jsonl",
+        events=events,
+        control=control,
+    )
     try:
         width, height = spec.canvas(CANVAS_WIDTH)
         # The smallest font size, in canvas units, that prints at the minimum.
@@ -374,6 +449,7 @@ def draw(
             system_prompt=system,
             user_message=user,
             model=agent.model,
+            events=events,
         )
     finally:
         toolkit.close()

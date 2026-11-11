@@ -49,7 +49,7 @@ where = ["."]
 include = ["paperharness*"]
 
 [tool.setuptools.package-data]
-"paperharness.figure" = ["guides/*.md", "templates/*"]
+"paperharness.figure" = ["guides/*.md", "templates/*", "skills/*/SKILL.md"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]

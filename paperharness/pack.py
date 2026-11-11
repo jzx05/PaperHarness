@@ -164,6 +164,16 @@ class Pack:
         return self.input_dir / "sketch.png"
 
     @property
+    def questions_path(self) -> Path:
+        """The spec session's clarifying questions, written before asking them."""
+        return self.notes_dir / "questions.json"
+
+    @property
+    def brief_path(self) -> Path:
+        """The answers, one appended per answer so an interrupted run resumes."""
+        return self.input_dir / "brief.json"
+
+    @property
     def report_path(self) -> Path:
         return self.root / "report.md"
 

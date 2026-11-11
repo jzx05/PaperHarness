@@ -30,7 +30,7 @@ import threading
 import time
 import traceback
 from collections import Counter
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -38,6 +38,7 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
+from paperharness.session.control import RunControl
 from paperharness.tools.base import Tool, ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess, FileTools
 from paperharness.utils.logging import get_logger
@@ -136,12 +137,18 @@ class Toolkit:
         access: FileAccess,
         variables: Mapping[str, Any] | None = None,
         trace_path: Path | None = None,
+        events: Callable[[str, Any], None] | None = None,
+        control: RunControl | None = None,
     ) -> None:
         self._tools: dict[str, Tool] = {}
         self._lock = _ReadWriteLock()
         self._access = access
         self._variables = dict(variables or {})
         self._trace_path = trace_path
+        #: Optional event stream for live viewers (``session.events``).
+        self._events = events
+        #: Optional stop flag; a stopped run refuses further tool calls.
+        self._control = control
         self._trace_lock = threading.Lock()
         self._finish: dict[str, Any] | None = None
         #: Times the gate has sent the agent back (see :meth:`stop_decision`).
@@ -197,6 +204,12 @@ class Toolkit:
         Never raises for agent mistakes: an unknown tool, invalid arguments, and
         handler exceptions all come back as structured errors.
         """
+        if self._control is not None and self._control.stopped:
+            # The first check of a stopped run: the agent reads this error and
+            # winds down; the pipeline raises ``RunStopped`` between stages.
+            return tool_error(
+                "stopped", "The user stopped the run; do not start new work."
+            )
         declaration = self._tools.get(name)
         if declaration is None:
             return tool_error(
@@ -322,6 +335,8 @@ class Toolkit:
         """
         if self._finish is not None:
             return None
+        if self._control is not None and self._control.stopped:
+            return None
         with self._lock.write():
             may_stop, verdict = self.stop_decision()
         if may_stop:
@@ -389,8 +404,6 @@ class Toolkit:
         the full arguments in the manifest.
         """
         self.tool_counts[name] += 1
-        if self._trace_path is None:
-            return
         error = result.data.get("error")
         record = {
             "time": round(time.time(), 3),
@@ -401,6 +414,12 @@ class Toolkit:
             "images": len(result.images),
             "elapsed_s": round(elapsed, 3),
         }
+        if self._events is not None:
+            # One event per call, carrying the same fields as the trace line:
+            # a live viewer and the run's record show the same call.
+            self._events("tool", record)
+        if self._trace_path is None:
+            return
         line = json.dumps(record, ensure_ascii=False, default=str)
         with self._trace_lock:
             self._trace_path.parent.mkdir(parents=True, exist_ok=True)

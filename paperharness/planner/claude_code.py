@@ -39,8 +39,8 @@ import json
 import os
 import re
 import time
-from collections.abc import Mapping, Sequence
-from pathlib import Path
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from paperharness import __version__
@@ -76,6 +76,16 @@ PARENT_SESSION_KEYS = re.compile(
 
 #: File (next to the transcript) holding the appended domain instructions.
 APPEND_PROMPT_FILE = "append_system_prompt.md"
+
+#: The harness's own skill, shipped with the package and loaded as a local
+#: plugin. ``setting_sources=[]`` disables every other discovery path, and a
+#: plugin directory is the one that still loads: skills are unaffected by the
+#: caller's configuration. The plugin and its skill share the name ``intent``,
+#: so the session sees it as ``intent:intent``.
+SKILL_PLUGIN_DIR = (
+    Path(__file__).resolve().parent.parent / "figure" / "skills" / "intent"
+)
+SKILL_NAME = "intent:intent"
 
 #: Claude Code's file tools and the input fields that hold their paths. An
 #: absolute Glob pattern is checked as well (see ``tool_paths``).
@@ -195,10 +205,17 @@ class ClaudeCodePlanner(Planner):
         self._environ = environ
 
     def solve(
-        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        toolkit: Toolkit,
+        events: Callable[[str, Any], None] | None = None,
     ) -> PlannerResult:
         """Run the async session on its own event loop."""
-        return asyncio.run(self._solve(system_prompt, user_message, toolkit))
+        return asyncio.run(
+            self._solve(system_prompt, user_message, toolkit, events=events)
+        )
 
     def _environment(self) -> dict[str, str]:
         """Variables the SDK sets for Claude Code over the inherited environment.
@@ -230,13 +247,18 @@ class ClaudeCodePlanner(Planner):
             extra_args={"append-system-prompt-file": str(prompt_file)},
             env=self._environment(),
             # `tools` limits Claude Code's built-in tools to these; `allowed_tools`
-            # pre-approves them and every harness tool, so the unattended run never
-            # waits on a permission prompt.
+            # pre-approves them, every harness tool, and the one skill, so the
+            # unattended run never waits on a permission prompt.
             tools=self._builtin_tools,
-            allowed_tools=[*self._builtin_tools, *tool_names],
+            allowed_tools=[*self._builtin_tools, *tool_names, "Skill"],
             mcp_servers={MCP_SERVER_NAME: _sdk_server(sdk, toolkit)},
             hooks=harness_hooks(sdk, toolkit),
             add_dirs=[str(path) for path in self._extra_dirs],
+            # The intent skill is a local plugin: the only skill source that
+            # works with no setting sources, and one that never reads the
+            # caller's own configuration.
+            plugins=[{"type": "local", "path": str(SKILL_PLUGIN_DIR)}],
+            skills=[SKILL_NAME],
             setting_sources=[],
             effort=self._effort,
             max_buffer_size=MAX_MESSAGE_BYTES,
@@ -244,12 +266,17 @@ class ClaudeCodePlanner(Planner):
         )
 
     async def _solve(
-        self, system_prompt: str, user_message: str, toolkit: Toolkit
+        self,
+        system_prompt: str,
+        user_message: str,
+        toolkit: Toolkit,
+        *,
+        events: Callable[[str, Any], None] | None = None,
     ) -> PlannerResult:
         import claude_agent_sdk as sdk
 
         options = self._options(sdk, system_prompt, toolkit)
-        recorder = _Recorder(self._transcript_path)
+        recorder = _Recorder(self._transcript_path, events=events)
         started = time.perf_counter()
         error: str | None = None
         try:
@@ -376,8 +403,11 @@ def tool_paths(name: str, arguments: Mapping[str, Any]) -> list[Path]:
     field = WRITE_TOOLS.get(name) or READ_TOOLS.get(name)
     paths = [Path(value)] if field and (value := arguments.get(field)) else []
     if name == "Glob" and (pattern := arguments.get("pattern")):
-        head = re.split(r"[*?\[{]", pattern, maxsplit=1)[0]
-        if head and Path(head).anchor:
+        head = re.split(r"[*?\[{]", pattern, maxsplit=1)[0].rstrip("\\/")
+        # Claude Code runs on Windows too, where an absolute pattern starts
+        # with a drive or UNC anchor that POSIX `Path` does not see; a drive
+        # letter is absolute on every platform this function has to judge.
+        if head and (Path(head).anchor or PureWindowsPath(head).anchor):
             paths.append(Path(head))
     return paths
 
@@ -416,9 +446,12 @@ class _Recorder:
     ``result.json`` also keeps the toolkit's count of harness tool calls.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(
+        self, path: Path, *, events: Callable[[str, Any], None] | None = None
+    ) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._file = path.open("w", encoding="utf-8")
+        self._events = events
         self.tool_calls: dict[str, int] = {}
         self.turns = 0
         self.cost_usd: float | None = None
@@ -445,6 +478,7 @@ class _Recorder:
             )
             if tokens // 20_000 > self._thinking // 20_000:
                 logger.info("[claude] thinking: %dk tokens so far", tokens // 1000)
+                self._emit("thinking", {"tokens": tokens})
             self._thinking = tokens
             return
         if subtype == "api_retry":
@@ -454,17 +488,42 @@ class _Recorder:
             )
         elif subtype == "init":
             self.model = (getattr(message, "data", None) or {}).get("model")
+            self._emit("message", {"kind": "init", "model": self.model})
         self._write({"type": kind, "data": _jsonable(message)})
         if kind == "AssistantMessage":
             for block in getattr(message, "content", []) or []:
                 if type(block).__name__ == "ToolUseBlock":
                     name = strip_mcp_prefix(getattr(block, "name", "tool"))
                     self.tool_calls[name] = self.tool_calls.get(name, 0) + 1
-                elif type(block).__name__ == "TextBlock":
-                    logger.info(
-                        "[claude] %s", str(getattr(block, "text", "")).strip()[:500]
+                    self._emit(
+                        "message",
+                        {
+                            "kind": "tool_use",
+                            "tool": name,
+                            "arguments": _short_arguments(
+                                getattr(block, "input", None)
+                            ),
+                        },
                     )
+                elif type(block).__name__ == "TextBlock":
+                    text = str(getattr(block, "text", "")).strip()
+                    logger.info("[claude] %s", text[:500])
+                    if text:
+                        self._emit("message", {"kind": "text", "text": text})
+                elif type(block).__name__ == "ThinkingBlock":
+                    thought = str(getattr(block, "thinking", "")).strip()
+                    if thought:
+                        self._emit("message", {"kind": "thinking", "text": thought})
         elif kind == "ResultMessage":
+            self._emit(
+                "message",
+                {
+                    "kind": "result",
+                    "turns": int(getattr(message, "num_turns", 0) or 0),
+                    "cost_usd": getattr(message, "total_cost_usd", None),
+                    "is_error": bool(getattr(message, "is_error", False)),
+                },
+            )
             # A ResultMessage ends each response and carries its turn count,
             # cost, and token usage.
             self.results += 1
@@ -479,6 +538,10 @@ class _Recorder:
                 self.error = (
                     f"Claude Agent SDK result: {getattr(message, 'subtype', 'error')}"
                 )
+
+    def _emit(self, event_type: str, data: dict[str, Any]) -> None:
+        if self._events is not None:
+            self._events(event_type, data)
 
     def stats(self) -> dict[str, Any]:
         return {
@@ -496,6 +559,14 @@ class _Recorder:
     def _write(self, record: dict[str, Any]) -> None:
         self._file.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
         self._file.flush()
+
+
+def _short_arguments(value: Any, limit: int = 300) -> Any:
+    """A tool call's arguments, small enough for a live view and its log."""
+    if value is None:
+        return None
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _jsonable(value: Any) -> Any:
