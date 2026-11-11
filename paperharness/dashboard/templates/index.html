@@ -3,16 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PaperHarness Dashboard</title>
+    <title>PaperHarness</title>
     <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 </head>
 <body>
-    <div class="container">
-        <header>
+    <header>
+        <div class="container">
             <h1>PaperHarness</h1>
             <p class="subtitle">Generate method figures from papers and ideas</p>
-        </header>
+        </div>
+    </header>
 
+    <div class="container">
         <nav class="tabs">
             <button class="tab active" data-view="new-task">New Task</button>
             <button class="tab" data-view="history">History</button>
@@ -21,7 +26,7 @@
         <main id="content">
             <!-- New Task View -->
             <div id="new-task" class="view active">
-                <h2>Create New Figure</h2>
+                <h2>Create Figure</h2>
 
                 <form id="new-task-form">
                     <div class="form-group">
@@ -33,72 +38,77 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="input-file">Select File</label>
+                        <label for="input-file">Source File</label>
                         <input type="file" id="input-file" accept=".pdf,.md" required>
                     </div>
 
                     <div class="form-group">
-                        <label for="sketch">Sketch (Optional)</label>
+                        <label for="sketch">Sketch (optional)</label>
                         <input type="file" id="sketch" accept="image/*,.pdf">
                     </div>
 
                     <div class="form-group">
                         <label>
                             <input type="checkbox" id="stop-after-spec">
-                            Stop after writing spec (for review)
+                            Stop after spec for review
                         </label>
                     </div>
 
-                    <button type="submit" class="btn-primary">Start</button>
+                    <button type="submit" class="btn-primary">Generate Figure</button>
                 </form>
             </div>
 
             <!-- History View -->
             <div id="history" class="view">
-                <h2>Task History</h2>
+                <h2>Previous Tasks</h2>
                 <div id="pack-list" class="pack-list">
-                    <p class="empty-state">No tasks yet. Create your first figure!</p>
+                    <p class="empty-state">No tasks yet</p>
                 </div>
             </div>
 
-            <!-- Live Run View (shown when task starts) -->
+            <!-- Live Run View -->
             <div id="live-run" class="view">
-                <h2>Generating Figure...</h2>
+                <h2>Generating</h2>
+
                 <div class="progress-container">
                     <div class="status">Status: <span id="task-status">Initializing</span></div>
-                    <button id="stop-btn" class="btn-danger">Stop</button>
+                    <button id="stop-btn" class="btn-danger">Stop Task</button>
                 </div>
 
                 <div class="live-panels">
                     <div class="panel">
-                        <h3>Agent Activity</h3>
+                        <h3>Agent Log</h3>
                         <div id="agent-log" class="log-container"></div>
                     </div>
 
                     <div class="panel">
                         <h3>Current Render</h3>
                         <div id="render-preview" class="render-preview">
-                            <p class="empty-state">No render yet</p>
+                            <p class="empty-state">Waiting for first render</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="gate-checks">
                     <h3>Gate Checks</h3>
-                    <div id="checks-list"></div>
+                    <div id="checks-list">
+                        <p class="empty-state">Checks will appear here</p>
+                    </div>
                 </div>
             </div>
 
             <!-- Results View -->
             <div id="results" class="view">
-                <h2>Results</h2>
+                <h2>Result</h2>
                 <div class="results-container">
-                    <div class="result-preview">
+                    <div class="panel">
                         <h3>Final Figure</h3>
-                        <img id="final-figure" alt="Generated figure">
+                        <div class="render-preview">
+                            <img id="final-figure" alt="Generated figure">
+                        </div>
                     </div>
 
-                    <div class="result-actions">
+                    <div style="margin-top: var(--space-lg); display: flex; gap: var(--space-md);">
                         <button class="btn-primary">Accept</button>
                         <button class="btn-secondary">Download SVG</button>
                         <button class="btn-secondary">Download PDF</button>
