@@ -9,15 +9,30 @@ so the agent cannot end the session without one (``Toolkit.stop_decision``).
 
 When the user's sketch is a figure in the paper, the agent finds it and crops
 it with ``use_paper_figure`` before submitting the spec.
+
+With an :class:`~paperharness.figure.intent.Asker`, the session first asks the
+user what only they know (:meth:`ask_user`). The questions live in
+``notes/questions.json`` and every answer lands in ``input/brief.json`` at
+once, so a resumed run picks up at the first unanswered question.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from paperharness.figure.intent import (
+    Answer,
+    Asker,
+    Brief,
+    load_brief,
+    load_questions,
+    save_brief,
+)
 from paperharness.figure.spec import load_spec
 from paperharness.pack import Pack
+from paperharness.session.control import RunControl
 from paperharness.sources.paper import Paper, PaperTools, crop_page
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess
@@ -31,7 +46,14 @@ class SpecToolkit(Toolkit):
     """Tools and judgement for writing and freezing ``figure_spec.json``."""
 
     def __init__(
-        self, *, pack: Pack, paper: Paper, trace_path: Path | None = None
+        self,
+        *,
+        pack: Pack,
+        paper: Paper,
+        asker: Asker | None = None,
+        trace_path: Path | None = None,
+        events: Callable[[str, Any], None] | None = None,
+        control: RunControl | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -39,12 +61,22 @@ class SpecToolkit(Toolkit):
             write_roots=(pack.root,),
             protected=pack.protected_paths,
         )
-        super().__init__(access=access, trace_path=trace_path)
+        super().__init__(
+            access=access, trace_path=trace_path, events=events, control=control
+        )
         self.pack = pack
+        self.asker = asker
+        #: Answers so far; loaded from ``input/brief.json`` on first use so a
+        #: resumed session continues where the last one stopped.
+        self._brief: Brief | None = None
         self.add_tools(iter_tools(PaperTools(paper)))
         self.add_tool(self.submit_spec)
         if self.sketch_hint is not None:
             self.add_tool(self.use_paper_figure)
+        # Prompts name only the tools a session registers, so the clarify step
+        # appears in the spec prompt exactly when the run may ask.
+        if asker is not None:
+            self.add_tool(self.ask_user)
 
     @property
     def sketch_hint(self) -> str | None:
@@ -76,9 +108,68 @@ class SpecToolkit(Toolkit):
             }
         )
 
+    @property
+    def brief(self) -> Brief | None:
+        """The answers so far; ``None`` when this session may not ask."""
+        if self.asker is None:
+            return None
+        if self._brief is None:
+            self._brief = load_brief(self.pack.brief_path) or Brief()
+        return self._brief
+
+    @tool
+    def ask_user(self, question_id: str) -> ToolResult:
+        """Ask the user one question from notes/questions.json and record the answer. Ask the questions that only the user can answer, one call each, before writing the spec.
+
+        Args:
+            question_id: Id of a question in notes/questions.json, written before the first ask.
+        """
+        if self.asker is None or self.brief is None:
+            return tool_error("no_asker", "This run does not ask the user; use the defaults.")
+        if self.pack.spec_frozen:
+            return tool_error("spec_frozen", "The spec is frozen; questions are closed.")
+        try:
+            questions = load_questions(self.pack.questions_path)
+        except ValueError as exc:
+            return tool_error("bad_questions", str(exc))
+        question = questions.get(question_id)
+        if question is None:
+            return tool_error(
+                "unknown_question",
+                f"no question {question_id!r} in notes/questions.json",
+                known=[item.id for item in questions.questions],
+            )
+        if (previous := self.brief.answered(question_id)) is not None:
+            # Asking again would let the model grind on one question; the
+            # recorded answer is what the spec is held to.
+            return ToolResult(data=_answer_payload(previous, repeated=True))
+        if self.brief.finished:
+            return ToolResult(
+                data={"answer": None, "finished": True, "note": "The user ended the questions."}
+            )
+        answer = self.asker.ask(question, accepted=self.brief)
+        if answer.answer == "done":
+            self.brief.finished = True
+            self.brief.finished_by = "user"
+            save_brief(self.pack.brief_path, self.brief)
+            return ToolResult(
+                data={
+                    "answer": None,
+                    "finished": True,
+                    "note": "The user has said enough; fill the rest from the paper "
+                    "and your judgement, then write the spec.",
+                }
+            )
+        self.brief.record(answer)
+        save_brief(self.pack.brief_path, self.brief)
+        return ToolResult(data=_answer_payload(answer, repeated=False))
+
     def _input_problems(self, aspect_ratio: float, sketch: str) -> list[str]:
         """Where the spec contradicts the run's inputs."""
         problems = []
+        # Only a ratio given on thecommand line is machine-readable. One chosen in an
+        # answer lives in prose; the agent copies it into the spec (the prompt
+        # says so), and the report shows the answer the spec answers to.
         wanted = self.pack.options.aspect_ratio
         if (
             wanted is not None
@@ -159,3 +250,13 @@ class SpecToolkit(Toolkit):
             counts={"error": len(findings), "warning": 0, "info": 0},
             findings=findings,
         )
+
+
+def _answer_payload(answer: Answer, *, repeated: bool) -> dict[str, Any]:
+    """What the agent sees after an answer: the text, and the ratio if it binds one."""
+    data: dict[str, Any] = {"question_id": answer.question_id, "answer": answer.answer}
+    if answer.accepted_default:
+        data["accepted_default"] = True
+    if repeated:
+        data["note"] = "Already answered in this run; this is the recorded answer."
+    return data

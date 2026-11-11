@@ -128,7 +128,7 @@ def test_settings_come_from_the_config_table_and_the_environment() -> None:
     }
     settings = ImageSettings.from_config(table, environ={})
     assert settings.base_url == "https://x/v1" and settings.quality == "medium"
-    assert settings.model == "gpt-image-2" and settings.api_key == "from-config"
+    assert settings.model == "gpt-image-2.5" and settings.api_key == "from-config"
     override = ImageSettings.from_config(
         table, environ={"PAPERHARNESS_IMAGE_API_KEY": "from-env"}
     )

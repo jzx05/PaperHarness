@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -45,9 +45,10 @@ from paperharness.figure.gate import (
     spec_integrity_findings,
 )
 from paperharness.figure.ops import FigureOps
-from paperharness.figure.spec import FigureSpec, extract_spec_formulas
+from paperharness.figure.spec import FigureSpec
 from paperharness.fonts import render_formula as render_formula_svg
 from paperharness.pack import Pack
+from paperharness.session.control import RunControl
 from paperharness.session.history import Revision
 from paperharness.sources.paper import Paper, PaperTools
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
@@ -92,6 +93,8 @@ class FigureToolkit(Toolkit):
         min_font_pt: float = 6.0,
         render_scale: float = 1.0,
         trace_path: Path | None = None,
+        events: Callable[[str, Any], None] | None = None,
+        control: RunControl | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -103,6 +106,8 @@ class FigureToolkit(Toolkit):
             access=access,
             variables={"source_name": pack.source_name},
             trace_path=trace_path,
+            events=events,
+            control=control,
         )
         self.pack = pack
         self.history = pack.history
@@ -208,7 +213,7 @@ class FigureToolkit(Toolkit):
             "error_kind": measurement.error_kind,
             "browser": self.renderer.browser_info,
         }
-        return self.history.record(
+        revision = self.history.record(
             action=action,
             source_name=self.pack.source_name,
             source=source,
@@ -216,6 +221,19 @@ class FigureToolkit(Toolkit):
             summary=summary,
             command=dict(command) if command else None,
         )
+        if self._events is not None:
+            self._events(
+                "revision",
+                {
+                    "action": action,
+                    "passed": summary["passed"],
+                    "counts": summary["counts"],
+                    "error": summary["error"],
+                    "has_render": "render.png" in revision.files,
+                },
+                revision=revision.index,
+            )
+        return revision
 
     def structured(self, revision: Revision, name: str) -> Any | None:
         """Read a JSON artifact (``scene.json``, ``report.json``, ...) of a revision."""
@@ -352,6 +370,17 @@ class FigureToolkit(Toolkit):
     def _judge(self, revision: Revision) -> Verdict:
         """Scene checks of a revision, the spec's integrity, and the export checks
         of the revision's printed PDF."""
+        verdict = self._judge_revision(revision)
+        if self._events is not None:
+            self._events(
+                "gate",
+                verdict.to_dict(limit=10),
+                revision=revision.index,
+            )
+        return verdict
+
+    def _judge_revision(self, revision: Revision) -> Verdict:
+        """The verdict itself; :meth:`_judge` reports it and hands it on."""
         data = self.structured(revision, "report.json")
         if data is None:
             # The source could not be measured; that alone fails every class.

@@ -15,6 +15,7 @@ import asyncio
 import base64
 import os
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -60,7 +61,12 @@ class Planner(ABC):
 
     @abstractmethod
     def solve(
-        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        toolkit: Toolkit,
+        events: Callable[[str, Any], None] | None = None,
     ) -> PlannerResult:
         """Run until the agent ends its session.
 
@@ -74,6 +80,8 @@ class Planner(ABC):
             user_message: The message that starts the session.
             toolkit: The harness tools. It records the accepted ``finish`` and
                 judges whether the agent may stop.
+            events: Optional live event channel (``session.events``); backends
+                narrate the agent's text and tool intentions into it.
         """
 
 

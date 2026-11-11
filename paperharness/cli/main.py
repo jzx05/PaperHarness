@@ -31,6 +31,7 @@ from typing import Any
 
 from paperharness.canvas.render import Renderer, open_renderer
 from paperharness.figure import pipeline
+from paperharness.figure.intent import Asker, DefaultAsker, DialogueAsker
 from paperharness.figure.pipeline import COPY_FORMATS, AgentOptions
 from paperharness.figure.spec import load_spec
 from paperharness.pack import FigureOptions, Pack
@@ -201,6 +202,11 @@ def _run_args(parser: Any) -> None:
         action="store_true",
         help="give Claude Code its Bash tool; the harness cannot guard Bash",
     )
+    parser.add_argument(
+        "--no-ask",
+        action="store_true",
+        help="answer the clarifying questions with their defaults instead of asking",
+    )
 
 
 def _positive(text: str) -> float:
@@ -251,7 +257,34 @@ def _agent(args: argparse.Namespace) -> AgentOptions:
         allow_bash=args.allow_bash,
         script=args.script.resolve() if args.script else None,
         planner_options=parse_planner_options(args.planner_option),
+        asker=_asker(args),
     )
+
+
+def _asker(args: argparse.Namespace) -> Asker | None:
+    """Who answers the spec session's questions.
+
+    A terminal is interactive, so the run asks. Without one, asking is an
+    error rather than a silent default: the clarification step is part of the
+    product, and skipping it must be the user's explicit choice with
+    ``--no-ask``. Only the ``claude_code`` backend has a dialogue channel; the
+    other backends run without one.
+    """
+    if args.planner != "claude_code":
+        if not args.no_ask:
+            logger.warning(
+                "the %s backend cannot ask questions; answering them with defaults",
+                args.planner,
+            )
+        return None
+    if args.no_ask:
+        return DefaultAsker()
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        raise ValueError(
+            "the spec session asks you what only you know, and there is no terminal "
+            "to ask on; add --no-ask to accept the defaults"
+        )
+    return DialogueAsker()
 
 
 # ---------------------------------------------------------------------------

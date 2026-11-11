@@ -1,24 +1,35 @@
 """FastAPI server for the PaperHarness dashboard.
 
-Server-Sent Events (SSE) push real-time updates from running tasks.
+Four pages share one event stream: New Task creates a pack and runs it, Live
+Run follows the run, Results judges the delivered figure, History lists the
+packs on disk. The stream is the pack's ``.paperharness/events.jsonl``, so a
+reloaded page or a restarted dashboard replays the past and follows the
+present from the same file (``session.events``).
+
+Everything listens on 127.0.0.1; the file routes serve only files under the
+requested pack, so a crafted path cannot reach the rest of the disk.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import tempfile
 import uuid
 import webbrowser
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
-from paperharness.pack import Pack
+from paperharness.dashboard.runner import Task, start_task
+from paperharness.figure import pipeline
+from paperharness.figure.spec import load_spec, spec_markdown
+from paperharness.pack import FigureOptions, Pack
+from paperharness.session.events import read_events
 from paperharness.utils.config import packs_dir
 from paperharness.utils.logging import get_logger
 
@@ -26,58 +37,12 @@ logger = get_logger("dashboard")
 
 HOST = "127.0.0.1"
 PORT = 8765
+#: Seconds between stream keep-alives, so a quiet run does not look dead.
+HEARTBEAT_S = 15
 
-# Active tasks: {task_id: task_info}
-active_tasks: dict[str, dict[str, Any]] = {}
-
-
-def _emit_event(task_id: str, event_type: str, data: dict[str, Any]) -> None:
-    """Add an event to the task's pending events queue."""
-    if task_id in active_tasks:
-        if "pending_events" not in active_tasks[task_id]:
-            active_tasks[task_id]["pending_events"] = []
-        active_tasks[task_id]["pending_events"].append({
-            "type": event_type,
-            "data": data,
-        })
-
-
-async def _run_task_pipeline(task_id: str) -> None:
-    """Run the pipeline for a task."""
-    from paperharness.dashboard.runner import run_pipeline_task
-
-    task = active_tasks.get(task_id)
-    if not task:
-        logger.error("Task %s not found", task_id)
-        return
-
-    try:
-        _emit_event(task_id, "status", {"status": "starting"})
-        task["status"] = "running"
-
-        input_path = Path(task["input_path"])
-        sketch_path = Path(task["sketch_path"]) if task.get("sketch_path") else None
-
-        result = await run_pipeline_task(
-            task_id=task_id,
-            input_path=input_path,
-            sketch_path=sketch_path,
-            stop_after_spec=task.get("stop_after_spec", False),
-            event_callback=_emit_event,
-        )
-
-        task["status"] = result.get("status", "complete")
-        if "pack_path" in result:
-            task["pack_path"] = result["pack_path"]
-
-        logger.info("Task %s completed: %s", task_id, task["status"])
-
-    except Exception as e:
-        logger.exception("Task %s failed", task_id)
-        task["status"] = "failed"
-        task["error"] = str(e)
-        _emit_event(task_id, "status", {"status": "failed"})
-        _emit_event(task_id, "log", {"message": f"Fatal error: {e}"})
+#: Tasks started by this process, newest last. Packs on disk fill the rest of
+#: History, so a restart loses the in-memory queue, never the record.
+TASKS: dict[str, Task] = {}
 
 
 def create_app() -> FastAPI:
@@ -90,144 +55,373 @@ def create_app() -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     async def index() -> str:
-        """Main dashboard page."""
         html_path = Path(__file__).parent / "templates" / "index.html"
         return html_path.read_text(encoding="utf-8") if html_path.exists() else ""
 
-    @app.get("/api/packs")
-    async def list_packs() -> dict[str, Any]:
-        """List all figure packs."""
-        packs_directory = packs_dir()
-        if not packs_directory.exists():
-            return {"packs": []}
+    # ------------------------------------------------------------------
+    # Tasks
+    # ------------------------------------------------------------------
 
-        packs = []
-        for pack_dir in sorted(packs_directory.iterdir(), reverse=True):
-            if not pack_dir.is_dir() or pack_dir.name.startswith("."):
-                continue
-            try:
-                pack = Pack.open(pack_dir)
-                packs.append({
-                    "id": pack_dir.name,
-                    "name": pack_dir.name,
-                    "status": getattr(pack.state, "name", "unknown"),
-                    "path": str(pack_dir),
-                    "date": pack_dir.stat().st_mtime,
-                })
-            except Exception as e:
-                logger.debug("Skip pack %s: %s", pack_dir.name, e)
-
-        return {"packs": packs}
-
-    @app.post("/api/task/new")
+    @app.post("/api/tasks")
     async def create_task(
-        input_file: UploadFile = File(...),
-        input_type: str = Form(...),
-        sketch: UploadFile | None = File(None),
+        # FastAPI's file parameters are marker calls, not default values;
+        # ruff cannot tell them from a mutable default.
+        input_file: UploadFile = File(...),  # noqa: B008
+        sketch: UploadFile | None = File(None),  # noqa: B008
         stop_after_spec: bool = Form(False),
+        width_cm: float = Form(17.5),
+        aspect: float | None = Form(None),
+        style: str = Form(""),
+        caption: str = Form(""),
+        copy_to: str = Form(""),
+        draft: bool = Form(True),
     ) -> JSONResponse:
-        """Create a new figure generation task."""
-        task_id = str(uuid.uuid4())[:8]
-        temp_dir = Path(tempfile.mkdtemp(prefix=f"ph-{task_id}-"))
+        """Upload the inputs and start a run.
 
-        # Save uploaded files
-        input_path = temp_dir / input_file.filename
+        ``input_type`` is read from the suffix: ``.pdf`` is a paper, ``.md`` or
+        ``.txt`` an idea. ``aspect`` and ``width_cm`` become binding figure
+        options; ``style`` and ``caption`` join the options' style note.
+        """
+        suffix = Path(input_file.filename or "").suffix.lower()
+        if suffix not in (".pdf", ".md", ".txt"):
+            return JSONResponse(
+                {"error": "the input must be a PDF, or an idea as .md or .txt"},
+                status_code=400,
+            )
+        if aspect is not None and not 1 / 3 <= aspect <= 3:
+            return JSONResponse(
+                {"error": "the aspect ratio must be between 1:3 and 3:1"},
+                status_code=400,
+            )
+        task_id = uuid.uuid4().hex[:8]
+        uploads = _uploads_root() / task_id
+        uploads.mkdir(parents=True, exist_ok=True)
+        input_path = uploads / Path(input_file.filename or f"input{suffix}").name
         input_path.write_bytes(await input_file.read())
-
         sketch_path = None
-        if sketch:
-            sketch_path = temp_dir / sketch.filename
+        if sketch is not None and sketch.filename:
+            sketch_path = uploads / Path(sketch.filename).name
             sketch_path.write_bytes(await sketch.read())
 
-        active_tasks[task_id] = {
-            "id": task_id,
-            "status": "queued",
-            "input_path": str(input_path),
-            "sketch_path": str(sketch_path) if sketch_path else None,
-            "stop_after_spec": stop_after_spec,
-            "logs": [],
-            "pending_events": [],
-        }
+        note = " · ".join(part for part in (style.strip(), caption.strip()) if part)
+        task = Task(
+            id=task_id,
+            input_path=input_path,
+            sketch_path=sketch_path,
+            options=FigureOptions(
+                width_cm=width_cm,
+                aspect_ratio=aspect,
+                style=note,
+                draft=draft,
+                copy_to=copy_to.strip() or None,
+            ),
+            stop_after_spec=stop_after_spec,
+        )
+        TASKS[task_id] = task
+        start_task(task)
+        logger.info("task %s started from %s", task_id, input_path.name)
+        return JSONResponse({"task": task.summary()}, status_code=202)
 
-        logger.info("Created task %s: %s", task_id, input_file.filename)
+    @app.get("/api/tasks")
+    async def list_tasks() -> JSONResponse:
+        """In-process tasks, newest first."""
+        return JSONResponse({"tasks": [t.summary() for t in reversed(TASKS.values())]})
 
-        # Start pipeline in background
-        asyncio.create_task(_run_task_pipeline(task_id))
-
-        return JSONResponse({
-            "task_id": task_id,
-            "status": "queued",
-        })
-
-    @app.post("/api/task/{task_id}/stop")
-    async def stop_task(task_id: str) -> JSONResponse:
-        """Stop a running task."""
-        if task_id not in active_tasks:
-            return JSONResponse({"error": "Task not found"}, status_code=404)
-
-        task = active_tasks[task_id]
-
-        if task["status"] in ("stopped", "complete", "failed"):
-            return JSONResponse({
-                "task_id": task_id,
-                "status": task["status"],
-                "message": "Task already finished",
-            })
-
-        task["status"] = "stopped"
-        task["stopped_at"] = asyncio.get_event_loop().time()
-
-        _emit_event(task_id, "status", {"status": "stopped"})
-        _emit_event(task_id, "log", {"message": "Task stopped by user"})
-
-        logger.info("Stopped task %s", task_id)
-
-        return JSONResponse({"task_id": task_id, "status": "stopped"})
-
-    @app.get("/api/task/{task_id}")
+    @app.get("/api/tasks/{task_id}")
     async def get_task(task_id: str) -> JSONResponse:
-        """Get task status and logs."""
-        if task_id not in active_tasks:
-            return JSONResponse({"error": "Task not found"}, status_code=404)
-        return JSONResponse(active_tasks[task_id])
+        task = TASKS.get(task_id)
+        if task is None:
+            return JSONResponse({"error": "no such task"}, status_code=404)
+        return JSONResponse({"task": task.summary()})
 
-    @app.get("/api/events")
-    async def events(request: Request) -> EventSourceResponse:
-        """SSE endpoint for real-time task updates."""
-        async def event_stream():
+    @app.post("/api/tasks/{task_id}/stop")
+    async def stop_task(task_id: str) -> JSONResponse:
+        """Ask the run to wind down; tool calls after this are refused."""
+        task = TASKS.get(task_id)
+        if task is None:
+            return JSONResponse({"error": "no such task"}, status_code=404)
+        if task.status in ("queued", "running"):
+            task.control.stop()
+            task.status = "stopping"
+        return JSONResponse({"task": task.summary()})
+
+    @app.get("/api/tasks/{task_id}/events")
+    async def task_events(task_id: str, request: Request) -> EventSourceResponse:
+        """Follow one task: replay from ``Last-Event-ID``, then live events.
+
+        The file is the queue, so a reconnect that missed events replays them
+        and a second viewer sees the same stream instead of stealing from it.
+        """
+        task = TASKS.get(task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="no such task")
+
+        async def stream():
+            cursor = int(request.headers.get("last-event-id") or 0)
+            queue: asyncio.Queue = asyncio.Queue()
+            loop = asyncio.get_running_loop()
+
+            def deliver(event: dict[str, Any]) -> None:
+                loop.call_soon_threadsafe(queue.put_nowait, event)
+
+            unsubscribe = None
             try:
-                while not await request.is_disconnected():
-                    # Push pending events for all tasks
-                    for task_id, task in list(active_tasks.items()):
-                        if events := task.get("pending_events"):
-                            for event in events:
-                                yield {
-                                    "event": event["type"],
-                                    "data": json.dumps(event["data"]),
-                                }
-                            task["pending_events"] = []
+                while True:
+                    path = task.events_path
+                    if path is not None:
+                        if unsubscribe is None:
+                            unsubscribe = _subscribe(task, deliver)
+                        for event in read_events(path, after=cursor):
+                            cursor = event["seq"]
+                            yield _frame(event)
+                    if task.status not in ("queued", "running", "stopping"):
+                        break
+                    try:
+                        event = await asyncio.wait_for(queue.get(), HEARTBEAT_S)
+                    except TimeoutError:
+                        yield {"event": "heartbeat", "data": "{}"}
+                        continue
+                    if event["seq"] > cursor:
+                        cursor = event["seq"]
+                        yield _frame(event)
+            finally:
+                if unsubscribe is not None:
+                    unsubscribe()
 
-                    await asyncio.sleep(1)
-            except asyncio.CancelledError:
-                pass
+        return EventSourceResponse(stream())
 
-        return EventSourceResponse(event_stream())
+    # ------------------------------------------------------------------
+    # Packs on disk
+    # ------------------------------------------------------------------
+
+    @app.get("/api/packs")
+    async def list_packs() -> JSONResponse:
+        """Every pack under ``packs/``, newest first, readable without a task."""
+        return JSONResponse({"packs": [_pack_summary(path) for path in _pack_paths()]})
+
+    @app.get("/api/packs/{name}")
+    async def get_pack(name: str) -> JSONResponse:
+        """One pack: status, spec, result, report, and its revisions."""
+        pack = _open_pack(name)
+        if pack is None:
+            return JSONResponse({"error": "no such pack"}, status_code=404)
+        return JSONResponse(_pack_detail(pack))
+
+    @app.get("/api/packs/{name}/file/{relative:path}")
+    async def pack_file(name: str, relative: str) -> Any:
+        """A file inside the pack: the render, the exports, the report, the SVG."""
+        pack = _open_pack(name)
+        if pack is None:
+            return JSONResponse({"error": "no such pack"}, status_code=404)
+        path = (pack.root / relative).resolve()
+        # Serve only what is inside the pack; ``resolve`` defeats ``..``.
+        if not path.is_file() or not path.is_relative_to(pack.root):
+            return JSONResponse({"error": "no such file"}, status_code=404)
+        return FileResponse(path)
+
+    @app.get("/api/packs/{name}/revision/{index}/render")
+    async def revision_render(name: str, index: int, overlay: bool = False) -> Any:
+        """The render of one revision, or with ``overlay=1`` its object-ID overlay."""
+        pack = _open_pack(name)
+        if pack is None:
+            return JSONResponse({"error": "no such pack"}, status_code=404)
+        try:
+            revision = pack.history.get(index)
+        except (IndexError, KeyError):
+            return JSONResponse({"error": "no such revision"}, status_code=404)
+        wanted = ("overlay.png", "render.png") if overlay else ("render.png", "overlay.png")
+        # The overlay is a second render with ID boxes drawn on top, so it
+        # stands in when the plain render is missing; never the reverse.
+        for candidate in wanted:
+            if candidate in revision.files:
+                return FileResponse(pack.history.path(revision.index, candidate))
+        return JSONResponse({"error": "that revision has no render"}, status_code=404)
+
+    @app.post("/api/packs/{name}/decide")
+    async def decide(name: str, request: Request) -> JSONResponse:
+        """Accept or reject a delivered figure; accepting may copy it."""
+        pack = _open_pack(name)
+        if pack is None:
+            return JSONResponse({"error": "no such pack"}, status_code=404)
+        body = await request.json()
+        choice = body.get("choice")
+        if choice not in ("accept", "reject"):
+            return JSONResponse({"error": "choice must be accept or reject"}, status_code=400)
+        try:
+            copied = pipeline.decide(
+                pack,
+                choice,
+                note=str(body.get("note") or ""),
+                copy_to=Path(body["copy_to"]) if body.get("copy_to") else None,
+            )
+        except (ValueError, OSError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        return JSONResponse(
+            {"pack": _pack_detail(pack), "copied_to": str(copied) if copied else None}
+        )
 
     return app
 
 
+def _frame(event: dict[str, Any]) -> dict[str, Any]:
+    """One SSE frame; the event's own type is the SSE event name, its seq the id."""
+    return {
+        "id": str(event["seq"]),
+        "event": str(event.get("type", "message")),
+        "data": json.dumps(event, ensure_ascii=False),
+    }
+
+
+def _subscribe(task: Task, deliver: Any) -> Any:
+    """Attach a live subscriber once the pack (and its sink) exists."""
+
+    def attach() -> Any:
+        if task.sink is None:
+            return lambda: None
+        return task.sink.subscribe(deliver)
+
+    return attach()
+
+
+def _pack_paths() -> list[Path]:
+    directory = packs_dir()
+    if not directory.is_dir():
+        return []
+    return sorted(
+        (path for path in directory.iterdir() if Pack.is_pack(path)),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+
+
+def _pack_summary(root: Path) -> dict[str, Any]:
+    try:
+        pack = Pack.open(root)
+        status = pack.status
+    except (OSError, ValueError) as exc:
+        logger.debug("unreadable pack %s: %s", root, exc)
+        return {"name": root.name, "status": "unreadable", "modified": root.stat().st_mtime}
+    return {
+        "name": root.name,
+        "status": status,
+        "modified": root.stat().st_mtime,
+        "title": _title(pack),
+        "gate_passed": ((pack.meta["result"] or {}).get("verdict") or {}).get("passed"),
+    }
+
+
+def _pack_detail(pack: Pack) -> dict[str, Any]:
+    meta = pack.meta
+    result = meta["result"] or {}
+    revisions = [
+        {
+            "index": item.index,
+            "action": item.action,
+            **{
+                key: item.summary.get(key)
+                for key in ("passed", "counts", "error")
+                if key in item.summary
+            },
+        }
+        for item in pack.history.all()
+    ]
+    return {
+        **_pack_summary(pack.root),
+        "inputs": meta["inputs"],
+        "options": meta["options"],
+        "spec": _spec(pack),
+        "draft": meta["draft"],
+        "sessions": meta["sessions"],
+        "result": result or None,
+        "decision": meta["decision"],
+        "report": _text(pack.report_path),
+        "questions": _json(pack.brief_path),
+        "revisions": revisions,
+        "files": _files(pack),
+    }
+
+
+def _spec(pack: Pack) -> dict[str, Any] | None:
+    if not pack.spec_frozen:
+        return None
+    try:
+        spec = load_spec(pack.spec_path)
+    except ValueError:
+        return None
+    return {**spec.model_dump(), "markdown": spec_markdown(spec)}
+
+
+def _files(pack: Pack) -> dict[str, bool]:
+    """Which displayable files the pack has, so the UI offers no dead links."""
+    def exists(path: Path) -> bool:
+        return path.is_file()
+
+    return {
+        "source": exists(pack.source_path),
+        "render": exists(pack.exports_dir / "figure.png"),
+        "pdf": exists(pack.exports_dir / "figure.pdf"),
+        "draft": exists(pack.draft_path),
+        "sketch": exists(pack.sketch_path),
+        "report": exists(pack.report_path),
+    }
+
+
+def _title(pack: Pack) -> str:
+    try:
+        return pack.paper().title
+    except (OSError, ValueError):
+        return pack.root.name
+
+
+def _text(path: Path) -> str | None:
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+def _json(path: Path) -> Any:
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _open_pack(name: str) -> Pack | None:
+    """A pack by directory name; ``None`` when it is not a pack under ``packs/``."""
+    root = packs_dir() / name
+    if not name or "/" in name or "\\" in name or not Pack.is_pack(root):
+        return None
+    try:
+        return Pack.open(root)
+    except (OSError, ValueError):
+        return None
+
+
+def _uploads_root() -> Path:
+    """Where a task's uploaded files wait until ``create_pack`` copies them in."""
+    return packs_dir() / ".uploads"
+
+
 def start_dashboard(port: int = PORT, open_browser: bool = True) -> None:
-    """Start the dashboard server.
+    """Start the dashboard server; the browser opens once the app is ready.
 
     Args:
-        port: Port to listen on.
-        open_browser: Open browser automatically.
+        port: Port to listen on, on 127.0.0.1.
+        open_browser: Open the default browser at the dashboard.
     """
-    url = f"http://{HOST}:{port}"
-    logger.info("Dashboard starting at %s", url)
-
-    if open_browser:
-        webbrowser.open(url)
-
     import uvicorn
-    uvicorn.run(create_app(), host=HOST, port=port, log_level="warning")
+
+    url = f"http://{HOST}:{port}"
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # The browser opens after startup, so the first load never races a
+        # server that is not listening yet.
+        if open_browser:
+            webbrowser.open(url)
+        logger.info("dashboard listening at %s", url)
+        yield
+
+    app = create_app()
+    app.router.lifespan_context = lifespan
+    uvicorn.run(app, host=HOST, port=port, log_level="warning")

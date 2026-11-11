@@ -51,9 +51,26 @@
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[test,render,pdf,claude,mcp]"
 
-# 安装 Playwright 浏览器（Chromium）
-playwright install chromium --with-deps
+# 安装 Playwright 浏览器（Chromium，必需）
+playwright install chromium
+
+# 数学公式渲染（可选）：没有 TeX Live 时公式功能不可用，其余功能照常
+sudo apt install texlive-xetex texlive-fonts-extra dvisvgm
 ```
+
+验证安装：
+
+```bash
+python -c "from paperharness.canvas.render import Renderer; print('render ok')"   # 渲染模块（需要 Playwright）
+python -c "from paperharness.fonts.texrender import render_formula"             # 公式（需要 TeX Live）
+pytest tests/unit_tests -q                                                     # 离线测试
+```
+
+常见问题：
+
+- `no browser available`：运行 `playwright install chromium`。
+- `xelatex not found`：装上面的 TeX Live 包；图中不含公式时可以先不管。
+- 端口被占用（dashboard 默认 8765）：`paperharness dashboard --port 8766`。
 
 渲染和测量默认用 Playwright 自带的 Chromium（最稳定、跨平台一致）；也可以用系统的 Chrome。要指定浏览器，就设置 `PAPERHARNESS_BROWSER` 环境变量，取值为 `chromium`、`chrome` 或浏览器可执行文件的路径。
 
@@ -87,6 +104,9 @@ paperharness new examples/papers/tinyloop.md --no-draft \
 | `paperharness decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
 | `paperharness check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
 | `paperharness mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add paperharness -- <项目>/.venv/bin/paperharness mcp <素材包>`）；这种用法不执行三条规则 |
+| `paperharness dashboard` | 打开 dashboard（`127.0.0.1:8765`）：发起任务、实时看运行、看结果、采用或导出、翻历史 |
+
+启动一次运行之前，规格会话会先在终端里问清只有你知道的需求（图要强调什么、宽高比等）：回车取推荐，输入编号或自己的答案，`done` 收尾。中途按 Ctrl-C 后 `paperharness resume <素材包>` 会从没答的问题接着问。脚本、CI 这类没有终端的环境要显式加 `--no-ask`，否则报错退出。
 
 ## 目录
 

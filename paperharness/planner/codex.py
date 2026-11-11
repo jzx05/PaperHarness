@@ -21,6 +21,7 @@ import dataclasses
 import json
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -75,8 +76,15 @@ class CodexPlanner(Planner):
         self._sandbox = sandbox
 
     def solve(
-        self, *, system_prompt: str, user_message: str, toolkit: Toolkit
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        toolkit: Toolkit,
+        events: Callable[[str, Any], None] | None = None,
     ) -> PlannerResult:
+        # No message stream here; the toolkit's tool events still narrate the
+        # run, and gate verdicts still reach the viewer between rounds.
         server = HttpMcpServer(toolkit)
         url = server.start()
         recorder = _Recorder(self._transcript_path)

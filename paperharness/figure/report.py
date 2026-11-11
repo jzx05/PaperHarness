@@ -11,6 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from paperharness.canvas.checks import GATE_CLASSES
+from paperharness.figure.intent import (
+    load_brief,
+    load_questions,
+    questions_markdown,
+)
 from paperharness.figure.spec import FigureSpec, load_spec, spec_markdown, table_cell
 from paperharness.pack import Pack
 from paperharness.utils.io import write_text_atomic
@@ -37,6 +42,7 @@ def render_report(pack: Pack) -> str:
         _overview(pack, result),
         _verdict(pack, result),
         _draft(pack),
+        _questions(pack),
         _spec_section(pack, spec) if spec else None,
         _sessions(pack),
     ]
@@ -195,6 +201,32 @@ def _draft(pack: Pack) -> str:
         )
     else:
         lines.append("Not made (`--no-draft`).")
+    return "\n".join(lines)
+
+
+def _questions(pack: Pack) -> str | None:
+    """What the spec session asked, what you answered, and whether you were asked at all."""
+    data = load_brief(pack.brief_path)
+    if data is None:
+        return "## Questions\n\nNot asked: this run did not use a terminal for clarification."
+    try:
+        questions = load_questions(pack.questions_path)
+    except ValueError:
+        return (
+            "## Questions\n\nThis run asked you, but no valid `notes/questions.json` "
+            "is left to quote."
+        )
+    lines = [
+        "## Questions",
+        "",
+        f"Asked before the spec (answers in `{pack.brief_path.name}`).",
+        "",
+        *questions_markdown(questions, data),
+    ]
+    if data.finished_by == "user":
+        lines += ["", "You ended the questions early."]
+    elif data.finished_by == "defaults":
+        lines += ["", "You were not asked; every question took its recommendation."]
     return "\n".join(lines)
 
 
