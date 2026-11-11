@@ -34,7 +34,9 @@ style when the user provides one.
   prints at 6 pt): annotations at that size or a little above, node labels
   about 1.3 times it, stage titles about 1.6 times.
 - Use the paper's terminology and symbols exactly. Prefer short noun phrases.
-- Math: write symbols as text (`x̂`, `z_t`, `𝓛`) or with `<tspan>` sub/superscripts.
+- Math: a `$...$` in a label is typeset with `render_formula`, never drawn with
+  text or `<tspan>`; the gate checks it. Symbols in a label without `$`, such as
+  an arrow label `score < τ`, stay plain text.
 
 ## Arrows
 

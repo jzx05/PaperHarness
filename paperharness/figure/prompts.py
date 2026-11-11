@@ -14,7 +14,7 @@ import json
 from typing import Any
 
 from paperharness.figure.intent import MAX_QUESTIONS, load_brief, load_questions
-from paperharness.figure.spec import FigureSpec, spec_markdown
+from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
 from paperharness.pack import Pack
 from paperharness.prompt.utils import Numbered, format_prompt
 from paperharness.sources.paper import Paper, page_image_name
@@ -41,7 +41,12 @@ SPEC_EXAMPLE = {
             "ref": "s3",
             "note": "frozen weights: snowflake icon",
         },
-        {"id": "node-caption", "label": "Caption", "kind": "output", "ref": "s5"},
+        {
+            "id": "node-caption",
+            "label": "Caption $\\hat{y}$",
+            "kind": "output",
+            "ref": "s5",
+        },
     ],
     "relations": [
         {"source": "node-image", "target": "node-encoder", "ref": "s3"},
@@ -129,12 +134,13 @@ def _asked_before(pack: Pack) -> str:
 
 
 def spec_prompts(
-    pack: Pack, paper: Paper, *, may_ask: bool = False
+    pack: Pack, paper: Paper, *, may_ask: bool = False, formulas: bool = True
 ) -> tuple[str, str]:
     """Prompts of the spec session; with ``may_ask``, it clarifies before writing.
 
     ``may_ask`` mirrors whether the toolkit registered ``ask_user``: prompts
-    name only tools the session has.
+    name only tools the session has. ``formulas`` says whether this machine can
+    typeset them; without it the session is not told to write any.
     """
     options = pack.options
     sketch = pack.sketch or {}
@@ -169,6 +175,13 @@ def spec_prompts(
             "`figure_spec.json` is one JSON object, for example:\n\n```json\n{{example}}\n```",
             "`components`: every box of the figure. `id` is `node-` plus lowercase words "
             "joined by dashes; it becomes the SVG id. `label` is the name the paper uses. "
+            "Math in a label: when the paper writes a symbol or formula beside a name, put "
+            "it in the label as inline LaTeX between `$` signs, e.g. `Latent state $z_t$` or "
+            "`Loss $\\mathcal{L}_{total}$`; the words stay outside the dollars, and a plain word "
+            "needs none. The drawing session typesets each formula in a TeX font that matches "
+            "the figure's text, and formulas are frozen with the spec, so decide them now."
+            if formulas
+            else None,
             "`kind` is input, output, module, operation, data, loss, or other. `group` is a "
             "group id or omitted. `ref` says where it comes from: a section ID, `sketch`, or "
             "`idea`. `note` holds visual hints: icons, shapes, symbols, emphasis.",
@@ -224,7 +237,14 @@ def spec_prompts(
             "The image prompt describes the finished figure in English: the reading "
             "direction and layout, each component as a labeled shape with its exact label, "
             "the arrows, the group frames with their titles, and a clean flat style on a "
-            "white background. 80 to 250 words.",
+            "white background. "
+            + (
+                "Write any math there as plain Unicode symbols (ŷ, z_t, ℒ), never as LaTeX, "
+                "which the image model cannot typeset. "
+                if formulas
+                else ""
+            )
+            + "80 to 250 words.",
             "The image model receives the sketch as its input image, so the image prompt "
             "asks it to redraw the sketch as a clean, publication-quality figure that keeps "
             "its layout."
@@ -284,6 +304,7 @@ def draw_prompts(
         )
         if present
     ]
+    formula_owners = list(extract_spec_formulas(spec))
     variables: dict[str, Any] = {
         "pack": pack.root,
         "width": canvas[0],
@@ -330,10 +351,15 @@ def draw_prompts(
             "then its members.",
             "`data-ph-label` always carries the spec label; visible text is optional where an "
             "icon or a shape says enough.",
-            "Formulas in labels: spec labels may contain inline math in `$...$` delimiters "
-            "(e.g. `Output $\\hat{y}$` or `$\\mathcal{L}_{total}$`). Use `render_formula` to "
-            "get the SVG path for each formula, then embed it as `svg_conventions.md` says. Formulas "
-            "are frozen in the spec; you cannot add new ones.",
+            "Formulas: the labels of "
+            + ", ".join(formula_owners)
+            + " contain `$...$`. Typeset each formula with `render_formula(latex, font_size)`, "
+            "with its LaTeX exactly as written in the label, and paste the fragment it returns "
+            "into that component's node as returned (move it with `x` and `y`). Never imitate "
+            "math with `<text>` or `<tspan>`: the gate checks that every formula is embedded "
+            "this way. `svg_conventions.md` has the details."
+            if formula_owners
+            else None,
             "Keep IDs stable across edits. No `<foreignObject>`.",
         ],
         "The gate": [

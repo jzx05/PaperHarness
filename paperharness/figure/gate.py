@@ -3,9 +3,9 @@
 Coverage and size are scene checks registered with ``paperharness.canvas.checks``
 and run on every capture, so the agent sees them after each edit; they read
 the frozen spec from ``CheckContext.spec`` and stay silent without one. The
-spec's integrity and the export checks run when the gate judges a revision
-(:func:`spec_integrity_findings`, :func:`export_findings`): the latter print
-the source to PDF and inspect the file.
+spec's integrity, its formulas, and the export checks run when the gate judges
+a revision (:func:`spec_integrity_findings`, :func:`formula_findings`,
+:func:`export_findings`): the last prints the source to PDF and inspects the file.
 """
 
 from __future__ import annotations
@@ -13,11 +13,18 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from typing import Any
+from xml.etree import ElementTree
 
 from paperharness.canvas.checks import CheckContext, Finding, register_check
 from paperharness.canvas.render import PdfOutput
 from paperharness.canvas.scene import Scene
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_hash
+from paperharness.fonts import (
+    FORMULA_ID_PREFIX,
+    formula_key,
+    normalize_latex,
+    tex_available,
+)
 from paperharness.pack import Pack
 
 #: Allowed relative deviation of the canvas aspect ratio from the spec's.
@@ -102,27 +109,6 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             tuple(extra[:10]),
         )
 
-    # Check formula coverage: each $...$ in spec labels should be rendered
-    formulas_by_id = extract_spec_formulas(spec)
-    if formulas_by_id:
-        # Count total formulas expected
-        total_formulas = sum(len(fs) for fs in formulas_by_id.values())
-        # For now, verify that components with formulas exist
-        missing_formula_components = []
-        for component_id in formulas_by_id:
-            if component_id not in scene.objects:
-                missing_formula_components.append(component_id)
-
-        if missing_formula_components:
-            yield Finding(
-                "spec_coverage",
-                "error",
-                f"Components with formulas are missing: {missing_formula_components[:5]}. "
-                f"The spec has {total_formulas} formulas in {len(formulas_by_id)} labels; "
-                "use render_formula to get SVG paths for each $...$ expression.",
-                tuple(missing_formula_components[:5]),
-            )
-
 
 @register_check("aspect_ratio", "size")
 def _aspect_ratio(scene: Scene, context: CheckContext) -> Iterable[Finding]:
@@ -194,6 +180,66 @@ def export_findings(output: PdfOutput) -> list[Finding]:
                     f"Fonts are not embedded in the PDF: {missing[:5]}",
                 )
             )
+    return findings
+
+
+def formula_findings(
+    spec: FigureSpec | None, source: str, font_set: str | None
+) -> list[Finding]:
+    """Every ``$...$`` of the spec must be typeset by ``render_formula`` and embedded.
+
+    A component's formulas must sit inside its node; a relation's, anywhere in
+    the figure. An embedded fragment carries ids that start with
+    ``ph-f<key>-``, where the key belongs to the formula and the font set, so a
+    formula drawn with ``<text>`` or ``<tspan>`` does not count. Without
+    XeLaTeX the check is skipped: ``submit_spec`` refuses formulas on such a
+    machine, so the spec cannot require what nobody could draw.
+    """
+    if spec is None or not tex_available():
+        return []
+    formulas = extract_spec_formulas(spec)
+    if not formulas:
+        return []
+    try:
+        root = ElementTree.fromstring(source)
+    except ElementTree.ParseError as exc:
+        # The measurement step already reports a source that does not parse, and
+        # no formula can be found in one. The finding is repeated here so this
+        # check never passes a figure it could not read.
+        return [
+            Finding(
+                "spec_coverage",
+                "error",
+                f"The figure cannot be read as XML, so its formulas cannot be checked: {exc}.",
+            )
+        ]
+
+    def embedded(scope: ElementTree.Element) -> set[str]:
+        return {item.get("id", "") for item in scope.iter() if item.get("id")}
+
+    everywhere = embedded(root)
+    findings = []
+    for owner, latexes in formulas.items():
+        if "->" in owner:  # a relation's label has no element of its own
+            scope, where = everywhere, f"the arrow {owner}"
+        else:
+            node = next((item for item in root.iter() if item.get("id") == owner), None)
+            if node is None:
+                continue  # the missing component is reported by the coverage check
+            scope, where = embedded(node), owner
+        for latex in dict.fromkeys(normalize_latex(item) for item in latexes):
+            marker = f"{FORMULA_ID_PREFIX}{formula_key(latex, font_set)}-"
+            if not any(name.startswith(marker) for name in scope):
+                findings.append(
+                    Finding(
+                        "spec_coverage",
+                        "error",
+                        f"{where}: the formula ${latex}$ of its label is not typeset. Call "
+                        f"render_formula with exactly this LaTeX and paste the fragment it "
+                        f"returns into the figure; text and <tspan> imitations do not count.",
+                        (owner,) if "->" not in owner else (),
+                    )
+                )
     return findings
 
 

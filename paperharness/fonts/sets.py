@@ -41,9 +41,13 @@ class FontSet:
     bold_italic_font: str | None = None
     #: A text font that draws the Latin and Greek letters and the digits of math
     #: in place of the math font, for sans sets (math fonts are serif). Upright
-    #: letters use ``letters_font``, italic ones ``letters_italic_font``.
+    #: letters use ``letters_font``, italic ones ``letters_italic_font``, and the
+    #: bold alphabets (``\mathbf``, ``\bm``, ``\boldsymbol``) the two bold faces;
+    #: without them, bold variables would come from the serif math font.
     letters_font: str | None = None
     letters_italic_font: str | None = None
+    letters_bold_font: str | None = None
+    letters_bold_italic_font: str | None = None
 
 
 _SETS = (
@@ -55,6 +59,8 @@ _SETS = (
         math_font="Latin Modern Math",
         letters_font="Liberation Sans",
         letters_italic_font="Liberation Sans Italic",
+        letters_bold_font="Liberation Sans Bold",
+        letters_bold_italic_font="Liberation Sans Bold Italic",
     ),
     FontSet(
         name="stix-two",
