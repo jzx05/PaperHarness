@@ -106,7 +106,7 @@ paperharness new examples/papers/tinyloop.md --no-draft \
 | `paperharness mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add paperharness -- <项目>/.venv/bin/paperharness mcp <素材包>`）；这种用法不执行三条规则 |
 | `paperharness dashboard` | 打开 dashboard（`127.0.0.1:8765`）：发起任务、实时看运行、看结果、采用或导出、翻历史 |
 
-启动一次运行之前，规格会话会先在终端里问清只有你知道的需求（图要强调什么、宽高比等）：回车取推荐，输入编号或自己的答案，`done` 收尾。中途按 Ctrl-C 后 `paperharness resume <素材包>` 会从没答的问题接着问。脚本、CI 这类没有终端的环境要显式加 `--no-ask`，否则报错退出。
+启动一次运行之前，规格会话会先在终端里问清只有你知道的需求（图要强调什么、宽高比等）：回车取推荐，输入编号或自己的答案，`done` 收尾。按 Ctrl-C 会立刻结束，并打印可以直接粘贴的 `paperharness resume <素材包>`；`resume` 把已答的问题和答案交给新的规格会话，只问没答的。Ctrl-D 和输入 `done` 一样，表示问到这里为止。脚本、CI 这类没有终端的环境要显式加 `--no-ask`，否则报错退出。
 
 ## 目录
 
