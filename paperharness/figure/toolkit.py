@@ -46,6 +46,7 @@ from paperharness.figure.gate import (
 )
 from paperharness.figure.ops import FigureOps
 from paperharness.figure.spec import FigureSpec
+from paperharness.fonts import get_font_set
 from paperharness.fonts import render_formula as render_formula_svg
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
@@ -129,6 +130,7 @@ class FigureToolkit(Toolkit):
                 tools.view_revision,
                 tools.inspect_objects,
                 tools.diff_revisions,
+                tools.render_formula,
             ]
         )
         self.add_tools(iter_tools(FigureOps(self)))
@@ -582,8 +584,8 @@ class CanvasTools:
         cache_dir = pack.root / "assets" / "tex"
         cache_dir.mkdir(parents=True, exist_ok=True)
 
-        # Use the pack's configured font
-        font_set = pack.options.get("font", "stix-two")
+        # The pack's font set; ``None`` is the default set.
+        font_set = get_font_set(pack.options.font).name
         result = render_formula_svg(latex, font_set=font_set, cache_dir=cache_dir)
 
         if result.error:

@@ -48,14 +48,13 @@ def load_config() -> dict[str, Any]:
         raise ValueError(f"{path} is not valid TOML: {exc}") from exc
 
 
-def get_font_family(config: dict[str, Any] | None = None) -> str | None:
-    """Read the default font family from config.toml [font] section.
+def get_font_set_name(config: dict[str, Any] | None = None) -> str | None:
+    """The font set named in the ``[font]`` table of ``config.toml`` (``set = "..."``).
 
     Returns:
-        The font family name, or None if not configured.
+        The set's name, or ``None`` if the config does not name one.
     """
     if config is None:
         config = load_config()
-    font_section = config.get("font", {})
-    return font_section.get("family")
+    return config.get("font", {}).get("set")
 

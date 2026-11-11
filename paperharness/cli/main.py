@@ -34,10 +34,11 @@ from paperharness.figure import pipeline
 from paperharness.figure.intent import Asker, DefaultAsker, DialogueAsker
 from paperharness.figure.pipeline import COPY_FORMATS, AgentOptions
 from paperharness.figure.spec import load_spec
+from paperharness.fonts import DEFAULT_FONT, FONT_SETS, get_font_set
 from paperharness.pack import FigureOptions, Pack
 from paperharness.planner.registry import available_planners, parse_planner_options
 from paperharness.sources.paper import Mask
-from paperharness.utils.config import load_config
+from paperharness.utils.config import get_font_set_name, load_config
 from paperharness.utils.logging import get_logger, setup_logging
 
 logger = get_logger("cli")
@@ -122,7 +123,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     group.add_argument(
         "--font",
-        help="font set: stix-two (default), latin-modern, new-computer-modern, tex-gyre-termes, libertinus",
+        choices=list(FONT_SETS),
+        help=f"font set for formulas (default: {DEFAULT_FONT})",
     )
     run = new.add_argument_group("run")
     run.add_argument(
@@ -294,8 +296,8 @@ def _asker(args: argparse.Namespace) -> Asker | None:
 
 def _cmd_new(args: argparse.Namespace) -> int:
     config = load_config()  # a broken config.toml fails now, not after a paid session
-    from paperharness.utils.config import get_font_family
-    font = args.font if args.font else get_font_family(config)
+    font = args.font or get_font_set_name(config)
+    get_font_set(font)  # a typo in config.toml fails now, not after a paid session
     options = FigureOptions(
         width_cm=args.width_cm,
         aspect_ratio=args.aspect,

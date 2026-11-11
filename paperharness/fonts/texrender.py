@@ -36,12 +36,43 @@ def _check_tex_available() -> tuple[bool, str]:
 TEX_TEMPLATE = r"""\documentclass{{standalone}}
 \usepackage{{fontspec}}
 \usepackage{{unicode-math}}
-\setmainfont[Path={text_dir}/,BoldFont={bold},ItalicFont={italic},BoldItalicFont={bolditalic}]{{{text_font}}}
-\setmathfont[Path={math_dir}/]{{{math_font}}}
+{preamble}
 \begin{{document}}
 ${formula}$
 \end{{document}}
 """
+
+#: unicode-math ranges that a text font takes over from the math font: upright
+#: Latin and Greek letters and digits, and the italic letters.
+_UPRIGHT_LETTERS = r"\mathup/{Latin,latin,Greek,greek,num}"
+_ITALIC_LETTERS = r"\mathit/{Latin,latin,Greek,greek}"
+
+
+def font_preamble(font_set: FontSet) -> str:
+    """The ``fontspec`` and ``unicode-math`` lines that set up ``font_set``.
+
+    A set with ``letters_font`` draws the letters and digits of formulas in that
+    text font and keeps the math font for symbols, operators, and the
+    calligraphic and blackboard alphabets: variables then match the figure's
+    own labels instead of a serif math italic.
+    """
+    faces = {
+        "BoldFont": font_set.bold_font,
+        "ItalicFont": font_set.italic_font,
+        "BoldItalicFont": font_set.bold_italic_font,
+    }
+    options = ",".join(f"{key}={value}" for key, value in faces.items() if value)
+    lines = [
+        rf"\setmainfont{f'[{options}]' if options else ''}{{{font_set.text_font}}}",
+        rf"\setmathfont{{{font_set.math_font}}}",
+    ]
+    if font_set.letters_font:
+        italic = font_set.letters_italic_font or font_set.letters_font
+        lines += [
+            rf"\setmathfont[range={{{_UPRIGHT_LETTERS}}}]{{{font_set.letters_font}}}",
+            rf"\setmathfont[range={{{_ITALIC_LETTERS}}}]{{{italic}}}",
+        ]
+    return "\n".join(lines)
 
 
 @dataclass
@@ -67,7 +98,8 @@ def render_formula(
     Args:
         latex: LaTeX math source (without ``$`` delimiters), e.g. ``\\hat{x}_{t}``.
         font_set: Font set name or instance; defaults to the global default.
-        cache_dir: Where to cache rendered formulas; defaults to a temp directory.
+        cache_dir: Where to cache rendered formulas; defaults to ``.texcache``
+            in the working directory.
 
     Returns:
         The SVG fragment and its bounding box, or an error.
@@ -78,8 +110,10 @@ def render_formula(
     cache_dir = (cache_dir or Path.cwd() / ".texcache").resolve()  # Use absolute path
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    # Hash (latex, font) to identify the cached SVG
-    key = hashlib.sha256(f"{latex}\x00{font_set.name}".encode()).hexdigest()[:16]
+    # The cache key covers the preamble, not just the set's name, so changing a
+    # set can never serve a formula compiled with its old definition.
+    preamble = font_preamble(font_set)
+    key = hashlib.sha256(f"{latex}\x00{preamble}".encode()).hexdigest()[:16]
     svg_path = cache_dir / f"{key}.svg"
 
     # Return cached result if available
@@ -89,16 +123,7 @@ def render_formula(
 
     # Generate LaTeX source
     logger.debug("rendering: %s", latex[:60])
-    tex_source = TEX_TEMPLATE.format(
-        text_dir=font_set.text_font_dir,
-        text_font=font_set.text_font,
-        bold=font_set.bold_font,
-        italic=font_set.italic_font,
-        bolditalic=font_set.bold_italic_font,
-        math_dir=font_set.math_font_dir,
-        math_font=font_set.math_font,
-        formula=latex,
-    )
+    tex_source = TEX_TEMPLATE.format(preamble=preamble, formula=latex)
 
     tex_file = cache_dir / f"{key}.tex"
     write_text_atomic(tex_file, tex_source)
@@ -122,7 +147,9 @@ def render_formula(
         except subprocess.CalledProcessError as exc:
             log = (exc.stdout or b"").decode("utf-8", errors="replace")
             log += (exc.stderr or b"").decode("utf-8", errors="replace")
-            return FormulaResult(svg="", bbox=(0, 0, 0, 0), error=f"XeLaTeX failed: {log[-800:]}")
+            return FormulaResult(
+                svg="", bbox=(0, 0, 0, 0), error=f"XeLaTeX failed: {_tex_error(log)}"
+            )
 
         # Step 2: dvisvgm converts .xdv → .svg (paths only, no fonts)
         xdv_file = cache_dir / f"{key}.xdv"
@@ -150,6 +177,23 @@ def render_formula(
     except Exception as exc:
         logger.warning("formula render failed: %s", exc)
         return FormulaResult(svg="", bbox=(0, 0, 0, 0), error=str(exc))
+
+
+def _tex_error(output: str) -> str:
+    """The first error of an XeLaTeX run: its ``!`` line and the source line it points at.
+
+    The tail of the output is mostly ``fontspec`` warnings about font features
+    a text font lacks; they hide the error, which is what the caller must fix.
+    """
+    lines = output.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("!"):
+            source = next(
+                (text for text in lines[index + 1 : index + 6] if text.startswith("l.")),
+                "",
+            )
+            return " ".join(part.strip() for part in (line, source) if part)
+    return output[-300:].strip()
 
 
 def _parse_svg(svg_text: str) -> FormulaResult:

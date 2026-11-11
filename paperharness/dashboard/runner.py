@@ -24,7 +24,7 @@ from paperharness.figure.pipeline import AgentOptions
 from paperharness.pack import FigureOptions, Pack, new_pack_dir
 from paperharness.session.control import RunControl, RunStopped
 from paperharness.session.events import EVENTS_NAME, EventSink
-from paperharness.utils.config import get_font_family, load_config, packs_dir
+from paperharness.utils.config import get_font_set_name, load_config, packs_dir
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("dashboard.runner")
@@ -100,7 +100,7 @@ def _run(task: Task) -> None:
         options = FigureOptions(
             **{
                 **task.options.__dict__,
-                "font": task.options.font or get_font_family(config),
+                "font": task.options.font or get_font_set_name(config),
             }
         )
         root = new_pack_dir(packs_dir(), task.input_path.stem)

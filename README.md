@@ -55,7 +55,7 @@ pip install -e ".[test,render,pdf,claude,mcp]"
 playwright install chromium
 
 # 数学公式渲染（可选）：没有 TeX Live 时公式功能不可用，其余功能照常
-sudo apt install texlive-xetex texlive-fonts-extra dvisvgm
+sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 ```
 
 验证安装：

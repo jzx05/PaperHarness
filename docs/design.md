@@ -269,6 +269,7 @@ dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面
 | 生成素材的文字检查 | RapidOCR |
 | 抠图 | rembg（isnet-general-use） |
 | Dashboard | FastAPI、uvicorn |
+| 公式（可选） | XeLaTeX、dvisvgm（系统 TeX Live）；没有时图里就没有公式，见 [fonts.md](fonts.md) |
 
 - **不依赖**：poppler、ghostscript、LibreOffice、fontconfig、cairo。
 - **CI**：只跑 Linux。GitHub 的 Linux 机器安装 Playwright 的 Chromium，所以依赖浏览器的测试也在 CI 里跑；全部测试都不联网、不调模型。

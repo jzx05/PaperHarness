@@ -24,9 +24,15 @@ style when the user provides one.
 
 ## Text
 
-- One sans-serif family. Sizes follow the smallest `font-size` the drawing
-  prompt gives (the one that prints at 6 pt): annotations at that size or a
-  little above, node labels about 1.3 times it, stage titles about 1.6 times.
+- One sans-serif family at the regular weight, for every text. The canvas root
+  names `Liberation Sans` first, and `render_formula` typesets formulas in the
+  same face, so labels and math look alike. Keep the root's `font-family`, and
+  do not set `font-weight` on text: hierarchy comes from size.
+- Text ink is near-black (`#05090e`), like the quick version's text. Slate
+  grays such as `#2d3748` make the same strokes read thinner.
+- Sizes follow the smallest `font-size` the drawing prompt gives (the one that
+  prints at 6 pt): annotations at that size or a little above, node labels
+  about 1.3 times it, stage titles about 1.6 times.
 - Use the paper's terminology and symbols exactly. Prefer short noun phrases.
 - Math: write symbols as text (`x̂`, `z_t`, `𝓛`) or with `<tspan>` sub/superscripts.
 

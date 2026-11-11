@@ -277,7 +277,8 @@ def draw_prompts(
             else "`extracted/paper.md`: the idea.",
             "`assets/`: images the SVG references, by relative path.",
             "Guides: `{{guides}}`. Read `svg_conventions.md` before drawing and "
-            "`figure_style.md` before styling.",
+            "`figure_style.md` before styling: text is regular weight in the canvas's "
+            "font and near-black.",
         ],
         "The spec": "{{spec}}",
         "Representation contract": [
@@ -291,7 +292,7 @@ def draw_prompts(
             "icon or a shape says enough.",
             "Formulas in labels: spec labels may contain inline math in `$...$` delimiters "
             "(e.g. `Output $\\hat{y}$` or `$\\mathcal{L}_{total}$`). Use `render_formula` to "
-            "get the SVG path for each formula, then embed it inline with the text. Formulas "
+            "get the SVG path for each formula, then embed it as `svg_conventions.md` says. Formulas "
             "are frozen in the spec; you cannot add new ones.",
             "Keep IDs stable across edits. No `<foreignObject>`.",
         ],
