@@ -5,7 +5,7 @@
 ## 分层
 
 ```text
- 浏览器（Edge）
+ 浏览器（Chromium）
    │  HTTP + SSE（只监听 127.0.0.1）
    ▼
  Dashboard server ─────────── 新建任务 · 实时进度 · 结果 · 喜好库 · 历史 · 风格画廊（M2）

@@ -87,15 +87,19 @@ Standard LaTeX math mode syntax applies. Avoid packages (`\usepackage`) or custo
 4. **Cache**: Results cached by `hash(latex, font)` in `pack/assets/tex/`
 5. **Embed**: Draw agent inserts SVG fragments inline in `figure.svg`
 
-### Docker Toolbox
+### System Requirements
 
-The rendering runs in a Docker container (`paperharness-toolbox:1.0`) with:
+Formula rendering requires TeX Live with XeLaTeX and dvisvgm installed on your system:
 
-- TeX Live 2025
-- XeLaTeX and dvisvgm
-- All 5 font families (OTF files)
+```bash
+# Ubuntu/Debian
+sudo apt install texlive-xetex texlive-fonts-extra dvisvgm
 
-The toolbox auto-builds on first use (~3 minutes). Docker Desktop must be installed.
+# Or install full TeX Live for all fonts
+sudo apt install texlive-full
+```
+
+All 5 font families (STIX Two, Latin Modern, etc.) are included in standard TeX Live distributions.
 
 ### Cache Structure
 
@@ -127,13 +131,13 @@ in 2 labels; use render_formula to get SVG paths for each $...$ expression.
 
 ## Troubleshooting
 
-### Docker Not Running
+### TeX Live Not Installed
 
-If you see `Docker daemon is not running`:
+If you see "xelatex not found" or "dvisvgm not found":
 
 ```bash
-# Windows: Start Docker Desktop manually, or PaperHarness will launch it
-# Linux: sudo systemctl start docker
+# Install required packages
+sudo apt install texlive-xetex texlive-fonts-extra dvisvgm
 ```
 
 ### XeLaTeX Compilation Failed
@@ -144,16 +148,13 @@ If a formula fails to render:
 2. Verify font support (rare symbols may need a different font)
 3. Check logs in `pack/assets/tex/*.log`
 
-### Path Too Long (Windows)
+### Font Not Found
 
-If Docker mount fails with long paths:
+If formulas fail with "font not found", install additional font packages:
 
-```python
-# Use absolute paths (automatic in M1.1)
-cache_dir = Path(...).resolve()
+```bash
+sudo apt install texlive-fonts-recommended texlive-fonts-extra
 ```
-
-Or enable long path support: `Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1`
 
 ## Examples
 
@@ -240,4 +241,4 @@ paperharness draw --font libertinus paper.pdf --width 8.5
 - Custom LaTeX packages or preambles
 - Font matching for figure text (currently math only)
 - Interactive formula editor in the UI
-- Fallback to Unicode symbols when Docker unavailable
+- Fallback to Unicode symbols when TeX Live unavailable
