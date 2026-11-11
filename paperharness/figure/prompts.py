@@ -248,6 +248,10 @@ def draw_prompts(
             "then its members.",
             "`data-ph-label` always carries the spec label; visible text is optional where an "
             "icon or a shape says enough.",
+            "Formulas in labels: spec labels may contain inline math in `$...$` delimiters "
+            "(e.g. `Output $\\hat{y}$` or `$\\mathcal{L}_{total}$`). Use `render_formula` to "
+            "get the SVG path for each formula, then embed it inline with the text. Formulas "
+            "are frozen in the spec; you cannot add new ones.",
             "Keep IDs stable across edits. No `<foreignObject>`.",
         ],
         "The gate": [

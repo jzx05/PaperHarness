@@ -45,7 +45,8 @@ from paperharness.figure.gate import (
     spec_integrity_findings,
 )
 from paperharness.figure.ops import FigureOps
-from paperharness.figure.spec import FigureSpec
+from paperharness.figure.spec import FigureSpec, extract_spec_formulas
+from paperharness.fonts import render_formula as render_formula_svg
 from paperharness.pack import Pack
 from paperharness.session.history import Revision
 from paperharness.sources.paper import Paper, PaperTools
@@ -533,3 +534,43 @@ class CanvasTools:
                 **diff_scenes(before, after).to_dict(),
             }
         )
+
+    @tool(readonly=True)
+    def render_formula(self, latex: str) -> ToolResult:
+        """Render a LaTeX math formula to SVG paths.
+
+        Use this to render formulas from spec labels (those marked with `$...$`).
+        The result is an SVG fragment with only paths—no text elements—ready to
+        embed inline. Font matches the pack's configured font set.
+
+        Args:
+            latex: LaTeX math source without delimiters, e.g. `\\hat{x}_t` or `\\mathcal{L}_{\\text{Bel}}`.
+
+        Returns:
+            SVG fragment, bounding box (x, y, width, height), and rendering info.
+        """
+        pack = self._toolkit.pack
+        cache_dir = pack.root / "assets" / "tex"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+
+        # Use the pack's configured font
+        font_set = pack.options.get("font", "stix-two")
+        result = render_formula_svg(latex, font_set=font_set, cache_dir=cache_dir)
+
+        if result.error:
+            return tool_error("render_failed", f"Formula rendering failed: {result.error}")
+
+        return ToolResult(
+            data={
+                "svg": result.svg,
+                "bbox": {
+                    "x": result.bbox[0],
+                    "y": result.bbox[1],
+                    "width": result.bbox[2],
+                    "height": result.bbox[3],
+                },
+                "latex": latex,
+                "font": font_set,
+            }
+        )
+

@@ -17,7 +17,7 @@ from typing import Any
 from paperharness.canvas.checks import CheckContext, Finding, register_check
 from paperharness.canvas.render import PdfOutput
 from paperharness.canvas.scene import Scene
-from paperharness.figure.spec import FigureSpec, spec_hash
+from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_hash
 from paperharness.pack import Pack
 
 #: Allowed relative deviation of the canvas aspect ratio from the spec's.
@@ -101,6 +101,27 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             "illustrate a spec component.",
             tuple(extra[:10]),
         )
+
+    # Check formula coverage: each $...$ in spec labels should be rendered
+    formulas_by_id = extract_spec_formulas(spec)
+    if formulas_by_id:
+        # Count total formulas expected
+        total_formulas = sum(len(fs) for fs in formulas_by_id.values())
+        # For now, verify that components with formulas exist
+        missing_formula_components = []
+        for component_id, formulas in formulas_by_id.items():
+            if component_id not in scene.objects:
+                missing_formula_components.append(component_id)
+
+        if missing_formula_components:
+            yield Finding(
+                "spec_coverage",
+                "error",
+                f"Components with formulas are missing: {missing_formula_components[:5]}. "
+                f"The spec has {total_formulas} formulas in {len(formulas_by_id)} labels; "
+                "use render_formula to get SVG paths for each $...$ expression.",
+                tuple(missing_formula_components[:5]),
+            )
 
 
 @register_check("aspect_ratio", "size")

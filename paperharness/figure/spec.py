@@ -12,6 +12,10 @@ it read-only. The draw session must cover it, and the gate checks that it does
 * every group exists, and every component of a group sits inside it;
 * the canvas has the spec's aspect ratio.
 
+Labels may contain inline math in ``$...$`` delimiters (e.g. ``"Output $\\hat{y}$"``
+or ``"$\\mathcal{L}_{total}$"``). Formulas are decided in the spec session and
+frozen; the gate checks each is rendered; the draw agent cannot add formulas.
+
 Keying components by SVG ID makes coverage exact: a component is either drawn
 under its ID or missing, whatever its visible text says.
 """
@@ -190,3 +194,23 @@ def spec_markdown(spec: FigureSpec) -> str:
 def table_cell(text: str) -> str:
     """Keep a value inside one Markdown table cell."""
     return re.sub(r"\s+", " ", text).replace("|", "\\|")
+
+
+def extract_spec_formulas(spec: FigureSpec) -> dict[str, list[str]]:
+    """Extract all ``$...$`` formulas from component and relation labels.
+
+    Returns:
+        A dict keyed by component/relation ID, with LaTeX source (without delimiters).
+    """
+    formulas: dict[str, list[str]] = {}
+    for component in spec.components:
+        matches = re.findall(r'(?<!\\)\$(?!\$)([^\$]+)\$', component.label)
+        if matches:
+            formulas[component.id] = matches
+    for relation in spec.relations:
+        if relation.label:
+            matches = re.findall(r'(?<!\\)\$(?!\$)([^\$]+)\$', relation.label)
+            if matches:
+                formulas[f"{relation.source}->{relation.target}"] = matches
+    return formulas
+

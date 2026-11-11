@@ -68,6 +68,8 @@ class FigureOptions:
     #: Where the figure goes in the paper project once it passes or is
     #: accepted; the suffix picks the file (``.pdf``, ``.png``, or ``.svg``).
     copy_to: str | None = None
+    #: Font set name (e.g. "stix-two"); ``None`` uses the default from config.toml.
+    font: str | None = None
 
     @property
     def print_width_pt(self) -> float:
