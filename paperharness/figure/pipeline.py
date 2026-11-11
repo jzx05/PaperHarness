@@ -37,6 +37,7 @@ from paperharness.figure.report import write_report
 from paperharness.figure.spec import FigureSpec, load_spec, spec_hash
 from paperharness.figure.spec_toolkit import SpecToolkit
 from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
+from paperharness.fonts import tex_available
 from paperharness.imagegen import generate_image
 from paperharness.pack import FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
@@ -311,7 +312,9 @@ def write_spec(
         control=control,
     )
     try:
-        system, user = spec_prompts(pack, paper, may_ask=agent.asker is not None)
+        system, user = spec_prompts(
+            pack, paper, may_ask=agent.asker is not None, formulas=tex_available()
+        )
         record = run_session(
             phase="spec",
             pack=pack,

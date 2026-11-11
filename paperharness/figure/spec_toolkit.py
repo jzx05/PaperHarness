@@ -30,7 +30,13 @@ from paperharness.figure.intent import (
     load_questions,
     save_brief,
 )
-from paperharness.figure.spec import load_spec
+from paperharness.figure.spec import FigureSpec, extract_spec_formulas, load_spec
+from paperharness.fonts import (
+    get_font_set,
+    normalize_latex,
+    render_formula,
+    tex_available,
+)
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
 from paperharness.sources.paper import Paper, PaperTools, crop_page
@@ -94,7 +100,10 @@ class SpecToolkit(Toolkit):
             spec = load_spec(self.pack.spec_path)
         except ValueError as exc:
             return tool_error("invalid_spec", str(exc))
-        problems = self._input_problems(spec.aspect_ratio, spec.sketch)
+        problems = [
+            *self._input_problems(spec.aspect_ratio, spec.sketch),
+            *self._formula_problems(spec),
+        ]
         if problems:
             return tool_error("invalid_spec", "\n".join(problems))
         digest = self.pack.freeze_spec(by="agent")
@@ -163,6 +172,42 @@ class SpecToolkit(Toolkit):
         self.brief.record(answer)
         save_brief(self.pack.brief_path, self.brief)
         return ToolResult(data=_answer_payload(answer, repeated=False))
+
+    def _formula_problems(self, spec: FigureSpec) -> list[str]:
+        """Formulas the drawing session could not typeset.
+
+        The gate requires every ``$...$`` of the spec to be typeset, and the spec
+        is frozen once accepted, so a formula that does not compile would leave
+        the figure unable to pass. Each one is compiled now, and the result is
+        cached where the drawing session finds it, so it costs nothing twice.
+        On a machine without XeLaTeX no formula can pass.
+        """
+        formulas = extract_spec_formulas(spec)
+        if not formulas:
+            return []
+        if not tex_available():
+            return [
+                f"labels of {', '.join(formulas)} have formulas ($...$), but this machine "
+                "cannot typeset them (XeLaTeX or dvisvgm is missing; apt install "
+                "texlive-xetex dvisvgm). Write those labels as plain text, e.g. "
+                "'Latent state z_t'."
+            ]
+        cache_dir = self.pack.root / "assets" / "tex"
+        font = get_font_set(self.pack.options.font).name
+        problems, seen = [], set()
+        for owner, latexes in formulas.items():
+            for latex in latexes:
+                latex = normalize_latex(latex)
+                if latex in seen:
+                    continue
+                seen.add(latex)
+                result = render_formula(latex, font_set=font, cache_dir=cache_dir)
+                if result.error:
+                    problems.append(
+                        f"{owner}: the formula ${latex}$ does not compile: {result.error} "
+                        "Fix the LaTeX (plain math, no packages), or write the label as plain text."
+                    )
+        return problems
 
     def _input_problems(self, aspect_ratio: float, sketch: str) -> list[str]:
         """Where the spec contradicts the run's inputs."""

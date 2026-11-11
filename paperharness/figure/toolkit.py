@@ -42,11 +42,12 @@ from paperharness.figure.gate import (
     SPEC_CHECKS,
     export_findings,
     finding_dicts,
+    formula_findings,
     spec_integrity_findings,
 )
 from paperharness.figure.ops import FigureOps
 from paperharness.figure.spec import FigureSpec
-from paperharness.fonts import get_font_set
+from paperharness.fonts import get_font_set, place_formula
 from paperharness.fonts import render_formula as render_formula_svg
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
@@ -408,6 +409,14 @@ class FigureToolkit(Toolkit):
             for item in exported
         )
         report.findings.extend(spec_integrity_findings(self.pack))
+        source = self.history.read_bytes(revision.index, revision.source_name)
+        report.findings.extend(
+            formula_findings(
+                self.check_context.spec,
+                source.decode("utf-8", errors="replace"),
+                self.pack.options.font,
+            )
+        )
         report.checks.append("export")
         return Verdict(
             passed=report.passed,
@@ -567,41 +576,36 @@ class CanvasTools:
         )
 
     @tool(readonly=True)
-    def render_formula(self, latex: str) -> ToolResult:
-        """Render a LaTeX math formula to SVG paths.
+    def render_formula(
+        self, latex: str, font_size: float, x: float = 0.0, y: float = 0.0
+    ) -> ToolResult:
+        """Typeset a formula from a spec label in the figure's font, as a vector fragment ready to paste into its node.
 
-        Use this to render formulas from spec labels (those marked with `$...$`).
-        The result is an SVG fragment with only paths—no text elements—ready to
-        embed inline. Font matches the pack's configured font set.
+        Call it once per `$...$` of the spec, with the LaTeX exactly as written in the label, without the dollars. Paste `svg` into the component's `<g>` as returned and move it only by changing `x` and `y`; never edit its paths or ids. The gate checks that every formula of every label is embedded this way, so a formula drawn with `<text>` or `<tspan>` does not count.
 
         Args:
-            latex: LaTeX math source without delimiters, e.g. `\\hat{x}_t` or `\\mathcal{L}_{\\text{Bel}}`.
-
-        Returns:
-            SVG fragment, bounding box (x, y, width, height), and rendering info.
+            latex: The formula's LaTeX source, e.g. `\\hat{x}_t` or `\\mathcal{L}_{\\text{Bel}}`.
+            font_size: Font size, in canvas units, of the text beside the formula; the fragment is scaled so its letters and strokes match that text.
+            x: Left edge of the fragment, in canvas units.
+            y: Top edge of the fragment, in canvas units.
         """
         pack = self._toolkit.pack
         cache_dir = pack.root / "assets" / "tex"
         cache_dir.mkdir(parents=True, exist_ok=True)
 
-        # The pack's font set; ``None`` is the default set.
-        font_set = get_font_set(pack.options.font).name
-        result = render_formula_svg(latex, font_set=font_set, cache_dir=cache_dir)
-
+        font = get_font_set(pack.options.font).name
+        result = render_formula_svg(latex, font_set=font, cache_dir=cache_dir)
         if result.error:
             return tool_error("render_failed", f"Formula rendering failed: {result.error}")
-
+        fragment, width, height = place_formula(
+            result, latex=latex, font_size=font_size, x=x, y=y
+        )
         return ToolResult(
             data={
-                "svg": result.svg,
-                "bbox": {
-                    "x": result.bbox[0],
-                    "y": result.bbox[1],
-                    "width": result.bbox[2],
-                    "height": result.bbox[3],
-                },
+                "svg": fragment,
+                "width": width,
+                "height": height,
                 "latex": latex,
-                "font": font_set,
+                "font": font,
             }
         )
-

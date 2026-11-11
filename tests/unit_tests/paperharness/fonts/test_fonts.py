@@ -101,12 +101,12 @@ def test_a_bad_formula_is_an_error_not_an_exception(tmp_path: Path) -> None:
 @needs_tex
 def test_the_formula_tool_uses_the_packs_font_set(make_pack, figure_toolkit) -> None:
     default = figure_toolkit(GOOD, pack=make_pack()).execute_tool(
-        "render_formula", {"latex": r"\hat{y}"}
+        "render_formula", {"latex": r"\hat{y}", "font_size": 24}
     )
     assert "error" not in default.data, default.data
     assert default.data["font"] == "liberation-sans" and "<svg" in default.data["svg"]
     chosen = figure_toolkit(GOOD, pack=make_pack(font="latin-modern")).execute_tool(
-        "render_formula", {"latex": r"\hat{y}"}
+        "render_formula", {"latex": r"\hat{y}", "font_size": 24}
     )
     assert "error" not in chosen.data, chosen.data
     assert chosen.data["font"] == "latin-modern"
@@ -124,3 +124,270 @@ def test_a_font_typo_is_a_usage_error_before_any_paid_session(
     with pytest.raises(SystemExit) as exited:
         main(["new", str(TOY_PAPER), "--no-ask"])
     assert exited.value.code == 2
+
+
+def test_the_spec_session_is_told_how_to_write_formulas(make_pack) -> None:
+    """Formulas are decided in the spec session, so that is where the format is taught.
+
+    The drawing prompt alone was not enough: by then the labels are frozen. The
+    image model gets plain symbols, since it cannot typeset LaTeX.
+    """
+    from paperharness.figure.prompts import SPEC_EXAMPLE, spec_prompts
+    from paperharness.figure.spec import FigureSpec
+
+    pack = make_pack()
+    system, _ = spec_prompts(pack, pack.paper())
+    assert "Math in a label" in system and "inline LaTeX" in system
+    assert "plain Unicode symbols" in system
+    assert any("$" in item["label"] for item in SPEC_EXAMPLE["components"])
+    FigureSpec.model_validate(SPEC_EXAMPLE)
+
+
+# ---------------------------------------------------------------------------
+# The formula gate: every ``$...$`` of the spec must be typeset and embedded
+# ---------------------------------------------------------------------------
+
+
+def _formula_spec():
+    from tests.unit_tests.helpers import spec_data
+
+    return spec_data(
+        components=[
+            {"id": "node-a", "label": "Latent $z_t$", "ref": "s1"},
+            {"id": "node-b", "label": "Plan $\\hat{a}_t$", "ref": "s1"},
+        ]
+    )
+
+
+def _node(node_id: str, body: str = "") -> str:
+    return f'<g id="{node_id}" data-ph-role="node"><rect width="10" height="10"/>{body}</g>'
+
+
+def _fragment(latex: str, tmp_path: Path) -> str:
+    from paperharness.fonts import place_formula
+
+    result = render_formula(latex, font_set=None, cache_dir=tmp_path)
+    assert result.error is None, result.error
+    return place_formula(result, latex=latex, font_size=20)[0]
+
+
+@needs_tex
+def test_a_typeset_formula_in_its_node_passes_and_an_imitation_fails(tmp_path) -> None:
+    from paperharness.figure.gate import formula_findings
+    from paperharness.figure.spec import FigureSpec
+
+    spec = FigureSpec.model_validate(_formula_spec())
+    wrap = lambda inner: f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'  # noqa: E731
+
+    good = wrap(
+        _node("node-a", _fragment("z_t", tmp_path))
+        + _node("node-b", _fragment(r"\hat{a}_t", tmp_path))
+    )
+    assert formula_findings(spec, good, None) == []
+
+    # <text> and <tspan> imitations look right and are not the formula.
+    imitation = wrap(
+        _node("node-a", '<text>z<tspan baseline-shift="sub">t</tspan></text>')
+        + _node("node-b", _fragment(r"\hat{a}_t", tmp_path))
+    )
+    findings = formula_findings(spec, imitation, None)
+    assert len(findings) == 1 and findings[0].ids == ("node-a",)
+    assert "z_t" in findings[0].message and "not typeset" in findings[0].message
+
+    # The right formula in the wrong node does not count for the other one.
+    swapped = wrap(
+        _node("node-a", _fragment(r"\hat{a}_t", tmp_path))
+        + _node("node-b", _fragment("z_t", tmp_path))
+    )
+    assert len(formula_findings(spec, swapped, None)) == 2
+
+
+@needs_tex
+def test_whitespace_in_the_latex_does_not_change_the_formula(tmp_path) -> None:
+    from paperharness.fonts import formula_key
+
+    assert formula_key(r"s_t  -  \tau", None) == formula_key(r"s_t - \tau", None)
+    assert formula_key(r"s_t - \tau", None) != formula_key(r"s_t + \tau", None)
+    assert formula_key("x", "liberation-sans") != formula_key("x", "stix-two")
+
+
+@needs_tex
+def test_a_relation_label_formula_may_sit_anywhere(tmp_path) -> None:
+    from paperharness.figure.gate import formula_findings
+    from paperharness.figure.spec import FigureSpec
+    from tests.unit_tests.helpers import spec_data
+
+    spec = FigureSpec.model_validate(
+        spec_data(
+            relations=[
+                {"source": "node-a", "target": "node-b", "label": "$\\tau$", "ref": "s1"}
+            ]
+        )
+    )
+    wrap = lambda inner: f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'  # noqa: E731
+    without = wrap(_node("node-a") + _node("node-b"))
+    with_it = wrap(_node("node-a") + _node("node-b") + _fragment(r"\tau", tmp_path))
+    assert len(formula_findings(spec, without, None)) == 1
+    assert formula_findings(spec, with_it, None) == []
+
+
+@needs_tex
+def test_two_fragments_in_one_svg_share_no_ids(tmp_path) -> None:
+    import re
+
+    ids = lambda text: set(re.findall(r"""(?<![\w:-])id=['"]([^'"]+)""", text))  # noqa: E731
+    first, second = _fragment("z_t", tmp_path), _fragment(r"\hat{a}_t", tmp_path)
+    assert not ids(first) & ids(second)
+    # Every reference stays inside its own fragment.
+    for fragment in (first, second):
+        assert set(re.findall(r"href=['\"]#([^'\"]+)", fragment)) <= ids(fragment)
+
+
+def test_the_gate_asks_for_nothing_a_machine_cannot_draw(monkeypatch) -> None:
+    """Without XeLaTeX the spec may not require formulas, and the gate does not either."""
+    from paperharness.figure import gate, spec_toolkit
+    from paperharness.figure.spec import FigureSpec
+
+    monkeypatch.setattr(gate, "tex_available", lambda: False)
+    spec = FigureSpec.model_validate(_formula_spec())
+    assert gate.formula_findings(spec, "<svg xmlns='http://www.w3.org/2000/svg'/>", None) == []
+
+    monkeypatch.setattr(spec_toolkit, "tex_available", lambda: False)
+    problems = spec_toolkit.SpecToolkit._formula_problems(object(), spec)
+    assert len(problems) == 1 and "node-a" in problems[0] and "plain text" in problems[0]
+    assert spec_toolkit.SpecToolkit._formula_problems(
+        object(), FigureSpec.model_validate(__import__("tests.unit_tests.helpers", fromlist=["spec_data"]).spec_data())
+    ) == []
+
+
+def test_the_formula_prompt_follows_what_the_spec_contains(make_pack) -> None:
+    from paperharness.figure.prompts import draw_prompts
+    from paperharness.figure.spec import FigureSpec
+    from tests.unit_tests.helpers import spec_data
+
+    pack = make_pack()
+    plain = FigureSpec.model_validate(spec_data())
+    with_math = FigureSpec.model_validate(_formula_spec())
+    args = {"canvas": (1200, 480), "min_font_units": 12.0, "guides_dir": "guides"}
+    assert "Formulas:" not in draw_prompts(pack, pack.paper(), plain, **args)[0]
+    text = draw_prompts(pack, pack.paper(), with_math, **args)[0]
+    assert "Formulas: the labels of node-a, node-b" in text and "render_formula(latex, font_size)" in text
+    # The spec session is told not to write formulas on a machine that cannot typeset them.
+    from paperharness.figure.prompts import spec_prompts
+
+    assert "Math in a label" in spec_prompts(pack, pack.paper())[0]
+    assert "Math in a label" not in spec_prompts(pack, pack.paper(), formulas=False)[0]
+    assert "plain Unicode symbols" not in spec_prompts(pack, pack.paper(), formulas=False)[0]
+
+
+@needs_tex
+@pytest.mark.parametrize(
+    "latex",
+    [r"\hat{a}_t", "z_t", r"\mathcal{L}_{\text{critic}}", r"\delta_t = s_t - \tau"],
+)
+def test_a_placed_fragment_is_well_formed_svg(latex: str, tmp_path: Path) -> None:
+    """Regression: the fragment once kept dvisvgm's XML declaration and root tag.
+
+    The first ``>`` of a dvisvgm file ends its XML declaration, not its ``<svg>``
+    tag, so slicing after it left ``<svg><svg>...</svg></svg>`` and a figure
+    that pasted the fragment could not be parsed at all.
+    """
+    from xml.etree import ElementTree
+
+    fragment = _fragment(latex, tmp_path)
+    assert "<?xml" not in fragment and "<!--" not in fragment
+    root = ElementTree.fromstring(
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{fragment}</svg>'
+    )
+    nested = [item for item in root.iter() if item.tag.endswith("}svg") and item is not root]
+    assert len(nested) == 1
+    assert nested[0].get("data-ph-formula") == latex
+    assert float(nested[0].get("width")) > 0 and float(nested[0].get("height")) > 0
+
+
+@needs_tex
+def test_a_fragment_scales_with_the_text_beside_it(tmp_path: Path) -> None:
+    from paperharness.fonts import place_formula
+
+    result = render_formula("x", font_set=None, cache_dir=tmp_path)
+    _, small_w, small_h = place_formula(result, latex="x", font_size=12)
+    _, large_w, large_h = place_formula(result, latex="x", font_size=24)
+    assert large_w == pytest.approx(2 * small_w, rel=1e-3)
+    assert large_h == pytest.approx(2 * small_h, rel=1e-3)
+
+
+@needs_tex
+def test_a_figure_that_cannot_be_read_is_not_silently_passed() -> None:
+    from paperharness.figure.gate import formula_findings
+    from paperharness.figure.spec import FigureSpec
+
+    spec = FigureSpec.model_validate(_formula_spec())
+    findings = formula_findings(spec, "<svg><g></svg>", None)
+    assert len(findings) == 1 and "cannot be read as XML" in findings[0].message
+    # Nothing to check when the spec has no formulas, readable or not.
+    from tests.unit_tests.helpers import spec_data
+
+    assert formula_findings(FigureSpec.model_validate(spec_data()), "<svg><g></svg>", None) == []
+
+
+# ---------------------------------------------------------------------------
+# A formula that cannot compile must not be frozen into the spec
+# ---------------------------------------------------------------------------
+
+
+@needs_tex
+def test_submit_spec_refuses_a_formula_that_does_not_compile(make_pack) -> None:
+    """Regression: a frozen formula nobody can typeset left the gate unpassable.
+
+    The spec is read-only after ``submit_spec``, and the gate requires each of
+    its formulas to be typeset, so the only moment to catch ``\\unknown`` is
+    before the freeze.
+    """
+    import json
+
+    from paperharness.figure.spec_toolkit import SpecToolkit
+    from tests.unit_tests.helpers import spec_data
+
+    pack = make_pack()
+    toolkit = SpecToolkit(pack=pack, paper=pack.paper())
+
+    def submit(label: str) -> dict:
+        data = spec_data(components=[{"id": "node-a", "label": label, "ref": "s1"}], relations=[])
+        toolkit.execute_tool(
+            "write_text_file",
+            {"path": "figure_spec.json", "content": json.dumps(data)},
+        )
+        return toolkit.execute_tool("submit_spec", {}).data
+
+    refused = submit(r"Loss $\unknown{x}$")
+    assert refused["error"]["code"] == "invalid_spec" and not pack.spec_frozen
+    assert "node-a" in refused["error"]["message"] and "does not compile" in refused["error"]["message"]
+    assert "Undefined control sequence" in refused["error"]["message"]
+
+    # A corrected label freezes, and its formula is already cached for the drawing session.
+    assert submit(r"Loss $\mathcal{L}$")["frozen"] is True
+    assert list((pack.root / "assets" / "tex").glob("*.svg"))
+
+
+@needs_tex
+@pytest.mark.parametrize(
+    "latex",
+    [
+        r"\bm{x}_t + \bm{\mu}",
+        r"\mathbbm{1}[y=k]",
+        r"\mathds{R}",
+        r"\textcolor{blue}{x} + y",
+        r"\mathbf{W}x + \boldsymbol{\mu}",
+        r"\operatorname{softmax}(z)_i",
+    ],
+)
+def test_commands_papers_take_from_packages_compile(latex: str, tmp_path: Path) -> None:
+    """``bm``, ``bbm``, ``dsfont`` and ``xcolor`` are not loaded by the formula document."""
+    result = render_formula(latex, font_set=None, cache_dir=tmp_path)
+    assert result.error is None, result.error
+
+
+def test_bold_letters_of_the_sans_set_come_from_its_own_bold_faces() -> None:
+    preamble = font_preamble(get_font_set("liberation-sans"))
+    assert r"\mathbfup/{Latin,latin,Greek,greek,num}}]{Liberation Sans Bold}" in preamble
+    assert r"\mathbfit/{Latin,latin,Greek,greek}}]{Liberation Sans Bold Italic}" in preamble
