@@ -43,25 +43,41 @@ def _emit_event(task_id: str, event_type: str, data: dict[str, Any]) -> None:
 
 
 async def _run_task_pipeline(task_id: str) -> None:
-    """Run the pipeline for a task (placeholder for now)."""
-    task = active_tasks[task_id]
+    """Run the pipeline for a task."""
+    from paperharness.dashboard.runner import run_pipeline_task
+
+    task = active_tasks.get(task_id)
+    if not task:
+        logger.error("Task %s not found", task_id)
+        return
 
     try:
         _emit_event(task_id, "status", {"status": "starting"})
         task["status"] = "running"
 
-        # Simulate pipeline steps
-        await asyncio.sleep(2)
-        _emit_event(task_id, "log", {"message": "Pipeline integration pending"})
+        input_path = Path(task["input_path"])
+        sketch_path = Path(task["sketch_path"]) if task.get("sketch_path") else None
 
-        task["status"] = "complete"
-        _emit_event(task_id, "status", {"status": "complete"})
+        result = await run_pipeline_task(
+            task_id=task_id,
+            input_path=input_path,
+            sketch_path=sketch_path,
+            stop_after_spec=task.get("stop_after_spec", False),
+            event_callback=_emit_event,
+        )
+
+        task["status"] = result.get("status", "complete")
+        if "pack_path" in result:
+            task["pack_path"] = result["pack_path"]
+
+        logger.info("Task %s completed: %s", task_id, task["status"])
 
     except Exception as e:
         logger.exception("Task %s failed", task_id)
         task["status"] = "failed"
+        task["error"] = str(e)
         _emit_event(task_id, "status", {"status": "failed"})
-        _emit_event(task_id, "log", {"message": f"Error: {e}"})
+        _emit_event(task_id, "log", {"message": f"Fatal error: {e}"})
 
 
 def create_app() -> FastAPI:
@@ -149,7 +165,21 @@ def create_app() -> FastAPI:
         if task_id not in active_tasks:
             return JSONResponse({"error": "Task not found"}, status_code=404)
 
-        active_tasks[task_id]["status"] = "stopped"
+        task = active_tasks[task_id]
+
+        if task["status"] in ("stopped", "complete", "failed"):
+            return JSONResponse({
+                "task_id": task_id,
+                "status": task["status"],
+                "message": "Task already finished",
+            })
+
+        task["status"] = "stopped"
+        task["stopped_at"] = asyncio.get_event_loop().time()
+
+        _emit_event(task_id, "status", {"status": "stopped"})
+        _emit_event(task_id, "log", {"message": "Task stopped by user"})
+
         logger.info("Stopped task %s", task_id)
 
         return JSONResponse({"task_id": task_id, "status": "stopped"})
