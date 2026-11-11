@@ -2,11 +2,12 @@
 
 Subcommands:
 
-* ``new``     create a pack from a paper PDF or an idea and run it to delivery.
-* ``resume``  continue a pack that stopped: after the spec, or interrupted.
-* ``decide``  accept or reject a delivered figure.
-* ``check``   judge the pack's current ``figure.svg`` with the full gate.
-* ``mcp``     serve a pack's drawing tools over stdio for any MCP client.
+* ``dashboard`` start the web dashboard (main entry point).
+* ``new``       create a pack from a paper PDF or an idea and run it to delivery.
+* ``resume``    continue a pack that stopped: after the spec, or interrupted.
+* ``decide``    accept or reject a delivered figure.
+* ``check``     judge the pack's current ``figure.svg`` with the full gate.
+* ``mcp``       serve a pack's drawing tools over stdio for any MCP client.
 
 Commands that render own their renderer: each opens one with
 ``open_renderer`` before any work starts, so a missing browser fails before a
@@ -164,6 +165,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     mcp.add_argument("pack", type=Path)
     mcp.set_defaults(handler=_cmd_mcp)
+
+    dashboard = commands.add_parser("dashboard", help="start the web dashboard")
+    dashboard.add_argument("--port", type=int, default=8765, help="port to listen on (default 8765)")
+    dashboard.add_argument("--no-browser", action="store_true", help="don't open browser automatically")
+    dashboard.set_defaults(handler=_cmd_dashboard)
+
     return parser
 
 
@@ -383,6 +390,14 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
             asyncio.run(serve_stdio(toolkit))
         finally:
             toolkit.close()
+    return 0
+
+
+def _cmd_dashboard(args: argparse.Namespace) -> int:
+    from paperharness.dashboard import start_dashboard
+
+    logger.info("Starting dashboard on port %d", args.port)
+    start_dashboard(port=args.port, open_browser=not args.no_browser)
     return 0
 
 
