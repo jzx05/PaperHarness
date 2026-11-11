@@ -118,6 +118,10 @@ def _build_parser() -> argparse.ArgumentParser:
     group.add_argument(
         "--no-draft", action="store_true", help="skip the image model's quick version"
     )
+    group.add_argument(
+        "--font",
+        help="font set: stix-two (default), latin-modern, new-computer-modern, tex-gyre-termes, libertinus",
+    )
     run = new.add_argument_group("run")
     run.add_argument(
         "--mask",
@@ -249,13 +253,16 @@ def _agent(args: argparse.Namespace) -> AgentOptions:
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
-    load_config()  # a broken config.toml fails now, not after a paid session
+    config = load_config()  # a broken config.toml fails now, not after a paid session
+    from paperharness.utils.config import get_font_family
+    font = args.font if args.font else get_font_family(config)
     options = FigureOptions(
         width_cm=args.width_cm,
         aspect_ratio=args.aspect,
         style=args.style,
         draft=not args.no_draft,
         copy_to=str(args.copy_to) if args.copy_to else None,
+        font=font,
     )
     agent = _agent(args)
     with open_renderer() as renderer:
