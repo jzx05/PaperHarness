@@ -1,244 +1,84 @@
-# Font Support (M1.1)
+# 字体与公式
 
-PaperHarness supports rendering LaTeX math formulas in figure labels using professional fonts. Formulas are compiled to SVG paths via XeLaTeX and dvisvgm, ensuring consistent typography across figures.
+图里的文字和公式用同一种字体。标签文字由浏览器按画布根节点的 `font-family` 画；公式由 XeLaTeX 编译，再用 dvisvgm 转成 SVG 路径，所以公式不依赖浏览器装没装这个字体。
 
-## Quick Start
+## 默认字体
 
-### 1. Write Spec with Formulas
+默认是 `liberation-sans`（Helvetica/Arial 一类的无衬线体），常规字重。依据是对 gpt-image 快速版文字的实测（2026-11-11，`gpt-image-2.5-flare`，`tinyloop` 示例）：
 
-Include LaTeX math in spec labels using `$...$` delimiters:
+| 文字 | 笔画 ÷ 大写字高 |
+|---|---|
+| 快速版（参照） | 0.133 |
+| 浏览器画的 Liberation Sans 400 | 0.131 |
+| TeX 编译的 Liberation Sans | 0.127 |
+| Liberation Sans 700（粗体） | 0.202 |
 
-```json
-{
-  "components": [
-    {
-      "id": "node-output",
-      "label": "Output $\\hat{y}_t$",
-      "kind": "output"
-    },
-    {
-      "id": "node-loss",
-      "label": "Loss $\\mathcal{L} = \\mathcal{L}_{\\text{cls}} + \\lambda\\mathcal{L}_{\\text{reg}}$",
-      "kind": "module"
-    }
-  ]
-}
+- 粗体是参照的 1.5 倍，所以画布不设字重，层次靠字号。
+- 参照的墨色近黑（RGB 约 4, 9, 14）。绘图指南要求文字用 `#05090e`；`#2d3748` 这类石板灰会让同样的笔画读起来更细。
+- 量法：把参照和候选放到同一个字高下，取一个词在 x 高度带里各笔画宽度的中位数，除以首字母的大写字高。参照和候选用同一套算法，抗锯齿对两边的影响一样。
+
+## 字体集
+
+| 名称 | 风格 | 文字字体 | 数学字体 |
+|---|---|---|---|
+| `liberation-sans`（默认） | 无衬线 | Liberation Sans | Latin Modern Math；字母和数字用 Liberation Sans（直体、斜体） |
+| `stix-two` | 衬线 | STIX Two Text | STIX Two Math |
+| `latin-modern` | 衬线 | Latin Modern Roman | Latin Modern Math |
+| `new-computer-modern` | 衬线 | New Computer Modern | New Computer Modern Math |
+| `tex-gyre-termes` | 衬线 | TeX Gyre Termes | TeX Gyre Termes Math |
+| `libertinus` | 衬线 | Libertinus Serif | Libertinus Math |
+
+选择字体集：
+
+```bash
+paperharness new paper.pdf --font latin-modern
 ```
-
-### 2. Choose a Font
-
-Specify the font in `config.toml` or via CLI:
 
 ```toml
+# config.toml
 [font]
-set = "stix-two"
+set = "liberation-sans"
 ```
 
-Or:
+名字写错时，命令行在花钱之前就报错（退出码 2）。选定的名字存在 `pack.json` 的 `options.font` 里；只改公式的字体，标签文字始终是画布根节点的无衬线字体栈（`Liberation Sans, Arimo, Helvetica, Arial, sans-serif`）。所以换成衬线集时，公式和标签的字体不一致，只有默认集两者一致。
+
+## 怎么加载字体
+
+字体集只存名字，不存路径。`fontspec` 接受两种名字：fontconfig 认识的字体族名（`Liberation Sans`、`Latin Modern Math`），或 TeX Live 自己能找到的文件名（`STIXTwoMath-Regular.otf`）。哪种可用取决于发行版怎么装它。`tests/unit_tests/paperharness/fonts` 对每个字体集编译一个公式，这台机器加载不了的集会在那里失败，而不是在付费的绘图会话里。
+
+`liberation-sans` 的数学部分：先用 Latin Modern Math（符号、运算符、`\mathcal`、`\mathbb`），再把 `\mathup` 和 `\mathit` 的拉丁字母、希腊字母和数字换成 Liberation Sans，所以变量 `\hat{y}_t`、希腊字母和 `\text{...}` 都和标签同一个字体。符号仍来自 Latin Modern Math，笔画比字母略细。
+
+## 流程
+
+1. 规格会话在标签里写 `$...$`，例如 `"Output $\hat{y}_t$"`。公式随规格冻结，绘图会话不能新增。
+2. 绘图会话调用 `render_formula(latex)`，拿到 SVG 片段和 `bbox`。片段按约 10 个单位的字号排版。
+3. 编译：XeLaTeX 编出 `.xdv`，dvisvgm 转成只含路径的 SVG（`--no-fonts --exact-bbox`），结果缓存。
+4. 嵌入：嵌套 `<svg x y width height viewBox>`，`viewBox` 取返回的 `bbox`，宽高取 `bbox` 的宽高乘以旁边文字的 `font-size / 10`。笔画随字母一起缩放，公式和标签的粗细就一致。规则写在 `svg_conventions.md`。
+
+缓存在 `<素材包>/assets/tex/<哈希>.svg`，哈希是公式加字体预设的 sha256 前 16 位。预设一变哈希就变，不会读到用旧字体编出来的结果。
+
+## 系统要求
+
+公式是可选功能。没有 TeX Live 时图里就没有公式，其余照常；`render_formula` 返回 `render_failed`。
 
 ```bash
-paperharness draw --font stix-two paper.pdf
+sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 ```
 
-### 3. Render Formulas
+## 门槛的现状
 
-In the draw agent session, use the `render_formula` tool:
+规格里带公式的标签，门槛只检查对应的组件在 SVG 里存在。公式片段是否真的嵌进去、`data-ph-label` 是否逐字一致，目前没有检查（未做）。
 
-```python
-# The agent calls this automatically when it sees $...$ in labels
-result = render_formula(r"\hat{y}_t")
-# Returns SVG paths ready to embed
-```
+## 排错
 
-## Available Fonts
+| 现象 | 处理 |
+|---|---|
+| `xelatex not found`、`dvisvgm not found` | 装上面的包 |
+| `fontspec Error: The font "..." cannot be found` | 缺字体：`fonts-liberation`，或 `texlive-fonts-extra` |
+| `XeLaTeX failed: ! Undefined control sequence. l.9 $\unknown` | 公式写错了。报错只给 TeX 的第一条错误和它指向的那一行，fontspec 的字体特性警告已经略掉 |
 
-| Font Set           | Style | Description                          |
-|--------------------|-------|--------------------------------------|
-| `stix-two`         | serif | STIX Two (Times-like, default)      |
-| `latin-modern`     | serif | Latin Modern (Computer Modern look) |
-| `new-computer-modern` | serif | New Computer Modern (updated CM)  |
-| `tex-gyre-termes`  | serif | TeX Gyre Termes (Times clone)       |
-| `libertinus`       | serif | Libertinus (elegant, open-source)   |
+## 限制
 
-All fonts include full Unicode math support with proper spacing and kerning.
-
-## Formula Syntax
-
-Supported LaTeX math constructs:
-
-- **Greek letters**: `\alpha`, `\beta`, `\gamma`, ...
-- **Accents**: `\hat{x}`, `\bar{y}`, `\tilde{z}`, ...
-- **Subscripts/superscripts**: `x_t`, `y^2`, `z_i^j`
-- **Math fonts**: `\mathcal{L}`, `\mathbb{R}`, `\mathbf{W}`
-- **Text in math**: `\text{Bel}`, `\text{cls}`
-- **Operators**: `+`, `-`, `\times`, `\cdot`, `\sum`, `\int`
-- **Delimiters**: `()`, `[]`, `\{\}`, `\langle\rangle`
-- **Relations**: `=`, `\approx`, `\leq`, `\in`
-
-Standard LaTeX math mode syntax applies. Avoid packages (`\usepackage`) or custom commands.
-
-## Architecture
-
-### Rendering Pipeline
-
-1. **Extract formulas**: `extract_spec_formulas(spec)` finds all `$...$` in labels
-2. **Compile**: XeLaTeX renders each formula with the chosen font to XDV
-3. **Convert**: dvisvgm extracts SVG paths (no text elements, pure geometry)
-4. **Cache**: Results cached by `hash(latex, font)` in `pack/assets/tex/`
-5. **Embed**: Draw agent inserts SVG fragments inline in `figure.svg`
-
-### System Requirements
-
-Formula rendering requires TeX Live with XeLaTeX and dvisvgm installed on your system:
-
-```bash
-# Ubuntu/Debian
-sudo apt install texlive-xetex texlive-fonts-extra dvisvgm
-
-# Or install full TeX Live for all fonts
-sudo apt install texlive-full
-```
-
-All 5 font families (STIX Two, Latin Modern, etc.) are included in standard TeX Live distributions.
-
-### Cache Structure
-
-```
-pack/
-  assets/
-    tex/
-      7a4bde33bc7022bf.svg    # Cached formula: $\mathcal{G}$
-      513228845ee05a2f.svg    # Cached formula: $Z^{\text{Bel}}$
-      ...
-```
-
-Cache keys are `sha256(latex + font_set)[:16]`. Reused across runs when formulas repeat.
-
-## Gate Checks
-
-The gate validates:
-
-1. **Formula coverage**: All `$...$` in spec labels are rendered
-2. **Component existence**: Components with formulas must exist in the SVG
-3. **Label fidelity**: `data-ph-label` preserves the original text (with `$...$`)
-
-Missing formulas trigger an error:
-
-```
-Components with formulas are missing: ['node-loss']. The spec has 2 formulas
-in 2 labels; use render_formula to get SVG paths for each $...$ expression.
-```
-
-## Troubleshooting
-
-### TeX Live Not Installed
-
-If you see "xelatex not found" or "dvisvgm not found":
-
-```bash
-# Install required packages
-sudo apt install texlive-xetex texlive-fonts-extra dvisvgm
-```
-
-### XeLaTeX Compilation Failed
-
-If a formula fails to render:
-
-1. Check LaTeX syntax (e.g., unbalanced braces `{}`)
-2. Verify font support (rare symbols may need a different font)
-3. Check logs in `pack/assets/tex/*.log`
-
-### Font Not Found
-
-If formulas fail with "font not found", install additional font packages:
-
-```bash
-sudo apt install texlive-fonts-recommended texlive-fonts-extra
-```
-
-## Examples
-
-### Simple Formula
-
-```json
-"label": "Predicted $\\hat{y}$"
-```
-
-Renders as: ŷ (with proper math font and accent positioning)
-
-### Complex Loss Function
-
-```json
-"label": "Loss $\\mathcal{L}_{\\text{total}} = \\mathcal{L}_{\\text{cls}} + \\lambda\\mathcal{L}_{\\text{reg}}$"
-```
-
-Renders as: ℒ_total = ℒ_cls + λℒ_reg (with script L, subscripts, Greek lambda)
-
-### Mixed Text and Math
-
-```json
-"label": "Belief values $Z^{\\text{Bel}}$"
-```
-
-Text "Belief values" uses the figure's text font; the formula uses the math font.
-
-## API Reference
-
-### `render_formula(latex, font_set=None, cache_dir=None)`
-
-Render a LaTeX math expression to SVG paths.
-
-**Args:**
-- `latex` (str): LaTeX math source without `$` delimiters
-- `font_set` (str, optional): Font set name; defaults to pack's configured font
-- `cache_dir` (Path, optional): Cache directory; defaults to `pack/assets/tex/`
-
-**Returns:**
-- `FormulaResult` with:
-  - `svg` (str): SVG fragment (paths only)
-  - `bbox` (tuple): Bounding box `(x, y, width, height)` in SVG units
-  - `error` (str, optional): Error message if rendering failed
-
-### `extract_spec_formulas(spec)`
-
-Extract all formulas from a spec's labels.
-
-**Args:**
-- `spec` (FigureSpec): The figure specification
-
-**Returns:**
-- `dict[str, list[str]]`: Component ID → list of LaTeX formulas
-
-## Configuration Reference
-
-### `config.toml`
-
-```toml
-[font]
-# Font set for formula rendering
-set = "stix-two"
-```
-
-### CLI Options
-
-```bash
-paperharness draw --font stix-two paper.pdf
-paperharness draw --font libertinus paper.pdf --width 8.5
-```
-
-## Implementation Notes
-
-- Formulas are **frozen in the spec**: the draw agent cannot add new ones
-- Only **inline math** (`$...$`) is supported, not display math (`$$...$$`)
-- Font choice affects **math only**; figure text uses browser-default sans-serif
-- SVG paths are **scalable** without quality loss
-- Rendering is **deterministic**: same input always produces same output
-- Cache is **portable**: copy `assets/tex/` to reuse formulas
-
-## Future Work (Out of Scope for M1.1)
-
-- Display math (`$$...$$`) for equation blocks
-- Custom LaTeX packages or preambles
-- Font matching for figure text (currently math only)
-- Interactive formula editor in the UI
-- Fallback to Unicode symbols when TeX Live unavailable
+- 只支持行内公式 `$...$`，不支持 `$$...$$`。
+- 不支持自定义宏包和导言区，公式里不要写 `\usepackage`。
+- 非默认字体集下，标签文字仍是无衬线。

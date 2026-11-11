@@ -1,7 +1,7 @@
 """Font management and LaTeX formula rendering.
 
-Font sets (:mod:`paperharness.fonts.sets`) define text + math font pairs
-installed in the toolbox Docker image. The TeX renderer
+Font sets (:mod:`paperharness.fonts.sets`) name a text font and a math font that
+XeLaTeX loads from the system. The TeX renderer
 (:mod:`paperharness.fonts.texrender`) compiles formulas with XeLaTeX and
 extracts SVG paths via dvisvgm.
 """

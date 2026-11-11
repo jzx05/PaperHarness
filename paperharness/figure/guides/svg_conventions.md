@@ -42,6 +42,15 @@ attributes, so every SVG editor keeps them.
 
 ## Text
 
+- Text inherits the canvas root's `font-family` (Liberation Sans first, the face
+  of `render_formula` output) at the regular weight. Keep that attribute when
+  you rewrite the file, and set no `font-weight` on text.
+- Formulas: `render_formula` returns an `<svg>` fragment typeset at 10 units,
+  with its `bbox`. Embed it inside the node as a nested
+  `<svg x=".." y=".." width=".." height=".." viewBox="x y w h">`: the `viewBox`
+  is the returned `bbox`, and `width` and `height` are the `bbox` size times
+  `font-size / 10` of the text beside it. Strokes then scale with the letters,
+  so the formula matches the labels. Do not edit its paths.
 - Give every `<text>` an explicit `font-size`. Text must print at 6 pt or more
   at the figure's printed width; the drawing prompt gives the smallest
   `font-size` in canvas units.
@@ -58,7 +67,7 @@ attributes, so every SVG editor keeps them.
 ```svg
 <g id="group-encoding" data-ph-role="group">
   <rect x="60" y="120" width="520" height="200" rx="14" fill="#f4f6fa" stroke="#a0aec0" stroke-dasharray="6 4"/>
-  <text x="80" y="148" font-size="18" font-weight="bold">Encoding</text>
+  <text x="80" y="148" font-size="18">Encoding</text>
   <g id="node-encoder" data-ph-role="node" data-ph-label="Image Encoder">
     <rect x="80" y="180" width="180" height="80" rx="10" fill="#e8f0fb" stroke="#4a5568" stroke-width="1.5"/>
     <text x="170" y="220" text-anchor="middle" dominant-baseline="middle" font-size="20">Image Encoder</text>
