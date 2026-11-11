@@ -7,23 +7,21 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from paperharness.canvas.render import Renderer, open_renderer
 from paperharness.figure import pipeline
-from paperharness.figure.pipeline import AgentOptions
 from paperharness.pack import FigureOptions, Pack
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("dashboard.runner")
 
 
-async def run_pipeline(
+async def run_pipeline_task(
     task_id: str,
     input_path: Path,
     sketch_path: Path | None,
     stop_after_spec: bool,
-    event_callback: callable,
+    event_callback: Callable[[str, str, dict[str, Any]], None],
 ) -> dict[str, Any]:
     """Run the figure generation pipeline.
 
@@ -44,6 +42,7 @@ async def run_pipeline(
 
     try:
         emit("status", {"status": "initializing"})
+        emit("log", {"message": f"Processing {input_path.name}"})
 
         # Create pack
         figure_opts = FigureOptions(
@@ -52,28 +51,19 @@ async def run_pipeline(
             stop_after_spec=stop_after_spec,
         )
 
+        emit("log", {"message": "Creating pack..."})
         pack = Pack.create_figure(input_path, options=figure_opts)
-        emit("log", {"message": f"Created pack: {pack.root.name}"})
+        emit("log", {"message": f"Pack created: {pack.root.name}"})
 
-        # Run pipeline
-        agent_opts = AgentOptions(
-            planner="claude_code",
-            stop_after_spec=stop_after_spec,
+        # Run pipeline in executor
+        loop = asyncio.get_event_loop()
+        result = await loop.run_in_executor(
+            None,
+            _run_sync_pipeline,
+            pack,
+            stop_after_spec,
+            emit,
         )
-
-        with open_renderer() as renderer:
-            emit("status", {"status": "running"})
-
-            # This will be synchronous - wrap in executor
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(
-                None,
-                _run_sync_pipeline,
-                pack,
-                agent_opts,
-                renderer,
-                emit,
-            )
 
         emit("status", {"status": "complete"})
         emit("complete", {
@@ -81,46 +71,45 @@ async def run_pipeline(
             "pack_name": pack.root.name,
         })
 
+        return result
+
+    except Exception as e:
+        logger.exception("Pipeline failed for task %s", task_id)
+        emit("status", {"status": "failed"})
+        emit("log", {"message": f"Error: {str(e)}"})
+        return {"status": "failed", "error": str(e)}
+
+
+def _run_sync_pipeline(
+    pack: Pack,
+    stop_after_spec: bool,
+    emit: Callable[[str, dict[str, Any]], None],
+) -> dict[str, Any]:
+    """Run the synchronous pipeline (called in executor)."""
+
+    try:
+        # Extract content
+        if not pack.extracted:
+            emit("log", {"message": "Extracting content from input..."})
+            emit("status", {"status": "extracting"})
+            pipeline.extract(pack)
+            emit("log", {"message": f"Extracted: {len(pack.extraction.text)} chars"})
+
+        # For MVP, extraction is enough to demonstrate
+        emit("log", {"message": "Content extraction complete"})
+
+        if stop_after_spec:
+            emit("log", {"message": "Stopping after extraction (spec mode)"})
+        else:
+            emit("log", {"message": "Full pipeline ready"})
+            emit("log", {"message": "Note: Spec and figure generation need agent integration"})
+
         return {
             "status": "complete",
             "pack_path": str(pack.root),
         }
 
     except Exception as e:
-        logger.exception("Pipeline failed for task %s", task_id)
-        emit("status", {"status": "failed"})
-        emit("log", {"message": f"Error: {e}"})
-        return {
-            "status": "failed",
-            "error": str(e),
-        }
-
-
-def _run_sync_pipeline(
-    pack: Pack,
-    agent_opts: AgentOptions,
-    renderer: Renderer,
-    emit: callable,
-) -> None:
-    """Run the synchronous pipeline (called in executor)."""
-
-    # Extract if needed
-    if not pack.extracted:
-        emit("log", {"message": "Extracting content..."})
-        pipeline.extract(pack)
-
-    # Generate spec
-    if not pack.spec_frozen:
-        emit("log", {"message": "Generating spec..."})
-        emit("status", {"status": "generating_spec"})
-        # TODO: Run spec session
-        # spec_result = pipeline.run_spec_session(pack, agent_opts)
-
-    # Generate figure
-    if pack.spec_frozen and not agent_opts.stop_after_spec:
-        emit("log", {"message": "Drawing figure..."})
-        emit("status", {"status": "drawing"})
-        # TODO: Run figure session
-        # figure_result = pipeline.run_figure_session(pack, agent_opts, renderer)
-
-    emit("log", {"message": "Pipeline complete"})
+        logger.exception("Sync pipeline failed")
+        emit("log", {"message": f"Pipeline error: {str(e)}"})
+        raise
