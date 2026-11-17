@@ -48,6 +48,10 @@ class PlannerContext:
     phase: str = "draw"
     #: Extra directories the agent may read (the task guides).
     extra_dirs: tuple[Path, ...] = ()
+    #: The session's skills, one directory with a ``SKILL.md`` each. A backend
+    #: that loads skills (:attr:`~paperharness.planner.base.Planner.loads_skills`)
+    #: takes them; for the others the caller appends them to the system prompt.
+    skills: tuple[Path, ...] = ()
     model: str | None = None
     effort: str | None = None
     #: Give Claude Code its Bash tool (``--allow-bash``). Bash is not guarded

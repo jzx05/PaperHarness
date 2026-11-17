@@ -6,7 +6,10 @@ description: Run PaperHarness on the dev-set papers or the PaperBanana-Bench reg
 # Run the dev set
 
 Read [docs/design.md](../../../docs/design.md) §2 (acceptance), §8 (hard gate),
-and §17 (dev set and evaluation) first.
+§10 (blueprint), and §17 (dev set and evaluation) first. A run costs money: a
+few images plus two agent sessions, about US$4 and 20-40 minutes for a dense
+figure (2026-11). Each paper runs 3 times; say what the set will cost before
+starting. Network and relay setup are as in the `run-figure` skill.
 
 ## Papers
 
@@ -30,7 +33,14 @@ and §17 (dev set and evaluation) first.
   enters the pack. Only the judge and the user see the original. The agent's
   reads are confined to the pack, so do not pass `--allow-bash`.
 - Use a fresh pack for every run.
-- Keep the planner, model, and reasoning effort identical across runs.
+- Keep the planner, model, and reasoning effort identical across runs, and the
+  image side too: the `[image]` table of `config.toml` (models, `size`,
+  `quality`, `directions`). Record it, without keys, with the results.
+- Run unattended and alike: `--no-ask` takes the spec session's recommended
+  answers and the best-screened candidate as the blueprint, so no run depends
+  on what someone picked. Fix the shape with `--aspect`: the original figure's
+  width / height, rounded to the nearest ratio in `[image] aspects` (with
+  Gemini, its tiers). The same paper gets the same ratio in every run.
 - Pin the renderer to the Playwright Chromium build so geometry is comparable:
   run `playwright install chromium` once, then set
   `PAPERHARNESS_BROWSER=chromium`. Every revision and `result.json` record the
@@ -41,6 +51,14 @@ and §17 (dev set and evaluation) first.
 
 - Gate result per class from `pack.json` (`result.verdict.classes`) and the
   report, the number of gate refusals, and the user's decision if any.
+- The blueprint: which candidate, its screening line (labels found, missing,
+  crowded), and the prompt files in `blueprint/candidates/`.
+- How far the compile got: errors and warnings of the first revision (the
+  figure `submit_layout` compiled) against the final one, and whether the
+  agent refined the compiled figure or rewrote it. A rewrite means the
+  compile or the measurement missed; note what it missed.
+- Session continuations after a dropped stream (`the stream dropped for good`
+  in `.paperharness/paperharness.log`).
 - Time, tool calls, revisions, and cost. Record cost; it is not an acceptance
   criterion.
 - Blind pairwise comparison against the original figure:
@@ -56,13 +74,21 @@ Acceptance: at least 8 of 9 starter runs pass the gate, and at least 2 of the
 ## Run
 
 ```bash
-paperharness new devset/2605.11987/paper.pdf --mask "5:0.1683,0.1086,0.799,0.2866"
+paperharness new devset/2605.11987/paper.pdf --mask "5:0.1683,0.1086,0.799,0.2866" \
+  --aspect 16:9 --no-ask --pack packs/<YYYYMMDD>-devset-2605.11987-r1 \
+  > out.json 2> err.log
 ```
+
+The ratio above is an example; take it from the original figure as
+described under "Control the conditions". `--mask` needs a PDF: a LaTeX
+project cannot be masked, so the dev set runs from the PDFs.
 
 - `claude_code` picks up an API relay configured in the `env` block of
   `~/.claude/settings.json`; variables already set in the shell win.
-- The quick version needs the `[image]` table of `config.toml` (endpoint and
-  key; see docs/design.md §16); runs without it record the failure and go on.
+- The blueprint needs at least one `[[image.models]]` table in `config.toml`
+  (docs/design.md §16). Without one the run fails at the start; an image that
+  cannot be drawn (after one retry) stops the run. Count such runs as failed
+  and report the error from `pack.json` (`blueprint.candidates`).
 - The judge and the aggregation tooling arrive in M8. Until then, report raw
   outputs and note what was not scored.
 

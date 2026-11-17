@@ -41,8 +41,8 @@ The branches, roughly in order:
    (photos, heatmaps, plots), what must be pale, dashed, or crossed out.
 5. **Exclusions.** What must not appear or be implied (a learned module that
    does not exist, a dynamic decision that is fixed, decorative clutter).
-6. **Legibility.** Fewer, shorter labels at a printable size beat dense small
-   text; the image model must be told so.
+6. **Density.** Fewer, shorter labels and only the key symbols beat dense
+   text; what the caption can say stays off the figure.
 
 Stop when every component, arrow, label, color meaning, and the aspect ratio
 can be traced to the paper or an answer. Do not ask about things the agent

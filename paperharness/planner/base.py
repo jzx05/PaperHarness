@@ -58,6 +58,9 @@ class Planner(ABC):
 
     #: Registry name; recorded as ``planner`` in ``result.json``.
     name = "base"
+    #: Whether the agent loads the context's skills itself; if not, the caller
+    #: appends them to the system prompt, so every backend follows them.
+    loads_skills = False
 
     @abstractmethod
     def solve(

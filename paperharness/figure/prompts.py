@@ -11,12 +11,14 @@ toolkit registers.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from paperharness.figure.intent import MAX_QUESTIONS, load_brief, load_questions
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
 from paperharness.imagegen import ImageSettings, parse_ratio
 from paperharness.pack import Pack
+from paperharness.planner.base import Planner
 from paperharness.prompt.utils import Numbered, format_prompt
 from paperharness.sources.paper import Paper, page_image_name
 
@@ -172,6 +174,37 @@ def _asked_before(pack: Pack) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# Skills
+# ---------------------------------------------------------------------------
+
+#: The task's skills, one directory each. Prompts state each session's task,
+#: tools, and the rules the harness checks; skills hold the craft: how to ask,
+#: distill, and trace. Claude Code loads them as plugins; for any other agent
+#: :func:`with_skills` appends them to the system prompt.
+SKILLS_DIR = Path(__file__).resolve().parent / "skills"
+#: The skills of each session.
+PHASE_SKILLS = {"spec": ("intent", "image-prompt"), "draw": ("trace-blueprint",)}
+
+
+def phase_skills(phase: str) -> tuple[Path, ...]:
+    """The skill directories of the ``spec`` or ``draw`` session."""
+    return tuple(SKILLS_DIR / name for name in PHASE_SKILLS.get(phase, ()))
+
+
+def with_skills(system: str, phase: str, planner: Planner) -> str:
+    """``system``, followed by the session's skills unless the agent loads them itself."""
+    if planner.loads_skills:
+        return system
+    bodies = []
+    for path in phase_skills(phase):
+        text = (path / "SKILL.md").read_text(encoding="utf-8")
+        # Drop the YAML front matter; the heading names the skill instead.
+        body = text.split("---", 2)[2] if text.startswith("---") else text
+        bodies.append(f"# Skill: {path.name}\n\n{body.strip()}")
+    return "\n\n".join([system, *bodies])
+
+
 def spec_prompts(
     pack: Pack,
     paper: Paper,
@@ -266,78 +299,48 @@ def spec_prompts(
         ],
         "Clarify first": [
             "{{earlier}}" if may_ask and variables["earlier"] else None,
-            "Before the spec, find out what only the user knows: what the figure must "
-            "stress, how it should differ from the paper's own method figure, the aspect "
-            "ratio, the audience. Read the paper or the idea first; never ask what the "
-            "inputs already answer (component names, structure, section numbers) or what "
-            "you can decide yourself (shapes, colors, spacing).",
-            "When the input is an image prompt or a figure brief, ask about what it leaves "
-            "open or where it contradicts itself or the method, not about what it states.",
-            "Ask what must be settled before drawing, nothing else: a question whose "
-            "answer would not change a component, a relation, a label, the layout, or "
-            "the image prompt does not belong here.",
+            "Before the spec, settle what only the user knows; the `intent` skill says "
+            "what to ask, how, and when to stop. Never ask what the inputs answer or what "
+            "you can decide yourself.",
             "Write all questions to `notes/questions.json` first, one object per "
             "question: `id` (e.g. `q-aspect`), `question`, `why` (one line on what it "
             "changes), `options` (2 to 4 likely answers), `recommended` (the index you "
             'would choose), and `field` (`"aspect"` when the answer is the canvas '
             "width / height, else omitted). At most {{max_questions}}.",
-            "Then ask them one at a time with `ask_user(question_id)`, in the order you "
-            "wrote them. Read each answer and write the spec from them; do not call "
-            "`ask_user` again for an id you already asked.",
-            "If an answer opens a question worth asking that the paper cannot settle, "
-            "append it to `notes/questions.json` and ask it too.",
-            "Stop as soon as every component, relation, label, and the aspect ratio can "
-            "be traced to the paper, the idea, the sketch, or an answer. The user may "
-            "end the questions early; then fill the rest from the paper and your judgement.",
-            "Then summarize: write `notes/brief.md`, every requirement the figure will "
-            "follow, merged from the input and the answers: the message, the content "
-            "(components, arrows, formulas, exact texts), the composition and aspect "
-            "ratio, the look, the scientific constraints, and the exclusions, each with "
-            "its source (the input, a section, or an answer). An answer overrides the "
-            "input; say so where it does.",
-            "Show it with `confirm_brief`. On a correction, update `notes/brief.md` and "
-            "call it again, until the user confirms. Then write the spec and its image "
-            "prompts from the confirmed summary, not from the input's wording; "
-            "`submit_spec` refuses a spec without a confirmed, unchanged summary.",
+            "Ask them one at a time with `ask_user(question_id)`, in the order you wrote "
+            "them; never ask an id twice. A question an answer opens is appended to "
+            "`notes/questions.json` and asked too. The user may end the questions early.",
+            "Then write `notes/brief.md`, the distilled summary the `intent` skill "
+            "describes, and show it with `confirm_brief` until the user confirms. The "
+            "spec and its image prompts follow the confirmed summary; `submit_spec` "
+            "refuses a spec without a confirmed, unchanged summary.",
         ]
         if may_ask
         else None,
         "Rules": [
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
-            "Focused: the method's main components and data flow, usually 5 to 15 "
-            "components; leave out what the caption or the text can say. When the input "
-            "itself specifies the figure (a brief or a ready image prompt), its list of "
-            "parts decides instead, however long.",
+            "Focused: the method's core, usually 5 to 15 components; the caption and the "
+            "text carry the rest. The `image-prompt` skill says how to distill.",
             "With a sketch, the sketch decides which parts the figure has and roughly where "
             "they sit; the paper supplies names and details. Where they disagree, follow "
             "the sketch and list the difference."
             if with_sketch
             else None,
-            "Each image prompt is a distilled brief for the image model, in English: "
-            "the core of the method and how the figure should look, not everything "
-            "the input says. Name the few components and flows that carry the idea, "
-            "with their exact labels, the reading direction and composition, and the "
-            "look (palette and what each hue means, icons, small illustrations). Keep "
-            "the figure simple: short labels, only the key symbols or one short "
-            "equation where it is the clearest name, no explanatory text. The image "
-            "model also gets a fixed system prompt that asks for a distilled, "
+            "Image prompts are in English, written as the `image-prompt` skill says. The "
+            "image model also gets a fixed system prompt that asks for a distilled, "
             "beautiful, uncluttered figure."
             + (
-                " Write math as plain Unicode symbols (ŷ, z_t, ℒ, x²), never as LaTeX, "
-                "which the image model cannot typeset. A formula the figure leaves out "
-                "stays out of the spec's labels too."
+                " Write math in them as plain Unicode symbols (ŷ, z_t, ℒ, x²), never as "
+                "LaTeX, which the image model cannot typeset. Every formula of the spec's "
+                "labels must be drawn, so a formula the figure leaves out stays out of "
+                "the labels too."
                 if formulas
                 else ""
             ),
-            "When the input is already an image prompt or a figure brief, treat it as "
-            "the user's intent, not as text to carry over: keep its message, its "
-            "structure, and its hard constraints (what must or must not be shown), and "
-            "distill the rest. Where an answer changed something, the prompt states "
-            "only the new version.",
             "With more than one prompt, give each a clearly different layout direction "
             "(e.g. one horizontal pipeline, one stacked in stages, one around a central "
-            "module), so the user has a real choice."
+            "module) and the same content, so the user compares layouts."
             if directions > 1
             else None,
             "The image model receives the sketch as its input image, so the image prompt "
@@ -354,8 +357,8 @@ def spec_prompts(
                 "call each."
                 if may_ask
                 else None,
-                "Write `notes/brief.md`, the summary of every requirement, and confirm it "
-                "with `confirm_brief`."
+                "Write `notes/brief.md`, the distilled summary, and confirm it with "
+                "`confirm_brief`."
                 if may_ask
                 else None,
                 "Crop the sketch with `use_paper_figure`."
@@ -479,28 +482,27 @@ def draw_prompts(
             "objects, plots, drawings), cropped from the blueprint as they are; `inside` "
             "names the node or group they belong to. A crop must hold no text: all text "
             "is SVG text.",
-            "A spec component the blueprint lacks still gets a node: place it where the "
-            "blueprint's layout makes room for it.",
-            "Zoom with `read_blueprint(region)` to get boxes and bends right; the OCR boxes "
-            "give the text positions. Check with `preview_layout`, fix what it shows or "
-            "lists, then call `submit_layout`. It measures colors, outlines, radii, text "
-            "sizes, and arrow widths from the pixels and compiles `figure.svg`.",
+            "Every spec component, group, and relation needs an entry, also where the "
+            "blueprint lacks it. The `trace-blueprint` skill says how to read the "
+            "blueprint into this file.",
+            "Check with `preview_layout`, fix what it shows or lists, then call "
+            "`submit_layout`. It measures colors, outlines, radii, text sizes, and arrow "
+            "widths from the pixels and compiles `figure.svg`.",
         ],
         "Step 2: refine": [
             "After every change to `figure.svg`, the harness renders it, runs the checks, "
             "and records a revision; you get the findings, the blueprint and the render "
             "side by side, and an overlay of every object's ID and box. Look at them.",
-            "Aim for the blueprint's look: same arrangement, proportions, palette, outlines, "
-            "and icons. Gradients are fine (`linearGradient` in `<defs>`); `filter` and "
-            "`pattern` are not, because they make the PDF a picture. Leave the blueprint "
-            "only to fix a gate error or a content error.",
+            "Aim for the blueprint's look; leave it only to fix a gate error or a content "
+            "error. The `trace-blueprint` skill says how to refine. Gradients are fine "
+            "(`linearGradient` in `<defs>`); `filter` and `pattern` are not, because they "
+            "make the PDF a picture.",
             "Formulas: the labels of "
             + ", ".join(formula_owners)
-            + " contain `$...$`. Write the shapes and words first, then put every formula "
-            "in with one `place_formulas` call (LaTeX exactly as written in the label, "
-            "`into` the component's node, sized like the text beside it); the tool "
-            "writes the fragments into figure.svg, so never copy them by hand. Never "
-            "imitate math with `<text>`: the gate checks every formula is placed this way."
+            + " contain `$...$`. Place each with `place_formulas` (LaTeX exactly as "
+            "written in the label, `into` the component's node), which writes the "
+            "fragment into figure.svg; never copy fragments by hand or imitate math "
+            "with `<text>`: the gate checks every formula is placed this way."
             if formula_owners
             else None,
             "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "

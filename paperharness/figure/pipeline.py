@@ -34,7 +34,12 @@ from paperharness.canvas.render import Renderer
 from paperharness.evaluation.result import RunRecord
 from paperharness.figure.blueprint import choose_blueprint, make_candidates
 from paperharness.figure.intent import Asker
-from paperharness.figure.prompts import draw_prompts, spec_prompts
+from paperharness.figure.prompts import (
+    draw_prompts,
+    phase_skills,
+    spec_prompts,
+    with_skills,
+)
 from paperharness.figure.report import write_report
 from paperharness.figure.spec import FigureSpec, load_spec
 from paperharness.figure.spec_toolkit import SpecToolkit
@@ -112,6 +117,7 @@ class AgentOptions:
             run_dir=run_dir,
             phase=phase,
             extra_dirs=extra_dirs,
+            skills=phase_skills(phase),
             model=self.model,
             effort=self.effort,
             allow_bash=self.allow_bash,
@@ -384,13 +390,14 @@ def write_spec(
             formulas=tex_available(),
             images=images,
         )
+        planner = agent.planner_for(pack, run_dir, "spec")
         record = run_session(
             phase="spec",
             pack=pack,
             run_dir=run_dir,
             toolkit=toolkit,
-            planner=agent.planner_for(pack, run_dir, "spec"),
-            system_prompt=system,
+            planner=planner,
+            system_prompt=with_skills(system, "spec", planner),
             user_message=user,
             model=agent.model,
             events=events,
@@ -495,13 +502,14 @@ def draw(
             guides_dir=str(GUIDES_DIR),
             blueprint_size=image_size(pack.blueprint_path),
         )
+        planner = agent.planner_for(pack, run_dir, "draw", extra_dirs=(GUIDES_DIR,))
         record = run_session(
             phase="draw",
             pack=pack,
             run_dir=run_dir,
             toolkit=toolkit,
-            planner=agent.planner_for(pack, run_dir, "draw", extra_dirs=(GUIDES_DIR,)),
-            system_prompt=system,
+            planner=planner,
+            system_prompt=with_skills(system, "draw", planner),
             user_message=user,
             model=agent.model,
             events=events,

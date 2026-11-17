@@ -38,9 +38,10 @@ stages and the agent's one-line narration.
 
 From the pack, in this order:
 
-1. `blueprint/candidates/<name>.txt` against the input: did the prompt keep
-   every requirement? `<name>.json` has the OCR screening against the spec's
-   labels.
+1. `notes/brief.md` and `blueprint/candidates/<name>.txt` against the input:
+   did the summary and the prompt keep the message and the hard constraints,
+   and distill the rest? `<name>.json` has the OCR screening against the
+   spec's labels.
 2. `.paperharness/revisions/`: the revision right after `submit_layout` is the
    compiled figure; its `report.json` counts say how far automatic
    reproduction got, and `compare.png` shows blueprint and render side by side.

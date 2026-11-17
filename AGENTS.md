@@ -111,8 +111,12 @@ Read the relevant skill when the task calls for it.
 | Plan a figure with the user and write a brief for `paperharness new` (`/figure-brief`) | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
 | Run one real figure end to end and report it (`/run-figure`) | [run-figure](.agents/skills/run-figure/SKILL.md) |
 
-The product's own agent sessions load the skills in
-`paperharness/figure/skills/` (`intent` and `image-prompt` while writing the
-spec, `trace-blueprint` while drawing; see `PHASE_SKILLS` in
-`paperharness/planner/claude_code.py`). Development skill sources live in `.agents/skills/`. `.claude/skills` links to that
-directory and `CLAUDE.md` links to this file, so both clients share them.
+The product's own agent sessions follow the skills in
+`paperharness/figure/skills/`: `intent` and `image-prompt` while writing the
+spec, `trace-blueprint` while drawing (`PHASE_SKILLS` in
+`paperharness/figure/prompts.py`). Their prompts state the task, the tools,
+and the rules the harness checks; the skills hold how to work, and each rule
+is written once. Claude Code loads the skills as plugins; other backends get
+them appended to the system prompt. Development skill sources live in
+`.agents/skills/`. `.claude/skills` links to that directory and `CLAUDE.md`
+links to this file, so both clients share them.
