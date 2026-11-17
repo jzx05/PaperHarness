@@ -259,7 +259,10 @@ def _copy_target(text: str) -> Path:
     return path.resolve()
 
 
-def _agent(args: argparse.Namespace) -> AgentOptions:
+def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
+    """The agent options; ``pack`` is the pack a resumed run continues."""
+    # A resumed run with no question left needs no terminal.
+    no_ask = args.no_ask or (pack is not None and _nothing_to_ask(pack))
     return AgentOptions(
         planner=args.planner,
         model=args.model,
@@ -267,23 +270,31 @@ def _agent(args: argparse.Namespace) -> AgentOptions:
         allow_bash=args.allow_bash,
         script=args.script.resolve() if args.script else None,
         planner_options=parse_planner_options(args.planner_option),
-        asker=(asker := _asker(args)),
+        asker=(asker := _asker(args, no_ask)),
         # With an asker, it picks the blueprint too (``AgentOptions.picker``).
-        chooser=None if asker is not None else _chooser(args),
+        chooser=None if asker is not None else _chooser(no_ask),
     )
 
 
-def _chooser(args: argparse.Namespace) -> Asker | None:
+def _nothing_to_ask(pack: Pack) -> bool:
+    """Whether a resumed run has nothing left to ask: the spec is frozen and
+    unchanged, and the blueprint is chosen. A spec the user edited voids the
+    blueprint, which is then chosen again."""
+    chosen = (pack.meta.get("blueprint") or {}).get("chosen")
+    return pack.spec_frozen and pack.intact("spec") and bool(chosen)
+
+
+def _chooser(no_ask: bool) -> Asker | None:
     """Who picks the blueprint when the backend cannot ask the spec questions.
 
     Choosing needs no dialogue channel inside the agent, only a terminal.
     """
-    if args.no_ask or not (sys.stdin.isatty() and sys.stderr.isatty()):
+    if no_ask or not (sys.stdin.isatty() and sys.stderr.isatty()):
         return None
     return DialogueAsker()
 
 
-def _asker(args: argparse.Namespace) -> Asker | None:
+def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
     """Who answers the spec session's questions.
 
     A terminal is interactive, so the run asks. Without one, asking is an
@@ -293,13 +304,13 @@ def _asker(args: argparse.Namespace) -> Asker | None:
     other backends run without one.
     """
     if args.planner != "claude_code":
-        if not args.no_ask:
+        if not no_ask:
             logger.warning(
                 "the %s backend cannot ask questions; answering them with defaults",
                 args.planner,
             )
         return None
-    if args.no_ask:
+    if no_ask:
         return DefaultAsker()
     if not (sys.stdin.isatty() and sys.stderr.isatty()):
         raise ValueError(
@@ -343,7 +354,7 @@ def _cmd_new(args: argparse.Namespace) -> int:
 def _cmd_resume(args: argparse.Namespace) -> int:
     images = ImageSettings.from_config(load_config())
     pack = Pack.open(args.pack)
-    agent = _agent(args)
+    agent = _agent(args, pack)
     with open_renderer() as renderer:
         return _run(args, pack, agent, renderer, images)
 

@@ -273,11 +273,13 @@ def spec_prompts(
             "`figure_spec.json` is one JSON object, for example:\n\n```json\n{{example}}\n```",
             "`components`: every box of the figure. `id` is `node-` plus lowercase words "
             "joined by dashes; it becomes the SVG id. `label` is the name the paper uses. "
-            "Math in a label: when the paper writes a symbol or formula beside a name, put "
-            "it in the label as inline LaTeX between `$` signs, e.g. `Latent state $z_t$` or "
-            "`Loss $\\mathcal{L}_{total}$`; the words stay outside the dollars, and a plain word "
-            "needs none. The drawing session typesets each formula in a TeX font that matches "
-            "the figure's text, and formulas are frozen with the spec, so decide them now."
+            "Math in a label, sparingly: only the few symbols a reader must recognize to "
+            "follow the method, and at most one or two short equations where one is the "
+            "clearest name for a step; most of the paper's symbols and equations stay in "
+            "the paper, and arrows rarely need one. Write each as inline LaTeX between `$` "
+            "signs, e.g. `Latent state $z_t$`; the words stay outside the dollars. Every "
+            "formula in the spec must then be typeset into the figure, and formulas are "
+            "frozen with the spec, so decide them now."
             if formulas
             else None,
             "`kind` is input, output, module, operation, data, loss, or other. `group` is a "
