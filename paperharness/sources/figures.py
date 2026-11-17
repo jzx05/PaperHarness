@@ -95,8 +95,11 @@ def _graphics_dirs(text: str) -> list[str]:
     return re.findall(r"\{([^{}]*)\}", match.group(1)) if match else []
 
 
-def render_graphic(source: Path, destination: Path) -> tuple[int, int]:
-    """Write ``source`` (a PDF, PNG, or JPEG) as an opaque PNG at ``destination``.
+def render_graphic(
+    source: Path, destination: Path, *, page: int = 1
+) -> tuple[int, int]:
+    """Write ``source`` (a PDF, PNG, or JPEG) as an opaque PNG at ``destination``;
+    of a PDF, its ``page`` (1-based).
 
     Returns:
         The image's width and height in pixels.
@@ -106,7 +109,7 @@ def render_graphic(source: Path, destination: Path) -> tuple[int, int]:
     """
     kind = source.suffix.lower()
     if kind == ".pdf":
-        pixmap = _render_pdf_page(source)
+        pixmap = _render_pdf_page(source, page)
     elif kind in IMAGE_SUFFIXES:
         pixmap = _flatten(source)
     else:
@@ -115,18 +118,18 @@ def render_graphic(source: Path, destination: Path) -> tuple[int, int]:
     return pixmap.width, pixmap.height
 
 
-def _render_pdf_page(path: Path):
-    """The first page of a PDF as an opaque pixmap sized for reading."""
+def _render_pdf_page(path: Path, number: int = 1):
+    """Page ``number`` (1-based) of a PDF as an opaque pixmap sized for reading."""
     import pymupdf
 
     try:
         with pymupdf.open(path) as document:
-            if document.page_count == 0:
-                raise ValueError(f"{path.name} has no pages")
-            page = document[0]
+            if not 1 <= number <= document.page_count:
+                raise ValueError(f"{path.name} has no page {number}")
+            page = document[number - 1]
             longest = max(page.rect.width, page.rect.height)
             if longest <= 0:
-                raise ValueError(f"{path.name} has an empty first page")
+                raise ValueError(f"{path.name} has an empty page {number}")
             dpi = max(TARGET_PIXELS / longest * 72, MIN_DPI)
             # PyMuPDF takes a whole number of dots per inch and rejects a float.
             dpi = max(1, round(min(dpi, MAX_DPI, MAX_SIDE / longest * 72)))

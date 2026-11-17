@@ -39,6 +39,17 @@ Say how the figure should look as well as what it shows: the composition and
 reading direction, the palette and what each hue means, where icons or small
 illustrations replace words, and what should feel pale or secondary.
 
+## With style references
+
+The user's reference images go to the image model with every request, but a
+picture alone is ambiguous: the model may copy its content or average its
+quirks. First write `notes/style.md`: what the references share in layout
+direction, palette (with rough colors), shapes and corner radii, outline and
+arrow weight, typography, icon use, and density; note what differs between
+them and which to follow. Then describe that style in your own words in the
+image prompts. Never take their content: module names, text, data, or the
+method they show.
+
 ## Shape of a prompt
 
 A few short paragraphs, in this order: what the figure shows and its message;

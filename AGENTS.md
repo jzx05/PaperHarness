@@ -27,11 +27,13 @@ disagreements with documentation instead of assuming either is correct.
 - `paperharness/canvas/`: the measuring environment: SVG parsing, the
   browser renderer (measurement and PDF printing), scene model, checks,
   diffs, overlays.
-- `paperharness/figure/`: the method-figure task: spec, gate, the spec and
-  figure toolkits, semantic edit operations, prompts, the pipeline from pack
-  to delivery, the report, and the model-facing guides and template.
-- `paperharness/pack.py`: one directory per figure task (inputs, extraction,
-  spec, draft, figure, exports, report, harness state).
+- `paperharness/figure/`: the method-figure task: spec, the blueprint
+  (candidates, layout, pixel measurement, compile), style inputs (references,
+  favorites, built-in styles), the visual review, gate, the spec and figure
+  toolkits, semantic edit operations, prompts and skills, the pipeline from
+  pack to delivery, the report, and the model-facing guides and template.
+- `paperharness/pack.py`: one directory per figure task (inputs, references,
+  extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `paperharness/sources/`: PDF and idea extraction, masking, sketch crops.
 - `paperharness/imagegen.py`: gpt-image-2 through CommonStack (the quick
   version).

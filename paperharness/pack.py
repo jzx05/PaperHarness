@@ -73,6 +73,9 @@ class FigureOptions:
     copy_to: str | None = None
     #: Font set name for formulas (``paperharness.fonts``); ``None`` is the default set.
     font: str | None = None
+    #: A built-in style (``paperharness/figure/styles.toml``), used when the run
+    #: has no reference images and the user no favorites.
+    style_preset: str | None = None
 
 
 class Pack:
@@ -110,6 +113,11 @@ class Pack:
     @property
     def blueprint_dir(self) -> Path:
         return self.root / "blueprint"
+
+    @property
+    def references_dir(self) -> Path:
+        """This run's reference images (``--ref``), ``ref-<n>.png``."""
+        return self.root / "references"
 
     @property
     def candidates_dir(self) -> Path:
@@ -224,6 +232,7 @@ class Pack:
         """
         paths = [
             self.input_dir,
+            self.references_dir,
             self.extracted_dir,
             self.blueprint_dir,
             self.exports_dir,

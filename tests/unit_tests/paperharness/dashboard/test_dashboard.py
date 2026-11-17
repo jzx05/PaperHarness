@@ -332,3 +332,34 @@ def test_the_blueprint_is_chosen_on_the_page(client, monkeypatch) -> None:
     blueprint = task.pack.meta["blueprint"]
     assert blueprint["chosen"] == "c1" and blueprint["chosen_by"] == "user"
     assert client.get(f"/api/packs/{task.pack.root.name}").json()["files"]["blueprint"]
+
+
+def test_the_form_takes_style_references_and_a_built_in_style(
+    client, monkeypatch
+) -> None:
+    from tests.unit_tests.helpers import make_png
+
+    styles = client.get("/api/styles").json()["styles"]
+    assert {"name": "line-art", "title": "Line Art"} in styles
+    monkeypatch.setattr(
+        runner,
+        "default_agent",
+        lambda: AgentOptions(planner="scripted", script=SCRIPT, chooser=DefaultAsker()),
+    )
+    paper = ("input_file", ("tinyloop.md", TOY_PAPER.read_bytes()))
+    refused = client.post("/api/tasks", files=[paper], data={"style_preset": "comic"})
+    assert refused.status_code == 400
+    response = client.post(
+        "/api/tasks",
+        files=[paper, ("references", ("look.png", make_png(30, 20, (0, 90, 0))))],
+        data={"style_preset": "line-art"},
+    )
+    assert response.status_code == 202, response.text
+    task = server.TASKS[response.json()["task"]["id"]]
+    _wait(task)
+    assert task.pack is not None and task.pack.options.style_preset == "line-art"
+    assert (task.pack.references_dir / "ref-1.png").is_file()
+    name = task.pack.root.name
+    kept = client.post(f"/api/packs/{name}/favorite", json={"candidate": "c1"})
+    assert kept.status_code == 200 and kept.json()["favorite"].endswith("-c1.png")
+    assert client.post("/api/packs/none/favorite", json={}).status_code == 404

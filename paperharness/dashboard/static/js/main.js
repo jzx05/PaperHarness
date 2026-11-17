@@ -64,6 +64,36 @@ class Dashboard {
             event.preventDefault();
             this.startTask();
         });
+        this.loadStyles();
+    }
+
+    // The built-in styles fill the select; without the endpoint it keeps "None".
+    async loadStyles() {
+        try {
+            const response = await fetch("/api/styles");
+            for (const style of (await response.json()).styles || []) {
+                const option = el("option", "", style.title);
+                option.value = style.name;
+                $("style-preset").append(option);
+            }
+        } catch (error) {
+            // The form works without built-in styles.
+        }
+    }
+
+    async favorite(candidate) {
+        try {
+            const response = await fetch(`/api/packs/${encodeURIComponent(this.pack)}/favorite`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ candidate }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "could not keep it");
+            this.alert(`Kept ${candidate} in your favorites.`);
+        } catch (error) {
+            this.alert(error.message);
+        }
     }
 
     async startTask() {
@@ -77,6 +107,8 @@ class Dashboard {
         if (arxiv) form.append("arxiv", arxiv);
         const sketch = $("sketch").files[0];
         if (sketch) form.append("sketch", sketch);
+        for (const reference of $("references").files) form.append("references", reference);
+        if ($("style-preset").value) form.append("style_preset", $("style-preset").value);
         form.append("stop_after_spec", $("stop-after-spec").checked);
         form.append("width_cm", $("width-cm").value || "17.5");
         if ($("aspect").value) form.append("aspect", $("aspect").value);
@@ -157,6 +189,11 @@ class Dashboard {
             const pick = el("button", "btn-primary", candidate ? `Use ${name}` : "Draw again");
             pick.addEventListener("click", () => this.answer({ option: index }));
             card.append(pick);
+            if (candidate && candidate.image) {
+                const keep = el("button", "btn-secondary", "Favorite");
+                keep.addEventListener("click", () => this.favorite(name));
+                card.append(keep);
+            }
             box.append(card);
         });
     }

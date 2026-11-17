@@ -98,6 +98,8 @@ class Task:
     sketch_path: Path | None
     options: FigureOptions
     stop_after_spec: bool
+    #: Uploaded style reference images (``create_pack(references=...)``).
+    references: tuple[Path, ...] = ()
     #: Which planner runs the sessions; the dashboard uses the default, and
     #: tests (and offline demos) use the scripted one.
     agent: AgentOptions = field(default_factory=lambda: default_agent())
@@ -183,7 +185,10 @@ def _run(task: Task) -> None:
         )
         # Named after the paper's title, as the command line does.
         task.pack = pipeline.create_pack(
-            task.source, options=options, sketch=task.sketch_path
+            task.source,
+            options=options,
+            sketch=task.sketch_path,
+            references=[str(path) for path in task.references],
         )
         task.phase = ""
         task.sink = EventSink(task.pack.state_dir / EVENTS_NAME)

@@ -308,8 +308,9 @@ def test_side_by_side_puts_the_blueprint_left() -> None:
 
 def test_a_user_prompt_holds_the_direction_the_sketch_request_and_the_style() -> None:
     from paperharness.figure.blueprint import compose_prompt
+    from paperharness.figure.style import StyleInputs
 
-    prompt = compose_prompt("A diagram.", style="muted", sketch=True)
+    prompt = compose_prompt("A diagram.", style=StyleInputs(note="muted"), sketch=True)
     assert prompt.startswith("Redraw the attached sketch")
     assert prompt.endswith("A diagram.\n\nStyle: muted")
     # Text sizes follow the image model; the prompt asks for none.

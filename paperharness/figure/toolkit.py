@@ -52,6 +52,7 @@ from paperharness.figure.gate import (
 )
 from paperharness.figure.layout_tools import LayoutTools, frozen_targets
 from paperharness.figure.ops import FigureOps
+from paperharness.figure.review import Review, Reviewer
 from paperharness.figure.spec import FigureSpec
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
@@ -100,6 +101,7 @@ class FigureToolkit(Toolkit):
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
         control: RunControl | None = None,
+        reviewer: Reviewer | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -137,6 +139,9 @@ class FigureToolkit(Toolkit):
             ]
         )
         self.add_tools(iter_tools(FigureOps(self)))
+        #: Visual review rounds before the agent stops (``answer_review``).
+        self.review = Review(pack, reviewer)
+        self.add_tools(iter_tools(self.review))
         if pack.blueprint_path.is_file():
             self.add_tools(iter_tools(LayoutTools(self)))
             self.check_context.targets = frozen_targets(self)
@@ -365,6 +370,15 @@ class FigureToolkit(Toolkit):
     # ------------------------------------------------------------------
     # The gate
     # ------------------------------------------------------------------
+
+    def critique(self) -> str | None:
+        """The visual review of the latest render, once the gate has passed."""
+        latest = self.history.latest()
+        render = None
+        if latest is not None and "render.png" in latest.files:
+            render = self.history.read_bytes(latest.index, "render.png")
+        index = latest.index if latest is not None else 0
+        return self.review.critique(render, self.check_context.spec, index)
 
     def verdict(self) -> Verdict:
         """The hard gate on the current source.

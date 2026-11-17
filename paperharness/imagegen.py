@@ -348,6 +348,7 @@ def generate_image(
     aspect_ratio: float,
     model: ImageModel,
     images: Sequence[tuple[str, bytes]] = (),
+    references: Sequence[tuple[str, bytes]] = (),
     system: str = "",
     transport: httpx.BaseTransport | None = None,
 ) -> ImageResult:
@@ -359,6 +360,8 @@ def generate_image(
         model: Which model, where, and its key.
         images: Input images as ``(file name, PNG bytes)``: the sketch, or the
             candidate an edit starts from.
+        references: Style reference images, after ``images``; the prompt says
+            what to take from them.
         system: Fixed instructions over every prompt. Gemini takes them as
             ``systemInstruction``; the OpenAI images API has no such field, so
             they go before the prompt, separated by a blank line. Without input
@@ -371,20 +374,25 @@ def generate_image(
         "prompt": prompt,
         "system": bool(system),
         "input_images": [name for name, _ in images],
+        "references": [name for name, _ in references],
     }
     started = time.perf_counter()
     try:
         with httpx.Client(timeout=TIMEOUT_S, transport=transport) as client:
             if model.api == "openai":
+                # An edit changes the first input image, so without one to
+                # redraw the figure goes on a blank canvas, references after it.
                 if not images:
                     images = [("canvas.png", blank_canvas(aspect_ratio, model.size))]
                     prompt = f"{ON_CANVAS}\n\n{prompt}"
                     provenance["canvas"] = True
                 text = f"{system.strip()}\n\n{prompt}" if system.strip() else prompt
-                image, details = _openai(client, text, aspect_ratio, model, images)
+                image, details = _openai(
+                    client, text, aspect_ratio, model, [*images, *references]
+                )
             else:
                 image, details = _gemini(
-                    client, prompt, aspect_ratio, model, images, system
+                    client, prompt, aspect_ratio, model, [*images, *references], system
                 )
         provenance.update(details)
         png = _as_png(image)

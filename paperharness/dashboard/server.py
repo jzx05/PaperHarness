@@ -28,6 +28,7 @@ from sse_starlette.sse import EventSourceResponse
 from paperharness.dashboard.runner import Task, start_task
 from paperharness.figure import pipeline
 from paperharness.figure.spec import load_spec, spec_markdown
+from paperharness.figure.style import IMAGE_SUFFIXES, add_favorite, builtin_styles
 from paperharness.imagegen import ImageSettings
 from paperharness.pack import FigureOptions, Pack
 from paperharness.session.events import read_events
@@ -41,6 +42,8 @@ logger = get_logger("dashboard")
 
 #: What an upload may be: a paper, an idea, or a LaTeX project as an archive or one file.
 UPLOAD_SUFFIXES = (".pdf", *IDEA_SUFFIXES, *LATEX_SUFFIXES)
+#: What a style reference may be (``figure.style.add_reference``).
+REFERENCE_SUFFIXES = (*IMAGE_SUFFIXES, ".pdf")
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -75,6 +78,8 @@ def create_app() -> FastAPI:
         # ruff cannot tell them from a mutable default.
         input_file: UploadFile | None = File(None),  # noqa: B008
         sketch: UploadFile | None = File(None),  # noqa: B008
+        references: list[UploadFile] | None = File(None),  # noqa: B008
+        style_preset: str = Form(""),
         arxiv: str = Form(""),
         stop_after_spec: bool = Form(False),
         width_cm: float = Form(17.5),
@@ -90,7 +95,9 @@ def create_app() -> FastAPI:
         ``.txt`` an idea, and ``.zip``, ``.tar.gz``, ``.tgz``, or ``.tex`` a LaTeX
         project. ``aspect`` (default ``[image] aspect``) binds the canvas and must
         be one of ``[image] aspects``; ``width_cm`` is recorded for the prompts;
-        ``style`` and ``caption`` join the options' style note.
+        ``style`` and ``caption`` join the options' style note. ``references``
+        are style images (PNG, JPEG, or PDF) and ``style_preset`` names a
+        built-in style (``docs/design.md`` §9).
         """
         arxiv = arxiv.strip()
         has_file = input_file is not None and bool(input_file.filename)
@@ -120,6 +127,20 @@ def create_app() -> FastAPI:
             aspect = ImageSettings.from_config().resolve_aspect(aspect)
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
+        uploaded = [item for item in references or [] if item.filename]
+        bad = [
+            item.filename
+            for item in uploaded
+            if Path(item.filename or "").suffix.lower() not in REFERENCE_SUFFIXES
+        ]
+        if bad or (style_preset and style_preset not in builtin_styles()):
+            return JSONResponse(
+                {
+                    "error": "references must be PNG, JPEG, or PDF, and the style one of "
+                    + ", ".join(builtin_styles())
+                },
+                status_code=400,
+            )
         task_id = uuid.uuid4().hex[:8]
         uploads = _uploads_root() / task_id
         uploads.mkdir(parents=True, exist_ok=True)
@@ -131,6 +152,13 @@ def create_app() -> FastAPI:
         if sketch is not None and sketch.filename:
             sketch_path = uploads / Path(sketch.filename).name
             sketch_path.write_bytes(await sketch.read())
+        reference_paths = []
+        for index, item in enumerate(uploaded, 1):
+            path = (
+                uploads / f"reference-{index}{Path(item.filename or '').suffix.lower()}"
+            )
+            path.write_bytes(await item.read())
+            reference_paths.append(path)
 
         note = " · ".join(part for part in (style.strip(), caption.strip()) if part)
         task = Task(
@@ -142,13 +170,44 @@ def create_app() -> FastAPI:
                 aspect_ratio=aspect,
                 style=note,
                 copy_to=copy_to.strip() or None,
+                style_preset=style_preset or None,
             ),
             stop_after_spec=stop_after_spec,
+            references=tuple(reference_paths),
         )
         TASKS[task_id] = task
         start_task(task)
         logger.info("task %s started from %s", task_id, task.label)
         return JSONResponse({"task": task.summary()}, status_code=202)
+
+    @app.get("/api/styles")
+    async def list_styles() -> JSONResponse:
+        """The built-in styles, for the New Task form."""
+        return JSONResponse(
+            {
+                "styles": [
+                    {"name": s.name, "title": s.title}
+                    for s in builtin_styles().values()
+                ]
+            }
+        )
+
+    @app.post("/api/packs/{name}/favorite")
+    async def favorite(name: str, request: Request) -> JSONResponse:
+        """Keep a pack's blueprint, or ``{"candidate": "c1"}``, in the favorites."""
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
+        candidate = body.get("candidate") if isinstance(body, dict) else None
+        pack = _open_pack(name)
+        if pack is None:
+            return JSONResponse({"error": "no such pack"}, status_code=404)
+        try:
+            kept = add_favorite(pack, str(candidate) if candidate else None)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=404)
+        return JSONResponse({"favorite": kept.name})
 
     @app.get("/api/tasks")
     async def list_tasks() -> JSONResponse:
