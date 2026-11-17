@@ -9,8 +9,8 @@ compiles one formula per set, so a set this machine cannot load fails there.
 
 The default, ``liberation-sans``, is the figure's own text face: the blank
 canvas names the same family first (``figure/templates/blank.svg``), so labels
-and formulas draw in one typeface. Its regular weight matches the text of the
-gpt-image quick version (``docs/fonts.md``).
+and formulas draw in one typeface. Its regular weight matches the text the
+image models draw in the blueprint (``docs/fonts.md``).
 """
 
 from __future__ import annotations

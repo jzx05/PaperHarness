@@ -18,12 +18,12 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
-import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from paperharness.utils.clock import now
 from paperharness.utils.io import (
     write_bytes_atomic,
     write_json_atomic,
@@ -136,7 +136,7 @@ class RevisionHistory:
                 action=action,
                 source_name=source_name,
                 source_sha256=sha256(source),
-                created_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                created_at=now(),
                 files=files,
                 summary=dict(summary or {}),
                 command=dict(command) if command is not None else None,

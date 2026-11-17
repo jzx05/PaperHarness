@@ -139,7 +139,7 @@ class SpecToolkit(Toolkit):
         if self.asker is None:
             return None
         if self._brief is None:
-            self._brief = load_brief(self.pack.brief_path) or Brief()
+            self._brief = load_brief(self.pack.answers_path) or Brief()
         return self._brief
 
     @tool
@@ -184,7 +184,7 @@ class SpecToolkit(Toolkit):
         if answer.answer == "done":
             self.brief.finished = True
             self.brief.finished_by = "user"
-            save_brief(self.pack.brief_path, self.brief)
+            save_brief(self.pack.answers_path, self.brief)
             return ToolResult(
                 data={
                     "answer": None,
@@ -194,7 +194,7 @@ class SpecToolkit(Toolkit):
                 }
             )
         self.brief.record(answer)
-        save_brief(self.pack.brief_path, self.brief)
+        save_brief(self.pack.answers_path, self.brief)
         return ToolResult(data=_answer_payload(answer, repeated=False))
 
     def _formula_problems(self, spec: FigureSpec) -> list[str]:

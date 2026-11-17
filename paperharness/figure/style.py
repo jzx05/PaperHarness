@@ -199,7 +199,7 @@ def add_favorite(pack: Pack, candidate: str | None = None) -> Path:
     elif pack.blueprint_path.is_file():
         source = pack.blueprint_path
     else:
-        source = pack.exports_dir / "figure.png"
+        source = pack.figure_png_path
     if not source.is_file():
         raise ValueError(f"{pack.root.name} has no image {source.name} to keep")
     directory = preferences_dir()

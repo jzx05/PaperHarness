@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,7 +47,7 @@ from paperharness.figure.style import add_reference, parse_reference
 from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
 from paperharness.fonts import tex_available
 from paperharness.imagegen import ImageSettings
-from paperharness.pack import FigureOptions, Pack, new_pack_dir
+from paperharness.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
 from paperharness.planner.registry import resolve_planner_class
 from paperharness.session.control import RunControl
@@ -59,6 +58,7 @@ from paperharness.sources.inputs import PaperInput, classify_input
 from paperharness.sources.latex_input import render_figures
 from paperharness.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
 from paperharness.tools.common import IMAGE_SUFFIXES, png_bytes
+from paperharness.utils.clock import now
 from paperharness.utils.config import packs_dir
 from paperharness.utils.images import image_size
 from paperharness.utils.io import (
@@ -78,8 +78,6 @@ TEMPLATE = Path(__file__).resolve().parent / "templates" / "blank.svg"
 CANVAS_WIDTH = 1200
 #: Device pixels per canvas unit of ``exports/figure.png``.
 EXPORT_SCALE = 2.0
-#: Files ``--copy-to`` can produce, by suffix of the target.
-COPY_FORMATS = (".pdf", ".png", ".svg")
 
 
 #: A live event channel (``session.events.EventSink``): ``emit(type, data, **fields)``.
@@ -576,7 +574,7 @@ def deliver(pack: Pack, renderer: Renderer, record: RunRecord) -> None:
         "gate_refusals": record.gate_refusals,
         "exports": exports,
         "copied_to": None,
-        "delivered_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "delivered_at": now(),
     }
     # Only a figure the gate passed goes into the paper project unasked; any
     # other waits for the user's decision.
@@ -602,17 +600,15 @@ def export_figure(pack: Pack, renderer: Renderer, revision: int | None) -> list[
     pack.exports_dir.mkdir(parents=True, exist_ok=True)
     written = []
     if "print.pdf" in stored.files:
-        shutil.copyfile(
-            history.path(revision, "print.pdf"), pack.exports_dir / "figure.pdf"
-        )
-        written.append("exports/figure.pdf")
+        shutil.copyfile(history.path(revision, "print.pdf"), pack.figure_pdf_path)
+        written.append(pack.relative(pack.figure_pdf_path))
     source = history.read_bytes(revision, stored.source_name).decode(
         "utf-8", errors="replace"
     )
     output = renderer.render_svg(source, base_dir=pack.root, scale=EXPORT_SCALE)
     if output.png is not None:
-        write_bytes_atomic(pack.exports_dir / "figure.png", output.png)
-        written.append("exports/figure.png")
+        write_bytes_atomic(pack.figure_png_path, output.png)
+        written.append(pack.relative(pack.figure_png_path))
     return written
 
 
@@ -620,18 +616,13 @@ def copy_into_project(pack: Pack, target: Path) -> Path:
     """Copy the delivered figure to ``target``; its suffix picks the file.
 
     Raises:
-        ValueError: If the suffix is not one of :data:`COPY_FORMATS`.
+        ValueError: If the suffix is not one of :data:`~paperharness.pack.DELIVERABLES`.
         FileNotFoundError: If that file was not exported.
     """
-    sources = {
-        ".pdf": pack.exports_dir / "figure.pdf",
-        ".png": pack.exports_dir / "figure.png",
-        ".svg": pack.source_path,
-    }
-    source = sources.get(target.suffix.lower())
+    source = pack.deliverable(target.suffix)
     if source is None:
         raise ValueError(
-            f"the copy target must end in {', '.join(COPY_FORMATS)}: {target}"
+            f"the copy target must end in {', '.join(DELIVERABLES)}: {target}"
         )
     if not source.is_file():
         raise FileNotFoundError(
@@ -663,7 +654,7 @@ def decide(
             "choice": choice,
             "note": note,
             "copied_to": str(copied) if copied else None,
-            "decided_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "decided_at": now(),
         }
     )
     write_report(pack)

@@ -1,17 +1,18 @@
 # Working on PaperHarness
 
-PaperHarness is a personal, Windows-first tool that turns a paper (arXiv ID,
+PaperHarness is a personal, Linux-first tool that turns a paper (arXiv ID,
 LaTeX project, or PDF) or a clear idea into an editable SVG method figure,
-exported to PDF, PNG, and PPTX. A coding agent plans and edits; a fixed set of
-mature tools renders, measures, and checks; a hard gate on the final artifact
-decides success. The architecture follows Harness VLA (RPent) and borrows
+exported to PDF, PNG, and PPTX. An image model draws the blueprint the user
+picks; a coding agent reproduces it as SVG; a fixed set of mature tools
+renders, measures, and checks; a hard gate on the final artifact decides
+success. The architecture follows Harness VLA (RPent) and borrows
 ResearchStudio-Reel's mechanisms.
 
 The project was repositioned on 2026-11-10. [docs/design.md](docs/design.md)
 records the decisions, and [docs/roadmap.md](docs/roadmap.md) the milestones
-(M0–M8). M0 (the Windows-native foundation) and M1 (the core loop: pack, frozen
-spec, quick version, hooks, hard gate, delivery) are done; the dashboard comes
-with M2.
+(M0–M8). M0–M2.1 are done (foundation, core loop, dashboard, clarification);
+M3 is partly done (LaTeX input); M3.5 (the image-model blueprint) and M4
+(style and visual review) are built and wait for a confirmed real run.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, testing, and
 commits. Use the implementation and its callers to verify behavior; report
 disagreements with documentation instead of assuming either is correct.
@@ -35,8 +36,9 @@ disagreements with documentation instead of assuming either is correct.
 - `paperharness/pack.py`: one directory per figure task (inputs, references,
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `paperharness/sources/`: PDF and idea extraction, masking, sketch crops.
-- `paperharness/imagegen.py`: gpt-image-2 through CommonStack (the quick
-  version).
+- `paperharness/imagegen.py`: the image models (gpt-image and Gemini, set in
+  `config.toml`) that draw the blueprint candidates; `paperharness/ocr.py`
+  reads their text.
 - `paperharness/session/`: revision history and the agent-session runner.
 - `paperharness/evaluation/`, `prompt/`, `cli/`, `utils/`: run records,
   prompt rendering, entry points, helpers.

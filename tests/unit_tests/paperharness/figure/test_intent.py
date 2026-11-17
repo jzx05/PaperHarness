@@ -116,7 +116,7 @@ def test_ask_user_records_answers_and_never_repeats_one(make_pack) -> None:
     # The second call reads the record instead of asking again.
     again = toolkit.execute_tool("ask_user", {"question_id": "q-aspect"}).data
     assert again["accepted_default"] and "Already answered" in again["note"]
-    assert load_brief(pack.brief_path).answered("q-aspect").answer.startswith("2.4")
+    assert load_brief(pack.answers_path).answered("q-aspect").answer.startswith("2.4")
 
     unknown = toolkit.execute_tool("ask_user", {"question_id": "q-missing"}).data
     assert unknown["error"]["code"] == "unknown_question"
@@ -278,7 +278,7 @@ def test_the_report_quotes_the_questions_and_answers(make_pack) -> None:
     brief.record(
         DefaultAsker().ask(Question.model_validate(_question()), accepted=brief)
     )
-    save_brief(pack.brief_path, brief)
+    save_brief(pack.answers_path, brief)
     report = render_report(pack)
     assert "What shape should the figure be?" in report
     assert "2.4 (wide, two panels) (recommended)" in report
@@ -426,7 +426,7 @@ def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> 
             "q-aspect", "wide, about {{2.4}}", option=None
         )
     )
-    save_brief(pack.brief_path, brief)
+    save_brief(pack.answers_path, brief)
 
     system, _ = spec_prompts(pack, pack.paper(), may_ask=True)
     assert "already asked the user" in system and "never ask these again" in system
@@ -447,7 +447,7 @@ def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> 
 
     # If the user ended the questions, the new session is told to ask nothing more.
     brief.finished, brief.finished_by = True, "user"
-    save_brief(pack.brief_path, brief)
+    save_brief(pack.answers_path, brief)
     assert "ask nothing more" in spec_prompts(pack, pack.paper(), may_ask=True)[0]
 
 

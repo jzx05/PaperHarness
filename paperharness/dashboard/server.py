@@ -457,7 +457,7 @@ def _pack_detail(pack: Pack) -> dict[str, Any]:
         "result": result or None,
         "decision": meta["decision"],
         "report": _text(pack.report_path),
-        "questions": _json(pack.brief_path),
+        "questions": _json(pack.answers_path),
         "revisions": revisions,
         "files": _files(pack),
     }
@@ -481,8 +481,8 @@ def _files(pack: Pack) -> dict[str, bool]:
 
     return {
         "source": exists(pack.source_path),
-        "render": exists(pack.exports_dir / "figure.png"),
-        "pdf": exists(pack.exports_dir / "figure.pdf"),
+        "render": exists(pack.figure_png_path),
+        "pdf": exists(pack.figure_pdf_path),
         "blueprint": exists(pack.blueprint_path),
         "sketch": exists(pack.sketch_path),
         "report": exists(pack.report_path),

@@ -46,7 +46,6 @@ from paperharness.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from paperharness.figure.gate import (
     SPEC_CHECKS,
     export_findings,
-    finding_dicts,
     formula_findings,
     integrity_findings,
 )
@@ -433,7 +432,7 @@ class FigureToolkit(Toolkit):
         exported = self.structured(revision, "export.json")
         if exported is None:
             _, output = self.print_pdf(revision.index)
-            exported = finding_dicts(export_findings(output))
+            exported = [finding.to_dict() for finding in export_findings(output)]
             self.history.amend(revision.index, artifacts={"export.json": exported})
         report.findings.extend(
             Finding(item["check"], item["severity"], item["message"])
