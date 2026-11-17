@@ -43,7 +43,11 @@ def test_the_default_set_is_the_figures_own_face() -> None:
     root = TEMPLATE.read_text(encoding="utf-8").split(">", 1)[0]
     assert 'font-family="{{font_family}}"' in root and "font-weight" not in root
     assert FONT_FAMILY.startswith(FAMILY) and "TeX Gyre Termes" in FONT_FAMILY
-    assert {name for name, _ in FACES.values()} <= {font.text_font, font.bold_font}
+    # The labels' faces are the formula set's own, as TrueType.
+    assert {Path(name).stem for name in FACES.values()} == {
+        Path(font.text_font).stem,
+        Path(font.bold_font).stem,
+    }
 
 
 def test_an_unknown_set_names_the_choices() -> None:

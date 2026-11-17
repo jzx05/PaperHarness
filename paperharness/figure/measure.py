@@ -366,11 +366,11 @@ class Pixels:
         for line in lines:
             if not _prose(line.text) or (block := self._slice(line.box)).size == 0:
                 continue
-            behind = dominant(block.reshape(-1, 3))  # mostly what is behind the text
-            far = np.linalg.norm(block - behind, axis=2) > INK * 1.5
-            height, width = _extent(far, 1), _extent(far, 0)
-            if height and width and (em := ink_width_em(line.text)) > 0:
-                ratios.append((width / em) / (height / _ink_em(line.text)))
+            # The box is mostly what is behind the text.
+            far = _ink(block, dominant(block.reshape(-1, 3)))
+            by_height, by_width = _estimates(far, line.text)
+            if by_height and by_width:
+                ratios.append(by_width / by_height)
         if ratios:
             self.width_factor = float(np.clip(np.percentile(ratios, 75), *WIDTH_FACTOR))
 
@@ -390,7 +390,7 @@ class Pixels:
             block = self._slice(line.box)
             if block.size == 0:
                 continue
-            far = np.linalg.norm(block - behind, axis=2) > INK * 1.5
+            far = _ink(block, behind)
             ink.append(block[far])
             if _prose(line.text) or not some_prose:
                 if size := _line_size(far, line.text, self.width_factor):
@@ -496,20 +496,33 @@ def _line_size(far: Any, text: str, width_factor: float) -> float | None:
     subscript), which only ever adds ink, so it makes an estimate too large
     and never too small: the smaller one is the one less disturbed.
     """
-    estimates = []
-    if height := _extent(far, 1):
-        estimates.append(height / _ink_em(text))
-    if (width := _extent(far, 0)) and (em := ink_width_em(text)) > 0:
-        estimates.append(width / (em * width_factor))
-    return min(estimates, default=None)
+    by_height, by_width = _estimates(far, text)
+    if by_width:
+        by_width /= width_factor
+    return min(filter(None, (by_height, by_width)), default=None)
 
 
-def _extent(far: Any, axis: int) -> int:
-    """Pixels from the first to the last row (axis 1) or column (axis 0) with ink."""
+def _estimates(far: Any, text: str) -> tuple[float | None, float | None]:
+    """The size of ``text`` from its ink's height, and from its width in Arial."""
     import numpy as np
 
-    hits = np.flatnonzero(far.any(axis=axis))
-    return int(hits[-1] - hits[0] + 1) if len(hits) >= 2 else 0
+    def extent(axis: int) -> int:
+        """Pixels from the first to the last row (axis 1) or column (axis 0) with ink."""
+        hits = np.flatnonzero(far.any(axis=axis))
+        return int(hits[-1] - hits[0] + 1) if len(hits) >= 2 else 0
+
+    height, width, em = extent(1), extent(0), ink_width_em(text)
+    return (
+        height / _ink_em(text) if height else None,
+        width / em if width and em > 0 else None,
+    )
+
+
+def _ink(block: Any, behind: Any) -> Any:
+    """Which pixels of ``block`` are text: well off the color ``behind`` it."""
+    import numpy as np
+
+    return np.linalg.norm(block - behind, axis=2) > INK * 1.5
 
 
 def _stem(far: Any, size: float) -> float | None:

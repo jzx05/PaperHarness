@@ -27,8 +27,7 @@ codex = ["openai-codex>=0.1.0b3", "mcp>=1.23,<2", "uvicorn>=0.27"]
 mcp = ["mcp>=1.23,<2"]
 # DeepSeek Harness; the runtime wheel (~300 MB) bundles dsh and needs no system Node.
 dsh = ["deepseek-harness-sdk==0.2.1rc2", "mcp>=1.23,<2", "uvicorn>=0.27"]
-# fontTools converts the figure's text face to TrueType for embedding.
-render = ["playwright>=1.45", "fonttools>=4.50"]
+render = ["playwright>=1.45"]
 pdf = ["pymupdf>=2.1", "pymupdf4llm>=2.1"]
 latex = ["pylatexenc>=2.10"]
 dashboard = ["fastapi>=0.115", "uvicorn>=0.27", "sse-starlette>=2.0"]
