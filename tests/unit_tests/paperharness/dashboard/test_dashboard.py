@@ -85,7 +85,7 @@ def test_the_pack_detail_serves_what_results_shows(client, monkeypatch) -> None:
     detail = client.get(f"/api/packs/{name}").json()
     assert detail["status"] in ("passed", "needs_decision")
     assert detail["spec"]["components"]
-    assert detail["files"]["source"] is True
+    assert detail["files"]["source"] == "figure.svg"
     assert detail["revisions"]
     # Every revision the timeline lists has a render the browser can ask for.
     last = detail["revisions"][-1]["index"]
@@ -331,7 +331,10 @@ def test_the_blueprint_is_chosen_on_the_page(client, monkeypatch) -> None:
     assert task.status in ("passed", "needs_decision"), task.error
     blueprint = task.pack.meta["blueprint"]
     assert blueprint["chosen"] == "c1" and blueprint["chosen_by"] == "user"
-    assert client.get(f"/api/packs/{task.pack.root.name}").json()["files"]["blueprint"]
+    assert (
+        client.get(f"/api/packs/{task.pack.root.name}").json()["files"]["blueprint"]
+        == "blueprint/blueprint.png"
+    )
 
 
 def test_the_form_takes_style_references_and_a_built_in_style(

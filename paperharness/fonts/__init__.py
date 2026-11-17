@@ -21,6 +21,7 @@ from paperharness.fonts.texrender import (
     normalize_latex,
     place_formula,
     render_formula,
+    render_formulas,
     tex_available,
 )
 
@@ -37,5 +38,6 @@ __all__ = [
     "normalize_latex",
     "place_formula",
     "render_formula",
+    "render_formulas",
     "tex_available",
 ]

@@ -13,6 +13,8 @@ import html
 import re
 import shutil
 import subprocess
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +23,9 @@ from paperharness.utils.io import write_text_atomic
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("texrender")
+
+#: XeLaTeX processes :func:`render_formulas` runs at once.
+MAX_TEX_JOBS = 6
 
 #: Size, in SVG units, a formula is typeset at (``standalone`` uses 10 pt).
 TYPESET_SIZE = 10.0
@@ -318,6 +323,26 @@ def _svg_children(svg_text: str) -> str:
     if start is None or end < start.end():
         raise ValueError("not an SVG document")
     return svg_text[start.end() : end]
+
+
+def render_formulas(
+    latexes: Iterable[str], *, font_set: str | None, cache_dir: Path
+) -> dict[str, FormulaResult]:
+    """:func:`render_formula` for several formulas, by normalized LaTeX.
+
+    A new formula takes XeLaTeX a second or more, and each compiles in its own
+    files (named by its key), so distinct formulas compile side by side.
+    Formulas that normalize alike share a key, hence a file: they compile once.
+    """
+    unique = {normalize_latex(latex): latex for latex in latexes}
+    if not unique:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(MAX_TEX_JOBS, len(unique))) as pool:
+        results = pool.map(
+            lambda latex: render_formula(latex, font_set=font_set, cache_dir=cache_dir),
+            unique.values(),
+        )
+        return dict(zip(unique, results, strict=True))
 
 
 def place_formula(

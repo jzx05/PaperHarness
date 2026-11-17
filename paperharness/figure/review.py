@@ -122,11 +122,6 @@ class ConsultReviewer:
         )
 
 
-def rounds_of(meta: dict[str, Any]) -> list[dict[str, Any]]:
-    """The review rounds recorded in ``pack.json``."""
-    return list((meta.get("review") or {}).get("rounds") or [])
-
-
 class Review:
     """The review rounds of one pack, and the drawing agent's tool to answer them."""
 
@@ -140,7 +135,7 @@ class Review:
         """The next round's message to the agent, or ``None`` to let it stop."""
         if self._reviewer is None or render is None or spec is None:
             return None
-        rounds = rounds_of(self._pack.meta)
+        rounds = self._pack.review_rounds
         if rounds and (open_points := _unanswered(rounds[-1])):
             return (
                 f"Answer point(s) {', '.join(map(str, open_points))} of the visual "
@@ -172,7 +167,7 @@ class Review:
         Args:
             answers: One per point you dealt with.
         """
-        rounds = rounds_of(self._pack.meta)
+        rounds = self._pack.review_rounds
         if not rounds or not rounds[-1]["points"]:
             return tool_error("no_review", "There is no review to answer.")
         latest = rounds[-1]

@@ -39,7 +39,7 @@ from paperharness.figure.spec import FigureSpec, extract_spec_formulas, load_spe
 from paperharness.fonts import (
     get_font_set,
     normalize_latex,
-    render_formula,
+    render_formulas,
     tex_available,
 )
 from paperharness.imagegen import ImageSettings, same_ratio
@@ -216,17 +216,17 @@ class SpecToolkit(Toolkit):
                 "texlive-xetex dvisvgm). Write those labels as plain text, e.g. "
                 "'Latent state z_t'."
             ]
-        cache_dir = self.pack.root / "assets" / "tex"
-        font = get_font_set(self.pack.options.font).name
-        problems, seen = [], set()
+        results = render_formulas(
+            (latex for latexes in formulas.values() for latex in latexes),
+            font_set=get_font_set(self.pack.options.font).name,
+            cache_dir=self.pack.formula_cache_dir,
+        )
+        # Each failing formula is reported once, under the first label holding it.
+        problems = []
         for owner, latexes in formulas.items():
-            for latex in latexes:
-                latex = normalize_latex(latex)
-                if latex in seen:
-                    continue
-                seen.add(latex)
-                result = render_formula(latex, font_set=font, cache_dir=cache_dir)
-                if result.error:
+            for latex in dict.fromkeys(map(normalize_latex, latexes)):
+                result = results.pop(latex, None)
+                if result is not None and result.error:
                     problems.append(
                         f"{owner}: the formula ${latex}$ does not compile: {result.error} "
                         "Fix the LaTeX (plain math, no packages), or write the label as plain text."
@@ -246,7 +246,7 @@ class SpecToolkit(Toolkit):
         text = data.decode("utf-8").strip()
         if not text:
             return tool_error("no_summary", "Write notes/brief.md first.")
-        rounds = (self.pack.meta.get("summary") or {}).get("rounds", 0) + 1
+        rounds = self.pack.summary.get("rounds", 0) + 1
         question = Question(
             id=f"q-summary-{rounds}",
             question="Here is everything the figure will follow. Is it right?\n\n"
@@ -286,7 +286,7 @@ class SpecToolkit(Toolkit):
         """A run that asks writes the spec from a summary the user confirmed, unchanged since."""
         if self.asker is None:
             return []
-        record = self.pack.meta.get("summary") or {}
+        record = self.pack.summary
         path = self.pack.summary_path
         if not record.get("confirmed"):
             return [

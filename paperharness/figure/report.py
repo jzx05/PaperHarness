@@ -17,7 +17,6 @@ from paperharness.figure.intent import (
     load_questions,
     questions_markdown,
 )
-from paperharness.figure.review import rounds_of
 from paperharness.figure.spec import FigureSpec, load_spec, spec_markdown, table_cell
 from paperharness.figure.style import references_of
 from paperharness.pack import Pack
@@ -35,7 +34,7 @@ def write_report(pack: Pack) -> Path:
 
 
 def render_report(pack: Pack) -> str:
-    result = pack.meta["result"] or {}
+    result = pack.result
     spec = _spec(pack)
     parts = [
         f"# {spec.title if spec else pack.paper().title}",
@@ -67,7 +66,7 @@ def _spec(pack: Pack) -> FigureSpec | None:
 
 
 def _status(pack: Pack, result: dict[str, Any]) -> str:
-    decision = pack.meta["decision"] or {}
+    decision = pack.decision
     if decision:
         verb = "Accepted" if decision["choice"] == "accept" else "Rejected"
         return f"**{verb}** by you on {decision['decided_at'][:10]}."
@@ -155,7 +154,7 @@ def _sketch(pack: Pack) -> str:
 
 
 def _copied(pack: Pack, result: dict[str, Any]) -> str | None:
-    copied = (pack.meta["decision"] or {}).get("copied_to") or result.get("copied_to")
+    copied = pack.decision.get("copied_to") or result.get("copied_to")
     return f"`{copied}`" if copied else None
 
 
@@ -176,7 +175,7 @@ def _verdict(pack: Pack, result: dict[str, Any]) -> str:
         else f"**failed** at revision {verdict.get('revision')}: "
         f"{counts.get('error', 0)} error(s) in {', '.join(failed) or 'measurement'}"
     )
-    decision = pack.meta["decision"]
+    decision = pack.decision
     if decision:
         choice = "**accepted**" if decision["choice"] == "accept" else "**rejected**"
         mine = (
@@ -230,8 +229,7 @@ def _first_sentence(text: str, limit: int = 200) -> str:
 def _style(pack: Pack) -> str | None:
     """Where the look came from: references, favorites, a built-in style (§9)."""
     sources = {
-        record.get("style")
-        for record in (pack.meta.get("blueprint") or {}).get("candidates") or []
+        record.get("style") for record in pack.blueprint.get("candidates") or []
     } - {None}
     references = references_of(pack)
     if not sources and not references:
@@ -258,7 +256,7 @@ def _style(pack: Pack) -> str | None:
 
 def _review(pack: Pack) -> str | None:
     """Each round of the visual review, its points, and what the agent did (§11)."""
-    rounds = rounds_of(pack.meta)
+    rounds = pack.review_rounds
     if not rounds:
         return None
     lines = ["## Visual review", ""]
@@ -289,7 +287,7 @@ def _answer_text(answer: dict[str, Any] | None) -> str:
 
 def _blueprint(pack: Pack) -> str:
     """The candidates, how the blueprint was chosen, and where every prompt is."""
-    blueprint = pack.meta.get("blueprint") or {}
+    blueprint = pack.blueprint
     candidates = blueprint.get("candidates") or []
     lines = ["## Blueprint", ""]
     if not candidates:
@@ -368,7 +366,7 @@ def _spec_section(pack: Pack, spec: FigureSpec) -> str:
 
 
 def _sessions(pack: Pack) -> str:
-    sessions = pack.meta["sessions"]
+    sessions = pack.sessions
     if not sessions:
         return ""
     lines = [
@@ -400,7 +398,7 @@ def _summary(pack: Pack) -> str | None:
     """The requirements the spec was written from, and whether the user confirmed them."""
     if not pack.summary_path.is_file():
         return None
-    record = pack.meta.get("summary") or {}
+    record = pack.summary
     if record.get("confirmed") and record.get("by") == "user":
         status = f"You confirmed it (round {record['rounds']})."
     elif record.get("confirmed"):

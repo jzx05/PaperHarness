@@ -12,7 +12,6 @@ from paperharness.figure.review import (
     MAX_REVIEW_ROUNDS,
     REVIEW_PROMPT,
     parse_points,
-    rounds_of,
 )
 from paperharness.figure.spec import FigureSpec
 from paperharness.figure.style import (
@@ -144,7 +143,7 @@ def test_a_passing_figure_is_reviewed_before_the_agent_stops(figure_toolkit) -> 
     assert answered.data["unanswered"] == []
     # The same revision is not reviewed twice: the agent may stop.
     assert toolkit.before_stop() is None and len(calls) == 1
-    rounds = rounds_of(toolkit.pack.meta)
+    rounds = toolkit.pack.review_rounds
     assert rounds[0]["answers"][0]["action"] == "declined"
     from paperharness.figure.report import write_report
 
@@ -160,7 +159,7 @@ def test_a_failing_reviewer_lets_the_agent_stop(figure_toolkit) -> None:
     toolkit = figure_toolkit(GOOD, spec=True, reviewer=broken)
     toolkit.execute_tool("render", {})
     assert toolkit.before_stop() is None
-    assert "relay down" in rounds_of(toolkit.pack.meta)[0]["error"]
+    assert "relay down" in toolkit.pack.review_rounds[0]["error"]
     assert MAX_REVIEW_ROUNDS == 3
 
 

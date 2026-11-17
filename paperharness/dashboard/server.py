@@ -33,14 +33,12 @@ from paperharness.figure.style import (
     REFERENCE_SUFFIXES,
     add_favorite,
     builtin_styles,
-    preset,
 )
-from paperharness.imagegen import ImageSettings
-from paperharness.pack import FigureOptions, Pack
+from paperharness.pack import Pack
 from paperharness.session.events import read_events
 from paperharness.sources.arxiv import ArxivId
 from paperharness.sources.inputs import IDEA_SUFFIXES, LATEX_SUFFIXES
-from paperharness.utils.config import packs_dir
+from paperharness.utils.config import load_config, packs_dir
 from paperharness.utils.io import read_json
 from paperharness.utils.logging import get_logger
 
@@ -134,8 +132,16 @@ def create_app() -> FastAPI:
                     },
                     status_code=400,
                 )
+        note = " · ".join(part for part in (style.strip(), caption.strip()) if part)
         try:
-            aspect = ImageSettings.from_config().resolve_aspect(aspect)
+            options = pipeline.figure_options(
+                load_config(),
+                aspect=aspect,
+                style_preset=style_preset,
+                width_cm=width_cm,
+                style=note,
+                copy_to=copy_to.strip() or None,
+            )
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
         uploaded = [
@@ -148,11 +154,6 @@ def create_app() -> FastAPI:
                 {"error": "a style reference must be a PNG, JPEG, or PDF"},
                 status_code=400,
             )
-        try:
-            if style_preset:
-                preset(style_preset)
-        except ValueError as exc:
-            return JSONResponse({"error": str(exc)}, status_code=400)
         task_id = uuid.uuid4().hex[:8]
         uploads = _uploads_root() / task_id
         uploads.mkdir(parents=True, exist_ok=True)
@@ -169,19 +170,11 @@ def create_app() -> FastAPI:
             path = uploads / f"reference-{index}{suffix}"
             path.write_bytes(await item.read())
             reference_paths.append(path)
-
-        note = " · ".join(part for part in (style.strip(), caption.strip()) if part)
         task = Task(
             id=task_id,
             source=source,
             sketch_path=sketch_path,
-            options=FigureOptions(
-                width_cm=width_cm,
-                aspect_ratio=aspect,
-                style=note,
-                copy_to=copy_to.strip() or None,
-                style_preset=style_preset or None,
-            ),
+            options=options,
             stop_after_spec=stop_after_spec,
             references=tuple(reference_paths),
         )
@@ -428,13 +421,12 @@ def _pack_summary(root: Path) -> dict[str, Any]:
         "status": status,
         "modified": root.stat().st_mtime,
         "title": _title(pack),
-        "gate_passed": ((pack.meta["result"] or {}).get("verdict") or {}).get("passed"),
+        "gate_passed": pack.gate_passed,
     }
 
 
 def _pack_detail(pack: Pack) -> dict[str, Any]:
     meta = pack.meta
-    result = meta["result"] or {}
     revisions = [
         {
             "index": item.index,
@@ -452,10 +444,10 @@ def _pack_detail(pack: Pack) -> dict[str, Any]:
         "inputs": meta["inputs"],
         "options": meta["options"],
         "spec": _spec(pack),
-        "blueprint": meta.get("blueprint"),
-        "sessions": meta["sessions"],
-        "result": result or None,
-        "decision": meta["decision"],
+        "blueprint": pack.blueprint or None,
+        "sessions": pack.sessions,
+        "result": pack.result or None,
+        "decision": pack.decision or None,
         "report": _text(pack.report_path),
         "questions": _json(pack.answers_path),
         "revisions": revisions,
@@ -473,19 +465,20 @@ def _spec(pack: Pack) -> dict[str, Any] | None:
     return {**spec.model_dump(), "markdown": spec_markdown(spec)}
 
 
-def _files(pack: Pack) -> dict[str, bool]:
-    """Which displayable files the pack has, so the UI offers no dead links."""
-
-    def exists(path: Path) -> bool:
-        return path.is_file()
-
+def _files(pack: Pack) -> dict[str, str | None]:
+    """The pack's displayable files, relative to it, or ``None`` where one does
+    not exist: the page links these paths and builds none of its own."""
+    paths = {
+        "source": pack.source_path,
+        "render": pack.figure_png_path,
+        "pdf": pack.figure_pdf_path,
+        "blueprint": pack.blueprint_path,
+        "sketch": pack.sketch_path,
+        "report": pack.report_path,
+    }
     return {
-        "source": exists(pack.source_path),
-        "render": exists(pack.figure_png_path),
-        "pdf": exists(pack.figure_pdf_path),
-        "blueprint": exists(pack.blueprint_path),
-        "sketch": exists(pack.sketch_path),
-        "report": exists(pack.report_path),
+        name: pack.relative(path) if path.is_file() else None
+        for name, path in paths.items()
     }
 
 

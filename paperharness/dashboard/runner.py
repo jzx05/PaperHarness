@@ -29,7 +29,6 @@ from paperharness.pack import FigureOptions, Pack
 from paperharness.session.control import RunControl, RunStopped
 from paperharness.session.events import EVENTS_NAME, EventSink
 from paperharness.sources.arxiv import ArxivId
-from paperharness.utils.config import get_font_set_name, load_config
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("dashboard.runner")
@@ -127,23 +126,22 @@ class Task:
 
     def summary(self) -> dict[str, Any]:
         """What the task list shows; the pack adds detail once it exists."""
-        result = (self.pack.meta["result"] if self.pack else None) or {}
-        sessions = (self.pack.meta["sessions"] if self.pack else []) or []
-        cost = sum(item.get("cost_usd") or 0 for item in sessions)
+        result = self.pack.result if self.pack else {}
+        cost = self.pack.cost_usd if self.pack else None
         return {
             "id": self.id,
             "status": self.status,
             "phase": self.phase,
             "error": self.error,
             "pack": self.pack.root.name if self.pack else None,
-            "cost_usd": round(cost, 2) if sessions else None,
+            "cost_usd": round(cost, 2) if cost is not None else None,
             "started": self.pack.meta["created_at"] if self.pack else None,
             "question": self.chooser.pending.model_dump()
             if self.chooser is not None and self.chooser.pending is not None
             else None,
             "result": {
                 "status": result.get("status"),
-                "gate_passed": (result.get("verdict") or {}).get("passed"),
+                "gate_passed": self.pack.gate_passed if self.pack else None,
                 "exports": result.get("exports"),
             }
             if result
@@ -171,13 +169,7 @@ def start_task(task: Task) -> None:
 def _run(task: Task) -> None:
     """The worker: create the pack, then run it to delivery under the event sink."""
     try:
-        config = load_config()
-        options = FigureOptions(
-            **{
-                **task.options.__dict__,
-                "font": task.options.font or get_font_set_name(config),
-            }
-        )
+        options = task.options
         task.phase = (
             f"Fetching {task.source} from arXiv and reading it"
             if not isinstance(task.source, Path) and ArxivId.parse(task.source)

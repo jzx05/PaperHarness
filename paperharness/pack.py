@@ -107,6 +107,16 @@ class Pack:
         return self.root / "blueprint"
 
     @property
+    def formula_cache_dir(self) -> Path:
+        """Typeset formulas, one ``<key>.svg`` each (``fonts.render_formula``)."""
+        return self.assets_dir / "tex"
+
+    @property
+    def styles_path(self) -> Path:
+        """The styles measured from the blueprint's pixels when it was compiled."""
+        return self.blueprint_dir / "style.json"
+
+    @property
     def references_dir(self) -> Path:
         """This run's reference images (``--ref``), ``ref-<n>.png``."""
         return self.root / "references"
@@ -367,11 +377,70 @@ class Pack:
         ``new`` (no frozen spec), ``spec_ready`` (drawing not finished),
         ``passed`` or ``needs_decision`` (the gate on the final figure), then
         ``accepted`` or ``rejected`` (the user's decision)."""
-        if decision := self.meta.get("decision"):
+        if decision := self.decision:
             return "accepted" if decision["choice"] == "accept" else "rejected"
-        if result := self.meta.get("result"):
+        if result := self.result:
             return result["status"]
         return "spec_ready" if self.spec_frozen else "new"
+
+    # Stage records of ``pack.json``. Each stage writes its record with
+    # :meth:`update`; everyone else reads it through these, so the record's
+    # shape lives here and in the stage that writes it.
+
+    @property
+    def result(self) -> dict[str, Any]:
+        """The delivery (``status``, ``verdict``, ``exports``, ...); empty before."""
+        return self.meta.get("result") or {}
+
+    @property
+    def gate_passed(self) -> bool | None:
+        """Whether the delivered figure passed the gate; ``None`` before delivery."""
+        return (self.result.get("verdict") or {}).get("passed")
+
+    @property
+    def decision(self) -> dict[str, Any]:
+        """The user's ``accept`` or ``reject`` of the delivery; empty before."""
+        return self.meta.get("decision") or {}
+
+    @property
+    def blueprint(self) -> dict[str, Any]:
+        """The candidates, the rounds of choosing, and the chosen one; empty before."""
+        return self.meta.get("blueprint") or {}
+
+    @property
+    def chosen(self) -> str | None:
+        """The name of the candidate chosen as the blueprint."""
+        return self.blueprint.get("chosen")
+
+    @property
+    def summary(self) -> dict[str, Any]:
+        """The confirmation of :attr:`summary_path` (``rounds``, ``sha256``,
+        ``confirmed``, ``correction``); empty before it is shown."""
+        return self.meta.get("summary") or {}
+
+    @property
+    def review_rounds(self) -> list[dict[str, Any]]:
+        """The visual review's rounds (``figure.review``), oldest first."""
+        return list((self.meta.get("review") or {}).get("rounds") or [])
+
+    @property
+    def sessions(self) -> list[dict[str, Any]]:
+        """One record per agent session, in order."""
+        return list(self.meta.get("sessions") or [])
+
+    @property
+    def cost_usd(self) -> float | None:
+        """What the agent sessions cost, as they reported it; ``None`` before any."""
+        sessions = self.sessions
+        if not sessions:
+            return None
+        return sum(item.get("cost_usd") or 0 for item in sessions)
+
+    @property
+    def settled(self) -> bool:
+        """Whether nothing is left to ask: the spec is frozen and unchanged, and
+        the blueprint is chosen. A spec the user edited voids the blueprint."""
+        return self.spec_frozen and self.intact("spec") and self.chosen is not None
 
     def update(self, **fields: Any) -> None:
         """Set top-level metadata fields and write ``pack.json``."""
