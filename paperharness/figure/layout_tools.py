@@ -160,7 +160,7 @@ class LayoutTools:
         context = toolkit.check_context
         compiled = compile_layout(
             layout,
-            context.spec,
+            toolkit.spec,
             self.pixels,
             load_ocr(pack.blueprint_ocr_path),
             canvas=(round(canvas.w), round(canvas.h)),
@@ -189,7 +189,7 @@ class LayoutTools:
         )
 
     def _problems(self, layout: Layout, *, crops: bool) -> list[str]:
-        spec = self._toolkit.check_context.spec
+        spec = self._toolkit.spec
         problems = layout_problems(layout, spec, self.pixels.size)
         if crops:
             for illustration in layout.illustrations:

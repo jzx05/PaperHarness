@@ -32,10 +32,8 @@ from pathlib import Path
 from typing import Any
 
 from paperharness.canvas.checks import (
-    FIGURE_CHECKS,
-    CheckContext,
+    SCENE_CHECKS,
     CheckReport,
-    Finding,
     run_checks,
 )
 from paperharness.canvas.diff import diff_scenes
@@ -45,9 +43,9 @@ from paperharness.canvas.scene import Scene
 from paperharness.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from paperharness.figure.gate import (
     SPEC_CHECKS,
+    FigureContext,
     export_findings,
-    formula_findings,
-    integrity_findings,
+    judge,
 )
 from paperharness.figure.layout_tools import LayoutTools, frozen_targets
 from paperharness.figure.ops import FigureOps
@@ -118,11 +116,10 @@ class FigureToolkit(Toolkit):
         self.pack = pack
         self.history = pack.history
         self.renderer = renderer
-        self.checks = (*FIGURE_CHECKS, *SPEC_CHECKS)
-        self.check_context = CheckContext(
-            base_dir=pack.root,
-            spec=spec,
-        )
+        self.checks = (*SCENE_CHECKS, *SPEC_CHECKS)
+        #: What the figure's checks read: the frozen spec, and the layout's
+        #: targets once one is frozen.
+        self.check_context = FigureContext(base_dir=pack.root, spec=spec)
         #: The blueprint scaled for comparisons (:meth:`_compare_blueprint`).
         self._blueprint_view: bytes | None = None
         #: Device pixels per CSS px of stored renders.
@@ -370,13 +367,18 @@ class FigureToolkit(Toolkit):
     # The gate
     # ------------------------------------------------------------------
 
+    @property
+    def spec(self) -> FigureSpec | None:
+        """The frozen spec the figure is judged against; ``None`` before one exists."""
+        return self.check_context.spec
+
     def critique(self) -> str | None:
         """The visual review of the latest render, once the gate has passed."""
         latest = self.history.latest()
         if latest is None or "render.png" not in latest.files:
             return None
         render = self.history.read_bytes(latest.index, "render.png")
-        return self.review.critique(render, self.check_context.spec, latest.index)
+        return self.review.critique(render, self.spec, latest.index)
 
     def verdict(self) -> Verdict:
         """The hard gate on the current source.
@@ -428,26 +430,21 @@ class FigureToolkit(Toolkit):
                 revision=revision.index,
                 classes={"layout": {"passed": False, "errors": 1, "warnings": 0}},
             )
-        report = CheckReport.from_dict(data)
+        # Printing the PDF is the slow part, so its findings are kept with the
+        # revision and a revision judged again reads them back.
         exported = self.structured(revision, "export.json")
         if exported is None:
             _, output = self.print_pdf(revision.index)
             exported = [finding.to_dict() for finding in export_findings(output)]
             self.history.amend(revision.index, artifacts={"export.json": exported})
-        report.findings.extend(
-            Finding(item["check"], item["severity"], item["message"])
-            for item in exported
-        )
-        report.findings.extend(integrity_findings(self.pack))
         source = self.history.read_bytes(revision.index, revision.source_name)
-        report.findings.extend(
-            formula_findings(
-                self.check_context.spec,
-                source.decode("utf-8", errors="replace"),
-                self.pack.options.font,
-            )
+        report = judge(
+            CheckReport.from_dict(data),
+            exported=exported,
+            pack=self.pack,
+            spec=self.spec,
+            source=source.decode("utf-8", errors="replace"),
         )
-        report.checks.append("export")
         return Verdict(
             passed=report.passed,
             counts=report.counts(),

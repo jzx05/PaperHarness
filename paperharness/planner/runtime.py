@@ -3,9 +3,9 @@ and keeping a session going after a dropped stream (:func:`converse`).
 
 Adapters differ in how they launch an agent and read its events; they should
 not differ in how runs are recorded. New adapters use these helpers so every
-backend leaves the same kind of transcript in the run directory. The DeepSeek
-Harness adapter uses them; the Claude Code and Codex adapters have their own
-recorders that write records of the same shape.
+backend leaves the same kind of transcript in the run directory. Each adapter
+keeps a small recorder of its own, for what its events mean (turns, tool
+calls, cost), and writes through :class:`TranscriptWriter`.
 """
 
 from __future__ import annotations
@@ -13,10 +13,13 @@ from __future__ import annotations
 import dataclasses
 import json
 import threading
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
+from paperharness.planner.base import PlannerResult
+from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("planner")
@@ -133,3 +136,64 @@ async def converse(turn: Callable[[str], Awaitable[bool]], message: str) -> None
                 MAX_RECONNECTS,
             )
         message = RECONNECT_MESSAGE
+
+
+class SessionRecorder(Protocol):
+    """What :func:`recorded_session` needs of an adapter's recorder."""
+
+    #: A failure the agent reported (an error result), as opposed to raising.
+    error: str | None
+
+    def stats(self) -> dict[str, Any]: ...
+
+    def close(self) -> None: ...
+
+
+def recorded_session(
+    *,
+    backend: str,
+    toolkit: Toolkit,
+    recorder: SessionRecorder,
+    transcript_path: Path,
+    run: Callable[[], None],
+    **stats: Any,
+) -> PlannerResult:
+    """Run one agent session and report it the way every backend does.
+
+    ``run`` drives the agent; an exception it raises is the session's error,
+    not the caller's, so the runner still judges the artifact. The transcript
+    is closed either way. ``stats`` are backend settings worth recording.
+    """
+    started = time.perf_counter()
+    error: str | None = None
+    try:
+        run()
+    except Exception as exc:
+        logger.exception("%s session failed", backend)
+        error = f"{type(exc).__name__}: {exc}"
+    finally:
+        recorder.close()
+    return PlannerResult(
+        finish_result=toolkit.finish_result,
+        transcript_path=str(transcript_path),
+        stats={
+            "backend": backend,
+            "elapsed_s": round(time.perf_counter() - started, 1),
+            **stats,
+            **recorder.stats(),
+        },
+        error=error or recorder.error,
+    )
+
+
+def until_gate(turn: Callable[[str], None], message: str, toolkit: Toolkit) -> None:
+    """Run turns until the gate lets the agent stop, for agents without hooks.
+
+    ``turn`` sends one message and waits for the agent's whole turn. After it,
+    :meth:`Toolkit.before_stop` judges the artifact and returns the message
+    that sends the agent back, or ``None``.
+    """
+    next_message: str | None = message
+    while next_message is not None:
+        turn(next_message)
+        next_message = toolkit.before_stop()

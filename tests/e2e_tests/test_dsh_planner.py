@@ -63,7 +63,7 @@ def _run(tmp_path: Path, renderer, responses: list[dict]) -> tuple[dict, list[di
     )
     try:
         record = run_session(
-            phase="draw", pack=pack, run_dir=run_dir, toolkit=toolkit, planner=planner,
+            phase="draw", workdir=pack.root, history=pack.history, run_dir=run_dir, toolkit=toolkit, planner=planner,
             system_prompt="You are a scientific-figure engineer.", user_message="Draw.",
             model="scripted",
         )  # fmt: skip

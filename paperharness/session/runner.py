@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from paperharness.evaluation.result import RunRecord, write_run_record
-from paperharness.pack import Pack
 from paperharness.planner.base import Planner
+from paperharness.session.history import RevisionHistory
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.io import write_json_atomic, write_text_atomic
 from paperharness.utils.logging import get_logger
@@ -27,7 +27,8 @@ logger = get_logger("runner")
 def run_session(
     *,
     phase: str,
-    pack: Pack,
+    workdir: Path,
+    history: RevisionHistory,
     run_dir: Path,
     toolkit: Toolkit,
     planner: Planner,
@@ -38,7 +39,9 @@ def run_session(
 ) -> RunRecord:
     """Run a planner session and write ``result.json`` into ``run_dir``.
 
-    The caller owns the toolkit and the renderer behind it and closes them.
+    ``workdir`` is where the agent works and ``history`` the revisions of its
+    artifact; the record counts the revisions the session created. The caller
+    owns the toolkit and the renderer behind it and closes them.
     """
     # Keep exactly what the agent receives, for review: the rendered prompts
     # and the tool declarations as published (descriptions substituted).
@@ -48,8 +51,8 @@ def run_session(
         {"name": t.name, "description": t.description, "input_schema": t.input_schema}
         for t in toolkit.list_tools()
     ])  # fmt: skip
-    start = pack.history.latest()
-    before = len(pack.history)
+    start = history.latest()
+    before = len(history)
     logger.info(
         "%s session: %s starting (%d tools)",
         phase,
@@ -72,7 +75,7 @@ def run_session(
         run_id=run_dir.name,
         planner=planner.name,
         model=model,
-        pack=str(pack.root),
+        pack=str(workdir),
         elapsed_s=round(elapsed, 2),
         agent_finish=result.finish_result,
         agent_error=result.error,
@@ -81,8 +84,8 @@ def run_session(
         revisions={
             "baseline": start.index if start is not None else None,
             "final": final.revision if final is not None else None,
-            "created": len(pack.history) - before,
-            "total": len(pack.history),
+            "created": len(history) - before,
+            "total": len(history),
         },
         tool_calls=dict(toolkit.tool_counts),
         planner_stats=result.stats,

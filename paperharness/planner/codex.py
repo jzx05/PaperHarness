@@ -17,10 +17,8 @@ MCP URL.
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import os
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -34,6 +32,12 @@ from paperharness.planner.base import (
 )
 from paperharness.planner.mcp_server import HttpMcpServer
 from paperharness.planner.registry import PlannerContext
+from paperharness.planner.runtime import (
+    TranscriptWriter,
+    jsonable,
+    recorded_session,
+    until_gate,
+)
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
@@ -85,29 +89,17 @@ class CodexPlanner(Planner):
     ) -> PlannerResult:
         # No message stream here; the toolkit's tool events still narrate the
         # run, and gate verdicts still reach the viewer between rounds.
-        server = HttpMcpServer(toolkit)
-        url = server.start()
         recorder = _Recorder(self._transcript_path)
-        started = time.perf_counter()
-        error: str | None = None
-        try:
-            self._run(url, system_prompt, user_message, toolkit, recorder)
-        except Exception as exc:
-            logger.exception("Codex SDK session failed")
-            error = f"{type(exc).__name__}: {exc}"
-        finally:
-            server.stop()
-            recorder.close()
-        return PlannerResult(
-            finish_result=toolkit.finish_result,
-            transcript_path=str(self._transcript_path),
-            stats={
-                "backend": "codex_sdk",
-                "elapsed_s": round(time.perf_counter() - started, 1),
-                **recorder.stats(),
-            },
-            error=error or recorder.error,
-        )
+        with HttpMcpServer(toolkit) as url:
+            return recorded_session(
+                backend="codex_sdk",
+                toolkit=toolkit,
+                recorder=recorder,
+                transcript_path=self._transcript_path,
+                run=lambda: self._run(
+                    url, system_prompt, user_message, toolkit, recorder
+                ),
+            )
 
     def _run(
         self,
@@ -140,13 +132,13 @@ class CodexPlanner(Planner):
                 sandbox=openai_codex.Sandbox[self._sandbox],
                 developer_instructions=system_prompt,
             )
-            message: str | None = user_message
-            # Each pass is one turn; the gate decides whether another follows.
-            while message is not None:
+
+            def turn(message: str) -> None:
                 recorder.user(message)
                 for event in thread.turn(message, **turn_options).stream():
                     recorder.observe(event)
-                message = toolkit.before_stop()
+
+            until_gate(turn, user_message, toolkit)
 
 
 class _Recorder:
@@ -158,8 +150,7 @@ class _Recorder:
     """
 
     def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._file = path.open("w", encoding="utf-8")
+        self._writer = TranscriptWriter(path)
         self.turns = 0
         self.tool_calls: dict[str, int] = {}
         self.usage: dict[str, int] = {}
@@ -167,11 +158,11 @@ class _Recorder:
         self._seen_usage: set[tuple[int, ...]] = set()
 
     def user(self, text: str) -> None:
-        self._write({"type": "user_input", "text": text})
+        self._writer.write("user_input", text=text)
 
     def observe(self, event: Any) -> None:
-        data = _jsonable(event)
-        self._write({"type": "event", "data": data})
+        data = jsonable(event)
+        self._writer.write("event", data)
         method = str(_get(data, "method", ""))
         payload = _get(data, "payload", {}) or {}
         if method == "item/completed":
@@ -207,33 +198,8 @@ class _Recorder:
         }
 
     def close(self) -> None:
-        self._file.close()
-
-    def _write(self, record: dict[str, Any]) -> None:
-        self._file.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
-        self._file.flush()
+        self._writer.close()
 
 
 def _get(value: Any, key: str, default: Any = None) -> Any:
     return value.get(key, default) if isinstance(value, dict) else default
-
-
-def _jsonable(value: Any) -> Any:
-    """Convert SDK notifications (dataclasses holding pydantic payloads) to JSON data."""
-    dump = getattr(value, "model_dump", None)
-    if callable(dump):
-        try:
-            return dump(mode="json")
-        except Exception:
-            return repr(value)[:1000]
-    if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {
-            f.name: _jsonable(getattr(value, f.name)) for f in dataclasses.fields(value)
-        }
-    if isinstance(value, dict):
-        return {str(k): _jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_jsonable(v) for v in value]
-    if isinstance(value, (str, int, float, bool)) or value is None:
-        return value
-    return repr(value)[:1000]

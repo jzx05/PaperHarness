@@ -9,8 +9,8 @@ object by object, and ``overlay`` draws object IDs over a render for the agent.
 
 from paperharness.canvas.checks import (
     CHECKS,
-    FIGURE_CHECKS,
     GATE_CLASSES,
+    SCENE_CHECKS,
     CheckContext,
     CheckReport,
     Finding,
@@ -25,7 +25,7 @@ from paperharness.canvas.svg import SvgParseError, parse_svg
 
 __all__ = [
     "CHECKS",
-    "FIGURE_CHECKS",
+    "SCENE_CHECKS",
     "GATE_CLASSES",
     "BBox",
     "CheckContext",

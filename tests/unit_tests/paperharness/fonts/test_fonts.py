@@ -32,6 +32,8 @@ needs_tex = pytest.mark.skipif(
     reason="needs XeLaTeX and dvisvgm (apt install texlive-xetex dvisvgm)",
 )
 
+SVG, XLINK = "http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink"
+
 
 def test_the_default_set_is_the_figures_own_face() -> None:
     font = get_font_set(None)
@@ -208,9 +210,9 @@ def test_a_typeset_formula_in_its_node_passes_and_an_imitation_fails(tmp_path) -
     from paperharness.figure.spec import FigureSpec
 
     spec = FigureSpec.model_validate(_formula_spec())
-    wrap = lambda inner: (
-        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'
-    )  # noqa: E731
+
+    def wrap(inner: str) -> str:
+        return f'<svg xmlns="{SVG}" xmlns:xlink="{XLINK}">{inner}</svg>'
 
     good = wrap(
         _node("node-a", _fragment("z_t", tmp_path))
@@ -262,9 +264,10 @@ def test_a_relation_label_formula_may_sit_anywhere(tmp_path) -> None:
             ]
         )
     )
-    wrap = lambda inner: (
-        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'
-    )  # noqa: E731
+
+    def wrap(inner: str) -> str:
+        return f'<svg xmlns="{SVG}" xmlns:xlink="{XLINK}">{inner}</svg>'
+
     without = wrap(_node("node-a") + _node("node-b"))
     with_it = wrap(_node("node-a") + _node("node-b") + _fragment(r"\tau", tmp_path))
     assert len(formula_findings(spec, without, None)) == 1
@@ -329,8 +332,7 @@ def test_the_formula_prompt_follows_what_the_spec_contains(make_pack) -> None:
     assert "Formulas:" not in draw_prompts(pack, plain, **args)[0]
     text = draw_prompts(pack, with_math, **args)[0]
     assert (
-        "Formulas: the labels of node-a, node-b" in text
-        and "`place_formulas`" in text
+        "Formulas: the labels of node-a, node-b" in text and "`place_formulas`" in text
     )
     # The spec session is told not to write formulas on a machine that cannot typeset them.
     from paperharness.figure.prompts import spec_prompts

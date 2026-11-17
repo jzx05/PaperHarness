@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from paperharness.canvas.checks import CheckContext, run_checks
+from paperharness.canvas.checks import run_checks
 from paperharness.canvas.render import PdfOutput
-from paperharness.figure.gate import SPEC_CHECKS, export_findings
+from paperharness.figure.gate import SPEC_CHECKS, FigureContext, export_findings
 from paperharness.figure.spec import FigureSpec, load_spec, spec_markdown
 from tests.unit_tests.helpers import GOOD, node, spec_data, svg_doc
 
@@ -65,7 +65,7 @@ def test_spec_markdown_keeps_table_cells_intact() -> None:
 
 
 def _findings(measure, svg: str, **overrides):
-    context = CheckContext(spec=FigureSpec.model_validate(spec_data(**overrides)))
+    context = FigureContext(spec=FigureSpec.model_validate(spec_data(**overrides)))
     return run_checks(measure(svg), SPEC_CHECKS, context).findings
 
 
