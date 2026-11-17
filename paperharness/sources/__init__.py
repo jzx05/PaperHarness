@@ -1,8 +1,10 @@
-"""Input sources: papers (PDF) and ideas (Markdown), extracted into sections."""
+"""Input sources: papers (PDF, arXiv, LaTeX) and ideas (Markdown), extracted into sections."""
 
 from paperharness.sources.paper import (
     Mask,
     Paper,
+    PaperAuthor,
+    PaperFigure,
     PaperSection,
     PaperTools,
     crop_page,
@@ -14,6 +16,8 @@ from paperharness.sources.paper import (
 __all__ = [
     "Mask",
     "Paper",
+    "PaperAuthor",
+    "PaperFigure",
     "PaperSection",
     "PaperTools",
     "crop_page",

@@ -120,7 +120,7 @@ class FileTools:
 
     @tool(readonly=True)
     def view_image(self, path: str) -> ToolResult:
-        """Show a PNG or JPEG image from the pack, e.g. a paper page, the sketch, or the draft.
+        """Show a PNG or JPEG image from the pack, e.g. a paper page, the sketch, or a candidate.
 
         Args:
             path: Absolute path, or a path relative to the pack.

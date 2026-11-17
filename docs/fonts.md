@@ -51,7 +51,8 @@ set = "liberation-sans"
 ## 流程
 
 1. 规格会话在标签里写 `$...$`，例如 `"Output $\hat{y}_t$"`。公式随规格冻结，绘图会话不能新增。机器上没有 XeLaTeX 时，规格会话不会被告知写公式，`submit_spec` 也会拒绝带公式的规格（规格不能要求没人画得出的东西）。
-2. 绘图会话对每个公式调用 `render_formula(latex, font_size, x, y)`：`latex` 和标签里写的一模一样，`font_size` 是旁边文字的字号。工具返回一个已经按这个字号缩放好的嵌套 `<svg>`，agent 原样贴进组件的节点，只改 `x`、`y`。笔画随字母一起缩放，所以公式和标签一样粗。
+2. 绘图会话写好形状和文字之后，用一次 `place_formulas` 放进所有公式：每项给 `latex`（和标签里写的一模一样）、`into`（组件的节点 id）、`font_size`（旁边文字的字号）和 `x`、`y`。工具把按这个字号缩放好的嵌套 `<svg>` 直接写进 `figure.svg` 里对应的元素，agent 不手抄片段；同一个元素里再放一次同一个公式就是替换，用来挪位置。笔画随字母一起缩放，所以公式和标签一样粗。
+   为什么不让 agent 自己贴（2026-11-17 改）：一个公式片段几 KB 到 27 KB，一次真实运行里 22 个片段加起来 179 KB，agent 要在一次回复里把它们连同整张图重新写出来，回复流了 15 分钟，被中转站掐断三次，整个会话因此结束。
 3. 编译：XeLaTeX 编出 `.xdv`，dvisvgm 转成只含路径的 SVG（`--no-fonts --exact-bbox`），结果缓存。片段里所有 id 都加上 `ph-f<键>-` 前缀，多个公式才能放进同一张 SVG。
 4. 门槛：每个公式都必须以这个前缀出现在对应的节点里（见下）。
 
@@ -59,7 +60,7 @@ set = "liberation-sans"
 
 ## 系统要求
 
-公式是可选功能。没有 TeX Live 时图里就没有公式，其余照常；`render_formula` 返回 `render_failed`。
+公式是可选功能。没有 TeX Live 时图里就没有公式，其余照常；`place_formulas` 返回 `place_failed`。
 
 ```bash
 sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
@@ -67,7 +68,7 @@ sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 
 ## 门槛
 
-规格里的每个公式都必须真的用 `render_formula` 排出来并嵌进图里：组件标签里的公式要在它自己的节点里，关系标签里的公式在图中任意位置。判断靠片段 id 的前缀，所以用 `<text>`、`<tspan>` 手写的下标和希腊字母不算，哪怕看上去一样。没过时，报错写明哪个对象缺哪个公式。这一步只在机器能排版公式时检查。
+规格里的每个公式都必须真的用 `place_formulas` 排出来并放进图里：组件标签里的公式要在它自己的节点里，关系标签里的公式在图中任意位置。判断靠片段 id 的前缀，所以用 `<text>`、`<tspan>` 手写的下标和希腊字母不算，哪怕看上去一样。没过时，报错写明哪个对象缺哪个公式。这一步只在机器能排版公式时检查。
 
 标签里没有 `$` 的符号，比如箭头上的 `score < τ`，照常写成文字。
 
@@ -78,7 +79,7 @@ sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 | `xelatex not found`、`dvisvgm not found` | 装上面的包 |
 | `fontspec Error: The font "..." cannot be found` | 缺字体：`fonts-liberation`，或 `texlive-fonts-extra` |
 | `XeLaTeX failed: ! Undefined control sequence. l.9 $\unknown` | 公式写错了。报错只给 TeX 的第一条错误和它指向的那一行，fontspec 的字体特性警告已经略掉 |
-| `the formula $...$ of its label is not typeset` | 门槛没找到这个公式的片段：用和标签完全一样的 LaTeX 调 `render_formula`，把返回的 `svg` 贴进该节点 |
+| `the formula $...$ of its label is not typeset` | 门槛没找到这个公式的片段：用和标签完全一样的 LaTeX 调 `place_formulas`，`into` 写该节点的 id |
 
 ## 限制
 

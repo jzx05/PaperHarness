@@ -15,6 +15,7 @@ from typing import Any
 
 from paperharness.figure.intent import MAX_QUESTIONS, load_brief, load_questions
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
+from paperharness.imagegen import ImageSettings, parse_ratio
 from paperharness.pack import Pack
 from paperharness.prompt.utils import Numbered, format_prompt
 from paperharness.sources.paper import Paper, page_image_name
@@ -22,7 +23,7 @@ from paperharness.sources.paper import Paper, page_image_name
 DISCIPLINE = [
     "Before each tool call, state in one sentence what you observed and what you will do.",
     "Do not re-read files you already read in this session unless they changed.",
-    "Never edit files under `.paperharness/`, `input/`, `extracted/`, or `draft/`; the harness owns them.",
+    "Never edit files under `.paperharness/`, `input/`, `extracted/`, or `blueprint/`; the harness owns them.",
     "End with `finish(status, summary)` and stop talking after it.",
 ]
 
@@ -61,25 +62,46 @@ SPEC_EXAMPLE = {
     "groups": [{"id": "group-encoding", "label": "Encoding", "ref": "s3"}],
     "sketch": "",
     "sketch_differences": [],
-    "image_prompt": "A clean, flat method-overview figure on a white background, reading "
-    "left to right: ...",
+    "image_prompts": [
+        "A method-overview figure reading left to right: an 'Input image' card on the "
+        "left feeds a rounded frame titled 'Encoding' that holds ..."
+    ],
 }
 
 
 def _inputs(pack: Pack, paper: Paper) -> list[str]:
     """The pack's inputs as prompt bullets."""
+    inputs = pack.meta["inputs"]
     lines = []
-    if paper.pages:
-        first, last = page_image_name(paper, 1), page_image_name(paper, paper.pages)
-        lines += [
-            "Paper: `extracted/paper.md`, Markdown whose headings carry section IDs "
-            "such as `[s3]`; `paper_outline` and `read_paper` read it by section.",
-            f"Page images: `extracted/pages/{first}` to `{last}`, one per page. Look at "
-            "the pages with figures, tables, and equations; text extraction misses them.",
-        ]
-    else:
+    if inputs["kind"] == "idea":
         lines.append(
             "Idea: `extracted/paper.md`; `paper_outline` and `read_paper` read it by section."
+        )
+    else:
+        from_latex = inputs.get("text_from") == "latex" or inputs["kind"] == "latex"
+        lines.append(
+            "Paper: `extracted/paper.md`, Markdown whose headings carry section IDs "
+            "such as `[s3]`; `paper_outline` and `read_paper` read it by section."
+            + (
+                " It was read from the LaTeX source: math is LaTeX between `$` signs, and "
+                "a figure or table is a line `[Figure N: caption]`."
+                if from_latex
+                else ""
+            )
+        )
+    if paper.pages:
+        first, last = page_image_name(paper, 1), page_image_name(paper, paper.pages)
+        lines.append(
+            f"Page images: `extracted/pages/{first}` to `{last}`, one per page. Look at "
+            "the pages with figures, tables, and equations; text extraction misses them."
+        )
+    shown = [figure for figure in paper.figures if figure.images]
+    if shown:
+        lines.append(
+            "Figures: the paper's own figures are files, `extracted/figures/figNN.png` "
+            f"({', '.join(str(figure.number) for figure in shown)}), and `paper_outline` lists "
+            "each with its caption. Open the ones that show the method, its data, or "
+            "examples: a figure file is exact, a page image is not."
         )
     sketch = pack.sketch or {}
     if sketch.get("kind") == "image":
@@ -107,7 +129,9 @@ def _asked_before(pack: Pack) -> str:
     if brief is None:
         return ""
     try:
-        asked = {item.id: item for item in load_questions(pack.questions_path).questions}
+        asked = {
+            item.id: item for item in load_questions(pack.questions_path).questions
+        }
     except ValueError:
         asked = {}
     lines = [
@@ -116,8 +140,23 @@ def _asked_before(pack: Pack) -> str:
         "(answers are in `input/brief.json`):"
     ]
     for answer in brief.answers.values():
-        question = asked[answer.question_id].question if answer.question_id in asked else answer.question_id
+        question = (
+            asked[answer.question_id].question
+            if answer.question_id in asked
+            else answer.question_id
+        )
         lines.append(f"- {question} -> {answer.answer}")
+    summary = pack.meta.get("summary") or {}
+    if summary.get("confirmed"):
+        lines.append(
+            "The user confirmed `notes/brief.md`; write the spec from it (confirm again "
+            "if you change it)."
+        )
+    elif summary.get("correction"):
+        lines.append(
+            f"The user corrected `notes/brief.md`: {summary['correction']}. Update it and "
+            "call `confirm_brief` again."
+        )
     if brief.finished:
         lines.append(
             "The user ended the questions: ask nothing more, and fill the rest from "
@@ -134,14 +173,22 @@ def _asked_before(pack: Pack) -> str:
 
 
 def spec_prompts(
-    pack: Pack, paper: Paper, *, may_ask: bool = False, formulas: bool = True
+    pack: Pack,
+    paper: Paper,
+    *,
+    may_ask: bool = False,
+    formulas: bool = True,
+    images: ImageSettings | None = None,
 ) -> tuple[str, str]:
     """Prompts of the spec session; with ``may_ask``, it clarifies before writing.
 
     ``may_ask`` mirrors whether the toolkit registered ``ask_user``: prompts
     name only tools the session has. ``formulas`` says whether this machine can
-    typeset them; without it the session is not told to write any.
+    typeset them; without it the session is not told to write any. ``images``
+    sets how many image prompts to write and the ratios the canvas may take.
     """
+    images = images or ImageSettings()
+    directions = images.directions
     options = pack.options
     sketch = pack.sketch or {}
     variables: dict[str, Any] = {
@@ -152,13 +199,31 @@ def spec_prompts(
         "sketch_hint": sketch.get("hint", ""),
         "example": json.dumps(SPEC_EXAMPLE, indent=2),
         "max_questions": MAX_QUESTIONS,
+        "directions": directions,
         "earlier": _asked_before(pack) if may_ask else "",
     }
-    variables["aspect"] = (
-        f"Use {options.aspect_ratio:.3g}, the user's choice."
-        if options.aspect_ratio is not None
-        else "Propose one that suits the layout, e.g. 2.0 to 3.0 for a wide pipeline."
-    )
+    if options.aspect_ratio is not None:
+        aspect = f"Use {options.aspect_ratio:.3g}, the user's choice."
+    elif may_ask:
+        aspect = (
+            "The user has not settled it: ask it with `ask_user` (a question with "
+            "`field: aspect` whose options are the allowed ratios that suit the "
+            "layout best, recommending the one the input suggests if any, e.g. a "
+            "wide ratio for a pipeline; name every allowed ratio in `why`); "
+            "`submit_spec` refuses the spec until it is asked."
+        )
+    else:
+        aspect = "Propose one that suits the layout, e.g. a wide ratio for a pipeline."
+    if options.aspect_ratio is None and images.aspects:
+        # The image models draw only some shapes (Gemini: its ratio tiers); a
+        # canvas of another shape would stretch the blueprint onto it.
+        ratios = ", ".join(
+            f"{item} ({parse_ratio(item):.3g})" for item in images.aspects
+        )
+        aspect = (
+            f"It must be one of the ratios the image models draw: {ratios}. {aspect}"
+        )
+    variables["aspect"] = aspect
     with_sketch = bool(sketch)
     system = {
         "Role": """
@@ -195,8 +260,9 @@ def spec_prompts(
             "`sketch` says where the sketch comes from (e.g. 'Fig. 2 on page 5'); "
             "`sketch_differences` lists each place the sketch and the paper disagree. "
             "Leave both empty without a sketch.",
-            "`image_prompt` is the prompt for an image model that draws a quick version of "
-            "the figure (see below).",
+            "`image_prompts` holds exactly {{directions}} prompt(s) for image models; "
+            "each draws the whole figure, and the user picks the best drawing as the "
+            "blueprint the SVG reproduces (see below).",
         ],
         "Clarify first": [
             "{{earlier}}" if may_ask and variables["earlier"] else None,
@@ -205,13 +271,15 @@ def spec_prompts(
             "ratio, the audience. Read the paper or the idea first; never ask what the "
             "inputs already answer (component names, structure, section numbers) or what "
             "you can decide yourself (shapes, colors, spacing).",
+            "When the input is an image prompt or a figure brief, ask about what it leaves "
+            "open or where it contradicts itself or the method, not about what it states.",
             "Ask what must be settled before drawing, nothing else: a question whose "
             "answer would not change a component, a relation, a label, the layout, or "
             "the image prompt does not belong here.",
             "Write all questions to `notes/questions.json` first, one object per "
             "question: `id` (e.g. `q-aspect`), `question`, `why` (one line on what it "
             "changes), `options` (2 to 4 likely answers), `recommended` (the index you "
-            "would choose), and `field` (`\"aspect\"` when the answer is the canvas "
+            'would choose), and `field` (`"aspect"` when the answer is the canvas '
             "width / height, else omitted). At most {{max_questions}}.",
             "Then ask them one at a time with `ask_user(question_id)`, in the order you "
             "wrote them. Read each answer and write the spec from them; do not call "
@@ -221,6 +289,16 @@ def spec_prompts(
             "Stop as soon as every component, relation, label, and the aspect ratio can "
             "be traced to the paper, the idea, the sketch, or an answer. The user may "
             "end the questions early; then fill the rest from the paper and your judgement.",
+            "Then summarize: write `notes/brief.md`, every requirement the figure will "
+            "follow, merged from the input and the answers: the message, the content "
+            "(components, arrows, formulas, exact texts), the composition and aspect "
+            "ratio, the look, the scientific constraints, and the exclusions, each with "
+            "its source (the input, a section, or an answer). An answer overrides the "
+            "input; say so where it does.",
+            "Show it with `confirm_brief`. On a correction, update `notes/brief.md` and "
+            "call it again, until the user confirms. Then write the spec and its image "
+            "prompts from the confirmed summary, not from the input's wording; "
+            "`submit_spec` refuses a spec without a confirmed, unchanged summary.",
         ]
         if may_ask
         else None,
@@ -228,23 +306,40 @@ def spec_prompts(
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
             "Focused: the method's main components and data flow, usually 5 to 15 "
-            "components; leave out what the caption or the text can say.",
+            "components; leave out what the caption or the text can say. When the input "
+            "itself specifies the figure (a brief or a ready image prompt), its list of "
+            "parts decides instead, however long.",
             "With a sketch, the sketch decides which parts the figure has and roughly where "
             "they sit; the paper supplies names and details. Where they disagree, follow "
             "the sketch and list the difference."
             if with_sketch
             else None,
-            "The image prompt describes the finished figure in English: the reading "
-            "direction and layout, each component as a labeled shape with its exact label, "
-            "the arrows, the group frames with their titles, and a clean flat style on a "
-            "white background. "
+            "Each image prompt is a distilled brief for the image model, in English: "
+            "the core of the method and how the figure should look, not everything "
+            "the input says. Name the few components and flows that carry the idea, "
+            "with their exact labels, the reading direction and composition, and the "
+            "look (palette and what each hue means, icons, small illustrations). Keep "
+            "the figure simple: short labels, only the key symbols or one short "
+            "equation where it is the clearest name, no explanatory text. The image "
+            "model also gets a fixed system prompt that asks for a distilled, "
+            "beautiful, uncluttered figure."
             + (
-                "Write any math there as plain Unicode symbols (ŷ, z_t, ℒ), never as LaTeX, "
-                "which the image model cannot typeset. "
+                " Write math as plain Unicode symbols (ŷ, z_t, ℒ, x²), never as LaTeX, "
+                "which the image model cannot typeset. A formula the figure leaves out "
+                "stays out of the spec's labels too."
                 if formulas
                 else ""
-            )
-            + "80 to 250 words.",
+            ),
+            "When the input is already an image prompt or a figure brief, treat it as "
+            "the user's intent, not as text to carry over: keep its message, its "
+            "structure, and its hard constraints (what must or must not be shown), and "
+            "distill the rest. Where an answer changed something, the prompt states "
+            "only the new version.",
+            "With more than one prompt, give each a clearly different layout direction "
+            "(e.g. one horizontal pipeline, one stacked in stages, one around a central "
+            "module), so the user has a real choice."
+            if directions > 1
+            else None,
             "The image model receives the sketch as its input image, so the image prompt "
             "asks it to redraw the sketch as a clean, publication-quality figure that keeps "
             "its layout."
@@ -256,7 +351,11 @@ def spec_prompts(
             [
                 "Read the outline and the method sections; look at the pages with figures.",
                 "Write `notes/questions.json` and ask its questions with `ask_user`, one "
-                "call each, then write the spec from the answers."
+                "call each."
+                if may_ask
+                else None,
+                "Write `notes/brief.md`, the summary of every requirement, and confirm it "
+                "with `confirm_brief`."
                 if may_ask
                 else None,
                 "Crop the sketch with `use_paper_figure`."
@@ -284,139 +383,186 @@ def spec_prompts(
     )
 
 
+#: The layout format, shown to the draw session as one example (blueprint pixels).
+LAYOUT_EXAMPLE = {
+    "nodes": [
+        {"id": "node-image", "box": [40, 300, 260, 220], "shape": "rounded",
+         "lines": ["Input", "image"]},
+        {"id": "node-encoder", "box": [520, 330, 300, 160], "shape": "rounded"},
+    ],
+    "groups": [
+        {"id": "group-encoding", "box": [460, 220, 1100, 420],
+         "title_box": [490, 240, 260, 50]},
+    ],
+    "edges": [
+        {"source": "node-image", "target": "node-encoder",
+         "points": [[300, 410], [520, 410]]},
+        {"source": "group-encoding", "target": "node-caption",
+         "points": [[1560, 430], [1700, 430], [1700, 700]], "dashed": False,
+         "label_box": [1710, 540, 180, 40]},
+    ],
+    "labels": [{"id": "label-panel-a", "text": "(a) Training", "box": [40, 40, 300, 50]}],
+    "illustrations": [{"id": "illus-photo", "box": [70, 360, 200, 140],
+                       "inside": "node-image"}],
+}  # fmt: skip
+
+
 def draw_prompts(
     pack: Pack,
-    paper: Paper,
     spec: FigureSpec,
     *,
     canvas: tuple[int, int],
-    min_font_units: float,
     guides_dir: str,
+    blueprint_size: tuple[int, int],
 ) -> tuple[str, str]:
-    """Prompts of the draw session."""
+    """Prompts of the draw session: the blueprint into a layout, then the figure refined."""
     options = pack.options
-    draft_ok = (pack.meta.get("draft") or {}).get("status") == "ok"
-    references = [
-        name
-        for name, present in (
-            ("the sketch", pack.sketch_path.is_file()),
-            ("the quick version", draft_ok),
-        )
-        if present
-    ]
     formula_owners = list(extract_spec_formulas(spec))
     variables: dict[str, Any] = {
         "pack": pack.root,
         "width": canvas[0],
         "height": canvas[1],
+        "bw": blueprint_size[0],
+        "bh": blueprint_size[1],
         "aspect": f"{spec.aspect_ratio:.2f}",
         "width_cm": f"{options.width_cm:g}",
-        "min_font": f"{min_font_units:.1f}",
         "guides": guides_dir,
         "spec": spec_markdown(spec),
         "style": options.style,
+        "example": json.dumps(LAYOUT_EXAMPLE, indent=1),
     }
+    layout_done = pack.layout_frozen
     system = {
         "Role": """
-            You are a scientific-figure engineer. You draw a paper's method figure as SVG
-            code. The SVG is the deliverable: people will edit it by hand, so its structure
-            matters as much as its look.
+            You are a scientific-figure engineer. An image model drew this paper's method
+            figure and the user chose that drawing as the blueprint. You reproduce it as
+            SVG code, component by component, keeping its layout and look: the SVG is the
+            deliverable, editable by hand, so its structure matters as much as its look.
         """,
         "Pack": [
-            "Working directory: `{{pack}}`. The source of truth is `figure.svg`, a "
-            "{{width}} x {{height}} canvas; edit it with your file tools.",
-            "`figure_spec.json`: the frozen spec, reproduced below. It is read-only.",
-            "`input/sketch.png`: the user's sketch. Follow its structure and layout."
-            if pack.sketch_path.is_file()
-            else None,
-            "`draft/draft.png`: a quick version an image model drew from the spec. Borrow "
-            "its layout ideas and palette where they help, never its text."
-            if draft_ok
-            else None,
-            "`extracted/paper.md` and `extracted/pages/`: the paper, for names and symbols."
-            if paper.pages
-            else "`extracted/paper.md`: the idea.",
-            "`assets/`: images the SVG references, by relative path.",
-            "Guides: `{{guides}}`. Read `svg_conventions.md` before drawing and "
-            "`figure_style.md` before styling: text is regular weight in the canvas's "
-            "font and near-black.",
+            "Working directory: `{{pack}}`.",
+            "`blueprint/blueprint.png`: the blueprint, {{bw}} x {{bh}} pixels. "
+            "`read_blueprint` shows it, or zooms into a region, with the OCR text lines "
+            "and their boxes.",
+            "`figure_spec.json`: the frozen spec, reproduced below. It decides the content: "
+            "where the blueprint misspells, omits, or adds something, follow the spec.",
+            "`layout.json`: you write it in step 1; it is frozen once submitted."
+            if not layout_done
+            else "`layout.json`: the frozen layout of the blueprint, already compiled.",
+            "`figure.svg`: the source of truth, a {{width}} x {{height}} canvas. "
+            + (
+                "`submit_layout` writes it; you may edit it only after that."
+                if not layout_done
+                else "Edit it with your file tools or the operations below."
+            ),
+            "`extracted/paper.md`: the paper (or idea), for names and symbols.",
+            "Guides: `{{guides}}`. Read `svg_conventions.md` before editing the SVG and "
+            "`figure_style.md` before styling: text is regular weight in the canvas's font.",
         ],
         "The spec": "{{spec}}",
-        "Representation contract": [
-            'Each component: `<g id="<component id>" data-ph-role="node" '
-            'data-ph-label="<component label>">`, its frame shape first, then its content.',
-            'Each relation: `<g id="edge-..." data-ph-role="edge" data-ph-from="<source>" '
-            'data-ph-to="<target>">` with one path from the source frame to the target frame.',
-            'Each group: `<g id="<group id>" data-ph-role="group">`, a background frame first, '
-            "then its members.",
-            "`data-ph-label` always carries the spec label; visible text is optional where an "
-            "icon or a shape says enough.",
+        "Step 1: the layout": None
+        if layout_done
+        else [
+            "Write `layout.json`: the blueprint as a scene graph, in blueprint pixels "
+            "`[x, y, w, h]` (origin top-left). For example:\n\n```json\n{{example}}\n```",
+            "`nodes`: one per spec component, with its `id`. `box` sits tight on the drawn "
+            "outline; `shape` is rect, rounded, ellipse, circle, diamond, or none (no "
+            "outline). `lines` is the visible text as the blueprint breaks it, without "
+            "formulas; omit it to draw the spec label on one line.",
+            "`groups`: one per spec group: its frame and `title_box`, the title's place.",
+            "`edges`: one per spec relation, `source` and `target` as in the spec; `points` "
+            "follow the blueprint's arrow from its start through every bend to its tip; "
+            "`dashed` and `label_box` where the blueprint has them.",
+            "`labels`: other text of the blueprint worth keeping (panel titles, notes), "
+            "with `label-` ids.",
+            "`illustrations`: pictures that are hard to draw as vectors (photos, 3D "
+            "objects, plots, drawings), cropped from the blueprint as they are; `inside` "
+            "names the node or group they belong to. A crop must hold no text: all text "
+            "is SVG text.",
+            "A spec component the blueprint lacks still gets a node: place it where the "
+            "blueprint's layout makes room for it.",
+            "Zoom with `read_blueprint(region)` to get boxes and bends right; the OCR boxes "
+            "give the text positions. Check with `preview_layout`, fix what it shows or "
+            "lists, then call `submit_layout`. It measures colors, outlines, radii, text "
+            "sizes, and arrow widths from the pixels and compiles `figure.svg`.",
+        ],
+        "Step 2: refine": [
+            "After every change to `figure.svg`, the harness renders it, runs the checks, "
+            "and records a revision; you get the findings, the blueprint and the render "
+            "side by side, and an overlay of every object's ID and box. Look at them.",
+            "Aim for the blueprint's look: same arrangement, proportions, palette, outlines, "
+            "and icons. Gradients are fine (`linearGradient` in `<defs>`); `filter` and "
+            "`pattern` are not, because they make the PDF a picture. Leave the blueprint "
+            "only to fix a gate error or a content error.",
             "Formulas: the labels of "
             + ", ".join(formula_owners)
-            + " contain `$...$`. Typeset each formula with `render_formula(latex, font_size)`, "
-            "with its LaTeX exactly as written in the label, and paste the fragment it returns "
-            "into that component's node as returned (move it with `x` and `y`). Never imitate "
-            "math with `<text>` or `<tspan>`: the gate checks that every formula is embedded "
-            "this way. `svg_conventions.md` has the details."
+            + " contain `$...$`. Write the shapes and words first, then put every formula "
+            "in with one `place_formulas` call (LaTeX exactly as written in the label, "
+            "`into` the component's node, sized like the text beside it); the tool "
+            "writes the fragments into figure.svg, so never copy them by hand. Never "
+            "imitate math with `<text>`: the gate checks every formula is placed this way."
             if formula_owners
             else None,
+            "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "
+            "`restore_revision` undoes, and `view_revision(compare=True)` shows a stored "
+            "comparison. `set_text`, `set_attributes`, `move_objects`, `delete_objects`, "
+            "`add_node`, and `connect` edit objects by ID; prefer small edits to rewriting "
+            "the file.",
+        ],
+        "Representation contract": [
+            'Each component: `<g id="<component id>" ph-role="node" ph-label="<component '
+            'label>">`, its frame shape first, then its content.',
+            'Each relation: `<g id="edge-..." ph-role="edge" ph-from="<source>" '
+            'ph-to="<target>">` with one path from the source frame to the target frame.',
+            'Each group: `<g id="<group id>" ph-role="group">`, a background frame first, '
+            "then its members.",
             "Keep IDs stable across edits. No `<foreignObject>`.",
         ],
         "The gate": [
-            "The harness judges the figure with six classes of checks; it is done only when "
-            "all pass.",
-            "Coverage: every spec component, relation, and group is drawn with its id and label.",
+            "The figure is done only when all five classes of checks pass.",
+            "Coverage: every spec component, relation, and group is drawn with its id and "
+            "label; every formula is typeset.",
             "Layout: nodes do not overlap; text stays inside its frame and off other text; "
             "arrows end on frames; groups contain their members; everything stays on the "
-            "canvas; the content spans at least 90% of the canvas width and of its height.",
-            "Legibility: all text prints at 6 pt or more at {{width_cm}} cm wide, so "
-            "`font-size` is at least {{min_font}} canvas units.",
+            "canvas; no edge passes through a node other than its ends or across text, "
+            "and no edge label lies on another edge or a node.",
             "Size: the canvas keeps the spec's aspect ratio, {{aspect}}:1, within 3%.",
-            "Assets: every referenced file exists.",
-            "Export: the figure prints to a one-page vector PDF of the canvas size with "
-            "embedded fonts.",
-        ],
-        "Feedback": [
-            "After each change to `figure.svg`, the harness renders it, runs the checks, and "
-            "records a revision; you get the findings. `render` also returns the image and "
-            "an overlay of every object's ID and box: look at them.",
-            "The browser measures every element, so you never need exact coordinates in "
-            "advance: write approximate ones and adjust by the amounts the findings report.",
-            "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, and "
-            "`restore_revision` undoes. `set_text`, `set_attributes`, `move_objects`, "
-            "`delete_objects`, `add_node`, and `connect` edit objects by ID.",
+            "Assets: every referenced file exists. Export: one-page vector PDF with fonts.",
+            "Warnings, not errors: crossing edges, an edge entering a group twice, and "
+            "drift from the blueprint's layout. Clear them when you can.",
             "`finish`, and ending your turn, are refused while the gate fails, up to three "
             "times; after that the figure goes to the user with its failures listed.",
         ],
         "Workflow": Numbered(
             [
-                "Read the guides"
-                + (f"; look at {' and '.join(references)}." if references else "."),
-                "Decide the layout in a few lines: the rows and columns each component "
-                "goes in, and rough sizes.",
-                "Build `figure.svg` in passes, each a separate edit followed by a look at "
-                "the findings: first the groups and every node with its label, then the "
-                "edges, then icons and finishing touches. Don't compose the whole file in "
-                "your head first; the file is the draft.",
-                "Fix every error finding, then improve the look; prefer small edits "
-                "(`Edit` or the operations above) to rewriting the whole file. Repeat.",
+                "Look at the blueprint with `read_blueprint`."
+                if not layout_done
+                else "Look at the latest revision with `view_revision(compare=True)`.",
+                "Write `layout.json`, check it with `preview_layout`, and `submit_layout`."
+                if not layout_done
+                else None,
+                "Compare the compiled figure with the blueprint; fix every error finding.",
+                "Bring the look closer to the blueprint, a few objects per edit.",
                 "Call `finish`.",
             ]
         ),
         "Quality bar": [
-            "Faithful to the spec: the labels and arrows it lists, nothing it does not.",
-            "Clean: one reading direction, aligned rows and columns, consistent palette, "
-            "strokes, and fonts; arrows start and end on frame boundaries and do not cross nodes.",
+            "Faithful to the spec: its labels and arrows, nothing it does not have.",
+            "Faithful to the blueprint: a reader putting the two side by side sees the "
+            "same figure, drawn crisply.",
             "Style wanted by the user: {{style}}" if options.style else None,
         ],
         "Output discipline": DISCIPLINE,
     }
     user = {
         "Task": [
-            "Draw the figure the spec describes in `figure.svg` ({{width}} x {{height}}).",
+            "Reproduce the blueprint as `figure.svg` ({{width}} x {{height}}).",
             "Printed width: {{width_cm}} cm.",
         ],
-        "Begin": "Read the guides, then draw, look, and iterate until the gate passes.",
+        "Begin": "Read the blueprint, write and submit the layout, then refine until the "
+        "gate passes."
+        if not layout_done
+        else "The layout is frozen; refine `figure.svg` until the gate passes.",
     }
     return format_prompt(system, variables=variables), format_prompt(
         user, variables=variables

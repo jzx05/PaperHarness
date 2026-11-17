@@ -1,0 +1,135 @@
+{
+  "nodes": [
+    {
+      "id": "node-observation",
+      "box": [
+        40,
+        300,
+        380,
+        200
+      ],
+      "shape": "rounded"
+    },
+    {
+      "id": "node-encoder",
+      "box": [
+        640,
+        300,
+        440,
+        200
+      ],
+      "shape": "rounded"
+    },
+    {
+      "id": "node-planner",
+      "box": [
+        1240,
+        300,
+        440,
+        200
+      ],
+      "shape": "rounded"
+    },
+    {
+      "id": "node-critic",
+      "box": [
+        1840,
+        300,
+        440,
+        200
+      ],
+      "shape": "rounded"
+    }
+  ],
+  "groups": [
+    {
+      "id": "group-tinyloop",
+      "box": [
+        540,
+        30,
+        1820,
+        740
+      ],
+      "shape": "rounded",
+      "title_box": [
+        580,
+        64,
+        220,
+        68
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "node-observation",
+      "target": "node-encoder",
+      "points": [
+        [
+          420,
+          400
+        ],
+        [
+          640,
+          400
+        ]
+      ]
+    },
+    {
+      "source": "node-encoder",
+      "target": "node-planner",
+      "points": [
+        [
+          1080,
+          400
+        ],
+        [
+          1240,
+          400
+        ]
+      ]
+    },
+    {
+      "source": "node-planner",
+      "target": "node-critic",
+      "points": [
+        [
+          1680,
+          400
+        ],
+        [
+          1840,
+          400
+        ]
+      ]
+    },
+    {
+      "source": "node-critic",
+      "target": "node-planner",
+      "points": [
+        [
+          2060,
+          500
+        ],
+        [
+          2060,
+          640
+        ],
+        [
+          1460,
+          640
+        ],
+        [
+          1460,
+          500
+        ]
+      ],
+      "dashed": true,
+      "label_box": [
+        1670,
+        656,
+        180,
+        44
+      ]
+    }
+  ]
+}

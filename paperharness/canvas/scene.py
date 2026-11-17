@@ -1,6 +1,6 @@
 """The scene: an object-level view of a figure that checks and diffs read.
 
-Objects come from source annotations (``data-ph-role`` and ``id``; see
+Objects come from source annotations (``ph-role`` and ``id``; see
 ``docs/representation.md``); their boxes, text boxes, font sizes, and edge
 endpoints were measured by the browser. Coordinates are canvas units: the
 SVG's user units, with the viewBox origin at (0, 0).
@@ -8,6 +8,7 @@ SVG's user units, with the viewBox origin at (0, 0).
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
@@ -30,7 +31,7 @@ class TextRun:
     font_size: float | None
     #: Nearest enclosing object with a role and an id.
     owner: str | None
-    #: Element index (``data-ph-idx``); not stored in ``scene.json``.
+    #: Element index (``ph-idx``); not stored in ``scene.json``.
     element_index: int = -1
 
     def to_dict(self) -> dict[str, Any]:
@@ -54,24 +55,25 @@ class SceneObject:
     #: Outline of a node, group, or legend; its text and members must stay
     #: inside it.
     frame: BBox | None = None
-    #: ``data-ph-label`` if set, else derived from the directly owned text.
+    #: ``ph-label`` if set, else derived from the directly owned text.
     label: str | None = None
     #: Text inside the object in document order, nested objects included.
     texts: list[str] = field(default_factory=list)
     #: Nearest enclosing object with a role and an id.
     parent: str | None = None
-    #: ``data-ph-source``: where in the input the object comes from.
+    #: ``ph-source``: where in the input the object comes from.
     source: str | None = None
-    #: ``data-ph-from`` and ``data-ph-to``: the objects an edge connects.
+    #: ``ph-from`` and ``ph-to``: the objects an edge connects.
     edge_from: str | None = None
     edge_to: str | None = None
     #: First and last point of an edge's drawn path, in canvas coordinates.
     endpoints: tuple[tuple[float, float], tuple[float, float]] | None = None
+    #: Points along an edge's drawn path, ends included, in canvas coordinates.
+    route: list[tuple[float, float]] = field(default_factory=list)
     #: Presentation attributes compared by diffs (``svg.KEPT_ATTRS``).
     attrs: dict[str, str] = field(default_factory=dict)
     #: Smallest font size of text inside the object, in canvas units.
-    min_font_size: float | None = None
-    #: Element index (``data-ph-idx``); not stored in ``scene.json``.
+    #: Element index (``ph-idx``); not stored in ``scene.json``.
     element_index: int = -1
 
     def to_dict(self) -> dict[str, Any]:
@@ -96,8 +98,11 @@ class SceneObject:
             data["endpoints"] = [
                 [round(v, 1) for v in point] for point in self.endpoints
             ]
-        if self.min_font_size:
-            data["min_font_size"] = round(self.min_font_size, 2)
+        if self.route:
+            # Stored simplified: an orthogonal route keeps only its corners.
+            data["route"] = [
+                [round(v, 1) for v in point] for point in simplify(self.route, 0.5)
+            ]
         if self.attrs:
             data["attrs"] = self.attrs
         return data
@@ -119,8 +124,8 @@ class SceneObject:
             edge_from=data.get("edge_from"),
             edge_to=data.get("edge_to"),
             endpoints=(tuple(endpoints[0]), tuple(endpoints[1])) if endpoints else None,
+            route=[tuple(point) for point in data.get("route", [])],
             attrs=dict(data.get("attrs", {})),
-            min_font_size=data.get("min_font_size"),
         )
 
 
@@ -135,7 +140,7 @@ class Scene:
     texts: list[TextRun] = field(default_factory=list)
     #: IDs used by more than one element; the first one defines the object.
     duplicate_ids: list[str] = field(default_factory=list)
-    #: Elements carrying ``data-ph-role`` without an ``id``.
+    #: Elements carrying ``ph-role`` without an ``id``.
     unnamed_semantic: list[str] = field(default_factory=list)
     #: Referenced external files (``<image href>``).
     assets: list[str] = field(default_factory=list)
@@ -212,3 +217,28 @@ class Scene:
             assets=list(data.get("assets", [])),
             warnings=list(data.get("warnings", [])),
         )
+
+
+def simplify(
+    points: list[tuple[float, float]], tolerance: float
+) -> list[tuple[float, float]]:
+    """Ramer-Douglas-Peucker: drop points within ``tolerance`` of the line through their neighbors."""
+    if len(points) < 3:
+        return list(points)
+    (x0, y0), (x1, y1) = points[0], points[-1]
+    length = math.hypot(x1 - x0, y1 - y0)
+
+    def gap(point: tuple[float, float]) -> float:
+        if length == 0:
+            return math.hypot(point[0] - x0, point[1] - y0)
+        return abs((x1 - x0) * (y0 - point[1]) - (x0 - point[0]) * (y1 - y0)) / length
+
+    index, worst = max(
+        ((i, gap(point)) for i, point in enumerate(points[1:-1], 1)),
+        key=lambda item: item[1],
+    )
+    if worst <= tolerance:
+        return [points[0], points[-1]]
+    return simplify(points[: index + 1], tolerance)[:-1] + simplify(
+        points[index:], tolerance
+    )

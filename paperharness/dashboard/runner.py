@@ -8,26 +8,84 @@ live viewers see it.
 
 The dashboard is not a terminal, so the spec session asks no clarifying
 questions: ``AgentOptions.asker`` stays ``None`` and the report records that
-nobody was asked (``figure.intent``). Asking is a terminal feature.
+nobody was asked (``figure.intent``). The blueprint is chosen in the browser
+instead: :class:`PageAsker` posts the choice as a ``question`` event and
+waits until the page answers it (``POST /api/tasks/<id>/answer``).
 """
 
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from paperharness.canvas.render import open_renderer
 from paperharness.figure import pipeline
+from paperharness.figure.intent import Answer, Brief, Question
 from paperharness.figure.pipeline import AgentOptions
-from paperharness.pack import FigureOptions, Pack, new_pack_dir
+from paperharness.pack import FigureOptions, Pack
 from paperharness.session.control import RunControl, RunStopped
 from paperharness.session.events import EVENTS_NAME, EventSink
-from paperharness.utils.config import get_font_set_name, load_config, packs_dir
+from paperharness.sources.arxiv import ArxivId
+from paperharness.utils.config import get_font_set_name, load_config
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("dashboard.runner")
+
+
+#: Seconds a pending question waits between looks at the stop flag.
+POLL_S = 0.5
+
+
+class PageAsker:
+    """Put a question to the dashboard page and wait for its answer.
+
+    The pipeline's worker thread blocks in :meth:`ask`; the server thread
+    calls :meth:`answer`. Stopping the task ends the wait with ``RunStopped``.
+    """
+
+    def __init__(self, control: RunControl, emit: Callable[..., None]) -> None:
+        self._control = control
+        #: The task's event sink: the page learns of the question from it.
+        self._emit = emit
+        self._lock = threading.Lock()
+        self._answered = threading.Event()
+        self.pending: Question | None = None
+        self._reply: Answer | None = None
+
+    def ask(self, question: Question, *, accepted: Brief) -> Answer:
+        with self._lock:
+            self.pending, self._reply = question, None
+            self._answered.clear()
+        self._emit("question", question.model_dump())
+        while not self._answered.wait(POLL_S):
+            self._control.raise_if_stopped()
+        with self._lock:
+            reply, self.pending = self._reply, None
+        assert reply is not None
+        self._emit("answer", {"id": question.id, "answer": reply.answer})
+        return reply
+
+    def answer(self, question_id: str, *, option: int | None, text: str) -> str | None:
+        """Answer the pending question; returns why it was refused, if it was."""
+        with self._lock:
+            question = self.pending
+            if question is None or question.id != question_id:
+                return "no such question is waiting"
+            if option is not None:
+                if not 0 <= option < len(question.options):
+                    return f"option {option} is not one of {len(question.options)}"
+                self._reply = Answer(
+                    question.id, question.options[option], option=option
+                )
+            elif text.strip():
+                self._reply = Answer(question.id, text.strip())
+            else:
+                return "give an option or some text"
+            self._answered.set()
+        return None
 
 
 @dataclass
@@ -35,7 +93,8 @@ class Task:
     """One task the dashboard started, from upload to delivery."""
 
     id: str
-    input_path: Path
+    #: The paper: an uploaded file, or an arXiv ID or URL as the user typed it.
+    source: str | Path
     sketch_path: Path | None
     options: FigureOptions
     stop_after_spec: bool
@@ -46,9 +105,19 @@ class Task:
     pack: Pack | None = None
     sink: EventSink | None = None
     control: RunControl = field(default_factory=RunControl)
+    #: Picks the blueprint on the page; created with the task.
+    chooser: PageAsker | None = None
     status: str = "queued"
+    #: What the worker is doing before the pack, and its event log, exist: the
+    #: download of an arXiv paper alone can take a minute.
+    phase: str = ""
     error: str | None = None
     thread: threading.Thread | None = None
+
+    @property
+    def label(self) -> str:
+        """The paper as a short name for logs."""
+        return self.source.name if isinstance(self.source, Path) else str(self.source)
 
     @property
     def events_path(self) -> Path | None:
@@ -62,10 +131,14 @@ class Task:
         return {
             "id": self.id,
             "status": self.status,
+            "phase": self.phase,
             "error": self.error,
             "pack": self.pack.root.name if self.pack else None,
             "cost_usd": round(cost, 2) if sessions else None,
             "started": self.pack.meta["created_at"] if self.pack else None,
+            "question": self.chooser.pending.model_dump()
+            if self.chooser is not None and self.chooser.pending is not None
+            else None,
             "result": {
                 "status": result.get("status"),
                 "gate_passed": (result.get("verdict") or {}).get("passed"),
@@ -103,13 +176,16 @@ def _run(task: Task) -> None:
                 "font": task.options.font or get_font_set_name(config),
             }
         )
-        root = new_pack_dir(packs_dir(), task.input_path.stem)
-        task.pack = pipeline.create_pack(
-            task.input_path,
-            options=options,
-            sketch=task.sketch_path,
-            root=root,
+        task.phase = (
+            f"Fetching {task.source} from arXiv and reading it"
+            if not isinstance(task.source, Path) and ArxivId.parse(task.source)
+            else "Reading the paper"
         )
+        # Named after the paper's title, as the command line does.
+        task.pack = pipeline.create_pack(
+            task.source, options=options, sketch=task.sketch_path
+        )
+        task.phase = ""
         task.sink = EventSink(task.pack.state_dir / EVENTS_NAME)
         sink = task.sink
 
@@ -118,10 +194,12 @@ def _run(task: Task) -> None:
 
         task.status = "running"
         note("stage", {"stage": "pack", "done": True, "pack": task.pack.root.name})
+        task.chooser = PageAsker(task.control, note)
+        agent = replace(task.agent, chooser=task.agent.chooser or task.chooser)
         with open_renderer() as renderer:
             pipeline.run(
                 task.pack,
-                task.agent,
+                agent,
                 renderer=renderer,
                 stop_after_spec=task.stop_after_spec,
                 events=note,

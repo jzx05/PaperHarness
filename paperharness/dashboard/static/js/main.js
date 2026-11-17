@@ -68,9 +68,13 @@ class Dashboard {
 
     async startTask() {
         const file = $("input-file").files[0];
-        if (!file) return;
+        const arxiv = $("arxiv").value.trim();
+        // Exactly one of the two; the server says so too, but the page can say it first.
+        if (!file && !arxiv) return this.alert("Give an arXiv ID or choose a paper file.");
+        if (file && arxiv) return this.alert("Give an arXiv ID or a file, not both.");
         const form = new FormData();
-        form.append("input_file", file);
+        if (file) form.append("input_file", file);
+        if (arxiv) form.append("arxiv", arxiv);
         const sketch = $("sketch").files[0];
         if (sketch) form.append("sketch", sketch);
         form.append("stop_after_spec", $("stop-after-spec").checked);
@@ -79,7 +83,6 @@ class Dashboard {
         if ($("style").value.trim()) form.append("style", $("style").value.trim());
         if ($("caption").value.trim()) form.append("caption", $("caption").value.trim());
         if ($("copy-to").value.trim()) form.append("copy_to", $("copy-to").value.trim());
-        form.append("draft", $("draft").checked);
 
         const button = $("start-btn");
         button.disabled = true;
@@ -89,6 +92,7 @@ class Dashboard {
             if (!response.ok) throw new Error(data.error || "the run did not start");
             this.resetLive();
             this.taskId = data.task.id;
+            this.watchPhase();
             sessionStorage.setItem("paperharness.task", this.taskId);
             this.status = data.task.status;
             $("task-status").textContent = "starting";
@@ -115,6 +119,65 @@ class Dashboard {
             });
         });
         $("refresh-packs").addEventListener("click", () => this.loadHistory());
+        $("blueprint-send").addEventListener("click", () => {
+            const text = $("blueprint-feedback").value.trim();
+            if (text) this.answer({ text });
+        });
+    }
+
+    // The blueprint: the candidates the image models drew, and the choice.
+    // Option labels start with the candidate's name ("c2: ..."), which links
+    // each option to its image in the pack.
+    async onQuestion(question) {
+        this.question = question;
+        $("blueprint-panel").classList.remove("hidden");
+        $("blueprint-question").textContent = question.question;
+        $("blueprint-feedback-row").classList.remove("hidden");
+        const box = $("blueprint-candidates");
+        box.replaceChildren();
+        let candidates = [];
+        try {
+            const response = await fetch(`/api/packs/${encodeURIComponent(this.pack)}`);
+            candidates = ((await response.json()).blueprint || {}).candidates || [];
+        } catch (error) {
+            candidates = [];
+        }
+        question.options.forEach((label, index) => {
+            const name = label.split(":")[0];
+            const candidate = candidates.find((item) => item.name === name);
+            const card = el("div", "candidate");
+            if (candidate && candidate.image) {
+                const img = el("img", "figure");
+                img.src = this.packFile(candidate.image);
+                img.alt = name;
+                card.append(img);
+            }
+            card.append(el("p", "meta", label + (index === question.recommended ? " (recommended)" : "")));
+            // An option without a candidate image is an action, such as drawing again.
+            const pick = el("button", "btn-primary", candidate ? `Use ${name}` : "Draw again");
+            pick.addEventListener("click", () => this.answer({ option: index }));
+            card.append(pick);
+            box.append(card);
+        });
+    }
+
+    async answer(reply) {
+        if (!this.question) return;
+        try {
+            const response = await fetch(`/api/tasks/${this.taskId}/answer`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: this.question.id, ...reply }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "the answer was refused");
+            $("blueprint-feedback").value = "";
+            $("blueprint-question").textContent = reply.text ? "Editing; the new candidate follows." : "Chosen.";
+            $("blueprint-feedback-row").classList.add("hidden");
+            this.question = null;
+        } catch (error) {
+            this.alert(error.message);
+        }
     }
 
     resetLive() {
@@ -126,6 +189,9 @@ class Dashboard {
         $("checks-list").replaceChildren(el("p", "empty", "No revision measured yet."));
         $("revision-timeline").replaceChildren(el("li", "empty", "No revisions yet."));
         $("render-meta").textContent = "";
+        $("blueprint-panel").classList.add("hidden");
+        $("blueprint-candidates").replaceChildren();
+        this.question = null;
     }
 
     follow(taskId) {
@@ -134,6 +200,7 @@ class Dashboard {
         const types = [
             "stage", "log", "message", "tool", "revision", "gate",
             "session", "result", "status", "stopped", "failed", "heartbeat",
+            "question", "answer", "blueprint",
         ];
         types.forEach((type) => {
             this.stream.addEventListener(type, (event) => this.onEvent(JSON.parse(event.data)));
@@ -141,6 +208,27 @@ class Dashboard {
         this.stream.onerror = () => {
             // EventSource reconnects and sends Last-Event-ID itself; nothing to do.
         };
+    }
+
+    // Before the pack exists (an arXiv download, a first read of the paper) there
+    // is no event log to follow; the task itself says what it is doing.
+    async watchPhase() {
+        const taskId = this.taskId;
+        while (this.taskId === taskId && this.lastSeq === 0) {
+            try {
+                const response = await fetch(`/api/tasks/${taskId}`);
+                const { task } = await response.json();
+                if (task.phase) $("task-status").textContent = task.phase;
+                if (["failed", "stopped"].includes(task.status)) {
+                    this.setStatus(task.status);
+                    if (task.error) this.appendLog(`— the run failed: ${task.error}`, "error");
+                    return;
+                }
+            } catch (error) {
+                return;  // the page is closing or the server is gone
+            }
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
     }
 
     onEvent(event) {
@@ -154,6 +242,17 @@ class Dashboard {
                 break;
             case "message":
                 this.onMessage(data);
+                break;
+            case "question":
+                this.onQuestion(data);
+                break;
+            case "answer":
+                this.appendLog(`— blueprint question answered: ${data.answer}`, "meta");
+                break;
+            case "blueprint":
+                this.appendLog(`— blueprint: ${data.chosen}`, "meta");
+                $("blueprint-question").textContent = `Blueprint: ${data.chosen}`;
+                $("blueprint-feedback-row").classList.add("hidden");
                 break;
             case "tool":
                 this.onTool(data);
@@ -399,7 +498,7 @@ class Dashboard {
         const figures = el("div", "grid-2 figures");
         const panels = [
             ["Final figure", pack.files.render ? this.packFile("exports/figure.png") : null],
-            ["Quick version", pack.files.draft ? this.packFile("draft/draft.png") : null],
+            ["Blueprint", pack.files.blueprint ? this.packFile("blueprint/blueprint.png") : null],
         ];
         panels.forEach(([caption, src]) => {
             const panel = el("div", "panel");

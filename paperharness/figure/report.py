@@ -1,7 +1,7 @@
 """The final report: what was asked, what the agent claimed, what the gate found, what you decided.
 
 ``report.md`` sits at the pack root. It is rebuilt from ``pack.json``, the
-spec, and the quick version's record whenever the result or the decision
+spec, and the candidates' records whenever the result or the decision
 changes, so it never disagrees with them.
 """
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from paperharness.canvas.checks import GATE_CLASSES
+from paperharness.figure.blueprint import screening_line
 from paperharness.figure.intent import (
     load_brief,
     load_questions,
@@ -18,6 +19,7 @@ from paperharness.figure.intent import (
 )
 from paperharness.figure.spec import FigureSpec, load_spec, spec_markdown, table_cell
 from paperharness.pack import Pack
+from paperharness.sources.paper import Paper
 from paperharness.utils.io import write_text_atomic
 
 #: Findings listed in the report; the rest are counted.
@@ -41,8 +43,9 @@ def render_report(pack: Pack) -> str:
         else None,
         _overview(pack, result),
         _verdict(pack, result),
-        _draft(pack),
+        _blueprint(pack),
         _questions(pack),
+        _summary(pack),
         _spec_section(pack, spec) if spec else None,
         _sessions(pack),
     ]
@@ -74,16 +77,11 @@ def _status(pack: Pack, result: dict[str, Any]) -> str:
 
 
 def _overview(pack: Pack, result: dict[str, Any]) -> str:
-    inputs, options = pack.meta["inputs"], pack.options
+    options = pack.options
     paper = pack.paper()
-    if inputs["kind"] == "pdf":
-        source = f"{table_cell(paper.title)} (`input/paper.pdf`, {paper.pages} pages)"
-        if mask := inputs.get("mask"):
-            source += f"; page {mask['page']} masked for evaluation"
-    else:
-        source = f"Idea (`input/idea.md`): {table_cell(paper.title)}"
     rows = [
-        ("Input", source),
+        ("Input", _input(pack, paper)),
+        ("Authors", _authors(paper)),
         ("Sketch", _sketch(pack)),
         ("Printed width", f"{options.width_cm:g} cm"),
         ("Style", table_cell(options.style) if options.style else None),
@@ -98,6 +96,47 @@ def _overview(pack: Pack, result: dict[str, Any]) -> str:
     lines = ["| | |", "|---|---|"]
     lines += [f"| {name} | {value} |" for name, value in rows if value]
     return "\n".join(lines)
+
+
+def _input(pack: Pack, paper: Paper) -> str:
+    """What the figure was made from, and where its text came from."""
+    inputs = pack.meta["inputs"]
+    title = table_cell(paper.title)
+    kind = inputs["kind"]
+    if kind == "idea":
+        return f"Idea (`input/idea.md`): {title}"
+    if kind == "latex":
+        return (
+            f"LaTeX project `{table_cell(Path(inputs['source']).name)}` "
+            f"(main file `{inputs['main']}`): {title}"
+        )
+    if kind == "arxiv":
+        text = (
+            "text from its LaTeX source"
+            if inputs.get("text_from") == "latex"
+            else "text from the PDF"
+        )
+        source = f"{inputs['source']}: {title} (`input/paper.pdf`, {paper.pages} pages; {text})"
+        source += "".join(
+            f". Note: {table_cell(note)}" for note in inputs.get("notes", [])
+        )
+    else:
+        source = f"{title} (`input/paper.pdf`, {paper.pages} pages)"
+    if mask := inputs.get("mask"):
+        source += f"; page {mask['page']} masked for evaluation"
+    return source
+
+
+def _authors(paper: Paper) -> str | None:
+    """The authors the extraction found, with the affiliations the source gave plainly."""
+    if not paper.authors:
+        return None
+    return table_cell(
+        "; ".join(
+            f"{a.name} ({a.affiliation})" if a.affiliation else a.name
+            for a in paper.authors
+        )
+    )
 
 
 def _sketch(pack: Pack) -> str:
@@ -184,23 +223,39 @@ def _first_sentence(text: str, limit: int = 200) -> str:
     return first if len(first) <= limit else first[: limit - 1] + "…"
 
 
-def _draft(pack: Pack) -> str:
-    draft = pack.meta["draft"] or {}
-    lines = ["## Quick version", ""]
-    if draft.get("status") == "ok":
-        source = " from the sketch" if draft.get("endpoint") == "edits" else ""
+def _blueprint(pack: Pack) -> str:
+    """The candidates, how the blueprint was chosen, and where every prompt is."""
+    blueprint = pack.meta.get("blueprint") or {}
+    candidates = blueprint.get("candidates") or []
+    lines = ["## Blueprint", ""]
+    if not candidates:
+        lines.append("No candidates were drawn.")
+        return "\n".join(lines)
+    chosen = blueprint.get("chosen")
+    if chosen:
+        by = {
+            "user": "you chose it",
+            "default": "taken as recommended; nobody chose",
+        }.get(blueprint.get("chosen_by") or "", "")
         lines += [
-            "![The quick version](draft/draft.png)",
+            "![The blueprint](blueprint/blueprint.png)",
             "",
-            f"`{draft['model']}`{source}, {draft['size']}, {draft['quality']} quality, "
-            f"{draft['elapsed_s']:.0f} s. It is delivered for reference; the gate does not judge it.",
+            f"The blueprint is **{chosen}** ({by}). The SVG reproduces its layout; "
+            "the spec decides its content.",
+            "",
         ]
-    elif draft.get("status") == "failed":
-        lines.append(
-            f"The image model failed, so the figure was drawn without it: {draft['error']}"
-        )
-    else:
-        lines.append("Not made (`--no-draft`).")
+    lines += ["| Candidate | Prompt | Screening |", "|---|---|---|"]
+    for candidate in candidates:
+        prompt = f"[{Path(candidate['prompt']).name}]({candidate['prompt']})"
+        if candidate.get("image"):
+            note = screening_line(candidate).split(": ", 1)[-1]
+        else:
+            note = f"failed: {candidate.get('error')}"
+        lines.append(f"| {candidate['name']} | {prompt} | {table_cell(note)} |")
+    for round_ in blueprint.get("rounds") or []:
+        if round_.get("feedback"):
+            lines.append("")
+            lines.append(f"- Edit of {round_['edit']}: {round_['feedback']}")
     return "\n".join(lines)
 
 
@@ -275,3 +330,22 @@ def _sessions(pack: Pack) -> str:
         "is in `.paperharness/revisions/`."
     )
     return "\n".join(lines)
+
+
+def _summary(pack: Pack) -> str | None:
+    """The requirements the spec was written from, and whether the user confirmed them."""
+    if not pack.summary_path.is_file():
+        return None
+    record = pack.meta.get("summary") or {}
+    if record.get("confirmed") and record.get("by") == "user":
+        status = f"You confirmed it (round {record['rounds']})."
+    elif record.get("confirmed"):
+        status = "Taken as written: nobody was asked to confirm it."
+    else:
+        status = "Not confirmed."
+    text = pack.summary_path.read_text(encoding="utf-8").strip()
+    # Demote the summary's own headings so they nest under this section.
+    body = "\n".join(
+        "##" + line if line.startswith("#") else line for line in text.splitlines()
+    )
+    return f"## Requirements summary\n\n{status}\n\n{body}"

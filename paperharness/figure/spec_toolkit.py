@@ -13,7 +13,11 @@ it with ``use_paper_figure`` before submitting the spec.
 With an :class:`~paperharness.figure.intent.Asker`, the session first asks the
 user what only they know (:meth:`ask_user`). The questions live in
 ``notes/questions.json`` and every answer lands in ``input/brief.json`` at
-once, so a resumed run picks up at the first unanswered question.
+once, so a resumed run picks up at the first unanswered question. Once the
+questions are done, the agent summarizes every requirement in
+``notes/brief.md`` and the user confirms it (:meth:`confirm_brief`); the spec
+and its image prompts are written from that confirmed summary, so an answer
+that changes the input (a ratio, a label) is not lost to the input's wording.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from paperharness.figure.intent import (
     Answer,
     Asker,
     Brief,
+    Question,
     load_brief,
     load_questions,
     save_brief,
@@ -37,15 +42,14 @@ from paperharness.fonts import (
     render_formula,
     tex_available,
 )
+from paperharness.imagegen import ImageSettings, same_ratio
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
+from paperharness.session.history import sha256
 from paperharness.sources.paper import Paper, PaperTools, crop_page
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess
 from paperharness.tools.toolkit import Toolkit, Verdict
-
-#: Allowed relative deviation of the spec's aspect ratio from the user's.
-USER_ASPECT_TOLERANCE = 0.01
 
 
 class SpecToolkit(Toolkit):
@@ -57,6 +61,7 @@ class SpecToolkit(Toolkit):
         pack: Pack,
         paper: Paper,
         asker: Asker | None = None,
+        images: ImageSettings | None = None,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
         control: RunControl | None = None,
@@ -72,6 +77,9 @@ class SpecToolkit(Toolkit):
         )
         self.pack = pack
         self.asker = asker
+        #: The image models: the spec writes one image prompt per layout
+        #: direction, at an aspect ratio they can draw.
+        self.images = images or ImageSettings()
         #: Answers so far; loaded from ``input/brief.json`` on first use so a
         #: resumed session continues where the last one stopped.
         self._brief: Brief | None = None
@@ -83,6 +91,7 @@ class SpecToolkit(Toolkit):
         # appears in the spec prompt exactly when the run may ask.
         if asker is not None:
             self.add_tool(self.ask_user)
+            self.add_tool(self.confirm_brief)
 
     @property
     def sketch_hint(self) -> str | None:
@@ -104,6 +113,13 @@ class SpecToolkit(Toolkit):
             *self._input_problems(spec.aspect_ratio, spec.sketch),
             *self._formula_problems(spec),
         ]
+        problems += self._aspect_question_problems()
+        problems += self._summary_problems()
+        if len(spec.image_prompts) != self.images.directions:
+            problems.append(
+                f"image_prompts has {len(spec.image_prompts)} prompt(s); write exactly "
+                f"{self.images.directions}, one per layout direction"
+            )
         if problems:
             return tool_error("invalid_spec", "\n".join(problems))
         digest = self.pack.freeze_spec(by="agent")
@@ -134,9 +150,13 @@ class SpecToolkit(Toolkit):
             question_id: Id of a question in notes/questions.json, written before the first ask.
         """
         if self.asker is None or self.brief is None:
-            return tool_error("no_asker", "This run does not ask the user; use the defaults.")
+            return tool_error(
+                "no_asker", "This run does not ask the user; use the defaults."
+            )
         if self.pack.spec_frozen:
-            return tool_error("spec_frozen", "The spec is frozen; questions are closed.")
+            return tool_error(
+                "spec_frozen", "The spec is frozen; questions are closed."
+            )
         try:
             questions = load_questions(self.pack.questions_path)
         except ValueError as exc:
@@ -154,7 +174,11 @@ class SpecToolkit(Toolkit):
             return ToolResult(data=_answer_payload(previous, repeated=True))
         if self.brief.finished:
             return ToolResult(
-                data={"answer": None, "finished": True, "note": "The user ended the questions."}
+                data={
+                    "answer": None,
+                    "finished": True,
+                    "note": "The user ended the questions.",
+                }
             )
         answer = self.asker.ask(question, accepted=self.brief)
         if answer.answer == "done":
@@ -209,18 +233,113 @@ class SpecToolkit(Toolkit):
                     )
         return problems
 
+    # Stateful: it records the user's confirmation in pack.json.
+    @tool
+    def confirm_brief(self) -> ToolResult:
+        """Show the user notes/brief.md, your summary of every requirement, and record their confirmation or correction. Call it once the questions are done and before writing the spec; after a correction, update the summary and call it again."""
+        if self.asker is None or self.brief is None:
+            return tool_error("no_asker", "This run does not ask the user.")
+        if self.pack.spec_frozen:
+            return tool_error("spec_frozen", "The spec is frozen.")
+        path = self.pack.summary_path
+        data = path.read_bytes() if path.is_file() else b""
+        text = data.decode("utf-8").strip()
+        if not text:
+            return tool_error("no_summary", "Write notes/brief.md first.")
+        rounds = (self.pack.meta.get("summary") or {}).get("rounds", 0) + 1
+        question = Question(
+            id=f"q-summary-{rounds}",
+            question="Here is everything the figure will follow. Is it right?\n\n"
+            + text,
+            why="The image prompts and the spec are written from this summary.",
+            options=["Yes, write the figure from it", "No: type what to change"],
+            recommended=0,
+        )
+        answer = self.asker.ask(question, accepted=self.brief)
+        confirmed = answer.option == 0 or answer.answer == "done"
+        record = {
+            "rounds": rounds,
+            "sha256": sha256(data),
+            "confirmed": confirmed,
+            # ``default`` when nobody was asked (--no-ask), so the report says so.
+            "by": "default" if answer.accepted_default else "user",
+            "correction": None if confirmed else answer.answer,
+        }
+        self.pack.update(summary=record)
+        if confirmed:
+            return ToolResult(
+                data={
+                    "confirmed": True,
+                    "note": "Write the spec and its image prompts from notes/brief.md.",
+                }
+            )
+        return ToolResult(
+            data={
+                "confirmed": False,
+                "correction": answer.answer,
+                "note": "Update notes/brief.md with this correction and call "
+                "confirm_brief again.",
+            }
+        )
+
+    def _summary_problems(self) -> list[str]:
+        """A run that asks writes the spec from a summary the user confirmed, unchanged since."""
+        if self.asker is None:
+            return []
+        record = self.pack.meta.get("summary") or {}
+        path = self.pack.summary_path
+        if not record.get("confirmed"):
+            return [
+                "Summarize every requirement in notes/brief.md and have the user "
+                "confirm it with confirm_brief before submitting the spec."
+            ]
+        if not path.is_file() or sha256(path.read_bytes()) != record["sha256"]:
+            return [
+                "notes/brief.md changed after the user confirmed it; call "
+                "confirm_brief again."
+            ]
+        return []
+
+    def _aspect_question_problems(self) -> list[str]:
+        """The aspect ratio must be asked when the command line did not give one.
+
+        The user's choice (2026-11-16): an aspect ratio nobody stated is asked,
+        always, even when the input suggests one ("approximately 3:1"); the
+        suggestion becomes the recommended answer. Only a run that may ask is
+        held to this, and the user may end the questions before it.
+        """
+        if self.asker is None or self.pack.options.aspect_ratio is not None:
+            return []
+        brief = self.brief
+        assert brief is not None
+        if brief.finished_by == "user":
+            return []
+        try:
+            questions = load_questions(self.pack.questions_path).questions
+        except ValueError:
+            questions = []
+        asked = [
+            q.id for q in questions if q.field == "aspect" and brief.answered(q.id)
+        ]
+        if asked:
+            return []
+        return [
+            'The aspect ratio is not settled: write a question with field "aspect" '
+            "(recommend the ratio the input suggests, if any), ask it with ask_user, "
+            "and set aspect_ratio from the answer."
+        ]
+
     def _input_problems(self, aspect_ratio: float, sketch: str) -> list[str]:
         """Where the spec contradicts the run's inputs."""
         problems = []
-        # Only a ratio given on thecommand line is machine-readable. One chosen in an
+        # Only a ratio given on the command line is machine-readable. One chosen in an
         # answer lives in prose; the agent copies it into the spec (the prompt
         # says so), and the report shows the answer the spec answers to.
         wanted = self.pack.options.aspect_ratio
-        if (
-            wanted is not None
-            and abs(aspect_ratio / wanted - 1) > USER_ASPECT_TOLERANCE
-        ):
+        if wanted is not None and not same_ratio(aspect_ratio, wanted):
             problems.append(f"aspect_ratio: the user asked for {wanted:.3g}; use it.")
+        if problem := self.images.aspect_problem(aspect_ratio):
+            problems.append(f"aspect_ratio: {problem}.")
         has_sketch = self.pack.sketch_path.is_file()
         if self.sketch_hint is not None and not has_sketch:
             problems.append(

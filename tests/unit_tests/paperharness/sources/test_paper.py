@@ -43,7 +43,7 @@ def test_markdown_headings_in_code_fences_are_ignored() -> None:
 
 def test_a_pdf_is_extracted_into_sections_and_page_images(tmp_path: Path) -> None:
     pdf = make_pdf(tmp_path / "paper.pdf", PAGES)
-    pack = create_pack(pdf, options=FigureOptions(draft=False), root=tmp_path / "pack")
+    pack = create_pack(pdf, options=FigureOptions(), root=tmp_path / "pack")
     paper = pack.paper()
     assert paper.pages == 2
     assert sorted(p.name for p in pack.pages_dir.iterdir()) == ["p1.png", "p2.png"]
@@ -68,9 +68,7 @@ def test_a_mask_removes_the_region_everywhere_the_agent_looks(tmp_path: Path) ->
             box.y1 / rect.height + 0.01,
         ),
     )
-    pack = create_pack(
-        pdf, options=FigureOptions(draft=False), mask=mask, root=tmp_path / "pack"
-    )
+    pack = create_pack(pdf, options=FigureOptions(), mask=mask, root=tmp_path / "pack")
     assert "SECRET" not in pack.paper_path.read_text(encoding="utf-8")
     assert "The encoder feeds a gate." in pack.paper_path.read_text(encoding="utf-8")
     with pymupdf.open(pack.pdf_path) as redacted:
@@ -86,7 +84,7 @@ def test_masks_are_parsed_strictly() -> None:
 
 
 def test_inputs_that_do_not_fit_together_are_refused(tmp_path: Path) -> None:
-    options = FigureOptions(draft=False)
+    options = FigureOptions()
     notes = tmp_path / "notes.docx"
     notes.write_bytes(b"x")
     with pytest.raises(ValueError, match="PDF"):
@@ -106,7 +104,7 @@ def test_a_sketch_image_is_stored_as_png(tmp_path: Path, renderer) -> None:
     pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 30, 20), 0).save(jpeg)
     pack = create_pack(
         TOY_PAPER,
-        options=FigureOptions(draft=False),
+        options=FigureOptions(),
         sketch=jpeg,
         root=tmp_path / "pack",
     )
@@ -115,8 +113,8 @@ def test_a_sketch_image_is_stored_as_png(tmp_path: Path, renderer) -> None:
 
 
 def test_packs_get_dated_names_under_the_home(isolated_home: Path) -> None:
-    first = create_pack(TOY_PAPER, options=FigureOptions(draft=False))
-    second = create_pack(TOY_PAPER, options=FigureOptions(draft=False))
+    first = create_pack(TOY_PAPER, options=FigureOptions())
+    second = create_pack(TOY_PAPER, options=FigureOptions())
     assert (
         first.root.parent == second.root.parent == (isolated_home / "packs").resolve()
     )

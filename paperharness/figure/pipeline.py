@@ -8,10 +8,13 @@ a run stopped (``docs/design.md`` §5):
 2. :func:`write_spec`: the first agent session writes the spec, which is
    frozen once accepted. A spec the user gives or edits is validated and
    frozen instead (:func:`adopt_user_spec`).
-3. :func:`make_draft`: the image model draws the quick version from the
-   spec's prompt, with the sketch as its input image. A failure is recorded
-   and the run goes on without it; resuming tries it again.
-4. :func:`draw`: the second agent session draws ``figure.svg`` under the gate.
+3. :func:`make_blueprint`: every configured image model draws every layout
+   direction of the spec (with the sketch as input image, if any); OCR
+   screens the candidates, and the user picks one or asks for edits
+   (:mod:`paperharness.figure.blueprint`). The run stops if nothing could
+   be drawn.
+4. :func:`draw`: the second agent session turns the blueprint into a layout,
+   which compiles into the first ``figure.svg``, and refines it under the gate.
 5. :func:`deliver` writes the exports, the report, and the result; a figure
    that passed is copied into the paper project. Otherwise the user decides
    (:func:`decide`).
@@ -19,34 +22,37 @@ a run stopped (``docs/design.md`` §5):
 
 from __future__ import annotations
 
-import math
 import shutil
+import tempfile
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import httpx
-
 from paperharness.canvas.render import Renderer
 from paperharness.evaluation.result import RunRecord
+from paperharness.figure.blueprint import choose_blueprint, make_candidates
 from paperharness.figure.intent import Asker
 from paperharness.figure.prompts import draw_prompts, spec_prompts
 from paperharness.figure.report import write_report
-from paperharness.figure.spec import FigureSpec, load_spec, spec_hash
+from paperharness.figure.spec import FigureSpec, load_spec
 from paperharness.figure.spec_toolkit import SpecToolkit
 from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
 from paperharness.fonts import tex_available
-from paperharness.imagegen import generate_image
+from paperharness.imagegen import ImageSettings
 from paperharness.pack import FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
 from paperharness.session.control import RunControl
-from paperharness.session.history import sha256
 from paperharness.session.runner import run_session
-from paperharness.sources.paper import Mask, extract_pdf, load_idea, pdf_title
+from paperharness.sources.acquire import Acquired, acquire
+from paperharness.sources.arxiv import ArxivClient
+from paperharness.sources.inputs import PaperInput, classify_input
+from paperharness.sources.latex_input import render_figures
+from paperharness.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
 from paperharness.tools.common import IMAGE_SUFFIXES, png_bytes
 from paperharness.utils.config import packs_dir
+from paperharness.utils.images import image_size
 from paperharness.utils.io import (
     write_bytes_atomic,
     write_json_atomic,
@@ -59,8 +65,8 @@ logger = get_logger("pipeline")
 
 TEMPLATE = Path(__file__).resolve().parent / "templates" / "blank.svg"
 #: Canvas width in SVG units; the height follows the spec's aspect ratio.
-#: Legibility depends only on font size relative to this width, so any width
-#: works; 1200 gives the agent room for detail.
+#: Only proportions matter (the figure is scaled to its printed width), so
+#: any width works; 1200 gives the agent room for detail.
 CANVAS_WIDTH = 1200
 #: Device pixels per canvas unit of ``exports/figure.png``.
 EXPORT_SCALE = 2.0
@@ -88,6 +94,14 @@ class AgentOptions:
     #: without the ``ask_user`` tool. A live object (it may read a terminal),
     #: so it is not a command-line value.
     asker: Asker | None = field(default=None, compare=False)
+    #: Who picks the blueprint among the candidates; ``None`` falls back to
+    #: ``asker``, and without either the best-screened candidate is taken.
+    chooser: Asker | None = field(default=None, compare=False)
+
+    @property
+    def picker(self) -> Asker | None:
+        """Who picks the blueprint: the chooser, else the asker."""
+        return self.chooser or self.asker
 
     def planner_for(
         self, pack: Pack, run_dir: Path, phase: str, extra_dirs: tuple[Path, ...] = ()
@@ -112,7 +126,7 @@ class AgentOptions:
 
 
 def create_pack(
-    source: Path,
+    source: Path | str,
     *,
     options: FigureOptions,
     sketch: Path | None = None,
@@ -120,11 +134,13 @@ def create_pack(
     spec: Path | None = None,
     mask: Mask | None = None,
     root: Path | None = None,
+    arxiv: ArxivClient | None = None,
 ) -> Pack:
-    """Create a pack from a paper PDF or an idea, and extract it once.
+    """Create a pack from a paper or an idea, and extract it once.
 
     Args:
-        source: A paper PDF, or an idea as Markdown or plain text.
+        source: A paper PDF, an arXiv ID or URL, a LaTeX project (a folder, an
+            archive, or a ``.tex`` file), or an idea as Markdown or plain text.
         options: What the user asked for.
         sketch: The user's preliminary drawing as a PNG or JPEG file.
         sketch_figure: The sketch is this figure of the paper, e.g. 'Fig. 2';
@@ -132,20 +148,64 @@ def create_pack(
         spec: A spec the user wrote; it is frozen at once and no spec session runs.
         mask: Region of the paper to remove before anyone sees it (evaluation).
         root: Pack directory; defaults to a new one under ``packs_dir()``.
+        arxiv: The arXiv client; tests pass one with a mock transport.
 
     Raises:
         ValueError: If the inputs do not fit together or the spec is invalid.
+        ArxivError: If arXiv has no such paper or cannot be reached.
+        LatexSourceError: If a LaTeX project has no readable paper in it.
     """
-    source = source.resolve()
-    if not source.is_file():
-        raise FileNotFoundError(f"no such file: {source}")
-    kind = "pdf" if source.suffix.lower() == ".pdf" else "idea"
-    if kind == "idea" and source.suffix.lower() not in (".md", ".txt"):
+    paper_input = classify_input(source)
+    _check_inputs(
+        paper_input, sketch=sketch, sketch_figure=sketch_figure, spec=spec, mask=mask
+    )
+    with tempfile.TemporaryDirectory(prefix="paperharness-") as scratch:
+        # Everything that can fail or wait on the network happens before the
+        # pack directory exists.
+        acquired = acquire(paper_input, Path(scratch), client=arxiv)
+        root = (root or new_pack_dir(packs_dir(), acquired.name)).resolve()
+        sketch_meta = None
+        if sketch is not None:
+            sketch_meta = {"kind": "image", "source": str(sketch.resolve())}
+        elif sketch_figure:
+            sketch_meta = {"kind": "paper_figure", "hint": sketch_figure}
+        inputs = {
+            "kind": acquired.kind,
+            **acquired.meta,
+            "mask": {"page": mask.page, "box": list(mask.box)}
+            if mask is not None
+            else None,
+            "sketch": sketch_meta,
+        }
+        pack = Pack.create(root, inputs=inputs, options=options)
+        logger.info("extracting %s into %s", acquired.meta["source"], root)
+        paper = _extract(pack, acquired, mask)
+    write_json_atomic(pack.sections_path, paper.to_dict())
+    write_text_atomic(pack.paper_path, paper.to_markdown())
+    if sketch is not None:
+        write_bytes_atomic(pack.sketch_path, png_bytes(sketch))
+    pack.save()
+    if spec is not None:
+        shutil.copyfile(spec, pack.spec_path)
+        adopt_user_spec(pack)
+    return pack
+
+
+def _check_inputs(
+    paper_input: PaperInput,
+    *,
+    sketch: Path | None,
+    sketch_figure: str | None,
+    spec: Path | None,
+    mask: Mask | None,
+) -> None:
+    """Refuse inputs that do not fit together, before anything is fetched or written."""
+    if paper_input.kind in ("idea", "latex") and (mask is not None or sketch_figure):
+        what = "an idea" if paper_input.kind == "idea" else "a LaTeX project"
         raise ValueError(
-            f"the input must be a PDF, or an idea as .md or .txt: {source.name}"
+            f"--mask and --sketch-figure need a paper PDF, and {what} has none: "
+            "give an arXiv ID or the paper's PDF"
         )
-    if kind == "idea" and (mask is not None or sketch_figure):
-        raise ValueError("--mask and --sketch-figure need a paper PDF")
     if sketch is not None and sketch_figure:
         raise ValueError("give --sketch or --sketch-figure, not both")
     if spec is not None and sketch_figure:
@@ -157,41 +217,38 @@ def create_pack(
         sketch.suffix.lower() not in IMAGE_SUFFIXES or not sketch.is_file()
     ):
         raise ValueError(f"the sketch must be a PNG or JPEG file: {sketch}")
-    name = (pdf_title(source) if kind == "pdf" else "") or source.stem
-    root = (root or new_pack_dir(packs_dir(), name)).resolve()
-    sketch_meta = None
-    if sketch is not None:
-        sketch_meta = {"kind": "image", "source": str(sketch.resolve())}
-    elif sketch_figure:
-        sketch_meta = {"kind": "paper_figure", "hint": sketch_figure}
-    inputs = {
-        "kind": kind,
-        "source": str(source),
-        "sha256": sha256(source.read_bytes()),
-        "mask": {"page": mask.page, "box": list(mask.box)}
-        if mask is not None
-        else None,
-        "sketch": sketch_meta,
-    }
-    pack = Pack.create(root, inputs=inputs, options=options)
-    logger.info("extracting %s into %s", source.name, root)
-    if kind == "pdf":
-        # With a mask, only the redacted copy enters the pack.
-        paper = extract_pdf(
-            source, out_pdf=pack.pdf_path, out_dir=pack.extracted_dir, mask=mask
+
+
+def _extract(pack: Pack, acquired: Acquired, mask: Mask | None) -> Paper:
+    """Write the acquired paper into the pack's ``input/`` and ``extracted/``."""
+    if acquired.idea is not None:
+        shutil.copyfile(acquired.idea, pack.idea_path)
+        return load_idea(pack.idea_path)
+    latex = acquired.latex
+    if acquired.pdf is not None:
+        # With a mask, only the redacted copy enters the pack. A paper whose text
+        # comes from LaTeX needs the PDF for its page images only.
+        pdf_paper = extract_pdf(
+            acquired.pdf,
+            out_pdf=pack.pdf_path,
+            out_dir=pack.extracted_dir,
+            mask=mask,
+            with_text=latex is None,
         )
+        paper = latex[0] if latex else pdf_paper
+        paper.pages = pdf_paper.pages
+        if acquired.record is not None:
+            paper.title = acquired.record.title
+            if not paper.authors:
+                paper.authors = [PaperAuthor(name) for name in acquired.record.authors]
     else:
-        shutil.copyfile(source, pack.idea_path)
-        paper = load_idea(pack.idea_path)
-    write_json_atomic(pack.sections_path, paper.to_dict())
-    write_text_atomic(pack.paper_path, paper.to_markdown())
-    if sketch is not None:
-        write_bytes_atomic(pack.sketch_path, png_bytes(sketch))
-    pack.save()
-    if spec is not None:
-        shutil.copyfile(spec, pack.spec_path)
-        adopt_user_spec(pack)
-    return pack
+        assert latex is not None
+        paper = latex[0]
+    if latex:
+        # The paper's own figures are not kept for an evaluation run: the method
+        # figure is the answer, and a file in the pack is a file the agent can read.
+        render_figures(paper, latex[1], pack.figures_dir, render=mask is None)
+    return paper
 
 
 # ---------------------------------------------------------------------------
@@ -220,26 +277,33 @@ def run(
     stop_after_spec: bool = False,
     events: Emit | None = None,
     control: RunControl | None = None,
+    images: ImageSettings | None = None,
 ) -> str:
     """Take a pack from where it stands to delivery, and return its status.
 
     The run stops early at ``new`` when the spec session ends without a frozen
     spec, and at ``spec_ready`` with ``stop_after_spec``.
 
+    Args:
+        images: The image models; read from ``config.toml`` when omitted.
+
     Raises:
-        ValueError: If the figure was already delivered, or a spec the user
-            edited is invalid.
+        ValueError: If the figure was already delivered, a spec the user
+            edited is invalid, or no image model is configured.
+        BlueprintError: If no candidate could be drawn.
     """
     if pack.meta["result"] is not None:
         raise ValueError(
             f"{pack.root.name} was already delivered ({pack.status}); record your "
             "decision with `paperharness decide`"
         )
+    # A missing or broken image configuration fails before any paid session.
+    images = images or ImageSettings.from_config()
     _enter("run", events, control)
     if pack.spec_frozen:
         adopt_user_spec(pack)
     else:
-        write_spec(pack, agent, events=events, control=control)
+        write_spec(pack, agent, images, events=events, control=control)
         if not pack.spec_frozen:
             return pack.status
     if stop_after_spec:
@@ -247,12 +311,10 @@ def run(
         return pack.status
     spec = load_spec(pack.spec_path)
     _end("spec", events)
-    # A quick version that failed is tried again: the endpoint may have been
-    # down or misconfigured.
-    if (pack.meta["draft"] or {}).get("status") in (None, "failed"):
-        _enter("draft", events, control)
-        make_draft(pack, spec)
-        _end("draft", events)
+    if not (pack.meta.get("blueprint") or {}).get("chosen"):
+        _enter("blueprint", events, control)
+        make_blueprint(pack, spec, images, agent.picker, events=events)
+        _end("blueprint", events)
     record = draw(pack, spec, agent, renderer, events=events, control=control)
     _enter("deliver", events, control)
     deliver(pack, renderer, record)
@@ -275,27 +337,29 @@ def run(
 def adopt_user_spec(pack: Pack) -> None:
     """Validate and freeze a spec the user wrote or edited; an unchanged frozen spec stays.
 
-    A changed spec also voids the quick version, which was drawn from the old one.
+    A changed spec also discards what was drawn from the old one: the
+    candidates and blueprint, the layout, and the figure compiled from it
+    (earlier revisions stay in the history). ``figure.svg`` restarts from the
+    template, so its canvas follows the new spec's aspect ratio.
 
     Raises:
         ValueError: With every problem listed, if the spec is missing or invalid.
     """
-    frozen = pack.meta["spec"]
-    if (
-        frozen is not None
-        and pack.spec_path.is_file()
-        and spec_hash(pack.spec_path) == frozen["sha256"]
-    ):
+    if pack.spec_frozen and pack.intact("spec"):
         return
     load_spec(pack.spec_path)
     pack.freeze_spec(by="user")
-    pack.update(draft=None)
+    shutil.rmtree(pack.blueprint_dir, ignore_errors=True)
+    pack.layout_path.unlink(missing_ok=True)
+    pack.source_path.unlink(missing_ok=True)
+    pack.update(blueprint=None, layout=None)
     logger.info("froze the spec the user gave")
 
 
 def write_spec(
     pack: Pack,
     agent: AgentOptions,
+    images: ImageSettings,
     *,
     events: Emit | None = None,
     control: RunControl | None = None,
@@ -307,13 +371,18 @@ def write_spec(
         pack=pack,
         paper=paper,
         asker=agent.asker,
+        images=images,
         trace_path=run_dir / "trace.jsonl",
         events=events,
         control=control,
     )
     try:
         system, user = spec_prompts(
-            pack, paper, may_ask=agent.asker is not None, formulas=tex_available()
+            pack,
+            paper,
+            may_ask=agent.asker is not None,
+            formulas=tex_available(),
+            images=images,
         )
         record = run_session(
             phase="spec",
@@ -332,42 +401,31 @@ def write_spec(
     return record
 
 
-def make_draft(
-    pack: Pack, spec: FigureSpec, *, transport: httpx.BaseTransport | None = None
+def make_blueprint(
+    pack: Pack,
+    spec: FigureSpec,
+    images: ImageSettings,
+    asker: Asker | None,
+    *,
+    events: Emit | None = None,
 ) -> dict[str, Any]:
-    """Ask the image model for the quick version; the outcome goes into ``pack.json``.
+    """Draw the candidates (unless a previous run did) and have the user choose the blueprint.
 
-    The quick version is delivered with the figure but never judged by the
-    gate. Without it, the draw session works from the spec and the sketch.
+    Raises:
+        BlueprintError: If no candidate could be drawn.
     """
-    if not pack.options.draft:
-        pack.update(draft={"status": "off"})
-        return pack.meta["draft"]
-    images = (
-        [("sketch.png", pack.sketch_path.read_bytes())]
-        if pack.sketch_path.is_file()
-        else []
-    )
-    logger.info("asking the image model for the quick version")
-    result = generate_image(
-        spec.image_prompt,
-        aspect_ratio=spec.aspect_ratio,
-        images=images,
-        transport=transport,
-    )
-    # The full provenance, prompt included, stays next to the image.
-    write_json_atomic(pack.draft_dir / "draft.json", result.provenance)
-    if result.png is not None:
-        write_bytes_atomic(pack.draft_path, result.png)
-    else:
-        logger.warning("no quick version: %s", result.error)
-    keys = ("model", "endpoint", "size", "quality", "elapsed_s", "error")
-    summary = {
-        "status": "ok" if result.png is not None else "failed",
-        **{key: result.provenance.get(key) for key in keys},
-    }
-    pack.update(draft=summary)
-    return summary
+    blueprint = pack.meta.get("blueprint") or {}
+    if not any(c.get("image") for c in blueprint.get("candidates", [])):
+        make_candidates(pack, spec, images)
+    if events is not None:
+        events(
+            "candidates",
+            {"candidates": pack.meta["blueprint"]["candidates"]},
+        )
+    chosen = choose_blueprint(pack, spec, images, asker)
+    if events is not None:
+        events("blueprint", {"chosen": chosen["name"], "image": chosen["image"]})
+    return chosen
 
 
 def ensure_source(pack: Pack, spec: FigureSpec) -> None:
@@ -403,7 +461,6 @@ def figure_toolkit(
         renderer=renderer,
         spec=spec,
         paper=pack.paper(),
-        print_width_pt=pack.options.print_width_pt,
         trace_path=trace_path,
         events=events,
         control=control,
@@ -431,17 +488,12 @@ def draw(
     )
     try:
         width, height = spec.canvas(CANVAS_WIDTH)
-        # The smallest font size, in canvas units, that prints at the minimum.
-        # Rounded up to a tenth, so the size the prompt states passes the check.
-        exact = toolkit.check_context.min_font_pt * width / pack.options.print_width_pt
-        min_font = math.ceil(exact * 10) / 10
         system, user = draw_prompts(
             pack,
-            pack.paper(),
             spec,
             canvas=(width, height),
-            min_font_units=min_font,
             guides_dir=str(GUIDES_DIR),
+            blueprint_size=image_size(pack.blueprint_path),
         )
         record = run_session(
             phase="draw",

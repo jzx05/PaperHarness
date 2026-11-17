@@ -359,3 +359,20 @@ details.panel summary {
 .report p { margin-bottom: 0.5rem; }
 .report ul { padding-left: 1.2rem; margin-bottom: 0.5rem; }
 .report h4:first-child { margin-top: 0; }
+
+/* Blueprint candidates, side by side; each keeps its whole image visible. */
+.candidates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin: 8px 0;
+}
+.candidate img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border, #d0d7de);
+}
+#blueprint-feedback {
+    flex: 1;
+}
+.hidden { display: none; }

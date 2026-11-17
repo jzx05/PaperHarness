@@ -8,7 +8,7 @@ from paperharness.canvas.checks import FIGURE_CHECKS, CheckContext, run_checks
 from paperharness.canvas.diff import diff_scenes
 from tests.unit_tests.helpers import edge, node, svg_doc
 
-#: A canvas the two-node figures below fill, so canvas_fill stays quiet.
+#: The canvas of the two-node figures below.
 WIDE = {"width": 560, "height": 230}
 
 
@@ -43,7 +43,7 @@ def test_structural_errors(measure) -> None:
     found = _findings(measure(svg_doc(
         node("node-a", 0, 0, 100, 50, "A")
         + edge("edge-x", "node-a", "node-missing", "M 100 25 L 200 25")
-        + '<g data-ph-role="node"><rect x="1" y="1" width="2" height="2"/></g>'
+        + '<g ph-role="node"><rect x="1" y="1" width="2" height="2"/></g>'
     )))  # fmt: skip
     assert found["edge_references"] == "error"
     assert found["semantic_ids"] == "error"
@@ -83,30 +83,77 @@ def test_floating_edges_are_errors_and_buried_tips_are_warnings(measure) -> None
     assert buried["edge_anchors"] == "warning"
 
 
-def test_small_text_fails_legibility(measure) -> None:
+def test_an_edge_through_another_node_fails(measure) -> None:
     svg = svg_doc(
-        node("node-a", 10, 10, 200, 60, "Encoder", size=8), width=1200, height=400
+        node("node-a", 10, 60, 120, 100, "A")
+        + node("node-b", 220, 60, 120, 100, "B")
+        + node("node-c", 430, 60, 120, 100, "C")
+        + edge("edge-a-c", "node-a", "node-c", "M 130 110 L 430 110"),
+        **WIDE,
     )
-    report = run_checks(measure(svg), ["min_font_size"], CheckContext())
-    assert report.classes()["legibility"]["passed"] is False
-    assert "Encoder" in report.findings[0].message
+    report = run_checks(measure(svg), ["edge_crosses_node"], CheckContext())
+    assert [f.ids for f in report.findings] == [("edge-a-c", "node-b")]
+    assert "passes through node-b for 1" in report.findings[0].message  # ~116 units
+    # Routed around B, the same edge is fine.
+    around = svg.replace("M 130 110 L 430 110", "M 70 160 L 70 200 L 490 200 L 490 160")
+    assert (
+        run_checks(measure(around), ["edge_crosses_node"], CheckContext()).findings
+        == []
+    )
 
 
-def test_content_must_fill_the_canvas(measure) -> None:
-    sparse = svg_doc(
-        node("node-a", 10, 150, 160, 100, "A")
-        + node("node-b", 1000, 150, 160, 100, "B"),
-        width=1200,
-        height=400,
+def test_an_edge_across_text_fails_and_labels_must_stay_off_lines(measure) -> None:
+    text = '<g id="label-note" ph-role="label"><text x="250" y="200" font-size="20">a note here</text></g>'
+    svg = svg_doc(
+        node("node-a", 10, 10, 120, 100, "A")
+        + node("node-b", 430, 10, 120, 100, "B")
+        + edge("edge-a-b", "node-a", "node-b", "M 70 110 L 70 195 L 490 195 L 490 110")
+        + text,
+        **WIDE,
     )
-    report = run_checks(measure(sparse), ["canvas_fill"], CheckContext())
-    assert len(report.findings) == 1
-    assert "25% of its height" in report.findings[0].message
-    # A full-canvas background is not content.
-    padded = sparse.replace(
-        "</svg>", '<rect x="0" y="0" width="1200" height="400" fill="#fff"/></svg>'
+    findings = run_checks(measure(svg), ["edge_crosses_text"], CheckContext()).findings
+    assert len(findings) == 1 and "a note here" in findings[0].message
+    # An edge's own label lying on another edge.
+    labelled = svg_doc(
+        node("node-a", 10, 10, 120, 80, "A")
+        + node("node-b", 430, 10, 120, 80, "B")
+        + node("node-c", 430, 140, 120, 80, "C")
+        + '<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b">'
+        '<path d="M 130 50 L 430 50"/><text x="280" y="185" font-size="16">ab</text></g>'
+        + edge("edge-a-c", "node-a", "node-c", "M 130 180 L 430 180"),
+        **WIDE,
     )
-    assert run_checks(measure(padded), ["canvas_fill"], CheckContext()).findings
+    findings = run_checks(
+        measure(labelled), ["edge_label_overlap"], CheckContext()
+    ).findings
+    assert [f.ids for f in findings] == [("edge-a-b", "edge-a-c")]
+
+
+def test_crossing_edges_and_group_reentry_are_warnings(measure) -> None:
+    svg = svg_doc(
+        node("node-a", 10, 10, 100, 60, "A")
+        + node("node-b", 450, 160, 100, 60, "B")
+        + node("node-c", 10, 160, 100, 60, "C")
+        + node("node-d", 450, 10, 100, 60, "D")
+        + edge("edge-a-b", "node-a", "node-b", "M 110 40 L 280 40 L 280 190 L 450 190")
+        + edge(
+            "edge-c-d",
+            "node-c",
+            "node-d",
+            "M 110 190 L 230 190 L 230 80 L 270 80 L 270 120 L 320 120 L 320 40 L 450 40",
+        )
+        + '<g id="group-g" ph-role="group"><rect x="200" y="100" width="100" height="40"/></g>',
+        **WIDE,
+    )
+    report = run_checks(
+        measure(svg), ["edge_crossing", "edge_group_reentry"], CheckContext()
+    )
+    assert report.passed
+    crossing = [f for f in report.findings if f.check == "edge_crossing"]
+    assert len(crossing) == 1 and crossing[0].severity == "warning"
+    assert "cross 1 time(s)" in crossing[0].message
+    reentry = [f for f in report.findings if f.check == "edge_group_reentry"]
+    assert [f.ids for f in reentry] == [("edge-c-d", "group-g")]
 
 
 def test_missing_assets(measure, tmp_path: Path) -> None:
@@ -143,7 +190,7 @@ def test_diff_tracks_added_removed_and_changed_objects(measure) -> None:
 def test_diff_ignores_containers_of_changed_objects(measure) -> None:
     def figure(label: str) -> str:
         return svg_doc(
-            '<g id="group-g" data-ph-role="group"><rect x="0" y="0" width="400" height="200"/>'
+            '<g id="group-g" ph-role="group"><rect x="0" y="0" width="400" height="200"/>'
             + node("node-a", 10, 10, 150, 50, label)
             + "</g>"
         )

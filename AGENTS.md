@@ -108,6 +108,11 @@ Read the relevant skill when the task calls for it.
 | Select and run checks for a change and report evidence | [verify-change](.agents/skills/verify-change/SKILL.md) |
 | Run the dev set or the PaperBanana-Bench regression and report results | [run-devset](.agents/skills/run-devset/SKILL.md) |
 | Connect a new coding agent as a planner backend | [add-planner](.agents/skills/add-planner/SKILL.md) |
+| Plan a figure with the user and write a brief for `paperharness new` (`/figure-brief`) | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
+| Run one real figure end to end and report it (`/run-figure`) | [run-figure](.agents/skills/run-figure/SKILL.md) |
 
-Skill sources live in `.agents/skills/`. `.claude/skills` links to that
+The product's own agent sessions load the skills in
+`paperharness/figure/skills/` (`intent` and `image-prompt` while writing the
+spec, `trace-blueprint` while drawing; see `PHASE_SKILLS` in
+`paperharness/planner/claude_code.py`). Development skill sources live in `.agents/skills/`. `.claude/skills` links to that
 directory and `CLAUDE.md` links to this file, so both clients share them.

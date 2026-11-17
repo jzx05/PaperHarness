@@ -32,7 +32,7 @@ def test_spec_ids_and_references_are_validated() -> None:
             relations=[],
         ),
         spec_data(aspect_ratio=5),
-        spec_data(image_prompt="too short"),
+        spec_data(image_prompts=["too short"]),
         spec_data(colour="blue"),
     ]
     for data in bad:

@@ -44,6 +44,35 @@ class PaperSection:
 
 
 @dataclass
+class PaperFigure:
+    """A figure of a paper that came as LaTeX: its caption, and the files that draw it."""
+
+    #: The number the paper prints ("Fig. 2").
+    number: int
+    caption: str
+    #: ``\\label`` of the figure, e.g. ``fig:architecture``; empty if it has none.
+    label: str = ""
+    #: Graphics files as the source names them, in order (``Figures/a.pdf``).
+    files: list[str] = field(default_factory=list)
+    #: ID of the section the figure sits in.
+    section: str = ""
+    #: The rendered figure, as paths under ``extracted/`` (``figures/fig02.png``),
+    #: one per graphics file that could be rendered.
+    images: list[str] = field(default_factory=list)
+    #: Why a graphics file has no image: hidden for an evaluation, an EPS file,
+    #: or a file the source names but the project lacks. Empty if all rendered.
+    missing: str = ""
+
+
+@dataclass
+class PaperAuthor:
+    """An author and, where the source says it plainly, their institution."""
+
+    name: str
+    affiliation: str = ""
+
+
+@dataclass
 class Paper:
     """A paper split into sections."""
 
@@ -51,6 +80,9 @@ class Paper:
     sections: list[PaperSection] = field(default_factory=list)
     #: Number of PDF pages rendered to ``extracted/pages/``; 0 for an idea.
     pages: int = 0
+    #: Figures with captions, when the paper came as LaTeX; empty for a PDF or an idea.
+    figures: list[PaperFigure] = field(default_factory=list)
+    authors: list[PaperAuthor] = field(default_factory=list)
 
     def outline(self) -> list[dict[str, Any]]:
         """Section IDs, titles, levels, and sizes."""
@@ -92,15 +124,21 @@ class Paper:
             "title": self.title,
             "pages": self.pages,
             "sections": [asdict(s) for s in self.sections],
+            "figures": [asdict(f) for f in self.figures],
+            "authors": [asdict(a) for a in self.authors],
         }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Paper:
         """Read back a paper written by :meth:`to_dict`."""
+        # ``figures`` and ``authors`` are new: a pack extracted before LaTeX input
+        # existed has neither, and reads as a paper without them.
         return cls(
             title=data["title"],
             pages=int(data.get("pages", 0)),
             sections=[PaperSection(**section) for section in data["sections"]],
+            figures=[PaperFigure(**figure) for figure in data.get("figures", [])],
+            authors=[PaperAuthor(**author) for author in data.get("authors", [])],
         )
 
 
@@ -190,7 +228,14 @@ def _valid_box(values: list[float]) -> bool:
     return 0 <= left < right <= 1 and 0 <= top < bottom <= 1
 
 
-def extract_pdf(pdf: Path, *, out_pdf: Path, out_dir: Path, mask: Mask | None) -> Paper:
+def extract_pdf(
+    pdf: Path,
+    *,
+    out_pdf: Path,
+    out_dir: Path,
+    mask: Mask | None,
+    with_text: bool = True,
+) -> Paper:
     """Extract a PDF into sections and page images.
 
     Args:
@@ -200,6 +245,9 @@ def extract_pdf(pdf: Path, *, out_pdf: Path, out_dir: Path, mask: Mask | None) -
         out_dir: The pack's ``extracted/`` directory.
         mask: Region to redact first: its text, images, and drawings are removed
             before text extraction and page rendering.
+        with_text: Also convert the text to sections. A paper whose text comes
+            from its LaTeX source needs only the page images, and the conversion
+            is the slow part; the result then has no sections.
     """
     # Imported here: PyMuPDF is optional (the ``pdf`` extra).
     try:
@@ -225,14 +273,16 @@ def extract_pdf(pdf: Path, *, out_pdf: Path, out_dir: Path, mask: Mask | None) -
         digits = len(str(document.page_count))
         for number, page in enumerate(document, start=1):
             page.get_pixmap(dpi=PAGE_DPI).save(pages_dir / f"p{number:0{digits}d}.png")
+        title = (document.metadata or {}).get("title", "").strip()
+        count = document.page_count
+        if not with_text:
+            return Paper(title=title or pdf.stem, pages=count)
         # pymupdf4llm prints parser notes to stdout, which belongs to the CLI's
         # JSON output (and to the MCP protocol in ``paperharness mcp``).
         with contextlib.redirect_stdout(io.StringIO()):
             markdown = pymupdf4llm.to_markdown(
                 document, use_ocr=False, show_progress=False
             )
-        title = (document.metadata or {}).get("title", "").strip()
-        count = document.page_count
     paper = split_markdown(markdown, title=title or pdf.stem)
     if title:
         paper.title = title
@@ -298,14 +348,24 @@ class PaperTools:
 
     @tool(readonly=True)
     def paper_outline(self) -> ToolResult:
-        """List the paper's sections with IDs, titles, and sizes, and its page count."""
-        return ToolResult(
-            data={
-                "title": self._paper.title,
-                "pages": self._paper.pages,
-                "sections": self._paper.outline(),
-            }
-        )
+        """List the paper's sections with IDs, titles, and sizes, its page count, and its figures with their captions and image files."""
+        data: dict[str, Any] = {
+            "title": self._paper.title,
+            "pages": self._paper.pages,
+            "sections": self._paper.outline(),
+        }
+        if self._paper.figures:
+            data["figures"] = [
+                {
+                    "number": figure.number,
+                    "section": figure.section,
+                    "caption": figure.caption[:240],
+                    "images": figure.images,
+                    **({"missing": figure.missing} if figure.missing else {}),
+                }
+                for figure in self._paper.figures
+            ]
+        return ToolResult(data=data)
 
     @tool(readonly=True)
     def read_paper(self, section: str, max_chars: int = 20_000) -> ToolResult:

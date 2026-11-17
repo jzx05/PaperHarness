@@ -1,14 +1,14 @@
 """SVG source to scene: annotations from the source, geometry from the browser.
 
 The parser follows the representation contract in ``docs/representation.md``:
-elements carrying ``data-ph-role`` plus a stable ``id`` become semantic
+elements carrying ``ph-role`` plus a stable ``id`` become semantic
 objects (nodes, edges, groups, labels); any other element with an ``id``
 becomes a plain ``element`` object so diffs still track it.
 
 The source supplies only structure: roles, IDs, labels, ownership, edge
 endpoints by ID, and text content. Every coordinate, box, and font size comes
 from the browser (:mod:`paperharness.canvas.render`): :func:`annotate_indices`
-tags every element with ``data-ph-idx`` in a copy of the source, the browser
+tags every element with ``ph-idx`` in a copy of the source, the browser
 measures that copy, and :func:`parse_svg` maps the measurements back to the
 elements by index.
 
@@ -35,8 +35,8 @@ if TYPE_CHECKING:
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK_NS = "http://www.w3.org/1999/xlink"
 #: Maps browser measurements back to elements (see :func:`annotate_indices`).
-INDEX_ATTR = "data-ph-idx"
-ROLE_ATTR = "data-ph-role"
+INDEX_ATTR = "ph-idx"
+ROLE_ATTR = "ph-role"
 
 # Register the usual prefixes so serialize() writes SVG as the default
 # namespace and uses xlink:, inkscape:, sodipodi: instead of ns0:, ns1:, ...
@@ -115,7 +115,7 @@ def serialize(root: ET.Element) -> str:
 
 
 def annotate_indices(text: str) -> str:
-    """Return a copy of the source with ``data-ph-idx`` on every element.
+    """Return a copy of the source with ``ph-idx`` on every element.
 
     Indices follow :func:`iter_elements` order, the same order
     :func:`parse_svg` numbers elements in, so a measurement taken on the
@@ -125,6 +125,18 @@ def annotate_indices(text: str) -> str:
     for index, element in enumerate(iter_elements(root)):
         element.set(INDEX_ATTR, str(index))
     return serialize(root)
+
+
+def sub_element(parent: ET.Element, tag: str, **attributes: object) -> ET.Element:
+    """Append an SVG element; keyword names use ``_`` for ``-`` (``stroke_width``).
+
+    Values are stringified, so callers pass numbers as they are.
+    """
+    return ET.SubElement(
+        parent,
+        f"{{{SVG_NS}}}{tag}",
+        {key.replace("_", "-"): str(value) for key, value in attributes.items()},
+    )
 
 
 def find_by_id(root: ET.Element, element_id: str) -> ET.Element | None:
@@ -176,7 +188,7 @@ def canvas_box(root: ET.Element) -> tuple[BBox, list[str]]:
 class _Info:
     """What the parser knows about one rendered element."""
 
-    #: Position in :func:`iter_elements` order, equal to the ``data-ph-idx``.
+    #: Position in :func:`iter_elements` order, equal to the ``ph-idx``.
     index: int
     element: ET.Element
     tag: str
@@ -190,6 +202,7 @@ class _Info:
     box: BBox | None = None
     font_size: float | None = None
     ends: tuple[tuple[float, float], tuple[float, float]] | None = None
+    points: tuple[tuple[float, float], ...] | None = None
 
 
 def parse_svg(text: str, measured: Mapping[int, Measured]) -> Scene:
@@ -222,6 +235,8 @@ def parse_svg(text: str, measured: Mapping[int, Measured]) -> Scene:
         info.font_size = item.font_size
         if item.ends is not None:
             info.ends = tuple((x - canvas.x, y - canvas.y) for x, y in item.ends)  # type: ignore[assignment]
+        if item.points is not None:
+            info.points = tuple((x - canvas.x, y - canvas.y) for x, y in item.points)
     scene = Scene(width=canvas.w, height=canvas.h, warnings=warnings)
     _build_objects(scene, infos)
     return scene
@@ -309,10 +324,10 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
             # <svg> elements measure as their viewport, not as drawn content.
             bbox=info.box if info.tag != "svg" else None,
             parent=info.owner,
-            label=info.element.get("data-ph-label"),
-            source=info.element.get("data-ph-source"),
-            edge_from=info.element.get("data-ph-from"),
-            edge_to=info.element.get("data-ph-to"),
+            label=info.element.get("ph-label"),
+            source=info.element.get("ph-source"),
+            edge_from=info.element.get("ph-from"),
+            edge_to=info.element.get("ph-to"),
             attrs={k: v for k in KEPT_ATTRS if (v := info.element.get(k)) is not None},
             element_index=info.index,
         )
@@ -329,15 +344,11 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
                     element_index=info.index,
                 )
             )
-            # Every enclosing object collects the text and its smallest size;
-            # labels below use only directly owned text.
+            # Every enclosing object collects the text; labels below use
+            # only directly owned text.
             for object_id in info.chain:
                 if (obj := scene.objects.get(object_id)) is not None:
                     obj.texts.append(info.text)
-                    if info.font_size and (
-                        obj.min_font_size is None or info.font_size < obj.min_font_size
-                    ):
-                        obj.min_font_size = info.font_size
 
     own_texts: dict[str, list[str]] = {}
     for run in scene.texts:
@@ -351,16 +362,18 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
             obj.frame = _frame_of(obj, infos)
         if obj.role == "edge":
             # The first line-like shape inside the edge, in document order.
-            obj.endpoints = next(
-                (info.ends for info in infos if obj.id in info.chain and info.ends),
-                None,
+            line = next(
+                (info for info in infos if obj.id in info.chain and info.ends), None
             )
+            if line is not None:
+                obj.endpoints = line.ends
+                obj.route = list(line.points or line.ends or ())
 
 
 def _frame_of(obj: SceneObject, infos: list[_Info]) -> BBox | None:
     """Box of the shape that frames ``obj``, or ``None``.
 
-    In order of preference: the first element marked ``data-ph-frame``
+    In order of preference: the first element marked ``ph-frame``
     anywhere inside the object (nested objects included), the object's own
     element when it is a shape, then the first shape without a role that the
     object directly owns.
@@ -368,7 +381,7 @@ def _frame_of(obj: SceneObject, infos: list[_Info]) -> BBox | None:
     for info in infos:
         if (
             obj.id in info.chain
-            and info.element.get("data-ph-frame") is not None
+            and info.element.get("ph-frame") is not None
             and info.box
         ):
             return info.box

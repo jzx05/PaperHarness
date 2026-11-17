@@ -1,7 +1,10 @@
 # Figure style guide
 
-Defaults for method and framework figures. Follow the paper's existing figure
-style when the user provides one.
+Defaults for method and framework figures. The blueprint comes first: its
+layout, palette, outlines, and icons are what the figure reproduces, and the
+compiled figure starts with colors and sizes measured from it. Use these
+defaults where the blueprint leaves something open, and for the text rules,
+which always hold.
 
 ## Layout
 
@@ -25,16 +28,15 @@ style when the user provides one.
 ## Text
 
 - One sans-serif family at the regular weight, for every text. The canvas root
-  names `Liberation Sans` first, and `render_formula` typesets formulas in the
+  names `Liberation Sans` first, and `place_formulas` typesets formulas in the
   same face, so labels and math look alike. Keep the root's `font-family`, and
   do not set `font-weight` on text: hierarchy comes from size.
-- Text ink is near-black (`#05090e`), like the quick version's text. Slate
+- Text ink is near-black (`#05090e`), like the image models' text. Slate
   grays such as `#2d3748` make the same strokes read thinner.
-- Sizes follow the smallest `font-size` the drawing prompt gives (the one that
-  prints at 6 pt): annotations at that size or a little above, node labels
-  about 1.3 times it, stage titles about 1.6 times.
+- Sizes follow the blueprint. Where it leaves a size open, keep its ratios:
+  node labels about 1.3 times the annotations, stage titles about 1.6 times.
 - Use the paper's terminology and symbols exactly. Prefer short noun phrases.
-- Math: a `$...$` in a label is typeset with `render_formula`, never drawn with
+- Math: a `$...$` in a label is typeset with `place_formulas`, never drawn with
   text or `<tspan>`; the gate checks it. Symbols in a label without `$`, such as
   an arrow label `score < τ`, stay plain text.
 

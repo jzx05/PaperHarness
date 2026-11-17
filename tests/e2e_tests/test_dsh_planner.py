@@ -40,9 +40,7 @@ def _run(tmp_path: Path, renderer, responses: list[dict]) -> tuple[dict, list[di
         }
     ]
     patch.write_text(json.dumps(rows), encoding="utf-8")
-    pack = create_pack(
-        TOY_PAPER, options=FigureOptions(draft=False), root=tmp_path / "pack"
-    )
+    pack = create_pack(TOY_PAPER, options=FigureOptions(), root=tmp_path / "pack")
     pack.spec_path.write_text(json.dumps(spec_data()), encoding="utf-8")
     pack.freeze_spec(by="user")
     run_dir = pack.new_run_dir("draw")

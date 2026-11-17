@@ -54,6 +54,7 @@ from paperharness.planner.base import (
     strip_mcp_prefix,
 )
 from paperharness.planner.registry import PlannerContext
+from paperharness.planner.runtime import converse
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
@@ -77,15 +78,19 @@ PARENT_SESSION_KEYS = re.compile(
 #: File (next to the transcript) holding the appended domain instructions.
 APPEND_PROMPT_FILE = "append_system_prompt.md"
 
-#: The harness's own skill, shipped with the package and loaded as a local
+#: The harness's own skills, shipped with the package, each loaded as a local
 #: plugin. ``setting_sources=[]`` disables every other discovery path, and a
 #: plugin directory is the one that still loads: skills are unaffected by the
-#: caller's configuration. The plugin and its skill share the name ``intent``,
-#: so the session sees it as ``intent:intent``.
-SKILL_PLUGIN_DIR = (
-    Path(__file__).resolve().parent.parent / "figure" / "skills" / "intent"
-)
-SKILL_NAME = "intent:intent"
+#: caller's configuration. Each plugin and its skill share a name, so the
+#: session sees ``intent`` as ``intent:intent``.
+SKILLS_DIR = Path(__file__).resolve().parent.parent / "figure" / "skills"
+#: The skills each session loads: how to settle intent and write the image
+#: prompts while writing the spec, and how to trace and refine the blueprint
+#: while drawing.
+PHASE_SKILLS = {
+    "spec": ("intent", "image-prompt"),
+    "draw": ("trace-blueprint",),
+}
 
 #: Claude Code's file tools and the input fields that hold their paths. An
 #: absolute Glob pattern is checked as well (see ``tool_paths``).
@@ -181,6 +186,7 @@ class ClaudeCodePlanner(Planner):
             effort=context.effort,
             builtin_tools=builtins,
             transcript_path=context.transcript_path,
+            skills=PHASE_SKILLS.get(context.phase, ()),
         )
 
     def __init__(
@@ -194,8 +200,11 @@ class ClaudeCodePlanner(Planner):
         builtin_tools: Sequence[str] = ("Read", "Write", "Edit", "Glob", "Grep"),
         settings_path: Path | None = None,
         environ: Mapping[str, str] | None = None,
+        skills: Sequence[str] = (),
     ) -> None:
         self._cwd = cwd
+        #: Names of the skill plugins under :data:`SKILLS_DIR` this session loads.
+        self._skills = list(skills)
         self._transcript_path = transcript_path
         self._extra_dirs = list(extra_dirs)
         self._model = model
@@ -247,18 +256,21 @@ class ClaudeCodePlanner(Planner):
             extra_args={"append-system-prompt-file": str(prompt_file)},
             env=self._environment(),
             # `tools` limits Claude Code's built-in tools to these; `allowed_tools`
-            # pre-approves them, every harness tool, and the one skill, so the
+            # pre-approves them, every harness tool, and the skills, so the
             # unattended run never waits on a permission prompt.
             tools=self._builtin_tools,
             allowed_tools=[*self._builtin_tools, *tool_names, "Skill"],
             mcp_servers={MCP_SERVER_NAME: _sdk_server(sdk, toolkit)},
             hooks=harness_hooks(sdk, toolkit),
             add_dirs=[str(path) for path in self._extra_dirs],
-            # The intent skill is a local plugin: the only skill source that
-            # works with no setting sources, and one that never reads the
-            # caller's own configuration.
-            plugins=[{"type": "local", "path": str(SKILL_PLUGIN_DIR)}],
-            skills=[SKILL_NAME],
+            # Skills are local plugins: the only skill source that works with no
+            # setting sources, and one that never reads the caller's own
+            # configuration.
+            plugins=[
+                {"type": "local", "path": str(SKILLS_DIR / name)}
+                for name in self._skills
+            ],
+            skills=[f"{name}:{name}" for name in self._skills],
             setting_sources=[],
             effort=self._effort,
             max_buffer_size=MAX_MESSAGE_BYTES,
@@ -281,11 +293,16 @@ class ClaudeCodePlanner(Planner):
         error: str | None = None
         try:
             async with sdk.ClaudeSDKClient(options=options) as client:
-                recorder.user(user_message)
-                await client.query(user_message)
-                # The response stream ends with the ResultMessage, once the Stop
-                # hook has let the agent stop.
-                await _drain(client, recorder)
+
+                async def turn(text: str) -> bool:
+                    recorder.user(text)
+                    await client.query(text)
+                    # The response stream ends with the ResultMessage, once the
+                    # Stop hook has let the agent stop, or once Claude Code
+                    # gave up on a dropped stream (it retries twice itself).
+                    return await _drain(client, recorder)
+
+                await converse(turn, user_message)
         except Exception as exc:
             logger.exception("Claude Agent SDK session failed")
             error = f"{type(exc).__name__}: {exc}"
@@ -303,10 +320,15 @@ class ClaudeCodePlanner(Planner):
         )
 
 
-async def _drain(client: Any, recorder: _Recorder) -> None:
-    """Record every message; ``receive_response`` stops after the ResultMessage."""
+async def _drain(client: Any, recorder: _Recorder) -> bool:
+    """Record every message of one response; whether its stream dropped.
+
+    ``receive_response`` stops after the ResultMessage.
+    """
+    recorder.dropped = False
     async for message in client.receive_response():
         recorder.observe(message)
+    return recorder.dropped
 
 
 def harness_hooks(sdk: Any, toolkit: Toolkit) -> dict[str, list[Any]]:
@@ -457,6 +479,10 @@ class _Recorder:
         self.cost_usd: float | None = None
         self.usage: dict[str, Any] = {}
         self.error: str | None = None
+        #: Whether the last response ended because the stream dropped: Claude
+        #: Code then answers with a synthetic assistant message carrying an
+        #: ``error`` instead of the model's reply.
+        self.dropped = False
         self.results = 0
         #: The model Claude Code reports at start, which a relay may choose.
         self.model: str | None = None
@@ -491,6 +517,8 @@ class _Recorder:
             self._emit("message", {"kind": "init", "model": self.model})
         self._write({"type": kind, "data": _jsonable(message)})
         if kind == "AssistantMessage":
+            if getattr(message, "error", None):
+                self.dropped = True
             for block in getattr(message, "content", []) or []:
                 if type(block).__name__ == "ToolUseBlock":
                     name = strip_mcp_prefix(getattr(block, "name", "tool"))
@@ -534,10 +562,13 @@ class _Recorder:
                 for key, value in usage.items():
                     if isinstance(value, int):
                         self.usage[key] = self.usage.get(key, 0) + value
-            if getattr(message, "is_error", False):
-                self.error = (
-                    f"Claude Agent SDK result: {getattr(message, 'subtype', 'error')}"
-                )
+            # The last response decides: one that continued after a dropped
+            # stream and ended well clears the earlier error.
+            self.error = (
+                f"Claude Agent SDK result: {getattr(message, 'subtype', 'error')}"
+                if getattr(message, "is_error", False)
+                else None
+            )
 
     def _emit(self, event_type: str, data: dict[str, Any]) -> None:
         if self._events is not None:

@@ -1,4 +1,4 @@
-"""Atomic file writes: write a sibling temporary file, then rename over the target.
+"""JSON reads, and atomic file writes: write a sibling temporary file, then rename over the target.
 
 A reader sees the old file or the new one, never a partial write. The
 temporary file sits in the target's directory because a rename is atomic only
@@ -39,3 +39,8 @@ def write_json_atomic(path: Path, value: Any) -> Path:
     """Write ``value`` as indented UTF-8 JSON atomically and return ``path``."""
     text = json.dumps(value, indent=2, ensure_ascii=False, default=str) + "\n"
     return write_text_atomic(path, text)
+
+
+def read_json(path: Path) -> Any:
+    """Read a UTF-8 JSON file, the counterpart of :func:`write_json_atomic`."""
+    return json.loads(path.read_text(encoding="utf-8"))

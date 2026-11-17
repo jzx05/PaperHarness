@@ -28,12 +28,19 @@ from sse_starlette.sse import EventSourceResponse
 from paperharness.dashboard.runner import Task, start_task
 from paperharness.figure import pipeline
 from paperharness.figure.spec import load_spec, spec_markdown
+from paperharness.imagegen import ImageSettings
 from paperharness.pack import FigureOptions, Pack
 from paperharness.session.events import read_events
+from paperharness.sources.arxiv import ArxivId
+from paperharness.sources.inputs import IDEA_SUFFIXES, LATEX_SUFFIXES
 from paperharness.utils.config import packs_dir
+from paperharness.utils.io import read_json
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("dashboard")
+
+#: What an upload may be: a paper, an idea, or a LaTeX project as an archive or one file.
+UPLOAD_SUFFIXES = (".pdf", *IDEA_SUFFIXES, *LATEX_SUFFIXES)
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -66,38 +73,60 @@ def create_app() -> FastAPI:
     async def create_task(
         # FastAPI's file parameters are marker calls, not default values;
         # ruff cannot tell them from a mutable default.
-        input_file: UploadFile = File(...),  # noqa: B008
+        input_file: UploadFile | None = File(None),  # noqa: B008
         sketch: UploadFile | None = File(None),  # noqa: B008
+        arxiv: str = Form(""),
         stop_after_spec: bool = Form(False),
         width_cm: float = Form(17.5),
         aspect: float | None = Form(None),
         style: str = Form(""),
         caption: str = Form(""),
         copy_to: str = Form(""),
-        draft: bool = Form(True),
     ) -> JSONResponse:
         """Upload the inputs and start a run.
 
-        ``input_type`` is read from the suffix: ``.pdf`` is a paper, ``.md`` or
-        ``.txt`` an idea. ``aspect`` and ``width_cm`` become binding figure
-        options; ``style`` and ``caption`` join the options' style note.
+        The paper is an uploaded file or an arXiv ID or URL, one of the two. A
+        file's kind is read from its suffix: ``.pdf`` is a paper, ``.md`` or
+        ``.txt`` an idea, and ``.zip``, ``.tar.gz``, ``.tgz``, or ``.tex`` a LaTeX
+        project. ``aspect`` (default ``[image] aspect``) binds the canvas and must
+        be one of ``[image] aspects``; ``width_cm`` is recorded for the prompts;
+        ``style`` and ``caption`` join the options' style note.
         """
-        suffix = Path(input_file.filename or "").suffix.lower()
-        if suffix not in (".pdf", ".md", ".txt"):
+        arxiv = arxiv.strip()
+        has_file = input_file is not None and bool(input_file.filename)
+        if has_file == bool(arxiv):
             return JSONResponse(
-                {"error": "the input must be a PDF, or an idea as .md or .txt"},
+                {"error": "give a paper file or an arXiv ID: one of the two"},
                 status_code=400,
             )
-        if aspect is not None and not 1 / 3 <= aspect <= 3:
+        if arxiv and ArxivId.parse(arxiv) is None:
             return JSONResponse(
-                {"error": "the aspect ratio must be between 1:3 and 3:1"},
+                {
+                    "error": f"not an arXiv ID or URL: {arxiv!r} (for example 2605.11987)"
+                },
                 status_code=400,
             )
+        if has_file:
+            suffix = Path(input_file.filename or "").suffix.lower()
+            if suffix not in UPLOAD_SUFFIXES:
+                return JSONResponse(
+                    {
+                        "error": "the input must be a PDF, a LaTeX project (.zip, .tar.gz, "
+                        ".tgz, or .tex), or an idea as .md or .txt"
+                    },
+                    status_code=400,
+                )
+        try:
+            aspect = ImageSettings.from_config().resolve_aspect(aspect)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         task_id = uuid.uuid4().hex[:8]
         uploads = _uploads_root() / task_id
         uploads.mkdir(parents=True, exist_ok=True)
-        input_path = uploads / Path(input_file.filename or f"input{suffix}").name
-        input_path.write_bytes(await input_file.read())
+        source: str | Path = arxiv
+        if has_file:
+            source = uploads / Path(input_file.filename or "input").name
+            source.write_bytes(await input_file.read())
         sketch_path = None
         if sketch is not None and sketch.filename:
             sketch_path = uploads / Path(sketch.filename).name
@@ -106,20 +135,19 @@ def create_app() -> FastAPI:
         note = " · ".join(part for part in (style.strip(), caption.strip()) if part)
         task = Task(
             id=task_id,
-            input_path=input_path,
+            source=source,
             sketch_path=sketch_path,
             options=FigureOptions(
                 width_cm=width_cm,
                 aspect_ratio=aspect,
                 style=note,
-                draft=draft,
                 copy_to=copy_to.strip() or None,
             ),
             stop_after_spec=stop_after_spec,
         )
         TASKS[task_id] = task
         start_task(task)
-        logger.info("task %s started from %s", task_id, input_path.name)
+        logger.info("task %s started from %s", task_id, task.label)
         return JSONResponse({"task": task.summary()}, status_code=202)
 
     @app.get("/api/tasks")
@@ -143,6 +171,28 @@ def create_app() -> FastAPI:
         if task.status in ("queued", "running"):
             task.control.stop()
             task.status = "stopping"
+        return JSONResponse({"task": task.summary()})
+
+    @app.post("/api/tasks/{task_id}/answer")
+    async def answer_task(task_id: str, request: Request) -> JSONResponse:
+        """Answer the task's pending question: ``{"id", "option"}`` or ``{"id", "text"}``."""
+        task = TASKS.get(task_id)
+        if task is None or task.chooser is None:
+            return JSONResponse({"error": "no such task"}, status_code=404)
+        try:
+            body = await request.json()
+            option = body.get("option")
+            option = int(option) if option is not None else None
+        except (ValueError, TypeError, AttributeError):
+            return JSONResponse(
+                {"error": 'expected {"id", "option"} or {"id", "text"}'},
+                status_code=400,
+            )
+        refused = task.chooser.answer(
+            str(body.get("id", "")), option=option, text=str(body.get("text", ""))
+        )
+        if refused:
+            return JSONResponse({"error": refused}, status_code=409)
         return JSONResponse({"task": task.summary()})
 
     @app.get("/api/tasks/{task_id}/events")
@@ -229,7 +279,9 @@ def create_app() -> FastAPI:
             revision = pack.history.get(index)
         except (IndexError, KeyError):
             return JSONResponse({"error": "no such revision"}, status_code=404)
-        wanted = ("overlay.png", "render.png") if overlay else ("render.png", "overlay.png")
+        wanted = (
+            ("overlay.png", "render.png") if overlay else ("render.png", "overlay.png")
+        )
         # The overlay is a second render with ID boxes drawn on top, so it
         # stands in when the plain render is missing; never the reverse.
         for candidate in wanted:
@@ -246,7 +298,9 @@ def create_app() -> FastAPI:
         body = await request.json()
         choice = body.get("choice")
         if choice not in ("accept", "reject"):
-            return JSONResponse({"error": "choice must be accept or reject"}, status_code=400)
+            return JSONResponse(
+                {"error": "choice must be accept or reject"}, status_code=400
+            )
         try:
             copied = pipeline.decide(
                 pack,
@@ -300,7 +354,11 @@ def _pack_summary(root: Path) -> dict[str, Any]:
         status = pack.status
     except (OSError, ValueError) as exc:
         logger.debug("unreadable pack %s: %s", root, exc)
-        return {"name": root.name, "status": "unreadable", "modified": root.stat().st_mtime}
+        return {
+            "name": root.name,
+            "status": "unreadable",
+            "modified": root.stat().st_mtime,
+        }
     return {
         "name": root.name,
         "status": status,
@@ -330,7 +388,7 @@ def _pack_detail(pack: Pack) -> dict[str, Any]:
         "inputs": meta["inputs"],
         "options": meta["options"],
         "spec": _spec(pack),
-        "draft": meta["draft"],
+        "blueprint": meta.get("blueprint"),
         "sessions": meta["sessions"],
         "result": result or None,
         "decision": meta["decision"],
@@ -353,6 +411,7 @@ def _spec(pack: Pack) -> dict[str, Any] | None:
 
 def _files(pack: Pack) -> dict[str, bool]:
     """Which displayable files the pack has, so the UI offers no dead links."""
+
     def exists(path: Path) -> bool:
         return path.is_file()
 
@@ -360,7 +419,7 @@ def _files(pack: Pack) -> dict[str, bool]:
         "source": exists(pack.source_path),
         "render": exists(pack.exports_dir / "figure.png"),
         "pdf": exists(pack.exports_dir / "figure.pdf"),
-        "draft": exists(pack.draft_path),
+        "blueprint": exists(pack.blueprint_path),
         "sketch": exists(pack.sketch_path),
         "report": exists(pack.report_path),
     }
@@ -381,8 +440,8 @@ def _json(path: Path) -> Any:
     if not path.is_file():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        return read_json(path)
+    except (OSError, ValueError):
         return None
 
 

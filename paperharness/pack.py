@@ -4,9 +4,10 @@ Layout (``docs/architecture.md``)::
 
     <packs>/<YYYYMMDD>-<name>/
       input/            the user's inputs: paper.pdf or idea.md, sketch.png
-      extracted/        frozen extraction: sections.json, paper.md, pages/pNN.png
+      extracted/        frozen extraction: sections.json, paper.md, pages/pNN.png, figures/figNN.png
       figure_spec.json  the figure spec; frozen once submitted
-      draft/            the image model's quick version: draft.png, draft.json
+      blueprint/        candidates/<name>.png|.txt|.json, blueprint.png (the chosen one), ocr.json
+      layout.json       the blueprint as a scene graph; frozen once submitted
       figure.svg        the editable source of truth
       assets/           images the SVG references
       notes/            the agent's own notes and plans
@@ -16,13 +17,12 @@ Layout (``docs/architecture.md``)::
       .paperharness/    harness-owned: revisions/, runs/<stamp>-<phase>/, paperharness.log
 
 The pack is the agent's working directory. Everything except ``figure.svg``,
-``assets/``, ``notes/``, and the spec before it is frozen is read-only to the
-agent (:meth:`Pack.protected_paths`).
+``assets/``, ``notes/``, and the spec and the layout before they are frozen is
+read-only to the agent (:meth:`Pack.protected_paths`).
 """
 
 from __future__ import annotations
 
-import json
 import re
 import time
 from dataclasses import asdict, dataclass
@@ -34,12 +34,16 @@ from paperharness import __version__
 from paperharness.session.history import RevisionHistory, sha256
 from paperharness.sources.paper import Paper
 from paperharness.utils.config import run_stamp
-from paperharness.utils.io import write_json_atomic, write_text_atomic
+from paperharness.utils.io import read_json, write_json_atomic, write_text_atomic
 
 STATE_DIR_NAME = ".paperharness"
 META_NAME = "pack.json"
 SOURCE_NAME = "figure.svg"
 SPEC_NAME = "figure_spec.json"
+LAYOUT_NAME = "layout.json"
+#: Files frozen once submitted, by their ``pack.json`` key: the agent may not
+#: change them afterwards, and the hash recorded there proves it did not.
+FROZEN = {"spec": SPEC_NAME, "layout": LAYOUT_NAME}
 
 #: Statuses of a pack, in the order a run moves through them.
 STATUSES = (
@@ -56,24 +60,19 @@ STATUSES = (
 class FigureOptions:
     """What the user asked for; stored in ``pack.json`` and read by every stage."""
 
-    #: Printed width in centimeters; text must print at 6 pt or more at this
-    #: width. The default is the full text width of a two-column paper.
+    #: Printed width in centimeters, recorded for the prompts and the report;
+    #: it sets no font-size floor (text follows the blueprint, 2026-11-16).
+    #: The default is the full text width of a two-column paper.
     width_cm: float = 17.5
     #: Canvas width / height; ``None`` lets the agent propose one in the spec.
     aspect_ratio: float | None = None
     #: One line about the wanted style.
     style: str = ""
-    #: Make the quick version with the image model.
-    draft: bool = True
     #: Where the figure goes in the paper project once it passes or is
     #: accepted; the suffix picks the file (``.pdf``, ``.png``, or ``.svg``).
     copy_to: str | None = None
     #: Font set name for formulas (``paperharness.fonts``); ``None`` is the default set.
     font: str | None = None
-
-    @property
-    def print_width_pt(self) -> float:
-        return self.width_cm / 2.54 * 72
 
 
 class Pack:
@@ -82,6 +81,10 @@ class Pack:
     def __init__(self, root: Path, meta: dict[str, Any]) -> None:
         self.root = root.resolve()
         self.meta = meta
+        #: Hashes of frozen files by ``(path, mtime_ns, size)``: the gate checks
+        #: them on every verdict, and a file that was not touched need not be
+        #: read again.
+        self._digests: dict[tuple[Path, int, int], str] = {}
 
     # ------------------------------------------------------------------
     # Layout
@@ -100,8 +103,33 @@ class Pack:
         return self.extracted_dir / "pages"
 
     @property
-    def draft_dir(self) -> Path:
-        return self.root / "draft"
+    def figures_dir(self) -> Path:
+        """The paper's own figures, rendered from its LaTeX source (none for a PDF or an idea)."""
+        return self.extracted_dir / "figures"
+
+    @property
+    def blueprint_dir(self) -> Path:
+        return self.root / "blueprint"
+
+    @property
+    def candidates_dir(self) -> Path:
+        """Every candidate the image models drew: image, prompt, provenance."""
+        return self.blueprint_dir / "candidates"
+
+    @property
+    def blueprint_path(self) -> Path:
+        """The candidate the user chose; the SVG follows its layout and style."""
+        return self.blueprint_dir / "blueprint.png"
+
+    @property
+    def blueprint_ocr_path(self) -> Path:
+        """The blueprint's text lines, as the OCR read them."""
+        return self.blueprint_dir / "ocr.json"
+
+    @property
+    def layout_path(self) -> Path:
+        """The blueprint as a scene graph, written by the agent and then frozen."""
+        return self.root / LAYOUT_NAME
 
     @property
     def assets_dir(self) -> Path:
@@ -144,10 +172,6 @@ class Pack:
         return self.extracted_dir / "paper.md"
 
     @property
-    def draft_path(self) -> Path:
-        return self.draft_dir / "draft.png"
-
-    @property
     def source_name(self) -> str:
         return SOURCE_NAME
 
@@ -167,6 +191,12 @@ class Pack:
     def questions_path(self) -> Path:
         """The spec session's clarifying questions, written before asking them."""
         return self.notes_dir / "questions.json"
+
+    @property
+    def summary_path(self) -> Path:
+        """The agent's summary of every requirement once the questions are done;
+        the user confirms it (``confirm_brief``) before the spec is written from it."""
+        return self.notes_dir / "brief.md"
 
     @property
     def brief_path(self) -> Path:
@@ -189,21 +219,29 @@ class Pack:
     def protected_paths(self) -> tuple[Path, ...]:
         """Paths the agent may not write: inputs, harness outputs, harness state.
 
-        The spec joins them once it is frozen, so no code path lets the agent
-        change it while drawing.
+        The spec and the layout join them once frozen, so no code path lets the
+        agent change them while drawing.
         """
         paths = [
             self.input_dir,
             self.extracted_dir,
-            self.draft_dir,
+            self.blueprint_dir,
             self.exports_dir,
             self.state_dir,
             self.report_path,
             self.meta_path,
         ]
-        if self.spec_frozen:
-            paths.append(self.spec_path)
+        paths += [self._frozen_path(key) for key in FROZEN if self.frozen(key)]
+        if self.awaiting_layout:
+            paths.append(self.source_path)
         return tuple(paths)
+
+    @property
+    def awaiting_layout(self) -> bool:
+        """A blueprint is chosen but the layout is not submitted: ``submit_layout``
+        compiles the first figure.svg, so until then the agent writes the layout,
+        not the figure."""
+        return self.blueprint_path.is_file() and not self.layout_frozen
 
     # ------------------------------------------------------------------
     # Source
@@ -230,7 +268,12 @@ class Pack:
 
     @property
     def options(self) -> FigureOptions:
-        return FigureOptions(**self.meta["options"])
+        # Options a newer version dropped (such as ``draft``) are ignored, so
+        # older packs still open.
+        known = FigureOptions.__dataclass_fields__
+        return FigureOptions(
+            **{k: v for k, v in self.meta["options"].items() if k in known}
+        )
 
     @property
     def sketch(self) -> dict[str, Any] | None:
@@ -239,28 +282,55 @@ class Pack:
         and ``page`` and ``box`` are set once the agent has cropped it)."""
         return self.meta["inputs"].get("sketch")
 
+    # ------------------------------------------------------------------
+    # Frozen files
+    # ------------------------------------------------------------------
+
+    def frozen(self, key: str) -> bool:
+        """Whether the file under ``key`` (see :data:`FROZEN`) was frozen."""
+        return self.meta.get(key) is not None
+
+    def intact(self, key: str) -> bool:
+        """Whether a frozen file still has the bytes it was frozen with."""
+        path = self._frozen_path(key)
+        return path.is_file() and self._digest(path) == self.meta[key]["sha256"]
+
+    def _digest(self, path: Path) -> str:
+        stat = path.stat()
+        stamp = (path, stat.st_mtime_ns, stat.st_size)
+        if stamp not in self._digests:
+            self._digests[stamp] = sha256(path.read_bytes())
+        return self._digests[stamp]
+
+    def _freeze(self, key: str, **extra: str) -> str:
+        """Record the file's hash under ``key``; from now on it is read-only to
+        the agent (:meth:`protected_paths`), and the hash is what :meth:`intact`
+        compares with."""
+        digest = sha256(self._frozen_path(key).read_bytes())
+        self.update(**{key: {"sha256": digest, **extra, "frozen_at": _now()}})
+        return digest
+
+    def _frozen_path(self, key: str) -> Path:
+        return self.root / FROZEN[key]
+
     @property
     def spec_frozen(self) -> bool:
-        return self.meta.get("spec") is not None
+        return self.frozen("spec")
 
     def freeze_spec(self, *, by: str) -> str:
-        """Record the spec's hash; from now on the file is read-only to the agent.
+        """Freeze the spec; ``by`` says who wrote it: ``agent`` or ``user``."""
+        return self._freeze("spec", by=by)
 
-        Args:
-            by: Who wrote the spec: ``agent`` or ``user``.
+    @property
+    def layout_frozen(self) -> bool:
+        return self.frozen("layout")
 
-        Returns:
-            The hash, which the gate compares with the file on every verdict.
-        """
-        digest = sha256(self.spec_path.read_bytes())
-        self.update(spec={"sha256": digest, "by": by, "frozen_at": _now()})
-        return digest
+    def freeze_layout(self) -> str:
+        return self._freeze("layout")
 
     def paper(self) -> Paper:
         """The extraction made when the pack was created."""
-        return Paper.from_dict(
-            json.loads(self.sections_path.read_text(encoding="utf-8"))
-        )
+        return Paper.from_dict(read_json(self.sections_path))
 
     def new_run_dir(self, phase: str) -> Path:
         """A fresh ``.paperharness/runs/<stamp>-<phase>/`` for one agent session."""
@@ -301,7 +371,7 @@ class Pack:
         meta_path = root / META_NAME
         if not meta_path.is_file():
             raise FileNotFoundError(f"not a PaperHarness pack (missing {meta_path})")
-        return cls(root, json.loads(meta_path.read_text(encoding="utf-8")))
+        return cls(root, read_json(meta_path))
 
     @classmethod
     def create(
@@ -322,11 +392,13 @@ class Pack:
             "created_at": _now(),
             "inputs": inputs,
             "options": asdict(options),
-            # Filled as the run moves on: the frozen spec's hash, the quick
-            # version, one summary per agent session, the delivered result,
-            # and the user's decision.
+            # Filled as the run moves on: the frozen spec's hash, the
+            # candidates and the chosen blueprint, the frozen layout's hash,
+            # one summary per agent session, the delivered result, and the
+            # user's decision.
             "spec": None,
-            "draft": None,
+            "blueprint": None,
+            "layout": None,
             "sessions": [],
             "result": None,
             "decision": None,

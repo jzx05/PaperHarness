@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-import base64
 import json
 from pathlib import Path
 
-import httpx
 import pytest
 
 from paperharness.cli.main import main
-from paperharness.figure import pipeline
-from paperharness.figure.spec import load_spec
 from paperharness.pack import Pack
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER
 
@@ -47,7 +43,6 @@ def test_a_figure_goes_from_idea_to_delivery(
         capsys,
         "new",
         TOY_PAPER,
-        "--no-draft",
         "--pack",
         root,
         "--planner",
@@ -83,7 +78,6 @@ def test_stop_after_spec_then_resume_with_the_users_edits(
         capsys,
         "new",
         TOY_PAPER,
-        "--no-draft",
         "--pack",
         root,
         "--stop-after-spec",
@@ -126,7 +120,6 @@ def test_a_failing_figure_waits_for_the_users_decision(tmp_path: Path, capsys) -
         capsys,
         "new",
         TOY_PAPER,
-        "--no-draft",
         "--pack",
         root,
         "--copy-to",
@@ -159,7 +152,6 @@ def test_a_figure_that_passes_is_copied_into_the_paper_project(
         capsys,
         "new",
         TOY_PAPER,
-        "--no-draft",
         "--pack",
         tmp_path / "pack",
         "--copy-to",
@@ -179,7 +171,6 @@ def test_a_spec_the_user_gives_skips_the_spec_session(tmp_path: Path, capsys) ->
         capsys,
         "new",
         TOY_PAPER,
-        "--no-draft",
         "--pack",
         root,
         "--spec",
@@ -202,7 +193,6 @@ def test_a_spec_session_without_a_spec_stops_the_run(tmp_path: Path, capsys) -> 
         capsys,
         "new",
         TOY_PAPER,
-        "--no-draft",
         "--pack",
         root,
         "--planner",
@@ -227,7 +217,6 @@ def test_check_judges_the_current_figure(tmp_path: Path, capsys) -> None:
         capsys,
         "new",
         TOY_PAPER,
-        "--no-draft",
         "--pack",
         root,
         "--planner",
@@ -240,7 +229,7 @@ def test_check_judges_the_current_figure(tmp_path: Path, capsys) -> None:
     # A hand edit that breaks the figure is judged as a new revision.
     pack = Pack.open(root)
     pack.write_source(
-        pack.read_source().replace('data-ph-label="Critic"', 'data-ph-label="Judge"')
+        pack.read_source().replace('ph-label="Critic"', 'ph-label="Judge"')
     )
     status, out = _cli(capsys, "check", root)
     assert status == 1 and out["classes"]["coverage"]["passed"] is False
@@ -268,82 +257,28 @@ def test_usage_errors_exit_with_2(tmp_path: Path, capsys) -> None:
         assert exited.value.code == 2, args
 
 
-def _image_api(requests: list[httpx.Request]) -> httpx.MockTransport:
-    png = b"\x89PNG\r\n\x1a\n" + b"pixels"
-
-    def handle(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        body = {
-            "data": [
-                {"b64_json": base64.b64encode(png).decode(), "generation_id": "g1"}
-            ],
-            "usage": {"total_tokens": 5},
-        }
-        return httpx.Response(200, json=body)
-
-    return httpx.MockTransport(handle)
-
-
-def test_the_quick_version_is_recorded_with_its_provenance(
-    make_pack, monkeypatch
+def test_the_aspect_ratio_comes_from_config_and_must_be_drawable(
+    tmp_path: Path, capsys, isolated_home: Path
 ) -> None:
-    monkeypatch.setenv("PAPERHARNESS_IMAGE_API_KEY", "test-key")
-    pack = make_pack(
-        json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8")), draft=True
+    (isolated_home / "config.toml").write_text(
+        """[image]
+aspect = "21:9"
+[[image.models]]
+api = "gemini"
+base_url = "https://g/v1beta"
+model = "nano"
+api_key = "k"
+""",
+        encoding="utf-8",
     )
-    spec = load_spec(pack.spec_path)
-    requests: list[httpx.Request] = []
-    summary = pipeline.make_draft(pack, spec, transport=_image_api(requests))
-    assert summary["status"] == "ok" and summary["size"] == "1536x1024"
-    assert pack.draft_path.read_bytes().startswith(b"\x89PNG")
-    provenance = json.loads((pack.draft_dir / "draft.json").read_text(encoding="utf-8"))
-    assert (
-        provenance["prompt"] == spec.image_prompt
-        and provenance["model"] == "gpt-image-2.5"
+    with pytest.raises(SystemExit):
+        main(["new", str(TOY_PAPER), "--aspect", "3:1", "--pack", str(tmp_path / "a")])
+    assert "the aspect ratio 3 is not one the image models draw" in (
+        capsys.readouterr().err
     )
-    assert "test-key" not in json.dumps(provenance) + json.dumps(pack.meta)
-    assert requests[0].url.path.endswith("/images/generations")
-
-
-def test_a_failed_quick_version_does_not_stop_the_run(make_pack, monkeypatch) -> None:
-    monkeypatch.setenv("PAPERHARNESS_IMAGE_API_KEY", "test-key")
-    pack = make_pack(
-        json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8")), draft=True
-    )
-    failing = httpx.MockTransport(
-        lambda request: httpx.Response(503, text="overloaded")
-    )
-    summary = pipeline.make_draft(pack, load_spec(pack.spec_path), transport=failing)
-    assert summary["status"] == "failed" and "503" in summary["error"]
-    assert not pack.draft_path.exists()
-
-
-def test_resuming_retries_a_quick_version_that_failed(
-    make_pack, renderer, monkeypatch, tmp_path: Path
-) -> None:
-    from paperharness.figure.pipeline import AgentOptions
-    from paperharness.imagegen import ImageResult
-
-    pack = make_pack(
-        json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8")), draft=True
-    )
-    pack.update(draft={"status": "failed", "error": "HTTP 403"})
-    prompts: list[str] = []
-
-    def generate(prompt: str, **kwargs: object) -> ImageResult:
-        prompts.append(prompt)
-        provenance = {
-            "model": "gpt-image-2",
-            "endpoint": "generations",
-            "size": "1536x1024",
-            "quality": "high",
-            "elapsed_s": 30.0,
-        }
-        return ImageResult(b"\x89PNG\r\n\x1a\n" + b"pixels", provenance)
-
-    monkeypatch.setattr(pipeline, "generate_image", generate)
-    agent = AgentOptions(
-        planner="scripted", script=_script(tmp_path, draw=DEMO["draw"])
-    )
-    assert pipeline.run(pack, agent, renderer=renderer) == "passed"
-    assert len(prompts) == 1 and pack.meta["draft"]["status"] == "ok"
+    root = tmp_path / "pack"
+    status, _ = _cli(
+        capsys, "new", TOY_PAPER, "--pack", root, "--stop-after-spec",
+        "--planner", "scripted", "--script", SCRIPT,
+    )  # fmt: skip
+    assert Pack.open(root).options.aspect_ratio == pytest.approx(21 / 9)

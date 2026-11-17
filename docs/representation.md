@@ -1,17 +1,17 @@
 # 表示约定
 
-PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `data-ph-*` 属性从源码中读出对象结构。这些属性就是普通的 SVG 属性，任何编辑器都会保留。面向 agent 的版本见 `paperharness/figure/guides/svg_conventions.md`，解析代码在 `paperharness/canvas/svg.py`。三处必须同步修改。
+PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph-*` 属性从源码中读出对象结构。2026-11-16 起属性名从 `data-ph-*` 改为 `ph-*`：浏览器和 SVG 解析器都照常读取，但它们不是标准属性，个别编辑器另存时可能丢掉（比如 Inkscape 的某些导出），所以交给 harness 检查的始终是 `figure.svg` 本身。旧素材包里 `data-ph-*` 的图不再被识别。面向 agent 的版本见 `paperharness/figure/guides/svg_conventions.md`，解析代码在 `paperharness/canvas/svg.py`。三处必须同步修改。
 
 ## 属性
 
 | 属性 | 含义 |
 | --- | --- |
-| `data-ph-role` | `node`、`edge`、`group`、`label`、`legend`、`title` |
+| `ph-role` | `node`、`edge`、`group`、`label`、`legend`、`title` |
 | `id` | 有 role 的元素必须有 id，且唯一。id 是跨 revision 稳定的对象标识；节点和分组用规格里的 id |
-| `data-ph-from` / `data-ph-to` | 边的起点、终点对象 id（规格关系的 `source` 和 `target`，可以是节点或分组） |
-| `data-ph-frame` | 指定节点的边框形状；默认取节点里第一个直属形状 |
-| `data-ph-label` | 规范标签，必须和规格组件的 `label` 一致；图里看得见的文字可以缩写、折行，也可以没有 |
-| `data-ph-source` | 可选：来源论文小节 id（`paper_outline` 中的 `s3` 等） |
+| `ph-from` / `ph-to` | 边的起点、终点对象 id（规格关系的 `source` 和 `target`，可以是节点或分组） |
+| `ph-frame` | 指定节点的边框形状；默认取节点里第一个直属形状 |
+| `ph-label` | 规范标签，必须和规格组件的 `label` 一致；图里看得见的文字可以缩写、折行，也可以没有 |
+| `ph-source` | 可选：来源论文小节 id（`paper_outline` 中的 `s3` 等） |
 
 有 `id` 但没有 role 的元素记为 `element` 对象，参与 diff，但不参与布局检查。
 
@@ -19,23 +19,24 @@ PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `da
 
 硬门槛的"规格覆盖"按 id 对应，见 `paperharness/figure/gate.py`：
 
-- 规格的每个组件 = 一个 `data-ph-role="node"`、`id` 相同的节点，`data-ph-label`（没有时取它自己的文字）和组件标签一致，忽略大小写和多余空白；
-- 每条关系 = 一条边，`data-ph-from`、`data-ph-to` 和关系的两端一致；
-- 每个分组 = 一个 `data-ph-role="group"`、`id` 相同的分组，组件写了分组的必须在它里面；
+- 规格的每个组件 = 一个 `ph-role="node"`、`id` 相同的节点，`ph-label`（没有时取它自己的文字）和组件标签一致，忽略大小写和多余空白；
+- 每条关系 = 一条边，`ph-from`、`ph-to` 和关系的两端一致；
+- 每个分组 = 一个 `ph-role="group"`、`id` 相同的分组，组件写了分组的必须在它里面；
 - 规格外的节点只记 warning。
 
 ## 公式片段
 
-规格标签里的 `$...$` 由工具 `render_formula(latex, font_size, x, y)` 用 XeLaTeX 排成矢量片段，贴进组件的节点里。片段是一个嵌套的 `<svg>`，里面所有元素的 `id` 都以 `ph-f<键>-` 开头：键是公式（空白折叠后）和字体预设的哈希。这个前缀是门槛认出"排版出来的公式"的标记，也让同一张 SVG 里的多个片段互不共用 id。dvisvgm 的字形编号是 `g<字体号>-<字形码>`，我没能构造出两个不同字形共用一个编号的例子，但字体号取决于编译遇到的字体，也没法排除，所以保留命名空间。
+规格标签里的 `$...$` 由工具 `place_formulas` 用 XeLaTeX 排成矢量片段，直接写进组件的节点里（agent 不手抄片段）。片段是一个嵌套的 `<svg>`，里面所有元素的 `id` 都以 `ph-f<键>-` 开头：键是公式（空白折叠后）和字体预设的哈希。这个前缀是门槛认出"排版出来的公式"的标记，也让同一张 SVG 里的多个片段互不共用 id。dvisvgm 的字形编号是 `g<字体号>-<字形码>`，我没能构造出两个不同字形共用一个编号的例子，但字体号取决于编译遇到的字体，也没法排除，所以保留命名空间。
 
-硬门槛按这个前缀找公式，见 `paperharness/figure/gate.py` 的 `formula_findings`：组件标签里的每个公式必须出现在它自己的节点里，关系标签里的公式在图中任意位置出现即可。用 `<text>` 或 `<tspan>` 画出来的"公式"不算。片段上的 `data-ph-formula` 只是给人看的记录，门槛不读它。片段里的元素有 `id` 但没有 role，记为 `element` 对象：参与 diff，不参与布局检查。
+硬门槛按这个前缀找公式，见 `paperharness/figure/gate.py` 的 `formula_findings`：组件标签里的每个公式必须出现在它自己的节点里，关系标签里的公式在图中任意位置出现即可。用 `<text>` 或 `<tspan>` 画出来的"公式"不算。片段上的 `ph-formula` 只是给人看的记录，门槛不读它。片段里的元素有 `id` 但没有 role，记为 `element` 对象：参与 diff，不参与布局检查。
 
 ## 几何
 
 几何全部来自浏览器（Playwright 驱动 Chromium）的实测：每个元素的框（经根元素屏幕变换的逆变换换回画布坐标）、每段文字的实际字号、线段两端的端点。没有浏览器就报错，不估算。
 
 - 边的端点离开节点边框（箭头悬空）记 error；陷进节点内部（箭头可能被遮住）记 warning。
-- "占满画布"只算有 role 的对象，所以铺满画布的背景矩形不算内容。
+- 边的走线：浏览器沿每条线（`line`、`polyline`、`path`）每约 4 个单位取一个点，最多 400 个，交叉检查按这串点判断：穿过两端以外的节点、穿过文字、边的标签压线压框记 error；边和边交叉、反复进出同一个组记 warning。`scene.json` 里存的是化简过的折线（只留拐点）。
+- 和蓝本的偏差：`layout.json` 冻结后，每个节点和分组在画布上的目标框由它换算而来，偏离超过阈值记 warning（design §8）。
 
 ## Revision 与 baseline
 
@@ -46,6 +47,14 @@ PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `da
 这里的"可编辑"指对象级可编辑：文字、节点、边、分组都是可以单独寻址、修改的源码元素。整张位图嵌进 SVG 不算，导出检查会拦下"PDF 基本是一张位图"的情况。
 
 diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文字、自身边框（没有边框时用外接框）。成员节点改名不算分组本身改动，所以 diff 只列出真正改动的对象，不会把外层容器也算进去。
+
+## 蓝本和 layout
+
+- `layout.json` 是蓝本的 scene graph，坐标是蓝本的像素（`[x, y, w, h]`，原点在左上角），结构见 `paperharness/figure/layout.py`：`nodes`（每个规格组件一个，含形状和可见文字的分行）、`groups`（含标题框）、`edges`（起点、拐点、箭头尖，虚线，标签框）、`labels`（规格以外要保留的文字）、`illustrations`（要从蓝本裁出来的插画）。
+- 编译（`paperharness/figure/compile.py`）把它变成符合本约定的初版 SVG：坐标按"画布 ÷ 蓝本"横纵分别缩放；框贴在描边的中线上（SVG 的描边以几何为中线）；样式从像素里测（`paperharness/figure/measure.py`）；公式不进文字，由 `render_formula` 补。
+- 裁出来的插画是 `<image id="illus-…" href="assets/blueprint/illus-….png" ph-source="blueprint/blueprint.png#xywh=x,y,w,h">`，`ph-source` 记录它来自蓝本的哪个像素区域。
+- 渐变可以用（`<defs>` 里的 `linearGradient`），解析时跳过 `<defs>`，不影响对象结构。`filter` 和 `pattern` 不行：Chromium 打印时会把它们栅格化，PDF 就不再是矢量的。
+- 关系的标签只在 layout 给了 `label_box`（蓝本上有这个标签）时才编译进去。
 
 ## 计划中的变更
 

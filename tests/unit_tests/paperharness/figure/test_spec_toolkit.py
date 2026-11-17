@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 
 from paperharness.figure.pipeline import create_pack
+from paperharness.figure.prompts import spec_prompts
 from paperharness.figure.spec_toolkit import SpecToolkit
+from paperharness.imagegen import ImageSettings
 from paperharness.pack import FigureOptions
 from paperharness.tools.toolkit import MAX_GATE_REFUSALS
 from tests.unit_tests.helpers import make_pdf, spec_data
@@ -67,13 +69,24 @@ def test_the_spec_must_agree_with_the_inputs(make_pack) -> None:
     assert _write(toolkit, spec_data(aspect_ratio=2.0))["frozen"] is True
 
 
+def test_the_aspect_ratio_is_one_the_image_models_draw(make_pack) -> None:
+    pack = make_pack()
+    images = ImageSettings(aspects=("16:9", "21:9"))
+    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), images=images)
+    refused = _write(toolkit, spec_data())["error"]["message"]
+    assert "not one the image models draw" in refused and "21:9" in refused
+    assert _write(toolkit, spec_data(aspect_ratio=2.333))["frozen"] is True
+    system, _ = spec_prompts(pack, pack.paper(), may_ask=True, images=images)
+    assert "16:9 (1.78), 21:9 (2.33)" in system
+
+
 def test_a_paper_figure_is_cropped_as_the_sketch(tmp_path: Path) -> None:
     pdf = make_pdf(
         tmp_path / "paper.pdf", ["# Method\n\nThe encoder.", "Figure 2: overview."]
     )
     pack = create_pack(
         pdf,
-        options=FigureOptions(draft=False),
+        options=FigureOptions(),
         sketch_figure="Fig. 2",
         root=tmp_path / "pack",
     )
