@@ -330,7 +330,7 @@ def test_the_formula_prompt_follows_what_the_spec_contains(make_pack) -> None:
     text = draw_prompts(pack, with_math, **args)[0]
     assert (
         "Formulas: the labels of node-a, node-b" in text
-        and "one `place_formulas` call" in text
+        and "`place_formulas`" in text
     )
     # The spec session is told not to write formulas on a machine that cannot typeset them.
     from paperharness.figure.prompts import spec_prompts

@@ -1,85 +1,81 @@
 ---
 name: intent
-description: Turn a paper or an idea into a settled figure brief by asking the user what only they know.
+description: Settle what the figure must show by asking the user what only they know, then distill the answers and the input into the summary the spec follows; use it while writing figure_spec.json.
 ---
 
 # Intent: settle the figure before drawing it
 
-You are writing the spec of a method figure. The paper (or the idea) supplies
-facts; only the user supplies intent. This skill is the interview that settles
-intent before `figure_spec.json` exists. It is a design tree worked in rounds,
-not a questionnaire fired once.
+The paper (or the idea) supplies facts; only the user supplies intent. This
+is the interview that settles intent before `figure_spec.json` exists: a
+design tree worked in rounds, not a questionnaire fired once. Your prompt
+holds the rules the harness checks (the question file, `ask_user`,
+`confirm_brief`); this skill is how to use them well.
 
 ## The tree
 
 The root is "what must this figure make obvious?". Its children are the
-decisions that hang off it — what the figure stresses, what it may leave out,
+decisions that hang off it: what the figure stresses, what it may leave out,
 how it should differ from the paper's own method figure, its aspect ratio and
-audience, its visual register. Each answer reshapes the tree; a branch whose
-prerequisite the paper already settles is not yours to ask.
+audience, its visual register. Each answer reshapes the tree; a branch the
+inputs already settle is not yours to ask.
 
-## What is yours to ask, and what is not
+## What to ask
 
 - **Ask** what the user alone knows: which part of the method is the
   contribution, what a reviewer should see first, whether to follow or depart
   from the paper's figure, the canvas shape, the venue's taste.
 - **Never ask** what the inputs answer. Component names, structure, section
-  numbers, formulas: read them. Asking makes you look like you did not read.
+  numbers, formulas: read them. Asking shows you did not read.
 - **Never ask** what you can decide. Shapes, colours, arrow weights, spacing:
   your judgement, guided by the answers you do get.
+- **A ready prompt or brief as input** states most of the figure. Ask about
+  what it leaves open, where it contradicts itself or the method, and what
+  it would cost to draw everything it lists; not about what it states.
 
-The test for every candidate question: *would a different answer change a
-component, a relation, a label, the layout, or the image prompt?* If not, drop
-it. One question, one decision.
+The test for every candidate question: would a different answer change a
+component, a relation, a label, the layout, or the image prompt? If not, drop
+it. One question, one decision. Give 2-4 likely answers, the one you
+recommend first, and one line on why it matters.
 
 ## Rounds
 
-1. Read the inputs — the outline, the method sections, the pages with figures,
-   the sketch. Write down what the paper settles. This is the frontier's base.
-2. The frontier is every intent decision whose prerequisites are settled and
-   that the paper cannot answer. Ask the frontier, in an order that matters
-   most first. Each question carries 2–4 likely answers and the one you
-   recommend, with one line on why it matters.
-3. An answer can open new questions or close old ones. Recompute the frontier.
-   Ask the next round — into `notes/questions.json`, then one `ask_user` call
-   each.
+1. Read the inputs: the outline, the method sections, the pages with figures,
+   the sketch. Note what they settle.
+2. Ask the frontier: every open decision whose prerequisites are settled,
+   most consequential first.
+3. Each answer can open or close questions; recompute and ask the next round.
 4. Stop when every component, relation, label, and the aspect ratio can be
-   traced to the paper, the idea, the sketch, or an answer. That is "settled
-   enough to draw", not "everything is known".
+   traced to the inputs or an answer: settled enough to draw, not everything
+   known. Never grind on one question.
 
-## The aspect ratio is always asked
+## The aspect ratio
 
-Unless the command line or `config.toml` fixed it, the aspect ratio is one
-of your questions, every run, even when the paper or the idea suggests one
-("approximately 3:1"). The ratio must be one the image models draw (your
-prompt lists them): offer the allowed ratios that suit the layout best, the
-closest to the input's suggestion first as the recommended option, and name
-every allowed ratio in `why` so the user can type another. `submit_spec`
-refuses a spec whose ratio nobody was asked about, or that is not allowed.
+Unless it was given (command line or `config.toml`), ask it every run, even
+when the input suggests one ("approximately 3:1"). Offer only ratios your
+prompt allows: the ones that suit the layout, the closest to the input's
+suggestion first and recommended, and every allowed ratio named in `why` so
+the user can type another. Read the answer into the closest allowed ratio:
+"wide single row, about 17.5 x 6.7 cm" is 21:9, "16:9" is 1.78. The harness
+does not parse prose for you; an answer with a `field` binds the spec.
 
-## Summarize, then confirm
+## The summary
 
-When the questions are done, write `notes/brief.md`: the figure as you have
-distilled it from the input and the answers. Sections: the message; what the
-figure shows (the core components and flows, their labels, the few key
-symbols); what it deliberately leaves to the caption; composition and aspect
-ratio; look; hard constraints. Where an answer overrides the input, say so.
-Show it with `confirm_brief`; apply every correction and show it again until
-the user confirms. The spec and the image prompts follow this summary, not
-the input's wording.
+`notes/brief.md` is the figure as you distilled it, and what the spec and the
+image prompts are written from:
 
-## The binding
+- **Message**: what a reader must get in five seconds.
+- **Shows**: the core components and flows with their labels, and the few key
+  symbols; what the figure deliberately leaves to the caption.
+- **Composition**: reading direction, panels, aspect ratio.
+- **Look**: palette and what each hue means, icons, illustrations.
+- **Constraints**: what must or must not be shown or implied.
 
-An answer with a `field` is binding: you carry it into the spec yourself. For
-an `aspect` answer, read the ratio out of the user's words — "wide single row,
-about 17.5 x 6.7 cm" means the closest allowed ratio, "16:9" means 1.78 — and
-set exactly that `aspect_ratio`. The harness does not parse your prose for you. Answers without a
-field steer the spec, the layout, and the image prompt; quote them in your
-reasoning, not in the figure's text.
+Distill, do not transcribe: a long input is a wish list, and the summary keeps
+what the figure needs to be understood. Where an answer overrides the input,
+say so. On a correction, rewrite the summary and show it again.
 
-## Ending
+## When the user ends early
 
-The user may end the interview at any point. Then fill what is left from the
-paper and your judgement, and say in the spec's refs where each unasked
-decision came from. Never grind on one question; if it was already answered,
-the recorded answer is the one that counts.
+Fill what is left from the inputs and your judgement, and say in the spec's
+`ref` fields where each unasked decision came from. An answer already given
+is the one that counts.

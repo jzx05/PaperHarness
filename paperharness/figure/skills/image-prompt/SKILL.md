@@ -19,9 +19,8 @@ it in the same spirit.
   help a reader grasp the idea at a glance.
 - Labels are short names. No sentences or explanations in the figure.
 - Formulas only where a symbol or one short equation is the clearest name for
-  something; most of the paper's equations stay out. A formula the figure
-  leaves out stays out of the spec's labels too. Write math in Unicode, never
-  LaTeX.
+  something; most of the paper's equations stay out. Each one you keep is
+  typeset and checked in the figure, which costs the drawing session time.
 
 ## When the input is already a prompt or a brief
 
@@ -29,8 +28,8 @@ Treat it as the user's intent, not as text to carry over. Keep its message,
 its overall structure, and its hard constraints (what must or must not be
 shown or implied); distill the rest. A long list of exact texts or equations
 in the input is a wish list: keep the ones the figure needs to be understood.
-Where an answer or the confirmed summary changed something, write only the
-new version.
+The confirmed summary (`notes/brief.md`) is your source, not the input's
+wording; where an answer changed something, write only the new version.
 
 ## Describe the look
 
@@ -43,8 +42,3 @@ illustrations replace words, and what should feel pale or secondary.
 A few short paragraphs, in this order: what the figure shows and its message;
 composition; each component in reading order with its exact label and how it
 looks; the main arrows; what to leave out. Aim for clarity, not length.
-
-## Several layout directions
-
-With more than one prompt, keep the content the same and vary only the
-composition, so the user compares layouts, not content.

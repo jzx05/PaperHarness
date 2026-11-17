@@ -78,20 +78,6 @@ PARENT_SESSION_KEYS = re.compile(
 #: File (next to the transcript) holding the appended domain instructions.
 APPEND_PROMPT_FILE = "append_system_prompt.md"
 
-#: The harness's own skills, shipped with the package, each loaded as a local
-#: plugin. ``setting_sources=[]`` disables every other discovery path, and a
-#: plugin directory is the one that still loads: skills are unaffected by the
-#: caller's configuration. Each plugin and its skill share a name, so the
-#: session sees ``intent`` as ``intent:intent``.
-SKILLS_DIR = Path(__file__).resolve().parent.parent / "figure" / "skills"
-#: The skills each session loads: how to settle intent and write the image
-#: prompts while writing the spec, and how to trace and refine the blueprint
-#: while drawing.
-PHASE_SKILLS = {
-    "spec": ("intent", "image-prompt"),
-    "draw": ("trace-blueprint",),
-}
-
 #: Claude Code's file tools and the input fields that hold their paths. An
 #: absolute Glob pattern is checked as well (see ``tool_paths``).
 WRITE_TOOLS = {
@@ -171,6 +157,7 @@ class ClaudeCodePlanner(Planner):
     """Planner backed by ``claude_agent_sdk``."""
 
     name = "claude_code"
+    loads_skills = True
 
     @classmethod
     def from_context(cls, context: PlannerContext) -> ClaudeCodePlanner:
@@ -186,7 +173,7 @@ class ClaudeCodePlanner(Planner):
             effort=context.effort,
             builtin_tools=builtins,
             transcript_path=context.transcript_path,
-            skills=PHASE_SKILLS.get(context.phase, ()),
+            skills=context.skills,
         )
 
     def __init__(
@@ -200,10 +187,10 @@ class ClaudeCodePlanner(Planner):
         builtin_tools: Sequence[str] = ("Read", "Write", "Edit", "Glob", "Grep"),
         settings_path: Path | None = None,
         environ: Mapping[str, str] | None = None,
-        skills: Sequence[str] = (),
+        skills: Sequence[Path] = (),
     ) -> None:
         self._cwd = cwd
-        #: Names of the skill plugins under :data:`SKILLS_DIR` this session loads.
+        #: Skill directories this session loads, each as a local plugin.
         self._skills = list(skills)
         self._transcript_path = transcript_path
         self._extra_dirs = list(extra_dirs)
@@ -265,12 +252,10 @@ class ClaudeCodePlanner(Planner):
             add_dirs=[str(path) for path in self._extra_dirs],
             # Skills are local plugins: the only skill source that works with no
             # setting sources, and one that never reads the caller's own
-            # configuration.
-            plugins=[
-                {"type": "local", "path": str(SKILLS_DIR / name)}
-                for name in self._skills
-            ],
-            skills=[f"{name}:{name}" for name in self._skills],
+            # configuration. Each plugin and its skill share the directory's
+            # name, so the session sees ``intent`` as ``intent:intent``.
+            plugins=[{"type": "local", "path": str(path)} for path in self._skills],
+            skills=[f"{path.name}:{path.name}" for path in self._skills],
             setting_sources=[],
             effort=self._effort,
             max_buffer_size=MAX_MESSAGE_BYTES,

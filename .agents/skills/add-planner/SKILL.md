@@ -35,7 +35,13 @@ via config), or [deepseek_harness.py](../../../paperharness/planner/deepseek_har
 6. Pass credentials explicitly (SDK options or environment), never through
    logs or transcripts. From M2 on, also emit transcript and revision events
    for the dashboard.
-7. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
+7. Skills: `context.skills` lists the session's skill directories. If the
+   agent can load them, set `loads_skills = True` and pass them on; otherwise
+   leave it `False` and the pipeline appends them to the system prompt.
+8. Dropped streams: drive the session through `runtime.converse`, with a
+   `turn` that sends one message and returns whether its response was lost
+   to a dropped stream, so the session goes on instead of ending the run.
+9. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
 
 ## Validate
 
