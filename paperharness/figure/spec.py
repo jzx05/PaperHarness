@@ -10,6 +10,9 @@ it read-only. The draw session must cover it, and the gate checks that it does
 * every relation is an edge with ``ph-from`` and ``ph-to`` naming the
   relation's endpoints;
 * every group exists, and every component of a group sits inside it;
+* a zoom-in inset is a group that ``zooms`` into a component: the component
+  is drawn in the main flow and the inset shows its parts, so the module
+  appears twice, once as a node and once as a group;
 * the canvas has the spec's aspect ratio.
 
 Labels may contain inline math in ``$...$`` delimiters (e.g. ``"Output $\\hat{y}$"``
@@ -79,6 +82,11 @@ class Group(Strict):
     id: str = Field(pattern=r"^group-[a-z0-9][a-z0-9-]*$")
     label: str = Field(min_length=1)
     ref: str = Field(min_length=1)
+    zooms: str | None = Field(
+        None,
+        description="Id of the component this group is a zoom-in inset of: the "
+        "component stays in the main flow, the group shows its parts.",
+    )
 
 
 class FigureSpec(Strict):
@@ -118,6 +126,21 @@ class FigureSpec(Strict):
             if component.group is not None and component.group not in groups:
                 raise ValueError(
                     f"{component.id}: group {component.group!r} is not a spec group"
+                )
+        components = {c.id: c for c in self.components}
+        for group in self.groups:
+            if group.zooms is None:
+                continue
+            zoomed = components.get(group.zooms)
+            if zoomed is None:
+                raise ValueError(
+                    f"{group.id}: zooms={group.zooms!r} is not a spec component"
+                )
+            # The module and its inset are two places on the canvas; the
+            # module cannot also sit inside its own inset.
+            if zoomed.group == group.id:
+                raise ValueError(
+                    f"{group.id}: {zoomed.id} is what it zooms into, not one of its parts"
                 )
         for relation in self.relations:
             for end in (relation.source, relation.target):
@@ -192,9 +215,12 @@ def spec_markdown(spec: FigureSpec) -> str:
                 f"| `{r.source}` → `{r.target}` | {table_cell(r.label)} | {r.kind} | {table_cell(r.ref)} |"
             )
     if spec.groups:
-        lines += ["", "| Group | Label | From |", "|---|---|---|"]
+        lines += ["", "| Group | Label | Zooms into | From |", "|---|---|---|---|"]
         for g in spec.groups:
-            lines.append(f"| `{g.id}` | {table_cell(g.label)} | {table_cell(g.ref)} |")
+            zooms = f"`{g.zooms}`" if g.zooms else ""
+            lines.append(
+                f"| `{g.id}` | {table_cell(g.label)} | {zooms} | {table_cell(g.ref)} |"
+            )
     return "\n".join(lines)
 
 

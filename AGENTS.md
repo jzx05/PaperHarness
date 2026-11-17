@@ -45,6 +45,9 @@ disagreements with documentation instead of assuming either is correct.
 - `paperharness/session/`: revision history and the agent-session runner.
 - `paperharness/evaluation/`, `prompt/`, `cli/`, `utils/`: run records,
   prompt rendering, entry points, helpers.
+- `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
+  figure's text face, TeX Gyre Termes regular and bold,
+  converted to TrueType (see `docs/fonts.md`), and optional Arimo and Inter.
 - `tests/unit_tests/` and `tests/e2e_tests/` (offline; both use the browser);
   see [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,

@@ -22,10 +22,19 @@ skill is how to work. Two steps; the first decides most of the result.
      compiler snaps to the outline within a few pixels, not more).
    - A frame around several components: a spec `group`, with `title_box` on
      its title.
-   - A photo, plot, heatmap, scatter, token grid, 3D object, or drawn icon: an
-     `illustration` cropped as is, `inside` the node or group it belongs to.
-     Crop tight and leave every letter out; text stays SVG text.
-   - Other text worth keeping (panel titles, callouts): a `label`.
+   - A photo, plot, heatmap, scatter, token grid, waveform, noise texture,
+     feature-map stack, 3D object, or drawn icon: an `illustration` cropped as
+     is, `inside` the node or group it belongs to. Crop tight and leave every
+     letter out; text stays SVG text. Crop every such region: the richness of
+     the figure lives in them, and a rich region is never flattened to a
+     plain box.
+   - A panel (a), (b), (c) or a zoom-in inset: a `group` (with its title box
+     where it has one); the panel letter and other text worth keeping
+     (callouts): a `label`.
+   - A group whose spec entry `zooms` into a component is the inset; that
+     component is the module drawn in the main flow (a stacked or glowing
+     block, say), a `node` of its own with its picture cropped inside. Keep
+     both: dropping the module breaks the main flow.
    - An arrow: an `edge` with every bend in `points`, from where it leaves the
      source to its tip. Give `label_box` only where the blueprint shows the
      relation's label; a label the blueprint lacks is not drawn.
@@ -63,9 +72,11 @@ sizes. Look at the side-by-side image after every change.
   node's outline color); a photo-like object or small scene is
   `generate_asset`, which costs a minute and money, so ask for exactly what
   the box needs, without text.
-- **Shadows and textures without `filter` or `pattern`**: fake a shadow with an
-  offset, slightly darker copy of the shape; draw a grid with rectangles or
-  lines.
+- **Depth as the blueprint has it.** Gradients with `linearGradient`; a
+  shadow as an offset, slightly darker copy of the shape (no `filter`); a
+  card stack as two or three offset copies behind the frame; a grid with
+  rectangles or lines (no `pattern`). The inset's callout as dashed lines
+  from the module to the inset.
 - **Drift warnings** are fine where they clear an error; otherwise move the
   object back to where the blueprint has it.
 

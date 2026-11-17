@@ -7,10 +7,9 @@ in its own tree (``STIXTwoMath-Regular.otf``); which one a font needs depends on
 how the distribution installs it. ``tests/unit_tests/paperharness/fonts``
 compiles one formula per set, so a set this machine cannot load fails there.
 
-The default, ``liberation-sans``, is the figure's own text face: the blank
-canvas names the same family first (``figure/templates/blank.svg``), so labels
-and formulas draw in one typeface. Its regular weight matches the text the
-image models draw in the blueprint (``docs/fonts.md``).
+The default, ``tex-gyre-termes``, is the figure's own text face: the SVG
+draws its labels in Termes, embedded from the pack (:mod:`paperharness.fonts.files`),
+so labels and formulas are one typeface (``docs/fonts.md``).
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 #: The set used when neither ``--font`` nor ``config.toml`` names one.
-DEFAULT_FONT = "liberation-sans"
+DEFAULT_FONT = "tex-gyre-termes"
 
 
 @dataclass(frozen=True)

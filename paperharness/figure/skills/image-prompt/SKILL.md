@@ -1,22 +1,23 @@
 ---
 name: image-prompt
-description: Distill the user's input (a paper, an idea, or a long image prompt) into the spec's image prompts, focused on the method's core and on a beautiful, uncluttered figure; use it while writing figure_spec.json.
+description: Distill the user's input (a paper, an idea, or a long image prompt) into the spec's image prompts, focused on the method's core and drawn richly, with little text; use it while writing figure_spec.json.
 ---
 
-# Image prompt: distill, then describe a beautiful figure
+# Image prompt: distill the content, then ask for a rich drawing
 
 The image model draws the blueprint the figure is reproduced from. Every
 request carries a fixed system prompt (`paperharness/figure/image_system.md`)
-that asks for a distilled, beautiful, uncluttered method figure. Your image
-prompt is the user prompt beside it: it says what this figure is about. Write
-it in the same spirit.
+that asks for a richly drawn method figure: illustrations and data glyphs,
+panels, a zoom-in inset, depth, and little text. Your image prompt is the user
+prompt beside it: it says what this figure is about and what each part looks
+like. Write it in the same spirit.
 
 ## Distill
 
 - Find the core: the few components and flows that carry the method, and what
   is new. Everything else belongs to the caption or the paper.
-- Fewer, larger elements beat many small ones. Merge or drop what does not
-  help a reader grasp the idea at a glance.
+- Distill the content, not the drawing: drop what does not help a reader
+  grasp the idea, then draw what stays richly.
 - Labels are short names. No sentences or explanations in the figure.
 - Formulas only where a symbol or one short equation is the clearest name for
   something; most of the paper's symbols and equations stay out, and arrows
@@ -35,9 +36,25 @@ wording; where an answer changed something, write only the new version.
 
 ## Describe the look
 
-Say how the figure should look as well as what it shows: the composition and
-reading direction, the palette and what each hue means, where icons or small
-illustrations replace words, and what should feel pale or secondary.
+Less text, more drawing. For each component, say what is drawn, not only its
+name: a waveform for audio, a token grid for a sequence, a stack of feature
+maps, a noise texture for a noisy latent, a heatmap, a curve, a thumbnail
+image, a 3D block for a network, an icon. Then the composition and reading
+direction, the palette and what each hue means, depth (soft gradients, card
+stacks, light shadows), and what should feel pale or secondary.
+
+With two directions, make them two compositions of the same content:
+
+1. **Panels**: (a), (b), (c), one per stage or part (e.g. training,
+   inference, the key module), each a framed panel with a short title.
+2. **Pipeline with an inset**: the main flow in one band, and a zoom-in inset
+   that opens the key module's internals (only what the paper states), linked
+   to it by a callout.
+
+Either way the key module is drawn twice, as a block in the flow and opened
+up beside it (an inset, or the panel that details it). Give the spec both: the
+module as a component on the main flow's arrows, and the detail as a group
+that `zooms` into it, holding the parts.
 
 ## With style references
 
