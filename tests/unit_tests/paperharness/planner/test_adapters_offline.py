@@ -294,3 +294,68 @@ def test_a_parent_claude_session_does_not_leak_into_the_agent(tmp_path: Path) ->
     ):
         assert env[key] == ""
     assert "PATH" not in env  # everything else is inherited unchanged
+
+
+def test_a_dropped_stream_continues_the_session(
+    figure_toolkit, tmp_path: Path, monkeypatch
+) -> None:
+    sdk = pytest.importorskip("claude_agent_sdk")
+    from paperharness.planner import claude_code
+    from paperharness.planner.runtime import MAX_RECONNECTS, RECONNECT_MESSAGE
+
+    class AssistantMessage:
+        def __init__(self, error: str | None) -> None:
+            self.content: list = []
+            self.error = error
+
+    class ResultMessage:
+        subtype = "success"
+        num_turns = 1
+        total_cost_usd = 0.1
+        usage: dict = {}
+
+        def __init__(self, is_error: bool) -> None:
+            self.is_error = is_error
+
+    queries: list[str] = []
+    # The first two responses drop; the third ends well.
+    replies = iter([True, True, False])
+
+    class FakeClient:
+        def __init__(self, options) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc) -> None:
+            return None
+
+        async def query(self, text: str) -> None:
+            queries.append(text)
+
+        async def receive_response(self):
+            dropped = next(replies)
+            yield AssistantMessage("server_error" if dropped else None)
+            yield ResultMessage(is_error=dropped)
+
+    monkeypatch.setattr(sdk, "ClaudeSDKClient", FakeClient)
+    planner = claude_code.ClaudeCodePlanner(
+        cwd=tmp_path, transcript_path=tmp_path / "transcript.jsonl"
+    )
+    result = planner.solve(
+        system_prompt="s", user_message="draw", toolkit=figure_toolkit(FIGURE)
+    )
+    assert queries == [
+        "draw",
+        RECONNECT_MESSAGE,
+        RECONNECT_MESSAGE,
+    ]
+    assert result.error is None and result.stats["rounds"] == 3
+    # It gives up after MAX_RECONNECTS continuations.
+    replies = iter([True] * (MAX_RECONNECTS + 1))
+    queries.clear()
+    result = planner.solve(
+        system_prompt="s", user_message="draw", toolkit=figure_toolkit(FIGURE)
+    )
+    assert len(queries) == MAX_RECONNECTS + 1 and result.error

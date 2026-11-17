@@ -4,22 +4,23 @@
   <img src="docs/assets/overview.svg" alt="PaperHarness v1：从论文或 idea 到可编辑方法图的流程" width="100%">
 </p>
 
-**给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF），或者一个讲清楚的 idea，coding agent 就在一个可观测、可判定的环境里画出可编辑的 SVG 方法图，再导出 PDF、PNG 和 PPTX。架构参照 [Harness VLA](https://arxiv.org/abs/2607.08448)（代码是 [RPent](https://github.com/RLinf/RPent)），并吸收了 [ResearchStudio-Reel](https://arxiv.org/abs/2607.04438) 的设计。
+**给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF），或者一个讲清楚的 idea：生图模型先画出几张整图候选，你挑一张作为蓝本；coding agent 再在一个可观测、可判定的环境里把蓝本逐个组件还原成可编辑的 SVG，导出 PDF、PNG 和 PPTX。架构参照 [Harness VLA](https://arxiv.org/abs/2607.08448)（代码是 [RPent](https://github.com/RLinf/RPent)），并吸收了 [ResearchStudio-Reel](https://arxiv.org/abs/2607.04438) 的设计。
 
 > **当前状态**
-> - v1 按[路线图](docs/roadmap.md)开发。M0（打地基）和 M1（核心闭环）已完成：论文 PDF 或 idea 进来，经过冻结的图规格、gpt-image-2 快速版、带三条强制规则的绘图会话和 6 类硬门槛，交付可编辑的 SVG、PDF 和 PNG。
-> - 下一步是 M2 dashboard。现在用命令行。
+> - v1 按[路线图](docs/roadmap.md)开发。M0（打地基）和 M1（核心闭环）已完成：论文 PDF 或 idea 进来，经过冻结的图规格、gpt-image-2 快速版（M3.5 起改为蓝本）、带三条强制规则的绘图会话和 6 类硬门槛，交付可编辑的 SVG、PDF 和 PNG。
+> - M2（dashboard）、M2.1（终端澄清）已完成，M3（LaTeX 输入）部分完成。M3.5（蓝本复刻，2026-11-16 定）进行中：生图从"快速版"升为版式蓝本。
 
 ## 它怎么工作
 
 1. **素材包**：论文按章节抽出文字，每页渲染成图片，只抽一次，之后冻结。可以附一张初步框架图（草图），也可以指定论文里的某张图当草图。
 2. **图规格**：第一个 agent 会话读论文和草图，写出图规格：有哪些组件、什么关系、怎么分组、按什么方向阅读、宽高比，每项都标明出处。规格提交后就冻结。
-3. **快速版**：gpt-image-2 按规格里的提示词画一张整图（有草图时以图改图），随结果交付，给第二个会话参考。
-4. **绘图会话**：
-   - agent 直接改 SVG，调用渲染、检查、版本对比、语义编辑等基础操作。
-   - 三条规则由程序强制执行：每次改动后自动渲染和检查；门槛不过就打回，最多三次；规格和版本记录只读。
-5. **硬门槛**：规格覆盖、版面、可读性、尺寸、素材、导出，6 类检查全部通过才算完成。agent 自己说"完成"不算数。打回三次仍不过，就交给你判定。
-6. **交付**：SVG（唯一的源码）、矢量 PDF、PNG、快速版和一份报告。门槛通过或你采用之后，复制进论文工程。PPTX、修订和变体在后面的里程碑。
+3. **候选和蓝本**：配置的每个生图模型（gpt-image 或 Gemini）按规格里每个版式方向的提示词各画一张，发出去的完整提示词存成 `.txt`。OCR 把每张图的文字和规格比对，标出写错和漏掉的标签。你挑一张，或者写意见让它以图改图，选定的就是蓝本。
+4. **还原会话**：
+   - agent 先把蓝本解析成 `layout.json`（节点、边、分组、插画的位置），提交后冻结；代码从像素里测出颜色、线宽、圆角、字号，编译出初版 SVG。
+   - agent 再精修 SVG，调用渲染、检查、版本对比、语义编辑等基础操作；每次改动后都能看到"蓝本 | 渲染"的并排图。
+   - 三条规则由程序强制执行：每次改动后自动渲染和检查；门槛不过就打回，最多三次；规格、蓝本、layout 和版本记录只读。
+5. **硬门槛**：规格覆盖、版面（含边穿节点、边穿文字等交叉检查）、尺寸、素材、导出，5 类检查全部通过才算完成。agent 自己说"完成"不算数。打回三次仍不过，就交给你判定。
+6. **交付**：SVG（唯一的源码）、矢量 PDF、PNG、蓝本和全部候选、一份报告。门槛通过或你采用之后，复制进论文工程。PPTX、修订和变体在后面的里程碑。
 
 以后所有任务都在本地 dashboard 里发起和观看（M2）。风格有三个来源，优先级依次是：你这次给的参考图、你的喜好库、从真实论文图整理出的内置风格库。你只需要做选择，不需要写提示词。
 
@@ -29,7 +30,7 @@
 |---|---|
 | 以环境判定为准 | 成败只看硬门槛；agent 调用 `finish` 只是它自己的声明 |
 | 规格先行并冻结 | 先定"画什么"再动笔；门槛对照规格检查，agent 没法靠删掉难画的组件过关 |
-| 源码就是产物 | SVG 带 `data-ph-*` 标注，浏览器精确测量每个元素；对象 ID 跨版本稳定，可以对比、可以回退 |
+| 源码就是产物 | SVG 带 `ph-*` 标注，浏览器精确测量每个元素；对象 ID 跨版本稳定，可以对比、可以回退 |
 | 用成熟工具 | 渲染和测量用 Chromium（Playwright），PDF 用 PyMuPDF，LaTeX 用 pylatexenc，PPTX 用 python-pptx |
 | 跨平台支持 | 主要在 Linux 上使用，只依赖 pip 能装的库和 Playwright 自带的 Chromium |
 
@@ -49,7 +50,7 @@
 ```bash
 # 创建虚拟环境并安装依赖
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[test,render,pdf,claude,mcp]"
+pip install -e ".[test,render,pdf,claude,mcp,latex]"
 
 # 安装 Playwright 浏览器（Chromium，必需）
 playwright install chromium
@@ -80,21 +81,24 @@ pytest tests/unit_tests -q                                                     #
 paperharness new path/to/paper.pdf --copy-to path/to/paper/fig/method.pdf
 paperharness new path/to/paper.pdf --sketch-figure "Fig. 2"     # 拿论文里的图当草图
 paperharness new idea.md --sketch sketch.png --aspect 2.4        # idea 加一张手画草图
+paperharness new path/to/latex-project/                          # LaTeX 工程：文件夹、.zip、.tar.gz 或 .tex
 ```
+
+- **LaTeX 工程比 PDF 准**：数学是原始 LaTeX，图注是作者写的，每张图是它自己的文件（`extracted/figures/`），agent 看到的是原图而不是页面截图。要装 `latex` 这个 extra。LaTeX 工程没有 PDF，所以不能用 `--mask` 和 `--sketch-figure`。
+- **arXiv 编号**也能直接给（`paperharness new 2605.11987`），会下载 PDF 和源码；这一块暂缓，经本地代理时连接可能被掐断，重试几次仍失败就报错。那时自己下载源码包，把 `.tar.gz` 或解压后的文件夹交给上面的命令。下载缓存在 `cache/`。
 
 - 素材包建在仓库的 `packs/<日期>-<名字>/`（设置 `PAPERHARNESS_HOME` 可以换位置），结果看里面的 `report.md`。
-- 快速版的接口和 key 写在仓库根目录的 `config.toml` 里（不进 git，格式见 design §16）；不要快速版就加 `--no-draft`。
+- 生图模型的接口和 key 写在仓库根目录的 `config.toml` 里（不进 git，格式见 design §16），没配置就不能跑。要装 `blueprint` 这个 extra（RapidOCR、Pillow、NumPy）。
 - 想先审规格，加 `--stop-after-spec`，改好 `figure_spec.json` 后运行 `paperharness resume <素材包>`。
-- 目标宽度默认 17.5 cm（双栏论文的通栏），用 `--width-cm` 改；字号按这个宽度换算，不低于 6 pt。
+- 目标宽度默认 17.5 cm（双栏论文的通栏），用 `--width-cm` 改；字号不设下限，照蓝本还原。
 
-**离线演示**：不需要模型和网络。脚本化的 agent 先读 idea、写出并提交规格；再画一张有缺陷的图，`finish` 被门槛打回一次，改好后通过。
+**离线演示**：不需要模型和网络，演示蓝本（`examples/scripts/figure_demo/blueprint.png`）代替生图模型。脚本化的 agent 先读 idea、写出并提交规格；候选经 OCR 初筛后被选为蓝本；agent 写 `layout.json` 并提交，编译出的初版 SVG 直接过门槛；然后脚本故意写一张有缺陷的图，`finish` 被门槛打回一次，改好后通过。
 
 ```bash
-paperharness new examples/papers/tinyloop.md --no-draft \
-  --planner scripted --script examples/scripts/figure_demo/script.json
+python examples/scripts/figure_demo/offline_demo.py
 ```
 
-第一版有 10 个 error：两条边的端点没接到节点上，两个节点重叠，一个标签超出了框，内容没占满画布，还缺了规格里的分组和反馈边。第二版全部改好，6 类门槛通过。
+有缺陷的那一版有 11 个 error：两条边的端点没接到节点上，两个节点重叠，一个标签超出了框，还缺了规格里的分组和反馈边等。最后一版全部改好，5 类门槛通过。
 
 **其他命令**：
 

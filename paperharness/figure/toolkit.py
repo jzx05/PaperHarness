@@ -4,7 +4,12 @@
 
 * ``capture`` commits the current source as a revision: the browser renders
   and measures it, the checks run, and the render, ID overlay, scene, and
-  report are stored. Every tool that changes the source ends with a capture,
+  report are stored, with the blueprint and the render side by side
+  (``compare.png``) once a blueprint was chosen.
+* Before the layout is frozen, the draw session reads the blueprint and
+  writes ``layout.json`` (:mod:`paperharness.figure.layout_tools`);
+  ``submit_layout`` compiles the first ``figure.svg``, and only then may the
+  agent edit it. Every tool that changes the source ends with a capture,
   and so does every edit the agent makes with its own tools (Claude Code's
   PostToolUse hook calls :meth:`after_edit`), so each step leaves an
   inspectable state.
@@ -34,7 +39,7 @@ from paperharness.canvas.checks import (
     run_checks,
 )
 from paperharness.canvas.diff import diff_scenes
-from paperharness.canvas.overlay import overlay_svg
+from paperharness.canvas.overlay import COMPARE_HEIGHT, overlay_svg, side_by_side
 from paperharness.canvas.render import PdfOutput, Renderer
 from paperharness.canvas.scene import Scene
 from paperharness.canvas.svg import SvgParseError, annotate_indices, parse_svg
@@ -43,12 +48,11 @@ from paperharness.figure.gate import (
     export_findings,
     finding_dicts,
     formula_findings,
-    spec_integrity_findings,
+    integrity_findings,
 )
+from paperharness.figure.layout_tools import LayoutTools, frozen_targets
 from paperharness.figure.ops import FigureOps
 from paperharness.figure.spec import FigureSpec
-from paperharness.fonts import get_font_set, place_formula
-from paperharness.fonts import render_formula as render_formula_svg
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
 from paperharness.session.history import Revision
@@ -56,6 +60,7 @@ from paperharness.sources.paper import Paper, PaperTools
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess
 from paperharness.tools.toolkit import Toolkit, Verdict
+from paperharness.utils.images import scale_png
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("figure_toolkit")
@@ -91,8 +96,6 @@ class FigureToolkit(Toolkit):
         renderer: Renderer,
         spec: FigureSpec | None,
         paper: Paper | None,
-        print_width_pt: float,
-        min_font_pt: float = 6.0,
         render_scale: float = 1.0,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
@@ -116,11 +119,11 @@ class FigureToolkit(Toolkit):
         self.renderer = renderer
         self.checks = (*FIGURE_CHECKS, *SPEC_CHECKS)
         self.check_context = CheckContext(
-            print_width_pt=print_width_pt,
-            min_font_pt=min_font_pt,
             base_dir=pack.root,
             spec=spec,
         )
+        #: The blueprint scaled for comparisons (:meth:`_compare_blueprint`).
+        self._blueprint_view: bytes | None = None
         #: Device pixels per CSS px of stored renders.
         self.render_scale = render_scale
         tools = CanvasTools(self)
@@ -131,10 +134,12 @@ class FigureToolkit(Toolkit):
                 tools.view_revision,
                 tools.inspect_objects,
                 tools.diff_revisions,
-                tools.render_formula,
             ]
         )
         self.add_tools(iter_tools(FigureOps(self)))
+        if pack.blueprint_path.is_file():
+            self.add_tools(iter_tools(LayoutTools(self)))
+            self.check_context.targets = frozen_targets(self)
         if paper is not None:
             self.add_tools(iter_tools(PaperTools(paper)))
         #: Revision holding the source this session started from.
@@ -208,6 +213,8 @@ class FigureToolkit(Toolkit):
             artifacts["render.png"] = measurement.png
         if measurement.overlay_png:
             artifacts["overlay.png"] = measurement.overlay_png
+        if measurement.png and (blueprint := self._compare_blueprint()):
+            artifacts["compare.png"] = side_by_side(blueprint, measurement.png)
         # Small status kept in the manifest (see ``RevisionHistory.record``).
         summary = {
             "passed": bool(report and report.passed),
@@ -237,6 +244,15 @@ class FigureToolkit(Toolkit):
                 revision=revision.index,
             )
         return revision
+
+    def _compare_blueprint(self) -> bytes | None:
+        """The blueprint at the comparison's height, scaled once per session:
+        it never changes once chosen, and every capture shows it."""
+        if self._blueprint_view is None and self.pack.blueprint_path.is_file():
+            self._blueprint_view = scale_png(
+                self.pack.blueprint_path.read_bytes(), height=COMPARE_HEIGHT
+            )
+        return self._blueprint_view
 
     def structured(self, revision: Revision, name: str) -> Any | None:
         """Read a JSON artifact (``scene.json``, ``report.json``, ...) of a revision."""
@@ -320,7 +336,8 @@ class FigureToolkit(Toolkit):
 
         ``data`` holds the revision index, ``rendered`` or an ``error``, a scene
         summary, and the check report (at most 25 findings, errors first);
-        ``images`` holds the render and the ID overlay.
+        ``images`` holds the blueprint and the render side by side (the render
+        alone without a blueprint) and the ID overlay.
         """
         data: dict[str, Any] = {"revision": revision.index}
         scene = self.structured(revision, "scene.json")
@@ -337,9 +354,10 @@ class FigureToolkit(Toolkit):
                 "objects_by_role": dict(roles),
             }
             data["report"] = CheckReport.from_dict(report).to_dict(limit=25)
+        first = "compare.png" if "compare.png" in revision.files else "render.png"
         images = [
             self.history.read_bytes(revision.index, name)
-            for name in ("render.png", "overlay.png")
+            for name in (first, "overlay.png")
             if name in revision.files
         ]
         return ToolResult(data=data, images=images)
@@ -408,7 +426,7 @@ class FigureToolkit(Toolkit):
             Finding(item["check"], item["severity"], item["message"])
             for item in exported
         )
-        report.findings.extend(spec_integrity_findings(self.pack))
+        report.findings.extend(integrity_findings(self.pack))
         source = self.history.read_bytes(revision.index, revision.source_name)
         report.findings.extend(
             formula_findings(
@@ -499,16 +517,19 @@ class CanvasTools:
         return ToolResult(data={"restored_from": stored.index})
 
     @tool(readonly=True)
-    def view_revision(self, revision: int = -1, overlay: bool = False) -> ToolResult:
+    def view_revision(
+        self, revision: int = -1, overlay: bool = False, compare: bool = False
+    ) -> ToolResult:
         """Show the stored render of a revision (default: latest).
 
         Args:
             revision: Revision index; negative values count from the latest.
             overlay: Show the ID overlay instead of the plain render, if stored.
+            compare: Show the blueprint and the render side by side, if stored.
         """
         history = self._toolkit.history
         stored = history.get(revision)
-        name = "overlay.png" if overlay else "render.png"
+        name = "overlay.png" if overlay else "compare.png" if compare else "render.png"
         if name not in stored.files:
             return tool_error("no_image", f"revision {stored.index} has no {name}")
         return ToolResult(
@@ -572,40 +593,5 @@ class CanvasTools:
                 "base": base_index,
                 "target": target_index,
                 **diff_scenes(before, after).to_dict(),
-            }
-        )
-
-    @tool(readonly=True)
-    def render_formula(
-        self, latex: str, font_size: float, x: float = 0.0, y: float = 0.0
-    ) -> ToolResult:
-        """Typeset a formula from a spec label in the figure's font, as a vector fragment ready to paste into its node.
-
-        Call it once per `$...$` of the spec, with the LaTeX exactly as written in the label, without the dollars. Paste `svg` into the component's `<g>` as returned and move it only by changing `x` and `y`; never edit its paths or ids. The gate checks that every formula of every label is embedded this way, so a formula drawn with `<text>` or `<tspan>` does not count.
-
-        Args:
-            latex: The formula's LaTeX source, e.g. `\\hat{x}_t` or `\\mathcal{L}_{\\text{Bel}}`.
-            font_size: Font size, in canvas units, of the text beside the formula; the fragment is scaled so its letters and strokes match that text.
-            x: Left edge of the fragment, in canvas units.
-            y: Top edge of the fragment, in canvas units.
-        """
-        pack = self._toolkit.pack
-        cache_dir = pack.root / "assets" / "tex"
-        cache_dir.mkdir(parents=True, exist_ok=True)
-
-        font = get_font_set(pack.options.font).name
-        result = render_formula_svg(latex, font_set=font, cache_dir=cache_dir)
-        if result.error:
-            return tool_error("render_failed", f"Formula rendering failed: {result.error}")
-        fragment, width, height = place_formula(
-            result, latex=latex, font_size=font_size, x=x, y=y
-        )
-        return ToolResult(
-            data={
-                "svg": fragment,
-                "width": width,
-                "height": height,
-                "latex": latex,
-                "font": font,
             }
         )

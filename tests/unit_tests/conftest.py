@@ -17,16 +17,59 @@ from paperharness.figure.pipeline import create_pack
 from paperharness.figure.spec import FigureSpec
 from paperharness.figure.toolkit import FigureToolkit
 from paperharness.pack import FigureOptions, Pack
-from tests.unit_tests.helpers import TOY_PAPER, spec_data
+from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, spec_data
+
+#: One image model, never reached: :func:`fake_image_model` answers for it.
+TEST_CONFIG = """
+[image]
+directions = 1
+
+[[image.models]]
+api = "openai"
+base_url = "https://images.example/v1"
+model = "test-image"
+api_key = "sk-test"
+"""
 
 
 @pytest.fixture(autouse=True)
-def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Keep packs and config out of the user's ``~/PaperHarness``, and keys out of reach."""
-    home = tmp_path / "home"
+def isolated_home(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """Keep packs and config out of the user's data; configure a fake image model.
+
+    The home is its own temporary directory, so a test's ``tmp_path`` stays empty.
+    """
+    home = tmp_path_factory.mktemp("home")
+    (home / "config.toml").write_text(TEST_CONFIG, encoding="utf-8")
     monkeypatch.setenv("PAPERHARNESS_HOME", str(home))
-    monkeypatch.delenv("PAPERHARNESS_IMAGE_API_KEY", raising=False)
     return home
+
+
+@pytest.fixture(autouse=True)
+def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Every candidate is the demo's blueprint; the calls are recorded, nothing is sent."""
+    from paperharness.figure import blueprint
+    from paperharness.imagegen import ImageResult
+
+    calls: list[dict[str, Any]] = []
+    png = (DEMO_DIR / "blueprint.png").read_bytes()
+
+    def generate(prompt: str, **kwargs: Any) -> ImageResult:
+        calls.append({"prompt": prompt, **kwargs})
+        model = kwargs["model"]
+        return ImageResult(
+            png,
+            {
+                "api": model.api,
+                "model": model.model,
+                "prompt": prompt,
+                "size": "2400x800",
+            },
+        )
+
+    monkeypatch.setattr(blueprint, "generate_image", generate)
+    return calls
 
 
 @pytest.fixture
@@ -36,9 +79,7 @@ def make_pack(tmp_path: Path) -> Callable[..., Pack]:
 
     def build(spec: dict[str, Any] | None = None, **options: Any) -> Pack:
         root = tmp_path / f"pack{next(counter)}"
-        pack = create_pack(
-            TOY_PAPER, options=FigureOptions(**{"draft": False, **options}), root=root
-        )
+        pack = create_pack(TOY_PAPER, options=FigureOptions(**options), root=root)
         if spec is not None:
             pack.spec_path.write_text(json.dumps(spec), encoding="utf-8")
             pack.freeze_spec(by="user")
@@ -73,7 +114,6 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
             renderer=renderer or shared_renderer,
             spec=FigureSpec.model_validate(data) if data else None,
             paper=pack.paper(),
-            print_width_pt=pack.options.print_width_pt,
             trace_path=pack.state_dir / "trace.jsonl",
         )
         created.append(toolkit)

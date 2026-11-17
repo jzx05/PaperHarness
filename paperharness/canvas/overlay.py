@@ -12,7 +12,8 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from paperharness.canvas.scene import Scene
-from paperharness.canvas.svg import SVG_NS, canvas_box, parse_tree, serialize
+from paperharness.canvas.svg import canvas_box, parse_tree, serialize, sub_element
+from paperharness.utils.images import encode_png, open_rgb, scale_png
 
 #: Outline and tag color per role (Tableau 10); unknown roles are drawn in red.
 ROLE_COLORS = {
@@ -35,17 +36,10 @@ def overlay_svg(svg_text: str, scene: Scene) -> str:
     stroke = max(1.0, unit / 600)
     font = max(9.0, unit / 90)
     # Appended last, the layer draws on top of everything in the figure.
-    layer = ET.SubElement(
-        root, f"{{{SVG_NS}}}g", {"id": "ph-overlay", "pointer-events": "none"}
-    )
+    layer = sub_element(root, "g", id="ph-overlay", pointer_events="none")
 
     def add(tag: str, **attributes: object) -> ET.Element:
-        # Keyword names use "_" for "-", e.g. stroke_width -> stroke-width.
-        return ET.SubElement(
-            layer,
-            f"{{{SVG_NS}}}{tag}",
-            {k.replace("_", "-"): str(v) for k, v in attributes.items()},
-        )
+        return sub_element(layer, tag, **attributes)
 
     # Scene coordinates start at the viewBox origin; the layer lives in the
     # root's user units, so every position adds the origin back.
@@ -82,3 +76,33 @@ def overlay_svg(svg_text: str, scene: Scene) -> str:
         )  # fmt: skip
         text.text = obj.id
     return serialize(root)
+
+
+#: Height, in pixels, of each half of a side-by-side comparison: enough to
+#: read labels, small enough that the pair stays one modest image.
+COMPARE_HEIGHT = 720
+#: Gap between the halves; a gray rule in its middle marks the border.
+COMPARE_GAP = 24
+
+
+def side_by_side(left: bytes, right: bytes) -> bytes:
+    """Two images scaled to :data:`COMPARE_HEIGHT` and placed left and right.
+
+    The draw session sees the blueprint (left) next to the figure's render
+    (right) after every edit, so drift from the blueprint shows at a glance.
+    An input already at that height is used as is.
+    """
+    from PIL import Image, ImageDraw
+
+    halves = [
+        open_rgb(scale_png(data, height=COMPARE_HEIGHT)) for data in (left, right)
+    ]
+    width = halves[0].width + COMPARE_GAP + halves[1].width
+    canvas = Image.new("RGB", (width, COMPARE_HEIGHT), "#ffffff")
+    canvas.paste(halves[0], (0, 0))
+    canvas.paste(halves[1], (halves[0].width + COMPARE_GAP, 0))
+    rule = halves[0].width + COMPARE_GAP // 2
+    ImageDraw.Draw(canvas).line(
+        [(rule, 0), (rule, COMPARE_HEIGHT)], fill=(160, 160, 160)
+    )
+    return encode_png(canvas)

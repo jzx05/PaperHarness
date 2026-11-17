@@ -1,0 +1,506 @@
+"""Styles measured from the blueprint's pixels, so the SVG does not guess them.
+
+The agent says *what* is where (``layout.json``); this module reads *how it
+looks* off the image: the fill and outline of each frame, its corner radius,
+the color and size of text, and the color and width of arrows. Everything is
+in blueprint pixels; the compiler scales it to canvas units.
+
+The image model draws with antialiasing and slight noise, so every reading is
+a robust statistic over many pixels (a dominant color bin, a median run
+length), never a single pixel. Colors are compared by Euclidean distance in
+RGB on the 0-255 scale.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from functools import reduce
+from statistics import median
+from typing import Any
+
+from paperharness.canvas.geometry import BBox
+from paperharness.figure.arial import ink_width_em
+from paperharness.ocr import TextBox
+from paperharness.utils.images import encode_png, open_rgb
+
+#: RGB distance above which a pixel counts as different from a reference
+#: color: well above JPEG-like noise and antialiasing tints (about 10-25),
+#: well below the contrast of an outline against a pastel fill (100+).
+INK = 48.0
+#: How far, in pixels, profiles reach across a frame's side, outward and
+#: inward. The agent's boxes are typically within a few pixels of the drawn
+#: outline at 2K; this covers that and a thick outline.
+REACH_OUT, REACH_IN = 12, 16
+#: Height of a line's ink in em, by the tallest and lowest letters it holds,
+#: for Arial-like faces (Liberation Sans: cap height 0.716, x-height 0.519,
+#: descender 0.21). The font size is the ink height divided by this; the OCR
+#: box itself pads the line by an amount that varies with size (1.1-1.4 em).
+CAP_EM, X_EM, DESCENDER_EM = 0.716, 0.519, 0.21
+#: Letters that reach the cap height or above, and letters with descenders.
+TALL = set("ABCDEFGHIJKLMNOPQRSTUVWXYZbdfhijklt0123456789()[]{}/|!?")
+LOW = set("gjpqy()[]{},;|")
+#: Characters that mark an OCR line as a formula, and the fewest letters a
+#: line needs to say what size the label is.
+MATH = set("=−·×÷^_∈∑∏√≤≥∂∇∞") | {chr(c) for c in range(0x0370, 0x0400)}
+MIN_LETTERS = 3
+#: Text color when no text pixel stands out: near-black, the figure default.
+DEFAULT_TEXT = "#1f1f1f"
+
+
+#: Where profiles cross each side of a frame, as fractions of its length.
+PROFILE_AT = (0.2, 0.35, 0.5, 0.65, 0.8)
+#: Profiles (of the 20 around a frame) that must cross an outline for the
+#: frame to have one. A solid outline shows on nearly all; a few hits are text
+#: or noise; a dashed outline shows on fewer, so the bar is a third.
+MIN_OUTLINE_PROFILES = math.ceil(4 * len(PROFILE_AT) / 3)
+
+
+def hex_color(rgb: Any) -> str:
+    """An RGB triple (any numbers, clamped to 0-255) as ``#rrggbb``."""
+    r, g, b = (max(0, min(255, round(float(v)))) for v in rgb[:3])
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def rgb_color(color: str) -> list[int]:
+    """``#rrggbb`` as an RGB triple, the inverse of :func:`hex_color`."""
+    return [int(color[i : i + 2], 16) for i in (1, 3, 5)]
+
+
+@dataclass
+class FrameStyle:
+    """How a node's or a group's frame looks."""
+
+    #: The box snapped to the outline found in the pixels, on the outline's
+    #: center line (where an SVG shape with this stroke puts its geometry).
+    box: BBox
+    fill: str
+    #: ``None`` when the frame has no visible outline.
+    stroke: str | None
+    stroke_width: float
+    radius: float
+    #: Dash and gap length of a dashed outline, in pixels; ``None`` when solid.
+    dash: tuple[float, float] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "box": self.box.to_list(),
+            "fill": self.fill,
+            "stroke": self.stroke,
+            "stroke_width": round(self.stroke_width, 2),
+            "radius": round(self.radius, 1),
+            "dash": [round(v, 1) for v in self.dash] if self.dash else None,
+        }
+
+
+@dataclass
+class TextStyle:
+    """The size and color of the text in a region, from the OCR lines in it."""
+
+    #: Font size in pixels; ``None`` when no OCR line lies in the region.
+    size: float | None
+    color: str
+    #: Union of the OCR boxes in the region: where the text block sits.
+    block: BBox | None = None
+    lines: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "size": round(self.size, 1) if self.size else None,
+            "color": self.color,
+            "block": self.block.to_list() if self.block else None,
+            "lines": self.lines,
+        }
+
+
+@dataclass
+class LineStyle:
+    color: str
+    width: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"color": self.color, "width": round(self.width, 2)}
+
+
+class Pixels:
+    """An RGB image as a float array (y, x, channel), with the readings the compiler needs."""
+
+    def __init__(self, png: bytes) -> None:
+        import numpy as np
+
+        self.array = np.asarray(open_rgb(png), dtype=np.float32)
+        self.height, self.width = self.array.shape[:2]
+        self.background = self._background()
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return self.width, self.height
+
+    def _background(self) -> Any:
+        """The dominant color of the image's outer 2% border."""
+        import numpy as np
+
+        band = max(2, round(min(self.width, self.height) * 0.02))
+        a = self.array
+        border = np.concatenate(
+            [
+                a[:band].reshape(-1, 3),
+                a[-band:].reshape(-1, 3),
+                a[:, :band].reshape(-1, 3),
+                a[:, -band:].reshape(-1, 3),
+            ]
+        )
+        return dominant(border)
+
+    def _slice(self, item: BBox) -> Any:
+        """The pixels under ``item``, clipped to the image, as a (h, w, 3) array."""
+        x0, y0 = max(0, int(item.x)), max(0, int(item.y))
+        x1 = min(self.width, math.ceil(item.x2))
+        y1 = min(self.height, math.ceil(item.y2))
+        return self.array[y0:y1, x0:x1]
+
+    def region(self, item: BBox) -> Any:
+        """The pixels under ``item`` as a flat (n, 3) array."""
+        return self._slice(item).reshape(-1, 3)
+
+    def at(self, x: float, y: float) -> Any | None:
+        ix, iy = int(round(x)), int(round(y))
+        if 0 <= ix < self.width and 0 <= iy < self.height:
+            return self.array[iy, ix]
+        return None
+
+    def crop_png(self, item: BBox) -> bytes:
+        from PIL import Image
+
+        return encode_png(Image.fromarray(self._slice(item).astype("uint8")))
+
+    # ------------------------------------------------------------------
+    # Frames
+    # ------------------------------------------------------------------
+
+    def frame(self, item: BBox, *, shape: str) -> FrameStyle:
+        """Fill, outline, and corner radius of the frame the agent boxed at ``item``.
+
+        Each side is crossed by five profiles; along each, the first pixel
+        that differs from the background marks the frame's edge, and the run
+        of pixels that differ from both the background and the fill is the
+        outline. The box snaps to the median edge of each side.
+        """
+        import numpy as np
+
+        inset = BBox(
+            item.x + item.w * 0.25, item.y + item.h * 0.25, item.w * 0.5, item.h * 0.5
+        )
+        fill = dominant(self.region(inset)) if inset.area >= 1 else self.background
+        sides = {"left": [], "right": [], "top": [], "bottom": []}
+        runs: list[list[Any]] = []
+        ink: list[Any] = []
+        for side in sides:
+            for t in PROFILE_AT:
+                edge, run, colors = self._profile(item, side, t, fill)
+                # A run as long as the profile is a line running along it (an
+                # arrow crossing the frame), not the outline.
+                if run >= REACH_OUT + REACH_IN - 2:
+                    continue
+                if edge is not None:
+                    sides[side].append(edge)
+                if run:
+                    runs.append(colors)
+                    ink.extend(colors)
+        # Snap only sides where most profiles agree there is an edge.
+        x0 = median(sides["left"]) if len(sides["left"]) >= 3 else item.x
+        x1 = median(sides["right"]) if len(sides["right"]) >= 3 else item.x2
+        y0 = median(sides["top"]) if len(sides["top"]) >= 3 else item.y
+        y1 = median(sides["bottom"]) if len(sides["bottom"]) >= 3 else item.y2
+        snapped = BBox(x0, y0, max(1.0, x1 - x0), max(1.0, y1 - y0))
+        has_stroke = len(runs) >= MIN_OUTLINE_PROFILES
+        color = dominant(np.array(ink)) if has_stroke else None
+        stroke = hex_color(color) if color is not None else None
+        width = (
+            float(np.median([_coverage(r, color, fill, self.background) for r in runs]))
+            if color is not None
+            else 0.0
+        )
+        radius = self._radius(snapped) if shape == "rounded" else 0.0
+        dash = self._dash(snapped, fill, width, radius) if has_stroke else None
+        # SVG strokes are centered on the shape's geometry, so the frame's box
+        # is the outline's center line: half a stroke inside its outer edge.
+        center = snapped.inset(width / 2)
+        return FrameStyle(
+            center, hex_color(fill), stroke, width, max(0.0, radius - width / 2), dash
+        )
+
+    def _dash(
+        self, item: BBox, fill: Any, width: float, radius: float
+    ) -> tuple[float, float] | None:
+        """Dash and gap of an outline, read along the middle of its top and left sides.
+
+        A solid outline covers nearly all of the side; a dashed one alternates
+        runs of ink and gaps, whose medians are the dash pattern.
+        """
+        offset = max(0.0, width / 2 - 0.5)
+        lines = [
+            [(x, item.y + offset) for x in _span(item.x + radius, item.x2 - radius)],
+            [(item.x + offset, y) for y in _span(item.y + radius, item.y2 - radius)],
+        ]
+        dashes, gaps, inked, total = [], [], 0, 0
+        for line in lines:
+            marks = []
+            for point in line:
+                pixel = self.at(*point)
+                if pixel is None:
+                    continue
+                marks.append(
+                    _distance(pixel, self.background) > INK
+                    and _distance(pixel, fill) > INK
+                )
+            inked += sum(marks)
+            total += len(marks)
+            for value, length in _runs(marks)[1:-1]:  # the ends may be cut runs
+                (dashes if value else gaps).append(length)
+        if total == 0 or inked / total > 0.85 or len(dashes) < 3 or len(gaps) < 3:
+            return None
+        return float(median(dashes)), float(median(gaps))
+
+    def _profile(
+        self, item: BBox, side: str, t: float, fill: Any
+    ) -> tuple[float | None, int, list[Any]]:
+        """One profile across a side, from outside in.
+
+        Returns the coordinate where the frame starts (or ``None``), the length
+        of the outline run that follows, and the outline's pixel colors.
+        """
+        if side in ("left", "right"):
+            y = item.y + item.h * t
+            start = item.x if side == "left" else item.x2
+            step = 1 if side == "left" else -1
+            points = [(start + step * d, y) for d in range(-REACH_OUT, REACH_IN)]
+            coordinate = 0
+        else:
+            x = item.x + item.w * t
+            start = item.y if side == "top" else item.y2
+            step = 1 if side == "top" else -1
+            points = [(x, start + step * d) for d in range(-REACH_OUT, REACH_IN)]
+            coordinate = 1
+        edge, run, colors, inside = None, 0, [], False
+        for point in points:
+            pixel = self.at(*point)
+            if pixel is None:
+                continue
+            off_background = _distance(pixel, self.background) > INK
+            if not inside and off_background:
+                inside = True
+                # The far side of a frame ends after this pixel, not before.
+                edge = point[coordinate] + (0 if step == 1 else 1)
+            if inside:
+                if off_background and _distance(pixel, fill) > INK:
+                    run += 1
+                    colors.append(pixel)
+                elif run:
+                    break
+                elif _distance(pixel, fill) <= INK:
+                    break  # straight into the fill: no outline here
+        return edge, run, colors
+
+    def _radius(self, item: BBox) -> float:
+        """Corner radius from how far the diagonal runs through background.
+
+        A rounded corner of radius r leaves r(1 - 1/sqrt 2) of background along
+        the diagonal before the frame starts, so r = d / (1 - 1/sqrt 2). The
+        smallest corner counts: a dashed outline may leave a gap at a corner,
+        where the diagonal runs on past the outline.
+        """
+        distances = []
+        limit = int(min(item.w, item.h) / 2)
+        corners = (
+            (item.x, item.y, 1, 1),
+            (item.x2 - 1, item.y, -1, 1),
+            (item.x, item.y2 - 1, 1, -1),
+            (item.x2 - 1, item.y2 - 1, -1, -1),
+        )
+        for cx, cy, dx, dy in corners:
+            for d in range(0, limit):
+                pixel = self.at(cx + dx * d, cy + dy * d)
+                if pixel is not None and _distance(pixel, self.background) > INK:
+                    distances.append(d)
+                    break
+        if not distances:
+            return 0.0
+        d = min(distances)
+        return (
+            0.0 if d <= 1 else min(d / (1 - 1 / math.sqrt(2)), min(item.w, item.h) / 2)
+        )
+
+    # ------------------------------------------------------------------
+    # Text and lines
+    # ------------------------------------------------------------------
+
+    def text(self, lines: list[TextBox], *, behind: Any | None = None) -> TextStyle:
+        """Size and color of the given OCR lines, read against the color ``behind`` them."""
+        import numpy as np
+
+        if not lines:
+            return TextStyle(None, DEFAULT_TEXT)
+        behind = self.background if behind is None else behind
+        # Formulas and very short lines say little about the label's size:
+        # formulas are typeset on their own, and a two-letter line's ink is
+        # mostly bearings and noise. They still count toward the color.
+        some_prose = any(_prose(line.text) for line in lines)
+        sizes, ink = [], []
+        for line in lines:
+            block = self._slice(line.box)
+            if block.size == 0:
+                continue
+            far = np.linalg.norm(block - behind, axis=2) > INK * 1.5
+            ink.append(block[far])
+            if _prose(line.text) or not some_prose:
+                if size := _line_size(far, line.text):
+                    sizes.append(size)
+        # Without ink, fall back to the last OCR box, about 1.3 em tall.
+        size = median(sizes) if sizes else lines[-1].box.h / 1.3
+        stacked = np.concatenate(ink) if ink else np.zeros((0, 3))
+        # The darkest third of the text pixels: antialiased edges blend toward
+        # the background and would wash the color out.
+        if len(stacked) >= 10:
+            luminance = stacked @ np.array([0.299, 0.587, 0.114])
+            core = stacked[luminance <= np.percentile(luminance, 33)]
+            color = hex_color(np.median(core, axis=0))
+        else:
+            color = DEFAULT_TEXT
+        block = reduce(BBox.union, (line.box for line in lines))
+        return TextStyle(size, color, block, [line.text for line in lines])
+
+    def line(self, points: list[tuple[float, float]]) -> LineStyle | None:
+        """Color and width of an arrow drawn along ``points``.
+
+        Each segment is crossed at three places by a profile perpendicular to
+        it; the run of off-background pixels around the route is the line.
+        """
+        import numpy as np
+
+        runs, ink = [], []
+        for (x0, y0), (x1, y1) in zip(points, points[1:], strict=False):
+            length = math.hypot(x1 - x0, y1 - y0)
+            if length < 6:
+                continue
+            nx, ny = -(y1 - y0) / length, (x1 - x0) / length
+            for t in (0.3, 0.5, 0.7):
+                px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                samples = [
+                    (d, self.at(px + nx * d, py + ny * d)) for d in range(-10, 11)
+                ]
+                hits = [
+                    (d, p)
+                    for d, p in samples
+                    if p is not None and _distance(p, self.background) > INK
+                ]
+                if not hits:
+                    continue
+                # The run around the hit nearest the route; the route the agent
+                # gave may be a few pixels off the drawn line.
+                center = min(hits, key=lambda item: abs(item[0]))[0]
+                run = [(d, p) for d, p in hits if abs(d - center) <= 6]
+                if _contiguous([d for d, _ in run]):
+                    runs.append([p for _, p in run])
+                    ink.extend(runs[-1])
+        if not runs:
+            return None
+        color = dominant(np.array(ink))
+        width = median(
+            _coverage(run, color, self.background, self.background) for run in runs
+        )
+        return LineStyle(hex_color(color), float(width))
+
+
+def dominant(pixels: Any) -> Any:
+    """The most common color: the mean of the pixels near the fullest bin.
+
+    Bins are 8 levels wide per channel, fine enough to tell a group's
+    near-white fill from the pastel fills of the nodes inside it; the mean is
+    then taken over every pixel within a few levels of that bin, so noise
+    that splits a flat color across neighboring bins does not shift it.
+    """
+    import numpy as np
+
+    if len(pixels) == 0:
+        return np.array([255.0, 255.0, 255.0])
+    bins = (pixels // 8).astype(np.int32)
+    keys = bins[:, 0] * 1024 + bins[:, 1] * 32 + bins[:, 2]
+    values, counts = np.unique(keys, return_counts=True)
+    top = values[np.argmax(counts)]
+    center = pixels[keys == top].mean(axis=0)
+    near = pixels[np.linalg.norm(pixels - center, axis=1) <= 12]
+    return near.mean(axis=0)
+
+
+def _coverage(pixels: list[Any], stroke: Any, fill: Any, background: Any) -> float:
+    """Width of a run of outline pixels, counting antialiased ones by how much ink they hold.
+
+    A pixel the color of the outline counts 1; one halfway to the fill or the
+    background counts about a half. Counting whole pixels makes every
+    antialiased outline a pixel or two too thick.
+    """
+    span = min(_distance(stroke, fill), _distance(stroke, background)) or 1.0
+    return sum(max(0.0, min(1.0, 1 - _distance(p, stroke) / span)) for p in pixels)
+
+
+def _line_size(far: Any, text: str) -> float | None:
+    """Font size of one OCR line from its ink mask: the smaller of two estimates.
+
+    The ink's height over the text's height in em, and its width over the
+    text's width in em (:func:`paperharness.figure.arial.ink_width_em`). The
+    OCR box often takes in something besides the line (the row above, a
+    frame's edge, an icon, a subscript), which only ever adds ink, so it
+    makes an estimate too large and never too small: the smaller one is the
+    one less disturbed. On a real blueprint, heights read 45-115 px for text
+    of one size, widths 38-45 px.
+    """
+    import numpy as np
+
+    def extent(axis: int) -> int:
+        """Pixels from the first to the last row (axis 1) or column (axis 0) with ink."""
+        hits = np.flatnonzero(far.any(axis=axis))
+        return int(hits[-1] - hits[0] + 1) if len(hits) >= 2 else 0
+
+    estimates = []
+    if height := extent(1):
+        estimates.append(height / _ink_em(text))
+    if (width := extent(0)) and (em := ink_width_em(text)) > 0:
+        estimates.append(width / em)
+    return min(estimates, default=None)
+
+
+def _prose(text: str) -> bool:
+    """Whether an OCR line reads as words, not a formula or a fragment."""
+    letters = sum(c.isascii() and c.isalpha() for c in text)
+    return letters >= MIN_LETTERS and not any(c in MATH for c in text)
+
+
+def _ink_em(text: str) -> float:
+    """How tall the ink of ``text`` is, in em (see :data:`CAP_EM`)."""
+    top = CAP_EM if any(c in TALL for c in text) else X_EM
+    return top + (DESCENDER_EM if any(c in LOW for c in text) else 0.0)
+
+
+def _span(start: float, end: float) -> list[float]:
+    return [start + i for i in range(max(0, int(end - start)))]
+
+
+def _runs(marks: list[bool]) -> list[tuple[bool, int]]:
+    """Runs of equal values: ``[(value, length), ...]``."""
+    runs: list[tuple[bool, int]] = []
+    for mark in marks:
+        if runs and runs[-1][0] == mark:
+            runs[-1] = (mark, runs[-1][1] + 1)
+        else:
+            runs.append((mark, 1))
+    return runs
+
+
+def _distance(a: Any, b: Any) -> float:
+    """Euclidean RGB distance of two colors."""
+    return math.dist([float(v) for v in a[:3]], [float(v) for v in b[:3]])
+
+
+def _contiguous(offsets: list[int]) -> bool:
+    return bool(offsets) and max(offsets) - min(offsets) + 1 == len(offsets)

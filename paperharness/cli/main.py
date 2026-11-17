@@ -3,7 +3,7 @@
 Subcommands:
 
 * ``dashboard`` start the web dashboard (main entry point).
-* ``new``       create a pack from a paper PDF or an idea and run it to delivery.
+* ``new``       create a pack from a paper (PDF, arXiv ID, LaTeX) or an idea and run it to delivery.
 * ``resume``    continue a pack that stopped: after the spec, or interrupted.
 * ``decide``    accept or reject a delivered figure.
 * ``check``     judge the pack's current ``figure.svg`` with the full gate.
@@ -23,7 +23,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import re
 import signal
 import sys
 import threading
@@ -38,6 +37,7 @@ from paperharness.figure.intent import Asker, DefaultAsker, DialogueAsker
 from paperharness.figure.pipeline import COPY_FORMATS, AgentOptions
 from paperharness.figure.spec import load_spec
 from paperharness.fonts import DEFAULT_FONT, FONT_SETS, get_font_set
+from paperharness.imagegen import ImageSettings, parse_ratio
 from paperharness.pack import FigureOptions, Pack
 from paperharness.planner.registry import available_planners, parse_planner_options
 from paperharness.sources.paper import Mask
@@ -92,8 +92,16 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--log-level", default="INFO")
     commands = parser.add_subparsers(dest="command")
 
-    new = commands.add_parser("new", help="draw a method figure for a paper or an idea")
-    new.add_argument("input", type=Path, help="paper PDF, or an idea as .md or .txt")
+    new = commands.add_parser(
+        "new", help="draw a method figure for a paper (PDF, arXiv, LaTeX) or an idea"
+    )
+    new.add_argument(
+        "input",
+        # A string, not a Path: an arXiv ID is not a file, and ``classify_input``
+        # decides which it is (a path that exists always wins).
+        help="a paper PDF, an arXiv ID or URL (2605.11987), a LaTeX project "
+        "(a folder, .zip, .tar.gz, or .tex), or an idea as .md or .txt",
+    )
     group = new.add_argument_group("figure")
     sketch = group.add_mutually_exclusive_group()
     sketch.add_argument(
@@ -113,16 +121,14 @@ def _build_parser() -> argparse.ArgumentParser:
     group.add_argument(
         "--aspect",
         type=_aspect,
-        help="width/height, e.g. 2.4 or 16:9 (default: the agent proposes one)",
+        help="width/height, e.g. 16:9; one of [image] aspects in config.toml "
+        "(default: [image] aspect, else you are asked)",
     )
     group.add_argument("--style", default="", help="one line about the wanted style")
     group.add_argument(
         "--copy-to",
         type=_copy_target,
         help="copy the figure here once it passes or you accept it (.pdf, .png, or .svg)",
-    )
-    group.add_argument(
-        "--no-draft", action="store_true", help="skip the image model's quick version"
     )
     group.add_argument(
         "--font",
@@ -173,8 +179,12 @@ def _build_parser() -> argparse.ArgumentParser:
     mcp.set_defaults(handler=_cmd_mcp)
 
     dashboard = commands.add_parser("dashboard", help="start the web dashboard")
-    dashboard.add_argument("--port", type=int, default=8765, help="port to listen on (default 8765)")
-    dashboard.add_argument("--no-browser", action="store_true", help="don't open browser automatically")
+    dashboard.add_argument(
+        "--port", type=int, default=8765, help="port to listen on (default 8765)"
+    )
+    dashboard.add_argument(
+        "--no-browser", action="store_true", help="don't open browser automatically"
+    )
     dashboard.set_defaults(handler=_cmd_dashboard)
 
     return parser
@@ -225,17 +235,12 @@ def _positive(text: str) -> float:
 
 
 def _aspect(text: str) -> float:
-    """``2.4``, ``16:9``, or ``1200x500``."""
-    match = re.fullmatch(r"\s*([\d.]+)\s*(?:[:/xX×]\s*([\d.]+))?\s*", text)
+    """``2.4``, ``16:9``, ``16/9``, or ``1200x500``; ``ImageSettings.resolve_aspect``
+    checks it against the ratios the image models draw."""
     try:
-        value = float(match.group(1)) / float(match.group(2) or 1) if match else 0.0
-    except (ValueError, ZeroDivisionError):
-        value = 0.0
-    if not 1 / 3 <= value <= 3:
-        raise argparse.ArgumentTypeError(
-            f"must be a ratio between 1:3 and 3:1, got {text!r}"
-        )
-    return value
+        return parse_ratio(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def _mask(text: str) -> Mask:
@@ -262,8 +267,20 @@ def _agent(args: argparse.Namespace) -> AgentOptions:
         allow_bash=args.allow_bash,
         script=args.script.resolve() if args.script else None,
         planner_options=parse_planner_options(args.planner_option),
-        asker=_asker(args),
+        asker=(asker := _asker(args)),
+        # With an asker, it picks the blueprint too (``AgentOptions.picker``).
+        chooser=None if asker is not None else _chooser(args),
     )
+
+
+def _chooser(args: argparse.Namespace) -> Asker | None:
+    """Who picks the blueprint when the backend cannot ask the spec questions.
+
+    Choosing needs no dialogue channel inside the agent, only a terminal.
+    """
+    if args.no_ask or not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return None
+    return DialogueAsker()
 
 
 def _asker(args: argparse.Namespace) -> Asker | None:
@@ -299,13 +316,13 @@ def _asker(args: argparse.Namespace) -> Asker | None:
 
 def _cmd_new(args: argparse.Namespace) -> int:
     config = load_config()  # a broken config.toml fails now, not after a paid session
+    images = ImageSettings.from_config(config)
     font = args.font or get_font_set_name(config)
     get_font_set(font)  # a typo in config.toml fails now, not after a paid session
     options = FigureOptions(
         width_cm=args.width_cm,
-        aspect_ratio=args.aspect,
+        aspect_ratio=images.resolve_aspect(args.aspect),
         style=args.style,
-        draft=not args.no_draft,
         copy_to=str(args.copy_to) if args.copy_to else None,
         font=font,
     )
@@ -320,26 +337,34 @@ def _cmd_new(args: argparse.Namespace) -> int:
             mask=args.mask,
             root=args.pack,
         )
-        return _run(args, pack, agent, renderer)
+        return _run(args, pack, agent, renderer, images)
 
 
 def _cmd_resume(args: argparse.Namespace) -> int:
-    load_config()
+    images = ImageSettings.from_config(load_config())
     pack = Pack.open(args.pack)
     agent = _agent(args)
     with open_renderer() as renderer:
-        return _run(args, pack, agent, renderer)
+        return _run(args, pack, agent, renderer, images)
 
 
 def _run(
-    args: argparse.Namespace, pack: Pack, agent: AgentOptions, renderer: Renderer
+    args: argparse.Namespace,
+    pack: Pack,
+    agent: AgentOptions,
+    renderer: Renderer,
+    images: ImageSettings,
 ) -> int:
     # From here on the pack keeps its own log, appended across commands.
     setup_logging(args.log_level, pack.state_dir / "paperharness.log")
     try:
-        with _interruptible(agent.asker):
+        with _interruptible(agent.picker):
             status = pipeline.run(
-                pack, agent, renderer=renderer, stop_after_spec=args.stop_after_spec
+                pack,
+                agent,
+                renderer=renderer,
+                stop_after_spec=args.stop_after_spec,
+                images=images,
             )
     except KeyboardInterrupt:
         # The pack keeps what it reached (answers, spec, revisions), so the
@@ -377,7 +402,7 @@ def _run(
             exports=[str(pack.root / name) for name in result["exports"]],
             gate={"passed": verdict["passed"], "counts": verdict.get("counts")},
             agent_finish=(result["agent_finish"] or {}).get("status"),
-            draft=(pack.meta["draft"] or {}).get("status"),
+            blueprint=(pack.meta.get("blueprint") or {}).get("chosen"),
             copied_to=result["copied_to"],
         )
         if status == "needs_decision":

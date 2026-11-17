@@ -4,35 +4,45 @@ Coverage and size are scene checks registered with ``paperharness.canvas.checks`
 and run on every capture, so the agent sees them after each edit; they read
 the frozen spec from ``CheckContext.spec`` and stay silent without one. The
 spec's integrity, its formulas, and the export checks run when the gate judges
-a revision (:func:`spec_integrity_findings`, :func:`formula_findings`,
+a revision (:func:`integrity_findings`, :func:`formula_findings`,
 :func:`export_findings`): the last prints the source to PDF and inspects the file.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterable
+from functools import reduce
 from typing import Any
 from xml.etree import ElementTree
 
 from paperharness.canvas.checks import CheckContext, Finding, register_check
+from paperharness.canvas.geometry import BBox
 from paperharness.canvas.render import PdfOutput
 from paperharness.canvas.scene import Scene
-from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_hash
+from paperharness.figure.spec import FigureSpec, extract_spec_formulas
 from paperharness.fonts import (
     FORMULA_ID_PREFIX,
     formula_key,
     normalize_latex,
     tex_available,
 )
-from paperharness.pack import Pack
+from paperharness.pack import FROZEN, Pack
 
 #: Allowed relative deviation of the canvas aspect ratio from the spec's.
 ASPECT_TOLERANCE = 0.03
 #: An image covering more than this share of the page makes the PDF a raster.
 RASTER_SHARE = 0.8
 #: Checks the figure task adds to the scene checks, in report order.
-SPEC_CHECKS = ("spec_coverage", "aspect_ratio")
+SPEC_CHECKS = ("spec_coverage", "aspect_ratio", "blueprint_fidelity")
+#: A node or group whose center moved more than this share of the canvas width
+#: from its place in the layout, or whose box overlaps its layout box less than
+#: FIDELITY_IOU (intersection over union), is reported as drifting.
+FIDELITY_OFFSET = 0.03
+FIDELITY_IOU = 0.7
+#: Most drifting objects one warning lists.
+FIDELITY_LIST = 8
 
 
 def _same_label(drawn: str | None, wanted: str) -> bool:
@@ -56,7 +66,7 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                 "spec_coverage",
                 "error",
                 f"Spec component {component.id} ({component.label!r}) is missing: draw "
-                f'<g id="{component.id}" data-ph-role="node" data-ph-label="{component.label}">.',
+                f'<g id="{component.id}" ph-role="node" ph-label="{component.label}">.',
                 (component.id,),
             )
             continue
@@ -65,7 +75,7 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                 "spec_coverage",
                 "error",
                 f"{component.id} is labeled {obj.label!r} but the spec says "
-                f'{component.label!r}; set data-ph-label="{component.label}".',
+                f'{component.label!r}; set ph-label="{component.label}".',
                 (component.id,),
             )
         if component.group is not None and component.group not in scene.ancestors(
@@ -84,7 +94,7 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                 "spec_coverage",
                 "error",
                 f'Spec group {group.id} ({group.label!r}) is missing: draw <g id="{group.id}" '
-                'data-ph-role="group"> around its members.',
+                'ph-role="group"> around its members.',
                 (group.id,),
             )
     edges = {(edge.edge_from, edge.edge_to) for edge in scene.by_role("edge")}
@@ -95,7 +105,7 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                 "spec_coverage",
                 "error",
                 f"Spec relation {relation.source} -> {relation.target}{label} has no edge with "
-                f'data-ph-from="{relation.source}" data-ph-to="{relation.target}".',
+                f'ph-from="{relation.source}" ph-to="{relation.target}".',
                 (relation.source, relation.target),
             )
     wanted = {component.id for component in spec.components}
@@ -124,6 +134,65 @@ def _aspect_ratio(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             f"The canvas is {scene.width:g} x {scene.height:g} ({actual:.2f}:1) but the spec "
             f'asks for {spec.aspect_ratio:.2f}:1; use viewBox="0 0 {width} {height}" with '
             f'width="{width}" height="{height}".',
+        )
+
+
+@register_check("blueprint_fidelity", "layout")
+def _blueprint_fidelity(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    """How far the figure drifted from the frozen layout; warnings only.
+
+    The figure should look like the blueprint, but the gate judges what is
+    right, not what is alike: moving a node to clear a crossing is allowed.
+    """
+    targets: dict[str, BBox] | None = context.targets
+    if not targets or scene.width <= 0 or scene.height <= 0:
+        return
+    # Each target's drawn shape: its frame, else its box; objects not drawn
+    # are the coverage check's business.
+    shapes = {
+        object_id: shape
+        for object_id in targets
+        if (obj := scene.objects.get(object_id)) and (shape := obj.frame or obj.bbox)
+    }
+    drift = []
+    for object_id, shape in shapes.items():
+        target = targets[object_id]
+        offset = math.hypot(shape.cx - target.cx, shape.cy - target.cy) / scene.width
+        overlap = shape.iou(target)
+        if offset > FIDELITY_OFFSET or overlap < FIDELITY_IOU:
+            drift.append((offset, overlap, object_id))
+    if drift:
+        drift.sort(reverse=True)
+        listed = ", ".join(
+            f"{name} (moved {offset:.0%} of the width, overlap {overlap:.2f})"
+            for offset, overlap, name in drift[:FIDELITY_LIST]
+        )
+        yield Finding(
+            "blueprint_fidelity",
+            "warning",
+            f"{len(drift)} object(s) drifted from the blueprint's layout: {listed}. Fine "
+            "when it clears a gate error; otherwise move them back.",
+            tuple(name for _, _, name in drift[:FIDELITY_LIST]),
+        )
+    if not shapes:
+        return
+    # The outer box of the content against the layout's, side by side; each
+    # gap is a share of the canvas along its axis.
+    content = reduce(BBox.union, shapes.values())
+    wanted = reduce(BBox.union, targets.values())
+    gaps = {
+        "left": (content.x - wanted.x) / scene.width,
+        "right": (content.x2 - wanted.x2) / scene.width,
+        "top": (content.y - wanted.y) / scene.height,
+        "bottom": (content.y2 - wanted.y2) / scene.height,
+    }
+    off = {side: gap for side, gap in gaps.items() if abs(gap) > FIDELITY_OFFSET}
+    if off:
+        sides = ", ".join(f"{side} {gap:+.0%}" for side, gap in off.items())
+        yield Finding(
+            "blueprint_fidelity",
+            "warning",
+            f"The content's outer box differs from the blueprint's ({sides} of the canvas).",
         )
 
 
@@ -186,7 +255,7 @@ def export_findings(output: PdfOutput) -> list[Finding]:
 def formula_findings(
     spec: FigureSpec | None, source: str, font_set: str | None
 ) -> list[Finding]:
-    """Every ``$...$`` of the spec must be typeset by ``render_formula`` and embedded.
+    """Every ``$...$`` of the spec must be typeset by ``place_formulas`` and embedded.
 
     A component's formulas must sit inside its node; a relation's, anywhere in
     the figure. An embedded fragment carries ids that start with
@@ -234,29 +303,27 @@ def formula_findings(
                     Finding(
                         "spec_coverage",
                         "error",
-                        f"{where}: the formula ${latex}$ of its label is not typeset. Call "
-                        f"render_formula with exactly this LaTeX and paste the fragment it "
-                        f"returns into the figure; text and <tspan> imitations do not count.",
+                        f"{where}: the formula ${latex}$ of its label is not typeset. Place "
+                        f"it with place_formulas, with exactly this LaTeX; text and <tspan> "
+                        f"imitations do not count.",
                         (owner,) if "->" not in owner else (),
                     )
                 )
     return findings
 
 
-def spec_integrity_findings(pack: Pack) -> list[Finding]:
-    """The spec on disk must be the one frozen before drawing (its hash matches)."""
-    frozen = pack.meta.get("spec")
-    if frozen is None:
-        return []
-    if pack.spec_path.is_file() and spec_hash(pack.spec_path) == frozen["sha256"]:
-        return []
+def integrity_findings(pack: Pack) -> list[Finding]:
+    """Every frozen file (the spec, the layout) must still have the bytes it was
+    frozen with: the figure is judged against them."""
     return [
         Finding(
             "spec_coverage",
             "error",
-            f"{pack.spec_path.name} changed after it was frozen; the figure is judged "
-            "against the frozen spec, which may not be edited during a run.",
+            f"{FROZEN[key]} changed after it was frozen; the figure is judged "
+            "against the frozen file, which may not be edited during a run.",
         )
+        for key in FROZEN
+        if pack.frozen(key) and not pack.intact(key)
     ]
 
 

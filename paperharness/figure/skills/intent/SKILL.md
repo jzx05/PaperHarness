@@ -47,12 +47,33 @@ it. One question, one decision.
    traced to the paper, the idea, the sketch, or an answer. That is "settled
    enough to draw", not "everything is known".
 
+## The aspect ratio is always asked
+
+Unless the command line or `config.toml` fixed it, the aspect ratio is one
+of your questions, every run, even when the paper or the idea suggests one
+("approximately 3:1"). The ratio must be one the image models draw (your
+prompt lists them): offer the allowed ratios that suit the layout best, the
+closest to the input's suggestion first as the recommended option, and name
+every allowed ratio in `why` so the user can type another. `submit_spec`
+refuses a spec whose ratio nobody was asked about, or that is not allowed.
+
+## Summarize, then confirm
+
+When the questions are done, write `notes/brief.md`: the figure as you have
+distilled it from the input and the answers. Sections: the message; what the
+figure shows (the core components and flows, their labels, the few key
+symbols); what it deliberately leaves to the caption; composition and aspect
+ratio; look; hard constraints. Where an answer overrides the input, say so.
+Show it with `confirm_brief`; apply every correction and show it again until
+the user confirms. The spec and the image prompts follow this summary, not
+the input's wording.
+
 ## The binding
 
 An answer with a `field` is binding: you carry it into the spec yourself. For
 an `aspect` answer, read the ratio out of the user's words — "wide single row,
-about 17.5 x 6.7 cm" means 17.5 / 6.7, "16:9" means 1.78 — and set exactly that
-`aspect_ratio`. The harness does not parse your prose for you. Answers without a
+about 17.5 x 6.7 cm" means the closest allowed ratio, "16:9" means 1.78 — and
+set exactly that `aspect_ratio`. The harness does not parse your prose for you. Answers without a
 field steer the spec, the layout, and the image prompt; quote them in your
 reasoning, not in the figure's text.
 

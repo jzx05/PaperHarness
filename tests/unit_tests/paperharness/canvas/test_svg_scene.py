@@ -12,7 +12,7 @@ from tests.unit_tests.helpers import edge, node, svg_doc
 def test_objects_roles_and_frames(measure) -> None:
     scene = measure(svg_doc(
         node("node-a", 10, 10, 100, 50, "A")
-        + '<g id="node-b" data-ph-role="node" transform="translate(300 20) scale(2)">'
+        + '<g id="node-b" ph-role="node" transform="translate(300 20) scale(2)">'
         '<rect width="40" height="20"/><text x="20" y="10" font-size="10">B</text></g>'
         + edge("edge-a-b", "node-a", "node-b", "M 110 35 L 300 40")
         + '<rect id="plain" x="0" y="0" width="5" height="5"/>'
@@ -22,7 +22,7 @@ def test_objects_roles_and_frames(measure) -> None:
     }  # fmt: skip
     # Transforms are applied: the scaled node's frame and font double.
     assert scene.objects["node-b"].frame == BBox(300, 20, 80, 40)
-    assert scene.objects["node-b"].min_font_size == 20
+    assert {r.font_size for r in scene.texts if r.owner == "node-b"} == {20}
     assert scene.objects["node-a"].label == "A"
     assert scene.objects["edge-a-b"].endpoints == ((110.0, 35.0), (300.0, 40.0))
     assert scene.objects["edge-a-b"].edge_to == "node-b"
@@ -41,7 +41,7 @@ def test_viewbox_origin_is_normalized(measure) -> None:
 def test_curved_and_relative_paths_have_exact_ends(measure) -> None:
     scene = measure(svg_doc(
         node("node-a", 0, 0, 100, 50, "A") + node("node-b", 300, 100, 100, 50, "B")
-        + '<g id="edge-a-b" data-ph-role="edge" data-ph-from="node-a" data-ph-to="node-b" '
+        + '<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b" '
         'transform="translate(10 0)"><path d="m 90 25 c 50 0 100 100 200 100" fill="none"/></g>'
     ))  # fmt: skip
     start, end = scene.objects["edge-a-b"].endpoints
@@ -52,7 +52,7 @@ def test_curved_and_relative_paths_have_exact_ends(measure) -> None:
 def test_font_sizes_come_from_computed_styles(measure) -> None:
     scene = measure(svg_doc(
         "<style>.tiny { font-size: 7px; }</style>"
-        '<g id="node-a" data-ph-role="node"><rect x="0" y="0" width="200" height="60"/>'
+        '<g id="node-a" ph-role="node"><rect x="0" y="0" width="200" height="60"/>'
         '<text x="10" y="30" font-size="18">Encoder<tspan class="tiny">sub</tspan></text></g>'
     ))  # fmt: skip
     run = scene.texts[0]
@@ -64,7 +64,7 @@ def test_font_sizes_come_from_computed_styles(measure) -> None:
 def test_problems_are_recorded_not_raised(measure) -> None:
     scene = measure(svg_doc(
         node("dup", 0, 0, 10, 10, "a") + node("dup", 20, 0, 10, 10, "b")
-        + '<g data-ph-role="label"><text x="1" y="1">x</text></g>'
+        + '<g ph-role="label"><text x="1" y="1">x</text></g>'
         + '<image href="assets/missing.png" x="0" y="0" width="10" height="10"/>'
     ))  # fmt: skip
     assert scene.duplicate_ids == ["dup"]

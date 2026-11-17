@@ -28,7 +28,6 @@ def test_the_gate_judges_all_six_classes(figure_toolkit) -> None:
     assert set(verdict.classes) == {
         "coverage",
         "layout",
-        "legibility",
         "size",
         "assets",
         "export",
@@ -250,17 +249,17 @@ def test_semantic_ops_edit_by_id(figure_toolkit) -> None:
 
 
 def test_hidden_labels_cover_the_spec_without_visible_text(figure_toolkit) -> None:
-    # A node may show an icon instead of its name; data-ph-label carries the label.
+    # A node may show an icon instead of its name; ph-label carries the label.
     icon_only = GOOD.replace(
-        '<g id="node-b" data-ph-role="node">',
-        '<g id="node-b" data-ph-role="node" data-ph-label="Decoder">',
+        '<g id="node-b" ph-role="node">',
+        '<g id="node-b" ph-role="node" ph-label="Decoder">',
     ).replace(">Decoder</text>", ">→</text>")
     assert figure_toolkit(icon_only, spec=True).verdict().passed
 
 
 def test_relations_may_connect_groups(figure_toolkit) -> None:
     grouped = svg_doc(
-        '<g id="group-x" data-ph-role="group"><rect x="5" y="5" width="300" height="220"/>'
+        '<g id="group-x" ph-role="group"><rect x="5" y="5" width="300" height="220"/>'
         + node("node-a", 20, 30, 260, 180, "Encoder")
         + "</g>"
         + node("node-b", 390, 10, 160, 210, "Decoder")

@@ -8,7 +8,7 @@ PaperHarness 只供个人使用。本文是开发约定，项目定位和各项�
 
 ```bash
 uv venv --python 3.13 .venv && source .venv/Scripts/activate
-UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dev,render,pdf,claude,mcp]"
+UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dev,render,pdf,claude,mcp,blueprint]"
 uv pip install --default-index https://pypi.org/simple "openai-codex>=0.160" "uvicorn>=0.27"   # 只有用 codex 后端时才需要
 pre-commit install
 ```

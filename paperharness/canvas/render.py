@@ -42,7 +42,7 @@ _MEDIABOX = re.compile(
     rb"/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]"
 )
 
-#: Measures every element tagged with ``data-ph-idx`` and returns
+#: Measures every element tagged with ``ph-idx`` and returns
 #: ``{idx: {box, font, ends}}`` in the root's user units (viewBox coordinates):
 #:
 #: * ``box``: the element's bounding box ``[x, y, w, h]``, mapped from screen
@@ -55,6 +55,9 @@ _MEDIABOX = re.compile(
 #: * ``ends``: for ``line``, ``polyline``, and ``path``, the first and last
 #:   point of the drawn geometry with all transforms applied; edge anchoring is
 #:   judged on these.
+#: * ``pts``: for the same shapes, points along the drawn geometry, about one
+#:   every 4 units and at most 400, ends included; the crossing checks follow
+#:   these. Sampling by length follows curves and arcs as drawn.
 SVG_PROBE_JS = """
 () => {
   const svg = document.documentElement;
@@ -66,7 +69,7 @@ SVG_PROBE_JS = """
   const ownText = (node) => Array.from(node.childNodes)
     .some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
   const out = {};
-  for (const el of svg.querySelectorAll('[data-ph-idx]')) {
+  for (const el of svg.querySelectorAll('[ph-idx]')) {
     const item = {};
     const rect = el.getBoundingClientRect();
     if (rect.width > 0 || rect.height > 0) {
@@ -91,10 +94,16 @@ SVG_PROBE_JS = """
           const first = el.getPointAtLength(0);
           const last = el.getPointAtLength(total);
           item.ends = [point(first.x, first.y, local), point(last.x, last.y, local)];
+          const count = Math.min(400, Math.max(2, Math.ceil(total / 4) + 1));
+          item.pts = [];
+          for (let i = 0; i < count; i++) {
+            const p = el.getPointAtLength(total * i / (count - 1));
+            item.pts.push(point(p.x, p.y, local));
+          }
         }
       }
     }
-    if (Object.keys(item).length) out[el.getAttribute('data-ph-idx')] = item;
+    if (Object.keys(item).length) out[el.getAttribute('ph-idx')] = item;
   }
   return out;
 }
@@ -110,6 +119,8 @@ class Measured:
     font_size: float | None = None
     #: First and last point of a line-like shape.
     ends: tuple[tuple[float, float], tuple[float, float]] | None = None
+    #: Points along a line-like shape, ends included.
+    points: tuple[tuple[float, float], ...] | None = None
 
     @classmethod
     def from_probe(cls, raw: dict[str, Any]) -> Measured:
@@ -118,6 +129,7 @@ class Measured:
             box=BBox.from_list(raw["box"]) if raw.get("box") else None,
             font_size=raw.get("font"),
             ends=(tuple(ends[0]), tuple(ends[1])) if ends else None,
+            points=tuple(tuple(p) for p in raw["pts"]) if raw.get("pts") else None,
         )
 
 
@@ -127,7 +139,7 @@ class RenderOutput:
 
     #: Screenshot at ``scale`` device pixels per CSS px.
     png: bytes | None = None
-    #: Element measurements keyed by ``data-ph-idx``.
+    #: Element measurements keyed by ``ph-idx``.
     measured: dict[int, Measured] = field(default_factory=dict)
     #: Why the render failed; the other fields are then empty.
     error: str | None = None
@@ -267,7 +279,7 @@ class Renderer:
         """Render SVG source and measure its annotated elements.
 
         Args:
-            svg_text: SVG source. Only elements carrying ``data-ph-idx`` (see
+            svg_text: SVG source. Only elements carrying ``ph-idx`` (see
                 ``canvas.svg.annotate_indices``) are measured.
             base_dir: Directory that relative asset references resolve against.
             scale: Device pixels per CSS px of the screenshot.

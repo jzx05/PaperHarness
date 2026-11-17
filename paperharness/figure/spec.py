@@ -6,8 +6,8 @@ it read-only. The draw session must cover it, and the gate checks that it does
 (``paperharness.figure.gate``):
 
 * every component is a node whose SVG ``id`` is the component's ``id`` and
-  whose label (``data-ph-label``, else its own text) is the component's label;
-* every relation is an edge with ``data-ph-from`` and ``data-ph-to`` naming the
+  whose label (``ph-label``, else its own text) is the component's label;
+* every relation is an edge with ``ph-from`` and ``ph-to`` naming the
   relation's endpoints;
 * every group exists, and every component of a group sits inside it;
 * the canvas has the spec's aspect ratio.
@@ -25,22 +25,20 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
-
-from paperharness.session.history import sha256
 
 #: Accepted aspect ratios (width / height): from 1:3 to 3:1.
 MIN_ASPECT, MAX_ASPECT = 1 / 3, 3.0
 
 
-class _Strict(BaseModel):
+class Strict(BaseModel):
     # Unknown keys are errors, so a misspelled field cannot vanish silently.
     model_config = ConfigDict(extra="forbid")
 
 
-class Component(_Strict):
+class Component(Strict):
     """One box of the figure: a module, an input, an output, or an operation."""
 
     id: str = Field(
@@ -48,7 +46,7 @@ class Component(_Strict):
         description="SVG id of the node, e.g. 'node-encoder'.",
     )
     label: str = Field(
-        min_length=1, description="Canonical label; the node's data-ph-label."
+        min_length=1, description="Canonical label; the node's ph-label."
     )
     kind: Literal["input", "output", "module", "operation", "data", "loss", "other"] = (
         "module"
@@ -63,7 +61,7 @@ class Component(_Strict):
     )
 
 
-class Relation(_Strict):
+class Relation(Strict):
     """One arrow between two components or groups."""
 
     source: str = Field(description="Id of the component or group the arrow leaves.")
@@ -73,7 +71,7 @@ class Relation(_Strict):
     ref: str = Field(min_length=1)
 
 
-class Group(_Strict):
+class Group(Strict):
     """A frame around components that form one stage or module."""
 
     id: str = Field(pattern=r"^group-[a-z0-9][a-z0-9-]*$")
@@ -81,8 +79,8 @@ class Group(_Strict):
     ref: str = Field(min_length=1)
 
 
-class FigureSpec(_Strict):
-    """Everything the figure must show, and the prompt for its quick version."""
+class FigureSpec(Strict):
+    """Everything the figure must show, and the prompts its candidates are drawn from."""
 
     title: str = Field(min_length=1, description="What the figure shows, in one line.")
     reading_direction: Literal[
@@ -101,8 +99,10 @@ class FigureSpec(_Strict):
         default_factory=list,
         description="Where the sketch and the paper disagree; the figure follows the sketch.",
     )
-    image_prompt: str = Field(
-        min_length=40, description="Prompt for the image model's quick version."
+    image_prompts: list[Annotated[str, Field(min_length=40)]] = Field(
+        min_length=1,
+        description="Prompts for the image model, one per layout direction; the "
+        "candidates drawn from them are what the user picks the blueprint from.",
     )
 
     @model_validator(mode="after")
@@ -136,14 +136,24 @@ def load_spec(path: Path) -> FigureSpec:
     Raises:
         ValueError: With every problem listed, if the file is not a valid spec.
     """
+    return load_model(path, FigureSpec)
+
+
+def load_model[M: BaseModel](path: Path, model: type[M], *, missing: str = "") -> M:
+    """Read a JSON file and validate it against ``model``.
+
+    Raises:
+        ValueError: If the file is missing (with ``missing`` as a hint), is not
+            JSON, or does not validate; validation lists every problem.
+    """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
-        raise ValueError(f"{path.name} does not exist") from exc
+        raise ValueError(f"{path.name} does not exist{missing}") from exc
     except json.JSONDecodeError as exc:
         raise ValueError(f"{path.name} is not valid JSON: {exc}") from exc
     try:
-        return FigureSpec.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as exc:
         raise ValueError(describe_errors(exc)) from exc
 
@@ -157,11 +167,6 @@ def describe_errors(exc: ValidationError) -> str:
     return "\n".join(lines)
 
 
-def spec_hash(path: Path) -> str:
-    """Hash of the spec file as frozen."""
-    return sha256(path.read_bytes())
-
-
 def spec_markdown(spec: FigureSpec) -> str:
     """The spec as Markdown tables, for prompts and the report."""
     lines = [
@@ -172,7 +177,7 @@ def spec_markdown(spec: FigureSpec) -> str:
         "|---|---|---|---|---|---|",
     ]
     for c in spec.components:
-        # The label is the exact text data-ph-label must carry, so the note
+        # The label is the exact text ph-label must carry, so the note
         # gets its own column instead of sharing the label's cell.
         lines.append(
             f"| `{c.id}` | {table_cell(c.label)} | {c.kind} | {c.group or ''} | "
@@ -204,13 +209,12 @@ def extract_spec_formulas(spec: FigureSpec) -> dict[str, list[str]]:
     """
     formulas: dict[str, list[str]] = {}
     for component in spec.components:
-        matches = re.findall(r'(?<!\\)\$(?!\$)([^\$]+)\$', component.label)
+        matches = re.findall(r"(?<!\\)\$(?!\$)([^\$]+)\$", component.label)
         if matches:
             formulas[component.id] = matches
     for relation in spec.relations:
         if relation.label:
-            matches = re.findall(r'(?<!\\)\$(?!\$)([^\$]+)\$', relation.label)
+            matches = re.findall(r"(?<!\\)\$(?!\$)([^\$]+)\$", relation.label)
             if matches:
                 formulas[f"{relation.source}->{relation.target}"] = matches
     return formulas
-

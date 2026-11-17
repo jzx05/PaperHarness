@@ -35,7 +35,10 @@ def _check_tex_available() -> tuple[bool, str]:
     if not shutil.which("xelatex"):
         return False, "xelatex not found. Install TeX Live: apt install texlive-xetex"
     if not shutil.which("dvisvgm"):
-        return False, "dvisvgm not found. Install TeX Live: apt install texlive-binaries"
+        return (
+            False,
+            "dvisvgm not found. Install TeX Live: apt install texlive-binaries",
+        )
     return True, ""
 
 
@@ -97,7 +100,9 @@ def font_preamble(font_set: FontSet) -> str:
             rf"\setmathfont[range={{{_ITALIC_LETTERS}}}]{{{italic}}}",
         ]
         if font_set.letters_bold_font:
-            bold_italic = font_set.letters_bold_italic_font or font_set.letters_bold_font
+            bold_italic = (
+                font_set.letters_bold_italic_font or font_set.letters_bold_font
+            )
             lines += [
                 rf"\setmathfont[range={{{_BOLD_LETTERS}}}]{{{font_set.letters_bold_font}}}",
                 rf"\setmathfont[range={{{_BOLD_ITALIC_LETTERS}}}]{{{bold_italic}}}",
@@ -152,8 +157,12 @@ def _namespace_ids(svg_text: str, prefix: str) -> str:
     I cannot rule it out either, and a collision would draw one formula with
     the other's letters without any error.
     """
-    svg_text = _ID_ATTRIBUTE.sub(lambda m: f"{m[1]}{m[2]}{prefix}{m[3]}{m[2]}", svg_text)
-    svg_text = _HREF_ATTRIBUTE.sub(lambda m: f"{m[1]}{m[2]}#{prefix}{m[3]}{m[2]}", svg_text)
+    svg_text = _ID_ATTRIBUTE.sub(
+        lambda m: f"{m[1]}{m[2]}{prefix}{m[3]}{m[2]}", svg_text
+    )
+    svg_text = _HREF_ATTRIBUTE.sub(
+        lambda m: f"{m[1]}{m[2]}#{prefix}{m[3]}{m[2]}", svg_text
+    )
     return _URL_REFERENCE.sub(lambda m: f"url(#{prefix}{m[1]})", svg_text)
 
 
@@ -207,8 +216,13 @@ def render_formula(
         # Step 1: XeLaTeX compiles .tex → .xdv (no PDF)
         try:
             subprocess.run(
-                ["xelatex", "-no-pdf", "-interaction=nonstopmode",
-                 f"-output-directory={cache_dir}", str(tex_file)],
+                [
+                    "xelatex",
+                    "-no-pdf",
+                    "-interaction=nonstopmode",
+                    f"-output-directory={cache_dir}",
+                    str(tex_file),
+                ],
                 cwd=cache_dir,
                 capture_output=True,
                 timeout=30.0,
@@ -224,11 +238,18 @@ def render_formula(
         # Step 2: dvisvgm converts .xdv → .svg (paths only, no fonts)
         xdv_file = cache_dir / f"{key}.xdv"
         if not xdv_file.is_file():
-            return FormulaResult(svg="", bbox=(0, 0, 0, 0), error="XeLaTeX did not produce XDV")
+            return FormulaResult(
+                svg="", bbox=(0, 0, 0, 0), error="XeLaTeX did not produce XDV"
+            )
 
         subprocess.run(
-            ["dvisvgm", "--no-fonts", "--exact-bbox",
-             f"--output={svg_path}", str(xdv_file)],
+            [
+                "dvisvgm",
+                "--no-fonts",
+                "--exact-bbox",
+                f"--output={svg_path}",
+                str(xdv_file),
+            ],
             cwd=cache_dir,
             capture_output=True,
             timeout=15.0,
@@ -236,7 +257,9 @@ def render_formula(
         )
 
         if not svg_path.is_file():
-            return FormulaResult(svg="", bbox=(0, 0, 0, 0), error="dvisvgm did not produce SVG")
+            return FormulaResult(
+                svg="", bbox=(0, 0, 0, 0), error="dvisvgm did not produce SVG"
+            )
 
         # Clean up intermediate files
         for suffix in (".tex", ".xdv", ".aux", ".log"):
@@ -259,7 +282,11 @@ def _tex_error(output: str) -> str:
     for index, line in enumerate(lines):
         if line.startswith("!"):
             source = next(
-                (text for text in lines[index + 1 : index + 6] if text.startswith("l.")),
+                (
+                    text
+                    for text in lines[index + 1 : index + 6]
+                    if text.startswith("l.")
+                ),
                 "",
             )
             return " ".join(part.strip() for part in (line, source) if part)
@@ -294,7 +321,12 @@ def _svg_children(svg_text: str) -> str:
 
 
 def place_formula(
-    result: FormulaResult, *, latex: str, font_size: float, x: float = 0.0, y: float = 0.0
+    result: FormulaResult,
+    *,
+    latex: str,
+    font_size: float,
+    x: float = 0.0,
+    y: float = 0.0,
 ) -> tuple[str, float, float]:
     """A nested ``<svg>`` at ``(x, y)`` whose letters match text of ``font_size``.
 
@@ -313,7 +345,7 @@ def place_formula(
         f'<svg x="{x:g}" y="{y:g}" width="{drawn_width:g}" height="{drawn_height:g}" '
         f'viewBox="{left:g} {top:g} {width:g} {height:g}" overflow="visible" '
         f'xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'data-ph-formula="{html.escape(normalize_latex(latex), quote=True)}">{inner}</svg>'
+        f'ph-formula="{html.escape(normalize_latex(latex), quote=True)}">{inner}</svg>'
     )
     return fragment, drawn_width, drawn_height
 
@@ -328,5 +360,4 @@ def extract_formulas(text: str) -> list[str]:
         The LaTeX source of each formula, without delimiters.
     """
     # Match $...$ but not escaped \$ and not $$
-    return re.findall(r'(?<!\\)\$(?!\$)([^\$]+)\$', text)
-
+    return re.findall(r"(?<!\\)\$(?!\$)([^\$]+)\$", text)

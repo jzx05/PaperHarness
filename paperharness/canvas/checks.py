@@ -22,16 +22,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from paperharness.canvas.geometry import BBox
-from paperharness.canvas.scene import SEMANTIC_ROLES, Scene, SceneObject
+from paperharness.canvas.geometry import BBox, crossings, length_inside
+from paperharness.canvas.scene import SEMANTIC_ROLES, Scene, SceneObject, simplify
 
 Severity = Literal["error", "warning", "info"]
 #: Sort rank of severities: errors first.
 _ORDER = {"error": 0, "warning": 1, "info": 2}
 #: Classes of the hard gate, in report order.
-GATE_CLASSES = ("coverage", "layout", "legibility", "size", "assets", "export")
-#: Printed width of a full-width figure in a two-column paper: 17.5 cm in points.
-FULL_WIDTH_PT = 17.5 / 2.54 * 72
+GATE_CLASSES = ("coverage", "layout", "size", "assets", "export")
 
 
 @dataclass(frozen=True)
@@ -59,24 +57,19 @@ class Finding:
 class CheckContext:
     """Task options that parameterize checks."""
 
-    #: Width of the figure in print, in points; converts canvas font sizes to pt.
-    print_width_pt: float = FULL_WIDTH_PT
-    #: Smallest acceptable printed font size, in points.
-    min_font_pt: float = 6.0
     #: Allowed slack in canvas units for containment and anchoring.
     tolerance: float = 2.0
     #: Overlap, as a fraction of the smaller box's area, above which two nodes
     #: count as overlapping.
     overlap_ratio: float = 0.02
-    #: Fraction of the canvas width and of its height the content must span.
-    #: 0.90 is ResearchStudio-Reel's FULL threshold for how much of a panel
-    #: its content must fill.
-    min_fill: float = 0.90
     #: Directory that relative asset references resolve against.
     base_dir: Path | None = None
     #: The frozen figure spec (``paperharness.figure.spec.FigureSpec``), read by
     #: the coverage and size checks; ``None`` before a spec exists.
     spec: Any = None
+    #: Where each node and group sits in the frozen layout, in canvas units
+    #: (``paperharness.figure.layout.targets``); ``None`` before a layout exists.
+    targets: dict[str, BBox] | None = None
 
 
 @dataclass
@@ -164,7 +157,8 @@ FIGURE_CHECKS = (
     "canvas_defined", "duplicate_ids", "semantic_ids", "unknown_roles",
     "annotation_coverage", "edge_references", "edge_anchors", "node_overlap",
     "text_overflow", "text_collision", "group_containment", "canvas_bounds",
-    "canvas_fill", "min_font_size", "missing_assets",
+    "edge_crosses_node", "edge_crosses_text", "edge_label_overlap",
+    "edge_crossing", "edge_group_reentry", "missing_assets",
 )  # fmt: skip
 
 
@@ -222,7 +216,7 @@ def _semantic_ids(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     if scene.unnamed_semantic:
         sample = ", ".join(scene.unnamed_semantic[:5])
         yield Finding(
-            "semantic_ids", "error", f"Elements with data-ph-role need an id: {sample}"
+            "semantic_ids", "error", f"Elements with ph-role need an id: {sample}"
         )
 
 
@@ -238,7 +232,7 @@ def _unknown_roles(scene: Scene, context: CheckContext) -> Iterable[Finding]:
         yield Finding(
             "unknown_roles",
             "warning",
-            f"Unknown data-ph-role values; use one of: {roles}.",
+            f"Unknown ph-role values; use one of: {roles}.",
             tuple(unknown),
         )
 
@@ -249,7 +243,7 @@ def _annotation_coverage(scene: Scene, context: CheckContext) -> Iterable[Findin
         yield Finding(
             "annotation_coverage",
             "warning",
-            "No data-ph-role annotations found; structural checks and diffs are limited.",
+            "No ph-role annotations found; structural checks and diffs are limited.",
         )
 
 
@@ -257,8 +251,8 @@ def _annotation_coverage(scene: Scene, context: CheckContext) -> Iterable[Findin
 def _edge_references(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     for edge in scene.by_role("edge"):
         for side, target in (
-            ("data-ph-from", edge.edge_from),
-            ("data-ph-to", edge.edge_to),
+            ("ph-from", edge.edge_from),
+            ("ph-to", edge.edge_to),
         ):
             if not target:
                 yield Finding(
@@ -458,57 +452,166 @@ def _canvas_bounds(scene: Scene, context: CheckContext) -> Iterable[Finding]:
         )
 
 
-@register_check("canvas_fill", "layout")
-def _canvas_fill(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    boxes = [obj.bbox for obj in scene.semantic() if obj.bbox is not None]
-    if not boxes or scene.width <= 0 or scene.height <= 0:
-        return
-    content = boxes[0]
-    for box in boxes[1:]:
-        content = content.union(box)
-    # Only annotated objects count as content, so a full-canvas background
-    # rectangle cannot fill the canvas on the figure's behalf.
-    width, height = content.w / scene.width, content.h / scene.height
-    if min(width, height) < context.min_fill:
-        yield Finding(
-            "canvas_fill",
-            "error",
-            f"Content spans {width:.0%} of the canvas width and {height:.0%} of its "
-            f"height; both must reach {context.min_fill:.0%}. Spread the layout or "
-            "enlarge objects along the short side.",
+# ---------------------------------------------------------------------------
+# Edges against nodes, text, and each other
+# ---------------------------------------------------------------------------
+
+#: Length, in canvas units, an edge may run inside a frame or across text
+#: before it counts as crossing it: antialiased ends and a line's own width
+#: graze shapes they merely touch.
+CROSS_SLACK = 4.0
+
+
+@dataclass(frozen=True)
+class _Route:
+    """An edge's drawn path with its bounding box, which lets the checks skip
+    boxes the path cannot reach before walking its ~400 points."""
+
+    edge: SceneObject
+    points: list[tuple[float, float]]
+    bounds: BBox
+
+    def inside(self, box: BBox) -> float:
+        """Length of the path strictly inside ``box``."""
+        return length_inside(self.points, box) if self.bounds.touches(box) else 0.0
+
+
+def _routes(scene: Scene) -> list[_Route]:
+    """Every edge with a measured path of at least two points."""
+    routes = []
+    for edge in scene.by_role("edge"):
+        if len(edge.route) < 2:
+            continue
+        xs, ys = [x for x, _ in edge.route], [y for _, y in edge.route]
+        bounds = BBox(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+        routes.append(_Route(edge, list(edge.route), bounds))
+    return routes
+
+
+def _shaped(objects: Iterable[SceneObject]) -> list[tuple[SceneObject, BBox]]:
+    """The objects that have a shape, paired with it."""
+    return [(obj, shape) for obj in objects if (shape := _shape(obj)) is not None]
+
+
+@register_check("edge_crosses_node", "layout")
+def _edge_crosses_node(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    nodes = _shaped(scene.by_role("node"))
+    for route in _routes(scene):
+        edge = route.edge
+        # An edge may run inside the objects it connects and their ancestors
+        # (it leaves a node nested in another node through the outer one).
+        allowed = {edge.edge_from, edge.edge_to}
+        for end in (edge.edge_from, edge.edge_to):
+            allowed.update(scene.ancestors(end or ""))
+        for node, shape in nodes:
+            if node.id in allowed:
+                continue
+            inside = route.inside(shape.inset(context.tolerance))
+            if inside > CROSS_SLACK:
+                yield Finding(
+                    "edge_crosses_node",
+                    "error",
+                    f"{edge.id} passes through {node.id} for {inside:.0f} units; route it "
+                    "around the frame.",
+                    (edge.id, node.id),
+                )
+
+
+@register_check("edge_crosses_text", "layout")
+def _edge_crosses_text(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    routes = _routes(scene)
+    for run in scene.texts:
+        owner = scene.objects.get(run.owner) if run.owner else None
+        # Edge labels have their own check, which also names the edge they sit on.
+        if run.bbox is None or (owner is not None and owner.role == "edge"):
+            continue
+        # Text boxes include the line's ascent and descent; trim a fifth of the
+        # height so a line passing just above the glyphs is not a crossing.
+        glyphs = BBox(
+            run.bbox.x, run.bbox.y + run.bbox.h * 0.2, run.bbox.w, run.bbox.h * 0.6
         )
+        for route in routes:
+            if route.inside(glyphs) > CROSS_SLACK / 2:
+                yield Finding(
+                    "edge_crosses_text",
+                    "error",
+                    f"{route.edge.id} crosses the text {run.text[:30]!r}.",
+                    tuple(i for i in (route.edge.id, run.owner) if i),
+                )
+
+
+@register_check("edge_label_overlap", "layout")
+def _edge_label_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    routes = _routes(scene)
+    nodes = _shaped(scene.by_role("node"))
+    for run in scene.texts:
+        owner = scene.objects.get(run.owner) if run.owner else None
+        if run.bbox is None or owner is None or owner.role != "edge":
+            continue
+        for route in routes:
+            if route.edge.id != owner.id and route.inside(run.bbox) > CROSS_SLACK / 2:
+                yield Finding(
+                    "edge_label_overlap",
+                    "error",
+                    f"The label {run.text[:30]!r} of {owner.id} lies on {route.edge.id}.",
+                    (owner.id, route.edge.id),
+                )
+        for node, shape in nodes:
+            if run.bbox.overlap_ratio(shape) > context.overlap_ratio:
+                yield Finding(
+                    "edge_label_overlap",
+                    "error",
+                    f"The label {run.text[:30]!r} of {owner.id} covers {node.id}.",
+                    (owner.id, node.id),
+                )
+
+
+@register_check("edge_crossing", "layout")
+def _edge_crossing(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    # Simplified to their corners, routes compare segment by segment cheaply.
+    edges = [(r.edge, simplify(r.points, 0.5)) for r in _routes(scene)]
+    near = max(context.tolerance * 3, 6.0)
+    for i, (first, route_a) in enumerate(edges):
+        for second, route_b in edges[i + 1 :]:
+            ends = [route_a[0], route_a[-1], route_b[0], route_b[-1]]
+            # Edges that meet at a shared node touch there; that is not a crossing.
+            points = [
+                p
+                for p in crossings(route_a, route_b)
+                if all(abs(p[0] - e[0]) + abs(p[1] - e[1]) > near for e in ends)
+            ]
+            if points:
+                x, y = points[0]
+                yield Finding(
+                    "edge_crossing",
+                    "warning",
+                    f"{first.id} and {second.id} cross {len(points)} time(s), first at "
+                    f"({x:.0f}, {y:.0f}).",
+                    (first.id, second.id),
+                )
+
+
+@register_check("edge_group_reentry", "layout")
+def _edge_group_reentry(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    groups = _shaped(scene.by_role("group"))
+    for route in _routes(scene):
+        for group, shape in groups:
+            inside = [shape.holds(x, y) for x, y in route.points]
+            changes = sum(1 for a, b in zip(inside, inside[1:], strict=False) if a != b)
+            # Leaving or entering once, or passing through once, is fine.
+            if changes > 2:
+                yield Finding(
+                    "edge_group_reentry",
+                    "warning",
+                    f"{route.edge.id} crosses the frame of {group.id} {changes} times; "
+                    "route it in or out once.",
+                    (route.edge.id, group.id),
+                )
 
 
 # ---------------------------------------------------------------------------
-# Legibility and assets
+# Assets
 # ---------------------------------------------------------------------------
-
-
-@register_check("min_font_size", "legibility")
-def _min_font_size(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    if scene.width <= 0:
-        return
-    # Font sizes are in canvas units; printing the canvas ``print_width_pt``
-    # wide converts them to points.
-    points_per_unit = context.print_width_pt / scene.width
-    small = [
-        run
-        for run in scene.texts
-        if run.font_size and run.font_size * points_per_unit < context.min_font_pt
-    ]
-    if small:
-        smallest = min(run.font_size for run in small if run.font_size)
-        sample = ", ".join(repr(run.text[:20]) for run in small[:5])
-        yield Finding(
-            "min_font_size",
-            "error",
-            f"{len(small)} text(s) print below {context.min_font_pt:.0f} pt at "
-            f"{context.print_width_pt / 72 * 2.54:.1f} cm wide; the smallest prints at "
-            f"{smallest * points_per_unit:.1f} pt ({smallest:.1f} canvas units). "
-            f"Examples: {sample}. The minimum is "
-            f"{context.min_font_pt / points_per_unit:.1f} canvas units.",
-            tuple(sorted({run.owner for run in small if run.owner})),
-        )
 
 
 @register_check("missing_assets", "assets")

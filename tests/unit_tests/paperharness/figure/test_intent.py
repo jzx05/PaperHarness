@@ -31,7 +31,11 @@ def _question(**overrides) -> dict:
         "id": "q-aspect",
         "question": "What shape should the figure be?",
         "why": "It decides the canvas and the layout.",
-        "options": ["2.4 (wide, two panels)", "1.6 (near square)", "3.0 (one long row)"],
+        "options": [
+            "2.4 (wide, two panels)",
+            "1.6 (near square)",
+            "3.0 (one long row)",
+        ],
         "recommended": 0,
         "field": "aspect",
     }
@@ -40,9 +44,7 @@ def _question(**overrides) -> dict:
 
 def _write_questions(pack, items: list[dict]) -> None:
     pack.questions_path.parent.mkdir(parents=True, exist_ok=True)
-    pack.questions_path.write_text(
-        json.dumps({"questions": items}), encoding="utf-8"
-    )
+    pack.questions_path.write_text(json.dumps({"questions": items}), encoding="utf-8")
 
 
 def test_a_question_needs_two_to_four_options_and_a_recommendation() -> None:
@@ -87,7 +89,9 @@ def test_the_default_asker_takes_every_recommendation() -> None:
 def test_each_answer_is_on_disk_before_the_next_question(tmp_path) -> None:
     path = tmp_path / "brief.json"
     brief = Brief()
-    brief.record(DefaultAsker().ask(Question.model_validate(_question()), accepted=brief))
+    brief.record(
+        DefaultAsker().ask(Question.model_validate(_question()), accepted=brief)
+    )
     save_brief(path, brief)
     reloaded = load_brief(path)
     assert reloaded.answered("q-aspect").answer.startswith("2.4")
@@ -143,6 +147,87 @@ def test_an_answer_binds_the_spec_through_the_agent(make_pack) -> None:
     assert toolkit.execute_tool("submit_spec", {}).data["frozen"] is True
 
 
+def test_an_unstated_aspect_ratio_must_be_asked(make_pack) -> None:
+    pack = make_pack()  # no --aspect
+    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=DefaultAsker())
+    toolkit.execute_tool(
+        "write_text_file",
+        {"path": "figure_spec.json", "content": json.dumps(spec_data())},
+    )
+    refused = toolkit.execute_tool("submit_spec", {}).data
+    assert "aspect ratio is not settled" in refused["error"]["message"]
+    _write_questions(pack, [_question()])
+    toolkit.execute_tool("ask_user", {"question_id": "q-aspect"})
+    _confirmed_summary(toolkit)
+    assert toolkit.execute_tool("submit_spec", {}).data["frozen"] is True
+    # A ratio given on the command line asks nothing about the shape.
+    fixed = make_pack(aspect_ratio=560 / 230)
+    asker = SpecToolkit(pack=fixed, paper=fixed.paper(), asker=DefaultAsker())
+    asker.execute_tool(
+        "write_text_file",
+        {"path": "figure_spec.json", "content": json.dumps(spec_data())},
+    )
+    _confirmed_summary(asker)
+    assert asker.execute_tool("submit_spec", {}).data["frozen"] is True
+
+
+def _confirmed_summary(
+    toolkit: SpecToolkit, text: str = "# Brief\n\nAll settled.\n"
+) -> None:
+    toolkit.pack.summary_path.write_text(text, encoding="utf-8")
+    assert toolkit.execute_tool("confirm_brief", {}).data["confirmed"] is True
+
+
+def test_the_spec_follows_a_summary_the_user_confirmed(make_pack) -> None:
+    pack = make_pack(aspect_ratio=560 / 230)
+    pack.idea_path.write_text(
+        'Draw it about 3:1 with the label "Old Name".', encoding="utf-8"
+    )
+    replies = iter(["Also mention the critic.", ""])
+    asked: list[str] = []
+    toolkit = SpecToolkit(
+        pack=pack,
+        paper=pack.paper(),
+        asker=DialogueAsker(read=lambda prompt: next(replies), write=asked.append),
+    )
+    spec = spec_data(
+        image_prompts=["A flat diagram: an Encoder box with an arrow to a Decoder box."]
+    )
+    toolkit.execute_tool(
+        "write_text_file", {"path": "figure_spec.json", "content": json.dumps(spec)}
+    )
+    refused = toolkit.execute_tool("submit_spec", {}).data["error"]["message"]
+    assert "confirm_brief" in refused
+    summary = "# Brief\n\nEncoder then Decoder; your answer renamed Old Name.\n"
+    pack.summary_path.write_text(summary, encoding="utf-8")
+    # The user corrects the summary first; the agent sees the correction.
+    first = toolkit.execute_tool("confirm_brief", {}).data
+    assert first == {
+        "confirmed": False,
+        "correction": "Also mention the critic.",
+        "note": first["note"],
+    }
+    assert "Encoder then Decoder" in asked[0]
+    second = toolkit.execute_tool("confirm_brief", {}).data
+    assert second["confirmed"] is True and pack.meta["summary"]["rounds"] == 2
+    # Confirmed, the spec goes through.
+    assert toolkit.execute_tool("submit_spec", {}).data["frozen"] is True
+
+
+def test_a_summary_edited_after_confirmation_is_confirmed_again(make_pack) -> None:
+    pack = make_pack(aspect_ratio=560 / 230)
+    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=DefaultAsker())
+    _confirmed_summary(toolkit)
+    assert pack.meta["summary"]["by"] == "default"
+    pack.summary_path.write_text("# Brief\n\nSomething else.\n", encoding="utf-8")
+    toolkit.execute_tool(
+        "write_text_file",
+        {"path": "figure_spec.json", "content": json.dumps(spec_data())},
+    )
+    refused = toolkit.execute_tool("submit_spec", {}).data["error"]["message"]
+    assert "changed after the user confirmed it" in refused
+
+
 def test_a_run_without_an_asker_has_no_ask_tool(make_pack) -> None:
     pack = make_pack()
     toolkit = SpecToolkit(pack=pack, paper=pack.paper())
@@ -189,13 +274,14 @@ def test_the_report_quotes_the_questions_and_answers(make_pack) -> None:
     assert "Not asked" in render_report(pack)
     _write_questions(pack, [_question()])
     brief = Brief(finished_by="defaults")
-    brief.record(DefaultAsker().ask(Question.model_validate(_question()), accepted=brief))
+    brief.record(
+        DefaultAsker().ask(Question.model_validate(_question()), accepted=brief)
+    )
     save_brief(pack.brief_path, brief)
     report = render_report(pack)
     assert "What shape should the figure be?" in report
     assert "2.4 (wide, two panels) (recommended)" in report
     assert "You were not asked" in report
-
 
 
 # ---------------------------------------------------------------------------
@@ -329,7 +415,9 @@ def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> 
     from paperharness.figure.prompts import spec_prompts
 
     pack = make_pack()
-    _write_questions(pack, [_question(), _question(id="q-emphasis", question="What first?")])
+    _write_questions(
+        pack, [_question(), _question(id="q-emphasis", question="What first?")]
+    )
     brief = Brief()
     # The user's own words may contain what looks like a template placeholder.
     brief.record(
@@ -347,8 +435,14 @@ def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> 
     # A first session, with nothing asked yet, gets no such section; neither does a
     # session that may not ask.
     fresh = make_pack()
-    assert "already asked the user" not in spec_prompts(fresh, fresh.paper(), may_ask=True)[0]
-    assert "already asked the user" not in spec_prompts(pack, pack.paper(), may_ask=False)[0]
+    assert (
+        "already asked the user"
+        not in spec_prompts(fresh, fresh.paper(), may_ask=True)[0]
+    )
+    assert (
+        "already asked the user"
+        not in spec_prompts(pack, pack.paper(), may_ask=False)[0]
+    )
 
     # If the user ended the questions, the new session is told to ask nothing more.
     brief.finished, brief.finished_by = True, "user"

@@ -8,6 +8,7 @@ paid draw session.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from pathlib import Path
@@ -83,12 +84,16 @@ def test_every_set_compiles_a_formula(name: str, tmp_path: Path) -> None:
 
 @needs_tex
 def test_formulas_are_cached_by_how_they_were_compiled(tmp_path: Path) -> None:
-    first = render_formula(r"\alpha+\beta", font_set="liberation-sans", cache_dir=tmp_path)
+    first = render_formula(
+        r"\alpha+\beta", font_set="liberation-sans", cache_dir=tmp_path
+    )
     assert first.error is None and len(list(tmp_path.glob("*.svg"))) == 1
     # Another set compiles separately; the same set reuses its file.
     render_formula(r"\alpha+\beta", font_set="stix-two", cache_dir=tmp_path)
     assert len(list(tmp_path.glob("*.svg"))) == 2
-    again = render_formula(r"\alpha+\beta", font_set="liberation-sans", cache_dir=tmp_path)
+    again = render_formula(
+        r"\alpha+\beta", font_set="liberation-sans", cache_dir=tmp_path
+    )
     assert again.svg == first.svg and len(list(tmp_path.glob("*.svg"))) == 2
 
 
@@ -99,16 +104,40 @@ def test_a_bad_formula_is_an_error_not_an_exception(tmp_path: Path) -> None:
 
 
 @needs_tex
-def test_the_formula_tool_uses_the_packs_font_set(make_pack, figure_toolkit) -> None:
-    default = figure_toolkit(GOOD, pack=make_pack()).execute_tool(
-        "render_formula", {"latex": r"\hat{y}", "font_size": 24}
-    )
-    assert "error" not in default.data, default.data
-    assert default.data["font"] == "liberation-sans" and "<svg" in default.data["svg"]
+def test_formulas_are_placed_into_the_figure_by_the_tool(
+    make_pack, figure_toolkit
+) -> None:
+    toolkit = figure_toolkit(GOOD, pack=make_pack())
+    hat = {"latex": r"\hat{y}", "into": "node-a", "font_size": 24, "x": 10, "y": 20}
+    placed = toolkit.execute_tool("place_formulas", {"formulas": [hat]})
+    assert not placed.is_error, placed.data
+    assert placed.data["font"] == "liberation-sans"
+    assert placed.data["placed"][0]["width"] > 0
+    source = toolkit.pack.read_source()
+    assert source.count('ph-formula="\\hat{y}"') == 1
+    # Placing it again in the same element moves it instead of adding a copy.
+    toolkit.execute_tool("place_formulas", {"formulas": [{**hat, "x": 30}]})
+    source = toolkit.pack.read_source()
+    assert source.count('ph-formula="\\hat{y}"') == 1 and 'x="30"' in source
+    # Several formulas compile side by side; spacing variants share one compile.
+    many = [
+        {**hat, "latex": latex, "into": into}
+        for latex, into in (
+            (r"x_{1}", "node-a"),
+            (r"x_{ 1 }", "node-b"),
+            (r"\tau", "node-b"),
+        )
+    ]
+    placed = toolkit.execute_tool("place_formulas", {"formulas": many})
+    assert not placed.is_error and len(placed.data["placed"]) == 3
+    # One bad entry places nothing.
+    bad = {**hat, "latex": "x_1", "into": "node-missing"}
+    refused = toolkit.execute_tool("place_formulas", {"formulas": [hat, bad]})
+    assert refused.is_error and "node-missing" in json.dumps(refused.data)
+    assert "x_1" not in toolkit.pack.read_source()
     chosen = figure_toolkit(GOOD, pack=make_pack(font="latin-modern")).execute_tool(
-        "render_formula", {"latex": r"\hat{y}", "font_size": 24}
+        "place_formulas", {"formulas": [hat]}
     )
-    assert "error" not in chosen.data, chosen.data
     assert chosen.data["font"] == "latin-modern"
 
 
@@ -120,7 +149,9 @@ def test_a_font_typo_is_a_usage_error_before_any_paid_session(
     assert exited.value.code == 2
     # The same typo in config.toml fails just as early.
     isolated_home.mkdir(parents=True, exist_ok=True)
-    (isolated_home / "config.toml").write_text('[font]\nset = "comic-sans"\n', encoding="utf-8")
+    (isolated_home / "config.toml").write_text(
+        '[font]\nset = "comic-sans"\n', encoding="utf-8"
+    )
     with pytest.raises(SystemExit) as exited:
         main(["new", str(TOY_PAPER), "--no-ask"])
     assert exited.value.code == 2
@@ -160,7 +191,7 @@ def _formula_spec():
 
 
 def _node(node_id: str, body: str = "") -> str:
-    return f'<g id="{node_id}" data-ph-role="node"><rect width="10" height="10"/>{body}</g>'
+    return f'<g id="{node_id}" ph-role="node"><rect width="10" height="10"/>{body}</g>'
 
 
 def _fragment(latex: str, tmp_path: Path) -> str:
@@ -177,7 +208,9 @@ def test_a_typeset_formula_in_its_node_passes_and_an_imitation_fails(tmp_path) -
     from paperharness.figure.spec import FigureSpec
 
     spec = FigureSpec.model_validate(_formula_spec())
-    wrap = lambda inner: f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'  # noqa: E731
+    wrap = lambda inner: (
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'
+    )  # noqa: E731
 
     good = wrap(
         _node("node-a", _fragment("z_t", tmp_path))
@@ -220,11 +253,18 @@ def test_a_relation_label_formula_may_sit_anywhere(tmp_path) -> None:
     spec = FigureSpec.model_validate(
         spec_data(
             relations=[
-                {"source": "node-a", "target": "node-b", "label": "$\\tau$", "ref": "s1"}
+                {
+                    "source": "node-a",
+                    "target": "node-b",
+                    "label": "$\\tau$",
+                    "ref": "s1",
+                }
             ]
         )
     )
-    wrap = lambda inner: f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'  # noqa: E731
+    wrap = lambda inner: (
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{inner}</svg>'
+    )  # noqa: E731
     without = wrap(_node("node-a") + _node("node-b"))
     with_it = wrap(_node("node-a") + _node("node-b") + _fragment(r"\tau", tmp_path))
     assert len(formula_findings(spec, without, None)) == 1
@@ -250,14 +290,27 @@ def test_the_gate_asks_for_nothing_a_machine_cannot_draw(monkeypatch) -> None:
 
     monkeypatch.setattr(gate, "tex_available", lambda: False)
     spec = FigureSpec.model_validate(_formula_spec())
-    assert gate.formula_findings(spec, "<svg xmlns='http://www.w3.org/2000/svg'/>", None) == []
+    assert (
+        gate.formula_findings(spec, "<svg xmlns='http://www.w3.org/2000/svg'/>", None)
+        == []
+    )
 
     monkeypatch.setattr(spec_toolkit, "tex_available", lambda: False)
     problems = spec_toolkit.SpecToolkit._formula_problems(object(), spec)
-    assert len(problems) == 1 and "node-a" in problems[0] and "plain text" in problems[0]
-    assert spec_toolkit.SpecToolkit._formula_problems(
-        object(), FigureSpec.model_validate(__import__("tests.unit_tests.helpers", fromlist=["spec_data"]).spec_data())
-    ) == []
+    assert (
+        len(problems) == 1 and "node-a" in problems[0] and "plain text" in problems[0]
+    )
+    assert (
+        spec_toolkit.SpecToolkit._formula_problems(
+            object(),
+            FigureSpec.model_validate(
+                __import__(
+                    "tests.unit_tests.helpers", fromlist=["spec_data"]
+                ).spec_data()
+            ),
+        )
+        == []
+    )
 
 
 def test_the_formula_prompt_follows_what_the_spec_contains(make_pack) -> None:
@@ -268,16 +321,26 @@ def test_the_formula_prompt_follows_what_the_spec_contains(make_pack) -> None:
     pack = make_pack()
     plain = FigureSpec.model_validate(spec_data())
     with_math = FigureSpec.model_validate(_formula_spec())
-    args = {"canvas": (1200, 480), "min_font_units": 12.0, "guides_dir": "guides"}
-    assert "Formulas:" not in draw_prompts(pack, pack.paper(), plain, **args)[0]
-    text = draw_prompts(pack, pack.paper(), with_math, **args)[0]
-    assert "Formulas: the labels of node-a, node-b" in text and "render_formula(latex, font_size)" in text
+    args = {
+        "canvas": (1200, 480),
+        "guides_dir": "guides",
+        "blueprint_size": (2400, 960),
+    }
+    assert "Formulas:" not in draw_prompts(pack, plain, **args)[0]
+    text = draw_prompts(pack, with_math, **args)[0]
+    assert (
+        "Formulas: the labels of node-a, node-b" in text
+        and "one `place_formulas` call" in text
+    )
     # The spec session is told not to write formulas on a machine that cannot typeset them.
     from paperharness.figure.prompts import spec_prompts
 
     assert "Math in a label" in spec_prompts(pack, pack.paper())[0]
     assert "Math in a label" not in spec_prompts(pack, pack.paper(), formulas=False)[0]
-    assert "plain Unicode symbols" not in spec_prompts(pack, pack.paper(), formulas=False)[0]
+    assert (
+        "plain Unicode symbols"
+        not in spec_prompts(pack, pack.paper(), formulas=False)[0]
+    )
 
 
 @needs_tex
@@ -299,9 +362,11 @@ def test_a_placed_fragment_is_well_formed_svg(latex: str, tmp_path: Path) -> Non
     root = ElementTree.fromstring(
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">{fragment}</svg>'
     )
-    nested = [item for item in root.iter() if item.tag.endswith("}svg") and item is not root]
+    nested = [
+        item for item in root.iter() if item.tag.endswith("}svg") and item is not root
+    ]
     assert len(nested) == 1
-    assert nested[0].get("data-ph-formula") == latex
+    assert nested[0].get("ph-formula") == latex
     assert float(nested[0].get("width")) > 0 and float(nested[0].get("height")) > 0
 
 
@@ -327,7 +392,10 @@ def test_a_figure_that_cannot_be_read_is_not_silently_passed() -> None:
     # Nothing to check when the spec has no formulas, readable or not.
     from tests.unit_tests.helpers import spec_data
 
-    assert formula_findings(FigureSpec.model_validate(spec_data()), "<svg><g></svg>", None) == []
+    assert (
+        formula_findings(FigureSpec.model_validate(spec_data()), "<svg><g></svg>", None)
+        == []
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -352,7 +420,9 @@ def test_submit_spec_refuses_a_formula_that_does_not_compile(make_pack) -> None:
     toolkit = SpecToolkit(pack=pack, paper=pack.paper())
 
     def submit(label: str) -> dict:
-        data = spec_data(components=[{"id": "node-a", "label": label, "ref": "s1"}], relations=[])
+        data = spec_data(
+            components=[{"id": "node-a", "label": label, "ref": "s1"}], relations=[]
+        )
         toolkit.execute_tool(
             "write_text_file",
             {"path": "figure_spec.json", "content": json.dumps(data)},
@@ -361,7 +431,10 @@ def test_submit_spec_refuses_a_formula_that_does_not_compile(make_pack) -> None:
 
     refused = submit(r"Loss $\unknown{x}$")
     assert refused["error"]["code"] == "invalid_spec" and not pack.spec_frozen
-    assert "node-a" in refused["error"]["message"] and "does not compile" in refused["error"]["message"]
+    assert (
+        "node-a" in refused["error"]["message"]
+        and "does not compile" in refused["error"]["message"]
+    )
     assert "Undefined control sequence" in refused["error"]["message"]
 
     # A corrected label freezes, and its formula is already cached for the drawing session.
@@ -389,5 +462,10 @@ def test_commands_papers_take_from_packages_compile(latex: str, tmp_path: Path) 
 
 def test_bold_letters_of_the_sans_set_come_from_its_own_bold_faces() -> None:
     preamble = font_preamble(get_font_set("liberation-sans"))
-    assert r"\mathbfup/{Latin,latin,Greek,greek,num}}]{Liberation Sans Bold}" in preamble
-    assert r"\mathbfit/{Latin,latin,Greek,greek}}]{Liberation Sans Bold Italic}" in preamble
+    assert (
+        r"\mathbfup/{Latin,latin,Greek,greek,num}}]{Liberation Sans Bold}" in preamble
+    )
+    assert (
+        r"\mathbfit/{Latin,latin,Greek,greek}}]{Liberation Sans Bold Italic}"
+        in preamble
+    )

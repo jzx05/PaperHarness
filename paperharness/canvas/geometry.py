@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 
@@ -84,6 +84,34 @@ class BBox:
             return -min(px - self.x, self.x2 - px, py - self.y, self.y2 - py)
         return math.hypot(dx, dy)
 
+    def iou(self, other: BBox) -> float:
+        """Intersection over union: 1 for the same box, 0 for disjoint ones."""
+        shared = self.intersection_area(other)
+        union = self.area + other.area - shared
+        return shared / union if union > 0 else 0.0
+
+    def inset(self, amount: float) -> BBox:
+        """The box shrunk by ``amount`` on every side (never below zero size)."""
+        w, h = max(self.w - 2 * amount, 0.0), max(self.h - 2 * amount, 0.0)
+        return BBox(self.cx - w / 2, self.cy - h / 2, w, h)
+
+    def holds(self, x: float, y: float) -> bool:
+        """Whether the point lies strictly inside the box."""
+        return self.x < x < self.x2 and self.y < y < self.y2
+
+    def covers(self, x: float, y: float) -> bool:
+        """Whether the point lies inside the box or on its outline."""
+        return self.x <= x <= self.x2 and self.y <= y <= self.y2
+
+    def touches(self, other: BBox) -> bool:
+        """Whether the boxes meet, edges included; zero-size boxes count."""
+        return (
+            self.x <= other.x2
+            and other.x <= self.x2
+            and self.y <= other.y2
+            and other.y <= self.y2
+        )
+
     def to_list(self, digits: int = 1) -> list[float]:
         """Return ``[x, y, w, h]`` rounded to ``digits``."""
         return [
@@ -92,3 +120,42 @@ class BBox:
             round(self.w, digits),
             round(self.h, digits),
         ]
+
+
+Point = tuple[float, float]
+
+
+def length_inside(route: Sequence[Point], box: BBox) -> float:
+    """How much of a densely sampled route runs strictly inside ``box``.
+
+    Routes come from the browser at about one point every 4 units, so the
+    midpoint of each step decides whether the step is inside.
+    """
+    total = 0.0
+    for (x0, y0), (x1, y1) in zip(route, route[1:], strict=False):
+        if box.holds((x0 + x1) / 2, (y0 + y1) / 2):
+            total += math.hypot(x1 - x0, y1 - y0)
+    return total
+
+
+def crossings(first: Sequence[Point], second: Sequence[Point]) -> list[Point]:
+    """Points where two polylines cross; touching and collinear overlaps do not count."""
+    found = []
+    for a0, a1 in zip(first, first[1:], strict=False):
+        for b0, b1 in zip(second, second[1:], strict=False):
+            if (point := _segment_crossing(a0, a1, b0, b1)) is not None:
+                found.append(point)
+    return found
+
+
+def _segment_crossing(a0: Point, a1: Point, b0: Point, b1: Point) -> Point | None:
+    dax, day = a1[0] - a0[0], a1[1] - a0[1]
+    dbx, dby = b1[0] - b0[0], b1[1] - b0[1]
+    denominator = dax * dby - day * dbx
+    if abs(denominator) < 1e-9:
+        return None  # parallel or collinear
+    t = ((b0[0] - a0[0]) * dby - (b0[1] - a0[1]) * dbx) / denominator
+    u = ((b0[0] - a0[0]) * day - (b0[1] - a0[1]) * dax) / denominator
+    if 0 < t < 1 and 0 < u < 1:
+        return a0[0] + t * dax, a0[1] + t * day
+    return None

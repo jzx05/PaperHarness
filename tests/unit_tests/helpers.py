@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import tarfile
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +26,7 @@ def node(
 ) -> str:
     """A node group: frame rectangle plus a centered label."""
     return (
-        f'<g id="{node_id}" data-ph-role="node"><rect x="{x}" y="{y}" width="{w}" height="{h}"/>'
+        f'<g id="{node_id}" ph-role="node"><rect x="{x}" y="{y}" width="{w}" height="{h}"/>'
         f'<text x="{x + w / 2}" y="{y + h / 2}" text-anchor="middle" dominant-baseline="middle" '
         f'font-size="{size}">{label}</text></g>'
     )
@@ -33,7 +35,7 @@ def node(
 def edge(edge_id: str, source: str, target: str, d: str) -> str:
     """An edge group with one path."""
     return (
-        f'<g id="{edge_id}" data-ph-role="edge" data-ph-from="{source}" data-ph-to="{target}">'
+        f'<g id="{edge_id}" ph-role="edge" ph-from="{source}" ph-to="{target}">'
         f'<path d="{d}" marker-end="url(#ph-arrow)"/></g>'
     )
 
@@ -59,7 +61,9 @@ def spec_data(**overrides: Any) -> dict[str, Any]:
             {"id": "node-b", "label": "Decoder", "ref": "s1"},
         ],
         "relations": [{"source": "node-a", "target": "node-b", "ref": "s1"}],
-        "image_prompt": "A flat diagram: an Encoder box with an arrow to a Decoder box, on white.",
+        "image_prompts": [
+            "A flat diagram: an Encoder box with an arrow to a Decoder box, on white."
+        ],
     }
     data.update(overrides)
     return data
@@ -81,3 +85,56 @@ def make_pdf(path: Path, pages: list[str]) -> Path:
     document.save(path)
     document.close()
     return path
+
+
+def make_png(
+    width: int, height: int, color: tuple[int, int, int], *, alpha: bool = False
+) -> bytes:
+    """A PNG of one color; with ``alpha``, a transparent canvas with an opaque square of it.
+
+    The transparent part is set with ``set_rect``: ``Pixmap.clear_with`` fills the
+    alpha channel too, so a "cleared" pixmap is opaque black, not transparent.
+    """
+    import pymupdf
+
+    pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, width, height), alpha)
+    if not alpha:
+        pixmap.set_rect(pixmap.irect, color)
+        return pixmap.tobytes("png")
+    pixmap.set_rect(pixmap.irect, (0, 0, 0, 0))
+    inner = pymupdf.IRect(width // 4, height // 4, width * 3 // 4, height * 3 // 4)
+    pixmap.set_rect(inner, (*color, 255))
+    return pixmap.tobytes("png")
+
+
+def tarball(files: dict[str, bytes]) -> bytes:
+    """A gzipped tarball of ``files``, as arXiv serves a source package."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for name, content in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(content)
+            tar.addfile(info, io.BytesIO(content))
+    return buffer.getvalue()
+
+
+def prepare_blueprint(pack: Any) -> None:
+    """Make the demo's blueprint the chosen one, as the blueprint stage leaves it."""
+    from paperharness.ocr import read_text
+    from paperharness.utils.io import write_json_atomic
+
+    png = (DEMO_DIR / "blueprint.png").read_bytes()
+    pack.blueprint_dir.mkdir(parents=True, exist_ok=True)
+    pack.blueprint_path.write_bytes(png)
+    write_json_atomic(
+        pack.blueprint_ocr_path,
+        {"blueprint": "c1", "lines": [line.to_dict() for line in read_text(png)]},
+    )
+    pack.update(
+        blueprint={
+            "candidates": [],
+            "chosen": "c1",
+            "chosen_by": "default",
+            "rounds": [],
+        }
+    )
