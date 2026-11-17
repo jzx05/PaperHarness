@@ -19,8 +19,10 @@ it in the same spirit.
   help a reader grasp the idea at a glance.
 - Labels are short names. No sentences or explanations in the figure.
 - Formulas only where a symbol or one short equation is the clearest name for
-  something; most of the paper's equations stay out. Each one you keep is
-  typeset and checked in the figure, which costs the drawing session time.
+  something; most of the paper's symbols and equations stay out, and arrows
+  rarely carry one. Name in the prompt exactly the formulas of the summary;
+  each one is typeset and checked in the figure, which costs the drawing
+  session time.
 
 ## When the input is already a prompt or a brief
 

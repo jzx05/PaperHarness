@@ -64,8 +64,10 @@ does not parse prose for you; an answer with a `field` binds the spec.
 image prompts are written from:
 
 - **Message**: what a reader must get in five seconds.
-- **Shows**: the core components and flows with their labels, and the few key
-  symbols; what the figure deliberately leaves to the caption.
+- **Shows**: the core components and flows with their labels; the few key
+  symbols and at most one or two short equations, listed by name, which the
+  spec's labels then carry exactly; what the figure deliberately leaves to the
+  caption, formulas included.
 - **Composition**: reading direction, panels, aspect ratio.
 - **Look**: palette and what each hue means, icons, illustrations.
 - **Constraints**: what must or must not be shown or implied.
