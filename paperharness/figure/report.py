@@ -17,7 +17,9 @@ from paperharness.figure.intent import (
     load_questions,
     questions_markdown,
 )
+from paperharness.figure.review import rounds_of
 from paperharness.figure.spec import FigureSpec, load_spec, spec_markdown, table_cell
+from paperharness.figure.style import references_of
 from paperharness.pack import Pack
 from paperharness.sources.paper import Paper
 from paperharness.utils.io import write_text_atomic
@@ -44,6 +46,8 @@ def render_report(pack: Pack) -> str:
         _overview(pack, result),
         _verdict(pack, result),
         _blueprint(pack),
+        _style(pack),
+        _review(pack),
         _questions(pack),
         _summary(pack),
         _spec_section(pack, spec) if spec else None,
@@ -221,6 +225,63 @@ def _first_sentence(text: str, limit: int = 200) -> str:
     end = first.find(". ")
     first = first[: end + 1] if end != -1 else first
     return first if len(first) <= limit else first[: limit - 1] + "…"
+
+
+def _style(pack: Pack) -> str | None:
+    """Where the look came from: references, favorites, a built-in style (§9)."""
+    sources = {
+        record.get("style")
+        for record in (pack.meta.get("blueprint") or {}).get("candidates") or []
+    } - {None}
+    references = references_of(pack)
+    if not sources and not references:
+        return None
+    lines = ["## Style", ""]
+    labels = {
+        "references": "this run's reference images",
+        "favorites": "your favorites",
+        "preset": f"the built-in style {pack.options.style_preset}",
+        "default": "the image system prompt alone",
+    }
+    lines.append(
+        "The candidates' look came from "
+        + ", ".join(labels.get(source, source) for source in sorted(sources))
+        + "."
+    )
+    lines += [f"- ![{path.name}](references/{path.name})" for path in references]
+    if (pack.root / "notes" / "style.md").is_file():
+        lines.append(
+            "- The spec session's style analysis: [notes/style.md](notes/style.md)"
+        )
+    return "\n".join(lines)
+
+
+def _review(pack: Pack) -> str | None:
+    """Each round of the visual review, its points, and what the agent did (§11)."""
+    rounds = rounds_of(pack.meta)
+    if not rounds:
+        return None
+    lines = ["## Visual review", ""]
+    for number, entry in enumerate(rounds, 1):
+        heading = f"Round {number}, revision r{entry['revision']:03d}"
+        if entry.get("error"):
+            lines += [f"{heading}: the reviewer failed ({entry['error']}).", ""]
+            continue
+        if not entry["points"]:
+            lines += [f"{heading}: no points.", ""]
+            continue
+        answers = {answer["point"]: answer for answer in entry.get("answers", [])}
+        lines += [f"{heading}:", "", "| # | Point | Answer |", "|---|---|---|"]
+        for index, point in enumerate(entry["points"], 1):
+            answer = answers.get(index)
+            said = (
+                f"{answer['action']}: {answer['reason']}".rstrip(": ")
+                if answer
+                else "not answered"
+            )
+            lines.append(f"| {index} | {table_cell(point)} | {table_cell(said)} |")
+        lines.append("")
+    return "\n".join(lines).rstrip()
 
 
 def _blueprint(pack: Pack) -> str:

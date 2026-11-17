@@ -339,13 +339,26 @@ class Toolkit:
             return None
         with self._lock.write():
             may_stop, verdict = self.stop_decision()
-        if may_stop:
-            return None
+            if may_stop:
+                return self._critique_passed(verdict)
         return (
             "The gate has not passed, so you may not stop yet "
             f"(refusal {self.gate_refusals} of {MAX_GATE_REFUSALS}). Fix these "
             "findings, then call finish:\n" + findings_text(verdict)
         )
+
+    def critique(self) -> str | None:
+        """A last word before the agent stops, once the gate has passed: what to
+        improve beyond the gate, or ``None``. The base toolkit has none; the
+        figure toolkit asks a visual reviewer. Callers hold the exclusive lock."""
+        return None
+
+    def _critique_passed(self, verdict: Verdict | None) -> str | None:
+        """:meth:`critique`, only for an artifact that passed the gate: a stop
+        allowed because the refusals ran out is not reviewed."""
+        if verdict is not None and verdict.passed:
+            return self.critique()
+        return None
 
     def close(self) -> None:
         """Release resources the toolkit owns; the base toolkit holds none."""
@@ -377,6 +390,8 @@ class Toolkit:
                 f"{MAX_GATE_REFUSALS}). Fix the findings and render again.",
                 verdict=verdict.to_dict(limit=10),
             )
+        if (critique := self._critique_passed(verdict)) is not None:
+            return tool_error("review", critique)
         # The latest accepted call wins. Planners read it from ``finish_result``;
         # ``_finish`` only marks the payload.
         self._finish = {"status": status, "summary": summary}

@@ -16,6 +16,7 @@ from typing import Any
 
 from paperharness.figure.intent import MAX_QUESTIONS, load_brief, load_questions
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
+from paperharness.figure.style import references_of
 from paperharness.imagegen import ImageSettings, parse_ratio
 from paperharness.pack import Pack
 from paperharness.planner.base import Planner
@@ -115,6 +116,15 @@ def _inputs(pack: Pack, paper: Paper) -> list[str]:
             "Sketch: the user's preliminary drawing is a figure in the paper: "
             "{{sketch_hint}}. Find it in the page images and crop it with "
             "`use_paper_figure`; check the crop it shows you."
+        )
+    references = references_of(pack)
+    if references:
+        names = ", ".join(f"`references/{path.name}`" for path in references)
+        lines.append(
+            f"Style references: {names}, images whose look the user wants. They go "
+            "to the image model with every request. Look at them and write "
+            "`notes/style.md`, the style the image prompts then describe, as the "
+            "`image-prompt` skill says; take nothing of their content."
         )
     return lines
 
@@ -536,6 +546,10 @@ def draw_prompts(
             "drift from the blueprint's layout. Clear them when you can.",
             "`finish`, and ending your turn, are refused while the gate fails, up to three "
             "times; after that the figure goes to the user with its failures listed.",
+            "Once the gate passes, a visual reviewer who sees only the render and the "
+            "spec may send points back before you stop. Fix the ones that improve the "
+            "figure, answer every point with `answer_review` (fixed, or declined with "
+            "the reason), and stop again.",
         ],
         "Workflow": Numbered(
             [

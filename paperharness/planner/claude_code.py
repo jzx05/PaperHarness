@@ -111,6 +111,29 @@ def claude_settings_path() -> Path:
     return root / "settings.json"
 
 
+def session_environment(
+    effort: str,
+    settings_path: Path | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Variables the SDK sets for Claude Code over the inherited environment.
+
+    The relay settings from ``settings.json``; a parent session's variables
+    blanked; the effort level, which Claude Code takes from the environment
+    before its ``--effort`` flag; and auto memory off, which would keep a
+    folder per pack under ``~/.claude``, outside the pack the hooks confine
+    the agent to.
+    """
+    inherited = os.environ if environ is None else environ
+    blanked = {key: "" for key in inherited if PARENT_SESSION_KEYS.fullmatch(key)}
+    return {
+        **blanked,
+        **relay_environment(settings_path, environ),
+        "CLAUDE_CODE_EFFORT_LEVEL": effort,
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    }
+
+
 def relay_environment(
     settings_path: Path | None = None, environ: Mapping[str, str] | None = None
 ) -> dict[str, str]:
@@ -214,22 +237,7 @@ class ClaudeCodePlanner(Planner):
         )
 
     def _environment(self) -> dict[str, str]:
-        """Variables the SDK sets for Claude Code over the inherited environment.
-
-        The relay settings from ``settings.json``; a parent session's variables
-        blanked; the effort level, which Claude Code takes from the environment
-        before its ``--effort`` flag; and auto memory off, which would keep a
-        folder per pack under ``~/.claude``, outside the pack the hooks confine
-        the agent to.
-        """
-        environ = os.environ if self._environ is None else self._environ
-        inherited = {key: "" for key in environ if PARENT_SESSION_KEYS.fullmatch(key)}
-        return {
-            **inherited,
-            **relay_environment(self._settings_path, self._environ),
-            "CLAUDE_CODE_EFFORT_LEVEL": self._effort,
-            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-        }
+        return session_environment(self._effort, self._settings_path, self._environ)
 
     def _options(self, sdk: Any, system_prompt: str, toolkit: Toolkit) -> Any:
         tool_names = [mcp_tool_name(item.name) for item in toolkit.list_tools()]

@@ -25,7 +25,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -41,8 +41,10 @@ from paperharness.figure.prompts import (
     with_skills,
 )
 from paperharness.figure.report import write_report
+from paperharness.figure.review import ClaudeReviewer, Reviewer
 from paperharness.figure.spec import FigureSpec, load_spec
 from paperharness.figure.spec_toolkit import SpecToolkit
+from paperharness.figure.style import add_reference, parse_reference
 from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
 from paperharness.fonts import tex_available
 from paperharness.imagegen import ImageSettings
@@ -108,6 +110,13 @@ class AgentOptions:
         """Who picks the blueprint: the chooser, else the asker."""
         return self.chooser or self.asker
 
+    def reviewer(self) -> Reviewer | None:
+        """The visual reviewer: a fresh Claude session over the same relay, so
+        only runs with the ``claude_code`` backend have one."""
+        if self.planner != "claude_code":
+            return None
+        return ClaudeReviewer(model=self.model)
+
     def planner_for(
         self, pack: Pack, run_dir: Path, phase: str, extra_dirs: tuple[Path, ...] = ()
     ) -> Planner:
@@ -141,6 +150,7 @@ def create_pack(
     mask: Mask | None = None,
     root: Path | None = None,
     arxiv: ArxivClient | None = None,
+    references: Sequence[str] = (),
 ) -> Pack:
     """Create a pack from a paper or an idea, and extract it once.
 
@@ -155,6 +165,7 @@ def create_pack(
         mask: Region of the paper to remove before anyone sees it (evaluation).
         root: Pack directory; defaults to a new one under ``packs_dir()``.
         arxiv: The arXiv client; tests pass one with a mock transport.
+        references: Style reference images (:func:`~paperharness.figure.style.add_reference`).
 
     Raises:
         ValueError: If the inputs do not fit together or the spec is invalid.
@@ -165,6 +176,8 @@ def create_pack(
     _check_inputs(
         paper_input, sketch=sketch, sketch_figure=sketch_figure, spec=spec, mask=mask
     )
+    for given in references:
+        parse_reference(given)  # a typo fails before anything is fetched
     with tempfile.TemporaryDirectory(prefix="paperharness-") as scratch:
         # Everything that can fail or wait on the network happens before the
         # pack directory exists.
@@ -190,6 +203,8 @@ def create_pack(
     write_text_atomic(pack.paper_path, paper.to_markdown())
     if sketch is not None:
         write_bytes_atomic(pack.sketch_path, png_bytes(sketch))
+    for given in references:
+        add_reference(pack, given)
     pack.save()
     if spec is not None:
         shutil.copyfile(spec, pack.spec_path)
@@ -456,6 +471,7 @@ def figure_toolkit(
     trace_path: Path | None = None,
     events: Emit | None = None,
     control: RunControl | None = None,
+    reviewer: Reviewer | None = None,
 ) -> FigureToolkit:
     """The drawing environment of a pack: tools, checks, and the gate.
 
@@ -471,6 +487,7 @@ def figure_toolkit(
         trace_path=trace_path,
         events=events,
         control=control,
+        reviewer=reviewer,
     )
 
 
@@ -492,6 +509,7 @@ def draw(
         trace_path=run_dir / "trace.jsonl",
         events=events,
         control=control,
+        reviewer=agent.reviewer(),
     )
     try:
         width, height = spec.canvas(CANVAS_WIDTH)

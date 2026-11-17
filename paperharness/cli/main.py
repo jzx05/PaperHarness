@@ -36,6 +36,11 @@ from paperharness.figure import pipeline
 from paperharness.figure.intent import Asker, DefaultAsker, DialogueAsker
 from paperharness.figure.pipeline import COPY_FORMATS, AgentOptions
 from paperharness.figure.spec import load_spec
+from paperharness.figure.style import (
+    MAX_REFERENCES,
+    add_favorite,
+    builtin_styles,
+)
 from paperharness.fonts import DEFAULT_FONT, FONT_SETS, get_font_set
 from paperharness.imagegen import ImageSettings, parse_ratio
 from paperharness.pack import FigureOptions, Pack
@@ -126,6 +131,19 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     group.add_argument("--style", default="", help="one line about the wanted style")
     group.add_argument(
+        "--ref",
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="a style reference image (PNG, JPEG, or paper.pdf#PAGE); repeat for "
+        f"more, at most {MAX_REFERENCES} are used",
+    )
+    group.add_argument(
+        "--style-preset",
+        choices=list(builtin_styles()),
+        help="a built-in style, used without references and favorites",
+    )
+    group.add_argument(
         "--copy-to",
         type=_copy_target,
         help="copy the figure here once it passes or you accept it (.pdf, .png, or .svg)",
@@ -165,6 +183,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="where to copy an accepted figure (default: the pack's --copy-to)",
     )
     decide.set_defaults(handler=_cmd_decide)
+
+    favorite = commands.add_parser(
+        "favorite", help="keep a pack's image in your favorites (style references)"
+    )
+    favorite.add_argument("pack", type=Path)
+    favorite.add_argument(
+        "candidate",
+        nargs="?",
+        help="a blueprint candidate such as c1 (default: the blueprint, else the figure)",
+    )
+    favorite.set_defaults(handler=_cmd_favorite)
 
     check = commands.add_parser(
         "check", help="judge the pack's current figure.svg with the gate"
@@ -336,6 +365,7 @@ def _cmd_new(args: argparse.Namespace) -> int:
         style=args.style,
         copy_to=str(args.copy_to) if args.copy_to else None,
         font=font,
+        style_preset=args.style_preset,
     )
     agent = _agent(args)
     with open_renderer() as renderer:
@@ -347,6 +377,7 @@ def _cmd_new(args: argparse.Namespace) -> int:
             spec=args.spec,
             mask=args.mask,
             root=args.pack,
+            references=args.ref,
         )
         return _run(args, pack, agent, renderer, images)
 
@@ -466,6 +497,12 @@ def _cmd_decide(args: argparse.Namespace) -> int:
             ensure_ascii=False,
         )
     )
+    return 0
+
+
+def _cmd_favorite(args: argparse.Namespace) -> int:
+    kept = add_favorite(Pack.open(args.pack), args.candidate)
+    print(json.dumps({"favorite": str(kept)}, ensure_ascii=False))
     return 0
 
 
