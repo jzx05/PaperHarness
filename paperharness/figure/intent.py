@@ -35,7 +35,6 @@ POLL_S = 0.2
 MAX_QUESTIONS = 20
 
 
-
 class Question(BaseModel):
     """One question for the user, with its options and the recommended answer."""
 
@@ -129,7 +128,6 @@ class Brief:
 
     def record(self, answer: Answer) -> None:
         self.answers[answer.question_id] = answer
-
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -252,8 +250,6 @@ def load_questions(path: Path) -> Questions:
         return Questions.model_validate_json(path.read_text(encoding="utf-8"))
     except ValidationError as exc:
         raise ValueError(_describe(exc)) from exc
-
-
 
 
 def save_brief(path: Path, brief: Brief) -> None:
