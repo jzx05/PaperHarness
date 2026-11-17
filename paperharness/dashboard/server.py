@@ -23,12 +23,18 @@ from typing import Any
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
 from paperharness.dashboard.runner import Task, start_task
 from paperharness.figure import pipeline
 from paperharness.figure.spec import load_spec, spec_markdown
-from paperharness.figure.style import IMAGE_SUFFIXES, add_favorite, builtin_styles
+from paperharness.figure.style import (
+    REFERENCE_SUFFIXES,
+    add_favorite,
+    builtin_styles,
+    preset,
+)
 from paperharness.imagegen import ImageSettings
 from paperharness.pack import FigureOptions, Pack
 from paperharness.session.events import read_events
@@ -42,8 +48,6 @@ logger = get_logger("dashboard")
 
 #: What an upload may be: a paper, an idea, or a LaTeX project as an archive or one file.
 UPLOAD_SUFFIXES = (".pdf", *IDEA_SUFFIXES, *LATEX_SUFFIXES)
-#: What a style reference may be (``figure.style.add_reference``).
-REFERENCE_SUFFIXES = (*IMAGE_SUFFIXES, ".pdf")
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -53,6 +57,13 @@ HEARTBEAT_S = 15
 #: Tasks started by this process, newest last. Packs on disk fill the rest of
 #: History, so a restart loses the in-memory queue, never the record.
 TASKS: dict[str, Task] = {}
+
+
+class Favorite(BaseModel):
+    """The body of ``POST /api/packs/{name}/favorite``."""
+
+    #: A blueprint candidate; without one the blueprint, else the figure.
+    candidate: str | None = None
 
 
 def create_app() -> FastAPI:
@@ -127,20 +138,21 @@ def create_app() -> FastAPI:
             aspect = ImageSettings.from_config().resolve_aspect(aspect)
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=400)
-        uploaded = [item for item in references or [] if item.filename]
-        bad = [
-            item.filename
-            for item in uploaded
-            if Path(item.filename or "").suffix.lower() not in REFERENCE_SUFFIXES
+        uploaded = [
+            (item, Path(item.filename).suffix.lower())
+            for item in references or []
+            if item.filename
         ]
-        if bad or (style_preset and style_preset not in builtin_styles()):
+        if any(suffix not in REFERENCE_SUFFIXES for _, suffix in uploaded):
             return JSONResponse(
-                {
-                    "error": "references must be PNG, JPEG, or PDF, and the style one of "
-                    + ", ".join(builtin_styles())
-                },
+                {"error": "a style reference must be a PNG, JPEG, or PDF"},
                 status_code=400,
             )
+        try:
+            if style_preset:
+                preset(style_preset)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
         task_id = uuid.uuid4().hex[:8]
         uploads = _uploads_root() / task_id
         uploads.mkdir(parents=True, exist_ok=True)
@@ -153,10 +165,8 @@ def create_app() -> FastAPI:
             sketch_path = uploads / Path(sketch.filename).name
             sketch_path.write_bytes(await sketch.read())
         reference_paths = []
-        for index, item in enumerate(uploaded, 1):
-            path = (
-                uploads / f"reference-{index}{Path(item.filename or '').suffix.lower()}"
-            )
+        for index, (item, suffix) in enumerate(uploaded, 1):
+            path = uploads / f"reference-{index}{suffix}"
             path.write_bytes(await item.read())
             reference_paths.append(path)
 
@@ -193,18 +203,13 @@ def create_app() -> FastAPI:
         )
 
     @app.post("/api/packs/{name}/favorite")
-    async def favorite(name: str, request: Request) -> JSONResponse:
+    async def favorite(name: str, body: Favorite | None = None) -> JSONResponse:
         """Keep a pack's blueprint, or ``{"candidate": "c1"}``, in the favorites."""
-        try:
-            body = await request.json()
-        except ValueError:
-            body = {}
-        candidate = body.get("candidate") if isinstance(body, dict) else None
         pack = _open_pack(name)
         if pack is None:
             return JSONResponse({"error": "no such pack"}, status_code=404)
         try:
-            kept = add_favorite(pack, str(candidate) if candidate else None)
+            kept = add_favorite(pack, body.candidate if body else None)
         except ValueError as exc:
             return JSONResponse({"error": str(exc)}, status_code=404)
         return JSONResponse({"favorite": kept.name})

@@ -16,17 +16,15 @@ Rounds land in ``pack.json`` (``review``) and the report.
 
 from __future__ import annotations
 
-import asyncio
 import json
-import tempfile
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from paperharness.figure.spec import FigureSpec, spec_markdown
 from paperharness.pack import Pack
+from paperharness.planner.base import Consult
 from paperharness.tools.base import ToolResult, tool, tool_error
 from paperharness.utils.logging import get_logger
 
@@ -91,6 +89,8 @@ def parse_points(text: str) -> list[str]:
         except json.JSONDecodeError:
             continue
         if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            # A reviewer that ignores the limit is cut to its first points,
+            # which it was asked to rank first.
             return [item.strip() for item in value if item.strip()][:MAX_POINTS]
     raise ValueError(f"the review holds no JSON array of points: {text[:200]!r}")
 
@@ -108,48 +108,18 @@ def review_message(points: list[str], round_index: int) -> str:
     )
 
 
-class ClaudeReviewer:
-    """A :data:`Reviewer` that asks a fresh Claude Code session with one tool, Read.
+class ConsultReviewer:
+    """A :data:`Reviewer` that asks an agent's fresh session
+    (:meth:`~paperharness.planner.base.Planner.consultant`)."""
 
-    It uses the same relay as the drawing agent (``settings.json``), so it
-    needs no key of its own.
-    """
-
-    def __init__(self, *, model: str | None = None, effort: str = "low") -> None:
-        self._model = model
-        self._effort = effort
+    def __init__(self, consult: Consult) -> None:
+        self._consult = consult
 
     def __call__(self, render: bytes, spec: FigureSpec) -> list[str]:
-        with tempfile.TemporaryDirectory(prefix="paperharness-review-") as scratch:
-            folder = Path(scratch)
-            (folder / "render.png").write_bytes(render)
-            (folder / "spec.md").write_text(spec_markdown(spec), encoding="utf-8")
-            return parse_points(asyncio.run(self._ask(folder)))
-
-    async def _ask(self, folder: Path) -> str:
-        import claude_agent_sdk as sdk
-
-        from paperharness.planner.claude_code import session_environment
-
-        options = sdk.ClaudeAgentOptions(
-            cwd=str(folder),
-            model=self._model,
-            tools=["Read"],
-            allowed_tools=["Read"],
-            setting_sources=[],
-            env=session_environment(self._effort),
+        files = {"render.png": render, "spec.md": spec_markdown(spec).encode("utf-8")}
+        return parse_points(
+            self._consult(REVIEW_PROMPT.format(max_points=MAX_POINTS), files)
         )
-        texts: list[str] = []
-        prompt = REVIEW_PROMPT.format(max_points=MAX_POINTS)
-        async for message in sdk.query(prompt=prompt, options=options):
-            texts += [
-                str(getattr(block, "text", ""))
-                for block in getattr(message, "content", None) or []
-                if type(block).__name__ == "TextBlock"
-            ]
-            if (result := getattr(message, "result", None)) and isinstance(result, str):
-                texts.append(result)
-        return "\n".join(texts)
 
 
 def rounds_of(meta: dict[str, Any]) -> list[dict[str, Any]]:
@@ -188,11 +158,13 @@ class Review:
             logger.warning("visual review failed: %s", exc, exc_info=True)
             entry["error"] = f"{type(exc).__name__}: {exc}"
         rounds.append(entry)
-        self._pack.update(review={"rounds": rounds})
+        self._save(rounds)
         if not entry["points"]:
             return None
         return review_message(entry["points"], len(rounds))
 
+    # Readonly: it leaves the figure as it is, so it needs no render; the
+    # review rounds in pack.json are written only by the stopping agent.
     @tool(readonly=True)
     def answer_review(self, answers: list[ReviewAnswer]) -> ToolResult:
         """Answer points of the latest visual review: fixed, or declined with the reason. Answer every point, then stop again.
@@ -219,8 +191,11 @@ class Review:
         given = {entry["point"]: entry for entry in latest["answers"]}
         given.update({a.point: a.model_dump() for a in answers})
         latest["answers"] = [given[point] for point in sorted(given)]
-        self._pack.update(review={"rounds": rounds})
+        self._save(rounds)
         return ToolResult(data={"unanswered": _unanswered(latest)})
+
+    def _save(self, rounds: list[dict[str, Any]]) -> None:
+        self._pack.update(review={"rounds": rounds})
 
 
 def _unanswered(entry: dict[str, Any]) -> list[int]:

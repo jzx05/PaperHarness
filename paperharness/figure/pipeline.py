@@ -41,7 +41,7 @@ from paperharness.figure.prompts import (
     with_skills,
 )
 from paperharness.figure.report import write_report
-from paperharness.figure.review import ClaudeReviewer, Reviewer
+from paperharness.figure.review import ConsultReviewer, Reviewer
 from paperharness.figure.spec import FigureSpec, load_spec
 from paperharness.figure.spec_toolkit import SpecToolkit
 from paperharness.figure.style import add_reference, parse_reference
@@ -50,6 +50,7 @@ from paperharness.fonts import tex_available
 from paperharness.imagegen import ImageSettings
 from paperharness.pack import FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
+from paperharness.planner.registry import resolve_planner_class
 from paperharness.session.control import RunControl
 from paperharness.session.runner import run_session
 from paperharness.sources.acquire import Acquired, acquire
@@ -111,11 +112,10 @@ class AgentOptions:
         return self.chooser or self.asker
 
     def reviewer(self) -> Reviewer | None:
-        """The visual reviewer: a fresh Claude session over the same relay, so
-        only runs with the ``claude_code`` backend have one."""
-        if self.planner != "claude_code":
-            return None
-        return ClaudeReviewer(model=self.model)
+        """The visual reviewer: a fresh session of the same agent, for backends
+        that offer one (:meth:`~paperharness.planner.base.Planner.consultant`)."""
+        consult = resolve_planner_class(self.planner).consultant(self.model)
+        return ConsultReviewer(consult) if consult is not None else None
 
     def planner_for(
         self, pack: Pack, run_dir: Path, phase: str, extra_dirs: tuple[Path, ...] = ()

@@ -41,7 +41,10 @@ via config), or [deepseek_harness.py](../../../paperharness/planner/deepseek_har
 8. Dropped streams: drive the session through `runtime.converse`, with a
    `turn` that sends one message and returns whether its response was lost
    to a dropped stream, so the session goes on instead of ending the run.
-9. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
+9. Visual review: if the agent can run a fresh, tool-less session that reads
+   a few files and answers once, implement the `consultant(model)` classmethod
+   (see `claude_code.consult`); the draw session's reviewer then uses it.
+10. Register in `BUILTIN_PLANNERS` (or an external `paperharness.planners` entry point).
 
 ## Validate
 
