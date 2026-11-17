@@ -34,13 +34,11 @@ the operator's local configuration, with two exceptions handled here:
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import functools
 import json
 import os
 import re
 import tempfile
-import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -57,7 +55,12 @@ from paperharness.planner.base import (
     strip_mcp_prefix,
 )
 from paperharness.planner.registry import PlannerContext
-from paperharness.planner.runtime import converse
+from paperharness.planner.runtime import (
+    TranscriptWriter,
+    add_usage,
+    converse,
+    recorded_session,
+)
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
@@ -277,8 +280,16 @@ class ClaudeCodePlanner(Planner):
         events: Callable[[str, Any], None] | None = None,
     ) -> PlannerResult:
         """Run the async session on its own event loop."""
-        return asyncio.run(
-            self._solve(system_prompt, user_message, toolkit, events=events)
+        import claude_agent_sdk as sdk
+
+        options = self._options(sdk, system_prompt, toolkit)
+        recorder = _Recorder(self._transcript_path, events=events)
+        return recorded_session(
+            backend="claude_agent_sdk",
+            toolkit=toolkit,
+            recorder=recorder,
+            transcript_path=self._transcript_path,
+            run=lambda: asyncio.run(_session(sdk, options, recorder, user_message)),
         )
 
     def _environment(self) -> dict[str, str]:
@@ -315,47 +326,20 @@ class ClaudeCodePlanner(Planner):
             stderr=lambda line: logger.debug("[claude] %s", line.rstrip()),
         )
 
-    async def _solve(
-        self,
-        system_prompt: str,
-        user_message: str,
-        toolkit: Toolkit,
-        *,
-        events: Callable[[str, Any], None] | None = None,
-    ) -> PlannerResult:
-        import claude_agent_sdk as sdk
 
-        options = self._options(sdk, system_prompt, toolkit)
-        recorder = _Recorder(self._transcript_path, events=events)
-        started = time.perf_counter()
-        error: str | None = None
-        try:
-            async with sdk.ClaudeSDKClient(options=options) as client:
+async def _session(sdk: Any, options: Any, recorder: _Recorder, message: str) -> None:
+    """One Claude Code session: ``message``, then whatever the hooks send back."""
+    async with sdk.ClaudeSDKClient(options=options) as client:
 
-                async def turn(text: str) -> bool:
-                    recorder.user(text)
-                    await client.query(text)
-                    # The response stream ends with the ResultMessage, once the
-                    # Stop hook has let the agent stop, or once Claude Code
-                    # gave up on a dropped stream (it retries twice itself).
-                    return await _drain(client, recorder)
+        async def turn(text: str) -> bool:
+            recorder.user(text)
+            await client.query(text)
+            # The response stream ends with the ResultMessage, once the Stop
+            # hook has let the agent stop, or once Claude Code gave up on a
+            # dropped stream (it retries twice itself).
+            return await _drain(client, recorder)
 
-                await converse(turn, user_message)
-        except Exception as exc:
-            logger.exception("Claude Agent SDK session failed")
-            error = f"{type(exc).__name__}: {exc}"
-        finally:
-            recorder.close()
-        return PlannerResult(
-            finish_result=toolkit.finish_result,
-            transcript_path=str(self._transcript_path),
-            stats={
-                "backend": "claude_agent_sdk",
-                "elapsed_s": round(time.perf_counter() - started, 1),
-                **recorder.stats(),
-            },
-            error=error or recorder.error,
-        )
+        await converse(turn, message)
 
 
 async def _drain(client: Any, recorder: _Recorder) -> bool:
@@ -509,8 +493,7 @@ class _Recorder:
     def __init__(
         self, path: Path, *, events: Callable[[str, Any], None] | None = None
     ) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._file = path.open("w", encoding="utf-8")
+        self._writer = TranscriptWriter(path)
         self._events = events
         self.tool_calls: dict[str, int] = {}
         self.turns = 0
@@ -528,7 +511,7 @@ class _Recorder:
         self._thinking = 0
 
     def user(self, text: str) -> None:
-        self._write({"type": "user_input", "text": text})
+        self._writer.write("user_input", text=text)
 
     def observe(self, message: Any) -> None:
         kind = type(message).__name__
@@ -553,7 +536,7 @@ class _Recorder:
         elif subtype == "init":
             self.model = (getattr(message, "data", None) or {}).get("model")
             self._emit("message", {"kind": "init", "model": self.model})
-        self._write({"type": kind, "data": _jsonable(message)})
+        self._writer.write(kind, message)
         if kind == "AssistantMessage":
             if getattr(message, "error", None):
                 self.dropped = True
@@ -596,10 +579,7 @@ class _Recorder:
             self.turns += int(getattr(message, "num_turns", 0) or 0)
             if (cost := getattr(message, "total_cost_usd", None)) is not None:
                 self.cost_usd = (self.cost_usd or 0.0) + float(cost)
-            if usage := getattr(message, "usage", None):
-                for key, value in usage.items():
-                    if isinstance(value, int):
-                        self.usage[key] = self.usage.get(key, 0) + value
+            add_usage(self.usage, {"usage": getattr(message, "usage", None) or {}})
             # The last response decides: one that continued after a dropped
             # stream and ended well clears the earlier error.
             self.error = (
@@ -623,11 +603,7 @@ class _Recorder:
         }
 
     def close(self) -> None:
-        self._file.close()
-
-    def _write(self, record: dict[str, Any]) -> None:
-        self._file.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
-        self._file.flush()
+        self._writer.close()
 
 
 def _short_arguments(value: Any, limit: int = 300) -> Any:
@@ -636,20 +612,3 @@ def _short_arguments(value: Any, limit: int = 300) -> Any:
         return None
     text = value if isinstance(value, str) else json.dumps(value, default=str)
     return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-def _jsonable(value: Any) -> Any:
-    """JSON form of SDK messages (dataclasses), with long values truncated."""
-    if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {
-            f.name: _jsonable(getattr(value, f.name)) for f in dataclasses.fields(value)
-        }
-    if isinstance(value, dict):
-        return {str(k): _jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_jsonable(v) for v in value]
-    if isinstance(value, str) and len(value) > 20_000:
-        return value[:20_000] + "...[truncated]"
-    if isinstance(value, (str, int, float, bool)) or value is None:
-        return value
-    return repr(value)[:2000]

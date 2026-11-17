@@ -433,7 +433,8 @@ def write_spec(
         planner = agent.planner_for(pack, run_dir, "spec")
         record = run_session(
             phase="spec",
-            pack=pack,
+            workdir=pack.root,
+            history=pack.history,
             run_dir=run_dir,
             toolkit=toolkit,
             planner=planner,
@@ -544,7 +545,8 @@ def draw(
         planner = agent.planner_for(pack, run_dir, "draw", extra_dirs=(GUIDES_DIR,))
         record = run_session(
             phase="draw",
-            pack=pack,
+            workdir=pack.root,
+            history=pack.history,
             run_dir=run_dir,
             toolkit=toolkit,
             planner=planner,

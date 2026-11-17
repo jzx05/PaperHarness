@@ -15,10 +15,17 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from functools import reduce
+from typing import Any
 from xml.etree import ElementTree
 
-from paperharness.canvas.checks import CheckContext, Finding, register_check
+from paperharness.canvas.checks import (
+    CheckContext,
+    CheckReport,
+    Finding,
+    register_check,
+)
 from paperharness.canvas.geometry import BBox
 from paperharness.canvas.render import PdfOutput
 from paperharness.canvas.scene import Scene
@@ -55,9 +62,26 @@ def _same_label(drawn: str | None, wanted: str) -> bool:
     return drawn is not None and normalize(drawn) == normalize(wanted)
 
 
+@dataclass
+class FigureContext(CheckContext):
+    """What the figure's checks read besides the scene."""
+
+    #: The frozen spec, read by the coverage and size checks; ``None`` before
+    #: a spec exists.
+    spec: FigureSpec | None = None
+    #: Where each node and group sits in the frozen layout, in canvas units
+    #: (``figure.layout.targets``); ``None`` before a layout exists.
+    targets: dict[str, BBox] | None = None
+
+
+def _figure(context: CheckContext) -> FigureContext:
+    """The figure's part of ``context``; empty when another task runs the checks."""
+    return context if isinstance(context, FigureContext) else FigureContext()
+
+
 @register_check("spec_coverage", "coverage")
 def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    spec: FigureSpec | None = context.spec
+    spec = _figure(context).spec
     if spec is None:
         return
     for component in spec.components:
@@ -123,7 +147,7 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 
 @register_check("aspect_ratio", "size")
 def _aspect_ratio(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    spec: FigureSpec | None = context.spec
+    spec = _figure(context).spec
     if spec is None or scene.width <= 0 or scene.height <= 0:
         return
     actual = scene.width / scene.height
@@ -145,7 +169,7 @@ def _blueprint_fidelity(scene: Scene, context: CheckContext) -> Iterable[Finding
     The figure should look like the blueprint, but the gate judges what is
     right, not what is alike: moving a node to clear a crossing is allowed.
     """
-    targets: dict[str, BBox] | None = context.targets
+    targets = _figure(context).targets
     if not targets or scene.width <= 0 or scene.height <= 0:
         return
     # Each target's drawn shape: its frame, else its box; objects not drawn
@@ -326,3 +350,22 @@ def integrity_findings(pack: Pack) -> list[Finding]:
         for key in FROZEN
         if pack.frozen(key) and not pack.intact(key)
     ]
+
+
+def judge(
+    report: CheckReport,
+    *,
+    exported: Iterable[dict[str, Any]],
+    pack: Pack,
+    spec: FigureSpec | None,
+    source: str,
+) -> CheckReport:
+    """The hard gate on one revision: its scene checks (``report``), then the
+    export findings (``export.json``), the frozen files, and the formulas."""
+    report.findings.extend(
+        Finding(item["check"], item["severity"], item["message"]) for item in exported
+    )
+    report.findings.extend(integrity_findings(pack))
+    report.findings.extend(formula_findings(spec, source, pack.options.font))
+    report.checks.append("export")
+    return report

@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -37,7 +36,12 @@ from paperharness.planner.base import (
 )
 from paperharness.planner.mcp_server import HttpMcpServer
 from paperharness.planner.registry import PlannerContext
-from paperharness.planner.runtime import TranscriptWriter, add_usage
+from paperharness.planner.runtime import (
+    TranscriptWriter,
+    add_usage,
+    recorded_session,
+    until_gate,
+)
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.logging import get_logger
 
@@ -193,44 +197,28 @@ class DeepSeekHarnessPlanner(Planner):
         # No message stream here; the toolkit's tool events still narrate the
         # run, and gate verdicts still reach the viewer between rounds.
         self._dsh_home.mkdir(parents=True, exist_ok=True)
-        server = HttpMcpServer(
-            toolkit,
-            instructions=system_prompt if self._channel == "instructions" else None,
-        )
-        url = server.start()
-        patch_path = self._run_dir / "dsh-mcp.patch.yml"
-        patch_path.parent.mkdir(parents=True, exist_ok=True)
-        rows = mcp_patch_rows(url, tool_timeout_s=TOOL_TIMEOUT_S)
-        # JSON is valid YAML, and Cordis reads patch files as YAML.
-        patch_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
         first = (
             user_message
             if self._channel == "instructions"
             else f"{system_prompt}\n\n{user_message}"
         )
         recorder = _Recorder(self._transcript_path)
-        started = time.perf_counter()
-        error: str | None = None
-        try:
-            self._run(patch_path, first, toolkit, recorder)
-        except Exception as exc:
-            logger.exception("DeepSeek Harness session failed")
-            error = f"{type(exc).__name__}: {exc}"
-        finally:
-            server.stop()
-            recorder.close()
-        return PlannerResult(
-            finish_result=toolkit.finish_result,
-            transcript_path=str(self._transcript_path),
-            stats={
-                "backend": "deepseek_harness",
-                "elapsed_s": round(time.perf_counter() - started, 1),
-                "provider": self._provider,
-                "profile": self._profile,
-                **recorder.stats(),
-            },
-            error=error,
-        )
+        instructions = system_prompt if self._channel == "instructions" else None
+        with HttpMcpServer(toolkit, instructions=instructions) as url:
+            patch_path = self._run_dir / "dsh-mcp.patch.yml"
+            patch_path.parent.mkdir(parents=True, exist_ok=True)
+            rows = mcp_patch_rows(url, tool_timeout_s=TOOL_TIMEOUT_S)
+            # JSON is valid YAML, and Cordis reads patch files as YAML.
+            patch_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+            return recorded_session(
+                backend="deepseek_harness",
+                toolkit=toolkit,
+                recorder=recorder,
+                transcript_path=self._transcript_path,
+                run=lambda: self._run(patch_path, first, toolkit, recorder),
+                provider=self._provider,
+                profile=self._profile,
+            )
 
     def _run(
         self, patch_path: Path, message: str, toolkit: Toolkit, recorder: _Recorder
@@ -239,16 +227,13 @@ class DeepSeekHarnessPlanner(Planner):
 
         with DeepSeekHarness(**self.harness_config(patch_path)) as harness:
             session = harness.start_session(self._session_id)
-            next_message: str | None = message
-            # Each pass is one run of the session; the gate decides whether
-            # another follows.
-            while next_message is not None:
-                recorder.user(next_message)
-                result = session.run(
-                    next_message, on_notification=recorder.notification
-                )
+
+            def turn(text: str) -> None:
+                recorder.user(text)
+                result = session.run(text, on_notification=recorder.notification)
                 recorder.result(result)
-                next_message = toolkit.before_stop()
+
+            until_gate(turn, message, toolkit)
 
 
 class _Recorder:
@@ -262,6 +247,8 @@ class _Recorder:
         self.rounds: list[dict[str, Any]] = []
         self.event_types: dict[str, int] = {}
         self.usage: dict[str, int] = {}
+        #: The harness reports failures by raising, never in a result.
+        self.error: str | None = None
 
     def user(self, text: str) -> None:
         self._writer.write("user_input", text=text)

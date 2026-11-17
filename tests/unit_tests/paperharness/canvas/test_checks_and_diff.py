@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from paperharness.canvas.checks import FIGURE_CHECKS, CheckContext, run_checks
+from paperharness.canvas.checks import SCENE_CHECKS, CheckContext, run_checks
 from paperharness.canvas.diff import diff_scenes
 from tests.unit_tests.helpers import edge, node, svg_doc
 
@@ -14,7 +14,7 @@ WIDE = {"width": 560, "height": 230}
 
 def _findings(scene, context: CheckContext | None = None) -> dict[str, str]:
     """Most severe finding per check."""
-    report = run_checks(scene, FIGURE_CHECKS, context or CheckContext())
+    report = run_checks(scene, SCENE_CHECKS, context or CheckContext())
     rank = {"error": 0, "warning": 1, "info": 2}
     worst: dict[str, str] = {}
     for finding in report.findings:
@@ -33,7 +33,7 @@ def test_clean_figure_passes(measure) -> None:
         + edge("edge-a-b", "node-a", "node-b", "M 170 115 L 390 115"),
         **WIDE,
     )
-    report = run_checks(measure(svg), FIGURE_CHECKS, CheckContext())
+    report = run_checks(measure(svg), SCENE_CHECKS, CheckContext())
     assert report.passed, report.to_dict()
     assert report.findings == []
     assert all(entry["passed"] for entry in report.classes().values())

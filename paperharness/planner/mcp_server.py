@@ -108,6 +108,12 @@ class HttpMcpServer:
     def url(self) -> str:
         return f"http://{self._host}:{self._port}{self._path}"
 
+    def __enter__(self) -> str:
+        return self.start()
+
+    def __exit__(self, *exc: object) -> None:
+        self.stop()
+
     def start(self, *, timeout_s: float = 30.0) -> str:
         """Start serving and return the URL once the server accepts connections."""
         import uvicorn

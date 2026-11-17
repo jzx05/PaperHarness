@@ -10,8 +10,9 @@ yields findings with a severity:
 * ``warning``: likely a problem worth a look.
 * ``info``: context for the agent.
 
-Register a check with :func:`register_check`; the figure task lists the ones it
-runs. Checks that need the frozen spec read it from :attr:`CheckContext.spec`.
+Register a check with :func:`register_check`. :data:`SCENE_CHECKS` are the
+canvas's own, which need nothing but the scene; a task adds checks of its own
+and passes what they need in a subclass of :class:`CheckContext`.
 """
 
 from __future__ import annotations
@@ -64,12 +65,6 @@ class CheckContext:
     overlap_ratio: float = 0.02
     #: Directory that relative asset references resolve against.
     base_dir: Path | None = None
-    #: The frozen figure spec (``paperharness.figure.spec.FigureSpec``), read by
-    #: the coverage and size checks; ``None`` before a spec exists.
-    spec: Any = None
-    #: Where each node and group sits in the frozen layout, in canvas units
-    #: (``paperharness.figure.layout.targets``); ``None`` before a layout exists.
-    targets: dict[str, BBox] | None = None
 
 
 @dataclass
@@ -152,8 +147,8 @@ Check = Callable[[Scene, CheckContext], Iterable[Finding]]
 #: Registered checks by name, with the gate class each belongs to.
 CHECKS: dict[str, tuple[str, Check]] = {}
 
-#: Scene checks every figure capture runs, in report order.
-FIGURE_CHECKS = (
+#: The canvas's own scene checks, in report order.
+SCENE_CHECKS = (
     "canvas_defined", "duplicate_ids", "semantic_ids", "unknown_roles",
     "annotation_coverage", "edge_references", "edge_anchors", "node_overlap",
     "text_overflow", "text_collision", "group_containment", "canvas_bounds",
