@@ -6,8 +6,8 @@
 
 默认是 `tex-gyre-termes`（Times 一类的衬线体）：标签和公式都用 TeX Gyre Termes（2026-11-17 定，取代原来的 Liberation Sans）。蓝本仍用生图模型自己的字体，只有 SVG 换成 Termes。
 
-- **随素材包走。** 画布根节点的字体栈是 `PH Termes, TeX Gyre Termes, Times New Roman, serif`，`<defs><style>` 里的 `@font-face` 把 `PH Termes` 指向素材包的 `assets/fonts/`，所以图不依赖看图的机器装了什么字体。转好的 TrueType 文件随仓库放在 `fonts/`（GUST 字体许可证，允许再分发，许可证文本也在那里），所以运行时不需要 TeX，也不需要联网。换了 `PAPERHARNESS_HOME`、那里没有这两个文件时，`paperharness/fonts/files.py` 先找本地 TeX 树（`kpsewhich`），再从 CTAN 下载，都用 sha256 钉在 2.004 版，转换后缓存到那里。
-- **转成 TrueType。** Termes 发布的是 CFF 轮廓的 OpenType，Chromium 打印 PDF 时把这种字体存成 Type 3，门槛不认（会议的 PDF 检查器，比如 IEEE PDF eXpress，也不认）。所以第一次取到时用 fontTools 把轮廓转成 TrueType 二次曲线（误差不超过 1/1000 em），缓存在 `<home>/fonts/`；Chromium 再把它作为子集 TrueType 嵌进 PDF，文字可以复制。
+- **随素材包走。** 画布根节点的字体栈是 `PH Termes, TeX Gyre Termes, Times New Roman, serif`，`<defs><style>` 里的 `@font-face` 把 `PH Termes` 指向素材包的 `assets/fonts/`，所以图不依赖看图的机器装了什么字体。字体文件随仓库放在 `fonts/`（GUST 字体许可证，允许再分发），开始画图时复制进素材包（`paperharness/fonts/files.py`），运行时不需要 TeX，也不需要联网。
+- **转成 TrueType。** Termes 发布的是 CFF 轮廓的 OpenType，Chromium 打印 PDF 时把这种字体存成 Type 3，门槛不认（会议的 PDF 检查器，比如 IEEE PDF eXpress，也不认）。所以仓库里放的是用 fontTools 转成 TrueType 二次曲线的版本（误差不超过 1/1000 em，做法见 `fonts/README.md`），Chromium 把它作为子集 TrueType 嵌进 PDF，文字可以复制。
 - **字号。** 编译器测的是蓝本字体的字号，按大写字高换算到 Termes：`× 0.716 / 0.662`，两种字体的大写字母一样高。
 - **字重跟蓝本。** 测量从墨迹里量笔画粗细（水平墨迹段长度的中位数 ÷ 字号）：常规体约 0.09–0.11 em，粗体 0.15 以上，超过 0.13 的文字块写 `font-weight="bold"`，其余是常规体。
 - 文字墨色近黑（RGB 约 4, 9, 14），由测量得到；`#2d3748` 这类石板灰会让同样的笔画读起来更细。

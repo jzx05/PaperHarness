@@ -478,11 +478,7 @@ def make_blueprint(
 def ensure_source(pack: Pack, spec: FigureSpec) -> None:
     """Start ``figure.svg`` from the blank template at the spec's aspect ratio,
     with the text face installed in the pack."""
-    try:
-        install_fonts(pack.root)
-    except RuntimeError as exc:
-        # Not fatal: the SVG falls back to Times New Roman, then any serif.
-        logger.warning("the figure's font is missing: %s", exc)
+    install_fonts(pack.root)
     if pack.source_path.is_file():
         return
     width, height = spec.canvas(CANVAS_WIDTH)
