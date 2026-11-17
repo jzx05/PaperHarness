@@ -374,11 +374,10 @@ class FigureToolkit(Toolkit):
     def critique(self) -> str | None:
         """The visual review of the latest render, once the gate has passed."""
         latest = self.history.latest()
-        render = None
-        if latest is not None and "render.png" in latest.files:
-            render = self.history.read_bytes(latest.index, "render.png")
-        index = latest.index if latest is not None else 0
-        return self.review.critique(render, self.check_context.spec, index)
+        if latest is None or "render.png" not in latest.files:
+            return None
+        render = self.history.read_bytes(latest.index, "render.png")
+        return self.review.critique(render, self.check_context.spec, latest.index)
 
     def verdict(self) -> Verdict:
         """The hard gate on the current source.

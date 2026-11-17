@@ -192,7 +192,7 @@ def _draw(
     aspect_ratio: float,
     model: ImageModel,
     images: Sequence[tuple[str, bytes]],
-    references: Sequence[tuple[str, bytes]] = (),
+    references: Sequence[tuple[str, bytes]],
     spec: FigureSpec,
     generate: Generate,
     transport: httpx.BaseTransport | None,
@@ -323,6 +323,7 @@ def _edit(
         kind="e",
         prompt=compose_prompt(EDIT_TEMPLATE.format(feedback=feedback.strip())),
         images=[_image_of(pack, parent)],
+        references=(),  # the parent already has the look
         extra={"parent": parent["name"], "feedback": feedback.strip()},
         **request,
     )
@@ -370,7 +371,7 @@ def _derive(
     extra: dict[str, Any],
     generate: Generate,
     transport: httpx.BaseTransport | None,
-    references: Sequence[tuple[str, bytes]] = (),
+    references: Sequence[tuple[str, bytes]],
 ) -> dict[str, Any]:
     """Draw a candidate made from ``parent`` with the parent's model, and add it."""
     model = next(

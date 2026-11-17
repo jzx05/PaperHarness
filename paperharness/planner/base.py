@@ -15,7 +15,7 @@ import asyncio
 import base64
 import os
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -27,6 +27,12 @@ MCP_SERVER_NAME = "paperharness"
 #: Claude Code and dsh show MCP tools to the model as ``mcp__<server>__<tool>``;
 #: the toolkit itself uses bare names.
 MCP_TOOL_PREFIX = f"mcp__{MCP_SERVER_NAME}__"
+
+
+#: Asks a fresh agent session one question about some files and returns its
+#: answer: ``consult(prompt, {"render.png": data, ...})``. The files are the
+#: only thing the session may read.
+Consult = Callable[[str, Mapping[str, bytes]], str]
 
 
 @dataclass
@@ -61,6 +67,12 @@ class Planner(ABC):
     #: Whether the agent loads the context's skills itself; if not, the caller
     #: appends them to the system prompt, so every backend follows them.
     loads_skills = False
+
+    @classmethod
+    def consultant(cls, model: str | None) -> Consult | None:
+        """A fresh, tool-less session of this agent to ask one question about a
+        few files (the visual review), or ``None`` if the backend has none."""
+        return None
 
     @abstractmethod
     def solve(

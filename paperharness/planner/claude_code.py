@@ -35,9 +35,11 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import functools
 import json
 import os
 import re
+import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PureWindowsPath
@@ -46,6 +48,7 @@ from typing import Any
 from paperharness import __version__
 from paperharness.planner.base import (
     MCP_SERVER_NAME,
+    Consult,
     Planner,
     PlannerResult,
     call_tool_async,
@@ -134,6 +137,44 @@ def session_environment(
     }
 
 
+def consult(
+    prompt: str,
+    files: Mapping[str, bytes],
+    *,
+    model: str | None = None,
+    effort: str = "low",
+) -> str:
+    """Ask a fresh Claude Code session about ``files``; its final answer.
+
+    The files go into a scratch folder that is the session's working
+    directory, and Read is its only tool. It uses the drawing agent's relay
+    (``settings.json``), so it needs no key of its own.
+    """
+    import claude_agent_sdk as sdk
+
+    async def ask(folder: Path) -> str:
+        options = sdk.ClaudeAgentOptions(
+            cwd=str(folder),
+            model=model,
+            tools=["Read"],
+            allowed_tools=["Read"],
+            setting_sources=[],
+            env=session_environment(effort),
+        )
+        answer = ""
+        async for message in sdk.query(prompt=prompt, options=options):
+            # The ResultMessage closes the session with the final answer.
+            if isinstance(message, sdk.ResultMessage):
+                answer = message.result or ""
+        return answer
+
+    with tempfile.TemporaryDirectory(prefix="paperharness-consult-") as scratch:
+        folder = Path(scratch)
+        for name, data in files.items():
+            (folder / name).write_bytes(data)
+        return asyncio.run(ask(folder))
+
+
 def relay_environment(
     settings_path: Path | None = None, environ: Mapping[str, str] | None = None
 ) -> dict[str, str]:
@@ -181,6 +222,10 @@ class ClaudeCodePlanner(Planner):
 
     name = "claude_code"
     loads_skills = True
+
+    @classmethod
+    def consultant(cls, model: str | None) -> Consult:
+        return functools.partial(consult, model=model)
 
     @classmethod
     def from_context(cls, context: PlannerContext) -> ClaudeCodePlanner:

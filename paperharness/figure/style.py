@@ -19,20 +19,21 @@ from __future__ import annotations
 
 import shutil
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
 from paperharness.pack import Pack
 from paperharness.sources.figures import render_graphic
+from paperharness.tools.common import IMAGE_SUFFIXES, png_bytes
 from paperharness.utils.config import home_dir
 
 #: Reference images sent with one request: enough to show a style, few enough
 #: that the model does not average them into mush or copy one.
 MAX_REFERENCES = 3
 STYLES_PATH = Path(__file__).resolve().parent / "styles.toml"
-#: Image suffixes a reference or a favorite may have.
-IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
+#: What a reference may be: an image, or a PDF page.
+REFERENCE_SUFFIXES = (*IMAGE_SUFFIXES, ".pdf")
 #: How the model is told to use the reference images.
 REFERENCE_PROMPT = (
     "The attached reference image(s) show the wanted style. Match their layout "
@@ -48,6 +49,20 @@ class Style:
     name: str
     title: str
     prompt: str
+
+
+def preset(name: str) -> Style:
+    """The built-in style ``name``.
+
+    Raises:
+        ValueError: If there is no such style.
+    """
+    styles = builtin_styles()
+    if name not in styles:
+        raise ValueError(
+            f"no built-in style {name!r}; choose one of {', '.join(styles)}"
+        )
+    return styles[name]
 
 
 @cache
@@ -108,27 +123,32 @@ class StyleInputs:
 def style_inputs(pack: Pack) -> StyleInputs:
     """The style of ``pack``'s image requests, by the precedence of this module."""
     options = pack.options
-    common = {"preferences": preferences_text(), "note": options.style.strip()}
-    references = references_of(pack)
-    if references:
-        return StyleInputs(_read(references), "references", **common)
+    base = StyleInputs(preferences=preferences_text(), note=options.style.strip())
+    if references := references_of(pack):
+        return replace(base, images=_read(references), source="references")
     if chosen := favorites()[:MAX_REFERENCES]:
-        return StyleInputs(_read(chosen), "favorites", **common)
+        return replace(base, images=_read(chosen), source="favorites")
     if options.style_preset:
-        preset = builtin_styles()[options.style_preset]
-        return StyleInputs(source="preset", preset=preset, **common)
-    return StyleInputs(**common)
+        return replace(base, source="preset", preset=preset(options.style_preset))
+    return base
 
 
 def references_of(pack: Pack) -> list[Path]:
     """The pack's reference images, in the order given, at most :data:`MAX_REFERENCES`."""
+    return _reference_files(pack)[:MAX_REFERENCES]
+
+
+def _reference_files(pack: Pack) -> list[Path]:
+    """Every ``references/ref-<n>.png``, by ``n``."""
     if not pack.references_dir.is_dir():
         return []
-    return sorted(pack.references_dir.glob("ref-*.png"))[:MAX_REFERENCES]
+    files = pack.references_dir.glob("ref-*.png")
+    return sorted(files, key=lambda path: int(path.stem.removeprefix("ref-")))
 
 
 def _read(paths: list[Path]) -> tuple[tuple[str, bytes], ...]:
-    return tuple((f"style-{p.name}", p.read_bytes()) for p in paths)
+    # A favorite may be a JPEG; the image APIs take every input as PNG.
+    return tuple((f"style-{path.stem}.png", png_bytes(path)) for path in paths)
 
 
 def add_reference(pack: Pack, given: str) -> Path:
@@ -140,8 +160,7 @@ def add_reference(pack: Pack, given: str) -> Path:
     """
     path, page = parse_reference(given)
     pack.references_dir.mkdir(parents=True, exist_ok=True)
-    taken = len(list(pack.references_dir.glob("ref-*.png")))
-    destination = pack.references_dir / f"ref-{taken + 1}.png"
+    destination = pack.references_dir / f"ref-{len(_reference_files(pack)) + 1}.png"
     render_graphic(path, destination, page=page)
     return destination
 
@@ -159,7 +178,7 @@ def parse_reference(given: str) -> tuple[Path, int]:
     path = Path(text).expanduser()
     if not path.is_file():
         raise ValueError(f"no such reference image: {text}")
-    if path.suffix.lower() not in (*IMAGE_SUFFIXES, ".pdf"):
+    if path.suffix.lower() not in REFERENCE_SUFFIXES:
         raise ValueError(f"a reference must be a PNG, JPEG, or PDF: {path.name}")
     if page and not page.isdigit():
         raise ValueError(f"the page after # must be a number: {given}")

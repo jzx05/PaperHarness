@@ -273,15 +273,18 @@ def _review(pack: Pack) -> str | None:
         answers = {answer["point"]: answer for answer in entry.get("answers", [])}
         lines += [f"{heading}:", "", "| # | Point | Answer |", "|---|---|---|"]
         for index, point in enumerate(entry["points"], 1):
-            answer = answers.get(index)
-            said = (
-                f"{answer['action']}: {answer['reason']}".rstrip(": ")
-                if answer
-                else "not answered"
-            )
+            said = _answer_text(answers.get(index))
             lines.append(f"| {index} | {table_cell(point)} | {table_cell(said)} |")
         lines.append("")
     return "\n".join(lines).rstrip()
+
+
+def _answer_text(answer: dict[str, Any] | None) -> str:
+    """``fixed: 2 px``, ``declined``, or ``not answered``."""
+    if answer is None:
+        return "not answered"
+    reason = answer.get("reason", "").strip()
+    return f"{answer['action']}: {reason}" if reason else answer["action"]
 
 
 def _blueprint(pack: Pack) -> str:

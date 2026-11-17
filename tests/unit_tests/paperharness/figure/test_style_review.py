@@ -188,3 +188,21 @@ def test_the_command_line_takes_references_a_preset_and_favorites(
     assert Path(kept).is_file()
     with pytest.raises(SystemExit):
         main(["new", str(TOY_PAPER), "--ref", str(tmp_path / "missing.png")])
+
+
+def test_a_reviewer_is_a_fresh_session_of_backends_that_offer_one() -> None:
+    from paperharness.figure.pipeline import AgentOptions
+    from paperharness.figure.review import ConsultReviewer
+
+    asked = {}
+
+    def consult(prompt: str, files) -> str:
+        asked.update(prompt=prompt, files=dict(files))
+        return '["Thicker arrows."]'
+
+    spec = FigureSpec.model_validate(DEMO_SPEC)
+    assert ConsultReviewer(consult)(b"png", spec) == ["Thicker arrows."]
+    assert set(asked["files"]) == {"render.png", "spec.md"}
+    assert "render.png" in asked["prompt"]
+    assert isinstance(AgentOptions().reviewer(), ConsultReviewer)
+    assert AgentOptions(planner="scripted").reviewer() is None
