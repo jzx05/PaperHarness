@@ -45,9 +45,11 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
 
 ## Text
 
-- Text inherits the canvas root's `font-family` (Liberation Sans first, the face
-  of `place_formulas` output) at the regular weight. Keep that attribute when
-  you rewrite the file, and set no `font-weight` on text.
+- Text inherits the canvas root's `font-family` (`PH Termes`, TeX Gyre Termes
+  defined by the `@font-face` rules in `<defs><style>` from the pack's
+  `assets/fonts/`; the face of `place_formulas` output). Keep both when you
+  rewrite the file. `font-weight="bold"` is the only weight besides regular;
+  use it where the blueprint's text is bold.
 - Formulas: `place_formulas` typesets each formula as a nested `<svg>` sized
   for text of its `font_size`, so its strokes scale with the letters and it
   matches the labels, and writes it into the element named by `into` (the

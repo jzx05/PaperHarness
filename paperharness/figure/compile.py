@@ -35,6 +35,7 @@ from paperharness.canvas.svg import SVG_NS, serialize, sub_element
 from paperharness.figure.arial import ink_width_em
 from paperharness.figure.layout import Layout, Scale, box
 from paperharness.figure.measure import (
+    CAP_EM,
     FrameStyle,
     LineStyle,
     Pixels,
@@ -43,12 +44,11 @@ from paperharness.figure.measure import (
     rgb_color,
 )
 from paperharness.figure.spec import FigureSpec
+from paperharness.fonts.files import CAP_EM as TERMES_CAP_EM
+from paperharness.fonts.files import FONT_FAMILY, font_face_css
 from paperharness.ocr import FORMULA, TextBox
 from paperharness.utils.io import write_bytes_atomic
 
-#: The figure's font, as in the blank template: Liberation Sans first, the face
-#: of formula fragments, at the regular weight.
-FONT_FAMILY = "Liberation Sans, Arimo, Helvetica, Arial, sans-serif"
 #: Where crops of illustrations go, relative to the pack.
 ASSET_DIR = "assets/blueprint"
 #: Arrow color when no line could be measured along a route.
@@ -110,6 +110,7 @@ class _Compiler:
         canvas: tuple[int, int],
     ) -> None:
         self.layout, self.spec, self.pixels, self.ocr = layout, spec, pixels, ocr
+        pixels.calibrate(ocr)
         self.scale = Scale.of(pixels.size, canvas)
         #: Size of text the OCR did not read: about 1/80 of the canvas width.
         self.base = canvas[0] / 80
@@ -132,6 +133,7 @@ class _Compiler:
             },
         )
         self.defs = sub_element(self.root, "defs")
+        sub_element(self.defs, "style").text = font_face_css()
         sub_element(
             self.root, "rect", x=0, y=0, width=width, height=height,
             fill=hex_color(pixels.background),
@@ -207,7 +209,10 @@ class _Compiler:
         if lines:
             # Centered on the blueprint's text block, else on the frame.
             block = self.scale.box(text.block) if text.block else placed
-            _text(element, lines, block.cx, block.cy, size, text.color, "middle")
+            _text(
+                element, lines, block.cx, block.cy, size, text.color, "middle",
+                bold=text.bold,
+            )  # fmt: skip
         self.out.styles[node.id] = {**style.to_dict(), "text": text.to_dict()}
 
     def _edges(self) -> None:
@@ -334,9 +339,17 @@ class _Compiler:
         ]
 
     def _font(self, style: TextStyle, fallback: float) -> float:
-        """The blueprint's measured size in canvas units; ``fallback`` for text
-        the OCR did not read. There is no minimum: text follows the blueprint."""
-        size = style.size * self.scale.mean if style.size else fallback
+        """The blueprint's measured size in canvas units, for Termes; ``fallback``
+        for text the OCR did not read. There is no minimum: text follows the
+        blueprint.
+
+        The measured size is in the blueprint's sans-serif; Termes has smaller
+        capitals per em, so the size is scaled until the capitals are as tall
+        as the blueprint's.
+        """
+        if not style.size:
+            return round(fallback, 1)
+        size = style.size * self.scale.mean * CAP_EM / TERMES_CAP_EM
         return round(size, 1)
 
     def _text_in(
@@ -360,8 +373,9 @@ class _Compiler:
         anchor = self.scale.box(style.block or region)
         x = anchor.x if align == "start" else anchor.cx
         _text(
-            parent, lines, x, anchor.cy, self._font(style, fallback), style.color, align
-        )
+            parent, lines, x, anchor.cy, self._font(style, fallback), style.color,
+            align, bold=style.bold,
+        )  # fmt: skip
         return style
 
     def _marker(self, color: str, stroke: float) -> str:
@@ -436,6 +450,8 @@ def _text(
     size: float,
     color: str,
     anchor: str,
+    *,
+    bold: bool = False,
 ) -> None:
     """A ``<text>`` whose lines are centered as a block on ``y``."""
     # Lines are 1.2 em apart; the first baseline sits so the block's middle is y.
@@ -449,6 +465,8 @@ def _text(
     }
     if anchor != "start":
         attributes["text_anchor"] = anchor
+    if bold:
+        attributes["font_weight"] = "bold"
     element = sub_element(parent, "text", **attributes)
     if len(lines) == 1:
         element.text = lines[0]

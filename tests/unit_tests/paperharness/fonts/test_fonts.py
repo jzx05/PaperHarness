@@ -9,7 +9,6 @@ paid draw session.
 from __future__ import annotations
 
 import json
-import re
 import shutil
 from pathlib import Path
 
@@ -24,6 +23,7 @@ from paperharness.fonts import (
     list_font_sets,
     render_formula,
 )
+from paperharness.fonts.files import FACES, FAMILY, FONT_FAMILY
 from paperharness.fonts.texrender import font_preamble
 from tests.unit_tests.helpers import GOOD, TOY_PAPER
 
@@ -37,18 +37,17 @@ SVG, XLINK = "http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink"
 
 def test_the_default_set_is_the_figures_own_face() -> None:
     font = get_font_set(None)
-    assert font.name == DEFAULT_FONT == "liberation-sans" and font.style == "sans"
-    # The blank canvas names the same family first, so labels and formulas share
-    # one typeface, and sets no weight: regular is what the quick version's
-    # text measures (stroke / cap height 0.13), bold would be 1.5 times that.
+    assert font.name == DEFAULT_FONT == "tex-gyre-termes" and font.style == "serif"
+    # The blank canvas draws in Termes too, embedded from the pack, so labels
+    # and formulas share one typeface; the weight is set per text, not here.
     root = TEMPLATE.read_text(encoding="utf-8").split(">", 1)[0]
-    family = re.search(r'font-family="([^"]*)"', root).group(1)
-    assert family.split(",")[0].strip() == font.text_font
-    assert "font-weight" not in root
+    assert 'font-family="{{font_family}}"' in root and "font-weight" not in root
+    assert FONT_FAMILY.startswith(FAMILY) and "TeX Gyre Termes" in FONT_FAMILY
+    assert {name for name, _ in FACES.values()} <= {font.text_font, font.bold_font}
 
 
 def test_an_unknown_set_names_the_choices() -> None:
-    with pytest.raises(ValueError, match="liberation-sans"):
+    with pytest.raises(ValueError, match="tex-gyre-termes"):
         get_font_set("comic-sans")
 
 
@@ -113,7 +112,7 @@ def test_formulas_are_placed_into_the_figure_by_the_tool(
     hat = {"latex": r"\hat{y}", "into": "node-a", "font_size": 24, "x": 10, "y": 20}
     placed = toolkit.execute_tool("place_formulas", {"formulas": [hat]})
     assert not placed.is_error, placed.data
-    assert placed.data["font"] == "liberation-sans"
+    assert placed.data["font"] == "tex-gyre-termes"
     assert placed.data["placed"][0]["width"] > 0
     source = toolkit.pack.read_source()
     assert source.count('ph-formula="\\hat{y}"') == 1

@@ -46,6 +46,7 @@ from paperharness.figure.spec_toolkit import SpecToolkit
 from paperharness.figure.style import add_reference, parse_reference, preset
 from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
 from paperharness.fonts import get_font_set, tex_available
+from paperharness.fonts.files import FONT_FAMILY, font_face_css, install_fonts
 from paperharness.imagegen import ImageSettings
 from paperharness.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
@@ -475,16 +476,24 @@ def make_blueprint(
 
 
 def ensure_source(pack: Pack, spec: FigureSpec) -> None:
-    """Start ``figure.svg`` from the blank template at the spec's aspect ratio."""
+    """Start ``figure.svg`` from the blank template at the spec's aspect ratio,
+    with the text face installed in the pack."""
+    try:
+        install_fonts(pack.root)
+    except RuntimeError as exc:
+        # Not fatal: the SVG falls back to Times New Roman, then any serif.
+        logger.warning("the figure's font is missing: %s", exc)
     if pack.source_path.is_file():
         return
     width, height = spec.canvas(CANVAS_WIDTH)
+    values = {
+        "canvas_width": width,
+        "canvas_height": height,
+        "font_family": FONT_FAMILY,
+        "font_face": font_face_css(),
+    }
     template = TEMPLATE.read_text(encoding="utf-8")
-    pack.write_source(
-        substitute_text(
-            template, {"canvas_width": width, "canvas_height": height}, strict=True
-        )
-    )
+    pack.write_source(substitute_text(template, values, strict=True))
 
 
 def figure_toolkit(

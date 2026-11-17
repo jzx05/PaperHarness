@@ -72,7 +72,7 @@ def test_candidates_keep_the_exact_prompt_and_their_screening(
     sent = {call["prompt"] for call in fake_image_model}
     # Every request carries the fixed system prompt beside its user prompt.
     assert {call["system"] for call in fake_image_model} == {system_prompt()}
-    assert "DISTILL THE CORE" in system_prompt()
+    assert "LESS TEXT, MORE DRAWING" in system_prompt()
     # Without a sketch no input image goes along (the client adds a canvas).
     assert all(call["images"] == [] for call in fake_image_model)
     for record in records:
@@ -169,6 +169,67 @@ def test_layout_problems_name_what_is_missing_or_off_the_image() -> None:
     assert any("inside='node-x'" in p for p in problems)
 
 
+WORDS = ["Encoder", "Streaming flow", "Training data", "Vector field", "Decoder stack"]
+
+
+def _words(*, squeeze: float = 1.0, stroke: int = 0) -> tuple[Pixels, list[TextBox]]:
+    """Five 60 px lines on white with their OCR boxes; ``squeeze`` narrows the
+    font as a condensed face would, ``stroke`` thickens it as a bold one would."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    from paperharness.canvas.geometry import BBox
+
+    font = ImageFont.load_default(60)
+    image = Image.new("RGB", (1400, 900), "white")
+    draw = ImageDraw.Draw(image)
+    boxes = []
+    for index, word in enumerate(WORDS):
+        at = (40, 40 + index * 160)
+        draw.text(at, word, fill=(20, 20, 20), font=font, stroke_width=stroke,
+                  stroke_fill=(20, 20, 20))  # fmt: skip
+        left, top, right, bottom = draw.textbbox(
+            at, word, font=font, stroke_width=stroke
+        )
+        boxes.append(BBox((left - 8) * squeeze, top - 10, (right - left + 16) * squeeze,
+                          bottom - top + 20))  # fmt: skip
+    image = image.resize((round(image.width * squeeze), image.height))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return Pixels(buffer.getvalue()), [
+        TextBox(w, b, 1.0) for w, b in zip(WORDS, boxes, strict=True)
+    ]
+
+
+def test_a_condensed_blueprint_font_reads_at_its_true_size() -> None:
+    plain, lines = _words()
+    plain.calibrate(lines)
+    condensed, narrow = _words(squeeze=0.8)
+    before = condensed.text(narrow[:1]).size
+    condensed.calibrate(narrow)
+    # Uncalibrated, Arial's widths read the narrow font 20% small.
+    assert before == pytest.approx(0.8 * plain.text(lines[:1]).size, rel=0.05)
+    assert condensed.text(narrow[:1]).size == pytest.approx(
+        plain.text(lines[:1]).size, rel=0.03
+    )
+    # A box that took in a mark above the line (the row above, an icon): the
+    # height reads tall, the calibrated width still caps it.
+    from paperharness.canvas.geometry import BBox
+
+    box = narrow[0].box
+    taller = TextBox("Encoder", BBox(box.x, 0, box.w, box.y2), 1.0)
+    condensed.array[2:6, int(box.x) + 20 : int(box.x) + 60] = 0
+    assert condensed.text([taller]).size == pytest.approx(
+        condensed.text(narrow[:1]).size, rel=0.05
+    )
+
+
+def test_bold_text_is_measured_bold() -> None:
+    for stroke, bold in ((0, False), (3, True)):
+        pixels, lines = _words(stroke=stroke)
+        pixels.calibrate(lines)
+        assert pixels.text(lines).bold is bold
+
+
 def test_measurements_recover_the_blueprints_own_styles() -> None:
     from paperharness.canvas.geometry import BBox
 
@@ -228,6 +289,13 @@ def test_submit_layout_compiles_a_figure_that_passes_the_gate(
     assert "compare.png" in latest.files and len(result.images) == 2
     source = pack.read_source()
     assert 'ph-label="Observation"' in source and "stroke-dasharray" in source
+    # The text face travels with the pack, and the PDF embeds it (the export
+    # class of the gate passed): no Type 3, no system font.
+    assert "@font-face" in source and "PH Termes" in source
+    assert sorted(p.name for p in (pack.root / "assets" / "fonts").iterdir()) == [
+        "texgyretermes-bold.ttf",
+        "texgyretermes-regular.ttf",
+    ]
     assert toolkit.execute_tool("submit_layout", {}).is_error  # once only
     # The frozen layout is held to its hash, like the spec.
     pack.layout_path.write_text(json.dumps(DEMO_LAYOUT) + "\n", encoding="utf-8")

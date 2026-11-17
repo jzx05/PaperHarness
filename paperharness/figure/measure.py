@@ -44,6 +44,14 @@ LOW = set("gjpqy()[]{},;|")
 #: line needs to say what size the label is.
 MATH = set("=−·×÷^_∈∑∏√≤≥∂∇∞") | {chr(c) for c in range(0x0370, 0x0400)}
 MIN_LETTERS = 3
+#: Bounds on the blueprint font's width relative to Arial (see
+#: :meth:`Pixels.calibrate`): the image models draw sans-serifs from about
+#: 0.8 (condensed) to 1.1 (wide) of Arial's advance.
+WIDTH_FACTOR = (0.6, 1.2)
+#: Stem thickness, in em, above which a text block is bold: regular faces
+#: measure about 0.09-0.11 em (horizontal ink runs, antialiasing excluded),
+#: bold ones 0.15 and more.
+BOLD_STEM_EM = 0.13
 #: Text color when no text pixel stands out: near-black, the figure default.
 DEFAULT_TEXT = "#1f1f1f"
 
@@ -95,18 +103,21 @@ class FrameStyle:
 
 @dataclass
 class TextStyle:
-    """The size and color of the text in a region, from the OCR lines in it."""
+    """The size, weight, and color of the text in a region, from the OCR lines in it."""
 
-    #: Font size in pixels; ``None`` when no OCR line lies in the region.
+    #: Font size in pixels, in the blueprint's own face; ``None`` when no OCR
+    #: line lies in the region.
     size: float | None
     color: str
     #: Union of the OCR boxes in the region: where the text block sits.
     block: BBox | None = None
     lines: list[str] = field(default_factory=list)
+    bold: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "size": round(self.size, 1) if self.size else None,
+            "bold": self.bold,
             "color": self.color,
             "block": self.block.to_list() if self.block else None,
             "lines": self.lines,
@@ -131,6 +142,9 @@ class Pixels:
         self.array = np.asarray(open_rgb(png), dtype=np.float32)
         self.height, self.width = self.array.shape[:2]
         self.background = self._background()
+        #: The blueprint font's width relative to Arial; 1 until
+        #: :meth:`calibrate` reads it off the OCR lines.
+        self.width_factor = 1.0
 
     @property
     def size(self) -> tuple[int, int]:
@@ -335,8 +349,33 @@ class Pixels:
     # Text and lines
     # ------------------------------------------------------------------
 
+    def calibrate(self, lines: list[TextBox]) -> None:
+        """Read how wide the blueprint's font is relative to Arial.
+
+        Image models draw their own sans-serif, often condensed: on one
+        Gemini blueprint its words were 0.83 of Arial's width, so sizes read
+        off the width came out 20% small. Per prose line, the width estimate
+        over the height estimate is that factor where the OCR box is clean;
+        clutter in a box (the row above, a frame's edge) only adds height and
+        pulls the ratio down, so the clean lines are the top of the
+        distribution, and its 75th percentile is the factor.
+        """
+        import numpy as np
+
+        ratios = []
+        for line in lines:
+            if not _prose(line.text) or (block := self._slice(line.box)).size == 0:
+                continue
+            behind = dominant(block.reshape(-1, 3))  # mostly what is behind the text
+            far = np.linalg.norm(block - behind, axis=2) > INK * 1.5
+            height, width = _extent(far, 1), _extent(far, 0)
+            if height and width and (em := ink_width_em(line.text)) > 0:
+                ratios.append((width / em) / (height / _ink_em(line.text)))
+        if ratios:
+            self.width_factor = float(np.clip(np.percentile(ratios, 75), *WIDTH_FACTOR))
+
     def text(self, lines: list[TextBox], *, behind: Any | None = None) -> TextStyle:
-        """Size and color of the given OCR lines, read against the color ``behind`` them."""
+        """Size, weight, and color of the given OCR lines, read against the color ``behind`` them."""
         import numpy as np
 
         if not lines:
@@ -346,7 +385,7 @@ class Pixels:
         # formulas are typeset on their own, and a two-letter line's ink is
         # mostly bearings and noise. They still count toward the color.
         some_prose = any(_prose(line.text) for line in lines)
-        sizes, ink = [], []
+        sizes, stems, ink = [], [], []
         for line in lines:
             block = self._slice(line.box)
             if block.size == 0:
@@ -354,10 +393,13 @@ class Pixels:
             far = np.linalg.norm(block - behind, axis=2) > INK * 1.5
             ink.append(block[far])
             if _prose(line.text) or not some_prose:
-                if size := _line_size(far, line.text):
+                if size := _line_size(far, line.text, self.width_factor):
                     sizes.append(size)
+                    if stem := _stem(far, size):
+                        stems.append(stem / size)
         # Without ink, fall back to the last OCR box, about 1.3 em tall.
         size = median(sizes) if sizes else lines[-1].box.h / 1.3
+        bold = bool(stems) and median(stems) > BOLD_STEM_EM
         stacked = np.concatenate(ink) if ink else np.zeros((0, 3))
         # The darkest third of the text pixels: antialiased edges blend toward
         # the background and would wash the color out.
@@ -368,7 +410,7 @@ class Pixels:
         else:
             color = DEFAULT_TEXT
         block = reduce(BBox.union, (line.box for line in lines))
-        return TextStyle(size, color, block, [line.text for line in lines])
+        return TextStyle(size, color, block, [line.text for line in lines], bold)
 
     def line(self, points: list[tuple[float, float]]) -> LineStyle | None:
         """Color and width of an arrow drawn along ``points``.
@@ -444,30 +486,48 @@ def _coverage(pixels: list[Any], stroke: Any, fill: Any, background: Any) -> flo
     return sum(max(0.0, min(1.0, 1 - _distance(p, stroke) / span)) for p in pixels)
 
 
-def _line_size(far: Any, text: str) -> float | None:
+def _line_size(far: Any, text: str, width_factor: float) -> float | None:
     """Font size of one OCR line from its ink mask: the smaller of two estimates.
 
     The ink's height over the text's height in em, and its width over the
-    text's width in em (:func:`paperharness.figure.arial.ink_width_em`). The
-    OCR box often takes in something besides the line (the row above, a
-    frame's edge, an icon, a subscript), which only ever adds ink, so it
-    makes an estimate too large and never too small: the smaller one is the
-    one less disturbed. On a real blueprint, heights read 45-115 px for text
-    of one size, widths 38-45 px.
+    text's width in em (:func:`paperharness.figure.arial.ink_width_em`,
+    scaled by the blueprint font's ``width_factor``). The OCR box often takes
+    in something besides the line (the row above, a frame's edge, an icon, a
+    subscript), which only ever adds ink, so it makes an estimate too large
+    and never too small: the smaller one is the one less disturbed.
+    """
+    estimates = []
+    if height := _extent(far, 1):
+        estimates.append(height / _ink_em(text))
+    if (width := _extent(far, 0)) and (em := ink_width_em(text)) > 0:
+        estimates.append(width / (em * width_factor))
+    return min(estimates, default=None)
+
+
+def _extent(far: Any, axis: int) -> int:
+    """Pixels from the first to the last row (axis 1) or column (axis 0) with ink."""
+    import numpy as np
+
+    hits = np.flatnonzero(far.any(axis=axis))
+    return int(hits[-1] - hits[0] + 1) if len(hits) >= 2 else 0
+
+
+def _stem(far: Any, size: float) -> float | None:
+    """Stroke thickness of a line's letters: the median horizontal ink run.
+
+    Runs longer than half an em are not stems but rules, frame edges, or
+    letters' bars, and are left out.
     """
     import numpy as np
 
-    def extent(axis: int) -> int:
-        """Pixels from the first to the last row (axis 1) or column (axis 0) with ink."""
-        hits = np.flatnonzero(far.any(axis=axis))
-        return int(hits[-1] - hits[0] + 1) if len(hits) >= 2 else 0
-
-    estimates = []
-    if height := extent(1):
-        estimates.append(height / _ink_em(text))
-    if (width := extent(0)) and (em := ink_width_em(text)) > 0:
-        estimates.append(width / em)
-    return min(estimates, default=None)
+    padded = np.pad(far.astype(np.int8), ((0, 0), (1, 1)))
+    starts = np.argwhere(np.diff(padded, axis=1) == 1)
+    ends = np.argwhere(np.diff(padded, axis=1) == -1)
+    runs = (
+        ends[:, 1] - starts[:, 1]
+    )  # argwhere is row-major, so starts and ends pair up
+    runs = runs[runs <= size / 2]
+    return float(np.median(runs)) if len(runs) else None
 
 
 def _prose(text: str) -> bool:

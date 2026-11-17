@@ -27,10 +27,13 @@ which always hold.
 
 ## Text
 
-- One sans-serif family at the regular weight, for every text. The canvas root
-  names `Liberation Sans` first, and `place_formulas` typesets formulas in the
-  same face, so labels and math look alike. Keep the root's `font-family`, and
-  do not set `font-weight` on text: hierarchy comes from size.
+- One serif family, TeX Gyre Termes, for every text. The canvas root names it
+  (embedded from the pack), and `place_formulas` typesets formulas in the same
+  face, so labels and math look alike. Keep the root's `font-family` and its
+  `<style>`.
+- Weight follows the blueprint: the compiled figure sets `font-weight="bold"`
+  where the blueprint's letters are bold (titles, key modules); everything
+  else stays regular.
 - Text ink is near-black (`#05090e`), like the image models' text. Slate
   grays such as `#2d3748` make the same strokes read thinner.
 - Sizes follow the blueprint. Where it leaves a size open, keep its ratios:

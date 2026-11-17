@@ -4,28 +4,23 @@
 
 ## 默认字体
 
-默认是 `liberation-sans`（Helvetica/Arial 一类的无衬线体），常规字重。依据是对 gpt-image 快速版文字的实测（2026-11-11，`gpt-image-2.5-flare`，`tinyloop` 示例）：
+默认是 `tex-gyre-termes`（Times 一类的衬线体）：标签和公式都用 TeX Gyre Termes（2026-11-17 定，取代原来的 Liberation Sans）。蓝本仍用生图模型自己的字体，只有 SVG 换成 Termes。
 
-| 文字 | 笔画 ÷ 大写字高 |
-|---|---|
-| 快速版（参照） | 0.133 |
-| 浏览器画的 Liberation Sans 400 | 0.131 |
-| TeX 编译的 Liberation Sans | 0.127 |
-| Liberation Sans 700（粗体） | 0.202 |
-
-- 粗体是参照的 1.5 倍，所以画布不设字重，层次靠字号。
-- 参照的墨色近黑（RGB 约 4, 9, 14）。绘图指南要求文字用 `#05090e`；`#2d3748` 这类石板灰会让同样的笔画读起来更细。
-- 量法：把参照和候选放到同一个字高下，取一个词在 x 高度带里各笔画宽度的中位数，除以首字母的大写字高。参照和候选用同一套算法，抗锯齿对两边的影响一样。
+- **随素材包走。** 画布根节点的字体栈是 `PH Termes, TeX Gyre Termes, Times New Roman, serif`，`<defs><style>` 里的 `@font-face` 把 `PH Termes` 指向素材包的 `assets/fonts/`，所以图不依赖看图的机器装了什么字体。转好的 TrueType 文件随仓库放在 `fonts/`（GUST 字体许可证，允许再分发，许可证文本也在那里），所以运行时不需要 TeX，也不需要联网。换了 `PAPERHARNESS_HOME`、那里没有这两个文件时，`paperharness/fonts/files.py` 先找本地 TeX 树（`kpsewhich`），再从 CTAN 下载，都用 sha256 钉在 2.004 版，转换后缓存到那里。
+- **转成 TrueType。** Termes 发布的是 CFF 轮廓的 OpenType，Chromium 打印 PDF 时把这种字体存成 Type 3，门槛不认（会议的 PDF 检查器，比如 IEEE PDF eXpress，也不认）。所以第一次取到时用 fontTools 把轮廓转成 TrueType 二次曲线（误差不超过 1/1000 em），缓存在 `<home>/fonts/`；Chromium 再把它作为子集 TrueType 嵌进 PDF，文字可以复制。
+- **字号。** 编译器测的是蓝本字体的字号，按大写字高换算到 Termes：`× 0.716 / 0.662`，两种字体的大写字母一样高。
+- **字重跟蓝本。** 测量从墨迹里量笔画粗细（水平墨迹段长度的中位数 ÷ 字号）：常规体约 0.09–0.11 em，粗体 0.15 以上，超过 0.13 的文字块写 `font-weight="bold"`，其余是常规体。
+- 文字墨色近黑（RGB 约 4, 9, 14），由测量得到；`#2d3748` 这类石板灰会让同样的笔画读起来更细。
 
 ## 字体集
 
 | 名称 | 风格 | 文字字体 | 数学字体 |
 |---|---|---|---|
-| `liberation-sans`（默认） | 无衬线 | Liberation Sans | Latin Modern Math；字母和数字用 Liberation Sans（直体、斜体） |
+| `liberation-sans` | 无衬线 | Liberation Sans | Latin Modern Math；字母和数字用 Liberation Sans（直体、斜体） |
 | `stix-two` | 衬线 | STIX Two Text | STIX Two Math |
 | `latin-modern` | 衬线 | Latin Modern Roman | Latin Modern Math |
 | `new-computer-modern` | 衬线 | New Computer Modern | New Computer Modern Math |
-| `tex-gyre-termes` | 衬线 | TeX Gyre Termes | TeX Gyre Termes Math |
+| `tex-gyre-termes`（默认） | 衬线 | TeX Gyre Termes | TeX Gyre Termes Math |
 | `libertinus` | 衬线 | Libertinus Serif | Libertinus Math |
 
 选择字体集：
@@ -37,10 +32,10 @@ paperharness new paper.pdf --font latin-modern
 ```toml
 # config.toml
 [font]
-set = "liberation-sans"
+set = "tex-gyre-termes"
 ```
 
-名字写错时，命令行在花钱之前就报错（退出码 2）。选定的名字存在 `pack.json` 的 `options.font` 里；只改公式的字体，标签文字始终是画布根节点的无衬线字体栈（`Liberation Sans, Arimo, Helvetica, Arial, sans-serif`）。所以换成衬线集时，公式和标签的字体不一致，只有默认集两者一致。
+名字写错时，命令行在花钱之前就报错（退出码 2）。选定的名字存在 `pack.json` 的 `options.font` 里；它只改公式的字体，标签文字始终是 Termes。所以换成别的集时，公式和标签的字体不一致，只有默认集两者一致。
 
 ## 怎么加载字体
 

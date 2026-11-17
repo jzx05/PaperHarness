@@ -42,6 +42,9 @@ _MEDIABOX = re.compile(
     rb"/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]"
 )
 
+#: Resolves once the page's web fonts have loaded (or failed to).
+FONTS_READY_JS = "() => document.fonts ? document.fonts.ready.then(() => true) : true"
+
 #: Measures every element tagged with ``ph-idx`` and returns
 #: ``{idx: {box, font, ends}}`` in the root's user units (viewBox coordinates):
 #:
@@ -301,6 +304,9 @@ class Renderer:
         try:
             page.goto(temporary.as_uri())
             page.wait_for_load_state("load")
+            # Web fonts (the figure's @font-face) load after "load"; measuring
+            # before they arrive would measure the fallback face.
+            page.evaluate(FONTS_READY_JS)
             raw = page.evaluate(SVG_PROBE_JS)
             png = (
                 page.screenshot(clip={"x": 0, "y": 0, **viewport})
@@ -334,9 +340,7 @@ class Renderer:
         try:
             page.goto(path.resolve().as_uri())
             page.wait_for_load_state("load")
-            page.evaluate(
-                "() => document.fonts ? document.fonts.ready.then(() => true) : true"
-            )
+            page.evaluate(FONTS_READY_JS)
             # Print the layout that was rendered and measured, not print styles.
             page.emulate_media(media="screen")
             # One page of exactly the canvas size with no margins, so the PDF

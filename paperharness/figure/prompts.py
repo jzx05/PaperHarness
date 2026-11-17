@@ -299,6 +299,10 @@ def spec_prompts(
             "with `kind` flow, feedback, or optional, and a short `label` only where the "
             "arrow's meaning is not obvious.",
             "`groups`: frames around the components of one stage or module, with `group-` ids.",
+            "A zoom-in inset of a module is a group with `zooms` set to the module's "
+            "component: the module stays a component in the main flow and carries the "
+            "flow's relations; the inset group holds its parts (their `group` is the "
+            "inset) and the relations between them. Both are drawn and both are checked.",
             "`aspect_ratio` is the canvas width / height. {{aspect}} "
             "When an answer carries `field: aspect`, the user chose the shape: read "
             "the number from their answer and use exactly that ratio.",
@@ -333,15 +337,16 @@ def spec_prompts(
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
             "Focused: the method's core, usually 5 to 15 components; the caption and the "
-            "text carry the rest. The `image-prompt` skill says how to distill.",
+            "text carry the rest. Show each one with drawing more than words: short "
+            "labels, few formulas. The `image-prompt` skill says how.",
             "With a sketch, the sketch decides which parts the figure has and roughly where "
             "they sit; the paper supplies names and details. Where they disagree, follow "
             "the sketch and list the difference."
             if with_sketch
             else None,
             "Image prompts are in English, written as the `image-prompt` skill says. The "
-            "image model also gets a fixed system prompt that asks for a distilled, "
-            "beautiful, uncluttered figure."
+            "image model also gets a fixed system prompt that asks for a richly drawn "
+            "figure: illustrations, panels, insets, and depth, with little text."
             + (
                 " Write math in them as plain Unicode symbols (ŷ, z_t, ℒ, x²), never as "
                 "LaTeX, which the image model cannot typeset. Every formula of the spec's "
@@ -351,8 +356,9 @@ def spec_prompts(
                 else ""
             ),
             "With more than one prompt, give each a clearly different layout direction "
-            "(e.g. one horizontal pipeline, one stacked in stages, one around a central "
-            "module) and the same content, so the user compares layouts."
+            "and the same content, so the user compares layouts: the first in panels "
+            "(a), (b), (c), one per stage; the second a main pipeline with a zoom-in "
+            "inset of the key module; any further one around a central module."
             if directions > 1
             else None,
             "The image model receives the sketch as its input image, so the image prompt "
@@ -472,7 +478,8 @@ def draw_prompts(
             ),
             "`extracted/paper.md`: the paper (or idea), for names and symbols.",
             "Guides: `{{guides}}`. Read `svg_conventions.md` before editing the SVG and "
-            "`figure_style.md` before styling: text is regular weight in the canvas's font.",
+            "`figure_style.md` before styling: text is the canvas's serif, at the "
+            "blueprint's size and weight.",
         ],
         "The spec": "{{spec}}",
         "Step 1: the layout": None

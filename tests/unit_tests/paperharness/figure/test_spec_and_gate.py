@@ -40,6 +40,31 @@ def test_spec_ids_and_references_are_validated() -> None:
             FigureSpec.model_validate(data)
 
 
+def test_a_module_and_its_zoom_in_inset_are_both_in_the_spec() -> None:
+    parts = [
+        {"id": "node-dit", "label": "DiT", "ref": "s2"},
+        {"id": "node-attn", "label": "Attention", "group": "group-dit-inside", "ref": "s2"},
+    ]  # fmt: skip
+    inset = {
+        "id": "group-dit-inside",
+        "label": "DiT block",
+        "ref": "s2",
+        "zooms": "node-dit",
+    }
+    spec = FigureSpec.model_validate(
+        spec_data(components=parts, groups=[inset], relations=[])
+    )
+    assert "`node-dit`" in spec_markdown(spec)
+    for zooms, parts_group in (("node-x", None), ("node-dit", "group-dit-inside")):
+        data = spec_data(
+            components=[{**parts[0], "group": parts_group}, parts[1]],
+            groups=[{**inset, "zooms": zooms}],
+            relations=[],
+        )
+        with pytest.raises(ValidationError):
+            FigureSpec.model_validate(data)
+
+
 def test_load_spec_lists_every_problem(tmp_path: Path) -> None:
     path = tmp_path / "figure_spec.json"
     path.write_text(json.dumps(spec_data(aspect_ratio=9, title="")), encoding="utf-8")
