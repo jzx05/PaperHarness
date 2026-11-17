@@ -30,6 +30,14 @@ def open_rgb(data: bytes) -> Any:
         return image.convert("RGB")
 
 
+def open_rgba(data: bytes) -> Any:
+    """Like :func:`open_rgb`, keeping transparency."""
+    from PIL import Image
+
+    with Image.open(io.BytesIO(data)) as image:
+        return image.convert("RGBA")
+
+
 def scale_png(
     data: bytes, *, max_side: int | None = None, height: int | None = None
 ) -> bytes:

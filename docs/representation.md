@@ -56,7 +56,9 @@ diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文�
 - 渐变可以用（`<defs>` 里的 `linearGradient`），解析时跳过 `<defs>`，不影响对象结构。`filter` 和 `pattern` 不行：Chromium 打印时会把它们栅格化，PDF 就不再是矢量的。
 - 关系的标签只在 layout 给了 `label_box`（蓝本上有这个标签）时才编译进去。
 
-## 计划中的变更
+## 图标和生成的图片（M5）
 
-- **素材出处**（M5）：嵌入的每张图片（`<image>`）都标明来源：论文原图、图标库，还是生成的素材。生成的素材关联到 `assets/provenance.json` 里的记录。
-- **文字只写在 SVG 里**（M5）：生成的素材里不能有文字，由 OCR 检查。图里所有文字都必须是 `<text>`，这样才能编辑、能检查。
+- **图标**：`place_icon` 放进去的是一个嵌套的 `<svg id="icon-…" ph-source="icon:<图标集>/<名字>">`，里面只有基本形状（`path`、`circle` 等），颜色已经换成调用时给的颜色。
+- **生成的图片**：`generate_asset` 放进去的是 `<image id="asset-…" href="assets/generated/asset-….png" ph-source="generated:asset-…">`，透明背景，按 `preserveAspectRatio="xMidYMid meet"` 放进框里。
+- **素材出处**：每个图标和生成的图片在 `assets/provenance.json` 里都有一条记录（模型、提示词、尺寸、用量，或图标集、名字、来源网址）。门槛要求每个 `<image>` 都有出处：蓝本的裁图（`assets/blueprint/`）、论文自己的图（`extracted/figures/`），或者有记录的生成图片；其他的（包括 data URI）一律算 error。
+- **文字只写在 SVG 里**：生成的图片里不能有文字，`generate_asset` 用 OCR 检查，有字就拒绝。图里所有文字都必须是 `<text>`，这样才能编辑、能检查。

@@ -68,6 +68,10 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
   (`assets/blueprint/illus-*.png`, with `ph-source` naming the region) are fine
   for illustrations; never embed the whole blueprint: the export must be a
   vector PDF.
+- Icons (`place_icon`, a nested `<svg ph-source="icon:...">`) and generated
+  pictures (`generate_asset`, an `<image ph-source="generated:...">`) are placed
+  by their tools; move them by placing them again. Every `<image>` needs a known
+  source: a blueprint crop, a paper figure, or a recorded generated picture.
 
 ## Edges
 

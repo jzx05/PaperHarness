@@ -517,6 +517,11 @@ def draw_prompts(
             "with `<text>`: the gate checks every formula is placed this way."
             if formula_owners
             else None,
+            "Icons and pictures the blueprint lacks or crops badly: `find_icons` and "
+            "`place_icon` for a vector icon (preferred for simple symbols), "
+            "`generate_asset` for an isolated picture drawn by the image model. Both "
+            "place their element themselves and record its source, which the gate "
+            "requires of every `<image>`.",
             "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "
             "`restore_revision` undoes, and `view_revision(compare=True)` shows a stored "
             "comparison. `set_text`, `set_attributes`, `move_objects`, `delete_objects`, "

@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from paperharness.assets.icons import IconLibrary
 from paperharness.canvas.checks import (
     SCENE_CHECKS,
     CheckReport,
@@ -41,6 +42,7 @@ from paperharness.canvas.overlay import COMPARE_HEIGHT, overlay_svg, side_by_sid
 from paperharness.canvas.render import PdfOutput, Renderer
 from paperharness.canvas.scene import Scene
 from paperharness.canvas.svg import SvgParseError, annotate_indices, parse_svg
+from paperharness.figure.asset_tools import AssetTools
 from paperharness.figure.gate import (
     SPEC_CHECKS,
     FigureContext,
@@ -51,6 +53,7 @@ from paperharness.figure.layout_tools import LayoutTools, frozen_targets
 from paperharness.figure.ops import FigureOps
 from paperharness.figure.review import Review, Reviewer
 from paperharness.figure.spec import FigureSpec
+from paperharness.imagegen import ImageModel
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
 from paperharness.session.history import Revision
@@ -58,6 +61,7 @@ from paperharness.sources.paper import Paper, PaperTools
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess
 from paperharness.tools.toolkit import Toolkit, Verdict
+from paperharness.utils.config import load_config
 from paperharness.utils.images import scale_png
 from paperharness.utils.logging import get_logger
 
@@ -99,6 +103,8 @@ class FigureToolkit(Toolkit):
         events: Callable[[str, Any], None] | None = None,
         control: RunControl | None = None,
         reviewer: Reviewer | None = None,
+        icons: IconLibrary | None = None,
+        asset_model: ImageModel | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -134,7 +140,17 @@ class FigureToolkit(Toolkit):
                 tools.diff_revisions,
             ]
         )
-        self.add_tools(iter_tools(FigureOps(self)))
+        ops = FigureOps(self)
+        self.add_tools(iter_tools(ops))
+        # Icons and generated pictures (M5); without a model configured,
+        # generate_asset says so instead of disappearing.
+        assets = AssetTools(
+            self,
+            ops,
+            icons=icons or IconLibrary.from_config(load_config()),
+            model=asset_model,
+        )
+        self.add_tools(iter_tools(assets))
         #: Visual review rounds before the agent stops (``answer_review``).
         self.review = Review(pack, reviewer)
         self.add_tools(iter_tools(self.review))

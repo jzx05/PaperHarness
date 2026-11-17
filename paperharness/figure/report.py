@@ -10,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from paperharness.assets.provenance import Provenance
 from paperharness.canvas.checks import GATE_CLASSES
 from paperharness.figure.blueprint import screening_line
 from paperharness.figure.intent import (
@@ -46,6 +47,7 @@ def render_report(pack: Pack) -> str:
         _verdict(pack, result),
         _blueprint(pack),
         _style(pack),
+        _assets(pack),
         _review(pack),
         _questions(pack),
         _summary(pack),
@@ -251,6 +253,26 @@ def _style(pack: Pack) -> str | None:
         lines.append(
             "- The spec session's style analysis: [notes/style.md](notes/style.md)"
         )
+    return "\n".join(lines)
+
+
+def _assets(pack: Pack) -> str | None:
+    """Every placed icon and generated picture, with where it came from (§6)."""
+    records = Provenance(pack.provenance_path).records()
+    if not records:
+        return None
+    lines = [
+        "## Icons and generated pictures",
+        "",
+        "| Id | Kind | Source |",
+        "|---|---|---|",
+    ]
+    for record in records.values():
+        if record["kind"] == "icon":
+            source = record["icon"]
+        else:
+            source = f"{record.get('model')}: {record.get('prompt', '')}"
+        lines.append(f"| {record['id']} | {record['kind']} | {table_cell(source)} |")
     return "\n".join(lines)
 
 
