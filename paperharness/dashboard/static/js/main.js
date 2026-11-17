@@ -534,8 +534,8 @@ class Dashboard {
 
         const figures = el("div", "grid-2 figures");
         const panels = [
-            ["Final figure", pack.files.render ? this.packFile("exports/figure.png") : null],
-            ["Blueprint", pack.files.blueprint ? this.packFile("blueprint/blueprint.png") : null],
+            ["Final figure", pack.files.render ? this.packFile(pack.files.render) : null],
+            ["Blueprint", pack.files.blueprint ? this.packFile(pack.files.blueprint) : null],
         ];
         panels.forEach(([caption, src]) => {
             const panel = el("div", "panel");
@@ -560,9 +560,9 @@ class Dashboard {
             if (download) link.download = "";
             actions.append(link);
         };
-        add("SVG", pack.files.source ? this.packFile("figure.svg") : null, true);
-        add("PDF", pack.files.pdf ? this.packFile("exports/figure.pdf") : null, true);
-        add("PNG", pack.files.render ? this.packFile("exports/figure.png") : null, true);
+        add("SVG", pack.files.source ? this.packFile(pack.files.source) : null, true);
+        add("PDF", pack.files.pdf ? this.packFile(pack.files.pdf) : null, true);
+        add("PNG", pack.files.render ? this.packFile(pack.files.render) : null, true);
         body.append(actions);
 
         if (pack.result) {

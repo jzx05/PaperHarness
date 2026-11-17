@@ -168,12 +168,10 @@ class LayoutTools:
         # Frozen only once compiled: if compiling fails, the agent can fix the
         # layout and submit again instead of refining a blank template.
         write_assets(compiled, pack.root)
-        write_json_atomic(pack.blueprint_dir / "style.json", compiled.styles)
+        write_json_atomic(pack.styles_path, compiled.styles)
         pack.write_source(compiled.svg)
         pack.freeze_layout()
-        context.targets = targets(
-            layout, Scale.of(self.pixels.size, (canvas.w, canvas.h))
-        )
+        context.targets = frozen_targets(toolkit)
         return ToolResult(
             data={
                 "frozen": True,

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import math
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -39,15 +38,13 @@ from paperharness.fonts import (
     get_font_set,
     normalize_latex,
     place_formula,
-    render_formula,
+    render_formulas,
 )
 from paperharness.tools.base import ToolResult, tool, tool_error
 
 if TYPE_CHECKING:
     from paperharness.figure.toolkit import FigureToolkit
 
-#: XeLaTeX processes ``place_formulas`` runs at once.
-MAX_TEX_JOBS = 6
 #: ID of the shared arrowhead marker; the blank figure template defines it too.
 ARROW_MARKER = "ph-arrow"
 #: Attributes ``set_attributes`` refuses: ``id`` is the object's identity across
@@ -222,33 +219,16 @@ class FigureOps:
         """
         pack = self._toolkit.pack
         root = self._load()
-        cache_dir = pack.root / "assets" / "tex"
-        cache_dir.mkdir(parents=True, exist_ok=True)
         font = get_font_set(pack.options.font).name
         # All or nothing: a typo in one formula must not leave the others half placed.
         problems: list[str] = []
         placements: list[tuple[ET.Element, ET.Element]] = []
         report: list[dict[str, Any]] = []
-        # A new formula takes XeLaTeX a second or more, and each one compiles
-        # in its own files (named by its key), so distinct formulas compile side
-        # by side. Formulas that normalize alike share a key, hence one file:
-        # they are compiled once.
-        unique = {normalize_latex(item.latex): item.latex for item in formulas}
-        with ThreadPoolExecutor(
-            max_workers=min(MAX_TEX_JOBS, len(unique) or 1)
-        ) as pool:
-            results = dict(
-                zip(
-                    unique,
-                    pool.map(
-                        lambda latex: render_formula(
-                            latex, font_set=font, cache_dir=cache_dir
-                        ),
-                        unique.values(),
-                    ),
-                    strict=True,
-                )
-            )
+        results = render_formulas(
+            (item.latex for item in formulas),
+            font_set=font,
+            cache_dir=pack.formula_cache_dir,
+        )
         for item in formulas:
             target = find_by_id(root, item.into)
             if target is None:

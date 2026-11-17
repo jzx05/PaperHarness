@@ -158,7 +158,7 @@ def _asked_before(pack: Pack) -> str:
             else answer.question_id
         )
         lines.append(f"- {question} -> {answer.answer}")
-    summary = pack.meta.get("summary") or {}
+    summary = pack.summary
     if summary.get("confirmed"):
         lines.append(
             "The user confirmed `notes/brief.md`; write the spec from it (confirm again "

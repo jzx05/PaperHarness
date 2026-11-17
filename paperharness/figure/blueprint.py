@@ -390,7 +390,7 @@ def _derive(
         transport=transport,
         extra={"direction": parent.get("direction"), **extra},
     )
-    blueprint = pack.meta["blueprint"]
+    blueprint = pack.blueprint
     pack.update(
         blueprint={**blueprint, "candidates": [*blueprint["candidates"], record]}
     )
@@ -410,7 +410,7 @@ def _image_of(pack: Pack, candidate: dict[str, Any]) -> tuple[str, bytes]:
 
 def _next_name(pack: Pack, base: str, kind: str) -> str:
     """``<base>-<kind><n>`` with the first free ``n``: ``c1-e1``, ``c1-e1-r2``."""
-    taken = {c["name"] for c in pack.meta["blueprint"]["candidates"]}
+    taken = {c["name"] for c in pack.blueprint["candidates"]}
     index = 1
     while f"{base}-{kind}{index}" in taken:
         index += 1
@@ -418,7 +418,7 @@ def _next_name(pack: Pack, base: str, kind: str) -> str:
 
 
 def _candidate(pack: Pack, name: str) -> dict[str, Any]:
-    return next(c for c in pack.meta["blueprint"]["candidates"] if c["name"] == name)
+    return next(c for c in pack.blueprint["candidates"] if c["name"] == name)
 
 
 def _candidate_file(pack: Pack, name: str) -> dict[str, Any]:
@@ -487,7 +487,7 @@ def choose_blueprint(
     nobody chose. The chosen image becomes ``blueprint/blueprint.png``.
     """
     request = {"generate": generate or generate_image, "transport": transport}
-    blueprint = pack.meta["blueprint"]
+    blueprint = pack.blueprint
     rounds: list[dict[str, Any]] = list(blueprint.get("rounds") or [])
     ranked = _ranked(blueprint["candidates"])
     options = ranked[:4]
@@ -499,7 +499,7 @@ def choose_blueprint(
         if answer.option == len(options):  # the redraw option
             parent = options[0]
             rounds.append({**entry, "redraw": parent["name"]})
-            pack.update(blueprint={**pack.meta["blueprint"], "rounds": rounds})
+            pack.update(blueprint={**pack.blueprint, "rounds": rounds})
             logger.info("drawing %s again", parent["name"])
             record = _redraw(pack, spec, settings, parent, **request)
         elif answer.option is not None or answer.answer == "done":
@@ -515,7 +515,7 @@ def choose_blueprint(
         else:
             parent, feedback = _target(answer.answer, options)
             rounds.append({**entry, "edit": parent["name"], "feedback": feedback})
-            pack.update(blueprint={**pack.meta["blueprint"], "rounds": rounds})
+            pack.update(blueprint={**pack.blueprint, "rounds": rounds})
             logger.info("editing %s: %s", parent["name"], feedback)
             record = _edit(pack, spec, settings, parent, feedback, **request)
         if record["image"] is None:
@@ -535,7 +535,7 @@ def choose_blueprint(
     )
     pack.update(
         blueprint={
-            **pack.meta["blueprint"],
+            **pack.blueprint,
             "rounds": rounds,
             "chosen": chosen["name"],
             "chosen_by": by,

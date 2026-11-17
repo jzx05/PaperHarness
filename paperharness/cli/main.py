@@ -41,12 +41,12 @@ from paperharness.figure.style import (
     add_favorite,
     builtin_styles,
 )
-from paperharness.fonts import DEFAULT_FONT, FONT_SETS, get_font_set
+from paperharness.fonts import DEFAULT_FONT, FONT_SETS
 from paperharness.imagegen import ImageSettings, parse_ratio
-from paperharness.pack import DELIVERABLES, FigureOptions, Pack
+from paperharness.pack import DELIVERABLES, Pack
 from paperharness.planner.registry import available_planners, parse_planner_options
 from paperharness.sources.paper import Mask
-from paperharness.utils.config import get_font_set_name, load_config
+from paperharness.utils.config import load_config
 from paperharness.utils.logging import get_logger, setup_logging
 
 logger = get_logger("cli")
@@ -291,7 +291,7 @@ def _copy_target(text: str) -> Path:
 def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
     """The agent options; ``pack`` is the pack a resumed run continues."""
     # A resumed run with no question left needs no terminal.
-    no_ask = args.no_ask or (pack is not None and _nothing_to_ask(pack))
+    no_ask = args.no_ask or (pack is not None and pack.settled)
     return AgentOptions(
         planner=args.planner,
         model=args.model,
@@ -303,14 +303,6 @@ def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
         # With an asker, it picks the blueprint too (``AgentOptions.picker``).
         chooser=None if asker is not None else _chooser(no_ask),
     )
-
-
-def _nothing_to_ask(pack: Pack) -> bool:
-    """Whether a resumed run has nothing left to ask: the spec is frozen and
-    unchanged, and the blueprint is chosen. A spec the user edited voids the
-    blueprint, which is then chosen again."""
-    chosen = (pack.meta.get("blueprint") or {}).get("chosen")
-    return pack.spec_frozen and pack.intact("spec") and bool(chosen)
 
 
 def _chooser(no_ask: bool) -> Asker | None:
@@ -357,15 +349,14 @@ def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
 def _cmd_new(args: argparse.Namespace) -> int:
     config = load_config()  # a broken config.toml fails now, not after a paid session
     images = ImageSettings.from_config(config)
-    font = args.font or get_font_set_name(config)
-    get_font_set(font)  # a typo in config.toml fails now, not after a paid session
-    options = FigureOptions(
+    options = pipeline.figure_options(
+        config,
+        aspect=args.aspect,
+        font=args.font,
+        style_preset=args.style_preset,
         width_cm=args.width_cm,
-        aspect_ratio=images.resolve_aspect(args.aspect),
         style=args.style,
         copy_to=str(args.copy_to) if args.copy_to else None,
-        font=font,
-        style_preset=args.style_preset,
     )
     agent = _agent(args)
     with open_renderer() as renderer:
@@ -436,7 +427,7 @@ def _run(
             f'`paperharness resume "{pack.root}"`'
         )
     else:
-        result = pack.meta["result"]
+        result = pack.result
         verdict = result["verdict"]
         summary.update(
             report=str(pack.report_path),
@@ -444,7 +435,7 @@ def _run(
             exports=[str(pack.root / name) for name in result["exports"]],
             gate={"passed": verdict["passed"], "counts": verdict.get("counts")},
             agent_finish=(result["agent_finish"] or {}).get("status"),
-            blueprint=(pack.meta.get("blueprint") or {}).get("chosen"),
+            blueprint=pack.chosen,
             copied_to=result["copied_to"],
         )
         if status == "needs_decision":

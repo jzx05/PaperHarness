@@ -43,9 +43,9 @@ from paperharness.figure.report import write_report
 from paperharness.figure.review import ConsultReviewer, Reviewer
 from paperharness.figure.spec import FigureSpec, load_spec
 from paperharness.figure.spec_toolkit import SpecToolkit
-from paperharness.figure.style import add_reference, parse_reference
+from paperharness.figure.style import add_reference, parse_reference, preset
 from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
-from paperharness.fonts import tex_available
+from paperharness.fonts import get_font_set, tex_available
 from paperharness.imagegen import ImageSettings
 from paperharness.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
@@ -59,7 +59,7 @@ from paperharness.sources.latex_input import render_figures
 from paperharness.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
 from paperharness.tools.common import IMAGE_SUFFIXES, png_bytes
 from paperharness.utils.clock import now
-from paperharness.utils.config import packs_dir
+from paperharness.utils.config import get_font_set_name, packs_dir
 from paperharness.utils.images import image_size
 from paperharness.utils.io import (
     write_bytes_atomic,
@@ -136,6 +136,33 @@ class AgentOptions:
 # ---------------------------------------------------------------------------
 # 1. The pack
 # ---------------------------------------------------------------------------
+
+
+def figure_options(
+    config: Mapping[str, Any],
+    *,
+    aspect: float | None = None,
+    font: str | None = None,
+    style_preset: str | None = None,
+    **given: Any,
+) -> FigureOptions:
+    """What the user asked for, completed from ``config.toml`` and checked, so a
+    typo fails before any paid session: the aspect ratio (else ``[image]
+    aspect``), the font set (else ``[font] set``), and the built-in style.
+
+    Raises:
+        ValueError: If one of them is not allowed or does not exist.
+    """
+    font = font or get_font_set_name(config)
+    get_font_set(font)
+    if style_preset:
+        preset(style_preset)
+    return FigureOptions(
+        aspect_ratio=ImageSettings.from_config(config).resolve_aspect(aspect),
+        font=font,
+        style_preset=style_preset or None,
+        **given,
+    )
 
 
 def create_pack(
@@ -311,7 +338,7 @@ def run(
             edited is invalid, or no image model is configured.
         BlueprintError: If no candidate could be drawn.
     """
-    if pack.meta["result"] is not None:
+    if pack.result:
         raise ValueError(
             f"{pack.root.name} was already delivered ({pack.status}); record your "
             "decision with `paperharness decide`"
@@ -330,7 +357,7 @@ def run(
         return pack.status
     spec = load_spec(pack.spec_path)
     _end("spec", events)
-    if not (pack.meta.get("blueprint") or {}).get("chosen"):
+    if pack.chosen is None:
         _enter("blueprint", events, control)
         make_blueprint(pack, spec, images, agent.picker, events=events)
         _end("blueprint", events)
@@ -339,14 +366,14 @@ def run(
     deliver(pack, renderer, record)
     _end("deliver", events)
     if events is not None:
-        result = pack.meta["result"] or {}
+        result = pack.result
         events(
             "result",
             {
                 "status": result.get("status"),
                 "revision": result.get("revision"),
                 "exports": result.get("exports"),
-                "gate_passed": (result.get("verdict") or {}).get("passed"),
+                "gate_passed": pack.gate_passed,
                 "copied_to": result.get("copied_to"),
             },
         )
@@ -434,14 +461,10 @@ def make_blueprint(
     Raises:
         BlueprintError: If no candidate could be drawn.
     """
-    blueprint = pack.meta.get("blueprint") or {}
-    if not any(c.get("image") for c in blueprint.get("candidates", [])):
+    if not any(c.get("image") for c in pack.blueprint.get("candidates", [])):
         make_candidates(pack, spec, images)
     if events is not None:
-        events(
-            "candidates",
-            {"candidates": pack.meta["blueprint"]["candidates"]},
-        )
+        events("candidates", {"candidates": pack.blueprint["candidates"]})
     chosen = choose_blueprint(pack, spec, images, asker)
     if events is not None:
         events("blueprint", {"chosen": chosen["name"], "image": chosen["image"]})
@@ -552,7 +575,7 @@ def _record_session(pack: Pack, record: RunRecord) -> None:
         "gate_refusals": record.gate_refusals,
         "cost_usd": record.planner_stats.get("total_cost_usd"),
     }
-    pack.update(sessions=[*pack.meta["sessions"], summary])
+    pack.update(sessions=[*pack.sessions, summary])
 
 
 # ---------------------------------------------------------------------------
@@ -645,7 +668,7 @@ def decide(
     Raises:
         ValueError: If nothing was delivered yet.
     """
-    if pack.meta["result"] is None:
+    if not pack.result:
         raise ValueError(f"{pack.root.name} has no delivered figure to decide on yet")
     target = copy_to or (Path(pack.options.copy_to) if pack.options.copy_to else None)
     copied = copy_into_project(pack, target) if choice == "accept" and target else None
