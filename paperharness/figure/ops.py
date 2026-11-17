@@ -86,11 +86,11 @@ def _tag(root: ET.Element, name: str) -> str:
     return f"{{{namespace}}}{name}" if namespace else name
 
 
-def _fragment(root: ET.Element, fragment: str) -> ET.Element:
-    """Parse a formula fragment into the document's namespace."""
+def parse_fragment(root: ET.Element, text: str) -> ET.Element:
+    """Parse one SVG element (a formula, an icon) into the document's namespace."""
     namespace = _namespace(root)
     default = f' xmlns="{namespace}"' if namespace else ""
-    wrapper = f'<svg{default} xmlns:xlink="{XLINK_NS}">{fragment}</svg>'
+    wrapper = f'<svg{default} xmlns:xlink="{XLINK_NS}">{text}</svg>'
     return ET.fromstring(wrapper)[0]
 
 
@@ -100,7 +100,8 @@ class FigureOps:
     def __init__(self, toolkit: FigureToolkit) -> None:
         self._toolkit = toolkit
 
-    def _load(self) -> ET.Element:
+    def load(self) -> ET.Element:
+        """The source as a tree; refused while the layout awaits its compile."""
         pack = self._toolkit.pack
         if pack.awaiting_layout:
             # Edits now would be overwritten by the compiled figure.svg.
@@ -111,7 +112,7 @@ class FigureOps:
             )
         return parse_tree(pack.read_source())
 
-    def _save(self, root: ET.Element) -> None:
+    def save(self, root: ET.Element) -> None:
         self._toolkit.pack.write_source(serialize(root))
 
     @tool
@@ -122,7 +123,7 @@ class FigureOps:
             id: Object ID, or the ID of a <text> element.
             text: New text; each line becomes a <tspan>.
         """
-        root = self._load()
+        root = self.load()
         element = find_by_id(root, id)
         if element is None:
             return tool_error("unknown_id", f"no element with id {id!r}")
@@ -160,7 +161,7 @@ class FigureOps:
                     {"x": x, "dy": "0" if index == 0 else "1.2em"},
                 )
                 span.text = line
-        self._save(root)
+        self.save(root)
         return ToolResult(data={"changed": [id]})
 
     @tool
@@ -173,7 +174,7 @@ class FigureOps:
         """
         if blocked := PROTECTED_ATTRIBUTES & set(attributes):
             return tool_error("protected_attribute", f"cannot set {sorted(blocked)}")
-        root = self._load()
+        root = self.load()
         element = find_by_id(root, id)
         if element is None:
             return tool_error("unknown_id", f"no element with id {id!r}")
@@ -182,7 +183,7 @@ class FigureOps:
                 element.attrib.pop(name, None)
             else:
                 element.set(name, value)
-        self._save(root)
+        self.save(root)
         return ToolResult(data={"changed": [id]})
 
     @tool
@@ -194,7 +195,7 @@ class FigureOps:
             dx: Horizontal offset.
             dy: Vertical offset.
         """
-        root = self._load()
+        root = self.load()
         missing = [i for i in ids if find_by_id(root, i) is None]
         if missing:
             return tool_error("unknown_id", f"no elements with ids {missing}")
@@ -205,7 +206,7 @@ class FigureOps:
             # (dx, dy) are in the parent's units even if the element is scaled.
             existing = element.get("transform", "")
             element.set("transform", f"translate({dx:g} {dy:g}) {existing}".strip())
-        self._save(root)
+        self.save(root)
         return ToolResult(data={"changed": ids})
 
     @tool
@@ -218,7 +219,7 @@ class FigureOps:
             formulas: The formulas to place, in one call.
         """
         pack = self._toolkit.pack
-        root = self._load()
+        root = self.load()
         font = get_font_set(pack.options.font).name
         # All or nothing: a typo in one formula must not leave the others half placed.
         problems: list[str] = []
@@ -241,7 +242,7 @@ class FigureOps:
             fragment, width, height = place_formula(
                 result, latex=item.latex, font_size=item.font_size, x=item.x, y=item.y
             )
-            placements.append((target, _fragment(root, fragment)))
+            placements.append((target, parse_fragment(root, fragment)))
             report.append(
                 {
                     "latex": item.latex,
@@ -260,7 +261,7 @@ class FigureOps:
                 if child.get("ph-formula") == key:
                     target.remove(child)
             target.append(element)
-        self._save(root)
+        self.save(root)
         return ToolResult(data={"placed": report, "font": font})
 
     @tool
@@ -271,7 +272,7 @@ class FigureOps:
             ids: Object IDs to delete.
             cascade_edges: Also delete edges whose ph-from/to names a deleted object.
         """
-        root = self._load()
+        root = self.load()
         doomed = set(ids)
         # The cascade follows only the IDs passed in: an edge attached to a node
         # nested inside a deleted group stays, and edge_references then reports
@@ -292,7 +293,7 @@ class FigureOps:
                 removed.append(element.get("id"))
         if not removed:
             return tool_error("unknown_id", f"no elements with ids {sorted(ids)}")
-        self._save(root)
+        self.save(root)
         return ToolResult(data={"removed": removed})
 
     @tool
@@ -319,7 +320,7 @@ class FigureOps:
             fill: Fill color.
             parent: ID of a group to insert into; the root when empty.
         """
-        root = self._load()
+        root = self.load()
         if find_by_id(root, id) is not None:
             return tool_error("duplicate_id", f"id {id!r} already exists")
         container = find_by_id(root, parent) if parent else root
@@ -345,7 +346,7 @@ class FigureOps:
             "dominant-baseline": "middle", "font-size": f"{max(12, min(20, round(height * 0.28)))}",
         })  # fmt: skip
         text.text = label
-        self._save(root)
+        self.save(root)
         return ToolResult(data={"added": [id]})
 
     @tool
@@ -407,7 +408,7 @@ class FigureOps:
                 "text-anchor": "middle", "font-size": "13",
             })  # fmt: skip
             caption.text = label
-        self._save(root)
+        self.save(root)
         return ToolResult(data={"added": [id]})
 
 

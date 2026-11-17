@@ -29,6 +29,9 @@ api = "openai"
 base_url = "https://images.example/v1"
 model = "test-image"
 api_key = "sk-test"
+
+[icons]
+online = false
 """
 
 
@@ -49,7 +52,7 @@ def isolated_home(
 @pytest.fixture(autouse=True)
 def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """Every candidate is the demo's blueprint; the calls are recorded, nothing is sent."""
-    from paperharness.figure import blueprint
+    from paperharness.figure import asset_tools, blueprint
     from paperharness.imagegen import ImageResult
 
     calls: list[dict[str, Any]] = []
@@ -69,6 +72,7 @@ def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         )
 
     monkeypatch.setattr(blueprint, "generate_image", generate)
+    monkeypatch.setattr(asset_tools, "generate_image", generate)
     return calls
 
 
@@ -105,6 +109,7 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
         renderer: object | None = None,
         pack: Pack | None = None,
         reviewer: Any = None,
+        **assets: Any,
     ) -> FigureToolkit:
         data = spec_data() if spec is True else (spec or None)
         pack = pack or make_pack(data)
@@ -117,6 +122,7 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
             paper=pack.paper(),
             trace_path=pack.state_dir / "trace.jsonl",
             reviewer=reviewer,
+            **assets,
         )
         created.append(toolkit)
         return toolkit

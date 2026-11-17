@@ -112,6 +112,16 @@ class Pack:
         return self.assets_dir / "tex"
 
     @property
+    def generated_dir(self) -> Path:
+        """Pictures drawn for the figure by ``generate_asset`` (M5)."""
+        return self.assets_dir / "generated"
+
+    @property
+    def provenance_path(self) -> Path:
+        """Where every placed icon and generated picture came from."""
+        return self.assets_dir / "provenance.json"
+
+    @property
     def styles_path(self) -> Path:
         """The styles measured from the blueprint's pixels when it was compiled."""
         return self.blueprint_dir / "style.json"

@@ -57,6 +57,12 @@ sizes. Look at the side-by-side image after every change.
 - **Formulas last.** After the shapes and words, place every `$...$` with one
   `place_formulas` call, sized like the text beside it; place one again to
   move it.
+- **Icons and pictures.** Keep the blueprint's crops where they look right.
+  Where one is blurred, holds text, or is missing: a simple symbol (database,
+  document, gear) is a vector icon (`find_icons`, then `place_icon` in the
+  node's outline color); a photo-like object or small scene is
+  `generate_asset`, which costs a minute and money, so ask for exactly what
+  the box needs, without text.
 - **Shadows and textures without `filter` or `pattern`**: fake a shadow with an
   offset, slightly darker copy of the shape; draw a grid with rectangles or
   lines.

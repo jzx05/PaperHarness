@@ -36,6 +36,9 @@ disagreements with documentation instead of assuming either is correct.
 - `paperharness/pack.py`: one directory per figure task (inputs, references,
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `paperharness/sources/`: PDF and idea extraction, masking, sketch crops.
+- `paperharness/assets/`: local assets, independent of the figure task: vector
+  icons (local folder and CDN), isolated pictures drawn by an image model with
+  their background cleared, and their provenance.
 - `paperharness/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `paperharness/ocr.py`
   reads their text.

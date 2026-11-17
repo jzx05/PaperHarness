@@ -5,9 +5,9 @@ Coverage, size, and fidelity are scene checks registered with
 ``paperharness.canvas.checks`` and run on every capture, so the agent sees them
 after each edit; they read the frozen spec and layout targets from
 ``CheckContext`` and stay silent without them. The integrity of the frozen
-files, the formulas, and the export checks run when the gate judges a revision
-(:func:`integrity_findings`, :func:`formula_findings`, :func:`export_findings`):
-the last prints the source to PDF and inspects the file.
+files, the formulas, the pictures' provenance, and the export checks run when
+the gate judges a revision (:func:`judge`); the export prints the source to
+PDF and inspects the file.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from functools import reduce
 from typing import Any
 from xml.etree import ElementTree
 
+from paperharness.assets.provenance import Provenance
 from paperharness.canvas.checks import (
     CheckContext,
     CheckReport,
@@ -29,6 +30,7 @@ from paperharness.canvas.checks import (
 from paperharness.canvas.geometry import BBox
 from paperharness.canvas.render import PdfOutput
 from paperharness.canvas.scene import Scene
+from paperharness.canvas.svg import XLINK_NS, local_name
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas
 from paperharness.fonts import (
     FORMULA_ID_PREFIX,
@@ -367,5 +369,41 @@ def judge(
     )
     report.findings.extend(integrity_findings(pack))
     report.findings.extend(formula_findings(spec, source, pack.options.font))
+    report.findings.extend(provenance_findings(pack, source))
     report.checks.append("export")
     return report
+
+
+#: Pictures whose source is known without a record: crops of the blueprint
+#: (``ph-source`` names the region) and the paper's own figure files.
+KNOWN_SOURCES = ("assets/blueprint/", "extracted/figures/")
+
+
+def provenance_findings(pack: Pack, source: str) -> list[Finding]:
+    """Every embedded picture must say where it came from (``docs/design.md`` §6):
+    a blueprint crop, a figure of the paper, or a generated picture recorded in
+    ``assets/provenance.json``. Anything else (a file the agent made, a data
+    URI) could be any picture, so the gate refuses it."""
+    try:
+        root = ElementTree.fromstring(source)
+    except ElementTree.ParseError:
+        return []  # formula_findings already reports a source that does not parse
+    recorded = Provenance(pack.provenance_path).files()
+    findings = []
+    for element in root.iter():
+        if local_name(element.tag) != "image":
+            continue
+        href = element.get("href") or element.get(f"{{{XLINK_NS}}}href") or ""
+        if href.startswith(KNOWN_SOURCES) or href in recorded:
+            continue
+        findings.append(
+            Finding(
+                "assets",
+                "error",
+                f"<image id={element.get('id')!r}> embeds {href[:60]!r}, whose source "
+                "is unknown: crop pictures from the blueprint in layout.json, or draw "
+                "them with generate_asset.",
+                (element.get("id"),) if element.get("id") else (),
+            )
+        )
+    return findings

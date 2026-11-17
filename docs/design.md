@@ -247,7 +247,11 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 - **精修**：agent 在编译结果上用现有的编辑操作改：修门槛项、补公式（`place_formulas`，工具直接把片段写进图里）、调细节。每次改动后的观测附"蓝本 | 渲染"左右并排图。偏离蓝本只为两件事：修门槛没过的问题，修蓝本里的内容错误（错字、漏画的组件按规格补）。
 - **待做**：插画去背景（rembg）、从像素里测渐变和阴影。现在插画按矩形裁，渐变和阴影由 agent 自己补。
 
-**局部素材**（M5）：图标、示意小图放进 SVG 里指定的框；生成素材里不能有文字，由 OCR 检查；每个素材记录模型、提示词、尺寸和费用。透明背景优先用 gpt-image 新型号自带的 `background: "transparent"`，不行再用 rembg。
+**局部素材**（M5，`paperharness/assets/` 和 `figure/asset_tools.py`）：蓝本缺的、或者裁得不好的图标和示意小图，由绘图 agent 用工具按需补，2026-11-17 定：
+
+- **矢量图标**：`find_icons` 按名字找，`place_icon` 重新着色后直接写进 SVG。来源先本地后网络：`<home>/icons/<图标集>/<名字>.svg`（用户自己放的，任何图标集都行），没有再从 jsDelivr 取 Lucide、Tabler（版本固定），缓存在 `<home>/cache/icons/`。图标是不可信输入，只保留基本形状和画图属性。`[icons] online = false` 关掉下载。
+- **生成的图片**：`generate_asset` 用第一个生图模型画单独一个主体，再放进指定的框。透明背景：gpt-image 直接要 `background: "transparent"`，其他模型画在白底上，再从边缘把连通的近白色区域变透明（只用 Pillow，不加依赖；接口留着，以后可以换 rembg），最后裁掉空白边。OCR 在原图上查字，有字就拒绝。
+- **出处**：都记进 `assets/provenance.json`，报告里列出；门槛要求每个 `<image>` 都有已知出处（§8）。
 
 ## 11. 视觉评审
 
@@ -355,6 +359,9 @@ api_key = "sk-..."                      # 也可以用 key_env 指定一个环�
 # model = "gemini-3-pro-image"
 # api_key = "..."
 
+[icons]
+online = true                           # false：只用 <home>/icons 和缓存，不从 jsDelivr 下载图标
+
 [judge]
 base_url = "https://api.commonstack.ai/v1"
 model = "google/gemini-3.1-pro-preview"
@@ -414,7 +421,7 @@ model = "google/gemini-3.1-pro-preview"
 |---|---|
 | 评测裁判走哪个接口：CommonStack 的 key 2026-11-10 试过，Gemini 也返回 403 | M8 |
 | 内置风格的具体分类和名称 | M4 |
-| 所用图像接口是否支持透明背景；RapidOCR 的判定阈值 | M5 |
+| 中转站上 gpt-image 是否支持透明背景（不支持也能用，白底会被抠掉）；OCR 判定"有字"的阈值（现在是至少 2 个字符的词） | M5 真实运行 |
 | PPTX 的形状映射，以及和 SVG 渲染图比对的阈值 | M7 |
 | 中转站上 gpt-image 能否按任意尺寸出图、Gemini 能否经中转调用 | M3.5，用你的 key 实测 |
 | 插画去背景、从像素里测渐变和阴影 | M3.5 之后 |

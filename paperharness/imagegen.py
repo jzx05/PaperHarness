@@ -350,6 +350,7 @@ def generate_image(
     images: Sequence[tuple[str, bytes]] = (),
     references: Sequence[tuple[str, bytes]] = (),
     system: str = "",
+    transparent: bool = False,
     transport: httpx.BaseTransport | None = None,
 ) -> ImageResult:
     """Generate one image; failures come back in the result, never raised.
@@ -362,6 +363,9 @@ def generate_image(
             candidate an edit starts from.
         references: Style reference images, after ``images``; the prompt says
             what to take from them.
+        transparent: Ask for a transparent background. Only gpt-image takes
+            the request; callers clear the background themselves where the
+            model draws one (``paperharness.assets.background``).
         system: Fixed instructions over every prompt. Gemini takes them as
             ``systemInstruction``; the OpenAI images API has no such field, so
             they go before the prompt, separated by a blank line. Without input
@@ -388,7 +392,12 @@ def generate_image(
                     provenance["canvas"] = True
                 text = f"{system.strip()}\n\n{prompt}" if system.strip() else prompt
                 image, details = _openai(
-                    client, text, aspect_ratio, model, [*images, *references]
+                    client,
+                    text,
+                    aspect_ratio,
+                    model,
+                    [*images, *references],
+                    transparent=transparent,
                 )
             else:
                 image, details = _gemini(
@@ -434,6 +443,8 @@ def _openai(
     aspect_ratio: float,
     model: ImageModel,
     images: Sequence[tuple[str, bytes]],
+    *,
+    transparent: bool = False,
 ) -> tuple[bytes, dict[str, Any]]:
     width, height = openai_size(aspect_ratio, model.size)
     endpoint = "edits" if images else "generations"
@@ -449,6 +460,9 @@ def _openai(
         "quality": model.quality,
         "n": 1,
     }
+    if transparent:
+        fields |= {"background": "transparent", "output_format": "png"}
+        details["background"] = "transparent"
     url = f"{model.base_url}/images/{endpoint}"
     headers = {"Authorization": f"Bearer {model.api_key}"}
     if images:

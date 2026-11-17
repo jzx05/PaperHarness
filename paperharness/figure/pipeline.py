@@ -361,7 +361,9 @@ def run(
         _enter("blueprint", events, control)
         make_blueprint(pack, spec, images, agent.picker, events=events)
         _end("blueprint", events)
-    record = draw(pack, spec, agent, renderer, events=events, control=control)
+    record = draw(
+        pack, spec, agent, renderer, events=events, control=control, images=images
+    )
     _enter("deliver", events, control)
     deliver(pack, renderer, record)
     _end("deliver", events)
@@ -494,6 +496,7 @@ def figure_toolkit(
     events: Emit | None = None,
     control: RunControl | None = None,
     reviewer: Reviewer | None = None,
+    images: ImageSettings | None = None,
 ) -> FigureToolkit:
     """The drawing environment of a pack: tools, checks, and the gate.
 
@@ -510,6 +513,7 @@ def figure_toolkit(
         events=events,
         control=control,
         reviewer=reviewer,
+        asset_model=images.models[0] if images and images.models else None,
     )
 
 
@@ -521,6 +525,7 @@ def draw(
     *,
     events: Emit | None = None,
     control: RunControl | None = None,
+    images: ImageSettings | None = None,
 ) -> RunRecord:
     """The draw session: the agent draws ``figure.svg`` until the gate lets it stop."""
     run_dir = pack.new_run_dir("draw")
@@ -532,6 +537,7 @@ def draw(
         events=events,
         control=control,
         reviewer=agent.reviewer(),
+        images=images,
     )
     try:
         width, height = spec.canvas(CANVAS_WIDTH)
