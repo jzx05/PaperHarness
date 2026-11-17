@@ -41,7 +41,7 @@ def render_report(pack: Pack) -> str:
         f"# {spec.title if spec else pack.paper().title}",
         _status(pack, result),
         "![The figure](exports/figure.png)"
-        if "exports/figure.png" in result.get("exports", [])
+        if pack.relative(pack.figure_png_path) in result.get("exports", [])
         else None,
         _overview(pack, result),
         _verdict(pack, result),
@@ -325,7 +325,7 @@ def _blueprint(pack: Pack) -> str:
 
 def _questions(pack: Pack) -> str | None:
     """What the spec session asked, what you answered, and whether you were asked at all."""
-    data = load_brief(pack.brief_path)
+    data = load_brief(pack.answers_path)
     if data is None:
         return "## Questions\n\nNot asked: this run did not use a terminal for clarification."
     try:
@@ -338,7 +338,7 @@ def _questions(pack: Pack) -> str | None:
     lines = [
         "## Questions",
         "",
-        f"Asked before the spec (answers in `{pack.brief_path.name}`).",
+        f"Asked before the spec (answers in `{pack.answers_path.name}`).",
         "",
         *questions_markdown(questions, data),
     ]

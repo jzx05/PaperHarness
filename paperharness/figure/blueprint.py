@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -38,6 +37,7 @@ from paperharness.figure.style import StyleInputs, style_inputs
 from paperharness.imagegen import ImageModel, ImageResult, ImageSettings, generate_image
 from paperharness.ocr import TextBox, read_text, words
 from paperharness.pack import Pack
+from paperharness.utils.clock import now
 from paperharness.utils.io import (
     read_json,
     write_bytes_atomic,
@@ -229,7 +229,7 @@ def _draw(
         "prompt": f"blueprint/candidates/{name}.txt",
         "error": result.error if result.png is None else None,
         "attempts": attempt,
-        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "created_at": now(),
     }
     lines: list[TextBox] = []
     if result.png is not None:

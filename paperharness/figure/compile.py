@@ -32,6 +32,7 @@ from typing import Any
 
 from paperharness.canvas.geometry import BBox
 from paperharness.canvas.svg import SVG_NS, serialize, sub_element
+from paperharness.figure.arial import ink_width_em
 from paperharness.figure.layout import Layout, Scale, box
 from paperharness.figure.measure import (
     FrameStyle,
@@ -50,9 +51,6 @@ from paperharness.utils.io import write_bytes_atomic
 FONT_FAMILY = "Liberation Sans, Arimo, Helvetica, Arial, sans-serif"
 #: Where crops of illustrations go, relative to the pack.
 ASSET_DIR = "assets/blueprint"
-#: Average advance of a Liberation Sans character, in em; only used to decide
-#: whether a default label needs a second line.
-CHAR_EM = 0.55
 #: Arrow color when no line could be measured along a route.
 DEFAULT_LINE = "#4a5568"
 
@@ -465,7 +463,7 @@ def _default_lines(label: str, width: float, size: float) -> list[str]:
     one line would not fit the frame."""
     if not label:
         return []
-    if len(label) * CHAR_EM * size <= width * 0.9 or " " not in label:
+    if ink_width_em(label) * size <= width * 0.9 or " " not in label:
         return [label]
     words = label.split(" ")
     best = min(

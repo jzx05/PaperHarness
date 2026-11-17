@@ -91,10 +91,6 @@ class Tool:
         """JSON Schema of the arguments, without pydantic's generated titles."""
         return _strip_titles(self.args_model.model_json_schema())
 
-    def with_handler(self, handler: Callable[..., ToolResult]) -> Tool:
-        """Keep the declaration but route calls to another handler (guards, bindings)."""
-        return replace(self, handler=handler, unbound_method=False)
-
     def __get__(self, instance: Any, owner: type | None = None) -> Tool:
         if instance is None:
             return self

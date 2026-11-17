@@ -33,6 +33,7 @@ from typing import Any
 from paperharness import __version__
 from paperharness.session.history import RevisionHistory, sha256
 from paperharness.sources.paper import Paper
+from paperharness.utils.clock import now
 from paperharness.utils.config import run_stamp
 from paperharness.utils.io import read_json, write_json_atomic, write_text_atomic
 
@@ -44,24 +45,15 @@ LAYOUT_NAME = "layout.json"
 #: Files frozen once submitted, by their ``pack.json`` key: the agent may not
 #: change them afterwards, and the hash recorded there proves it did not.
 FROZEN = {"spec": SPEC_NAME, "layout": LAYOUT_NAME}
-
-#: Statuses of a pack, in the order a run moves through them.
-STATUSES = (
-    "new",  # created; the spec has not been frozen yet
-    "spec_ready",  # the spec is frozen; drawing has not finished
-    "passed",  # the gate passed on the final figure
-    "needs_decision",  # the gate still failed when the session ended
-    "accepted",  # the user accepted the figure
-    "rejected",  # the user rejected the figure
-)
+#: Formats ``--copy-to`` and ``decide --copy-to`` deliver, by the target's suffix.
+DELIVERABLES = (".pdf", ".png", ".svg")
 
 
 @dataclass(frozen=True)
 class FigureOptions:
     """What the user asked for; stored in ``pack.json`` and read by every stage."""
 
-    #: Printed width in centimeters, recorded for the prompts and the report;
-    #: it sets no font-size floor (text follows the blueprint, 2026-11-16).
+    #: Printed width in centimeters, recorded for the prompts and the report.
     #: The default is the full text width of a two-column paper.
     width_cm: float = 17.5
     #: Canvas width / height; ``None`` lets the agent propose one in the spec.
@@ -153,6 +145,27 @@ class Pack:
         return self.root / "exports"
 
     @property
+    def figure_pdf_path(self) -> Path:
+        return self.exports_dir / "figure.pdf"
+
+    @property
+    def figure_png_path(self) -> Path:
+        return self.exports_dir / "figure.png"
+
+    def deliverable(self, suffix: str) -> Path | None:
+        """The delivered file of a format (:data:`DELIVERABLES`), or ``None``."""
+        return {
+            ".pdf": self.figure_pdf_path,
+            ".png": self.figure_png_path,
+            ".svg": self.source_path,
+        }.get(suffix.lower())
+
+    def relative(self, path: Path) -> str:
+        """``path`` relative to the pack, with ``/``: how ``pack.json`` and the
+        report refer to files."""
+        return path.relative_to(self.root).as_posix()
+
+    @property
     def state_dir(self) -> Path:
         return self.root / STATE_DIR_NAME
 
@@ -202,13 +215,15 @@ class Pack:
 
     @property
     def summary_path(self) -> Path:
-        """The agent's summary of every requirement once the questions are done;
-        the user confirms it (``confirm_brief``) before the spec is written from it."""
+        """The agent's distilled summary once the questions are done; the user
+        confirms it (``confirm_brief``) before the spec is written from it. Not
+        to be confused with :attr:`answers_path`."""
         return self.notes_dir / "brief.md"
 
     @property
-    def brief_path(self) -> Path:
-        """The answers, one appended per answer so an interrupted run resumes."""
+    def answers_path(self) -> Path:
+        """The user's answers to the questions (``figure.intent.Brief``), one
+        appended per answer so an interrupted run resumes."""
         return self.input_dir / "brief.json"
 
     @property
@@ -277,8 +292,7 @@ class Pack:
 
     @property
     def options(self) -> FigureOptions:
-        # Options a newer version dropped (such as ``draft``) are ignored, so
-        # older packs still open.
+        # Options a newer version dropped are ignored, so older packs still open.
         known = FigureOptions.__dataclass_fields__
         return FigureOptions(
             **{k: v for k, v in self.meta["options"].items() if k in known}
@@ -316,7 +330,7 @@ class Pack:
         the agent (:meth:`protected_paths`), and the hash is what :meth:`intact`
         compares with."""
         digest = sha256(self._frozen_path(key).read_bytes())
-        self.update(**{key: {"sha256": digest, **extra, "frozen_at": _now()}})
+        self.update(**{key: {"sha256": digest, **extra, "frozen_at": now()}})
         return digest
 
     def _frozen_path(self, key: str) -> Path:
@@ -349,7 +363,10 @@ class Pack:
 
     @property
     def status(self) -> str:
-        """Where the task stands; one of :data:`STATUSES`."""
+        """Where the task stands, in the order a run moves through them:
+        ``new`` (no frozen spec), ``spec_ready`` (drawing not finished),
+        ``passed`` or ``needs_decision`` (the gate on the final figure), then
+        ``accepted`` or ``rejected`` (the user's decision)."""
         if decision := self.meta.get("decision"):
             return "accepted" if decision["choice"] == "accept" else "rejected"
         if result := self.meta.get("result"):
@@ -398,7 +415,7 @@ class Pack:
             raise FileExistsError(f"already a pack: {root}")
         meta = {
             "paperharness": __version__,
-            "created_at": _now(),
+            "created_at": now(),
             "inputs": inputs,
             "options": asdict(options),
             # Filled as the run moves on: the frozen spec's hash, the
@@ -438,8 +455,3 @@ def _fresh_dir(parent: Path, base: str) -> Path:
     while candidate.exists():
         candidate, index = parent / f"{base}-{index}", index + 1
     return candidate
-
-
-def _now() -> str:
-    """Local time with UTC offset (ISO 8601), as stored in ``pack.json``."""
-    return time.strftime("%Y-%m-%dT%H:%M:%S%z")

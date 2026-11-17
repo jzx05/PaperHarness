@@ -34,7 +34,7 @@ from typing import Any
 from paperharness.canvas.render import Renderer, open_renderer
 from paperharness.figure import pipeline
 from paperharness.figure.intent import Asker, DefaultAsker, DialogueAsker
-from paperharness.figure.pipeline import COPY_FORMATS, AgentOptions
+from paperharness.figure.pipeline import AgentOptions
 from paperharness.figure.spec import load_spec
 from paperharness.figure.style import (
     MAX_REFERENCES,
@@ -43,7 +43,7 @@ from paperharness.figure.style import (
 )
 from paperharness.fonts import DEFAULT_FONT, FONT_SETS, get_font_set
 from paperharness.imagegen import ImageSettings, parse_ratio
-from paperharness.pack import FigureOptions, Pack
+from paperharness.pack import DELIVERABLES, FigureOptions, Pack
 from paperharness.planner.registry import available_planners, parse_planner_options
 from paperharness.sources.paper import Mask
 from paperharness.utils.config import get_font_set_name, load_config
@@ -281,9 +281,9 @@ def _mask(text: str) -> Mask:
 
 def _copy_target(text: str) -> Path:
     path = Path(text).expanduser()
-    if path.suffix.lower() not in COPY_FORMATS:
+    if path.suffix.lower() not in DELIVERABLES:
         raise argparse.ArgumentTypeError(
-            f"must end in {', '.join(COPY_FORMATS)}, got {text!r}"
+            f"must end in {', '.join(DELIVERABLES)}, got {text!r}"
         )
     return path.resolve()
 

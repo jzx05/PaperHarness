@@ -137,7 +137,7 @@ def _asked_before(pack: Pack) -> str:
     text carries the user's own words, so the caller passes it as a variable,
     never inside a template. Empty when nothing was asked yet.
     """
-    brief = load_brief(pack.brief_path)
+    brief = load_brief(pack.answers_path)
     if brief is None:
         return ""
     try:

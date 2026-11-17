@@ -29,6 +29,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from paperharness.fonts.texrender import extract_formulas
+
 #: Accepted aspect ratios (width / height): from 1:3 to 3:1.
 MIN_ASPECT, MAX_ASPECT = 1 / 3, 3.0
 
@@ -207,14 +209,8 @@ def extract_spec_formulas(spec: FigureSpec) -> dict[str, list[str]]:
     Returns:
         A dict keyed by component/relation ID, with LaTeX source (without delimiters).
     """
-    formulas: dict[str, list[str]] = {}
-    for component in spec.components:
-        matches = re.findall(r"(?<!\\)\$(?!\$)([^\$]+)\$", component.label)
-        if matches:
-            formulas[component.id] = matches
-    for relation in spec.relations:
-        if relation.label:
-            matches = re.findall(r"(?<!\\)\$(?!\$)([^\$]+)\$", relation.label)
-            if matches:
-                formulas[f"{relation.source}->{relation.target}"] = matches
-    return formulas
+    labels = {c.id: c.label for c in spec.components} | {
+        f"{r.source}->{r.target}": r.label for r in spec.relations if r.label
+    }
+    found = {owner: extract_formulas(label) for owner, label in labels.items()}
+    return {owner: formulas for owner, formulas in found.items() if formulas}

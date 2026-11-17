@@ -1,11 +1,13 @@
-"""The hard gate's figure-specific classes: spec coverage, size, and export.
+"""The hard gate's figure-specific checks: spec coverage, size, the blueprint
+fidelity warnings, and export.
 
-Coverage and size are scene checks registered with ``paperharness.canvas.checks``
-and run on every capture, so the agent sees them after each edit; they read
-the frozen spec from ``CheckContext.spec`` and stay silent without one. The
-spec's integrity, its formulas, and the export checks run when the gate judges
-a revision (:func:`integrity_findings`, :func:`formula_findings`,
-:func:`export_findings`): the last prints the source to PDF and inspects the file.
+Coverage, size, and fidelity are scene checks registered with
+``paperharness.canvas.checks`` and run on every capture, so the agent sees them
+after each edit; they read the frozen spec and layout targets from
+``CheckContext`` and stay silent without them. The integrity of the frozen
+files, the formulas, and the export checks run when the gate judges a revision
+(:func:`integrity_findings`, :func:`formula_findings`, :func:`export_findings`):
+the last prints the source to PDF and inspects the file.
 """
 
 from __future__ import annotations
@@ -14,7 +16,6 @@ import math
 import re
 from collections.abc import Iterable
 from functools import reduce
-from typing import Any
 from xml.etree import ElementTree
 
 from paperharness.canvas.checks import CheckContext, Finding, register_check
@@ -325,7 +326,3 @@ def integrity_findings(pack: Pack) -> list[Finding]:
         for key in FROZEN
         if pack.frozen(key) and not pack.intact(key)
     ]
-
-
-def finding_dicts(findings: Iterable[Finding]) -> list[dict[str, Any]]:
-    return [finding.to_dict() for finding in findings]
