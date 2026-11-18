@@ -376,3 +376,24 @@ details.panel summary {
     flex: 1;
 }
 .hidden { display: none; }
+
+/* Library review: a dense grid of figures; a dropped one is struck through. */
+.library-counts { color: var(--ink-soft); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.library-controls { gap: var(--space-md); align-items: center; margin: var(--space-sm) 0 var(--space-md); }
+.library-controls .grow { flex: 1; }
+.library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-sm); }
+.library-card {
+    display: flex; flex-direction: column; gap: 4px; text-align: left; padding: var(--space-xs);
+    background: var(--card); border: 2px solid var(--rule); border-radius: var(--radius); cursor: pointer;
+    font: inherit; color: inherit;
+}
+.library-card:hover { border-color: var(--accent); }
+.library-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.library-card img { width: 100%; height: 190px; object-fit: contain; background: #fff; }
+.library-card.dropped { border-color: var(--fail); background: var(--fail-soft); }
+.library-card.dropped img { opacity: 0.35; }
+.library-caption { font-size: 0.78rem; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.library-meta { font-size: 0.72rem; color: var(--ink-faint); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.library-flags { display: flex; gap: 4px; min-height: 1.1rem; }
+.library-flags .flag { font-size: 0.7rem; color: var(--fail); border: 1px solid var(--fail); border-radius: 3px; padding: 0 4px; }
+.library-open { font-size: 0.75rem; color: var(--accent); align-self: flex-start; }

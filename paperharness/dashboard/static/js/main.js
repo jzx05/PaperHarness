@@ -53,6 +53,7 @@ class Dashboard {
         if (tab) tab.classList.add("active");
         this.view = name;
         if (name === "history") this.loadHistory();
+        if (name === "library") window.libraryReview?.load();
     }
 
     // ------------------------------------------------------------------

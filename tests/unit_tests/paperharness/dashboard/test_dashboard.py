@@ -366,3 +366,23 @@ def test_the_form_takes_style_references_and_a_built_in_style(
     kept = client.post(f"/api/packs/{name}/favorite", json={"candidate": "c1"})
     assert kept.status_code == 200 and kept.json()["favorite"].endswith("-c1.png")
     assert client.post("/api/packs/none/favorite", json={}).status_code == 404
+
+
+def test_the_library_page_reviews_figures_doubtful_first(client, tmp_path) -> None:
+    from paperharness.library.store import Exemplar, Library
+
+    library = Library.default()
+    png = (DEMO_DIR / "blueprint.png").read_bytes()
+    for name in ("a", "b"):
+        library.add(Exemplar(f"src/{name}", f"Paper {name}", f"Caption {name}"), png)
+    library.get("src/b").quality = {"short_side": 100.0, "edge": 10.0}  # flagged
+    library.save()
+    page = client.get("/api/library").json()
+    assert [i["id"] for i in page["items"]] == ["src/b", "src/a"]
+    assert page["items"][0]["flags"] == ["small", "blurry"]
+    assert client.get("/api/library/image/src/a").status_code == 200
+    assert client.get("/api/library/image/../../config.toml").status_code == 404
+    counts = client.post("/api/library/review",
+                         json={"reviews": {"src/a": "keep", "src/b": "drop"}}).json()["counts"]  # fmt: skip
+    assert counts == {"": 0, "keep": 1, "drop": 1}
+    assert [e.id for e in Library.default().usable()] == ["src/a"]
