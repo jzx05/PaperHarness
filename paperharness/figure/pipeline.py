@@ -617,7 +617,35 @@ def deliver(pack: Pack, renderer: Renderer, record: RunRecord) -> None:
     if passed and pack.options.copy_to:
         result["copied_to"] = str(copy_into_project(pack, Path(pack.options.copy_to)))
     pack.update(result=result)
+    slim_revisions(pack, verdict["revision"])
     write_report(pack)
+
+
+#: Images a revision stores that its source renders again on demand.
+REVISION_IMAGES = {"render.png", "overlay.png", "compare.png"}
+
+
+def slim_revisions(pack: Pack, delivered: int | None) -> None:
+    """Keep the images of the revisions worth looking back at, and drop the rest.
+
+    A session records a revision for every edit, each with three images
+    (about 1.5 MB): a run of 30 edits left 50 MB. The images serve the agent
+    while it works; afterwards only a few states matter: the session's start,
+    the compiled layout, each state the visual review saw, and the delivered
+    and final ones. Every revision keeps its source, scene, and report.
+    """
+    history = pack.history
+    revisions = history.all()
+    if not revisions:
+        return
+    keep = {revisions[0].index, revisions[-1].index}
+    keep |= {r.index for r in revisions if r.action in ("baseline", "submit_layout")}
+    keep |= {entry["revision"] for entry in pack.review_rounds}
+    if delivered is not None:
+        keep.add(delivered)
+    freed = history.prune(REVISION_IMAGES, keep=keep)
+    logger.info("kept the images of %d of %d revisions (%.0f MB freed)",
+                len(keep), len(revisions), freed / 1e6)  # fmt: skip
 
 
 def export_figure(pack: Pack, renderer: Renderer, revision: int | None) -> list[str]:
