@@ -5,19 +5,21 @@ source. The agent refines the result; it does not write the first draft.
 
 What comes from where:
 
-* structure (which node, group, edge, label, and illustration; their ids and
-  ``ph-*`` annotations) from the layout and the spec, following the
-  representation contract (``docs/representation.md``);
+* structure (which node, extra, group, edge, label, and illustration; their
+  ids and ``ph-*`` annotations; which group holds what) from the layout and
+  the spec, following the representation contract (``docs/representation.md``);
 * positions from the layout, scaled from blueprint pixels to canvas units
   (:class:`~paperharness.figure.layout.Scale`);
-* fills, outlines, radii, text sizes and colors, arrow colors and widths
-  from the blueprint's pixels (:mod:`paperharness.figure.measure`);
+* fills, outlines, shapes, radii, text sizes and colors, arrow colors and
+  widths from the blueprint's pixels (:mod:`paperharness.figure.measure`);
 * visible text from the layout's ``lines``, else the spec label. Formulas
   (``$...$``) are left out of the text: the agent typesets them with
   ``place_formulas``, which the gate checks.
 
 Illustrations are cropped from the blueprint into ``assets/blueprint/`` and
-embedded with their source region recorded in ``ph-source``.
+embedded with their source region recorded in ``ph-source``. A crop keeps the
+text the SVG does not write (a plot's axes, a legend); the OCR lines the SVG
+writes as text are painted out of it, so no text shows twice.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ from typing import Any
 from paperharness.canvas.geometry import BBox
 from paperharness.canvas.svg import SVG_NS, serialize, sub_element
 from paperharness.figure.arial import ink_width_em
-from paperharness.figure.layout import Layout, Scale, box
+from paperharness.figure.layout import Layout, Scale, box, structure
 from paperharness.figure.measure import (
     CAP_EM,
     FrameStyle,
@@ -46,7 +48,7 @@ from paperharness.figure.measure import (
 from paperharness.figure.spec import FigureSpec
 from paperharness.fonts.files import CAP_EM as TERMES_CAP_EM
 from paperharness.fonts.files import FONT_FAMILY, font_face_css
-from paperharness.ocr import FORMULA, TextBox
+from paperharness.ocr import FORMULA, TextBox, words
 from paperharness.utils.io import write_bytes_atomic
 
 #: Where crops of illustrations go, relative to the pack.
@@ -122,6 +124,13 @@ class _Compiler:
         self.frames: dict[str, BBox] = {}
         self.markers: dict[tuple[str, float], str] = {}
         self.crops = [box(i.box) for i in layout.illustrations]
+        self.structure = structure(layout)
+        #: Blueprint boxes of the OCR lines written as SVG text, painted out
+        #: of the crops that hold them.
+        self.written: list[BBox] = []
+        #: Crops placed so far (asset path, region); their pixels are cut
+        #: once all text is written, so they know which lines to paint out.
+        self.pending: list[tuple[str, BBox]] = []
         width, height = canvas
         self.root = ET.Element(
             f"{{{SVG_NS}}}svg",
@@ -143,14 +152,24 @@ class _Compiler:
         # Groups first: their frames are backgrounds, and their member nodes
         # must sit inside their elements for the coverage check. Edges come
         # after the nodes, so arrows draw over group backgrounds.
-        groups = {group.id: self._group(group) for group in self.layout.groups}
-        group_of = {c.id: c.group for c in self.spec.components}
+        # Largest first, so a group nested in another finds its parent placed.
+        groups: dict[str, ET.Element] = {}
+        for group in sorted(self.layout.groups, key=lambda g: -box(g.box).area):
+            groups[group.id] = self._group(group, self._parent(group.id, groups))
         for node in self.layout.nodes:
-            self._node(node, groups.get(group_of.get(node.id) or "", self.root))
+            self._node(node, self._parent(node.id, groups))
+        for extra in self.layout.extras:
+            self._extra(extra, self._parent(extra.id, groups))
+        for group in self.layout.groups:
+            if group.zooms:
+                self._callout(group.id, group.zooms)
         self._edges()
         for label in self.layout.labels:
             self._label(label)
         self._illustrations(self.root, None)
+        for path, crop in self.pending:
+            erase = [line for line in self.written if crop.covers(line.cx, line.cy)]
+            self.out.assets[path] = self.pixels.crop_png(crop, erase=erase)
         if not self.markers:
             self._marker(DEFAULT_LINE, 2.0)  # the default arrowhead the guides name
         ET.indent(self.root, space="  ")
@@ -161,34 +180,33 @@ class _Compiler:
     # Objects
     # ------------------------------------------------------------------
 
-    def _group(self, group: Any) -> ET.Element:
+    def _parent(self, object_id: str, groups: dict[str, ET.Element]) -> ET.Element:
+        """The element of the group the layout puts ``object_id`` in, else the root."""
+        return groups.get(self.structure.parent.get(object_id, ""), self.root)
+
+    def _group(self, group: Any, parent: ET.Element) -> ET.Element:
         style = self.pixels.frame(box(group.box), shape=group.shape)
         placed = self._place_frame(group.id, style)
-        element = sub_element(self.root, "g", id=group.id, ph_role="group")
-        _frame(element, group.shape, placed, style, self.scale)
+        element = sub_element(parent, "g", id=group.id, ph_role="group")
+        _frame(element, placed, style, self.scale)
         title = (
             group.title
             if group.title is not None
             else plain_label(self.labels[group.id])
         )
-        if title:
+        # A title is drawn only where the blueprint shows one: a title box
+        # with text in it. An untitled inset or panel stays untitled.
+        if title and group.title_box and self._has_text(box(group.title_box)):
             label = sub_element(
                 element,
                 "g",
                 id=f"label-{group.id.removeprefix('group-')}",
                 ph_role="label",
             )
-            if group.title_box:
-                self._text_in(
-                    label, [title], box(group.title_box), fallback=max(self.base, 0.06 * placed.h),
-                    align="start", behind=style.fill,
-                )  # fmt: skip
-            else:
-                # No title box: the title goes in the frame's top-left corner.
-                size = round(max(self.base, 0.06 * placed.h), 1)
-                text = self.pixels.text([], behind=rgb_color(style.fill))
-                _text(label, [title], placed.x + size * 0.8, placed.y + size * 1.2,
-                      size, text.color, "start")  # fmt: skip
+            self._text_in(
+                label, [title], box(group.title_box), fallback=max(self.base, 0.06 * placed.h),
+                align="start", behind=style.fill,
+            )  # fmt: skip
         self._illustrations(element, group.id)
         self.out.styles[group.id] = style.to_dict()
         return element
@@ -199,13 +217,13 @@ class _Compiler:
         element = sub_element(
             parent, "g", id=node.id, ph_role="node", ph_label=self.labels[node.id]
         )
-        _frame(element, node.shape, placed, style, self.scale)
+        _frame(element, placed, style, self.scale)
         self._illustrations(element, node.id)
-        text = self.pixels.text(self._lines_in(style.box), behind=rgb_color(style.fill))
+        label = plain_label(self.labels[node.id])
+        found = self._lines_for(style.box, " ".join(node.lines) or label)
+        text = self.pixels.text(found, behind=rgb_color(style.fill))
         size = self._font(text, max(self.base, min(placed.h * 0.28, 22.0)))
-        lines = node.lines or _default_lines(
-            plain_label(self.labels[node.id]), placed.w, size
-        )
+        lines = node.lines or _default_lines(label, placed.w, size)
         if lines:
             # Centered on the blueprint's text block, else on the frame.
             block = self.scale.box(text.block) if text.block else placed
@@ -214,6 +232,46 @@ class _Compiler:
                 bold=text.bold,
             )  # fmt: skip
         self.out.styles[node.id] = {**style.to_dict(), "text": text.to_dict()}
+
+    def _extra(self, extra: Any, parent: ET.Element) -> None:
+        """A box the blueprint draws beyond the spec, with its own text."""
+        style = self.pixels.frame(box(extra.box), shape=extra.shape)
+        placed = self._place_frame(extra.id, style)
+        element = sub_element(parent, "g", id=extra.id, ph_role="extra")
+        _frame(element, placed, style, self.scale)
+        self._illustrations(element, extra.id)
+        found = (
+            self._lines_for(style.box, " ".join(extra.lines))
+            if extra.lines
+            else self._lines_for(style.box, None)
+        )
+        text = self.pixels.text(found, behind=rgb_color(style.fill))
+        lines = extra.lines or [line.text for line in found]
+        if lines:
+            block = self.scale.box(text.block) if text.block else placed
+            _text(
+                element, lines, block.cx, block.cy,
+                self._font(text, max(self.base, min(placed.h * 0.28, 22.0))),
+                text.color, "middle", bold=text.bold,
+            )  # fmt: skip
+        self.out.styles[extra.id] = {**style.to_dict(), "text": text.to_dict()}
+
+    def _callout(self, inset: str, module: str) -> None:
+        """Two dashed lines from the module to the inset that opens it up,
+        joining the module's side that faces the inset to the inset's
+        corners on that side, as zoom-in callouts are drawn."""
+        source, target = self.frames.get(module), self.frames.get(inset)
+        if source is None or target is None:
+            return
+        element = sub_element(
+            self.root, "g", id=f"callout-{inset.removeprefix('group-')}"
+        )
+        color = self.out.styles[inset].get("stroke") or DEFAULT_LINE
+        for start, end in _callout_lines(source, target):
+            sub_element(
+                element, "line", x1=_n(start[0]), y1=_n(start[1]), x2=_n(end[0]),
+                y2=_n(end[1]), stroke=color, stroke_width="1.2", stroke_dasharray="5 4",
+            )  # fmt: skip
 
     def _edges(self) -> None:
         edges = self.layout.edges
@@ -224,7 +282,12 @@ class _Compiler:
         # misreading and takes the median.
         widths = [line.width for line in lines if line is not None]
         typical = median_high(widths) if widths else 2 / self.scale.mean
-        relation_labels = {(r.source, r.target): r.label for r in self.spec.relations}
+        relations = self.spec.relations
+        matched = self.structure.match(
+            [(r.source, r.target) for r in relations],
+            [(e.source, e.target) for e in edges],
+        )
+        relation_of = {edge: relations[relation] for relation, edge in matched.items()}
         for index, (edge, route, measured) in enumerate(
             zip(edges, routes, lines, strict=True)
         ):
@@ -234,7 +297,8 @@ class _Compiler:
             # A relation's label is drawn only where the blueprint shows one
             # (``label_box``): a label the blueprint has no room for lands on
             # top of other things.
-            text = plain_label(relation_labels.get((edge.source, edge.target), ""))
+            relation = relation_of.get(index)
+            text = plain_label(relation.label) if relation else ""
             if text and edge.label_box:
                 self._text_in(
                     element,
@@ -271,7 +335,7 @@ class _Compiler:
             ph_to=edge.target,
         )
         path: dict[str, Any] = {
-            "d": "M " + " L ".join(f"{_n(x)} {_n(y)}" for x, y in points),
+            "d": _path(points, curve=edge.curve),
             "fill": "none",
             "stroke": color,
             "stroke_width": _n(stroke),
@@ -311,7 +375,7 @@ class _Compiler:
                 continue
             crop = box(item.box)
             path = f"{ASSET_DIR}/{item.id}.png"
-            self.out.assets[path] = self.pixels.crop_png(crop)
+            self.pending.append((path, crop))
             placed = self.scale.box(crop)
             region = ",".join(str(round(v)) for v in crop.to_list(0))
             sub_element(
@@ -329,14 +393,30 @@ class _Compiler:
         self.frames[object_id] = placed
         return placed
 
-    def _lines_in(self, region: BBox) -> list[TextBox]:
-        """OCR lines centered in ``region``, except text inside illustrations."""
-        return [
-            line
-            for line in self.ocr
-            if region.covers(line.box.cx, line.box.cy)
-            and not any(crop.covers(line.box.cx, line.box.cy) for crop in self.crops)
-        ]
+    def _has_text(self, region: BBox) -> bool:
+        return any(region.covers(line.box.cx, line.box.cy) for line in self.ocr)
+
+    def _lines_for(self, region: BBox, text: str | None) -> list[TextBox]:
+        """The OCR lines in ``region`` that show ``text``, which the SVG writes.
+
+        A line is ``text``'s when most of its words are ``text``'s, so a
+        legend that shares one word with a label stays the legend's. Without such a line
+        (the OCR misread it, or ``text`` is ``None``: take what is there) the
+        lines outside crops count, since a crop's own text (a plot's axes, a
+        legend) belongs to the picture. The lines taken are painted out of
+        the crops that hold them.
+        """
+        inside = [line for line in self.ocr if region.covers(line.box.cx, line.box.cy)]
+        wanted = set(words(text or ""))
+        found = [line for line in inside if _share(line.text, wanted) > 0.5]
+        if not found:
+            found = [
+                line
+                for line in inside
+                if not any(crop.covers(line.box.cx, line.box.cy) for crop in self.crops)
+            ]
+        self.written += [line.box for line in found]
+        return found
 
     def _font(self, style: TextStyle, fallback: float) -> float:
         """The blueprint's measured size in canvas units, for Termes; ``fallback``
@@ -368,7 +448,8 @@ class _Compiler:
         left edge for ``start``, its center for ``middle``; vertically centered.
         """
         style = self.pixels.text(
-            self._lines_in(region), behind=rgb_color(behind) if behind else None
+            self._lines_for(region, " ".join(lines)),
+            behind=rgb_color(behind) if behind else None,
         )
         anchor = self.scale.box(style.block or region)
         x = anchor.x if align == "start" else anchor.cx
@@ -408,10 +489,9 @@ def _n(value: float) -> str:
     return f"{round(value, 1):g}"
 
 
-def _frame(
-    parent: ET.Element, shape: str, placed: BBox, style: FrameStyle, scale: Scale
-) -> None:
+def _frame(parent: ET.Element, placed: BBox, style: FrameStyle, scale: Scale) -> None:
     """The frame shape, first in its object as the contract asks."""
+    shape = style.shape
     paint: dict[str, Any] = {"fill": "none" if shape == "none" else style.fill}
     if style.stroke and shape != "none":
         paint["stroke"] = style.stroke
@@ -433,6 +513,9 @@ def _frame(
         ]  # fmt: skip
         points = " ".join(f"{_n(x)},{_n(y)}" for x, y in corners)
         sub_element(parent, "polygon", points=points, **paint)
+    elif shape == "traced" and style.outline:
+        corners = [scale.point(point) for point in style.outline]
+        sub_element(parent, "path", d=_path(corners) + " Z", **paint)
     else:
         radius = style.radius * scale.mean if shape == "rounded" else 0
         rounded = {"rx": _n(radius)} if radius else {}
@@ -474,6 +557,39 @@ def _text(
     for index, line in enumerate(lines):
         span = sub_element(element, "tspan", x=_n(x), dy="0" if index == 0 else "1.2em")
         span.text = line
+
+
+def _callout_lines(module: BBox, inset: BBox) -> list[tuple[Point, Point]]:
+    """Corner-to-corner lines between the facing sides of ``module`` and ``inset``."""
+    dx, dy = inset.cx - module.cx, inset.cy - module.cy
+    if abs(dy) * module.w >= abs(dx) * module.h:  # the inset lies above or below
+        my, iy = (module.y2, inset.y) if dy > 0 else (module.y, inset.y2)
+        return [((module.x, my), (inset.x, iy)), ((module.x2, my), (inset.x2, iy))]
+    mx, ix = (module.x2, inset.x) if dx > 0 else (module.x, inset.x2)
+    return [((mx, module.y), (ix, inset.y)), ((mx, module.y2), (ix, inset.y2))]
+
+
+def _share(line: str, wanted: set[str]) -> float:
+    """The share of an OCR line's words that are in ``wanted``."""
+    found = words(line)
+    return sum(word in wanted for word in found) / len(found) if found else 0.0
+
+
+def _path(points: list[Point], *, curve: bool = False) -> str:
+    """Path data through ``points``: straight segments, or with ``curve`` a
+    smooth curve through every point (Catmull-Rom, as cubic Béziers)."""
+    start = f"M {_n(points[0][0])} {_n(points[0][1])}"
+    if not curve or len(points) < 3:
+        return start + "".join(f" L {_n(x)} {_n(y)}" for x, y in points[1:])
+    # Each piece runs from p1 to p2; its handles follow the tangent through
+    # the neighbors p0 and p3 (the ends repeat themselves as neighbors).
+    padded = [points[0], *points, points[-1]]
+    pieces = []
+    for p0, p1, p2, p3 in zip(padded, padded[1:], padded[2:], padded[3:], strict=False):
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        pieces.append(" C " + " ".join(f"{_n(x)} {_n(y)}" for x, y in (c1, c2, p2)))
+    return start + "".join(pieces)
 
 
 def _default_lines(label: str, width: float, size: float) -> list[str]:

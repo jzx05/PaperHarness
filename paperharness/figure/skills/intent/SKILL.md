@@ -68,7 +68,7 @@ image prompts are written from:
   symbols and at most one or two short equations, listed by name, which the
   spec's labels then carry exactly; what the figure deliberately leaves to the
   caption, formulas included.
-- **Composition**: reading direction, panels (a)(b)(c), the key module's
+- **Composition**: reading direction, one panel per stage, the key module's
   zoom-in inset, aspect ratio.
 - **Look**: what each component is drawn as (a waveform, a token grid, a
   feature-map stack, an icon), so words stay few; palette and what each hue

@@ -16,7 +16,9 @@ from typing import Any
 from paperharness.canvas.geometry import BBox
 
 #: Roles with layout meaning. Elements with an ``id`` but no role become ``element``.
-SEMANTIC_ROLES = ("node", "edge", "group", "label", "title", "legend")
+SEMANTIC_ROLES = ("node", "extra", "edge", "group", "label", "title", "legend")
+#: Roles of framed boxes: what overlaps, overflow, and arrows are judged against.
+FRAMED_ROLES = ("node", "extra")
 
 
 @dataclass
@@ -156,8 +158,8 @@ class Scene:
         """Objects with a layout role (excludes plain ``element`` objects)."""
         return [obj for obj in self.objects.values() if obj.role != "element"]
 
-    def by_role(self, role: str) -> list[SceneObject]:
-        return [obj for obj in self.objects.values() if obj.role == role]
+    def by_role(self, *roles: str) -> list[SceneObject]:
+        return [obj for obj in self.objects.values() if obj.role in roles]
 
     def ancestors(self, object_id: str) -> list[str]:
         """Return semantic ancestor IDs, nearest first."""

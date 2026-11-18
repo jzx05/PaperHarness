@@ -2,10 +2,14 @@
 
 The agent reads the chosen blueprint (``blueprint/blueprint.png``) and its OCR
 lines and writes ``layout.json``: a box for every spec component and group,
-the route of every relation, free-standing labels, and the illustrations to
-crop from the blueprint. Coordinates are blueprint pixels, ``[x, y, w, h]``
-with the origin at the top-left corner and y growing downward, so the agent
-can read them straight off the image and the OCR boxes.
+the boxes the blueprint draws beyond the spec (``extras``), the route of
+every relation, free-standing labels, and the illustrations to crop from the
+blueprint. Coordinates are blueprint pixels, ``[x, y, w, h]`` with the origin
+at the top-left corner and y growing downward, so the agent can read them
+straight off the image and the OCR boxes.
+
+The layout also decides the structure the spec leaves open: which group
+holds what, and which group zooms into a module (:func:`structure`).
 
 ``submit_layout`` validates the file against the spec (:func:`layout_problems`),
 freezes it, and compiles the first ``figure.svg`` from it
@@ -23,11 +27,17 @@ from pydantic import Field
 
 from paperharness.canvas.geometry import BBox
 from paperharness.figure.spec import FigureSpec, Strict, load_model
+from paperharness.figure.structure import Structure
 
 #: ``[x, y, w, h]`` in blueprint pixels.
 Box = Annotated[list[float], Field(min_length=4, max_length=4)]
 #: ``[x, y]`` in blueprint pixels.
 Point = Annotated[list[float], Field(min_length=2, max_length=2)]
+#: How a frame is drawn: ``auto`` fits a regular shape to the blueprint's
+#: outline and traces it when none fits; ``traced`` always traces it.
+Shape = Literal[
+    "auto", "rect", "rounded", "ellipse", "circle", "diamond", "traced", "none"
+]
 
 
 class LayoutNode(Strict):
@@ -35,8 +45,8 @@ class LayoutNode(Strict):
 
     id: str = Field(description="The spec component's id.")
     box: Box = Field(description="The component's frame, tight around its outline.")
-    shape: Literal["rect", "rounded", "ellipse", "circle", "diamond", "none"] = Field(
-        "rounded", description="Frame shape; 'none' for a component without a frame."
+    shape: Shape = Field(
+        "auto", description="Frame shape; 'none' for a component without a frame."
     )
     lines: list[str] = Field(
         default_factory=list,
@@ -50,10 +60,28 @@ class LayoutGroup(Strict):
 
     id: str
     box: Box
-    shape: Literal["rect", "rounded", "none"] = "rounded"
+    shape: Shape = "auto"
     title_box: Box | None = Field(None, description="Where the group's title is drawn.")
     title: str | None = Field(
         None, description="Visible title; default the spec label."
+    )
+    zooms: str | None = Field(
+        None,
+        description="Id of the node or extra this group is a zoom-in inset of; the "
+        "module stays where the main flow draws it.",
+    )
+
+
+class LayoutExtra(Strict):
+    """A box the blueprint draws that the spec has no component for (an
+    overview of a stage, say), kept as drawn with its text."""
+
+    id: str = Field(pattern=r"^extra-[a-z0-9][a-z0-9-]*$")
+    box: Box
+    shape: Shape = "auto"
+    lines: list[str] = Field(
+        default_factory=list,
+        description="Visible text, one entry per line; empty reads it off the blueprint.",
     )
 
 
@@ -68,6 +96,7 @@ class LayoutEdge(Strict):
         "and its tip. The ends are moved onto the frames when compiled.",
     )
     dashed: bool = False
+    curve: bool = Field(False, description="Draw a smooth curve through the points.")
     label_box: Box | None = Field(None, description="Where the relation's label sits.")
 
 
@@ -83,15 +112,20 @@ class LayoutIllustration(Strict):
     """A picture cropped from the blueprint and embedded as is."""
 
     id: str = Field(pattern=r"^illus-[a-z0-9][a-z0-9-]*$")
-    box: Box = Field(description="The crop; it must hold no text.")
+    box: Box = Field(
+        description="The crop. Text in it that the spec does not name stays in the "
+        "picture; spec labels in it are painted over and written as SVG text."
+    )
     inside: str | None = Field(
-        None, description="Id of the node or group it belongs to, so it moves with it."
+        None,
+        description="Id of the node, extra, or group it belongs to, so it moves with it.",
     )
 
 
 class Layout(Strict):
     nodes: list[LayoutNode] = Field(min_length=1)
     groups: list[LayoutGroup] = Field(default_factory=list)
+    extras: list[LayoutExtra] = Field(default_factory=list)
     edges: list[LayoutEdge] = Field(default_factory=list)
     labels: list[LayoutLabel] = Field(default_factory=list)
     illustrations: list[LayoutIllustration] = Field(default_factory=list)
@@ -110,6 +144,16 @@ def box(values: list[float]) -> BBox:
     return BBox.from_list(values)
 
 
+def structure(layout: Layout) -> Structure:
+    """Which group holds what, and which group zooms into which module."""
+    boxes = {
+        item.id: box(item.box)
+        for item in (*layout.nodes, *layout.extras, *layout.groups)
+    }
+    zooms = {g.id: g.zooms for g in layout.groups if g.zooms}
+    return Structure.of(boxes, (g.id for g in layout.groups), zooms)
+
+
 def layout_problems(
     layout: Layout, spec: FigureSpec, size: tuple[int, int]
 ) -> list[str]:
@@ -126,53 +170,70 @@ def layout_problems(
                 f"{where}: the box {values} leaves the {width} x {height} blueprint"
             )
 
-    components = {c.id for c in spec.components}
-    groups = {g.id for g in spec.groups}
-    seen: dict[str, int] = {}
-    for node in layout.nodes:
-        seen[node.id] = seen.get(node.id, 0) + 1
-        check_box(node.id, node.box)
-        if node.id not in components:
-            problems.append(f"{node.id} is not a spec component")
-    for component in sorted(components):
-        if component not in seen:
-            problems.append(f"{component} has no node; every spec component needs one")
-    problems += [f"{key} appears {n} times" for key, n in seen.items() if n > 1]
-    listed = [group.id for group in layout.groups]
+    def check_entries(kind: str, entries: list, wanted: set[str]) -> None:
+        """One entry per spec id of ``kind``, each with a box on the blueprint."""
+        listed = [entry.id for entry in entries]
+        for entry in entries:
+            check_box(entry.id, entry.box)
+            if entry.id not in wanted:
+                problems.append(f"{entry.id} is not a spec {kind}")
+        problems.extend(
+            f"{missing} has no entry; every spec {kind} needs one"
+            for missing in sorted(wanted - set(listed))
+        )
+
+    components, groups = {c.id for c in spec.components}, {g.id for g in spec.groups}
+    extras = {extra.id for extra in layout.extras}
+    check_entries("component", layout.nodes, components)
+    check_entries("group", layout.groups, groups)
+    for extra in layout.extras:
+        check_box(extra.id, extra.box)
     for group in layout.groups:
-        check_box(group.id, group.box)
         if group.title_box is not None:
             check_box(f"{group.id} title_box", group.title_box)
-        if group.id not in groups:
-            problems.append(f"{group.id} is not a spec group")
-    for group in sorted(groups - set(listed)):
-        problems.append(f"{group} has no entry in groups; every spec group needs one")
-    wanted = sorted((r.source, r.target) for r in spec.relations)
-    drawn = sorted((e.source, e.target) for e in layout.edges)
-    for pair in wanted:
-        if pair in drawn:
-            drawn.remove(pair)
-        else:
-            problems.append(f"the relation {pair[0]} -> {pair[1]} has no edge")
-    for source, target in drawn:
-        problems.append(f"the edge {source} -> {target} is not a spec relation")
-    for edge in layout.edges:
+    layout_structure = structure(layout)
+    for inset, module in layout_structure.zooms.items():
+        if module not in components | extras:
+            problems.append(f"{inset}: zooms={module!r} is no node or extra")
+        elif module in layout_structure.members(inset):
+            problems.append(
+                f"{inset} zooms into {module} but holds it; the module sits outside its inset"
+            )
+    wanted = [(r.source, r.target) for r in spec.relations]
+    drawn = [(e.source, e.target) for e in layout.edges]
+    matched = layout_structure.match(wanted, drawn)
+    problems.extend(
+        f"the relation {source} -> {target} has no edge"
+        for index, (source, target) in enumerate(wanted)
+        if index not in matched
+    )
+    used = set(matched.values())
+    for index, edge in enumerate(layout.edges):
         where = f"edge {edge.source} -> {edge.target}"
+        # Arrows to or from an extra are the blueprint's own; any other edge
+        # must stand for a relation.
+        if index not in used and not {edge.source, edge.target} & extras:
+            problems.append(f"{where} is no spec relation")
         for point in edge.points:
             if not (-2 <= point[0] <= width + 2 and -2 <= point[1] <= height + 2):
                 problems.append(f"{where}: the point {point} leaves the blueprint")
         if edge.label_box is not None:
             check_box(f"{where} label_box", edge.label_box)
-    ids = [*components, *groups]
+    owners = components | groups | extras
     for label in layout.labels:
         check_box(label.id, label.box)
     for illustration in layout.illustrations:
         check_box(illustration.id, illustration.box)
-        if illustration.inside is not None and illustration.inside not in ids:
+        if illustration.inside is not None and illustration.inside not in owners:
             problems.append(
-                f"{illustration.id}: inside={illustration.inside!r} is no spec component or group"
+                f"{illustration.id}: inside={illustration.inside!r} is no node, extra, or group"
             )
-    names = [i.id for i in layout.illustrations] + [lab.id for lab in layout.labels]
+    names = [
+        *(i.id for i in layout.illustrations),
+        *(lab.id for lab in layout.labels),
+        *(extra.id for extra in layout.extras),
+        *(node.id for node in layout.nodes),
+    ]
     problems += [
         f"{name} is used twice" for name in sorted(set(names)) if names.count(name) > 1
     ]
@@ -209,7 +270,8 @@ class Scale:
 
 
 def targets(layout: Layout, scale: Scale) -> dict[str, BBox]:
-    """Where each node and group should sit on the canvas, from the frozen layout."""
-    found = {node.id: scale.box(node.box) for node in layout.nodes}
-    found.update({group.id: scale.box(group.box) for group in layout.groups})
-    return found
+    """Where each node, extra, and group should sit on the canvas, from the frozen layout."""
+    return {
+        item.id: scale.box(item.box)
+        for item in (*layout.nodes, *layout.extras, *layout.groups)
+    }

@@ -56,8 +56,18 @@ def _within(path: Path, root: Path) -> bool:
     return path == root or root in path.parents
 
 
+#: The tools of :class:`FileTools`, by name.
+FILE_TOOLS = ("read_text_file", "write_text_file", "list_dir", "view_image")
+
+
 class FileTools:
     """Read, write, and list files, and view images, under a ``FileAccess`` policy.
+
+    They serve agents without file tools of their own, and agents whose own
+    edits the harness cannot see (no hooks): there ``write_text_file`` is the
+    guarded, recorded way to write. An agent whose own file tools pass through
+    the harness's hooks does not get them
+    (:attr:`~paperharness.planner.base.Planner.hooked_file_tools`).
 
     ``write_text_file`` is stateful in the toolkit's sense: it runs exclusively
     and is followed by an observation, so a write to the figure source records

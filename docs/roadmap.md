@@ -105,7 +105,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **找主文件**：认 arXiv 的 `00README.json` 里的 `toplevel`；没有就找含 `\begin{document}` 且没被别的文件 `\input` 的那个，名字像 main、paper、ms、manuscript、article 的优先，最后取最大的。
 - **展开文本**：去掉注释、`comment` 环境和 `\iffalse` 块（被注释掉的 `\input` 不会被跟）；`\input`、`\include`、`\subfile` 换成文件内容，只读工程目录以内的文件（`../` 和指向目录外的链接都不读）；作者自己的 `\newcommand`、`\def`、`\DeclareMathOperator`（也读工程里的 `.sty`）在文字和公式里一并展开，展开有大小上限。
 - **转成素材**：pylatexenc 解析，按 `\section` 切章节；数学保留成 `$...$` 和 `$$...$$`（规格标签里的公式就从这里照抄）；`\ref` 换成读者看到的编号，`\cite` 留引用键，脚注丢掉；图、表、算法变成一行 `[Figure N: 图注]`，子图的图注并进主图；列表和 `\paragraph` 保留。解析不了的一节保留原始 LaTeX，不连累整篇。
-- **图**：每个 `figure` 记下编号、图注、标签、图片文件和所在章节；按 TeX 的找法（先 PDF 后位图，认 `\graphicspath`）找到文件，渲染成 `extracted/figures/figNN.png`（PDF 渲染到长边约 2400 像素，但分辨率不低于 150 DPI、长边不超过 4000 像素；位图的透明底铺成白底，过大的缩小）。`paper_outline` 列出每张图的图注和文件，agent 用 `view_image` 看。EPS 要 Ghostscript，不渲染，原因记在 `pack.json` 的 `missing` 里。
+- **图**：每个 `figure` 记下编号、图注、标签、图片文件和所在章节；按 TeX 的找法（先 PDF 后位图，认 `\graphicspath`）找到文件，渲染成 `extracted/figures/figNN.png`（PDF 渲染到长边约 2400 像素，但分辨率不低于 150 DPI、长边不超过 4000 像素；位图的透明底铺成白底，过大的缩小）。`paper_outline` 列出每张图的图注和文件，agent 用 `view_image` 看（Claude Code 用它自己的 Read）。EPS 要 Ghostscript，不渲染，原因记在 `pack.json` 的 `missing` 里。
 - **测评运行**（`--mask`）：不把论文的图文件放进素材包，只留图注，和基准的输入一致。LaTeX 工程本身没有 PDF，不能遮，所以 LaTeX 工程不接受 `--mask` 和 `--sketch-figure`。
 - **作者和单位**：只读两类写法（Springer llncs 和 ECCV 的 `\inst` 加 `\institute`，NeurIPS 一类的 `\And` 分块）；模板里没改的占位作者（"First Author"、"Springer Heidelberg"）整体丢掉；读不了就是空。
 - **输入判断**：存在的路径永远优先，一个叫 `2605.11987` 的文件夹就是文件夹；不是路径又像 arXiv 编号的才去 arXiv。命令行和 dashboard 都能交 LaTeX 工程。
@@ -208,6 +208,14 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - SVG 文字统一改用 TeX Gyre Termes，嵌在素材包里，转成 TrueType 后 PDF 里是子集 TrueType 而不是 Type 3（[fonts.md](fonts.md)）。公式默认字体集同步改成 `tex-gyre-termes`。
 - 丰富度：生图 system prompt 从"提炼、少而大"改成"少字多画"，要求插画和数据小图、多面板、放大插图和层次；默认 2 个方向（多面板、主流程加插图）；`trace-blueprint` 要求把每块有纹理或图像的区域都裁成插画，面板和插图用分组还原。
 - 还没真实跑：新提示词下 `test_250` 的重跑和对比。
+
+**保真度（2026-11-18）**：QSRC-EE 的真实运行过了门槛，但成品和蓝本差得远：编译出的初版就已经错位。原因有三，都按通用办法改了（design §7、§8、§10）：
+
+- 规格在蓝本之前冻结，结构对不上（蓝本多画了阶段概览框和放大插图，规格的分组归属和蓝本不一致），agent 只好把组件挪到蓝本里错误的物体上。现在规格只冻结内容，结构（归属、`zooms`、`extras`）由 layout 定；放大插图的部件和它放大的模块在连线端点上等价。
+- 裁块不能有字，复杂结构（散点图、层块）只能手画。现在裁块可以带字，规格文字自动涂掉再写成 SVG；精修时有 `place_crop`。
+- 形状只有矩形、圆角、椭圆、菱形。现在默认自动拟合，不规整的轮廓描成多边形；边可以是曲线。
+- 新增区域对比 warning，指出和蓝本差别最大的区域。
+- 真实重跑（同一张 c2 蓝本）：门槛通过，0 错误 5 警告；结构和蓝本一致，裁图从 4 处增到 17 处，6 个框描出轮廓；绘图 1019 秒、$2.89（改前 1771 秒、$3.80），revision 从 47 个降到 21 个。随后修了两处：蓝本没有标题的插图不再写标题，放大插图和模块之间画虚线引线。
 
 **框架（2026-11-17）**：参考图、喜好库、内置风格（草案清单）、风格输入的组装、评审的停止协议和 `answer_review` 都已接好，离线测试覆盖；Claude 评审的真实调用、dashboard 的收藏按钮和参考图上传、示例图还没有真实跑过。
 

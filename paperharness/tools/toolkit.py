@@ -178,6 +178,11 @@ class Toolkit:
         for declaration in declarations:
             self.add_tool(declaration)
 
+    def remove_tools(self, names: Iterable[str]) -> None:
+        """Unregister tools by name; names not registered are ignored."""
+        for name in names:
+            self._tools.pop(name, None)
+
     def tool_names(self) -> list[str]:
         """Return registered tool names in registration order."""
         return list(self._tools)

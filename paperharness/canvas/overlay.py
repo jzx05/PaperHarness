@@ -18,6 +18,7 @@ from paperharness.utils.images import encode_png, open_rgb, scale_png
 #: Outline and tag color per role (Tableau 10); unknown roles are drawn in red.
 ROLE_COLORS = {
     "node": "#1f77b4",
+    "extra": "#17becf",
     "edge": "#ff7f0e",
     "group": "#2ca02c",
     "label": "#9467bd",

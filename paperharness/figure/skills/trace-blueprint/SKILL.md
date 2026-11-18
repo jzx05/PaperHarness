@@ -17,30 +17,36 @@ skill is how to work. Two steps; the first decides most of the result.
 2. **Zoom region by region.** `read_blueprint([x, y, w, h])` on each panel, at
    most a quarter of the width at a time. The OCR lines give exact text boxes;
    read frame edges off the zoom, not the overview, which is scaled down.
-3. **Classify what you see.**
+3. **Map every drawn thing, then classify it.** The blueprint, not the spec,
+   decides the structure: match each spec component to the thing the
+   blueprint draws for it, and keep whatever else it draws. Never move or
+   repurpose a drawn box to make room for a component.
    - A spec component: a `node`, its box tight on the drawn outline (the
-     compiler snaps to the outline within a few pixels, not more).
+     compiler snaps to the outline within a few pixels, not more). Leave
+     `shape` out unless the fit is wrong: odd outlines are traced.
    - A frame around several components: a spec `group`, with `title_box` on
-     its title.
-   - A photo, plot, heatmap, scatter, token grid, waveform, noise texture,
-     feature-map stack, 3D object, or drawn icon: an `illustration` cropped as
-     is, `inside` the node or group it belongs to. Crop tight and leave every
-     letter out; text stays SVG text. Crop every such region: the richness of
-     the figure lives in them, and a rich region is never flattened to a
-     plain box.
-   - A panel (a), (b), (c) or a zoom-in inset: a `group` (with its title box
-     where it has one); the panel letter and other text worth keeping
-     (callouts): a `label`.
-   - A group whose spec entry `zooms` into a component is the inset; that
-     component is the module drawn in the main flow (a stacked or glowing
-     block, say), a `node` of its own with its picture cropped inside. Keep
-     both: dropping the module breaks the main flow.
+     its title where the blueprint draws one (an untitled frame gets none). It
+     holds what its box holds.
+   - A box the spec has no component for (an overview box of a stage, a
+     stacked module block): an `extra`, kept as drawn with its text.
+   - A zoom-in inset, or a panel that details a module drawn elsewhere: a
+     `group` with `zooms` naming that module (a node or an extra). Keep both;
+     arrows may go to the module or into its parts.
+   - Anything hard to redraw faithfully: an `illustration` cropped as is,
+     `inside` the node, extra, or group it belongs to. Photos, plots, scatter
+     diagrams, heatmaps, token grids, waveforms, noise, feature-map stacks,
+     layer stacks, 3D objects, small schematics with their own annotations.
+     Crop such a region whole, text and all: text the spec does not name
+     stays in the picture, and spec labels in it are painted out and written
+     as SVG text. A rich region is never flattened to a plain box.
+   - Other text worth keeping (a panel letter, callouts): a `label`.
    - An arrow: an `edge` with every bend in `points`, from where it leaves the
-     source to its tip. Give `label_box` only where the blueprint shows the
-     relation's label; a label the blueprint lacks is not drawn.
+     source to its tip; `curve` where it bends smoothly. Give `label_box` only
+     where the blueprint shows the relation's label; a label the blueprint
+     lacks is not drawn.
 4. **What the blueprint lacks or gets wrong.** A spec component it omits goes
-   where the layout has room. A misspelled label keeps its box; the compiler
-   writes the spec's label.
+   in an empty spot near its neighbors, never on a drawn box. A misspelled
+   label keeps its box; the compiler writes the spec's label.
 5. **Check.** `preview_layout` until it lists no problems and every outline
    sits on its shape; then `submit_layout`. If it reports a problem, the
    layout is not frozen yet: fix it and submit again.
@@ -67,11 +73,12 @@ sizes. Look at the side-by-side image after every change.
   `place_formulas` call, sized like the text beside it; place one again to
   move it.
 - **Icons and pictures.** Keep the blueprint's crops where they look right.
-  Where one is blurred, holds text, or is missing: a simple symbol (database,
-  document, gear) is a vector icon (`find_icons`, then `place_icon` in the
-  node's outline color); a photo-like object or small scene is
-  `generate_asset`, which costs a minute and money, so ask for exactly what
-  the box needs, without text.
+  A drawing the figure lacks or redrew poorly is `place_crop` of its
+  blueprint region first. Where the blueprint's own drawing is blurred or
+  wrong: a simple symbol (database, document, gear) is a vector icon
+  (`find_icons`, then `place_icon` in the node's outline color); a
+  photo-like object or small scene is `generate_asset`, which costs a minute
+  and money, so ask for exactly what the box needs, without text.
 - **Depth as the blueprint has it.** Gradients with `linearGradient`; a
   shadow as an offset, slightly darker copy of the shape (no `filter`); a
   card stack as two or three offset copies behind the frame; a grid with
@@ -79,5 +86,9 @@ sizes. Look at the side-by-side image after every change.
   from the module to the inset.
 - **Drift warnings** are fine where they clear an error; otherwise move the
   object back to where the blueprint has it.
+- **Region warnings** name blueprint regions the figure lacks, adds, or
+  colors differently. Zoom in with `read_blueprint` on the region; what the
+  figure lacks is usually a picture to place with `place_crop` or a shape to
+  redraw.
 
 Finish when the gate passes and the side-by-side shows the same figure.

@@ -159,3 +159,31 @@ def test_file_tools_respect_access_policy(tmp_path: Path) -> None:
         "read_text_file", {"path": str(tmp_path / "secret.txt")}
     )
     assert outside.data["error"]["code"] == "permission_denied"
+
+
+def test_an_agent_with_hooked_file_tools_gets_no_duplicates(tmp_path: Path) -> None:
+    import json
+
+    from paperharness.planner.base import Planner, PlannerResult
+    from paperharness.session.history import RevisionHistory
+    from paperharness.session.runner import run_session
+    from paperharness.tools.common import FILE_TOOLS
+
+    class Hooked(Planner):
+        name = "hooked"
+        hooked_file_tools = True
+
+        def solve(self, **kwargs) -> PlannerResult:
+            return PlannerResult()
+
+    toolkit = _Toolkit(tmp_path)
+    assert set(FILE_TOOLS) <= set(toolkit.tool_names())
+    run_session(
+        phase="draw", workdir=tmp_path, history=RevisionHistory(tmp_path / "h"),
+        run_dir=tmp_path / "run", toolkit=toolkit, planner=Hooked(),
+        system_prompt="s", user_message="u", model=None,
+    )  # fmt: skip
+    published = json.loads(
+        (tmp_path / "run" / "tools.json").read_text(encoding="utf-8")
+    )
+    assert not set(FILE_TOOLS) & {tool["name"] for tool in published}

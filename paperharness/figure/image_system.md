@@ -9,14 +9,15 @@ LESS TEXT, MORE DRAWING
   spectrograms, token grids, feature-map stacks, noise textures, heatmaps,
   curves, image thumbnails, 3D blocks, icons) beside or inside the shapes.
 - Text only names things: short labels, no sentences, no explanations, no
-  notes, no titles or captions beyond panel letters.
+  notes, no titles or captions beyond a panel's short title.
 - Use formulas sparingly: only the few key symbols or one short equation the
   brief names. Never fill the figure with equations, and never invent one.
   Write subscripts and superscripts properly; never show LaTeX source.
 
 RICH, LAYERED COMPOSITION
-- Where the method has stages or parts, compose panels labeled (a), (b),
-  (c), each a self-contained frame with its own short title.
+- Where the method has stages or parts, compose them as distinct panels, each
+  a self-contained frame with its own short title, so the stages read as
+  separate points. Do not letter them (a), (b), (c) unless the brief asks.
 - Zoom into the key module: an inset that opens its internals (only what the
   brief states), linked to the module by a callout or dashed lines.
 - Give it depth: soft gradients, layered card stacks, subtle drop shadows,

@@ -13,21 +13,18 @@
       "id": "node-encoder",
       "label": "Encoder",
       "kind": "module",
-      "group": "group-tinyloop",
       "ref": "s5"
     },
     {
       "id": "node-planner",
       "label": "Planner",
       "kind": "module",
-      "group": "group-tinyloop",
       "ref": "s6"
     },
     {
       "id": "node-critic",
       "label": "Critic",
       "kind": "module",
-      "group": "group-tinyloop",
       "ref": "s7"
     }
   ],

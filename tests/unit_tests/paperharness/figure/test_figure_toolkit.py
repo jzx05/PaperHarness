@@ -269,7 +269,7 @@ def test_relations_may_connect_groups(figure_toolkit) -> None:
     )
     spec = spec_data(
         components=[
-            {"id": "node-a", "label": "Encoder", "group": "group-x", "ref": "s1"},
+            {"id": "node-a", "label": "Encoder", "ref": "s1"},
             {"id": "node-b", "label": "Decoder", "ref": "s1"},
         ],
         relations=[{"source": "group-x", "target": "node-b", "ref": "s1"}],

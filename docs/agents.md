@@ -29,6 +29,7 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 - 三处共用同一个 `FileAccess`：能写的只有 `figure.svg`、`assets/`、`notes/` 和冻结之前的规格；能读的只有素材包和绘图指南。读的限制也让测评运行拿不到素材包外面没遮过的原文。
 - `finish` 和 Stop hook 共用一个打回计数，一个会话最多打回三次（`MAX_GATE_REFUSALS`）。之后放行，素材包标"待你判定"。
 - `--allow-bash` 给 Claude Code 开 Bash。Bash 不经过这些 hook，规则会变弱，一般不要开。
+- harness 的通用文件工具（`read_text_file`、`write_text_file`、`list_dir`、`view_image`）给没有自带文件工具、或者自带工具不经过 hook 的后端用：Codex 和 DSH 自己改文件时 harness 看不到，`write_text_file` 是受约束、会记版本的写法，所以保留。Claude Code 自己的 Read、Write、Edit 已经经过上面这些 hook，两套功能重复，所以它的会话不注册这 4 个（`Planner.hooked_file_tools`，2026-11-18 起）。
 - `paperharness mcp` 把绘图工具挂到交互式会话上，这种用法不执行三条规则。
 
 ## Claude Code（默认）

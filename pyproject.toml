@@ -32,8 +32,12 @@ pdf = ["pymupdf>=2.1", "pymupdf4llm>=2.1"]
 latex = ["pylatexenc>=2.10"]
 dashboard = ["fastapi>=0.115", "uvicorn>=0.27", "sse-starlette>=2.0"]
 # The blueprint: OCR (RapidOCR ships its ONNX models in the wheel) and pixel
-# measurements. A real run needs it.
-blueprint = ["rapidocr>=3", "onnxruntime>=1.17", "pillow>=10", "numpy>=1.26"]
+# measurements (OpenCV fits and traces frame outlines, compares regions). A
+# real run needs it.
+blueprint = [
+    "rapidocr>=3", "onnxruntime>=1.17", "pillow>=10", "numpy>=1.26",
+    "opencv-python-headless>=4.8",
+]
 test = ["pytest>=8", "pytest-timeout>=2.3"]
 dev = ["paperharness[test]", "ruff>=0.6", "pre-commit>=3.7"]
 all = ["paperharness[claude,codex,dsh,mcp,render,pdf,latex,dashboard,blueprint]"]

@@ -225,6 +225,7 @@ class ClaudeCodePlanner(Planner):
 
     name = "claude_code"
     loads_skills = True
+    hooked_file_tools = True
 
     @classmethod
     def consultant(cls, model: str | None) -> Consult:

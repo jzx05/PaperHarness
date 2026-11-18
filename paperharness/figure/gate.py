@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import reduce
 from typing import Any
 from xml.etree import ElementTree
@@ -31,7 +31,9 @@ from paperharness.canvas.geometry import BBox
 from paperharness.canvas.render import PdfOutput
 from paperharness.canvas.scene import Scene
 from paperharness.canvas.svg import XLINK_NS, local_name
+from paperharness.figure.regions import differences
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas
+from paperharness.figure.structure import Structure
 from paperharness.fonts import (
     FORMULA_ID_PREFIX,
     formula_key,
@@ -45,7 +47,12 @@ ASPECT_TOLERANCE = 0.03
 #: An image covering more than this share of the page makes the PDF a raster.
 RASTER_SHARE = 0.8
 #: Checks the figure task adds to the scene checks, in report order.
-SPEC_CHECKS = ("spec_coverage", "aspect_ratio", "blueprint_fidelity")
+SPEC_CHECKS = (
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions",
+)
 #: A node or group whose center moved more than this share of the canvas width
 #: from its place in the layout, or whose box overlaps its layout box less than
 #: FIDELITY_IOU (intersection over union), is reported as drifting.
@@ -74,6 +81,14 @@ class FigureContext(CheckContext):
     #: Where each node and group sits in the frozen layout, in canvas units
     #: (``figure.layout.targets``); ``None`` before a layout exists.
     targets: dict[str, BBox] | None = None
+    #: Which group holds what and which group zooms into which module, from
+    #: the frozen layout; before one exists, nothing is nested and relations
+    #: are met only by arrows between their own ends.
+    structure: Structure = field(default_factory=lambda: Structure({}, {}))
+    #: The blueprint once the layout is frozen, and the render being
+    #: checked, for the region comparison; ``None`` skips it.
+    blueprint: bytes | None = None
+    render: bytes | None = None
 
 
 def _figure(context: CheckContext) -> FigureContext:
@@ -83,7 +98,8 @@ def _figure(context: CheckContext) -> FigureContext:
 
 @register_check("spec_coverage", "coverage")
 def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    spec = _figure(context).spec
+    figure = _figure(context)
+    spec, structure = figure.spec, figure.structure
     if spec is None:
         return
     for component in spec.components:
@@ -105,14 +121,14 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                 f'{component.label!r}; set ph-label="{component.label}".',
                 (component.id,),
             )
-        if component.group is not None and component.group not in scene.ancestors(
-            component.id
-        ):
+        group = structure.parent.get(component.id)
+        if group is not None and group not in scene.ancestors(component.id):
             yield Finding(
                 "spec_coverage",
                 "error",
-                f"{component.id} must sit inside group {component.group}.",
-                (component.id, component.group),
+                f"{component.id} sits in {group} in the layout; put it inside "
+                f'<g id="{group}">.',
+                (component.id, group),
             )
     for group in spec.groups:
         obj = scene.objects.get(group.id)
@@ -124,9 +140,12 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                 'ph-role="group"> around its members.',
                 (group.id,),
             )
-    edges = {(edge.edge_from, edge.edge_to) for edge in scene.by_role("edge")}
-    for relation in spec.relations:
-        if (relation.source, relation.target) not in edges:
+    drawn = [
+        (edge.edge_from or "", edge.edge_to or "") for edge in scene.by_role("edge")
+    ]
+    matched = structure.match([(r.source, r.target) for r in spec.relations], drawn)
+    for index, relation in enumerate(spec.relations):
+        if index not in matched:
             label = f" ({relation.label!r})" if relation.label else ""
             yield Finding(
                 "spec_coverage",
@@ -161,6 +180,28 @@ def _aspect_ratio(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             f"The canvas is {scene.width:g} x {scene.height:g} ({actual:.2f}:1) but the spec "
             f'asks for {spec.aspect_ratio:.2f}:1; use viewBox="0 0 {width} {height}" with '
             f'width="{width}" height="{height}".',
+        )
+
+
+@register_check("blueprint_regions", "layout")
+def _blueprint_regions(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    """Regions where the render looks unlike the blueprint; a warning only.
+
+    It catches what the per-object drift cannot: content the layout never
+    named, dropped, flattened, or added (:mod:`paperharness.figure.regions`).
+    """
+    figure = _figure(context)
+    if figure.blueprint is None or figure.render is None or scene.width <= 0:
+        return
+    found = differences(figure.blueprint, figure.render, (scene.width, scene.height))
+    if found:
+        listed = "; ".join(difference.describe() for difference in found)
+        yield Finding(
+            "blueprint_regions",
+            "warning",
+            f"The figure differs from the blueprint in {len(found)} region(s): {listed}. "
+            "Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with "
+            "place_crop, or redraw it.",
         )
 
 
