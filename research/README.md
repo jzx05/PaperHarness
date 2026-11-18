@@ -18,6 +18,7 @@ PaperHarness 的调研笔记快照，2026-11-09 从作者本地的调研目录�
 | `visual_harness_parts/03_harness_aci_feedback.md` | 分稿：agent harness、agent 与工具的接口、渲染反馈 |
 | `visual_harness_parts/04_representation_editing.md` | 分稿：图的表示与编辑 |
 | `neighbors_capability_matrix.md` | 近邻系统核查：Crafter、LiveFigure、ResearchStudio-Reel 等的能力矩阵和评测方式 |
+| `ref_layouts_2026-11.md` | PaperBanana 298 张参考图的版式与风格统计；蓝本的四种版式方向由此选出 |
 | `reel_architecture.md` | ResearchStudio-Reel 的实现方式 |
 | `benchmarks_protocols.md` | PaperBanana-Bench 与 Paper2Poster 的输入格式和官方评测流程 |
 | `harness_vla_memory_notes.md` | Harness VLA 和 RPent 的记忆机制核查 |

@@ -2,12 +2,16 @@
 
 The spec agent searches the library (:mod:`paperharness.library`) with the
 figure's summary, looks at the shortlist, and keeps up to
-:data:`MAX_EXEMPLARS` with a note on what each lends (``notes/exemplars.json``).
+:data:`MAX_EXEMPLARS` with a note on what each lends.
 Every candidate request then carries their pictures with their captions and
 method excerpts: the image model sees how related papers drew similar
 methods, and is told to borrow composition and visual vocabulary only,
 never content or labels. The user sees the choice in the summary they
 confirm.
+
+The choice is copied into the pack (``exemplars/``) when it is made: the
+pictures and text the requests carry are read from there, so the pack shows
+exactly what the model saw even after the library changes.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ from paperharness.library.search import contact_sheet, search
 from paperharness.library.store import Library
 from paperharness.library.taxonomy import Structure, Topic
 from paperharness.tools.base import ToolResult, tool, tool_error
-from paperharness.utils.io import read_json, write_json_atomic
+from paperharness.utils.io import read_json, write_bytes_atomic, write_json_atomic
 
 if TYPE_CHECKING:
     from paperharness.pack import Pack
@@ -56,27 +60,23 @@ class ExemplarInputs:
     ids: tuple[str, ...] = ()
 
 
-def exemplar_inputs(pack: Pack, library: Library) -> ExemplarInputs:
-    """The chosen exemplars' pictures and descriptions; none when nothing was chosen."""
+def exemplar_inputs(pack: Pack) -> ExemplarInputs:
+    """The chosen exemplars' pictures and descriptions, from the pack's copy;
+    none when nothing was chosen."""
     if not pack.exemplars_path.is_file():
         return ExemplarInputs()
-    images, lines, ids = [], [EXEMPLAR_PROMPT], []
-    for number, choice in enumerate(read_json(pack.exemplars_path), 1):
-        try:
-            exemplar = library.get(choice["id"])
-        except KeyError:
-            continue  # removed from the library since it was chosen
-        images.append(
-            (f"exemplar-{number}.png", library.image_path(exemplar.id).read_bytes())
-        )
-        lines.append(
-            f"Related figure {number} (lends: {choice['borrow']}). Caption: "
-            f"{exemplar.caption}\nMethod excerpt: {exemplar.text[:EXCERPT_CHARS]}"
-        )
-        ids.append(exemplar.id)
-    if not images:
+    chosen = read_json(pack.exemplars_path)
+    if not chosen:
         return ExemplarInputs()
-    return ExemplarInputs(tuple(images), tuple(lines), tuple(ids))
+    images = tuple(
+        (c["image"], (pack.exemplars_dir / c["image"]).read_bytes()) for c in chosen
+    )
+    lines = (EXEMPLAR_PROMPT,) + tuple(
+        f"Related figure {c['number']} (lends: {c['borrow']}). Caption: "
+        f"{c['caption']}\nMethod excerpt: {c['excerpt']}"
+        for c in chosen
+    )
+    return ExemplarInputs(images, lines, tuple(c["id"] for c in chosen))
 
 
 class ExemplarTools:
@@ -97,7 +97,7 @@ class ExemplarTools:
         Args:
             query: What the figure shows: the method, its parts, its data.
             topic: The topic to prefer.
-            structure: The composition to rank first: multi_panel for panels, pipeline_with_inset for a main flow with a zoom-in inset.
+            structure: The composition to rank first: the layout of the direction you search for.
         """
         found = search(
             self._library,
@@ -128,10 +128,26 @@ class ExemplarTools:
         """
         if len(choices) > MAX_EXEMPLARS:
             return tool_error("too_many", f"at most {MAX_EXEMPLARS} exemplars")
-        unknown = [
-            c.id for c in choices if c.id not in {e.id for e in self._library.all()}
-        ]
-        if unknown:
+        known = {e.id for e in self._library.all()}
+        if unknown := [c.id for c in choices if c.id not in known]:
             return tool_error("unknown_exemplar", f"not in the library: {unknown}")
-        write_json_atomic(self._pack.exemplars_path, [c.model_dump() for c in choices])
+        keep(self._pack, self._library, choices)
         return ToolResult(data={"kept": [c.id for c in choices]})
+
+
+def keep(pack: Pack, library: Library, choices: list[Choice]) -> None:
+    """Copy the chosen exemplars into the pack, replacing an earlier choice."""
+    folder = pack.exemplars_dir
+    for old in folder.glob("exemplar-*.png"):
+        old.unlink()
+    records = []
+    for number, choice in enumerate(choices, 1):
+        exemplar = library.get(choice.id)
+        image = f"exemplar-{number}.png"
+        write_bytes_atomic(folder / image, library.image_path(exemplar.id).read_bytes())
+        records.append({
+            "number": number, "id": exemplar.id, "borrow": choice.borrow,
+            "paper": exemplar.paper, "caption": exemplar.caption,
+            "excerpt": exemplar.text[:EXCERPT_CHARS], "image": image,
+        })  # fmt: skip
+    write_json_atomic(pack.exemplars_path, records)

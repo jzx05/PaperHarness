@@ -26,10 +26,10 @@ PNG = (DEMO_DIR / "blueprint.png").read_bytes()
 def _library(root) -> Library:
     library = Library(root)
     figures = [
-        ("a/detector", "Object detection pipeline with a region proposal network", ["vision_perception"], "pipeline"),
-        ("a/segmenter", "Segmentation panels: encoder, decoder, and mask head", ["vision_perception"], "multi_panel"),
-        ("a/agent", "An agent loop: planner, tools, and environment feedback", ["agent_reasoning"], "loop"),
-        ("a/diffusion", "Diffusion denoising pipeline with a U-Net", ["generative_learning"], "pipeline"),
+        ("a/detector", "Object detection pipeline with a region proposal network", ["vision_perception"], "linear_pipeline"),
+        ("a/segmenter", "Segmentation panels: encoder, decoder, and mask head", ["vision_perception"], "stage_panels"),
+        ("a/agent", "An agent loop: planner, tools, and environment feedback", ["agent_reasoning"], "method_shaped"),
+        ("a/diffusion", "Diffusion denoising pipeline with a U-Net", ["generative_learning"], "linear_pipeline"),
     ]  # fmt: skip
     for exemplar_id, caption, topics, structure in figures:
         library.add(
@@ -48,7 +48,7 @@ def test_search_ranks_by_text_prefers_the_topic_and_the_structure(tmp_path) -> N
     ]
     # Too few in the topic: the search widens instead of returning one figure.
     assert len(search(library, "pipeline", topic="vision_perception")) == 4
-    found = search(library, "pipeline encoder", structure="multi_panel", limit=1)
+    found = search(library, "pipeline encoder", structure="stage_panels", limit=1)
     assert found[0].id == "a/segmenter"
     excluded = search(library, "agent", exclude_papers=["paper A/agent.pdf"])
     assert "a/agent" not in [e.id for e in excluded]
@@ -86,12 +86,15 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
 
     def consult(prompt: str, files: dict[str, bytes]) -> str:
         assert list(files) == ["figures.jpg"] and "Caption" not in prompt
-        return 'Labels: {"0": {"topics": ["science_applications"], "structure": "pipeline"}}'
+        return 'Labels: {"0": {"topics": ["science_applications"], "structure": "linear_pipeline"}}'
 
     assert sources.label(library, consult) == 1
     labeled = Library(library.root).get(exemplar.id)
     # The structure is read; the topic the source gave stays.
-    assert labeled.topics == ["vision_perception"] and labeled.structure == "pipeline"
+    assert (
+        labeled.topics == ["vision_perception"]
+        and labeled.structure == "linear_pipeline"
+    )
     assert sources.label(library, consult) == 0  # labeled ones are skipped
 
 
@@ -108,21 +111,21 @@ def test_chosen_exemplars_go_to_the_image_model_with_their_text(
     ).is_error  # type: ignore[list-item]
     from paperharness.figure.exemplars import Choice
 
+    tools.use_exemplars([Choice(id="a/agent", borrow="a loop")])
     kept = tools.use_exemplars([Choice(id="a/segmenter", borrow="three panels")])
-    assert not kept.is_error and exemplar_inputs(pack, library).ids == ("a/segmenter",)
+    assert not kept.is_error and exemplar_inputs(pack).ids == ("a/segmenter",)
+    # The pack keeps what is sent, so it shows it even once the library changes.
+    assert sorted(p.name for p in pack.exemplars_dir.iterdir()) == [
+        "exemplar-1.png",
+        "exemplars.json",
+    ]
+    library.image_path("a/segmenter").unlink()
 
     settings = ImageSettings.from_config(
         {"image": {"directions": 1, "models": [{"base_url": "https://x/v1", "model": "m", "api_key": "k"}]}},
         environ={},
     )  # fmt: skip
-    import paperharness.figure.blueprint as blueprint
-
-    original = blueprint.Library.default
-    blueprint.Library.default = classmethod(lambda cls: library)  # type: ignore[method-assign]
-    try:
-        records = make_candidates(pack, load_spec(pack.spec_path), settings)
-    finally:
-        blueprint.Library.default = original  # type: ignore[method-assign]
+    records = make_candidates(pack, load_spec(pack.spec_path), settings)
     call: dict[str, Any] = fake_image_model[-1]
     assert [name for name, _ in call["references"]] == ["exemplar-1.png"]
     assert "Related figure 1 (lends: three panels)" in call["prompt"]

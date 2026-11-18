@@ -567,6 +567,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     from paperharness.evaluation.judge import Judge
     from paperharness.evaluation.paperbanana import (
         PAPERBANANA_TEST,
+        JudgeRefused,
         bench_items,
         compare,
     )
@@ -584,7 +585,10 @@ def _cmd_eval(args: argparse.Namespace) -> int:
         raise SystemExit(str(exc)) from exc
     item = bench_items([args.item])[args.item]
     images = {name: Path(path).read_bytes() for name, path in paths.items()}
-    results = compare(judge, item, images, repeats=args.repeats)
+    try:
+        results = compare(judge, item, images, repeats=args.repeats)
+    except JudgeRefused as exc:
+        raise SystemExit(str(exc)) from exc
     study = home_dir() / "evaluations" / (args.study or time.strftime("%Y%m%d"))
     out = study / f"{args.item}.{judge.model}.json"
     write_json_atomic(out, {

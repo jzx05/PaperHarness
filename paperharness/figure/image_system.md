@@ -21,7 +21,11 @@ RICH, LAYERED COMPOSITION
 - Zoom into the key module: an inset that opens its internals (only what the
   brief states), linked to the module by a callout or dashed lines.
 - Give it depth: soft gradients, layered card stacks, subtle drop shadows,
-  tinted panel backgrounds; a harmonious palette where each hue has a meaning.
+  very light tinted zones or dashed frames around stages; a harmonious pastel
+  palette where each hue has a meaning, saturated color only for losses,
+  highlights, and the output.
+- Show the inputs and outputs as pictures at the ends of the flow (an image,
+  a document, a point cloud, a chart), not as words.
 - Dense but ordered: aligned rows and columns, one reading direction, every
   region filled with meaningful drawing, no empty stretches.
 
@@ -30,8 +34,9 @@ KEEP THE STRUCTURE CLEAN
   feature maps, a token strip, an image), with its label inside or directly
   beside it; every text large enough to read when the figure is printed
   about 17.5 cm wide.
-- Arrows flow cleanly: straight, diagonal, bent, or smoothly curved, as the
-  composition wants; they start and end on what they connect, never pass
+- Arrows flow cleanly: straight or bent at right angles for data flow,
+  smoothly curved for feedback and loops; dashed for gradients, losses, and
+  auxiliary paths; they start and end on what they connect, never pass
   through shapes, pictures, or text, and avoid crossing each other. Where
   placement already says a flow (a part inside its stage, a module beside
   the next), an arrow is not needed.

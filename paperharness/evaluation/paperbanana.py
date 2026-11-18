@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import io
 import re
+import time
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -51,9 +52,16 @@ WINNERS = ("Model", "Human", "Both are good", "Both are bad")
 #: ``Tie`` is an overall result; ``Error`` marks a question never answered.
 SCORES = {"Model": 100, "Human": 0, "Both are good": 50, "Both are bad": 50, "Tie": 50}
 #: Tries per question: a malformed or failed answer is asked again.
-ATTEMPTS = 3
+ATTEMPTS = 5
+#: Seconds before the n-th retry: BACKOFF_S * 2**(n-1). Relays answer bursts of
+#: large image requests with transient 429s and 5xxs.
+BACKOFF_S = 10.0
 #: Questions in flight at once. Each waits on the network, so threads suffice.
 PARALLEL = 8
+
+
+class JudgeRefused(RuntimeError):
+    """The judge's service refused a question for a reason retrying cannot fix."""
 
 
 @dataclass(frozen=True)
@@ -113,6 +121,7 @@ def compare(
 
     Raises:
         ValueError: If an image is neither PNG nor JPEG, before any question.
+        JudgeRefused: If the service refuses a question (no quota, a bad key).
     """
     for image in (item.image, *images.values()):
         mime_type(image)
@@ -173,10 +182,19 @@ def _ask(
     for attempt in range(1, ATTEMPTS + 1):
         try:
             answer = judge.ask(PROMPTS[dimension], parts, client)
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-            logger.warning(
-                "%s %s try %d: %s", item.id, dimension, attempt, type(exc).__name__
-            )
+        except httpx.HTTPStatusError as exc:
+            response = exc.response
+            # Only a rate limit or a server fault passes; a refusal such as no
+            # quota or a bad key would fail every question alike, so stop.
+            if response.status_code != 429 and response.status_code < 500:
+                raise JudgeRefused(
+                    f"{judge.model} refused ({response.status_code}): {response.text[:300]}"
+                ) from exc
+            _retry(item, dimension, attempt, str(response.status_code))
+            continue
+        except (httpx.TransportError, KeyError, IndexError, ValueError) as exc:
+            # No answer in the response, or a body that is not JSON.
+            _retry(item, dimension, attempt, type(exc).__name__)
             continue
         # The answer ends with a JSON object; its reasoning may quote "winner" earlier.
         found = re.findall(r'"winner"\s*:\s*"([^"]+)"', answer)
@@ -186,6 +204,13 @@ def _ask(
             "%s %s try %d: no verdict in the answer", item.id, dimension, attempt
         )
     return "Error"
+
+
+def _retry(item: BenchItem, dimension: str, attempt: int, why: str) -> None:
+    """Log a failed try and wait before the next one."""
+    logger.warning("%s %s try %d: %s", item.id, dimension, attempt, why)
+    if attempt < ATTEMPTS:
+        time.sleep(BACKOFF_S * 2 ** (attempt - 1))
 
 
 def _mean(values: list[int]) -> float | None:

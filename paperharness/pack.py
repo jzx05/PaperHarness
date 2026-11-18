@@ -161,9 +161,16 @@ class Pack:
         return self.root / "notes"
 
     @property
+    def exemplars_dir(self) -> Path:
+        """The library figures chosen for the image requests, copied as sent:
+        ``exemplar-<n>.png`` and :attr:`exemplars_path`."""
+        return self.root / "exemplars"
+
+    @property
     def exemplars_path(self) -> Path:
-        """The library figures chosen for the image requests, and what each lends."""
-        return self.notes_dir / "exemplars.json"
+        """Each chosen exemplar: id, what it lends, its paper, caption, and the
+        excerpt sent with it."""
+        return self.exemplars_dir / "exemplars.json"
 
     @property
     def exports_dir(self) -> Path:
