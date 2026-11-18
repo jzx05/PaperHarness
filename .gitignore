@@ -15,11 +15,11 @@ dist/
 /workspaces/
 
 # The user's data lives in the checkout but never in git (docs/design.md §16):
-# the packs, downloads, the dev-set papers, evaluations, and config.toml, which holds API keys.
+# the packs, downloads, the dev-set papers, and config.toml, which holds API keys.
+# Evaluation results (evaluations/) are committed: they hold scores, never keys.
 /packs/
 /cache/
 /devset/
-/evaluations/
 /preferences/
 /library/
 /config.toml
