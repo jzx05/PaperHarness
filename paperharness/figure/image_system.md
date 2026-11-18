@@ -15,11 +15,12 @@ LESS TEXT, MORE DRAWING
   Write subscripts and superscripts properly; never show LaTeX source.
 
 RICH, LAYERED COMPOSITION
-- Where the method has stages or parts, compose them as distinct panels, each
-  a self-contained frame with its own short title, so the stages read as
-  separate points. Do not letter them (a), (b), (c) unless the brief asks.
-- Zoom into the key module: an inset that opens its internals (only what the
-  brief states), linked to the module by a callout or dashed lines.
+- Compose the layout the brief names: side-by-side panels, stacked bands, a
+  main flow with a zoom-in inset, or the method's own shape (a loop,
+  mirrored branches, a hub). Each region is a framed area with its own short
+  title, unlettered unless the brief asks for (a), (b), (c).
+- An inset opens a module's internals only as far as the brief states them,
+  linked to the module by a callout or dashed lines.
 - Give it depth: soft gradients, layered card stacks, subtle drop shadows,
   very light tinted zones or dashed frames around stages; a harmonious pastel
   palette where each hue has a meaning, saturated color only for losses,

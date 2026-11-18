@@ -115,23 +115,6 @@ def test_claude_options_match_the_installed_sdk(figure_toolkit, tmp_path: Path) 
     }
     assert mcp_tool_name("set_attributes") in options.allowed_tools
     assert "paperharness" in options.mcp_servers
-    assert "Skill" not in options.tools  # no skills, nothing to load
-
-
-def test_a_session_with_skills_can_load_them(figure_toolkit, tmp_path: Path) -> None:
-    sdk = pytest.importorskip("claude_agent_sdk")
-    from paperharness.figure.prompts import phase_skills
-    from paperharness.planner.claude_code import ClaudeCodePlanner
-
-    planner = ClaudeCodePlanner(
-        cwd=tmp_path, transcript_path=tmp_path / "run" / "t.jsonl",
-        builtin_tools=["Read"], skills=phase_skills("spec"),
-        settings_path=tmp_path / "no-settings.json", environ={},
-    )  # fmt: skip
-    options = planner._options(sdk, "x", figure_toolkit(FIGURE))
-    # `tools` restricts the built-in tools: without Skill the skills never load.
-    assert options.tools == ["Read", "Skill"] and "Skill" in options.allowed_tools
-    assert options.skills == ["intent:intent", "image-prompt:image-prompt"]
 
 
 def test_relay_settings_reach_claude_code_without_overriding_the_shell(

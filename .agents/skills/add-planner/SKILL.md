@@ -35,9 +35,10 @@ via config), or [deepseek_harness.py](../../../paperharness/planner/deepseek_har
 6. Pass credentials explicitly (SDK options or environment), never through
    logs or transcripts. From M2 on, also emit transcript and revision events
    for the dashboard.
-7. Skills: `context.skills` lists the session's skill directories. If the
-   agent can load them, set `loads_skills = True` and pass them on; otherwise
-   leave it `False` and the pipeline appends them to the system prompt.
+7. Skills need nothing from the backend: the system prompt lists them and
+   the agent reads them with the `read_skill` harness tool
+   (`docs/skills.md`). Keep the agent's own skill loading off, so every
+   backend sees the same skills.
 8. Dropped streams: drive the session through `runtime.converse`, with a
    `turn` that sends one message and returns whether its response was lost
    to a dropped stream, so the session goes on instead of ending the run.

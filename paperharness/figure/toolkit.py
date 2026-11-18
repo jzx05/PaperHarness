@@ -51,12 +51,14 @@ from paperharness.figure.gate import (
 )
 from paperharness.figure.layout_tools import LayoutTools, bind_frozen_layout
 from paperharness.figure.ops import FigureOps
+from paperharness.figure.prompts import phase_skills
 from paperharness.figure.review import Review, Reviewer
 from paperharness.figure.spec import FigureSpec
 from paperharness.imagegen import ImageModel
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
 from paperharness.session.history import Revision
+from paperharness.skills import SkillTools
 from paperharness.sources.paper import Paper, PaperTools
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess
@@ -154,6 +156,7 @@ class FigureToolkit(Toolkit):
         #: Visual review rounds before the agent stops (``answer_review``).
         self.review = Review(pack, reviewer)
         self.add_tools(iter_tools(self.review))
+        self.add_tools(iter_tools(SkillTools(phase_skills("draw"))))
         if pack.blueprint_path.is_file():
             self.add_tools(iter_tools(LayoutTools(self)))
             bind_frozen_layout(self)

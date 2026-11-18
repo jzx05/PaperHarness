@@ -7,7 +7,6 @@ the same code the CLI runs without a terminal.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -24,7 +23,7 @@ from paperharness.figure.intent import (
     save_brief,
 )
 from paperharness.figure.spec_toolkit import SpecToolkit
-from tests.unit_tests.helpers import DEMO_DIR, spec_data
+from tests.unit_tests.helpers import spec_data
 
 
 def _question(**overrides) -> dict:
@@ -449,27 +448,3 @@ def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> 
     brief.finished, brief.finished_by = True, "user"
     save_brief(pack.answers_path, brief)
     assert "ask nothing more" in spec_prompts(pack, pack.paper(), may_ask=True)[0]
-
-
-def test_every_backend_follows_the_sessions_skills(tmp_path: Path) -> None:
-    from paperharness.figure.prompts import PHASE_SKILLS, phase_skills, with_skills
-    from paperharness.planner.base import build_planner
-
-    # Every skill a session names exists, and names itself in its front matter.
-    for phase, names in PHASE_SKILLS.items():
-        for path in phase_skills(phase):
-            text = (path / "SKILL.md").read_text(encoding="utf-8")
-            assert f"name: {path.name}" in text, (phase, names)
-    claude = build_planner("claude_code", cwd=tmp_path, run_dir=tmp_path, phase="draw")
-    scripted = build_planner(
-        "scripted",
-        cwd=tmp_path,
-        run_dir=tmp_path,
-        phase="draw",
-        script=DEMO_DIR / "script.json",
-    )
-    # Claude Code loads them as plugins; another agent gets them in its prompt.
-    assert with_skills("SYSTEM", "draw", claude) == "SYSTEM"
-    inlined = with_skills("SYSTEM", "draw", scripted)
-    assert inlined.startswith("SYSTEM") and "# Skill: trace-blueprint" in inlined
-    assert "name: trace-blueprint" not in inlined  # front matter dropped

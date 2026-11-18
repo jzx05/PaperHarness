@@ -1,16 +1,18 @@
 ---
 name: image-prompt
-description: Distill the user's input (a paper, an idea, or a long image prompt) into the spec's image prompts, focused on the method's core and drawn richly, with little text; use it while writing figure_spec.json.
+description: Image prompts for the blueprint: distill the paper, idea, or long prompt to the method's core and describe it as a rich drawing with little text. Use when writing the spec's image_prompts.
+metadata:
+  phases: spec
 ---
 
 # Image prompt: distill the content, then ask for a rich drawing
 
 The image model draws the blueprint the figure is reproduced from. Every
-request carries a fixed system prompt (`paperharness/figure/image_system.md`)
-that asks for a richly drawn method figure: illustrations and data glyphs,
-panels, a zoom-in inset, depth, and little text. Your image prompt is the user
-prompt beside it: it says what this figure is about and what each part looks
-like. Write it in the same spirit.
+request carries a fixed system prompt that asks for a richly drawn method
+figure in the layout the prompt names: illustrations and data glyphs, framed
+regions with short titles, depth, a pastel palette, and little text. Your
+image prompt is the user prompt beside it: what this figure is about, its
+layout, and what each part looks like.
 
 ## Distill
 
@@ -43,34 +45,19 @@ image, a 3D block for a network, an icon. Then the composition and reading
 direction, the palette and what each hue means, depth (soft gradients, card
 stacks, light shadows), and what should feel pale or secondary.
 
-## Layouts
+## Layouts and domain style
 
-Four layouts compose 82% of the 298 reference figures of PaperBanana-Bench
-(`research/ref_layouts_2026-11.md`). Each direction is one of them, with the
-same content; pick the ones that fit the method, best first:
+Each direction is one of the four layouts most method figures use, and each
+has a skill that says how to prompt it: `layout-pipeline-inset`,
+`layout-stage-panels`, `layout-stacked-rows`, `layout-method-shaped`. Pick
+the ones that fit the method, best first, and read each one's skill before
+writing its prompt.
 
-1. **Pipeline with an inset** (14%): the main flow in one band, and a zoom-in
-   inset that opens the key module's internals (only what the paper states),
-   linked to it by a callout. First when one module carries the method's
-   novelty and the paper states its internals.
-2. **Stage panels** (28%): side-by-side framed panels, one per stage or part,
-   each with a short title, unlettered, read left to right; usually two to
-   four. Fits methods in distinct phases.
-3. **Stacked rows** (26%): two or three full-width horizontal bands, e.g.
-   training above inference, or one band per branch or data stream, each on
-   its own light tint with a title tab. Fits a method with two modes or
-   parallel paths that share modules.
-4. **Method-shaped** (16%): the drawing takes the method's own shape: a
-   closed loop for an agent and its environment or iterative refinement;
-   mirrored branches that fork and merge for dual encoders or
-   teacher-student; a hub with spokes for a central module. With fewer than
-   four directions, use it only when the method has that shape; with four,
-   draw the shape the method comes closest to.
+Read the `style-*` skill of the paper's topic too: what papers of that kind
+draw. The user's own style wins over it.
 
-Whatever the layout, the key module may be drawn twice, as a block in the
-flow and opened up beside it (an inset, or the panel that details it). The
-spec names the parts; how the drawing groups them is decided later, from the
-chosen blueprint.
+The spec names the parts; how the drawing groups them is decided later, from
+the chosen blueprint, so the same summary serves every layout.
 
 ## With related figures
 
@@ -96,6 +83,14 @@ method they show.
 
 ## Shape of a prompt
 
-A few short paragraphs, in this order: what the figure shows and its message;
-composition; each component in reading order with its exact label and how it
-looks; the main arrows; what to leave out. Aim for clarity, not length.
+A few short paragraphs, in this order: the layout and reading direction;
+what the figure shows and its message; each component in reading order with
+its exact label and how it looks; what crosses between regions and the main
+arrows; what to leave out. Aim for clarity, not length.
+
+## Done
+
+The prompts are done when each one opens with its layout, places every
+component of the summary in it with its exact label and what is drawn for
+it, says what crosses between its regions, and differs from the others only
+in layout.

@@ -1,6 +1,8 @@
 ---
 name: trace-blueprint
 description: Turn the chosen blueprint into layout.json and refine the compiled figure.svg until it looks like the blueprint and passes the gate; use it in the draw session.
+metadata:
+  phases: draw
 ---
 
 # Trace the blueprint, then refine
@@ -17,8 +19,9 @@ skill is how to work. Two steps; the first decides most of the result.
 2. **Zoom region by region.** `read_blueprint([x, y, w, h])` on each panel, at
    most a quarter of the width at a time. The OCR lines give exact text boxes;
    read frame edges off the zoom, not the overview, which is scaled down.
-3. **Map every drawn thing, then classify it.** The blueprint, not the spec,
-   decides the structure: match each spec component to the thing the
+3. **Map every drawn thing, then classify it.** First read the `layout-*`
+   skill of the blueprint's layout: how its panels, bands, or inset trace.
+   The blueprint, not the spec, decides the structure: match each spec component to the thing the
    blueprint draws for it, and keep whatever else it draws. Never move or
    repurpose a drawn box to make room for a component.
    - A spec component: a `node`, its box tight on the drawn outline (the

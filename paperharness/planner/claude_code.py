@@ -224,7 +224,6 @@ class ClaudeCodePlanner(Planner):
     """Planner backed by ``claude_agent_sdk``."""
 
     name = "claude_code"
-    loads_skills = True
     hooked_file_tools = True
 
     @classmethod
@@ -245,7 +244,6 @@ class ClaudeCodePlanner(Planner):
             effort=context.effort,
             builtin_tools=builtins,
             transcript_path=context.transcript_path,
-            skills=context.skills,
         )
 
     def __init__(
@@ -259,11 +257,8 @@ class ClaudeCodePlanner(Planner):
         builtin_tools: Sequence[str] = ("Read", "Write", "Edit", "Glob", "Grep"),
         settings_path: Path | None = None,
         environ: Mapping[str, str] | None = None,
-        skills: Sequence[Path] = (),
     ) -> None:
         self._cwd = cwd
-        #: Skill directories this session loads, each as a local plugin.
-        self._skills = list(skills)
         self._transcript_path = transcript_path
         self._extra_dirs = list(extra_dirs)
         self._model = model
@@ -298,7 +293,6 @@ class ClaudeCodePlanner(Planner):
 
     def _options(self, sdk: Any, system_prompt: str, toolkit: Toolkit) -> Any:
         tool_names = [mcp_tool_name(item.name) for item in toolkit.list_tools()]
-        builtins = [*self._builtin_tools, *(["Skill"] if self._skills else [])]
         prompt_file = self._transcript_path.with_name(APPEND_PROMPT_FILE)
         prompt_file.parent.mkdir(parents=True, exist_ok=True)
         prompt_file.write_text(system_prompt, encoding="utf-8")
@@ -308,21 +302,15 @@ class ClaudeCodePlanner(Planner):
             system_prompt={"type": "preset", "preset": "claude_code"},
             extra_args={"append-system-prompt-file": str(prompt_file)},
             env=self._environment(),
-            # `tools` limits Claude Code's built-in tools to these, so the Skill
-            # tool must be listed for the session to load its skills at all;
-            # `allowed_tools` pre-approves them and every harness tool, so the
-            # unattended run never waits on a permission prompt.
-            tools=builtins,
-            allowed_tools=[*builtins, *tool_names],
+            # `tools` limits Claude Code's built-in tools to these (its own Skill
+            # tool among the excluded: skills come through `read_skill`, as for
+            # every backend); `allowed_tools` pre-approves them and every
+            # harness tool, so the unattended run never waits on a prompt.
+            tools=self._builtin_tools,
+            allowed_tools=[*self._builtin_tools, *tool_names],
             mcp_servers={MCP_SERVER_NAME: _sdk_server(sdk, toolkit)},
             hooks=harness_hooks(sdk, toolkit),
             add_dirs=[str(path) for path in self._extra_dirs],
-            # Skills are local plugins: the only skill source that works with no
-            # setting sources, and one that never reads the caller's own
-            # configuration. Each plugin and its skill share the directory's
-            # name, so the session sees ``intent`` as ``intent:intent``.
-            plugins=[{"type": "local", "path": str(path)} for path in self._skills],
-            skills=[f"{path.name}:{path.name}" for path in self._skills],
             setting_sources=[],
             effort=self._effort,
             max_buffer_size=MAX_MESSAGE_BYTES,
