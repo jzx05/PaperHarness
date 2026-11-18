@@ -38,9 +38,11 @@ blueprint = [
     "rapidocr>=3", "onnxruntime>=1.17", "pillow>=10", "numpy>=1.26",
     "opencv-python-headless>=4.8",
 ]
+# The exemplar library: pyarrow reads the datasets it imports (parquet).
+library = ["pyarrow>=15"]
 test = ["pytest>=8", "pytest-timeout>=2.3"]
 dev = ["paperharness[test]", "ruff>=0.6", "pre-commit>=3.7"]
-all = ["paperharness[claude,codex,dsh,mcp,render,pdf,latex,dashboard,blueprint]"]
+all = ["paperharness[claude,codex,dsh,mcp,render,pdf,latex,dashboard,blueprint,library]"]
 
 [project.scripts]
 paperharness = "paperharness.cli.main:main"

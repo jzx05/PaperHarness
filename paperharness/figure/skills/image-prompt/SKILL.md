@@ -56,6 +56,17 @@ up beside it (an inset, or the panel that details it). The spec names the
 parts and the module's group; how the drawing shows them is decided later,
 from the chosen blueprint.
 
+## With related figures
+
+The exemplars you keep (`use_exemplars`) go to the image model with every
+request, with their captions and an excerpt of their method text, and the
+request tells it to borrow composition and visual vocabulary only. Choose
+them for structure first: a figure composed the way you want this one
+(three panels, a pipeline with an inset, data drawn as glyphs) helps more
+than one on the same topic drawn differently. Say in the image prompt what
+to take from each, in your own words; never name their modules or copy
+their labels.
+
 ## With style references
 
 The user's reference images go to the image model with every request, but a
