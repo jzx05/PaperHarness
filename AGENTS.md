@@ -126,11 +126,13 @@ Read the relevant skill when the task calls for it.
 | Run one real figure end to end and report it (`/run-figure`) | [run-figure](.agents/skills/run-figure/SKILL.md) |
 
 The product's own agent sessions follow the skills in
-`paperharness/figure/skills/`: `intent` and `image-prompt` while writing the
-spec, `trace-blueprint` while drawing (`PHASE_SKILLS` in
-`paperharness/figure/prompts.py`). Their prompts state the task, the tools,
-and the rules the harness checks; the skills hold how to work, and each rule
-is written once. Claude Code loads the skills as plugins; other backends get
-them appended to the system prompt. Development skill sources live in
+`paperharness/figure/skills/`: process skills (`intent`, `image-prompt`,
+`trace-blueprint`), layout skills (`layout-*`), and domain styles
+(`style-*`); `metadata.phases` in each front matter names the sessions that
+list it. Their prompts state the task, the tools, and the rules the harness
+checks; the skills hold how to work, and each rule is written once. Every
+backend gets the same mechanism (`paperharness/skills.py`, `docs/skills.md`):
+the prompt lists the phase's skills by name and description, and the agent
+reads one with `read_skill` when its task matches. Development skills live in
 `.agents/skills/`. `.claude/skills` links to that directory and `CLAUDE.md`
 links to this file, so both clients share them.

@@ -19,8 +19,8 @@ from paperharness.figure.spec import FigureSpec, extract_spec_formulas, spec_mar
 from paperharness.figure.style import references_of
 from paperharness.imagegen import ImageSettings, parse_ratio
 from paperharness.pack import Pack
-from paperharness.planner.base import Planner
 from paperharness.prompt.utils import Numbered, format_prompt
+from paperharness.skills import Skill, catalog, load_skills
 from paperharness.sources.paper import Paper, page_image_name
 
 DISCIPLINE = [
@@ -189,29 +189,20 @@ def _asked_before(pack: Pack) -> str:
 
 #: The task's skills, one directory each. Prompts state each session's task,
 #: tools, and the rules the harness checks; skills hold the craft: how to ask,
-#: distill, and trace. Claude Code loads them as plugins; for any other agent
-#: :func:`with_skills` appends them to the system prompt.
+#: distill, trace, lay out, and style. A session's prompt lists the skills its
+#: phase names (``metadata.phases``) and the agent reads them with
+#: ``read_skill`` (:mod:`paperharness.skills`).
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
-#: The skills of each session.
-PHASE_SKILLS = {"spec": ("intent", "image-prompt"), "draw": ("trace-blueprint",)}
 
 
-def phase_skills(phase: str) -> tuple[Path, ...]:
-    """The skill directories of the ``spec`` or ``draw`` session."""
-    return tuple(SKILLS_DIR / name for name in PHASE_SKILLS.get(phase, ()))
+def phase_skills(phase: str) -> list[Skill]:
+    """The skills the ``spec`` or ``draw`` session lists."""
+    return load_skills(SKILLS_DIR, phase)
 
 
-def with_skills(system: str, phase: str, planner: Planner) -> str:
-    """``system``, followed by the session's skills unless the agent loads them itself."""
-    if planner.loads_skills:
-        return system
-    bodies = []
-    for path in phase_skills(phase):
-        text = (path / "SKILL.md").read_text(encoding="utf-8")
-        # Drop the YAML front matter; the heading names the skill instead.
-        body = text.split("---", 2)[2] if text.startswith("---") else text
-        bodies.append(f"# Skill: {path.name}\n\n{body.strip()}")
-    return "\n\n".join([system, *bodies])
+def with_skills(system: str, phase: str) -> str:
+    """``system``, followed by the catalog of the session's skills."""
+    return "\n\n".join(filter(None, [system, catalog(phase_skills(phase))]))
 
 
 def spec_prompts(
@@ -355,9 +346,8 @@ def spec_prompts(
                 if formulas
                 else ""
             ),
-            "With more than one prompt, give each a different one of the four layouts "
-            "in the `image-prompt` skill (pipeline with an inset, stage panels, stacked "
-            "rows, method-shaped) and the same content, so the user compares layouts. "
+            "With more than one prompt, give each a different one of the four layout "
+            "skills (`layout-*`) and the same content, so the user compares layouts. "
             "Pick the ones that fit the method, best first; with four prompts, use "
             "all four."
             if directions > 1

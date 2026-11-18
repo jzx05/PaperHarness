@@ -1,0 +1,66 @@
+"""Skills: the catalog every session lists and ``read_skill``, the same on every backend."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from paperharness.figure.prompts import SKILLS_DIR, phase_skills, with_skills
+from paperharness.skills import CATALOG_CHARS, SkillTools, catalog, load_skills
+from tests.unit_tests.helpers import GOOD
+
+
+def _skill(root: Path, name: str, phases: str, body: str = "Body.") -> None:
+    folder = root / name
+    (folder / "references").mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Use it for {name}.\nmetadata:\n"
+        f"  phases: {phases}\n---\n\n{body}\n",
+        encoding="utf-8",
+    )
+    (folder / "references" / "more.md").write_text("More.", encoding="utf-8")
+
+
+def test_a_phase_lists_its_skills_by_name_and_description(tmp_path: Path) -> None:
+    _skill(tmp_path, "layout-rows", "spec, draw")
+    _skill(tmp_path, "style-vision", "spec")
+    assert [s.name for s in load_skills(tmp_path, "draw")] == ["layout-rows"]
+    listed = catalog(load_skills(tmp_path, "spec"))
+    assert "- `layout-rows`: Use it for layout-rows." in listed
+    assert "read_skill" in listed and "Body." not in listed  # bodies load on demand
+    assert catalog([]) == ""
+
+
+def test_an_oversized_catalog_keeps_the_names(tmp_path: Path) -> None:
+    for n in range(CATALOG_CHARS // 20):
+        _skill(tmp_path, f"skill-{n:04d}", "spec")
+    listed = catalog(load_skills(tmp_path, "spec"))
+    assert "- `skill-0000`\n" in listed and "Use it for" not in listed
+
+
+def test_read_skill_reads_a_skill_and_its_files_only(tmp_path: Path) -> None:
+    _skill(tmp_path, "layout-rows", "spec")
+    (tmp_path / "secret.md").write_text("no", encoding="utf-8")
+    tools = SkillTools(load_skills(tmp_path))
+    assert "Body." in tools.read_skill("layout-rows").data["text"]
+    assert tools.read_skill("layout-rows", "references/more.md").data["text"] == "More."
+    assert tools.read_skill("layout-rows", "../secret.md").is_error
+    assert tools.read_skill("nope").is_error
+
+
+def test_the_figure_skills_are_listed_in_their_sessions(
+    make_pack, figure_toolkit
+) -> None:
+    from paperharness.figure.spec_toolkit import SpecToolkit
+
+    every = load_skills(SKILLS_DIR)
+    # Each skill names itself, says what it is for, and belongs to a session.
+    for skill in every:
+        assert skill.name == skill.path.name and skill.description
+        assert skill.phases and set(skill.phases) <= {"spec", "draw"}, skill.name
+    assert {s.name for s in phase_skills("spec")} >= {"intent", "image-prompt"}
+    assert "trace-blueprint" in {s.name for s in phase_skills("draw")}
+    # One mechanism for every backend: the catalog in the prompt, read_skill to load.
+    assert "- `trace-blueprint`:" in with_skills("SYSTEM", "draw")
+    pack = make_pack()
+    assert "read_skill" in SpecToolkit(pack=pack, paper=pack.paper()).tool_names()
+    assert "read_skill" in figure_toolkit(GOOD).tool_names()

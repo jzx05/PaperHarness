@@ -35,8 +35,8 @@ teaser figure) would follow the same shape in its own package.
    `prompts.py`, the gate checks that read them, and `spec_markdown` together.
 5. **Prompts, skills, and guides.** All model-facing and user-facing text is
    English. The prompt states the session's task, its tools, and the rules
-   the harness checks; the session's skill (`PHASE_SKILLS` in `prompts.py`)
-   holds how to work. Write each rule once. Mention only tools the session's
+   the harness checks; the skills (`figure/skills/`, listed per session by
+   `metadata.phases`, see `docs/skills.md`) hold how to work. Write each rule once. Mention only tools the session's
    toolkit registers; text from the user or the paper goes in as a variable
    value, never into a template.
 6. **Pipeline stages.** Each stage records its outcome in `pack.json` so

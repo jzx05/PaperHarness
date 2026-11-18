@@ -41,15 +41,15 @@ TOPICS = {
 }
 
 #: Structure id -> what the composition looks like, as the labeler and the
-#: agent read it. Shares of the reference figures in brackets.
+#: agent read it.
 STRUCTURES = {
-    "stage_panels": "side-by-side framed panels, one per stage or part, read in order (28%)",
-    "stacked_rows": "horizontal bands stacked top to bottom, e.g. training above inference (26%)",
-    "pipeline_with_inset": "a main flow plus a zoomed-in breakout of one module (14%)",
-    "method_shaped": "drawn in the method's own shape: a closed loop, parallel branches that fork or merge, or a hub with spokes (16%)",
-    "linear_pipeline": "one row of stages without panels or an inset (5%)",
-    "comparison": "prior methods and ours, or conditions, side by side (9%)",
-    "hierarchy": "levels or a tree, coarse to fine (2%)",
+    "stage_panels": "side-by-side framed panels, one per stage or part, read in order",
+    "stacked_rows": "horizontal bands stacked top to bottom, e.g. training above inference",
+    "pipeline_with_inset": "a main flow plus a zoomed-in breakout of one module",
+    "method_shaped": "drawn in the method's own shape: a closed loop, parallel branches that fork or merge, or a hub with spokes",
+    "linear_pipeline": "one row of stages without panels or an inset",
+    "comparison": "prior methods and ours, or conditions, side by side",
+    "hierarchy": "levels or a tree, coarse to fine",
     "other": "none of the above",
 }
 

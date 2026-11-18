@@ -35,7 +35,6 @@ from paperharness.figure.blueprint import choose_blueprint, make_candidates
 from paperharness.figure.intent import Asker
 from paperharness.figure.prompts import (
     draw_prompts,
-    phase_skills,
     spec_prompts,
     with_skills,
 )
@@ -126,7 +125,6 @@ class AgentOptions:
             run_dir=run_dir,
             phase=phase,
             extra_dirs=extra_dirs,
-            skills=phase_skills(phase),
             model=self.model,
             effort=self.effort,
             allow_bash=self.allow_bash,
@@ -444,7 +442,7 @@ def write_spec(
             run_dir=run_dir,
             toolkit=toolkit,
             planner=planner,
-            system_prompt=with_skills(system, "spec", planner),
+            system_prompt=with_skills(system, "spec"),
             user_message=user,
             model=agent.model,
             events=events,
@@ -564,7 +562,7 @@ def draw(
             run_dir=run_dir,
             toolkit=toolkit,
             planner=planner,
-            system_prompt=with_skills(system, "draw", planner),
+            system_prompt=with_skills(system, "draw"),
             user_message=user,
             model=agent.model,
             events=events,

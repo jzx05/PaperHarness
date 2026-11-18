@@ -36,6 +36,7 @@ from paperharness.figure.intent import (
     load_questions,
     save_brief,
 )
+from paperharness.figure.prompts import phase_skills
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas, load_spec
 from paperharness.fonts import (
     get_font_set,
@@ -48,6 +49,7 @@ from paperharness.library.store import Library
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
 from paperharness.session.history import sha256
+from paperharness.skills import SkillTools
 from paperharness.sources.paper import Paper, PaperTools, crop_page
 from paperharness.tools.base import ToolResult, iter_tools, tool, tool_error
 from paperharness.tools.common import FileAccess
@@ -87,6 +89,7 @@ class SpecToolkit(Toolkit):
         #: resumed session continues where the last one stopped.
         self._brief: Brief | None = None
         self.add_tools(iter_tools(PaperTools(paper)))
+        self.add_tools(iter_tools(SkillTools(phase_skills("spec"))))
         # Exemplars only when the library holds some, so the prompt names the
         # tools exactly when they work.
         if library is not None and len(library):

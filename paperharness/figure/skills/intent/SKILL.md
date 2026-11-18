@@ -1,6 +1,8 @@
 ---
 name: intent
 description: Settle what the figure must show by asking the user what only they know, then distill the answers and the input into the summary the spec follows; use it while writing figure_spec.json.
+metadata:
+  phases: spec
 ---
 
 # Intent: settle the figure before drawing it
