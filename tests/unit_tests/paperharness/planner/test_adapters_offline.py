@@ -113,7 +113,7 @@ def test_claude_options_match_the_installed_sdk(figure_toolkit, tmp_path: Path) 
         "CLAUDE_CODE_EFFORT_LEVEL": "low",
         "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
     }
-    assert mcp_tool_name("connect") in options.allowed_tools
+    assert mcp_tool_name("set_attributes") in options.allowed_tools
     assert "paperharness" in options.mcp_servers
 
 

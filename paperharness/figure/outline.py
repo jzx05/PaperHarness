@@ -85,7 +85,9 @@ class Outline:
     points: list[tuple[float, float]] | None = None
 
 
-def fit_outline(ink: Any, *, stroke: float, trace: bool = False) -> Outline | None:
+def fit_outline(
+    ink: Any, *, stroke: float, trace: bool = False, span: float = 0.0
+) -> Outline | None:
     """The shape of the frame whose ink (pixels off the color behind it) is ``ink``.
 
     Args:
@@ -93,6 +95,10 @@ def fit_outline(ink: Any, *, stroke: float, trace: bool = False) -> Outline | No
         stroke: The outline's width in pixels; the traced polygon runs along
             its middle, where an SVG stroke puts its geometry.
         trace: Trace even when a regular shape fits.
+        span: The share of the region's width and height the silhouette must
+            cover. A frame barely off its background (a pale panel on white)
+            leaves no silhouette of its own, only its contents', which must
+            not pass for its outline.
 
     Returns:
         ``None`` when the region holds no frame.
@@ -104,6 +110,8 @@ def fit_outline(ink: Any, *, stroke: float, trace: bool = False) -> Outline | No
     if silhouette is None:
         return None
     x, y, w, h = cv2.boundingRect(silhouette.astype(np.uint8))
+    if w < span * ink.shape[1] or h < span * ink.shape[0]:
+        return None
     if not trace:
         best, score = None, 0.0
         target = silhouette[y : y + h, x : x + w]

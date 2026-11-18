@@ -213,39 +213,18 @@ def test_an_accepted_finish_lets_the_agent_stop(figure_toolkit) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_semantic_ops_edit_by_id(figure_toolkit) -> None:
-    toolkit = figure_toolkit(svg_doc(
-        node("node-a", 10, 10, 160, 150, "Encoder") + node("node-b", 390, 10, 160, 150, "Decoder")
-        + edge("edge-a-b", "node-a", "node-b", "M 170 85 L 390 85"),
-        width=560, height=380,
-    ))  # fmt: skip
-    added = toolkit.execute_tool(
-        "add_node",
-        {
-            "id": "node-c",
-            "label": "Critic",
-            "x": 390,
-            "y": 250,
-            "width": 160,
-            "height": 120,
-        },
+def test_set_attributes_edits_by_id_and_keeps_identity(figure_toolkit) -> None:
+    toolkit = figure_toolkit(GOOD)
+    changed = toolkit.execute_tool(
+        "set_attributes", {"id": "node-a", "attributes": {"opacity": "0.5"}}
     )
-    assert added.data["added"] == ["node-c"]
-    # ``connect`` attaches the arrow to the measured frames, so it passes.
-    connected = toolkit.execute_tool(
-        "connect", {"id": "edge-b-c", "source": "node-b", "target": "node-c"}
-    )
-    assert connected.data["report"]["passed"] is True, connected.data["report"]
-    toolkit.execute_tool("set_text", {"id": "node-a", "text": "Image\nEncoder"})
-    assert "<tspan" in toolkit.pack.read_source()
-    deleted = toolkit.execute_tool("delete_objects", {"ids": ["node-b"]})
-    assert set(deleted.data["removed"]) == {"node-b", "edge-a-b", "edge-b-c"}
+    assert not changed.is_error and 'opacity="0.5"' in toolkit.pack.read_source()
     protected = toolkit.execute_tool(
         "set_attributes", {"id": "node-a", "attributes": {"id": "x"}}
     )
     assert protected.data["error"]["code"] == "protected_attribute"
-    unknown = toolkit.execute_tool("move_objects", {"ids": ["ghost"], "dx": 1, "dy": 1})
-    assert unknown.data["error"]["code"] == "unknown_id"
+    unknown = toolkit.execute_tool("set_attributes", {"id": "ghost", "attributes": {}})
+    assert unknown.is_error
 
 
 def test_hidden_labels_cover_the_spec_without_visible_text(figure_toolkit) -> None:

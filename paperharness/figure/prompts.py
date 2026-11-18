@@ -294,9 +294,11 @@ def spec_prompts(
             "`kind` is input, output, module, operation, data, loss, or other. `ref` says "
             "where it comes from: a section ID, `sketch`, or `idea`. `note` holds visual "
             "hints: icons, shapes, symbols, emphasis.",
-            "`relations`: the arrows, from `source` to `target` (component or group ids), "
+            "`relations`: what flows from `source` to `target` (component or group ids), "
             "with `kind` flow, feedback, or optional, and a short `label` only where the "
-            "arrow's meaning is not obvious.",
+            "arrow's meaning is not obvious. Only what a reader must see to follow the "
+            "method: a part inside its stage, or one card beside the next, often says "
+            "it without an arrow.",
             "`groups`: the named stages or modules, with `group-` ids and their titles. "
             "Which components each holds, and any zoom-in inset, follow the drawing: the "
             "draw session decides them from the chosen blueprint.",
@@ -417,9 +419,10 @@ LAYOUT_EXAMPLE = {
         {"source": "node-image", "target": "node-encoder",
          "points": [[300, 410], [520, 410]]},
         {"source": "group-encoding", "target": "node-caption",
-         "points": [[1560, 430], [1700, 430], [1700, 700]], "dashed": False,
+         "points": [[1560, 430], [1700, 430], [1700, 700]],
          "label_box": [1710, 540, 180, 40]},
     ],
+    "implied": [{"source": "group-encoding", "target": "node-encoder", "by": "group"}],
     "labels": [{"id": "label-panel-a", "text": "(a) Training", "box": [40, 40, 300, 50]}],
     "illustrations": [{"id": "illus-photo", "box": [70, 360, 200, 140],
                        "inside": "node-image"}],
@@ -497,12 +500,18 @@ def draw_prompts(
             "`extras`: boxes the blueprint draws that the spec has no component for (an "
             "overview box of a stage, say), with `extra-` ids; their text is read off the "
             "blueprint unless `lines` gives it. Keep them: dropping them breaks the flow.",
-            "`edges`: one per spec relation, `source` and `target` as in the spec; an arrow "
-            "the blueprint draws into a module instead of a part its inset shows (or the "
-            "reverse) stands for the relation. Arrows to or from an extra are the "
-            "blueprint's own. `points` follow the arrow from its start through every bend "
-            "to its tip; `curve` for a curved arrow; `dashed` and `label_box` where the "
-            "blueprint has them.",
+            "`edges`: the blueprint's arrows. `points` follow one from its start through "
+            "every bend to its tip, at any angle. A spec relation's arrow has its `source` "
+            "and `target` (an arrow into a module instead of a part its inset shows, or "
+            "the reverse, stands for it); mark an arrow the spec has no relation for "
+            "`extra`. Color, width, and dashes are measured; set `curve`, `head` (filled, "
+            "open, none), `both`, or `block` (a broad filled arrow) where the blueprint "
+            "shows them, and `label_box` where it shows the relation's label.",
+            "`implied`: spec relations the blueprint shows without an arrow, each with "
+            "`by`: group (a group holds the other end), inset (an inset and its module), "
+            "adjacent (side by side in reading order), or callout (an extra edge joins "
+            "them). The gate checks the claim on the drawing; add no arrow the blueprint "
+            "lacks.",
             "`labels`: other text of the blueprint worth keeping (panel titles, notes), "
             "with `label-` ids.",
             "`illustrations`: anything hard to redraw faithfully, cropped from the "
@@ -540,8 +549,8 @@ def draw_prompts(
             "source, which the gate requires of every `<image>`.",
             "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "
             "`restore_revision` undoes, and `view_revision(compare=True)` shows a stored "
-            "comparison. `set_text`, `set_attributes`, `move_objects`, `delete_objects`, "
-            "`add_node`, and `connect` edit objects by ID; prefer small edits to rewriting "
+            "comparison. `set_attributes` edits an object's attributes by ID; prefer small "
+            "edits to rewriting "
             "the file.",
         ],
         "Representation contract": [
@@ -551,7 +560,11 @@ def draw_prompts(
             'ph-to="<target>">` with one path from the source frame to the target frame.',
             'Each group: `<g id="<group id>" ph-role="group">`, a background frame first, '
             "then its members.",
-            'Each extra: `<g id="extra-..." ph-role="extra">`, its frame first.',
+            'Each extra: `<g id="extra-..." ph-role="extra">`, its frame first; an extra '
+            'arrow is `ph-role="extra-edge"`.',
+            'All text, formulas included, sits in the last group, `<g id="layer-text">`, '
+            "naming its object with `ph-owner`; pictures go below arrows, arrows below "
+            "text.",
             "Keep IDs stable across edits. No `<foreignObject>`.",
         ],
         "The gate": [

@@ -104,5 +104,5 @@ def test_semantic_operations_are_advertised(tmp_path: Path, renderer) -> None:
     ])  # fmt: skip
     assert record["agent_error"] is None, record["agent_error"]
     advertised = {tool["name"] for tool in sent[0]["tools"]}
-    assert mcp_tool_name("set_text") in advertised
+    assert mcp_tool_name("set_attributes") in advertised
     assert mcp_tool_name("write_text_file") in advertised

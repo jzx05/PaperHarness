@@ -70,6 +70,7 @@ def bind_frozen_layout(toolkit: FigureToolkit) -> None:
     scale = layout_scale(toolkit, image_size(pack.blueprint_path))
     toolkit.check_context.targets = targets(layout, scale)
     toolkit.check_context.structure = structure(layout)
+    toolkit.check_context.implied = [(i.by, i.source, i.target) for i in layout.implied]
     toolkit.check_context.blueprint = pack.blueprint_path.read_bytes()
 
 

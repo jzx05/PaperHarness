@@ -13,7 +13,10 @@ measures that copy, and :func:`parse_svg` maps the measurements back to the
 elements by index.
 
 Each element's *owner* is its nearest ancestor that carries both a role and an
-id. Ownership gives an object its ``parent``, its directly owned text (the
+id, unless the element names its owner itself with ``ph-owner``: then it
+counts as nested in that object wherever it is drawn. That lets text sit in
+a top layer, above every picture and arrow, and still belong to its node.
+Ownership gives an object its ``parent``, its directly owned text (the
 fallback label), and its default frame (see :func:`_frame_of`).
 """
 
@@ -27,7 +30,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from paperharness.canvas.geometry import BBox
-from paperharness.canvas.scene import FRAMED_ROLES, Scene, SceneObject, TextRun
+from paperharness.canvas.scene import (
+    EDGE_ROLES,
+    FRAMED_ROLES,
+    Scene,
+    SceneObject,
+    TextRun,
+)
 
 if TYPE_CHECKING:
     from paperharness.canvas.render import Measured
@@ -37,6 +46,8 @@ XLINK_NS = "http://www.w3.org/1999/xlink"
 #: Maps browser measurements back to elements (see :func:`annotate_indices`).
 INDEX_ATTR = "ph-idx"
 ROLE_ATTR = "ph-role"
+#: Names the object an element belongs to when it is drawn outside it.
+OWNER_ATTR = "ph-owner"
 
 # Register the usual prefixes so serialize() writes SVG as the default
 # namespace and uses xlink:, inkscape:, sodipodi: instead of ns0:, ns1:, ...
@@ -246,6 +257,8 @@ def _collect(root: ET.Element) -> list[_Info]:
     """Walk the rendered tree in document order and describe every element."""
     indices = {id(element): i for i, element in enumerate(iter_elements(root))}
     infos: list[_Info] = []
+    #: Each id's chain of enclosing ids, for elements that name their owner.
+    chains: dict[str, tuple[str, ...]] = {}
 
     def visit(element: ET.Element, owner: str | None, chain: tuple[str, ...]) -> None:
         if not isinstance(element.tag, str):
@@ -253,8 +266,14 @@ def _collect(root: ET.Element) -> list[_Info]:
         tag = local_name(element.tag)
         if tag in NON_RENDERED:
             return
+        if logical := element.get(OWNER_ATTR):
+            # Drawn elsewhere (a top text layer), nested in ``logical``. Its
+            # owner precedes it in document order, so its chain is known.
+            owner, chain = logical, chains.get(logical, (logical,))
         element_id = element.get("id")
         own_chain = (*chain, element_id) if element_id else chain
+        if element_id:
+            chains.setdefault(element_id, own_chain)
         infos.append(
             _Info(
                 index=indices[id(element)],
@@ -360,7 +379,7 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
             obj.label = " ".join(own_texts[obj.id])
         if obj.role in (*FRAMED_ROLES, "group", "legend"):
             obj.frame = _frame_of(obj, infos)
-        if obj.role == "edge":
+        if obj.role in EDGE_ROLES:
             # The first line-like shape inside the edge, in document order.
             line = next(
                 (info for info in infos if obj.id in info.chain and info.ends), None

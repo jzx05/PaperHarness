@@ -16,9 +16,14 @@ from typing import Any
 from paperharness.canvas.geometry import BBox
 
 #: Roles with layout meaning. Elements with an ``id`` but no role become ``element``.
-SEMANTIC_ROLES = ("node", "extra", "edge", "group", "label", "title", "legend")
+SEMANTIC_ROLES = (
+    "node", "extra", "edge", "extra-edge", "group", "label", "title", "legend",
+)  # fmt: skip
 #: Roles of framed boxes: what overlaps, overflow, and arrows are judged against.
 FRAMED_ROLES = ("node", "extra")
+#: Roles of arrows: an ``extra-edge`` is drawn and checked like an edge, but
+#: stands for no relation of a task's spec.
+EDGE_ROLES = ("edge", "extra-edge")
 
 
 @dataclass

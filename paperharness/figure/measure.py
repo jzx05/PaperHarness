@@ -16,11 +16,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from functools import reduce
-from statistics import median
+from statistics import mean, median, pstdev
 from typing import Any
 
 from paperharness.canvas.geometry import BBox
 from paperharness.figure.arial import ink_width_em
+from paperharness.figure.fills import SHADOW_REACH, Gradient, Shadow, gradient, shadow
 from paperharness.figure.outline import fit_outline
 from paperharness.ocr import TextBox
 from paperharness.utils.images import encode_png, open_rgb
@@ -56,6 +57,13 @@ BOLD_STEM_EM = 0.13
 #: Pixels around a frame read with it when its shape is fitted: the color
 #: behind it and the outline's antialiased edge.
 SHAPE_MARGIN = 6
+#: Share of the boxed region a frame's silhouette must span to be read as
+#: its shape; less is its contents (:func:`~paperharness.figure.outline.fit_outline`).
+FRAME_SPAN = 0.8
+#: Shortest dash and gap, in pixels, and how much dash lengths may vary
+#: (standard deviation over mean): shorter or looser runs are noise, a
+#: route drifting off a curved line, not a dashed one.
+MIN_DASH, MIN_GAP, DASH_SPREAD = 3.0, 2.0, 0.5
 #: Text color when no text pixel stands out: near-black, the figure default.
 DEFAULT_TEXT = "#1f1f1f"
 
@@ -97,11 +105,16 @@ class FrameStyle:
     shape: str = "rounded"
     #: Corners of a ``traced`` outline, in blueprint pixels.
     outline: list[tuple[float, float]] | None = None
+    #: Depth (:mod:`paperharness.figure.fills`); ``None`` when flat.
+    gradient: Gradient | None = None
+    shadow: Shadow | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "box": self.box.to_list(),
             "shape": self.shape,
+            "gradient": self.gradient.to_dict() if self.gradient else None,
+            "shadow": self.shadow.to_dict() if self.shadow else None,
             "fill": self.fill,
             "stroke": self.stroke,
             "stroke_width": round(self.stroke_width, 2),
@@ -137,9 +150,15 @@ class TextStyle:
 class LineStyle:
     color: str
     width: float
+    #: Dash and gap length in pixels; ``None`` when solid.
+    dash: tuple[float, float] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {"color": self.color, "width": round(self.width, 2)}
+        return {
+            "color": self.color,
+            "width": round(self.width, 2),
+            "dash": [round(v, 1) for v in self.dash] if self.dash else None,
+        }
 
 
 class Pixels:
@@ -192,23 +211,14 @@ class Pixels:
             return self.array[iy, ix]
         return None
 
-    def crop_png(self, item: BBox, *, erase: list[BBox] = ()) -> bytes:
-        """The pixels under ``item`` as PNG, with each ``erase`` box painted
-        over in the color around it (text the SVG writes on top instead)."""
+    def crop(self, item: BBox) -> Any:
+        """A copy of the pixels under ``item``, clipped to the image."""
+        return self._slice(item).copy()
+
+    def crop_png(self, item: BBox) -> bytes:
         from PIL import Image
 
-        x0, y0 = max(0, int(item.x)), max(0, int(item.y))
-        crop = self._slice(item).copy()
-        for region in erase:
-            # Two pixels of margin take the letters' antialiased edges too.
-            left, top = max(0, int(region.x) - x0 - 2), max(0, int(region.y) - y0 - 2)
-            right = min(crop.shape[1], math.ceil(region.x2) - x0 + 2)
-            bottom = min(crop.shape[0], math.ceil(region.y2) - y0 + 2)
-            if right <= left or bottom <= top:
-                continue
-            around = BBox(region.x - 6, region.y - 6, region.w + 12, region.h + 12)
-            crop[top:bottom, left:right] = dominant(self.region(around))
-        return encode_png(Image.fromarray(crop.astype("uint8")))
+        return encode_png(Image.fromarray(self._slice(item).astype("uint8")))
 
     # ------------------------------------------------------------------
     # Frames
@@ -267,13 +277,41 @@ class Pixels:
         # SVG strokes are centered on the shape's geometry, so the frame's box
         # is the outline's center line: half a stroke inside its outer edge.
         center = snapped.inset(width / 2)
+        depth = self._depth(snapped, width, fill) if shape != "none" else (None, None)
         return FrameStyle(
             center, hex_color(fill), stroke, width, max(0.0, radius - width / 2),
-            dash, shape, outline,
+            dash, shape, outline, *depth,
         )  # fmt: skip
 
+    def _depth(
+        self, outer: BBox, stroke: float, fill: Any
+    ) -> tuple[Gradient | None, Shadow | None]:
+        """The frame's gradient, read inside it away from the outline and the
+        corners, and its shadow, read just outside it against the color there."""
+        import numpy as np
+
+        corner = 0.12 * min(outer.w, outer.h)
+        found = gradient(self._slice(outer.inset(stroke + corner)), fill)
+        reach = SHADOW_REACH
+        grown = outer.inset(-reach)
+        if (
+            grown.x < 0
+            or grown.y < 0
+            or grown.x2 > self.width
+            or grown.y2 > self.height
+        ):
+            return found, None  # no room around the frame to read a shadow in
+        around = self._slice(grown)
+        ring = np.concatenate([around[:2].reshape(-1, 3), around[-2:].reshape(-1, 3)])
+        return found, shadow(around, dominant(ring))
+
+    def outline(self, item: BBox) -> list[tuple[float, float]] | None:
+        """The traced outline of the largest shape around ``item`` (a block
+        arrow, say), in blueprint pixels; ``None`` when nothing is drawn there."""
+        return self._shape(item, 1.0, trace=True, span=0.0)[1]
+
     def _shape(
-        self, item: BBox, stroke: float, *, trace: bool
+        self, item: BBox, stroke: float, *, trace: bool, span: float = FRAME_SPAN
     ) -> tuple[str, list[tuple[float, float]] | None]:
         """The frame's shape and, when traced, its polygon in blueprint pixels.
 
@@ -293,8 +331,9 @@ class Pixels:
              block[:, :m].reshape(-1, 3), block[:, -m:].reshape(-1, 3)]
         )  # fmt: skip
         found = fit_outline(
-            _ink(block, dominant(ring)), stroke=max(stroke, 1.0), trace=trace
-        )
+            _ink(block, dominant(ring)), stroke=max(stroke, 1.0), trace=trace,
+            span=span,
+        )  # fmt: skip
         if found is None:
             return "rounded", None
         if found.points is None:
@@ -330,9 +369,7 @@ class Pixels:
             total += len(marks)
             for value, length in _runs(marks)[1:-1]:  # the ends may be cut runs
                 (dashes if value else gaps).append(length)
-        if total == 0 or inked / total > 0.85 or len(dashes) < 3 or len(gaps) < 3:
-            return None
-        return float(median(dashes)), float(median(gaps))
+        return _dash_pattern(dashes, gaps, inked, total)
 
     def _profile(
         self, item: BBox, side: str, t: float, fill: Any
@@ -509,7 +546,36 @@ class Pixels:
         width = median(
             _coverage(run, color, self.background, self.background) for run in runs
         )
-        return LineStyle(hex_color(color), float(width))
+        return LineStyle(
+            hex_color(color), float(width), self._route_dash(points, color)
+        )
+
+    def _route_dash(
+        self, points: list[tuple[float, float]], color: Any
+    ) -> tuple[float, float] | None:
+        """Dash and gap along a route, read pixel by pixel in its middle part.
+
+        The route may sit a pixel or two off the drawn line, so each step
+        looks at the pixels around it for the line's color; the first and
+        last tenth (the frames, the head) are left out.
+        """
+        steps = [
+            p for a, b in zip(points, points[1:], strict=False) for p in _along(a, b)
+        ]
+        steps = steps[len(steps) // 10 : len(steps) - len(steps) // 10]
+        marks = [
+            any(
+                (pixel := self.at(x + dx, y + dy)) is not None
+                and _distance(pixel, color) < INK
+                for dx in (-2, 0, 2)
+                for dy in (-2, 0, 2)
+            )
+            for x, y in steps
+        ]
+        runs = _runs(marks)[1:-1]
+        dashes = [length for value, length in runs if value]
+        gaps = [length for value, length in runs if not value]
+        return _dash_pattern(dashes, gaps, sum(marks), len(marks))
 
 
 def dominant(pixels: Any) -> Any:
@@ -611,6 +677,36 @@ def _ink_em(text: str) -> float:
     """How tall the ink of ``text`` is, in em (see :data:`CAP_EM`)."""
     top = CAP_EM if any(c in TALL for c in text) else X_EM
     return top + (DESCENDER_EM if any(c in LOW for c in text) else 0.0)
+
+
+def _dash_pattern(
+    dashes: list[int], gaps: list[int], inked: int, total: int
+) -> tuple[float, float] | None:
+    """Dash and gap of a line from its runs of ink and gaps: solid when ink
+    covers nearly all of it or the runs are too few to be a pattern."""
+    if total == 0 or inked / total > 0.85 or len(dashes) < 3 or len(gaps) < 3:
+        return None
+    dash, gap = float(median(dashes)), float(median(gaps))
+    if dash < MIN_DASH or gap < MIN_GAP:
+        return None
+    if any(pstdev(runs) / mean(runs) > DASH_SPREAD for runs in (dashes, gaps)):
+        return None
+    return dash, gap
+
+
+def _along(
+    start: tuple[float, float], end: tuple[float, float]
+) -> list[tuple[float, float]]:
+    """Points one pixel apart from ``start`` to ``end``."""
+    length = math.hypot(end[0] - start[0], end[1] - start[1])
+    steps = max(1, int(length))
+    return [
+        (
+            start[0] + (end[0] - start[0]) * i / steps,
+            start[1] + (end[1] - start[1]) * i / steps,
+        )
+        for i in range(steps + 1)
+    ]
 
 
 def _span(start: float, end: float) -> list[float]:

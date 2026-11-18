@@ -25,7 +25,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from paperharness.canvas.geometry import BBox
+from paperharness.canvas.geometry import BBox, length_inside
+from paperharness.figure.implied import implied_problem
 from paperharness.figure.spec import FigureSpec, Strict, load_model
 from paperharness.figure.structure import Structure
 
@@ -33,6 +34,9 @@ from paperharness.figure.structure import Structure
 Box = Annotated[list[float], Field(min_length=4, max_length=4)]
 #: ``[x, y]`` in blueprint pixels.
 Point = Annotated[list[float], Field(min_length=2, max_length=2)]
+#: Pixels a route may graze a crop's edge, and the crop's border it may run
+#: in, before it counts as crossing the picture.
+CROP_MARGIN = 6.0
 #: How a frame is drawn: ``auto`` fits a regular shape to the blueprint's
 #: outline and traces it when none fits; ``traced`` always traces it.
 Shape = Literal[
@@ -86,18 +90,37 @@ class LayoutExtra(Strict):
 
 
 class LayoutEdge(Strict):
-    """The route of one spec relation."""
+    """An arrow of the blueprint: a spec relation, or with ``extra`` one the
+    spec has no relation for."""
 
     source: str
     target: str
     points: list[Point] = Field(
         min_length=2,
         description="The arrow's route from source to target: its start, every bend, "
-        "and its tip. The ends are moved onto the frames when compiled.",
+        "and its tip, at any angle. The ends are moved onto the frames when compiled.",
     )
-    dashed: bool = False
     curve: bool = Field(False, description="Draw a smooth curve through the points.")
+    head: Literal["filled", "open", "none"] = "filled"
+    both: bool = Field(False, description="A head at the start too.")
+    block: bool = Field(
+        False, description="A broad filled arrow, traced from the blueprint as drawn."
+    )
+    dashed: bool | None = Field(None, description="Override the measured dashes.")
+    extra: bool = Field(False, description="An arrow the spec has no relation for.")
     label_box: Box | None = Field(None, description="Where the relation's label sits.")
+
+
+class LayoutImplied(Strict):
+    """A spec relation the blueprint shows without an arrow."""
+
+    source: str
+    target: str
+    by: Literal["group", "inset", "adjacent", "callout"] = Field(
+        description="How the blueprint shows it: one end is a group holding the other, "
+        "a zoom-in inset and its module, two frames side by side in reading order, or "
+        "a callout (an extra edge) between them."
+    )
 
 
 class LayoutLabel(Strict):
@@ -127,6 +150,7 @@ class Layout(Strict):
     groups: list[LayoutGroup] = Field(default_factory=list)
     extras: list[LayoutExtra] = Field(default_factory=list)
     edges: list[LayoutEdge] = Field(default_factory=list)
+    implied: list[LayoutImplied] = Field(default_factory=list)
     labels: list[LayoutLabel] = Field(default_factory=list)
     illustrations: list[LayoutIllustration] = Field(default_factory=list)
 
@@ -142,6 +166,15 @@ def load_layout(path: Path) -> Layout:
 
 def box(values: list[float]) -> BBox:
     return BBox.from_list(values)
+
+
+def shown(layout: Layout) -> list[tuple[str, str]]:
+    """The relations the layout shows, by arrows (``extra`` ones aside) and
+    then as implied; :meth:`Structure.match` pairs the spec's with them."""
+    return [
+        *((e.source, e.target) for e in layout.edges if not e.extra),
+        *((i.source, i.target) for i in layout.implied),
+    ]
 
 
 def structure(layout: Layout) -> Structure:
@@ -200,20 +233,52 @@ def layout_problems(
                 f"{inset} zooms into {module} but holds it; the module sits outside its inset"
             )
     wanted = [(r.source, r.target) for r in spec.relations]
-    drawn = [(e.source, e.target) for e in layout.edges]
-    matched = layout_structure.match(wanted, drawn)
+    matched = layout_structure.match(wanted, shown(layout))
     problems.extend(
         f"the relation {source} -> {target} has no edge"
         for index, (source, target) in enumerate(wanted)
         if index not in matched
     )
+    boxes = {
+        item.id: box(item.box)
+        for item in (*layout.nodes, *layout.extras, *layout.groups)
+    }
+    for entry in layout.implied:
+        problem = implied_problem(
+            entry.by, entry.source, entry.target, boxes=boxes,
+            parents=layout_structure.parent, zooms=layout_structure.zooms,
+            callouts={frozenset((e.source, e.target)) for e in layout.edges if e.extra},
+            width=width, direction=spec.reading_direction,
+        )  # fmt: skip
+        if problem:
+            problems.append(f"implied {problem}")
     used = set(matched.values())
+    crops = [(item, box(item.box)) for item in layout.illustrations]
     for index, edge in enumerate(layout.edges):
         where = f"edge {edge.source} -> {edge.target}"
-        # Arrows to or from an extra are the blueprint's own; any other edge
-        # must stand for a relation.
-        if index not in used and not {edge.source, edge.target} & extras:
-            problems.append(f"{where} is no spec relation")
+        # Extra arrows and arrows to or from an extra are the blueprint's
+        # own; any other edge must stand for a relation.
+        if (
+            not edge.extra
+            and index not in used
+            and not {edge.source, edge.target} & extras
+        ):
+            problems.append(f"{where} is no spec relation (mark it extra to keep it)")
+        # A picture is drawn over by no arrow except its own object's: what
+        # the blueprint shows there is the picture, and the arrow would cut it.
+        ends = layout_structure.ends(edge.source) | layout_structure.ends(edge.target)
+        for crop, item in crops:
+            if (
+                crop.inside not in ends
+                and length_inside(
+                    [tuple(p) for p in edge.points], item.inset(CROP_MARGIN)
+                )
+                > CROP_MARGIN
+            ):
+                problems.append(
+                    f"{where} crosses the picture {crop.id}; route it around the crop, "
+                    "or tighten the crop"
+                )
         for point in edge.points:
             if not (-2 <= point[0] <= width + 2 and -2 <= point[1] <= height + 2):
                 problems.append(f"{where}: the point {point} leaves the blueprint")

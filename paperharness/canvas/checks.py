@@ -25,6 +25,7 @@ from typing import Any, Literal
 
 from paperharness.canvas.geometry import BBox, crossings, length_inside
 from paperharness.canvas.scene import (
+    EDGE_ROLES,
     FRAMED_ROLES,
     SEMANTIC_ROLES,
     Scene,
@@ -159,7 +160,8 @@ SCENE_CHECKS = (
     "annotation_coverage", "edge_references", "edge_anchors", "node_overlap",
     "text_overflow", "text_collision", "group_containment", "canvas_bounds",
     "edge_crosses_node", "edge_crosses_text", "edge_label_overlap",
-    "edge_crossing", "edge_group_reentry", "missing_assets",
+    "edge_crossing", "edge_group_reentry", "edge_crosses_image", "text_over_image",
+    "image_order", "missing_assets",
 )  # fmt: skip
 
 
@@ -250,7 +252,7 @@ def _annotation_coverage(scene: Scene, context: CheckContext) -> Iterable[Findin
 
 @register_check("edge_references", "layout")
 def _edge_references(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    for edge in scene.by_role("edge"):
+    for edge in scene.by_role(*EDGE_ROLES):
         for side, target in (
             ("ph-from", edge.edge_from),
             ("ph-to", edge.edge_to),
@@ -355,7 +357,7 @@ def _edge_anchors(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     # Allowed gap: twice the containment slack, or 0.6% of the canvas's longer
     # side when that is larger, so the slack grows with the canvas.
     tolerance = max(context.tolerance * 2, 0.006 * max(scene.width, scene.height))
-    for edge in scene.by_role("edge"):
+    for edge in scene.by_role(*EDGE_ROLES):
         source, target = (
             scene.objects.get(edge.edge_from or ""),
             scene.objects.get(edge.edge_to or ""),
@@ -480,7 +482,7 @@ class _Route:
 def _routes(scene: Scene) -> list[_Route]:
     """Every edge with a measured path of at least two points."""
     routes = []
-    for edge in scene.by_role("edge"):
+    for edge in scene.by_role(*EDGE_ROLES):
         if len(edge.route) < 2:
             continue
         xs, ys = [x for x, _ in edge.route], [y for _, y in edge.route]
@@ -524,7 +526,7 @@ def _edge_crosses_text(scene: Scene, context: CheckContext) -> Iterable[Finding]
     for run in scene.texts:
         owner = scene.objects.get(run.owner) if run.owner else None
         # Edge labels have their own check, which also names the edge they sit on.
-        if run.bbox is None or (owner is not None and owner.role == "edge"):
+        if run.bbox is None or (owner is not None and owner.role in EDGE_ROLES):
             continue
         # Text boxes include the line's ascent and descent; trim a fifth of the
         # height so a line passing just above the glyphs is not a crossing.
@@ -547,7 +549,7 @@ def _edge_label_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding
     nodes = _shaped(scene.by_role(*FRAMED_ROLES))
     for run in scene.texts:
         owner = scene.objects.get(run.owner) if run.owner else None
-        if run.bbox is None or owner is None or owner.role != "edge":
+        if run.bbox is None or owner is None or owner.role not in EDGE_ROLES:
             continue
         for route in routes:
             if route.edge.id != owner.id and route.inside(run.bbox) > CROSS_SLACK / 2:
@@ -608,6 +610,88 @@ def _edge_group_reentry(scene: Scene, context: CheckContext) -> Iterable[Finding
                     "route it in or out once.",
                     (route.edge.id, group.id),
                 )
+
+
+# ---------------------------------------------------------------------------
+# Pictures
+# ---------------------------------------------------------------------------
+# A picture is drawn content like a frame: an arrow or a text that lands on a
+# picture not its own cuts into it. Pictures are ``<image>`` elements with an
+# id; one belongs to the objects that hold it.
+
+
+def _pictures(scene: Scene) -> list[tuple[SceneObject, BBox]]:
+    return [
+        (obj, obj.bbox)
+        for obj in scene.objects.values()
+        if obj.tag == "image" and obj.bbox is not None
+    ]
+
+
+@register_check("edge_crosses_image", "layout")
+def _edge_crosses_image(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    pictures = _pictures(scene)
+    for route in _routes(scene):
+        edge = route.edge
+        for picture, shape in pictures:
+            if {edge.edge_from, edge.edge_to} & set(scene.ancestors(picture.id)):
+                continue  # the picture of an end: the arrow may reach into it
+            inside = route.inside(shape.inset(context.tolerance))
+            if inside > CROSS_SLACK:
+                yield Finding(
+                    "edge_crosses_image",
+                    "error",
+                    f"{edge.id} passes over the picture {picture.id} for {inside:.0f} "
+                    "units; route it around the picture.",
+                    (edge.id, picture.id),
+                )
+
+
+@register_check("text_over_image", "layout")
+def _text_over_image(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    pictures = _pictures(scene)
+    for run in scene.texts:
+        if run.bbox is None:
+            continue
+        # Text may sit on pictures of its own object or of the objects holding it.
+        related = {run.owner, *scene.ancestors(run.owner or "")} - {None}
+        for picture, shape in pictures:
+            if related & set(scene.ancestors(picture.id)):
+                continue
+            if run.bbox.overlap_ratio(shape) > 0.15:
+                yield Finding(
+                    "text_over_image",
+                    "warning",
+                    f"The text {run.text[:30]!r} lies on the picture {picture.id}.",
+                    tuple(i for i in (run.owner, picture.id) if i),
+                )
+
+
+@register_check("image_order", "layout")
+def _image_order(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    """Pictures go below arrows and text: one drawn later covers them."""
+    pictures = _pictures(scene)
+    for picture, shape in pictures:
+        covered = [
+            route.edge.id
+            for route in _routes(scene)
+            if route.edge.element_index < picture.element_index
+            and route.inside(shape) > CROSS_SLACK
+        ] + [
+            repr(run.text[:20])
+            for run in scene.texts
+            if run.bbox is not None
+            and run.element_index < picture.element_index
+            and run.bbox.overlap_ratio(shape) > 0.15
+        ]
+        if covered:
+            yield Finding(
+                "image_order",
+                "warning",
+                f"The picture {picture.id} is drawn over {', '.join(covered[:5])}; move "
+                "it before them in the file (pictures, then arrows, then text).",
+                (picture.id,),
+            )
 
 
 # ---------------------------------------------------------------------------

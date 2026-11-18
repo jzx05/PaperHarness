@@ -27,13 +27,28 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
 | node | `<g id="node-x" ph-role="node" ph-label="X">` | One per spec component, with the component's `id` and `label`. First child is the frame shape (`rect`, `ellipse`, `circle`, `polygon`, `path`), then text and icons. Mark a different frame with `ph-frame`. |
 | edge | `<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b">` | One per spec relation, from its `source` to its `target` (component, group, or extra ids; a module and the parts its inset shows stand for each other). One `path`, `line`, or `polyline` that starts on the source frame boundary and ends on the target frame boundary. |
 | group | `<g id="group-x" ph-role="group">` | One per spec group: a background frame first, then the members the frozen layout puts in it. |
-| extra | `<g id="extra-x" ph-role="extra">` | A box the blueprint draws that the spec has no component for; its frame first, then its text. Checked like a node for overlap, overflow, and crossings. |
+| extra | `<g id="extra-x" ph-role="extra">` | A box the blueprint draws that the spec has no component for; its frame first. Checked like a node for overlap, overflow, and crossings. |
+| extra-edge | `<g id="edge-x" ph-role="extra-edge" ph-from=... ph-to=...>` | An arrow or callout the blueprint draws that stands for no spec relation. Checked like an edge for its geometry. |
 | label | `<g id="label-x" ph-role="label">` or `<text id=... ph-role="label">` | Captions, stage names, annotations. |
 | legend | `ph-role="legend"` | Legend block; its text must fit its frame. |
 | title | `ph-role="title"` | Figure-internal title, if any. |
 
 - `ph-label` carries the spec label exactly. The visible text may be
   shorter, split across lines, or absent where an icon or shape says enough.
+- A frame shape with a shadow behind it carries `ph-frame`.
+
+## Layers
+
+Back to front: pictures that belong to no object; each group's frame, its
+pictures, then its members; each node's frame, then its pictures; arrows;
+and last the text layer, `<g id="layer-text">`. Pictures never cover an
+arrow or a text, and nothing covers a text.
+
+All text lives in the text layer: node labels, group titles, labels, arrow
+labels, and formulas. Each `<text>` (or label group, or formula) names the
+object it belongs to with `ph-owner="<id>"`; the checks treat it as inside
+that object, so a node's text must fit the node's frame. Keep new text there
+too, with its `ph-owner`.
 - Nodes that are not in the spec draw a warning; add them only to illustrate
   a spec component.
 
@@ -53,8 +68,8 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
   use it where the blueprint's text is bold.
 - Formulas: `place_formulas` typesets each formula as a nested `<svg>` sized
   for text of its `font_size`, so its strokes scale with the letters and it
-  matches the labels, and writes it into the element named by `into` (the
-  component's node group). Place them all in one call after the shapes and
+  matches the labels, and writes it into the text layer with `ph-owner` set
+  to `into` (the component's node). Place them all in one call after the shapes and
   words; never copy fragments by hand. To move one, place it again with new
   `x` and `y` (the result's `width` and `height` tell you how much room it
   takes). Do not edit its paths or ids: the gate finds the formula by its
@@ -78,9 +93,10 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
 
 ## Edges
 
-- No edge passes through a node other than its two ends, or across text: route
-  it around with orthogonal bends. An edge's label sits beside its line, off
-  other lines and frames.
+- Arrows run as the blueprint draws them, at any angle, bent or curved. No
+  edge passes through a node or a picture other than its two ends, or across
+  text: route it around. An edge's label sits beside its line, off other lines
+  and frames.
 - Crossing edges, and an edge leaving and re-entering a group, draw warnings;
   avoid them where the layout allows.
 
@@ -89,17 +105,21 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
 ```svg
 <g id="group-encoding" ph-role="group">
   <rect x="60" y="120" width="520" height="200" rx="14" fill="#f4f6fa" stroke="#a0aec0" stroke-dasharray="6 4"/>
-  <text x="80" y="148" font-size="18">Encoding</text>
   <g id="node-encoder" ph-role="node" ph-label="Image Encoder">
     <rect x="80" y="180" width="180" height="80" rx="10" fill="#e8f0fb" stroke="#4a5568" stroke-width="1.5"/>
-    <text x="170" y="220" text-anchor="middle" dominant-baseline="middle" font-size="20">Image Encoder</text>
   </g>
   <g id="node-fusion" ph-role="node" ph-label="Fusion">
     <rect x="380" y="180" width="160" height="80" rx="10" fill="#fdf0e2" stroke="#4a5568" stroke-width="1.5"/>
-    <text x="460" y="220" text-anchor="middle" dominant-baseline="middle" font-size="20">Fusion</text>
   </g>
 </g>
 <g id="edge-encoder-fusion" ph-role="edge" ph-from="node-encoder" ph-to="node-fusion">
   <path d="M 260 220 L 380 220" fill="none" stroke="#4a5568" stroke-width="2" marker-end="url(#ph-arrow)"/>
+</g>
+<g id="layer-text">
+  <g id="label-encoding" ph-role="label" ph-owner="group-encoding">
+    <text x="80" y="148" font-size="18">Encoding</text>
+  </g>
+  <text x="170" y="220" text-anchor="middle" dominant-baseline="middle" font-size="20" ph-owner="node-encoder">Image Encoder</text>
+  <text x="460" y="220" text-anchor="middle" dominant-baseline="middle" font-size="20" ph-owner="node-fusion">Fusion</text>
 </g>
 ```
