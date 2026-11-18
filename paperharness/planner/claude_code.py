@@ -298,6 +298,7 @@ class ClaudeCodePlanner(Planner):
 
     def _options(self, sdk: Any, system_prompt: str, toolkit: Toolkit) -> Any:
         tool_names = [mcp_tool_name(item.name) for item in toolkit.list_tools()]
+        builtins = [*self._builtin_tools, *(["Skill"] if self._skills else [])]
         prompt_file = self._transcript_path.with_name(APPEND_PROMPT_FILE)
         prompt_file.parent.mkdir(parents=True, exist_ok=True)
         prompt_file.write_text(system_prompt, encoding="utf-8")
@@ -307,11 +308,12 @@ class ClaudeCodePlanner(Planner):
             system_prompt={"type": "preset", "preset": "claude_code"},
             extra_args={"append-system-prompt-file": str(prompt_file)},
             env=self._environment(),
-            # `tools` limits Claude Code's built-in tools to these; `allowed_tools`
-            # pre-approves them, every harness tool, and the skills, so the
+            # `tools` limits Claude Code's built-in tools to these, so the Skill
+            # tool must be listed for the session to load its skills at all;
+            # `allowed_tools` pre-approves them and every harness tool, so the
             # unattended run never waits on a permission prompt.
-            tools=self._builtin_tools,
-            allowed_tools=[*self._builtin_tools, *tool_names, "Skill"],
+            tools=builtins,
+            allowed_tools=[*builtins, *tool_names],
             mcp_servers={MCP_SERVER_NAME: _sdk_server(sdk, toolkit)},
             hooks=harness_hooks(sdk, toolkit),
             add_dirs=[str(path) for path in self._extra_dirs],

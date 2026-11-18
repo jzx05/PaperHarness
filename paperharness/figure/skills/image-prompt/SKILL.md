@@ -43,18 +43,34 @@ image, a 3D block for a network, an icon. Then the composition and reading
 direction, the palette and what each hue means, depth (soft gradients, card
 stacks, light shadows), and what should feel pale or secondary.
 
-With two directions, make them two compositions of the same content:
+## Layouts
 
-1. **Pipeline with an inset**: the main flow in one band, and a zoom-in inset
-   that opens the key module's internals (only what the paper states), linked
-   to it by a callout. The default blueprint.
-2. **Panels**: one framed panel per stage or part, unlettered (e.g. training,
-   inference, the key module), each a framed panel with a short title.
+Four layouts compose 82% of the 298 reference figures of PaperBanana-Bench
+(`research/ref_layouts_2026-11.md`). Each direction is one of them, with the
+same content; pick the ones that fit the method, best first:
 
-Either way the key module is drawn twice, as a block in the flow and opened
-up beside it (an inset, or the panel that details it). The spec names the
-parts and the module's group; how the drawing shows them is decided later,
-from the chosen blueprint.
+1. **Pipeline with an inset** (14%): the main flow in one band, and a zoom-in
+   inset that opens the key module's internals (only what the paper states),
+   linked to it by a callout. First when one module carries the method's
+   novelty and the paper states its internals.
+2. **Stage panels** (28%): side-by-side framed panels, one per stage or part,
+   each with a short title, unlettered, read left to right; usually two to
+   four. Fits methods in distinct phases.
+3. **Stacked rows** (26%): two or three full-width horizontal bands, e.g.
+   training above inference, or one band per branch or data stream, each on
+   its own light tint with a title tab. Fits a method with two modes or
+   parallel paths that share modules.
+4. **Method-shaped** (16%): the drawing takes the method's own shape: a
+   closed loop for an agent and its environment or iterative refinement;
+   mirrored branches that fork and merge for dual encoders or
+   teacher-student; a hub with spokes for a central module. With fewer than
+   four directions, use it only when the method has that shape; with four,
+   draw the shape the method comes closest to.
+
+Whatever the layout, the key module may be drawn twice, as a block in the
+flow and opened up beside it (an inset, or the panel that details it). The
+spec names the parts; how the drawing groups them is decided later, from the
+chosen blueprint.
 
 ## With related figures
 

@@ -258,8 +258,8 @@ def _style(pack: Pack) -> str | None:
         # benchmark report can say which figures the model saw.
         lines.append("Related figures sent with the requests (exemplar library):")
         lines += [
-            f"- `{choice['id']}`: {choice['borrow']}"
-            for choice in read_json(pack.exemplars_path)
+            f"- ![{c['id']}](exemplars/{c['image']}) `{c['id']}` ({c['paper']}): {c['borrow']}"
+            for c in read_json(pack.exemplars_path)
         ]
     return "\n".join(lines)
 

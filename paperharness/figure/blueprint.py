@@ -36,7 +36,6 @@ from paperharness.figure.intent import Answer, Asker, Brief, Question
 from paperharness.figure.spec import FigureSpec
 from paperharness.figure.style import StyleInputs, style_inputs
 from paperharness.imagegen import ImageModel, ImageResult, ImageSettings, generate_image
-from paperharness.library.store import Library
 from paperharness.ocr import TextBox, read_text, words
 from paperharness.pack import Pack
 from paperharness.utils.clock import now
@@ -279,7 +278,7 @@ def make_candidates(
     sketch = pack.sketch_path.is_file()
     images = _sketch(pack)
     style = style_inputs(pack)
-    related = exemplar_inputs(pack, Library.default())
+    related = exemplar_inputs(pack)
     jobs = [(m, d) for m in settings.models for d in range(settings.directions)]
     logger.info("drawing %d candidate(s)", len(jobs))
     # Requests wait on the network for minutes, so they run side by side.

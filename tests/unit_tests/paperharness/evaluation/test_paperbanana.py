@@ -28,6 +28,11 @@ OURS = _png(200)
 JUDGE = Judge("openai", "judge-m", "https://relay/v1", "k")
 
 
+@pytest.fixture(autouse=True)
+def _no_backoff(monkeypatch) -> None:
+    monkeypatch.setattr(paperbanana, "BACKOFF_S", 0.0)
+
+
 @pytest.mark.parametrize(
     ("run", "expected"),
     [
@@ -106,9 +111,26 @@ def test_an_image_the_judge_cannot_take_stops_before_any_question() -> None:
         compare(JUDGE, ITEM, {"x": b"GIF89a"}, transport=never)
 
 
+def test_a_refusal_stops_the_evaluation_at_once() -> None:
+    no_quota = httpx.MockTransport(
+        lambda request: httpx.Response(
+            403, json={"error": {"code": "insufficient_user_quota"}}
+        )
+    )
+    with pytest.raises(paperbanana.JudgeRefused, match="403.*insufficient_user_quota"):
+        compare(JUDGE, ITEM, {"x": _png(100)}, repeats=1, transport=no_quota)
+
+
 def test_a_question_never_answered_counts_as_an_error_not_a_score() -> None:
-    down = httpx.MockTransport(lambda request: httpx.Response(503))
-    result = compare(JUDGE, ITEM, {"x": _png(100)}, repeats=1, transport=down)["x"]
+    calls = []
+
+    def down(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(503)
+
+    result = compare(JUDGE, ITEM, {"x": _png(100)}, repeats=1,
+                     transport=httpx.MockTransport(down))["x"]  # fmt: skip
+    assert len(calls) == 4 * paperbanana.ATTEMPTS  # each question tried in full
     assert result.runs[0]["overall"] == "Error"
     assert result.scores["overall"] is None
 

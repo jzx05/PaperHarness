@@ -355,10 +355,11 @@ def spec_prompts(
                 if formulas
                 else ""
             ),
-            "With more than one prompt, give each a clearly different layout direction "
-            "and the same content, so the user compares layouts: the first a main "
-            "pipeline with a zoom-in inset that opens the key module up; the second in "
-            "panels, one per stage; any further one around a central module."
+            "With more than one prompt, give each a different one of the four layouts "
+            "in the `image-prompt` skill (pipeline with an inset, stage panels, stacked "
+            "rows, method-shaped) and the same content, so the user compares layouts. "
+            "Pick the ones that fit the method, best first; with four prompts, use "
+            "all four."
             if directions > 1
             else None,
             "The image model receives the sketch as its input image, so the image prompt "

@@ -1,0 +1,180 @@
+{
+  "benchmark": "dwzhu/PaperBananaBench@2ac62aa test",
+  "protocol": "PaperBanana referenced comparison, official prompts, original first",
+  "judge": {
+    "api": "openai",
+    "model": "gpt-6.2-sol",
+    "base_url": "https://beeapi.dev/v1"
+  },
+  "item": "test_290",
+  "repeats": 3,
+  "images": {
+    "vanilla": "devset/paperbanana/vanilla/test_290.png",
+    "nolib_c1": "packs/20261118-pb-test_290-nolib/blueprint/candidates/c1.png",
+    "nolib_c2": "packs/20261118-pb-test_290-nolib/blueprint/candidates/c2.png",
+    "lib_c1": "packs/20261118-pb-test_290-lib/blueprint/candidates/c1.png",
+    "lib_c2": "packs/20261118-pb-test_290-lib/blueprint/candidates/c2.png"
+  },
+  "results": {
+    "vanilla": {
+      "runs": [
+        {
+          "faithfulness": "Human",
+          "conciseness": "Human",
+          "readability": "Both are bad",
+          "aesthetics": "Model",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Human",
+          "readability": "Both are bad",
+          "aesthetics": "Model",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Human",
+          "readability": "Both are bad",
+          "aesthetics": "Model",
+          "overall": "Human"
+        }
+      ],
+      "scores": {
+        "faithfulness": 0.0,
+        "conciseness": 0.0,
+        "readability": 50.0,
+        "aesthetics": 100.0,
+        "overall": 0.0
+      }
+    },
+    "nolib_c1": {
+      "runs": [
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        }
+      ],
+      "scores": {
+        "faithfulness": 0.0,
+        "conciseness": 100.0,
+        "readability": 50.0,
+        "aesthetics": 50.0,
+        "overall": 0.0
+      }
+    },
+    "nolib_c2": {
+      "runs": [
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Model",
+          "aesthetics": "Both are bad",
+          "overall": "Model"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Model",
+          "aesthetics": "Both are bad",
+          "overall": "Model"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Model",
+          "aesthetics": "Both are bad",
+          "overall": "Model"
+        }
+      ],
+      "scores": {
+        "faithfulness": 0.0,
+        "conciseness": 100.0,
+        "readability": 100.0,
+        "aesthetics": 50.0,
+        "overall": 100.0
+      }
+    },
+    "lib_c1": {
+      "runs": [
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Human",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        }
+      ],
+      "scores": {
+        "faithfulness": 0.0,
+        "conciseness": 100.0,
+        "readability": 50.0,
+        "aesthetics": 33.3,
+        "overall": 0.0
+      }
+    },
+    "lib_c2": {
+      "runs": [
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        },
+        {
+          "faithfulness": "Human",
+          "conciseness": "Model",
+          "readability": "Both are bad",
+          "aesthetics": "Both are bad",
+          "overall": "Human"
+        }
+      ],
+      "scores": {
+        "faithfulness": 0.0,
+        "conciseness": 100.0,
+        "readability": 50.0,
+        "aesthetics": 50.0,
+        "overall": 0.0
+      }
+    }
+  }
+}

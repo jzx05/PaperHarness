@@ -8,7 +8,11 @@ topic shows it pays off.
 
 **Structures** say how a figure is composed. PaperBanana found that matching
 a figure's visual structure helps more than matching its topic, so retrieval
-ranks by structure within a topic (:mod:`paperharness.library.search`).
+ranks by structure within a topic (:mod:`paperharness.library.search`). The
+ids come from a study of PaperBanana's 298 reference figures
+(``research/ref_layouts_2026-11.md``); the first four, which compose 82% of
+them, are the layout directions a blueprint is drawn in (the
+``image-prompt`` skill), so a direction's exemplars are searched by its id.
 """
 
 from __future__ import annotations
@@ -24,8 +28,8 @@ Topic = Literal[
     "science_applications",
 ]
 Structure = Literal[
-    "pipeline", "multi_panel", "pipeline_with_inset", "encoder_decoder", "loop",
-    "comparison", "hierarchy", "graph", "other",
+    "stage_panels", "stacked_rows", "pipeline_with_inset", "method_shaped",
+    "linear_pipeline", "comparison", "hierarchy", "other",
 ]  # fmt: skip
 
 #: Topic id -> Chinese name: PaperBanana-Bench's categories.
@@ -37,18 +41,18 @@ TOPICS = {
 }
 
 #: Structure id -> what the composition looks like, as the labeler and the
-#: agent read it.
+#: agent read it. Shares of the reference figures in brackets.
 STRUCTURES = {
-    "pipeline": "one flow of stages in a row or column",
-    "multi_panel": "separate panels per stage or part, side by side",
-    "pipeline_with_inset": "a main flow plus a zoom-in inset of one module",
-    "encoder_decoder": "an encoder, a latent or bottleneck, and a decoder",
-    "loop": "a cycle: feedback, iteration, an agent and its environment",
-    "comparison": "two or more methods side by side (ours versus prior)",
-    "hierarchy": "levels or a tree: coarse to fine, a taxonomy",
-    "graph": "nodes and edges in a network rather than a flow",
+    "stage_panels": "side-by-side framed panels, one per stage or part, read in order (28%)",
+    "stacked_rows": "horizontal bands stacked top to bottom, e.g. training above inference (26%)",
+    "pipeline_with_inset": "a main flow plus a zoomed-in breakout of one module (14%)",
+    "method_shaped": "drawn in the method's own shape: a closed loop, parallel branches that fork or merge, or a hub with spokes (16%)",
+    "linear_pipeline": "one row of stages without panels or an inset (5%)",
+    "comparison": "prior methods and ours, or conditions, side by side (9%)",
+    "hierarchy": "levels or a tree, coarse to fine (2%)",
     "other": "none of the above",
 }
+
 
 # The types and the tables name the same ids.
 assert set(get_args(Topic)) == set(TOPICS) and set(get_args(Structure)) == set(
