@@ -41,7 +41,6 @@ SPEC_EXAMPLE = {
             "id": "node-encoder",
             "label": "Vision encoder",
             "kind": "module",
-            "group": "group-encoding",
             "ref": "s3",
             "note": "frozen weights: snowflake icon",
         },
@@ -292,17 +291,15 @@ def spec_prompts(
             "frozen with the spec, so decide them now."
             if formulas
             else None,
-            "`kind` is input, output, module, operation, data, loss, or other. `group` is a "
-            "group id or omitted. `ref` says where it comes from: a section ID, `sketch`, or "
-            "`idea`. `note` holds visual hints: icons, shapes, symbols, emphasis.",
+            "`kind` is input, output, module, operation, data, loss, or other. `ref` says "
+            "where it comes from: a section ID, `sketch`, or `idea`. `note` holds visual "
+            "hints: icons, shapes, symbols, emphasis.",
             "`relations`: the arrows, from `source` to `target` (component or group ids), "
             "with `kind` flow, feedback, or optional, and a short `label` only where the "
             "arrow's meaning is not obvious.",
-            "`groups`: frames around the components of one stage or module, with `group-` ids.",
-            "A zoom-in inset of a module is a group with `zooms` set to the module's "
-            "component: the module stays a component in the main flow and carries the "
-            "flow's relations; the inset group holds its parts (their `group` is the "
-            "inset) and the relations between them. Both are drawn and both are checked.",
+            "`groups`: the named stages or modules, with `group-` ids and their titles. "
+            "Which components each holds, and any zoom-in inset, follow the drawing: the "
+            "draw session decides them from the chosen blueprint.",
             "`aspect_ratio` is the canvas width / height. {{aspect}} "
             "When an answer carries `field: aspect`, the user chose the shape: read "
             "the number from their answer and use exactly that ratio.",
@@ -356,8 +353,8 @@ def spec_prompts(
                 else ""
             ),
             "With more than one prompt, give each a clearly different layout direction "
-            "and the same content, so the user compares layouts: the first in panels "
-            "(a), (b), (c), one per stage; the second a main pipeline with a zoom-in "
+            "and the same content, so the user compares layouts: the first in panels, "
+            "one per stage; the second a main pipeline with a zoom-in "
             "inset of the key module; any further one around a central module."
             if directions > 1
             else None,
@@ -407,14 +404,15 @@ def spec_prompts(
 #: The layout format, shown to the draw session as one example (blueprint pixels).
 LAYOUT_EXAMPLE = {
     "nodes": [
-        {"id": "node-image", "box": [40, 300, 260, 220], "shape": "rounded",
+        {"id": "node-image", "box": [40, 300, 260, 220],
          "lines": ["Input", "image"]},
-        {"id": "node-encoder", "box": [520, 330, 300, 160], "shape": "rounded"},
+        {"id": "node-encoder", "box": [520, 330, 300, 160]},
     ],
     "groups": [
         {"id": "group-encoding", "box": [460, 220, 1100, 420],
          "title_box": [490, 240, 260, 50]},
     ],
+    "extras": [{"id": "extra-overview", "box": [880, 40, 260, 120]}],
     "edges": [
         {"source": "node-image", "target": "node-encoder",
          "points": [[300, 410], [520, 410]]},
@@ -488,19 +486,30 @@ def draw_prompts(
             "Write `layout.json`: the blueprint as a scene graph, in blueprint pixels "
             "`[x, y, w, h]` (origin top-left). For example:\n\n```json\n{{example}}\n```",
             "`nodes`: one per spec component, with its `id`. `box` sits tight on the drawn "
-            "outline; `shape` is rect, rounded, ellipse, circle, diamond, or none (no "
-            "outline). `lines` is the visible text as the blueprint breaks it, without "
-            "formulas; omit it to draw the spec label on one line.",
-            "`groups`: one per spec group: its frame and `title_box`, the title's place.",
-            "`edges`: one per spec relation, `source` and `target` as in the spec; `points` "
-            "follow the blueprint's arrow from its start through every bend to its tip; "
-            "`dashed` and `label_box` where the blueprint has them.",
+            "outline. `shape` defaults to auto: a regular shape fitted to the outline, or "
+            "the outline traced when it is irregular (a trapezoid, a hexagon, stacked "
+            "cards); name rect, rounded, ellipse, circle, diamond, traced, or none (no "
+            "outline) to override. `lines` is the visible text as the blueprint breaks "
+            "it, without formulas; omit it to draw the spec label on one line.",
+            "`groups`: one per spec group: its frame and `title_box`, the title's place. A "
+            "group holds the components whose boxes it holds, so draw each where the "
+            "blueprint does. `zooms` names the node or extra a zoom-in inset opens up.",
+            "`extras`: boxes the blueprint draws that the spec has no component for (an "
+            "overview box of a stage, say), with `extra-` ids; their text is read off the "
+            "blueprint unless `lines` gives it. Keep them: dropping them breaks the flow.",
+            "`edges`: one per spec relation, `source` and `target` as in the spec; an arrow "
+            "the blueprint draws into a module instead of a part its inset shows (or the "
+            "reverse) stands for the relation. Arrows to or from an extra are the "
+            "blueprint's own. `points` follow the arrow from its start through every bend "
+            "to its tip; `curve` for a curved arrow; `dashed` and `label_box` where the "
+            "blueprint has them.",
             "`labels`: other text of the blueprint worth keeping (panel titles, notes), "
             "with `label-` ids.",
-            "`illustrations`: pictures that are hard to draw as vectors (photos, 3D "
-            "objects, plots, drawings), cropped from the blueprint as they are; `inside` "
-            "names the node or group they belong to. A crop must hold no text: all text "
-            "is SVG text.",
+            "`illustrations`: anything hard to redraw faithfully, cropped from the "
+            "blueprint as it is: photos, plots, scatter diagrams, heatmaps, stacked "
+            "layers, small schematics. Text in a crop that the spec does not name (axes, "
+            "legends, notes) stays in the picture; spec labels in it are painted out and "
+            "written as SVG text. `inside` names the node, extra, or group it belongs to.",
             "Every spec component, group, and relation needs an entry, also where the "
             "blueprint lacks it. The `trace-blueprint` skill says how to read the "
             "blueprint into this file.",
@@ -524,11 +533,11 @@ def draw_prompts(
             "with `<text>`: the gate checks every formula is placed this way."
             if formula_owners
             else None,
-            "Icons and pictures the blueprint lacks or crops badly: `find_icons` and "
-            "`place_icon` for a vector icon (preferred for simple symbols), "
-            "`generate_asset` for an isolated picture drawn by the image model. Both "
-            "place their element themselves and record its source, which the gate "
-            "requires of every `<image>`.",
+            "Pictures the figure lacks or redrew poorly: `place_crop` places a region of "
+            "the blueprint as it is; `find_icons` and `place_icon` give a vector icon "
+            "(preferred for simple symbols); `generate_asset` draws an isolated picture "
+            "with the image model. Each places its element itself and records its "
+            "source, which the gate requires of every `<image>`.",
             "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "
             "`restore_revision` undoes, and `view_revision(compare=True)` shows a stored "
             "comparison. `set_text`, `set_attributes`, `move_objects`, `delete_objects`, "
@@ -542,20 +551,23 @@ def draw_prompts(
             'ph-to="<target>">` with one path from the source frame to the target frame.',
             'Each group: `<g id="<group id>" ph-role="group">`, a background frame first, '
             "then its members.",
+            'Each extra: `<g id="extra-..." ph-role="extra">`, its frame first.',
             "Keep IDs stable across edits. No `<foreignObject>`.",
         ],
         "The gate": [
             "The figure is done only when all five classes of checks pass.",
             "Coverage: every spec component, relation, and group is drawn with its id and "
-            "label; every formula is typeset.",
+            "label, each component inside the group the layout puts it in; every formula "
+            "is typeset.",
             "Layout: nodes do not overlap; text stays inside its frame and off other text; "
             "arrows end on frames; groups contain their members; everything stays on the "
             "canvas; no edge passes through a node other than its ends or across text, "
             "and no edge label lies on another edge or a node.",
             "Size: the canvas keeps the spec's aspect ratio, {{aspect}}:1, within 3%.",
             "Assets: every referenced file exists. Export: one-page vector PDF with fonts.",
-            "Warnings, not errors: crossing edges, an edge entering a group twice, and "
-            "drift from the blueprint's layout. Clear them when you can.",
+            "Warnings, not errors: crossing edges, an edge entering a group twice, drift "
+            "from the blueprint's layout, and regions that look unlike the blueprint. "
+            "Clear them when you can.",
             "`finish`, and ending your turn, are refused while the gate fails, up to three "
             "times; after that the figure goes to the user with its failures listed.",
             "Once the gate passes, a visual reviewer who sees only the render and the "

@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from paperharness.canvas.geometry import BBox
-from paperharness.canvas.scene import Scene, SceneObject, TextRun
+from paperharness.canvas.scene import FRAMED_ROLES, Scene, SceneObject, TextRun
 
 if TYPE_CHECKING:
     from paperharness.canvas.render import Measured
@@ -358,7 +358,7 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
         if obj.label is None and obj.id in own_texts:
             # Derive labels from directly owned text only, not from nested objects.
             obj.label = " ".join(own_texts[obj.id])
-        if obj.role in ("node", "group", "legend"):
+        if obj.role in (*FRAMED_ROLES, "group", "legend"):
             obj.frame = _frame_of(obj, infos)
         if obj.role == "edge":
             # The first line-like shape inside the edge, in document order.

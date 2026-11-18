@@ -6,9 +6,9 @@ PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph
 
 | 属性 | 含义 |
 | --- | --- |
-| `ph-role` | `node`、`edge`、`group`、`label`、`legend`、`title` |
+| `ph-role` | `node`、`extra`、`edge`、`group`、`label`、`legend`、`title` |
 | `id` | 有 role 的元素必须有 id，且唯一。id 是跨 revision 稳定的对象标识；节点和分组用规格里的 id |
-| `ph-from` / `ph-to` | 边的起点、终点对象 id（规格关系的 `source` 和 `target`，可以是节点或分组） |
+| `ph-from` / `ph-to` | 边的起点、终点对象 id（规格关系的 `source` 和 `target`，可以是节点、分组或 extra；放大插图里的部件和被放大的模块可以互相替代，见下） |
 | `ph-frame` | 指定节点的边框形状；默认取节点里第一个直属形状 |
 | `ph-label` | 规范标签，必须和规格组件的 `label` 一致；图里看得见的文字可以缩写、折行，也可以没有 |
 | `ph-source` | 可选：来源论文小节 id（`paper_outline` 中的 `s3` 等） |
@@ -20,8 +20,10 @@ PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph
 硬门槛的"规格覆盖"按 id 对应，见 `paperharness/figure/gate.py`：
 
 - 规格的每个组件 = 一个 `ph-role="node"`、`id` 相同的节点，`ph-label`（没有时取它自己的文字）和组件标签一致，忽略大小写和多余空白；
-- 每条关系 = 一条边，`ph-from`、`ph-to` 和关系的两端一致；
-- 每个分组 = 一个 `ph-role="group"`、`id` 相同的分组，组件写了分组的必须在它里面；放大插图（规格里写了 `zooms` 的分组）也一样，被放大的组件是另一个节点，在插图外面；
+- 每条关系 = 一条边，`ph-from`、`ph-to` 和关系的两端一致；或者一端换成等价的对象：放大插图（`layout.json` 里写了 `zooms` 的分组）里的部件和它放大的模块互相等价；
+- 每个分组 = 一个 `ph-role="group"`、`id` 相同的分组；
+- 归属由冻结的 `layout.json` 决定（2026-11-18 起，规格不再写归属）：一个对象属于框住它中心的最小分组，SVG 里它就必须在那个分组的元素里面；
+- `ph-role="extra"`：蓝本画了、规格里没有的框（比如某个阶段的概览框），原样保留。覆盖检查不管它，重叠、溢出、穿线这些几何检查和节点一样做；
 - 规格外的节点只记 warning。
 
 ## 公式片段

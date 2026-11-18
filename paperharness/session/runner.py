@@ -17,6 +17,7 @@ from typing import Any
 from paperharness.evaluation.result import RunRecord, write_run_record
 from paperharness.planner.base import Planner
 from paperharness.session.history import RevisionHistory
+from paperharness.tools.common import FILE_TOOLS
 from paperharness.tools.toolkit import Toolkit
 from paperharness.utils.io import write_json_atomic, write_text_atomic
 from paperharness.utils.logging import get_logger
@@ -43,6 +44,9 @@ def run_session(
     artifact; the record counts the revisions the session created. The caller
     owns the toolkit and the renderer behind it and closes them.
     """
+    if planner.hooked_file_tools:
+        # Its own Read/Write/Edit already go through the toolkit's guards.
+        toolkit.remove_tools(FILE_TOOLS)
     # Keep exactly what the agent receives, for review: the rendered prompts
     # and the tool declarations as published (descriptions substituted).
     write_text_atomic(run_dir / "system_prompt.md", system_prompt)

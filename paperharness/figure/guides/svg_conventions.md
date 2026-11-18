@@ -25,8 +25,9 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
 | Role | Markup | Notes |
 | --- | --- | --- |
 | node | `<g id="node-x" ph-role="node" ph-label="X">` | One per spec component, with the component's `id` and `label`. First child is the frame shape (`rect`, `ellipse`, `circle`, `polygon`, `path`), then text and icons. Mark a different frame with `ph-frame`. |
-| edge | `<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b">` | One per spec relation, from its `source` to its `target` (component or group ids). One `path`, `line`, or `polyline` that starts on the source frame boundary and ends on the target frame boundary. |
-| group | `<g id="group-x" ph-role="group">` | One per spec group: a background frame first, then the member nodes inside it. |
+| edge | `<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b">` | One per spec relation, from its `source` to its `target` (component, group, or extra ids; a module and the parts its inset shows stand for each other). One `path`, `line`, or `polyline` that starts on the source frame boundary and ends on the target frame boundary. |
+| group | `<g id="group-x" ph-role="group">` | One per spec group: a background frame first, then the members the frozen layout puts in it. |
+| extra | `<g id="extra-x" ph-role="extra">` | A box the blueprint draws that the spec has no component for; its frame first, then its text. Checked like a node for overlap, overflow, and crossings. |
 | label | `<g id="label-x" ph-role="label">` or `<text id=... ph-role="label">` | Captions, stage names, annotations. |
 | legend | `ph-role="legend"` | Legend block; its text must fit its frame. |
 | title | `ph-role="title"` | Figure-internal title, if any. |

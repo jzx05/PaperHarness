@@ -49,7 +49,7 @@ from paperharness.figure.gate import (
     export_findings,
     judge,
 )
-from paperharness.figure.layout_tools import LayoutTools, frozen_targets
+from paperharness.figure.layout_tools import LayoutTools, bind_frozen_layout
 from paperharness.figure.ops import FigureOps
 from paperharness.figure.review import Review, Reviewer
 from paperharness.figure.spec import FigureSpec
@@ -156,7 +156,7 @@ class FigureToolkit(Toolkit):
         self.add_tools(iter_tools(self.review))
         if pack.blueprint_path.is_file():
             self.add_tools(iter_tools(LayoutTools(self)))
-            self.check_context.targets = frozen_targets(self)
+            bind_frozen_layout(self)
         if paper is not None:
             self.add_tools(iter_tools(PaperTools(paper)))
         #: Revision holding the source this session started from.
@@ -223,6 +223,8 @@ class FigureToolkit(Toolkit):
         report = None
         artifacts: dict[str, Any] = {}
         if measurement.scene is not None:
+            # The region comparison reads this capture's render.
+            self.check_context.render = measurement.png
             report = run_checks(measurement.scene, self.checks, self.check_context)
             artifacts["scene.json"] = measurement.scene.to_dict()
             artifacts["report.json"] = report.to_dict()

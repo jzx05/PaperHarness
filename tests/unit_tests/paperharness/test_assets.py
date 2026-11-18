@@ -170,3 +170,34 @@ def test_a_picture_of_unknown_source_fails_the_gate(figure_toolkit) -> None:
     stray = [f for f in verdict.findings if f["check"] == "assets"]
     assert stray and "source is unknown" in stray[0]["message"]
     assert verdict.classes["assets"]["passed"] is False
+
+
+def test_a_blueprint_region_is_placed_as_a_known_picture(
+    make_pack, figure_toolkit
+) -> None:
+    import json
+
+    from paperharness.figure.pipeline import ensure_source
+    from paperharness.figure.spec import FigureSpec
+    from tests.unit_tests.helpers import DEMO_DIR, prepare_blueprint
+
+    spec = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
+    pack = make_pack(spec)
+    prepare_blueprint(pack)
+    ensure_source(pack, FigureSpec.model_validate(spec))
+    pack.layout_path.write_text(
+        (DEMO_DIR / "layout.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    toolkit = figure_toolkit(pack=pack, spec=spec)
+    assert not toolkit.execute_tool("submit_layout", {}).is_error
+    crop = {"id": "illus-plot", "region": [100, 100, 200, 120], "into": "node-encoder",
+            "x": 20, "y": 20, "width": 100, "height": 60}  # fmt: skip
+    placed = toolkit.execute_tool("place_crop", crop)
+    assert not placed.is_error, placed.data
+    assert (pack.root / "assets/blueprint/illus-plot.png").is_file()
+    assert (
+        'ph-source="blueprint/blueprint.png#xywh=100,100,200,120"' in pack.read_source()
+    )
+    assert toolkit.execute_tool("place_crop", {**crop, "id": "plot"}).is_error
+    verdict = toolkit.verdict()
+    assert not [f for f in verdict.findings if f["check"] == "assets"], verdict.findings

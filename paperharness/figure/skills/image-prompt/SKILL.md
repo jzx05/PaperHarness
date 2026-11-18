@@ -45,16 +45,16 @@ stacks, light shadows), and what should feel pale or secondary.
 
 With two directions, make them two compositions of the same content:
 
-1. **Panels**: (a), (b), (c), one per stage or part (e.g. training,
+1. **Panels**: one framed panel per stage or part, unlettered (e.g. training,
    inference, the key module), each a framed panel with a short title.
 2. **Pipeline with an inset**: the main flow in one band, and a zoom-in inset
    that opens the key module's internals (only what the paper states), linked
    to it by a callout.
 
 Either way the key module is drawn twice, as a block in the flow and opened
-up beside it (an inset, or the panel that details it). Give the spec both: the
-module as a component on the main flow's arrows, and the detail as a group
-that `zooms` into it, holding the parts.
+up beside it (an inset, or the panel that details it). The spec names the
+parts and the module's group; how the drawing shows them is decided later,
+from the chosen blueprint.
 
 ## With style references
 

@@ -1,4 +1,4 @@
-"""Draw-session tools that place icons and generated pictures (M5).
+"""Draw-session tools that place icons, blueprint crops, and generated pictures (M5).
 
 The blueprint's illustrations are cropped when the layout compiles; these
 tools fill what it lacks or crops badly. Each places its element into the
@@ -16,7 +16,10 @@ from typing import TYPE_CHECKING
 from paperharness.assets.generated import AssetError, Generate, generate_asset
 from paperharness.assets.icons import IconLibrary, icon_element
 from paperharness.assets.provenance import Provenance
+from paperharness.canvas.geometry import BBox
 from paperharness.canvas.svg import iter_elements
+from paperharness.figure.compile import ASSET_DIR
+from paperharness.figure.measure import Pixels
 from paperharness.figure.ops import FigureOps, parse_fragment
 from paperharness.imagegen import ImageModel, generate_image
 from paperharness.tools.base import ToolResult, tool, tool_error
@@ -25,14 +28,14 @@ from paperharness.utils.io import write_bytes_atomic
 if TYPE_CHECKING:
     from paperharness.figure.toolkit import FigureToolkit
 
-#: Ids of placed assets: ``icon-`` or ``asset-`` and lowercase words.
-ASSET_ID = re.compile(r"(icon|asset)-[a-z0-9][a-z0-9-]*")
+#: Ids of placed assets: ``icon-``, ``illus-``, or ``asset-`` and lowercase words.
+ASSET_ID = re.compile(r"(icon|illus|asset)-[a-z0-9][a-z0-9-]*")
 #: Icon color unless the call names one: the figure's near-black text ink.
 DEFAULT_ICON_COLOR = "#1f2937"
 
 
 class AssetTools:
-    """``find_icons``, ``place_icon``, and ``generate_asset``, bound to a figure toolkit."""
+    """``find_icons``, ``place_icon``, ``place_crop``, and ``generate_asset``, bound to a figure toolkit."""
 
     def __init__(
         self,
@@ -100,6 +103,59 @@ class AssetTools:
             self._provenance.add(id, kind="icon", icon=icon, source=source)
             return ToolResult(data={"placed": id, "icon": icon})
         return result
+
+    @tool
+    def place_crop(
+        self,
+        id: str,
+        region: list[float],
+        into: str,
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+    ) -> ToolResult:
+        """Place a region of the blueprint into an element of figure.svg as a picture: a plot, a diagram, or a drawing the figure lacks or redrew poorly (the region warnings name such regions). Text in the region stays in the picture; placing the same id again replaces it.
+
+        Args:
+            id: The picture element's id, `illus-` plus lowercase words.
+            region: [x, y, w, h] in blueprint pixels.
+            into: Id of the element it belongs to.
+            x: Left edge, in canvas units.
+            y: Top edge, in canvas units.
+            width: Width, in canvas units.
+            height: Height, in canvas units.
+        """
+        if problem := _check_id(id, "illus"):
+            return tool_error("invalid_id", problem)
+        if not self._pack.blueprint_path.is_file():
+            return tool_error("no_blueprint", "No blueprint has been chosen.")
+        if (
+            len(region) != 4
+            or region[2] <= 1
+            or region[3] <= 1
+            or width <= 0
+            or height <= 0
+        ):
+            return tool_error(
+                "invalid_box",
+                "region is [x, y, w, h] with an area, and the size positive",
+            )
+        crop = BBox.from_list(region)
+        path = self._pack.root / ASSET_DIR / f"{id}.png"
+        write_bytes_atomic(
+            path, Pixels(self._pack.blueprint_path.read_bytes()).crop_png(crop)
+        )
+        file = self._pack.relative(path)
+        source = ",".join(str(round(v)) for v in crop.to_list(0))
+        element = (
+            f'<image id="{id}" href="{file}" x="{x:g}" y="{y:g}" width="{width:g}" '
+            f'height="{height:g}" preserveAspectRatio="none" '
+            f'ph-source="blueprint/blueprint.png#xywh={source}"/>'
+        )
+        return self._place(id, into, element) or ToolResult(
+            data={"placed": id, "file": file}
+        )
 
     @tool
     def generate_asset(

@@ -163,7 +163,7 @@ def test_layout_problems_name_what_is_missing_or_off_the_image() -> None:
         {"id": "illus-x", "box": [0, 0, 10, 10], "inside": "node-x"}
     ]
     problems = layout_problems(Layout.model_validate(broken), spec, (2400, 800))
-    assert any("node-observation has no node" in p for p in problems)
+    assert any("node-observation has no entry" in p for p in problems)
     assert any("node-encoder: the box" in p and "leaves" in p for p in problems)
     assert any("node-critic -> node-planner has no edge" in p for p in problems)
     assert any("inside='node-x'" in p for p in problems)
@@ -327,19 +327,31 @@ def test_a_failed_compile_leaves_the_layout_open(
     assert pack.layout_frozen
 
 
-def test_an_illustration_crop_with_text_is_refused(make_pack, figure_toolkit) -> None:
+def test_a_crop_keeps_its_picture_and_paints_out_the_text_the_svg_writes(
+    make_pack, figure_toolkit
+) -> None:
+    import numpy as np
+    from PIL import Image
+
     pack = make_pack(DEMO_SPEC)
     prepare_blueprint(pack)
     ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
     toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
+    crop = [640, 300, 440, 200]  # the whole Encoder card, its label included
     layout = {
         **DEMO_LAYOUT,
-        "illustrations": [{"id": "illus-name", "box": [640, 300, 440, 200]}],
+        "illustrations": [{"id": "illus-card", "box": crop, "inside": "node-encoder"}],
     }
     pack.layout_path.write_text(json.dumps(layout), encoding="utf-8")
     result = toolkit.execute_tool("submit_layout", {})
-    assert result.is_error and "illus-name holds text" in json.dumps(result.data)
-    assert not pack.layout_frozen
+    assert not result.is_error, result.data
+    picture = np.asarray(Image.open(pack.root / "assets/blueprint/illus-card.png"))
+    label = next(line for line in read_text(BLUEPRINT) if line.text == "Encoder").box
+    x, y = int(label.x - crop[0]), int(label.y - crop[1])
+    painted = picture[y : y + int(label.h), x : x + int(label.w)]
+    # The label's letters are gone from the picture: the SVG writes them.
+    assert painted.reshape(-1, picture.shape[2]).std(axis=0).max() < 3
+    assert ">Encoder<" in pack.read_source()
 
 
 def test_drift_from_the_layout_is_a_warning(make_pack, figure_toolkit) -> None:

@@ -4,9 +4,8 @@ The agent studies ``blueprint/blueprint.png`` (``read_blueprint`` zooms into a
 region and lists the OCR lines in it), writes ``layout.json``, checks it
 drawn over the blueprint (``preview_layout``), and submits it
 (``submit_layout``). Submitting validates the layout against the spec,
-refuses illustration crops that hold text, freezes the file, measures the
-styles, and compiles the first ``figure.svg``; from then on the agent refines
-that source.
+freezes the file, measures the styles, and compiles the first ``figure.svg``;
+from then on the agent refines that source.
 """
 
 from __future__ import annotations
@@ -30,10 +29,11 @@ from paperharness.figure.layout import (
     box,
     layout_problems,
     load_layout,
+    structure,
     targets,
 )
 from paperharness.figure.measure import Pixels
-from paperharness.ocr import load_ocr, read_text, words
+from paperharness.ocr import load_ocr
 from paperharness.tools.base import ToolResult, tool, tool_error
 from paperharness.utils.images import image_size, scale_png
 from paperharness.utils.io import write_json_atomic
@@ -43,12 +43,10 @@ if TYPE_CHECKING:
 
 #: Longest side, in pixels, of the images these tools return.
 VIEW_SIZE = 1600
-#: OCR lines in an illustration crop that count as text: confident and at
-#: least two letters or digits, so a stray glyph-like shape does not.
-CROP_TEXT_SCORE = 0.8
 #: Colors of the layout preview, per kind (Tableau 10, as the ID overlay).
 PREVIEW_COLORS = {
     "node": "#1f77b4",
+    "extra": "#17becf",
     "group": "#2ca02c",
     "edge": "#ff7f0e",
     "label": "#9467bd",
@@ -62,13 +60,17 @@ def layout_scale(toolkit: FigureToolkit, size: tuple[int, int]) -> Scale:
     return Scale.of(size, (canvas.w, canvas.h))
 
 
-def frozen_targets(toolkit: FigureToolkit) -> dict[str, BBox] | None:
-    """Canvas boxes of the frozen layout, for the fidelity warnings."""
+def bind_frozen_layout(toolkit: FigureToolkit) -> None:
+    """Give the checks what the frozen layout decides: where each object
+    belongs (the fidelity warnings) and the structure (coverage)."""
     pack = toolkit.pack
     if not pack.layout_frozen or not pack.blueprint_path.is_file():
-        return None
+        return
+    layout = load_layout(pack.layout_path)
     scale = layout_scale(toolkit, image_size(pack.blueprint_path))
-    return targets(load_layout(pack.layout_path), scale)
+    toolkit.check_context.targets = targets(layout, scale)
+    toolkit.check_context.structure = structure(layout)
+    toolkit.check_context.blueprint = pack.blueprint_path.read_bytes()
 
 
 class LayoutTools:
@@ -116,13 +118,13 @@ class LayoutTools:
 
     @tool(readonly=True)
     def preview_layout(self) -> ToolResult:
-        """Draw layout.json over the blueprint (nodes blue, groups green, edges orange, labels purple, illustrations red) and list what keeps it from being submitted."""
+        """Draw layout.json over the blueprint (nodes blue, extras cyan, groups green, edges orange, labels purple, illustrations red) and list what keeps it from being submitted."""
         toolkit = self._toolkit
         try:
             layout = load_layout(toolkit.pack.layout_path)
         except ValueError as exc:
             return tool_error("invalid_layout", str(exc))
-        problems = self._problems(layout, crops=False)
+        problems = layout_problems(layout, toolkit.spec, self.pixels.size)
         svg = _preview_svg(
             toolkit.pack.blueprint_path.read_bytes(), self.pixels.size, layout
         )
@@ -153,11 +155,10 @@ class LayoutTools:
             layout = load_layout(pack.layout_path)
         except ValueError as exc:
             return tool_error("invalid_layout", str(exc))
-        problems = self._problems(layout, crops=True)
+        problems = layout_problems(layout, toolkit.spec, self.pixels.size)
         if problems:
             return tool_error("invalid_layout", "\n".join(problems))
         canvas, _ = canvas_box(parse_tree(pack.read_source()))
-        context = toolkit.check_context
         compiled = compile_layout(
             layout,
             toolkit.spec,
@@ -171,7 +172,7 @@ class LayoutTools:
         write_json_atomic(pack.styles_path, compiled.styles)
         pack.write_source(compiled.svg)
         pack.freeze_layout()
-        context.targets = frozen_targets(toolkit)
+        bind_frozen_layout(toolkit)
         return ToolResult(
             data={
                 "frozen": True,
@@ -187,25 +188,6 @@ class LayoutTools:
                 "blueprint, typeset formulas, and fix the findings.",
             }
         )
-
-    def _problems(self, layout: Layout, *, crops: bool) -> list[str]:
-        spec = self._toolkit.spec
-        problems = layout_problems(layout, spec, self.pixels.size)
-        if crops:
-            for illustration in layout.illustrations:
-                crop = self.pixels.crop_png(box(illustration.box))
-                text = [
-                    line.text
-                    for line in read_text(crop)
-                    if line.score >= CROP_TEXT_SCORE
-                    and len("".join(words(line.text))) >= 2
-                ]
-                if text:
-                    problems.append(
-                        f"{illustration.id} holds text {text[:3]}; the figure writes all text "
-                        "as SVG text, so tighten the crop to leave it out"
-                    )
-        return problems
 
 
 def _preview_svg(png: bytes, size: tuple[int, int], layout: Layout) -> str:
@@ -255,6 +237,8 @@ def _preview_svg(png: bytes, size: tuple[int, int], layout: Layout) -> str:
             outline("label", f"{group.id} title", group.title_box)
     for node in layout.nodes:
         outline("node", node.id, node.box)
+    for extra in layout.extras:
+        outline("extra", extra.id, extra.box)
     for label in layout.labels:
         outline("label", label.id, label.box)
     for illustration in layout.illustrations:

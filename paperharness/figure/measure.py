@@ -21,6 +21,7 @@ from typing import Any
 
 from paperharness.canvas.geometry import BBox
 from paperharness.figure.arial import ink_width_em
+from paperharness.figure.outline import fit_outline
 from paperharness.ocr import TextBox
 from paperharness.utils.images import encode_png, open_rgb
 
@@ -52,6 +53,9 @@ WIDTH_FACTOR = (0.6, 1.2)
 #: measure about 0.09-0.11 em (horizontal ink runs, antialiasing excluded),
 #: bold ones 0.15 and more.
 BOLD_STEM_EM = 0.13
+#: Pixels around a frame read with it when its shape is fitted: the color
+#: behind it and the outline's antialiased edge.
+SHAPE_MARGIN = 6
 #: Text color when no text pixel stands out: near-black, the figure default.
 DEFAULT_TEXT = "#1f1f1f"
 
@@ -89,10 +93,15 @@ class FrameStyle:
     radius: float
     #: Dash and gap length of a dashed outline, in pixels; ``None`` when solid.
     dash: tuple[float, float] | None = None
+    #: The shape to draw: the one asked for, or what ``auto`` resolved to.
+    shape: str = "rounded"
+    #: Corners of a ``traced`` outline, in blueprint pixels.
+    outline: list[tuple[float, float]] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "box": self.box.to_list(),
+            "shape": self.shape,
             "fill": self.fill,
             "stroke": self.stroke,
             "stroke_width": round(self.stroke_width, 2),
@@ -183,22 +192,37 @@ class Pixels:
             return self.array[iy, ix]
         return None
 
-    def crop_png(self, item: BBox) -> bytes:
+    def crop_png(self, item: BBox, *, erase: list[BBox] = ()) -> bytes:
+        """The pixels under ``item`` as PNG, with each ``erase`` box painted
+        over in the color around it (text the SVG writes on top instead)."""
         from PIL import Image
 
-        return encode_png(Image.fromarray(self._slice(item).astype("uint8")))
+        x0, y0 = max(0, int(item.x)), max(0, int(item.y))
+        crop = self._slice(item).copy()
+        for region in erase:
+            # Two pixels of margin take the letters' antialiased edges too.
+            left, top = max(0, int(region.x) - x0 - 2), max(0, int(region.y) - y0 - 2)
+            right = min(crop.shape[1], math.ceil(region.x2) - x0 + 2)
+            bottom = min(crop.shape[0], math.ceil(region.y2) - y0 + 2)
+            if right <= left or bottom <= top:
+                continue
+            around = BBox(region.x - 6, region.y - 6, region.w + 12, region.h + 12)
+            crop[top:bottom, left:right] = dominant(self.region(around))
+        return encode_png(Image.fromarray(crop.astype("uint8")))
 
     # ------------------------------------------------------------------
     # Frames
     # ------------------------------------------------------------------
 
     def frame(self, item: BBox, *, shape: str) -> FrameStyle:
-        """Fill, outline, and corner radius of the frame the agent boxed at ``item``.
+        """Fill, outline, shape, and corner radius of the frame the agent boxed at ``item``.
 
         Each side is crossed by five profiles; along each, the first pixel
         that differs from the background marks the frame's edge, and the run
         of pixels that differ from both the background and the fill is the
-        outline. The box snaps to the median edge of each side.
+        outline. The box snaps to the median edge of each side. ``auto`` and
+        ``traced`` shapes are read off the frame's silhouette
+        (:func:`~paperharness.figure.outline.fit_outline`).
         """
         import numpy as np
 
@@ -235,14 +259,48 @@ class Pixels:
             if color is not None
             else 0.0
         )
+        outline = None
+        if shape in ("auto", "traced"):
+            shape, outline = self._shape(snapped, width, trace=shape == "traced")
         radius = self._radius(snapped) if shape == "rounded" else 0.0
         dash = self._dash(snapped, fill, width, radius) if has_stroke else None
         # SVG strokes are centered on the shape's geometry, so the frame's box
         # is the outline's center line: half a stroke inside its outer edge.
         center = snapped.inset(width / 2)
         return FrameStyle(
-            center, hex_color(fill), stroke, width, max(0.0, radius - width / 2), dash
+            center, hex_color(fill), stroke, width, max(0.0, radius - width / 2),
+            dash, shape, outline,
+        )  # fmt: skip
+
+    def _shape(
+        self, item: BBox, stroke: float, *, trace: bool
+    ) -> tuple[str, list[tuple[float, float]] | None]:
+        """The frame's shape and, when traced, its polygon in blueprint pixels.
+
+        The ink is read against the color just outside the frame (a group's
+        fill for a node inside it), in a margin wide enough for the outline's
+        antialiasing; without a silhouette the frame stays a rounded card.
+        """
+        import numpy as np
+
+        m = SHAPE_MARGIN
+        region = BBox(item.x - m, item.y - m, item.w + 2 * m, item.h + 2 * m)
+        block = self._slice(region)
+        if block.size == 0:
+            return "rounded", None
+        ring = np.concatenate(
+            [block[:m].reshape(-1, 3), block[-m:].reshape(-1, 3),
+             block[:, :m].reshape(-1, 3), block[:, -m:].reshape(-1, 3)]
+        )  # fmt: skip
+        found = fit_outline(
+            _ink(block, dominant(ring)), stroke=max(stroke, 1.0), trace=trace
         )
+        if found is None:
+            return "rounded", None
+        if found.points is None:
+            return found.shape, None
+        x0, y0 = max(0, int(region.x)), max(0, int(region.y))
+        return found.shape, [(x0 + px, y0 + py) for px, py in found.points]
 
     def _dash(
         self, item: BBox, fill: Any, width: float, radius: float

@@ -67,6 +67,10 @@ class Planner(ABC):
     #: Whether the agent loads the context's skills itself; if not, the caller
     #: appends them to the system prompt, so every backend follows them.
     loads_skills = False
+    #: Whether the agent's own file tools pass through the harness's hooks
+    #: (guarded paths, a revision after each edit), which makes the shared
+    #: file tools (:data:`~paperharness.tools.common.FILE_TOOLS`) duplicates.
+    hooked_file_tools = False
 
     @classmethod
     def consultant(cls, model: str | None) -> Consult | None:

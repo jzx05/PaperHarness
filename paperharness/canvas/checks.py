@@ -24,7 +24,13 @@ from pathlib import Path
 from typing import Any, Literal
 
 from paperharness.canvas.geometry import BBox, crossings, length_inside
-from paperharness.canvas.scene import SEMANTIC_ROLES, Scene, SceneObject, simplify
+from paperharness.canvas.scene import (
+    FRAMED_ROLES,
+    SEMANTIC_ROLES,
+    Scene,
+    SceneObject,
+    simplify,
+)
 
 Severity = Literal["error", "warning", "info"]
 #: Sort rank of severities: errors first.
@@ -274,7 +280,7 @@ def _shape(obj: SceneObject) -> BBox | None:
 
 @register_check("node_overlap", "layout")
 def _node_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    boxes = [o for o in scene.by_role("node") if _shape(o)]
+    boxes = [o for o in scene.by_role(*FRAMED_ROLES) if _shape(o)]
     for i, first in enumerate(boxes):
         first_ancestors = set(scene.ancestors(first.id))
         for second in boxes[i + 1 :]:
@@ -301,7 +307,7 @@ def _text_overflow(scene: Scene, context: CheckContext) -> Iterable[Finding]:
         owner = scene.objects.get(run.owner) if run.owner else None
         if (
             owner is None
-            or owner.role not in ("node", "legend")
+            or owner.role not in (*FRAMED_ROLES, "legend")
             or not owner.frame
             or not run.bbox
         ):
@@ -401,7 +407,7 @@ def _group_containment(scene: Scene, context: CheckContext) -> Iterable[Finding]
     for obj in scene.objects.values():
         # ``parent`` is the nearest annotated ancestor, so only direct members
         # of a framed group are checked against it.
-        if obj.role not in ("node", "label") or not obj.parent:
+        if obj.role not in (*FRAMED_ROLES, "label") or not obj.parent:
             continue
         group = scene.objects.get(obj.parent)
         shape = _shape(obj)
@@ -490,7 +496,7 @@ def _shaped(objects: Iterable[SceneObject]) -> list[tuple[SceneObject, BBox]]:
 
 @register_check("edge_crosses_node", "layout")
 def _edge_crosses_node(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    nodes = _shaped(scene.by_role("node"))
+    nodes = _shaped(scene.by_role(*FRAMED_ROLES))
     for route in _routes(scene):
         edge = route.edge
         # An edge may run inside the objects it connects and their ancestors
@@ -538,7 +544,7 @@ def _edge_crosses_text(scene: Scene, context: CheckContext) -> Iterable[Finding]
 @register_check("edge_label_overlap", "layout")
 def _edge_label_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     routes = _routes(scene)
-    nodes = _shaped(scene.by_role("node"))
+    nodes = _shaped(scene.by_role(*FRAMED_ROLES))
     for run in scene.texts:
         owner = scene.objects.get(run.owner) if run.owner else None
         if run.bbox is None or owner is None or owner.role != "edge":

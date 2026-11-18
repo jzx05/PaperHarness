@@ -9,10 +9,7 @@ it read-only. The draw session must cover it, and the gate checks that it does
   whose label (``ph-label``, else its own text) is the component's label;
 * every relation is an edge with ``ph-from`` and ``ph-to`` naming the
   relation's endpoints;
-* every group exists, and every component of a group sits inside it;
-* a zoom-in inset is a group that ``zooms`` into a component: the component
-  is drawn in the main flow and the inset shows its parts, so the module
-  appears twice, once as a node and once as a group;
+* every group exists with its title;
 * the canvas has the spec's aspect ratio.
 
 Labels may contain inline math in ``$...$`` delimiters (e.g. ``"Output $\\hat{y}$"``
@@ -21,6 +18,11 @@ frozen; the gate checks each is rendered; the draw agent cannot add formulas.
 
 Keying components by SVG ID makes coverage exact: a component is either drawn
 under its ID or missing, whatever its visible text says.
+
+The spec holds the content only. The structure (which group holds which
+component, which group zooms into a module) depends on the drawing, so the
+frozen layout decides it once the blueprint is chosen
+(:mod:`paperharness.figure.structure`).
 """
 
 from __future__ import annotations
@@ -56,7 +58,6 @@ class Component(Strict):
     kind: Literal["input", "output", "module", "operation", "data", "loss", "other"] = (
         "module"
     )
-    group: str | None = Field(None, description="Id of the group the node sits in.")
     ref: str = Field(
         min_length=1,
         description="Where it comes from: a section id, 'sketch', or the idea's words.",
@@ -77,16 +78,11 @@ class Relation(Strict):
 
 
 class Group(Strict):
-    """A frame around components that form one stage or module."""
+    """A named stage or module; the layout decides its frame and members."""
 
     id: str = Field(pattern=r"^group-[a-z0-9][a-z0-9-]*$")
     label: str = Field(min_length=1)
     ref: str = Field(min_length=1)
-    zooms: str | None = Field(
-        None,
-        description="Id of the component this group is a zoom-in inset of: the "
-        "component stays in the main flow, the group shows its parts.",
-    )
 
 
 class FigureSpec(Strict):
@@ -121,27 +117,7 @@ class FigureSpec(Strict):
         duplicates = sorted({i for i in ids if ids.count(i) > 1})
         if duplicates:
             raise ValueError(f"ids must be unique: {duplicates}")
-        known, groups = set(ids), {g.id for g in self.groups}
-        for component in self.components:
-            if component.group is not None and component.group not in groups:
-                raise ValueError(
-                    f"{component.id}: group {component.group!r} is not a spec group"
-                )
-        components = {c.id: c for c in self.components}
-        for group in self.groups:
-            if group.zooms is None:
-                continue
-            zoomed = components.get(group.zooms)
-            if zoomed is None:
-                raise ValueError(
-                    f"{group.id}: zooms={group.zooms!r} is not a spec component"
-                )
-            # The module and its inset are two places on the canvas; the
-            # module cannot also sit inside its own inset.
-            if zoomed.group == group.id:
-                raise ValueError(
-                    f"{group.id}: {zoomed.id} is what it zooms into, not one of its parts"
-                )
+        known = set(ids)
         for relation in self.relations:
             for end in (relation.source, relation.target):
                 if end not in known:
@@ -198,14 +174,14 @@ def spec_markdown(spec: FigureSpec) -> str:
         f"**{spec.title}** — reading direction {spec.reading_direction}, "
         f"aspect ratio {spec.aspect_ratio:.2f}:1",
         "",
-        "| Component | Label | Kind | Group | From | Note |",
-        "|---|---|---|---|---|---|",
+        "| Component | Label | Kind | From | Note |",
+        "|---|---|---|---|---|",
     ]
     for c in spec.components:
         # The label is the exact text ph-label must carry, so the note
         # gets its own column instead of sharing the label's cell.
         lines.append(
-            f"| `{c.id}` | {table_cell(c.label)} | {c.kind} | {c.group or ''} | "
+            f"| `{c.id}` | {table_cell(c.label)} | {c.kind} | "
             f"{table_cell(c.ref)} | {table_cell(c.note)} |"
         )
     if spec.relations:
@@ -215,12 +191,9 @@ def spec_markdown(spec: FigureSpec) -> str:
                 f"| `{r.source}` → `{r.target}` | {table_cell(r.label)} | {r.kind} | {table_cell(r.ref)} |"
             )
     if spec.groups:
-        lines += ["", "| Group | Label | Zooms into | From |", "|---|---|---|---|"]
+        lines += ["", "| Group | Label | From |", "|---|---|---|"]
         for g in spec.groups:
-            zooms = f"`{g.zooms}`" if g.zooms else ""
-            lines.append(
-                f"| `{g.id}` | {table_cell(g.label)} | {zooms} | {table_cell(g.ref)} |"
-            )
+            lines.append(f"| `{g.id}` | {table_cell(g.label)} | {table_cell(g.ref)} |")
     return "\n".join(lines)
 
 
