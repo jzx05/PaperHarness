@@ -2,7 +2,8 @@
 
 Four pages share one event stream: New Task creates a pack and runs it, Live
 Run follows the run, Results judges the delivered figure, History lists the
-packs on disk. The stream is the pack's ``.paperharness/events.jsonl``, so a
+packs on disk. A fifth, Library, is where a person reviews the exemplar
+library's figures (:mod:`paperharness.library.store`). The stream is the pack's ``.paperharness/events.jsonl``, so a
 reloaded page or a restarted dashboard replays the past and follows the
 present from the same file (``session.events``).
 
@@ -34,6 +35,8 @@ from paperharness.figure.style import (
     add_favorite,
     builtin_styles,
 )
+from paperharness.library.quality import flags
+from paperharness.library.store import Exemplar, Library, Review
 from paperharness.pack import Pack
 from paperharness.session.events import read_events
 from paperharness.sources.arxiv import ArxivId
@@ -55,6 +58,16 @@ HEARTBEAT_S = 15
 #: Tasks started by this process, newest last. Packs on disk fill the rest of
 #: History, so a restart loses the in-memory queue, never the record.
 TASKS: dict[str, Task] = {}
+
+
+#: Figures per page of the library review.
+LIBRARY_PAGE = 48
+
+
+class Reviews(BaseModel):
+    """The body of ``POST /api/library/review``: a verdict per figure id."""
+
+    reviews: dict[str, Review]
 
 
 class Favorite(BaseModel):
@@ -346,6 +359,52 @@ def create_app() -> FastAPI:
                 return FileResponse(pack.history.path(revision.index, candidate))
         return JSONResponse({"error": "that revision has no render"}, status_code=404)
 
+    # ------------------------------------------------------------------
+    # Library review
+    # ------------------------------------------------------------------
+
+    @app.get("/api/library")
+    async def library_page(
+        review: Review = "", source: str = "", offset: int = 0
+    ) -> JSONResponse:
+        """One page of figures with this review, doubtful ones first."""
+        library = Library.default()
+        items = [
+            e for e in library.all()
+            if e.review == review and (not source or e.source == source)
+        ]  # fmt: skip
+        items.sort(key=_doubt)
+        page = items[offset : offset + LIBRARY_PAGE]
+        return JSONResponse({
+            "total": len(items),
+            "counts": _review_counts(library),
+            "sources": sorted({e.source for e in library.all()}),
+            "items": [_library_item(e) for e in page],
+        })  # fmt: skip
+
+    @app.get("/api/library/image/{exemplar_id:path}")
+    async def library_image(exemplar_id: str) -> FileResponse:
+        library = Library.default()
+        # Only ids in the index: a crafted id cannot reach another file.
+        try:
+            library.get(exemplar_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="no such figure") from exc
+        return FileResponse(library.image_path(exemplar_id))
+
+    @app.post("/api/library/review")
+    async def library_review(body: Reviews) -> JSONResponse:
+        library = Library.default()
+        for exemplar_id, verdict in body.reviews.items():
+            try:
+                exemplar = library.get(exemplar_id)
+            except KeyError:
+                continue
+            exemplar.review = verdict
+            library.update(exemplar)
+        library.save()
+        return JSONResponse({"counts": _review_counts(library)})
+
     @app.post("/api/packs/{name}/decide")
     async def decide(name: str, request: Request) -> JSONResponse:
         """Accept or reject a delivered figure; accepting may copy it."""
@@ -372,6 +431,34 @@ def create_app() -> FastAPI:
         )
 
     return app
+
+
+def _doubt(exemplar: Exemplar) -> tuple[int, float, float]:
+    """Sort key: flagged figures first, then the least crisp, then the smallest."""
+    quality = exemplar.quality
+    return (
+        -len(flags(quality)),
+        quality.get("edge", 0.0),
+        quality.get("short_side", 0.0),
+    )
+
+
+def _review_counts(library: Library) -> dict[str, int]:
+    counts = {"": 0, "keep": 0, "drop": 0}
+    for exemplar in library.all():
+        counts[exemplar.review] += 1
+    return counts
+
+
+def _library_item(exemplar: Exemplar) -> dict[str, Any]:
+    return {
+        "id": exemplar.id,
+        "paper": exemplar.paper,
+        "caption": exemplar.caption,
+        "structure": exemplar.structure,
+        "quality": exemplar.quality,
+        "flags": flags(exemplar.quality),
+    }
 
 
 def _frame(event: dict[str, Any]) -> dict[str, Any]:

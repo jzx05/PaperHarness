@@ -1,4 +1,5 @@
-"""Filling the library: PaperBanana-Bench's reference split, and labeling.
+"""Filling the library: PaperBanana-Bench's reference split, FigureBench's
+development split, and labeling.
 
 PaperBanana-Bench (``dwzhu/PaperBananaBench`` on Hugging Face) splits its
 method diagrams into ``test`` (the benchmark, 292) and ``ref`` (the
@@ -16,6 +17,7 @@ import io
 import json
 import re
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
 import httpx
 
@@ -53,14 +55,10 @@ def import_paperbanana_ref(
     its structure off the figure.
     """
     import pyarrow.parquet as pq
-    from PIL import Image
 
     table = pq.read_table(io.BytesIO(hub_file(PAPERBANANA_REF, transport)))
     added = 0
     for row in table.to_pylist():
-        picture = Image.open(io.BytesIO(row["image"]["bytes"])).convert("RGB")
-        buffer = io.BytesIO()
-        picture.save(buffer, format="PNG")
         exemplar = Exemplar(
             id=f"{SOURCE}/{row['id']}",
             paper=re.sub(r"\.pdf$", "", row["source_pdf"]),
@@ -74,10 +72,95 @@ def import_paperbanana_ref(
                 "section": row["method_section_title"],
             },
         )
-        library.add(exemplar, buffer.getvalue())
+        library.add(exemplar, _png(row["image"]["bytes"]))
         added += 1
     library.save()
     return added
+
+
+#: FigureBench's development split (``WestlakeNLP/FigureBench``, CC-BY-4.0):
+#: 3,000 arXiv papers, each with the figure that best shows its method.
+FIGUREBENCH_DEV = Pinned(
+    "WestlakeNLP/FigureBench",
+    "4acdb1335432a3ddeecd567f5f678eaa7890af45",
+    "data/dev.parquet",
+    "42d8a79298aaf47ca93a4e0c5d82c3680fdb7499e1fc2a40ddc6060de1a0ce1e",
+)
+
+
+def import_figurebench_dev(
+    library: Library, images: Path, *, transport: httpx.BaseTransport | None = None
+) -> int:
+    """Add FigureBench's development split; returns how many figures were added.
+
+    Its 3,000 images (3 GB) are downloaded beforehand into ``images``, laid
+    out as on the Hub (``<arXiv id>/<file>.png``); a missing one is skipped.
+    Each row is a prompt holding the paper's LaTeX, from the introduction
+    on: the figure's caption is read from the figure environment that
+    includes it, and the text from the rest. The split has no titles, so a
+    figure's paper is its arXiv id.
+    """
+    import pyarrow.parquet as pq
+
+    table = pq.read_table(io.BytesIO(hub_file(FIGUREBENCH_DEV, transport)))
+    added = 0
+    for row in table.to_pylist():
+        name = row["images"][0].removeprefix("images/")
+        path = images / name
+        if not path.is_file():
+            continue
+        latex = row["messages"][1]["content"].split("\n", 1)[-1]
+        arxiv = name.split("/", 1)[0]
+        exemplar = Exemplar(
+            id=f"figurebench-dev/{arxiv}",
+            paper=f"arXiv:{arxiv}",
+            caption=_caption(latex, Path(name).stem.split("_", 1)[-1]),
+            text=_FIGURES.sub(" ", latex)[:TEXT_CHARS].strip(),
+            origin={"dataset": FIGUREBENCH_DEV[0], "revision": FIGUREBENCH_DEV[1],
+                    "arxiv": arxiv},
+        )  # fmt: skip
+        library.add(exemplar, _png(path.read_bytes()))
+        added += 1
+    library.save()
+    return added
+
+
+#: A LaTeX figure environment, starred or not.
+_FIGURES = re.compile(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", re.S)
+
+
+def _caption(latex: str, stem: str) -> str:
+    """The caption of the figure environment that includes ``stem``; "" if none does."""
+    for figure in _FIGURES.findall(latex):
+        if stem.lower() in figure.lower() and (start := figure.find("\\caption{")) >= 0:
+            return _braced(figure, start + len("\\caption{"))
+    return ""
+
+
+def _braced(text: str, start: int) -> str:
+    """The text from ``start`` to its closing brace, with labels and spacing tidied."""
+    depth = 1
+    for end in range(start, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        if depth == 0:
+            break
+    body = re.sub(r"\\label\{[^}]*\}", "", text[start:end])
+    return " ".join(body.split())
+
+
+def _png(data: bytes) -> bytes:
+    """``data`` as an RGB PNG on white: a transparent figure goes on a page."""
+    from PIL import Image
+
+    picture = Image.open(io.BytesIO(data))
+    if picture.mode in ("RGBA", "LA", "P"):
+        picture = picture.convert("RGBA")
+        page = Image.new("RGB", picture.size, "white")
+        page.paste(picture, mask=picture.getchannel("A"))
+        picture = page
+    buffer = io.BytesIO()
+    picture.convert("RGB").save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def label(library: Library, consult: Consult, *, relabel: bool = False) -> int:

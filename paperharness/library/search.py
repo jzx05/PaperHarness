@@ -53,7 +53,7 @@ def search(
             being drawn, so a benchmark run never sees its own answer.
     """
     excluded = {_normal(title) for title in exclude_papers if title}
-    pool = [e for e in library.all() if _normal(e.paper) not in excluded]
+    pool = [e for e in library.usable() if _normal(e.paper) not in excluded]
     if topic:
         in_topic = [e for e in pool if topic in e.topics]
         pool = in_topic if len(in_topic) >= MIN_IN_TOPIC else pool

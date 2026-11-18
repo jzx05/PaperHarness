@@ -128,7 +128,7 @@ class ExemplarTools:
         """
         if len(choices) > MAX_EXEMPLARS:
             return tool_error("too_many", f"at most {MAX_EXEMPLARS} exemplars")
-        known = {e.id for e in self._library.all()}
+        known = {e.id for e in self._library.usable()}
         if unknown := [c.id for c in choices if c.id not in known]:
             return tool_error("unknown_exemplar", f"not in the library: {unknown}")
         keep(self._pack, self._library, choices)

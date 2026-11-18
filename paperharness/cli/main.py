@@ -215,9 +215,15 @@ def _build_parser() -> argparse.ArgumentParser:
     actions = library.add_subparsers(dest="action", required=True)
     imported = actions.add_parser(
         "import",
-        help="add a source: paperbanana-ref (PaperBanana-Bench's reference split)",
+        help="add a source: paperbanana-ref (PaperBanana-Bench's reference split) or "
+        "figurebench-dev (FigureBench's development split, images downloaded first)",
     )
-    imported.add_argument("source", choices=["paperbanana-ref"])
+    imported.add_argument("source", choices=["paperbanana-ref", "figurebench-dev"])
+    imported.add_argument(
+        "--images",
+        type=Path,
+        help="figurebench-dev: the folder of its downloaded images",
+    )
     labeled = actions.add_parser(
         "label", help="read each figure's topics and structure with the agent's model"
     )
@@ -225,7 +231,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--relabel", action="store_true", help="label every figure again"
     )
     labeled.add_argument("--model", help="model name passed to the agent")
-    actions.add_parser("list", help="count the figures by source, topic, and structure")
+    actions.add_parser("list", help="count the figures by source, topic, structure, and review")
     library.set_defaults(handler=_cmd_library)
 
     evaluate = commands.add_parser(
@@ -538,12 +544,23 @@ def _cmd_favorite(args: argparse.Namespace) -> int:
 def _cmd_library(args: argparse.Namespace) -> int:
     from collections import Counter
 
-    from paperharness.library.sources import import_paperbanana_ref, label
+    from paperharness.library.sources import (
+        import_figurebench_dev,
+        import_paperbanana_ref,
+        label,
+    )
     from paperharness.library.store import Library
     from paperharness.planner.registry import resolve_planner_class
 
     library = Library.default()
-    if args.action == "import":
+    if args.action == "import" and args.source == "figurebench-dev":
+        if args.images is None:
+            raise SystemExit(
+                "figurebench-dev needs --images, the downloaded image folder"
+            )
+        added = import_figurebench_dev(library, args.images)
+        print(json.dumps({"imported": added, "library": str(library.root)}))
+    elif args.action == "import":
         added = import_paperbanana_ref(library)
         print(json.dumps({"imported": added, "library": str(library.root)}))
     elif args.action == "label":
@@ -556,6 +573,7 @@ def _cmd_library(args: argparse.Namespace) -> int:
             "sources": Counter(e.source for e in items),
             "topics": Counter(e.topic for e in items),
             "structures": Counter(e.structure or "unlabeled" for e in items),
+            "reviews": Counter(e.review or "not reviewed" for e in items),
         }, ensure_ascii=False, indent=2))  # fmt: skip
     return 0
 

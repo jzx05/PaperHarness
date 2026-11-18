@@ -90,9 +90,9 @@ class SpecToolkit(Toolkit):
         self._brief: Brief | None = None
         self.add_tools(iter_tools(PaperTools(paper)))
         self.add_tools(iter_tools(SkillTools(phase_skills("spec"))))
-        # Exemplars only when the library holds some, so the prompt names the
+        # Exemplars only when the library holds reviewed ones, so the prompt names the
         # tools exactly when they work.
-        if library is not None and len(library):
+        if library is not None and library.usable():
             self.add_tools(
                 iter_tools(ExemplarTools(pack, library, own_paper=paper.title))
             )

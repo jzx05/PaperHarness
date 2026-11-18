@@ -1,0 +1,100 @@
+// Library review: a person marks each exemplar figure kept or dropped.
+//
+// Runs use only kept figures. A page shows the doubtful figures first (the
+// server sorts by the measured quality flags); clicking a figure flips its
+// verdict, and Save writes the page's verdicts in one request. On a page of
+// unreviewed figures every figure starts as kept, so a person only clicks
+// the bad ones.
+
+class LibraryReview {
+    constructor() {
+        this.items = [];
+        this.verdicts = new Map();      // id -> "keep" | "drop", this page only
+        this.review = "";
+        $("library-review").addEventListener("change", () => this.load());
+        $("library-source").addEventListener("change", () => this.load());
+        $("library-save").addEventListener("click", () => this.save());
+        document.addEventListener("keydown", (event) => {
+            const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
+            if (event.key === "s" && !typing && $("library").classList.contains("active")) this.save();
+        });
+    }
+
+    async load() {
+        this.review = $("library-review").value;
+        const query = new URLSearchParams({ review: this.review, source: $("library-source").value });
+        const response = await fetch(`/api/library?${query}`);
+        if (!response.ok) { $("library-grid").replaceChildren(el("p", "empty", "The library could not be read.")); return; }
+        const data = await response.json();
+        this.fillSources(data.sources);
+        this.showCounts(data.counts);
+        this.items = data.items;
+        // Unreviewed figures start as kept; reviewed ones start as they are.
+        this.verdicts = new Map(this.items.map((item) => [item.id, this.review || "keep"]));
+        this.render(data.total);
+    }
+
+    fillSources(sources) {
+        const select = $("library-source");
+        if (select.options.length > 1) return;
+        sources.forEach((source) => select.append(new Option(source, source)));
+    }
+
+    showCounts(counts) {
+        $("library-counts").textContent =
+            `${counts.keep} kept · ${counts.drop} dropped · ${counts[""]} not reviewed`;
+    }
+
+    render(total) {
+        const grid = $("library-grid");
+        if (!this.items.length) { grid.replaceChildren(el("p", "empty", "Nothing here.")); return; }
+        const cards = this.items.map((item) => this.card(item));
+        const note = el("p", "hint", `Showing ${this.items.length} of ${total}.`);
+        grid.replaceChildren(...cards, note);
+    }
+
+    card(item) {
+        const card = el("button", "library-card");
+        card.type = "button";
+        const image = el("img");
+        image.loading = "lazy";
+        image.alt = item.caption || item.id;
+        image.src = `/api/library/image/${encodeURI(item.id)}`;
+        const caption = el("p", "library-caption", item.caption || "(no caption)");
+        const meta = el("p", "library-meta",
+            `${item.id} · ${Math.round(item.quality.short_side || 0)} px · edge ${Math.round(item.quality.edge || 0)}`);
+        const tags = el("div", "library-flags");
+        item.flags.forEach((flag) => tags.append(el("span", "flag", flag)));
+        const open = el("a", "library-open", "Full size");
+        open.href = image.src;
+        open.target = "_blank";
+        open.addEventListener("click", (event) => event.stopPropagation());
+        card.append(image, tags, caption, meta, open);
+        card.addEventListener("click", () => {
+            const next = this.verdicts.get(item.id) === "drop" ? "keep" : "drop";
+            this.verdicts.set(item.id, next);
+            this.paint(card, next);
+        });
+        this.paint(card, this.verdicts.get(item.id));
+        return card;
+    }
+
+    paint(card, verdict) {
+        card.classList.toggle("dropped", verdict === "drop");
+        card.setAttribute("aria-pressed", verdict === "drop" ? "true" : "false");
+    }
+
+    async save() {
+        if (!this.items.length) return;
+        const response = await fetch("/api/library/review", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reviews: Object.fromEntries(this.verdicts) }),
+        });
+        if (!response.ok) { window.alert("Saving the review failed."); return; }
+        window.scrollTo(0, 0);
+        this.load();
+    }
+}
+
+window.libraryReview = new LibraryReview();
