@@ -23,10 +23,14 @@ from pathlib import Path
 
 import httpx
 
+from paperharness.library.search import contact_sheet
 from paperharness.library.store import Exemplar, Library
 from paperharness.library.taxonomy import STRUCTURES, TOPICS
 from paperharness.utils.config import home_dir
 from paperharness.utils.io import write_bytes_atomic
+from paperharness.utils.logging import get_logger
+
+logger = get_logger("library")
 
 #: The reference split, pinned: dataset, commit, file, and its SHA-256.
 PAPERBANANA_REF = (
@@ -94,11 +98,15 @@ def label(library: Library, consult: Consult, *, relabel: bool = False) -> int:
     done = 0
     for start in range(0, len(pending), LABEL_BATCH):
         batch = pending[start : start + LABEL_BATCH]
-        files = {
-            f"{i}.png": library.image_path(e.id).read_bytes()
-            for i, e in enumerate(batch)
-        }
-        answer = consult(_label_prompt(batch), files)
+        # One numbered sheet rather than a file per figure: the model reads one
+        # image instead of choosing among ten files (given ten, it answered
+        # from the captions alone).
+        sheet = _jpeg(contact_sheet(library, batch, columns=2, first=0))
+        try:
+            answer = consult(_label_prompt(batch), {"figures.jpg": sheet})
+        except Exception as exc:  # one failed batch must not cost the others
+            logger.warning("labeling %s failed: %s", batch[0].id, exc)
+            continue
         for index, labels in _parse_labels(answer).items():
             if index >= len(batch):
                 continue
@@ -119,14 +127,26 @@ def label(library: Library, consult: Consult, *, relabel: bool = False) -> int:
 def _label_prompt(batch: list[Exemplar]) -> str:
     topics = "\n".join(f"- {key}: {name}" for key, name in TOPICS.items())
     structures = "\n".join(f"- {key}: {about}" for key, about in STRUCTURES.items())
-    figures = "\n".join(f"{i}.png: {e.caption[:300]}" for i, e in enumerate(batch))
+    figures = "\n".join(f"{i}: {e.caption[:300]}" for i, e in enumerate(batch))
     return (
-        "Label each method figure of an AI paper. Read the PNG files named below.\n\n"
+        "Label each method figure of an AI paper. First read figures.jpg: the "
+        "figures, each under its number. Judge the structure from the picture; the "
+        "captions only help.\n\n"
         f"Topics (1 to 3 ids, primary first):\n{topics}\n\n"
         f"Structures (one id, how the figure is composed):\n{structures}\n\n"
         f"Figures and captions:\n{figures}\n\n"
         'Answer with JSON only: {"0": {"topics": [...], "structure": "..."}, ...}'
     )
+
+
+def _jpeg(png: bytes) -> bytes:
+    """A sheet as JPEG: a PNG of ten figures can pass 1 MB, the agent SDK's
+    limit for one message."""
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.open(io.BytesIO(png)).convert("RGB").save(buffer, format="JPEG", quality=85)
+    return buffer.getvalue()
 
 
 def _parse_labels(answer: str) -> dict[int, dict]:

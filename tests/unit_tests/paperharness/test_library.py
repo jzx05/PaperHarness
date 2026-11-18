@@ -85,7 +85,7 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
     assert library.image_path(exemplar.id).read_bytes()[:4] == b"\x89PNG"
 
     def consult(prompt: str, files: dict[str, bytes]) -> str:
-        assert "0.png" in files and "vision_perception" in prompt
+        assert list(files) == ["figures.jpg"] and "Caption" not in prompt
         return 'Labels: {"0": {"topics": ["science_applications"], "structure": "pipeline"}}'
 
     assert sources.label(library, consult) == 1
