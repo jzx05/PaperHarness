@@ -32,7 +32,7 @@
    ▼
  Storage ──────────────────── <仓库>/{packs, cache, preferences, styles, devset, evaluations}
 
- 模型：Claude（规划、评审子 agent）· gpt-image 和 Gemini 图像模型（蓝本候选、素材）· Gemini（评测裁判）
+ 模型：Claude（规划、评审子 agent）· gpt-image 和 Gemini 图像模型（蓝本候选、素材）· 别家的多模态模型（评测裁判，现在是 GPT-6-sol）
 ```
 
 ## 组件

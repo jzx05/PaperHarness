@@ -255,7 +255,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 ## M8 评测和验收
 
 - **开发集**：三篇入门论文各跑 3 次，按 design §2 的标准验收。
-- **回归**：从 PaperBanana-Bench 测试集抽约 30 条；裁判用 Gemini 3.1 Pro，交换左右位置、跑 3 次。
+- **回归**：从 PaperBanana-Bench 测试集抽约 30 条；`paperharness eval` 按官方参照对比协议打分，裁判 `gpt-6-sol`（`[[eval.judges]]`），每张跑 3 次（2026-11-18 接好）。
 - 评测结果写到 `evaluations/`。
 
 ## 以后再说

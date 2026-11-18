@@ -266,7 +266,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
   - agent 逐条用 `answer_review` 回应：已改，或不改并写理由（评审看不到蓝本，可能建议偏离蓝本的改动）。改完仍要过门槛。
   - 最多 3 轮；评审出错或没有意见就放行。不计入门槛，不需要额外的 key（用绘图的 Claude 中转）。
   - 报告列出每轮的意见和处理结果。评审是同一个 agent 新开的一次性会话（`Planner.consultant`）；目前只有 `claude_code` 后端提供，别的后端的运行没有评审。
-- **评测时**：裁判是 `google/gemini-3.1-pro-preview`，经 CommonStack 的 OpenAI 兼容对话接口调用。它和原图做两两对比，每对交换左右位置、跑 3 次。裁判不能和生成方是同一家。
+- **评测时**（`paperharness eval`，2026-11-18 定）：用 PaperBanana 官方的参照对比协议和原图逐项对比，原图在前、生成图在后，每张跑 3 次；协议细节在 `evaluation/paperbanana.py`。裁判在 `config.toml` 的 `[[eval.judges]]` 里配置，只用一个：`gpt-6-sol`。裁判不能和生图模型同一家：同一张 test_250 上，Gemini 裁判评自家蓝本；Claude Opus 5.5 在忠实度上 15 次全判原图胜，拉不开差距；GPT-6-sol 和 Gemini 排序一致，分数也拉得开。
 - **依据**：PaperBanana 评审 3 轮、1 轮、0 轮的得分分别是 60.2、51.8、45.6（作者报告）。视觉评审有偏好某个位置、过于宽松、看错箭头方向等毛病，所以几何问题交给机器检查，评审只管语义和美观。
 
 ## 12. Dashboard
@@ -345,7 +345,7 @@ dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面
 - 2026-11-10 起这样放（原来在 `~/PaperHarness/`，按你的要求挪进了仓库）。
 
 - 门槛通过后，按你指定的路径把 `figure.pdf` 复制进论文工程，比如 `fig/method.pdf`。除此之外，不往论文工程里写任何东西。
-- 配置示例（`[image]` 的键名 2026-11-16 改成多模型，`[judge]` 在 M8 定）：
+- 配置示例（`[image]` 的键名 2026-11-16 改成多模型，`[[eval.judges]]` 2026-11-18 定）：
 
 ```toml
 [image]
@@ -371,9 +371,11 @@ api_key = "sk-..."                      # 也可以用 key_env 指定一个环�
 [icons]
 online = true                           # false：只用 <home>/icons 和缓存，不从 jsDelivr 下载图标
 
-[judge]
-base_url = "https://api.commonstack.ai/v1"
-model = "google/gemini-3.1-pro-preview"
+[[eval.judges]]                         # 评测裁判；默认用第一张表，可以写多张备用
+api = "openai"                          # openai（OpenAI 兼容的 /chat/completions）或 gemini
+base_url = "https://api.example/v1"
+model = "gpt-6-sol"                     # 和生图模型不同家
+api_key = "sk-..."                      # 也可以用 key_env
 
 # [limits]                      # M1 先不设上限，以后再加；只用来防止失控，不计入验收
 # image_usd_per_run = 10
@@ -398,8 +400,8 @@ model = "google/gemini-3.1-pro-preview"
 **回归评测**：
 
 - 从 PaperBanana-Bench 测试集里抽 30 条左右。每条有方法节（平均约 3,000 词）、图注、宽高比和原图。数据在 HuggingFace 的 `dwzhu/PaperBananaBench`，约 240 MB。
-- 只用它的数据，不用官方评分：原定的裁判 Gemini-3-Pro 已经下线，官方脚本有 bug，同一系统在不同论文里测出过 60.2 和 35.96。
-- 打分分两部分：硬门槛通过率，加上 §11 的两两对比。
+- 用它的数据和官方评审提示词，不用官方脚本：原定的裁判 Gemini-3-Pro 已经下线，官方脚本有 bug，同一系统在不同论文里测出过 60.2 和 35.96。数据按固定的提交和哈希读取（`utils/hub.py`），提示词原样收在 `evaluation/paperbanana_prompts.py`。
+- 打分分两部分：硬门槛通过率，加上 §11 的参照对比（`paperharness eval <题号> 名字=图片 …`，结果写进 `evaluations/<研究名>/`）。
 - 原定"有快速版参考和没有参考"的对比作废：蓝本是必经步骤（2026-11-16）。
 
 ## 18. 开发流程
@@ -428,7 +430,6 @@ model = "google/gemini-3.1-pro-preview"
 
 | 事项 | 什么时候定 |
 |---|---|
-| 评测裁判走哪个接口：CommonStack 的 key 2026-11-10 试过，Gemini 也返回 403 | M8 |
 | 内置风格的具体分类和名称 | M4 |
 | 中转站上 gpt-image 是否支持透明背景（不支持也能用，白底会被抠掉）；OCR 判定"有字"的阈值（现在是至少 2 个字符的词） | M5 真实运行 |
 | PPTX 的形状映射，以及和 SVG 渲染图比对的阈值 | M7 |
