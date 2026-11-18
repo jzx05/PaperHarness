@@ -57,6 +57,10 @@ BOLD_STEM_EM = 0.13
 #: Pixels around a frame read with it when its shape is fitted: the color
 #: behind it and the outline's antialiased edge.
 SHAPE_MARGIN = 6
+#: How far a crop looks outward for its frame's outline, as a share of the
+#: image's longer side (about 16 px at 2752), and the share of a side the
+#: outline must run along (:meth:`Pixels.grow_to_outline`).
+OUTLINE_REACH, OUTLINE_SHARE = 0.006, 0.6
 #: Pixels in from a frame's box where the band its fill is read from starts
 #: and ends.
 FILL_BAND = (8, 20)
@@ -213,6 +217,60 @@ class Pixels:
         if 0 <= ix < self.width and 0 <= iy < self.height:
             return self.array[iy, ix]
         return None
+
+    def grow_to_outline(self, item: BBox) -> BBox:
+        """``item`` grown on each side to take in an outline running just outside it.
+
+        A crop drawn tight on a framed picture (a waveform card, a module)
+        often stops a pixel or two inside the frame's outline, and the
+        figure loses the frame: the node around a picture has no outline of
+        its own. Each side looks outward up to :data:`OUTLINE_REACH` of the
+        image's longer side for a line parallel to it, one that differs from
+        the color beyond it along most of the side, and moves out past it.
+        """
+        import numpy as np
+
+        reach = max(8, round(OUTLINE_REACH * max(self.width, self.height)))
+        edges = {"left": item.x, "top": item.y, "right": item.x2, "bottom": item.y2}
+        for side in edges:
+            horizontal = side in ("top", "bottom")
+            step = -1 if side in ("left", "top") else 1
+            # The middle 80% of the side: corners belong to the next side.
+            span = (item.x, item.x2) if horizontal else (item.y, item.y2)
+            lo, hi = (
+                int(span[0] + 0.1 * (span[1] - span[0])),
+                int(span[1] - 0.1 * (span[1] - span[0])),
+            )
+            if hi - lo < 4:
+                continue
+
+            def line(offset: int, edge=edges[side], step=step, horizontal=horizontal,
+                     lo=lo, hi=hi) -> Any | None:  # fmt: skip
+                """The pixels along the side, ``offset`` pixels outward."""
+                # The far side's edge is one past its last pixel.
+                at = int(edge) + step * offset - (1 if step == 1 else 0)
+                if horizontal:
+                    return self.array[at, lo:hi] if 0 <= at < self.height else None
+                return self.array[lo:hi, at] if 0 <= at < self.width else None
+
+            beyond = line(reach + 2)
+            if beyond is None:
+                continue
+            outside = dominant(beyond)
+            found = 0
+            for offset in range(reach + 1):
+                pixels = line(offset)
+                if pixels is None:
+                    break
+                if (
+                    np.linalg.norm(pixels - outside, axis=1) > INK
+                ).mean() > OUTLINE_SHARE:
+                    found = offset + 1  # one more pixel takes the antialiased edge
+            edges[side] += step * found
+        return BBox(
+            edges["left"], edges["top"],
+            edges["right"] - edges["left"], edges["bottom"] - edges["top"],
+        )  # fmt: skip
 
     def crop(self, item: BBox) -> Any:
         """A copy of the pixels under ``item``, clipped to the image."""

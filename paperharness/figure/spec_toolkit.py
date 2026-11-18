@@ -27,7 +27,6 @@ from pathlib import Path
 from typing import Any
 
 from paperharness.figure.exemplars import ExemplarTools
-from paperharness.figure.exemplars import placeholders as exemplar_placeholders
 from paperharness.figure.intent import (
     Answer,
     Asker,
@@ -77,9 +76,8 @@ class SpecToolkit(Toolkit):
             protected=pack.protected_paths,
         )
         super().__init__(
-            access=access, variables=exemplar_placeholders(), trace_path=trace_path,
-            events=events, control=control,
-        )  # fmt: skip
+            access=access, trace_path=trace_path, events=events, control=control
+        )
         self.pack = pack
         self.asker = asker
         #: The image models: the spec writes one image prompt per layout

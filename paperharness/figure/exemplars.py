@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from paperharness.library.search import contact_sheet, search
 from paperharness.library.store import Library
-from paperharness.library.taxonomy import STRUCTURES, TOPICS
+from paperharness.library.taxonomy import Structure, Topic
 from paperharness.tools.base import ToolResult, tool, tool_error
 from paperharness.utils.io import read_json, write_json_atomic
 
@@ -90,21 +90,15 @@ class ExemplarTools:
 
     @tool(readonly=True)
     def find_exemplars(
-        self, query: str, topic: str | None = None, structure: str | None = None
+        self, query: str, topic: Topic | None = None, structure: Structure | None = None
     ) -> ToolResult:
         """Search the library of other papers' method figures; returns a numbered contact sheet and the list. Search with the figure's summary, once per layout direction with its structure.
 
         Args:
             query: What the figure shows: the method, its parts, its data.
-            topic: A topic id to prefer: {{exemplar_topics}}.
-            structure: A structure id to rank first: {{exemplar_structures}}.
+            topic: The topic to prefer.
+            structure: The composition to rank first: multi_panel for panels, pipeline_with_inset for a main flow with a zoom-in inset.
         """
-        if topic is not None and topic not in TOPICS:
-            return tool_error("unknown_topic", f"topic is one of {list(TOPICS)}")
-        if structure is not None and structure not in STRUCTURES:
-            return tool_error(
-                "unknown_structure", f"structure is one of {list(STRUCTURES)}"
-            )
         found = search(
             self._library,
             query,
@@ -141,11 +135,3 @@ class ExemplarTools:
             return tool_error("unknown_exemplar", f"not in the library: {unknown}")
         write_json_atomic(self._pack.exemplars_path, [c.model_dump() for c in choices])
         return ToolResult(data={"kept": [c.id for c in choices]})
-
-
-def placeholders() -> dict[str, str]:
-    """The id lists the tool descriptions name."""
-    return {
-        "exemplar_topics": ", ".join(TOPICS),
-        "exemplar_structures": ", ".join(STRUCTURES),
-    }

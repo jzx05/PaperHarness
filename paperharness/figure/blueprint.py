@@ -443,10 +443,22 @@ def _candidate_file(pack: Pack, name: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+#: Screening scores closer than this count as a tie, which the first layout
+#: direction wins: it is the composition the user prefers (the inset one).
+SCORE_TIE = 0.05
+
+
 def _ranked(candidates: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Drawn candidates, best screening first; ties keep the drawing order."""
+    """Drawn candidates, best screening first; near ties go to the earlier
+    direction, then the drawing order."""
     drawn = [c for c in candidates if c["image"]]
-    return sorted(drawn, key=lambda c: -(c.get("screening") or {}).get("score", 0))
+    best = max(((c.get("screening") or {}).get("score", 0) for c in drawn), default=0)
+
+    def key(candidate: dict[str, Any]) -> tuple[bool, int, float]:
+        score = (candidate.get("screening") or {}).get("score", 0)
+        return (best - score > SCORE_TIE, candidate.get("direction") or 0, -score)
+
+    return sorted(drawn, key=key)
 
 
 #: The extra option of the choice, while there is room for one: draw the
