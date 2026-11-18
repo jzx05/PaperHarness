@@ -329,7 +329,7 @@ dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面
 
 ## 16. 存储与配置
 
-用户数据和代码放在同一个目录（仓库根目录）下，但都不进 git（见 `.gitignore`）。设置 `PAPERHARNESS_HOME` 可以把它们放到别处，比如 D 盘：
+用户数据和代码放在同一个目录（仓库根目录）下，除评测结果外都不进 git（见 `.gitignore`）。评测结果 `evaluations/` 要提交（2026-11-18 定），分数才能追溯；里面只记裁判的模型和接口地址，不记 key。设置 `PAPERHARNESS_HOME` 可以把它们放到别处，比如 D 盘：
 
 ```text
 <仓库>/
@@ -339,7 +339,7 @@ dashboard 是主入口。运行 `paperharness dashboard`，会启动本地页面
 ├── preferences/                喜好库：收藏的参考图、preferences.md（M4）
 ├── styles/                     内置风格库（M4）
 ├── devset/                     开发集论文的 PDF 和 devset.json
-└── evaluations/                评测结果（M8）
+└── evaluations/                评测结果（M8），进 git
 ```
 
 - 2026-11-10 起这样放（原来在 `~/PaperHarness/`，按你的要求挪进了仓库）。
