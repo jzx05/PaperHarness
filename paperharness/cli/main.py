@@ -207,6 +207,25 @@ def _build_parser() -> argparse.ArgumentParser:
     mcp.add_argument("pack", type=Path)
     mcp.set_defaults(handler=_cmd_mcp)
 
+    library = commands.add_parser(
+        "library", help="the exemplar library: other papers' method figures"
+    )
+    actions = library.add_subparsers(dest="action", required=True)
+    imported = actions.add_parser(
+        "import",
+        help="add a source: paperbanana-ref (PaperBanana-Bench's reference split)",
+    )
+    imported.add_argument("source", choices=["paperbanana-ref"])
+    labeled = actions.add_parser(
+        "label", help="read each figure's topics and structure with the agent's model"
+    )
+    labeled.add_argument(
+        "--relabel", action="store_true", help="label every figure again"
+    )
+    labeled.add_argument("--model", help="model name passed to the agent")
+    actions.add_parser("list", help="count the figures by source, topic, and structure")
+    library.set_defaults(handler=_cmd_library)
+
     dashboard = commands.add_parser("dashboard", help="start the web dashboard")
     dashboard.add_argument(
         "--port", type=int, default=8765, help="port to listen on (default 8765)"
@@ -494,6 +513,31 @@ def _cmd_decide(args: argparse.Namespace) -> int:
 def _cmd_favorite(args: argparse.Namespace) -> int:
     kept = add_favorite(Pack.open(args.pack), args.candidate)
     print(json.dumps({"favorite": str(kept)}, ensure_ascii=False))
+    return 0
+
+
+def _cmd_library(args: argparse.Namespace) -> int:
+    from collections import Counter
+
+    from paperharness.library.sources import import_paperbanana_ref, label
+    from paperharness.library.store import Library
+    from paperharness.planner.registry import resolve_planner_class
+
+    library = Library.default()
+    if args.action == "import":
+        added = import_paperbanana_ref(library)
+        print(json.dumps({"imported": added, "library": str(library.root)}))
+    elif args.action == "label":
+        consult = resolve_planner_class("claude_code").consultant(args.model)
+        print(json.dumps({"labeled": label(library, consult, relabel=args.relabel)}))
+    else:
+        items = library.all()
+        print(json.dumps({
+            "figures": len(items),
+            "sources": Counter(e.source for e in items),
+            "topics": Counter(e.topic for e in items),
+            "structures": Counter(e.structure or "unlabeled" for e in items),
+        }, ensure_ascii=False, indent=2))  # fmt: skip
     return 0
 
 

@@ -22,7 +22,7 @@ from paperharness.figure.spec import FigureSpec, load_spec, spec_markdown, table
 from paperharness.figure.style import references_of
 from paperharness.pack import Pack
 from paperharness.sources.paper import Paper
-from paperharness.utils.io import write_text_atomic
+from paperharness.utils.io import read_json, write_text_atomic
 
 #: Findings listed in the report; the rest are counted.
 MAX_FINDINGS = 20
@@ -253,6 +253,14 @@ def _style(pack: Pack) -> str | None:
         lines.append(
             "- The spec session's style analysis: [notes/style.md](notes/style.md)"
         )
+    if pack.exemplars_path.is_file():
+        # Recorded for comparing runs with and without the library, and so a
+        # benchmark report can say which figures the model saw.
+        lines.append("Related figures sent with the requests (exemplar library):")
+        lines += [
+            f"- `{choice['id']}`: {choice['borrow']}"
+            for choice in read_json(pack.exemplars_path)
+        ]
     return "\n".join(lines)
 
 

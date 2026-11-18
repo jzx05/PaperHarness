@@ -221,11 +221,12 @@ def spec_prompts(
     may_ask: bool = False,
     formulas: bool = True,
     images: ImageSettings | None = None,
+    exemplars: bool = False,
 ) -> tuple[str, str]:
     """Prompts of the spec session; with ``may_ask``, it clarifies before writing.
 
-    ``may_ask`` mirrors whether the toolkit registered ``ask_user``: prompts
-    name only tools the session has. ``formulas`` says whether this machine can
+    ``may_ask`` and ``exemplars`` mirror whether the toolkit registered
+    ``ask_user`` and ``find_exemplars``: prompts name only tools the session has. ``formulas`` says whether this machine can
     typeset them; without it the session is not told to write any. ``images``
     sets how many image prompts to write and the ratios the canvas may take.
     """
@@ -373,6 +374,12 @@ def spec_prompts(
                 "Write `notes/questions.json` and ask its questions with `ask_user`, one "
                 "call each."
                 if may_ask
+                else None,
+                "Find related figures with `find_exemplars` (the method in a sentence or "
+                "two; once per layout direction, with its structure), look at the sheet, "
+                "and keep up to three with `use_exemplars`, each with what it lends: they "
+                "go to the image model with the prompts. Keep none if none fits."
+                if exemplars
                 else None,
                 "Write `notes/brief.md`, the distilled summary, and confirm it with "
                 "`confirm_brief`."

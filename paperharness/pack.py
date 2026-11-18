@@ -161,6 +161,11 @@ class Pack:
         return self.root / "notes"
 
     @property
+    def exemplars_path(self) -> Path:
+        """The library figures chosen for the image requests, and what each lends."""
+        return self.notes_dir / "exemplars.json"
+
+    @property
     def exports_dir(self) -> Path:
         return self.root / "exports"
 

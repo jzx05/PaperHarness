@@ -26,6 +26,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from paperharness.figure.exemplars import ExemplarTools
+from paperharness.figure.exemplars import placeholders as exemplar_placeholders
 from paperharness.figure.intent import (
     Answer,
     Asker,
@@ -43,6 +45,7 @@ from paperharness.fonts import (
     tex_available,
 )
 from paperharness.imagegen import ImageSettings, same_ratio
+from paperharness.library.store import Library
 from paperharness.pack import Pack
 from paperharness.session.control import RunControl
 from paperharness.session.history import sha256
@@ -62,6 +65,7 @@ class SpecToolkit(Toolkit):
         paper: Paper,
         asker: Asker | None = None,
         images: ImageSettings | None = None,
+        library: Library | None = None,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
         control: RunControl | None = None,
@@ -73,8 +77,9 @@ class SpecToolkit(Toolkit):
             protected=pack.protected_paths,
         )
         super().__init__(
-            access=access, trace_path=trace_path, events=events, control=control
-        )
+            access=access, variables=exemplar_placeholders(), trace_path=trace_path,
+            events=events, control=control,
+        )  # fmt: skip
         self.pack = pack
         self.asker = asker
         #: The image models: the spec writes one image prompt per layout
@@ -84,6 +89,12 @@ class SpecToolkit(Toolkit):
         #: resumed session continues where the last one stopped.
         self._brief: Brief | None = None
         self.add_tools(iter_tools(PaperTools(paper)))
+        # Exemplars only when the library holds some, so the prompt names the
+        # tools exactly when they work.
+        if library is not None and len(library):
+            self.add_tools(
+                iter_tools(ExemplarTools(pack, library, own_paper=paper.title))
+            )
         self.add_tool(self.submit_spec)
         if self.sketch_hint is not None:
             self.add_tool(self.use_paper_figure)

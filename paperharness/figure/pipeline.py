@@ -48,6 +48,7 @@ from paperharness.figure.toolkit import GUIDES_DIR, FigureToolkit
 from paperharness.fonts import get_font_set, tex_available
 from paperharness.fonts.files import FONT_FAMILY, font_face_css, install_fonts
 from paperharness.imagegen import ImageSettings
+from paperharness.library.store import Library
 from paperharness.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
 from paperharness.planner.base import Planner, build_planner
 from paperharness.planner.registry import resolve_planner_class
@@ -421,6 +422,7 @@ def write_spec(
         paper=paper,
         asker=agent.asker,
         images=images,
+        library=Library.default(),
         trace_path=run_dir / "trace.jsonl",
         events=events,
         control=control,
@@ -432,6 +434,7 @@ def write_spec(
             may_ask=agent.asker is not None,
             formulas=tex_available(),
             images=images,
+            exemplars="find_exemplars" in toolkit.tool_names(),
         )
         planner = agent.planner_for(pack, run_dir, "spec")
         record = run_session(

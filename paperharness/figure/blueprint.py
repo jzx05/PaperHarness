@@ -31,10 +31,12 @@ from typing import Any
 
 import httpx
 
+from paperharness.figure.exemplars import ExemplarInputs, exemplar_inputs
 from paperharness.figure.intent import Answer, Asker, Brief, Question
 from paperharness.figure.spec import FigureSpec
 from paperharness.figure.style import StyleInputs, style_inputs
 from paperharness.imagegen import ImageModel, ImageResult, ImageSettings, generate_image
+from paperharness.library.store import Library
 from paperharness.ocr import TextBox, read_text, words
 from paperharness.pack import Pack
 from paperharness.utils.clock import now
@@ -85,11 +87,16 @@ class BlueprintError(RuntimeError):
 
 
 def compose_prompt(
-    direction: str, *, style: StyleInputs | None = None, sketch: bool = False
+    direction: str,
+    *,
+    style: StyleInputs | None = None,
+    sketch: bool = False,
+    exemplars: ExemplarInputs | None = None,
 ) -> str:
     """The user prompt of one candidate: a request to redraw the sketch if there
-    is one, the spec's direction, then the style (:mod:`paperharness.figure.style`).
-    The rules live in :func:`system_prompt`."""
+    is one, the spec's direction, the style (:mod:`paperharness.figure.style`),
+    then the related figures (:mod:`paperharness.figure.exemplars`), whose
+    pictures follow the style references. The rules live in :func:`system_prompt`."""
     parts = []
     if sketch:
         parts.append(
@@ -98,6 +105,7 @@ def compose_prompt(
         )
     parts.append(direction.strip())
     parts += style.lines() if style is not None else []
+    parts += exemplars.lines if exemplars is not None else ()
     return "\n\n".join(parts)
 
 
@@ -271,6 +279,7 @@ def make_candidates(
     sketch = pack.sketch_path.is_file()
     images = _sketch(pack)
     style = style_inputs(pack)
+    related = exemplar_inputs(pack, Library.default())
     jobs = [(m, d) for m in settings.models for d in range(settings.directions)]
     logger.info("drawing %d candidate(s)", len(jobs))
     # Requests wait on the network for minutes, so they run side by side.
@@ -280,11 +289,13 @@ def make_candidates(
                 _draw,
                 pack,
                 f"c{index}",
-                compose_prompt(prompts[direction], style=style, sketch=sketch),
+                compose_prompt(
+                    prompts[direction], style=style, sketch=sketch, exemplars=related
+                ),
                 aspect_ratio=spec.aspect_ratio,
                 model=model,
                 images=images,
-                references=style.images,
+                references=[*style.images, *related.images],
                 spec=spec,
                 generate=generate,
                 transport=transport,
@@ -293,6 +304,7 @@ def make_candidates(
                     "parent": None,
                     "feedback": None,
                     "style": style.source,
+                    "exemplars": list(related.ids),
                 },
             )
             for index, (model, direction) in enumerate(jobs, 1)
