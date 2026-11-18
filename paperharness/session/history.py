@@ -169,6 +169,27 @@ class RevisionHistory:
             self._write_manifest()
             return revision
 
+    def prune(self, names: set[str], *, keep: set[int]) -> int:
+        """Delete the artifacts ``names`` from every revision not in ``keep``.
+
+        Sources, scenes, and reports stay, so every revision can still be
+        restored, diffed, and judged; only what can be rendered again from
+        the source goes. Returns the bytes freed.
+        """
+        freed = 0
+        with self._lock:
+            for revision in self._revisions:
+                if revision.index in keep:
+                    continue
+                for name in names & set(revision.files):
+                    path = self.directory(revision.index) / name
+                    if path.is_file():
+                        freed += path.stat().st_size
+                        path.unlink()
+                    revision.files.remove(name)
+            self._write_manifest()
+        return freed
+
     def _write_manifest(self) -> None:
         write_json_atomic(
             self.root / MANIFEST,

@@ -57,6 +57,9 @@ BOLD_STEM_EM = 0.13
 #: Pixels around a frame read with it when its shape is fitted: the color
 #: behind it and the outline's antialiased edge.
 SHAPE_MARGIN = 6
+#: Pixels in from a frame's box where the band its fill is read from starts
+#: and ends.
+FILL_BAND = (8, 20)
 #: Share of the boxed region a frame's silhouette must span to be read as
 #: its shape; less is its contents (:func:`~paperharness.figure.outline.fit_outline`).
 FRAME_SPAN = 0.8
@@ -236,10 +239,7 @@ class Pixels:
         """
         import numpy as np
 
-        inset = BBox(
-            item.x + item.w * 0.25, item.y + item.h * 0.25, item.w * 0.5, item.h * 0.5
-        )
-        fill = dominant(self.region(inset)) if inset.area >= 1 else self.background
+        fill = self._fill(item)
         sides = {"left": [], "right": [], "top": [], "bottom": []}
         runs: list[list[Any]] = []
         ink: list[Any] = []
@@ -304,6 +304,37 @@ class Pixels:
         around = self._slice(grown)
         ring = np.concatenate([around[:2].reshape(-1, 3), around[-2:].reshape(-1, 3)])
         return found, shadow(around, dominant(ring))
+
+    def _fill(self, item: BBox) -> Any:
+        """The frame's fill: the dominant color of a band just inside its edge.
+
+        The middle of a frame holds its contents (a group's member cards, a
+        node's text and icons), which can outweigh the fill; the band between
+        :data:`FILL_BAND` pixels in from the box (past the outline and a box
+        drawn a little off) rarely does. A small frame has no such band and
+        reads its middle half.
+        """
+        import numpy as np
+
+        near, far = FILL_BAND
+        if min(item.w, item.h) < 3 * far:
+            middle = BBox(
+                item.x + item.w / 4, item.y + item.h / 4, item.w / 2, item.h / 2
+            )
+            return (
+                dominant(self.region(middle)) if middle.area >= 1 else self.background
+            )
+        outer, inner = item.inset(near), item.inset(far)
+        block = self._slice(outer)
+        x0, y0 = max(0, int(outer.x)), max(0, int(outer.y))
+        ys, xs = np.mgrid[0 : block.shape[0], 0 : block.shape[1]]
+        band = ~(
+            (xs + x0 >= inner.x)
+            & (xs + x0 < inner.x2)
+            & (ys + y0 >= inner.y)
+            & (ys + y0 < inner.y2)
+        )
+        return dominant(block[band])
 
     def outline(self, item: BBox) -> list[tuple[float, float]] | None:
         """The traced outline of the largest shape around ``item`` (a block
