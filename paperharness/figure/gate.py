@@ -30,7 +30,9 @@ from paperharness.canvas.checks import (
 from paperharness.canvas.geometry import BBox
 from paperharness.canvas.render import PdfOutput
 from paperharness.canvas.scene import Scene
-from paperharness.canvas.svg import XLINK_NS, local_name
+from paperharness.canvas.svg import XLINK_NS, find_by_id, local_name
+from paperharness.figure.implied import implied_problem
+from paperharness.figure.layers import owned
 from paperharness.figure.regions import differences
 from paperharness.figure.spec import FigureSpec, extract_spec_formulas
 from paperharness.figure.structure import Structure
@@ -89,6 +91,8 @@ class FigureContext(CheckContext):
     #: checked, for the region comparison; ``None`` skips it.
     blueprint: bytes | None = None
     render: bytes | None = None
+    #: Relations the frozen layout shows without an arrow: (by, source, target).
+    implied: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 def _figure(context: CheckContext) -> FigureContext:
@@ -143,9 +147,21 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     drawn = [
         (edge.edge_from or "", edge.edge_to or "") for edge in scene.by_role("edge")
     ]
-    matched = structure.match([(r.source, r.target) for r in spec.relations], drawn)
+    implied = figure.implied
+    shown = drawn + [(source, target) for _, source, target in implied]
+    matched = structure.match([(r.source, r.target) for r in spec.relations], shown)
     for index, relation in enumerate(spec.relations):
-        if index not in matched:
+        if index in matched and matched[index] >= len(drawn):
+            # Shown without an arrow: the claim must hold on the drawing.
+            by, source, target = implied[matched[index] - len(drawn)]
+            if problem := _implied_problem(scene, structure, by, source, target, spec):
+                yield Finding(
+                    "spec_coverage", "error",
+                    f"Spec relation {relation.source} -> {relation.target} is implied "
+                    f"by {by}, but {problem}; draw the arrow or restore the layout.",
+                    (relation.source, relation.target),
+                )  # fmt: skip
+        elif index not in matched:
             label = f" ({relation.label!r})" if relation.label else ""
             yield Finding(
                 "spec_coverage",
@@ -164,6 +180,44 @@ def _spec_coverage(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             "illustrate a spec component.",
             tuple(extra[:10]),
         )
+
+
+def _implied_problem(
+    scene: Scene,
+    structure: Structure,
+    by: str,
+    source: str,
+    target: str,
+    spec: FigureSpec,
+) -> str | None:
+    """:func:`~paperharness.figure.implied.implied_problem` on the rendered scene."""
+    boxes = {
+        obj.id: shape
+        for obj in scene.objects.values()
+        if (shape := obj.frame or obj.bbox) is not None
+    }
+    parents = {
+        obj.id: group
+        for obj in scene.objects.values()
+        if (
+            group := next(
+                (
+                    a
+                    for a in scene.ancestors(obj.id)
+                    if scene.objects[a].role == "group"
+                ),
+                None,
+            )
+        )  # fmt: skip
+    }
+    callouts = {
+        frozenset((edge.edge_from or "", edge.edge_to or ""))
+        for edge in scene.by_role("extra-edge")
+    }
+    return implied_problem(
+        by, source, target, boxes=boxes, parents=parents, zooms=structure.zooms,
+        callouts=callouts, width=scene.width, direction=spec.reading_direction,
+    )  # fmt: skip
 
 
 @register_check("aspect_ratio", "size")
@@ -325,8 +379,8 @@ def formula_findings(
 ) -> list[Finding]:
     """Every ``$...$`` of the spec must be typeset by ``place_formulas`` and embedded.
 
-    A component's formulas must sit inside its node; a relation's, anywhere in
-    the figure. An embedded fragment carries ids that start with
+    A component's formulas must belong to its node (inside it, or in the text
+    layer with ``ph-owner`` naming it); a relation's, anywhere in the figure. An embedded fragment carries ids that start with
     ``ph-f<key>-``, where the key belongs to the formula and the font set, so a
     formula drawn with ``<text>`` or ``<tspan>`` does not count. Without
     XeLaTeX the check is skipped: ``submit_spec`` refuses formulas on such a
@@ -360,10 +414,12 @@ def formula_findings(
         if "->" in owner:  # a relation's label has no element of its own
             scope, where = everywhere, f"the arrow {owner}"
         else:
-            node = next((item for item in root.iter() if item.get("id") == owner), None)
-            if node is None:
+            if find_by_id(root, owner) is None:
                 continue  # the missing component is reported by the coverage check
-            scope, where = embedded(node), owner
+            scope = {
+                item.get("id", "") for item in owned(root, owner) if item.get("id")
+            }
+            where = owner
         for latex in dict.fromkeys(normalize_latex(item) for item in latexes):
             marker = f"{FORMULA_ID_PREFIX}{formula_key(latex, font_set)}-"
             if not any(name.startswith(marker) for name in scope):

@@ -26,9 +26,13 @@ RICH, LAYERED COMPOSITION
   region filled with meaningful drawing, no empty stretches.
 
 KEEP THE STRUCTURE CLEAN
-- Every component is a clearly outlined shape with its label inside or
-  directly beside it, every text large enough to read when the figure is
-  printed about 17.5 cm wide.
-- Arrows are straight or orthogonal, start and end on shape borders, never
-  pass through shapes or text, and avoid crossing each other.
+- A component may be an outlined shape or a picture itself (a stack of
+  feature maps, a token strip, an image), with its label inside or directly
+  beside it; every text large enough to read when the figure is printed
+  about 17.5 cm wide.
+- Arrows flow cleanly: straight, diagonal, bent, or smoothly curved, as the
+  composition wants; they start and end on what they connect, never pass
+  through shapes, pictures, or text, and avoid crossing each other. Where
+  placement already says a flow (a part inside its stage, a module beside
+  the next), an arrow is not needed.
 - White background. English only, with the brief's names spelled exactly.

@@ -24,18 +24,21 @@ writes as text are painted out of it, so no text shows twice.
 
 from __future__ import annotations
 
-import math
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from functools import reduce
 from pathlib import Path
 from statistics import median_high
 from typing import Any
 
 from paperharness.canvas.geometry import BBox
 from paperharness.canvas.svg import SVG_NS, serialize, sub_element
+from paperharness.figure import arrows, crops
 from paperharness.figure.arial import ink_width_em
-from paperharness.figure.layout import Layout, Scale, box, structure
+from paperharness.figure.arrows import Arrow, Markers, callout_lines, snap
+from paperharness.figure.layers import TEXT_LAYER
+from paperharness.figure.layout import Layout, Scale, box, shown, structure
 from paperharness.figure.measure import (
     CAP_EM,
     FrameStyle,
@@ -49,10 +52,14 @@ from paperharness.figure.spec import FigureSpec
 from paperharness.fonts.files import CAP_EM as TERMES_CAP_EM
 from paperharness.fonts.files import FONT_FAMILY, font_face_css
 from paperharness.ocr import FORMULA, TextBox, words
+from paperharness.utils.images import encode_png
 from paperharness.utils.io import write_bytes_atomic
 
 #: Where crops of illustrations go, relative to the pack.
 ASSET_DIR = "assets/blueprint"
+#: Pixels around a block arrow's route searched for its traced shape, at
+#: least; three shaft widths when that is more.
+BLOCK_REACH = 24
 #: Arrow color when no line could be measured along a route.
 DEFAULT_LINE = "#4a5568"
 
@@ -122,7 +129,8 @@ class _Compiler:
         self.out = Compiled(svg="")
         #: Placed frames by object id, in canvas units; edges snap onto them.
         self.frames: dict[str, BBox] = {}
-        self.markers: dict[tuple[str, float], str] = {}
+        #: Routes, widths, and colors of the drawn arrows, in blueprint pixels.
+        self.strokes: list[tuple[list[Point], float, str]] = []
         self.crops = [box(i.box) for i in layout.illustrations]
         self.structure = structure(layout)
         #: Blueprint boxes of the OCR lines written as SVG text, painted out
@@ -142,17 +150,22 @@ class _Compiler:
             },
         )
         self.defs = sub_element(self.root, "defs")
+        self.markers = Markers(self.defs)
         sub_element(self.defs, "style").text = font_face_css()
         sub_element(
             self.root, "rect", x=0, y=0, width=width, height=height,
             fill=hex_color(pixels.background),
         )  # fmt: skip
+        #: Every text goes here, drawn last (:mod:`paperharness.figure.layers`).
+        self.text = ET.Element(f"{{{SVG_NS}}}g", {"id": TEXT_LAYER})
 
     def run(self) -> Compiled:
-        # Groups first: their frames are backgrounds, and their member nodes
-        # must sit inside their elements for the coverage check. Edges come
-        # after the nodes, so arrows draw over group backgrounds.
-        # Largest first, so a group nested in another finds its parent placed.
+        # Back to front: pictures that belong to nothing, groups (frame, then
+        # their pictures, then members), nodes (frame, then pictures), arrows,
+        # and the text layer on top. Members sit inside their group's element
+        # for the coverage check; groups go largest first, so a nested group
+        # finds its parent placed.
+        self._illustrations(self.root, None)
         groups: dict[str, ET.Element] = {}
         for group in sorted(self.layout.groups, key=lambda g: -box(g.box).area):
             groups[group.id] = self._group(group, self._parent(group.id, groups))
@@ -166,12 +179,19 @@ class _Compiler:
         self._edges()
         for label in self.layout.labels:
             self._label(label)
-        self._illustrations(self.root, None)
-        for path, crop in self.pending:
-            erase = [line for line in self.written if crop.covers(line.cx, line.cy)]
-            self.out.assets[path] = self.pixels.crop_png(crop, erase=erase)
-        if not self.markers:
-            self._marker(DEFAULT_LINE, 2.0)  # the default arrowhead the guides name
+        self.root.append(self.text)
+        for path, region in self.pending:
+            # Crops are cut last: by now every text and arrow the SVG draws
+            # itself is known, and comes out of the picture.
+            texts = [line for line in self.written if region.covers(line.cx, line.cy)]
+            from PIL import Image
+
+            pixels = crops.clean(self.pixels.crop(region), region, texts, self.strokes)
+            self.out.assets[path] = encode_png(Image.fromarray(pixels))
+        if self.markers.empty:
+            self.markers.ref(
+                DEFAULT_LINE, 2.0, "filled"
+            )  # the arrowhead the guides name
         ET.indent(self.root, space="  ")
         self.out.svg = serialize(self.root)
         return self.out
@@ -188,7 +208,7 @@ class _Compiler:
         style = self.pixels.frame(box(group.box), shape=group.shape)
         placed = self._place_frame(group.id, style)
         element = sub_element(parent, "g", id=group.id, ph_role="group")
-        _frame(element, placed, style, self.scale)
+        _frame(element, placed, style, self.scale, fill=self._fill(element, style))
         title = (
             group.title
             if group.title is not None
@@ -198,10 +218,11 @@ class _Compiler:
         # with text in it. An untitled inset or panel stays untitled.
         if title and group.title_box and self._has_text(box(group.title_box)):
             label = sub_element(
-                element,
+                self.text,
                 "g",
                 id=f"label-{group.id.removeprefix('group-')}",
                 ph_role="label",
+                ph_owner=group.id,
             )
             self._text_in(
                 label, [title], box(group.title_box), fallback=max(self.base, 0.06 * placed.h),
@@ -214,10 +235,17 @@ class _Compiler:
     def _node(self, node: Any, parent: ET.Element) -> None:
         style = self.pixels.frame(box(node.box), shape=node.shape)
         placed = self._place_frame(node.id, style)
+        pictures = [
+            box(i.box) for i in self.layout.illustrations if i.inside == node.id
+        ]
+        if style.shape == "none" and pictures:
+            # A component drawn as a picture, without a frame: its arrows
+            # meet the picture's edge, not the empty box around it.
+            self.frames[node.id] = self.scale.box(reduce(BBox.union, pictures))
         element = sub_element(
             parent, "g", id=node.id, ph_role="node", ph_label=self.labels[node.id]
         )
-        _frame(element, placed, style, self.scale)
+        _frame(element, placed, style, self.scale, fill=self._fill(element, style))
         self._illustrations(element, node.id)
         label = plain_label(self.labels[node.id])
         found = self._lines_for(style.box, " ".join(node.lines) or label)
@@ -228,8 +256,8 @@ class _Compiler:
             # Centered on the blueprint's text block, else on the frame.
             block = self.scale.box(text.block) if text.block else placed
             _text(
-                element, lines, block.cx, block.cy, size, text.color, "middle",
-                bold=text.bold,
+                self.text, lines, block.cx, block.cy, size, text.color, "middle",
+                bold=text.bold, owner=node.id,
             )  # fmt: skip
         self.out.styles[node.id] = {**style.to_dict(), "text": text.to_dict()}
 
@@ -238,7 +266,7 @@ class _Compiler:
         style = self.pixels.frame(box(extra.box), shape=extra.shape)
         placed = self._place_frame(extra.id, style)
         element = sub_element(parent, "g", id=extra.id, ph_role="extra")
-        _frame(element, placed, style, self.scale)
+        _frame(element, placed, style, self.scale, fill=self._fill(element, style))
         self._illustrations(element, extra.id)
         found = (
             self._lines_for(style.box, " ".join(extra.lines))
@@ -250,28 +278,30 @@ class _Compiler:
         if lines:
             block = self.scale.box(text.block) if text.block else placed
             _text(
-                element, lines, block.cx, block.cy,
+                self.text, lines, block.cx, block.cy,
                 self._font(text, max(self.base, min(placed.h * 0.28, 22.0))),
-                text.color, "middle", bold=text.bold,
+                text.color, "middle", bold=text.bold, owner=extra.id,
             )  # fmt: skip
         self.out.styles[extra.id] = {**style.to_dict(), "text": text.to_dict()}
 
     def _callout(self, inset: str, module: str) -> None:
-        """Two dashed lines from the module to the inset that opens it up,
-        joining the module's side that faces the inset to the inset's
-        corners on that side, as zoom-in callouts are drawn."""
+        """Dashed lines from a module to the inset that opens it up. They are
+        extra edges: the gate checks their geometry, and they back an
+        implied ``callout`` relation."""
         source, target = self.frames.get(module), self.frames.get(inset)
         if source is None or target is None:
             return
-        element = sub_element(
-            self.root, "g", id=f"callout-{inset.removeprefix('group-')}"
-        )
         color = self.out.styles[inset].get("stroke") or DEFAULT_LINE
-        for start, end in _callout_lines(source, target):
-            sub_element(
-                element, "line", x1=_n(start[0]), y1=_n(start[1]), x2=_n(end[0]),
-                y2=_n(end[1]), stroke=color, stroke_width="1.2", stroke_dasharray="5 4",
+        for index, (start, end) in enumerate(callout_lines(source, target), 1):
+            element = sub_element(
+                self.root, "g", id=f"callout-{inset.removeprefix('group-')}-{index}",
+                ph_role="extra-edge", ph_from=module, ph_to=inset,
             )  # fmt: skip
+            arrows.draw(
+                element,
+                Arrow([start, end], color, 1.2, dash=(5.0, 4.0), head="none"),
+                self.markers,
+            )
 
     def _edges(self) -> None:
         edges = self.layout.edges
@@ -284,10 +314,13 @@ class _Compiler:
         typical = median_high(widths) if widths else 2 / self.scale.mean
         relations = self.spec.relations
         matched = self.structure.match(
-            [(r.source, r.target) for r in relations],
-            [(e.source, e.target) for e in edges],
+            [(r.source, r.target) for r in relations], shown(self.layout)
         )
-        relation_of = {edge: relations[relation] for relation, edge in matched.items()}
+        # ``shown`` lists the spec's arrows (the non-extra edges) first.
+        arrows_of = [i for i, edge in enumerate(edges) if not edge.extra]
+        relation_of = {
+            arrows_of[k]: relations[r] for r, k in matched.items() if k < len(arrows_of)
+        }
         for index, (edge, route, measured) in enumerate(
             zip(edges, routes, lines, strict=True)
         ):
@@ -301,11 +334,12 @@ class _Compiler:
             text = plain_label(relation.label) if relation else ""
             if text and edge.label_box:
                 self._text_in(
-                    element,
+                    self.text,
                     [text],
                     box(edge.label_box),
                     fallback=self.base,
                     align="middle",
+                    owner=element.get("id"),
                 )
 
     def _edge(
@@ -318,32 +352,37 @@ class _Compiler:
     ) -> ET.Element:
         color = measured.color if measured else DEFAULT_LINE
         width = measured.width if measured else typical
-        stroke = max(
-            1.0, round((typical if width > 2 * typical else width) * self.scale.mean, 2)
-        )
-        points = _snap(
+        width = typical if width > 2 * typical else width
+        # The drawn arrow is painted out of the crops it crosses (in blueprint
+        # pixels): the figure draws it once, as SVG.
+        self.strokes.append((route, width, color))
+        stroke = max(1.0, round(width * self.scale.mean, 2))
+        dash = measured.dash if measured else None
+        if edge.dashed is not None:
+            dash = (dash or (width * 3, width * 2)) if edge.dashed else None
+        outline = None
+        if edge.block:
+            xs, ys = [x for x, _ in route], [y for _, y in route]
+            region = BBox(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+            # Search wide enough to take in the head, which outgrows the shaft.
+            reach = max(BLOCK_REACH, 3 * (measured.width if measured else width))
+            traced = self.pixels.outline(region.inset(-reach))
+            outline = [self.scale.point(p) for p in traced] if traced else None
+        points = snap(
             [self.scale.point(p) for p in route],
             self.frames.get(edge.source),
             self.frames.get(edge.target),
         )
         element = sub_element(
-            self.root,
-            "g",
-            id=name,
-            ph_role="edge",
-            ph_from=edge.source,
-            ph_to=edge.target,
-        )
-        path: dict[str, Any] = {
-            "d": _path(points, curve=edge.curve),
-            "fill": "none",
-            "stroke": color,
-            "stroke_width": _n(stroke),
-            "marker_end": f"url(#{self._marker(color, stroke)})",
-        }
-        if edge.dashed:
-            path["stroke_dasharray"] = f"{_n(stroke * 3)} {_n(stroke * 2)}"
-        sub_element(element, "path", **path)
+            self.root, "g", id=name, ph_role="extra-edge" if edge.extra else "edge",
+            ph_from=edge.source, ph_to=edge.target,
+        )  # fmt: skip
+        arrow = Arrow(
+            points, color, stroke,
+            dash=tuple(v * self.scale.mean for v in dash) if dash else None,
+            head=edge.head, both=edge.both, curve=edge.curve, outline=outline,
+        )  # fmt: skip
+        arrows.draw(element, arrow, self.markers)
         self.out.styles[name] = {
             "line": measured.to_dict() if measured else None,
             "points": [[round(v, 1) for v in p] for p in points],
@@ -362,7 +401,7 @@ class _Compiler:
 
     def _label(self, label: Any) -> None:
         region = box(label.box)
-        element = sub_element(self.root, "g", id=label.id, ph_role="label")
+        element = sub_element(self.text, "g", id=label.id, ph_role="label")
         style = self._text_in(
             element, label.text.split("\n"), region,
             fallback=max(self.base, self.scale.box(region).h * 0.7), align="start",
@@ -387,6 +426,21 @@ class _Compiler:
     # ------------------------------------------------------------------
     # Shared pieces
     # ------------------------------------------------------------------
+
+    def _fill(self, element: ET.Element, style: FrameStyle) -> str:
+        """The frame's fill: its color, or a gradient defined once for it."""
+        if style.gradient is None:
+            return style.fill
+        name = f"ph-fill-{element.get('id')}"
+        dx, dy = style.gradient.direction
+        # Along the direction across the frame's box, in bounding-box units.
+        gradient = sub_element(
+            self.defs, "linearGradient", id=name, x1=(1 - dx) / 2, y1=(1 - dy) / 2,
+            x2=(1 + dx) / 2, y2=(1 + dy) / 2,
+        )  # fmt: skip
+        sub_element(gradient, "stop", offset=0, stop_color=style.gradient.start)
+        sub_element(gradient, "stop", offset=1, stop_color=style.gradient.end)
+        return f"url(#{name})"
 
     def _place_frame(self, object_id: str, style: FrameStyle) -> BBox:
         placed = self.scale.box(style.box)
@@ -441,6 +495,7 @@ class _Compiler:
         fallback: float,
         align: str,
         behind: str | None = None,
+        owner: str | None = None,
     ) -> TextStyle:
         """Write ``lines`` where the blueprint shows text inside ``region``.
 
@@ -455,28 +510,9 @@ class _Compiler:
         x = anchor.x if align == "start" else anchor.cx
         _text(
             parent, lines, x, anchor.cy, self._font(style, fallback), style.color,
-            align, bold=style.bold,
+            align, bold=style.bold, owner=owner,
         )  # fmt: skip
         return style
-
-    def _marker(self, color: str, stroke: float) -> str:
-        """The id of an arrowhead for this color and line width, defined once."""
-        # Arrowheads are sized in canvas units, about six line widths long,
-        # instead of the default stroke-width units, which make a thick line's
-        # head huge.
-        size = round(min(max(stroke * 6.0, 10.0), 28.0), 1)
-        if (color, size) not in self.markers:
-            name = (
-                "ph-arrow" if not self.markers else f"ph-arrow-{len(self.markers) + 1}"
-            )
-            self.markers[(color, size)] = name
-            element = sub_element(
-                self.defs, "marker", id=name, viewBox="0 0 10 10", refX=10, refY=5,
-                markerUnits="userSpaceOnUse", markerWidth=_n(size), markerHeight=_n(size),
-                orient="auto-start-reverse",
-            )  # fmt: skip
-            sub_element(element, "path", d="M 0 0 L 10 5 L 0 10 z", fill=color)
-        return self.markers[(color, size)]
 
 
 # ---------------------------------------------------------------------------
@@ -489,10 +525,14 @@ def _n(value: float) -> str:
     return f"{round(value, 1):g}"
 
 
-def _frame(parent: ET.Element, placed: BBox, style: FrameStyle, scale: Scale) -> None:
-    """The frame shape, first in its object as the contract asks."""
+def _frame(
+    parent: ET.Element, placed: BBox, style: FrameStyle, scale: Scale, *, fill: str
+) -> None:
+    """The frame shape, first in its object as the contract asks; a shadow,
+    when the blueprint shows one, goes behind it, so the frame is marked
+    ``ph-frame``. ``fill`` is a color or a gradient's ``url(#...)``."""
     shape = style.shape
-    paint: dict[str, Any] = {"fill": "none" if shape == "none" else style.fill}
+    paint: dict[str, Any] = {"fill": "none" if shape == "none" else fill}
     if style.stroke and shape != "none":
         paint["stroke"] = style.stroke
         paint["stroke_width"] = _n(max(0.5, style.stroke_width * scale.mean))
@@ -501,6 +541,26 @@ def _frame(parent: ET.Element, placed: BBox, style: FrameStyle, scale: Scale) ->
             paint["stroke_dasharray"] = f"{_n(dash)} {_n(gap)}"
     else:
         paint["stroke"] = "none"
+    if style.shadow and shape != "none":
+        dx, dy = style.shadow.dx * scale.x, style.shadow.dy * scale.y
+        _shape(
+            parent, shape, BBox(placed.x + dx, placed.y + dy, placed.w, placed.h),
+            style, scale, (dx, dy), fill=style.shadow.color, stroke="none",
+        )  # fmt: skip
+        paint["ph_frame"] = "true"
+    _shape(parent, shape, placed, style, scale, (0.0, 0.0), **paint)
+
+
+def _shape(
+    parent: ET.Element,
+    shape: str,
+    placed: BBox,
+    style: FrameStyle,
+    scale: Scale,
+    offset: Point,
+    **paint: Any,
+) -> None:
+    """One frame shape at ``placed``; ``offset`` moves a traced outline along."""
     if shape in ("ellipse", "circle"):
         sub_element(
             parent, "ellipse", cx=_n(placed.cx), cy=_n(placed.cy),
@@ -514,8 +574,11 @@ def _frame(parent: ET.Element, placed: BBox, style: FrameStyle, scale: Scale) ->
         points = " ".join(f"{_n(x)},{_n(y)}" for x, y in corners)
         sub_element(parent, "polygon", points=points, **paint)
     elif shape == "traced" and style.outline:
-        corners = [scale.point(point) for point in style.outline]
-        sub_element(parent, "path", d=_path(corners) + " Z", **paint)
+        corners = [
+            (x + offset[0], y + offset[1])
+            for x, y in (scale.point(point) for point in style.outline)
+        ]
+        sub_element(parent, "path", d=arrows.path_data(corners) + " Z", **paint)
     else:
         radius = style.radius * scale.mean if shape == "rounded" else 0
         rounded = {"rx": _n(radius)} if radius else {}
@@ -535,8 +598,10 @@ def _text(
     anchor: str,
     *,
     bold: bool = False,
+    owner: str | None = None,
 ) -> None:
-    """A ``<text>`` whose lines are centered as a block on ``y``."""
+    """A ``<text>`` whose lines are centered as a block on ``y``; ``owner``
+    names the object it belongs to when it is drawn in the text layer."""
     # Lines are 1.2 em apart; the first baseline sits so the block's middle is y.
     first = y - (len(lines) - 1) * 0.6 * size
     attributes = {
@@ -550,6 +615,8 @@ def _text(
         attributes["text_anchor"] = anchor
     if bold:
         attributes["font_weight"] = "bold"
+    if owner:
+        attributes["ph_owner"] = owner
     element = sub_element(parent, "text", **attributes)
     if len(lines) == 1:
         element.text = lines[0]
@@ -559,37 +626,10 @@ def _text(
         span.text = line
 
 
-def _callout_lines(module: BBox, inset: BBox) -> list[tuple[Point, Point]]:
-    """Corner-to-corner lines between the facing sides of ``module`` and ``inset``."""
-    dx, dy = inset.cx - module.cx, inset.cy - module.cy
-    if abs(dy) * module.w >= abs(dx) * module.h:  # the inset lies above or below
-        my, iy = (module.y2, inset.y) if dy > 0 else (module.y, inset.y2)
-        return [((module.x, my), (inset.x, iy)), ((module.x2, my), (inset.x2, iy))]
-    mx, ix = (module.x2, inset.x) if dx > 0 else (module.x, inset.x2)
-    return [((mx, module.y), (ix, inset.y)), ((mx, module.y2), (ix, inset.y2))]
-
-
 def _share(line: str, wanted: set[str]) -> float:
     """The share of an OCR line's words that are in ``wanted``."""
     found = words(line)
     return sum(word in wanted for word in found) / len(found) if found else 0.0
-
-
-def _path(points: list[Point], *, curve: bool = False) -> str:
-    """Path data through ``points``: straight segments, or with ``curve`` a
-    smooth curve through every point (Catmull-Rom, as cubic Béziers)."""
-    start = f"M {_n(points[0][0])} {_n(points[0][1])}"
-    if not curve or len(points) < 3:
-        return start + "".join(f" L {_n(x)} {_n(y)}" for x, y in points[1:])
-    # Each piece runs from p1 to p2; its handles follow the tangent through
-    # the neighbors p0 and p3 (the ends repeat themselves as neighbors).
-    padded = [points[0], *points, points[-1]]
-    pieces = []
-    for p0, p1, p2, p3 in zip(padded, padded[1:], padded[2:], padded[3:], strict=False):
-        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
-        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-        pieces.append(" C " + " ".join(f"{_n(x)} {_n(y)}" for x, y in (c1, c2, p2)))
-    return start + "".join(pieces)
 
 
 def _default_lines(label: str, width: float, size: float) -> list[str]:
@@ -605,66 +645,3 @@ def _default_lines(label: str, width: float, size: float) -> list[str]:
         key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))),
     )
     return [" ".join(words[:best]), " ".join(words[best:])]
-
-
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
-
-
-def _snap(points: list[Point], source: BBox | None, target: BBox | None) -> list[Point]:
-    """Move the route's ends onto the frames' outlines.
-
-    The start moves to where the first segment, followed backwards, leaves
-    the source frame; the tip to where the last segment enters the target
-    frame. A segment that does not meet its frame ends at the nearest point
-    of the outline instead.
-    """
-    points = list(points)
-    if source is not None:
-        points[0] = _onto(source, points[1], points[0])
-    if target is not None:
-        points[-1] = _onto(target, points[-2], points[-1])
-    return points
-
-
-def _onto(frame: BBox, outside: Point, end: Point) -> Point:
-    """Where the segment from ``outside`` toward ``end`` first meets ``frame``."""
-    hit = _entry(frame, outside, end)
-    if hit is not None:
-        return hit
-    # No crossing: clamp onto the nearest side of the outline.
-    x = min(max(end[0], frame.x), frame.x2)
-    y = min(max(end[1], frame.y), frame.y2)
-    candidates = [
-        (abs(x - frame.x), (frame.x, y)),
-        (abs(frame.x2 - x), (frame.x2, y)),
-        (abs(y - frame.y), (x, frame.y)),
-        (abs(frame.y2 - y), (x, frame.y2)),
-    ]
-    return min(candidates, key=lambda item: item[0])[1]
-
-
-def _entry(frame: BBox, start: Point, end: Point) -> Point | None:
-    """First point on the box of the line from ``start`` through ``end``, by slab clipping.
-
-    The parameter may run past ``end`` (an arrow drawn short of its frame is
-    extended), but not behind ``start``.
-    """
-    dx, dy = end[0] - start[0], end[1] - start[1]
-    if math.hypot(dx, dy) < 1e-9 or frame.covers(*start):
-        return None
-    low, high = 0.0, math.inf
-    for origin, delta, lo, hi in (
-        (start[0], dx, frame.x, frame.x2),
-        (start[1], dy, frame.y, frame.y2),
-    ):
-        if abs(delta) < 1e-9:
-            if not lo <= origin <= hi:
-                return None
-            continue
-        t0, t1 = (lo - origin) / delta, (hi - origin) / delta
-        low, high = max(low, min(t0, t1)), min(high, max(t0, t1))
-    if low > high or low == math.inf:
-        return None
-    return start[0] + dx * low, start[1] + dy * low

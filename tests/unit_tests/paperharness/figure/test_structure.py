@@ -72,7 +72,11 @@ def test_layout_problems_follow_the_structure() -> None:
     stray = {**LAYOUT, "edges": [*LAYOUT["edges"], {
         "source": "node-out", "target": "node-input", "points": [[800, 90], [100, 90]]}]}  # fmt: skip
     problems = layout_problems(Layout.model_validate(stray), spec, (1000, 600))
-    assert problems == ["edge node-out -> node-input is no spec relation"]
+    assert problems == [
+        "edge node-out -> node-input is no spec relation (mark it extra to keep it)"
+    ]
+    kept = {**stray, "edges": [*LAYOUT["edges"], {**stray["edges"][-1], "extra": True}]}
+    assert layout_problems(Layout.model_validate(kept), spec, (1000, 600)) == []
 
 
 def test_the_gate_reads_membership_and_ends_from_the_layout(figure_toolkit) -> None:
@@ -181,6 +185,10 @@ def test_an_inset_is_joined_to_its_module_and_untitled_without_a_title_box() -> 
         components=[{"id": "node-part", "label": "Part", "ref": "s1"}], relations=[],
         groups=[{"id": "group-inset", "label": "Module", "ref": "s1"}]))  # fmt: skip
     svg = compile_layout(layout, spec, pixels, [], canvas=(1000, 600)).svg
-    callout = svg.split('id="callout-inset"', 1)[1].split("</g>", 1)[0]
-    assert callout.count("<line") == 2 and "stroke-dasharray" in callout
+    # Two dashed callouts, as extra edges from the module to the inset.
+    assert (
+        svg.count('ph-role="extra-edge" ph-from="extra-module" ph-to="group-inset"')
+        == 2
+    )
+    assert 'stroke-dasharray="5 4"' in svg
     assert ">Module<" not in svg  # the blueprint shows no title for it

@@ -41,9 +41,15 @@ skill is how to work. Two steps; the first decides most of the result.
      as SVG text. A rich region is never flattened to a plain box.
    - Other text worth keeping (a panel letter, callouts): a `label`.
    - An arrow: an `edge` with every bend in `points`, from where it leaves the
-     source to its tip; `curve` where it bends smoothly. Give `label_box` only
-     where the blueprint shows the relation's label; a label the blueprint
-     lacks is not drawn.
+     source to its tip, at the angle drawn; `curve` where it bends smoothly,
+     `block` for a broad filled arrow. An arrow the spec has no relation for
+     is `extra`: keep it. Give `label_box` only where the blueprint shows the
+     relation's label; a label the blueprint lacks is not drawn.
+   - A relation the blueprint shows without an arrow (a part inside its
+     stage, a card beside the next, an inset and its module): `implied`, not a
+     new arrow. Adding arrows the blueprint lacks is what clutters a figure.
+   - An arrow over a picture: route it the way the blueprint does, around the
+     crop; `preview_layout` names a route that crosses a crop.
 4. **What the blueprint lacks or gets wrong.** A spec component it omits goes
    in an empty spot near its neighbors, never on a drawn box. A misspelled
    label keeps its box; the compiler writes the spec's label.
@@ -63,9 +69,10 @@ sizes. Look at the side-by-side image after every change.
   get there, and then keep its ids, colors, and crops.
 - **Fix gate errors first**, then drift:
   - Text that overflows its frame: widen or heighten the frame, or break the
-    label into lines (`set_text` with a newline); tighten neighbors' gaps
+    label into lines (a `<tspan>` per line); tighten neighbors' gaps
     before shrinking any text.
-  - An edge through a node or across text: add bends to route around.
+  - An edge through a node, a picture, or across text: add bends, or a
+    curve, to route around.
 - **Work in small steps.** A few objects per edit, one bounded edit per
   response. A response that writes the whole figure at once runs for minutes
   and is cut off by the connection; whatever it held is lost.

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from paperharness.canvas.scene import Scene
+from paperharness.canvas.scene import EDGE_ROLES, Scene
 from paperharness.canvas.svg import canvas_box, parse_tree, serialize, sub_element
 from paperharness.utils.images import encode_png, open_rgb, scale_png
 
@@ -20,7 +20,8 @@ ROLE_COLORS = {
     "node": "#1f77b4",
     "extra": "#17becf",
     "edge": "#ff7f0e",
-    "group": "#2ca02c",
+    "extra-edge": "#ffbb78",
+    "group": "#2ca045",
     "label": "#9467bd",
     "title": "#8c564b",
     "legend": "#7f7f7f",
@@ -46,7 +47,7 @@ def overlay_svg(svg_text: str, scene: Scene) -> str:
     # root's user units, so every position adds the origin back.
     for obj in scene.semantic():
         color = ROLE_COLORS.get(obj.role, "#d62728")
-        if obj.role == "edge" and obj.endpoints:
+        if obj.role in EDGE_ROLES and obj.endpoints:
             for x, y in obj.endpoints:
                 add(
                     "circle", cx=x + canvas.x, cy=y + canvas.y, r=stroke * 3, fill=color

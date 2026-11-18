@@ -273,7 +273,9 @@ def test_submit_layout_compiles_a_figure_that_passes_the_gate(
     ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
     toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
     # Before the layout is frozen the figure is off limits, to every tool.
-    refused = toolkit.execute_tool("set_text", {"id": "node-encoder", "text": "x"})
+    refused = toolkit.execute_tool(
+        "set_attributes", {"id": "node-encoder", "attributes": {"opacity": "1"}}
+    )
     assert refused.is_error and "submit_layout" in json.dumps(refused.data)
     assert toolkit.guard_edit(pack.source_path) is not None
     pack.layout_path.write_text(json.dumps(DEMO_LAYOUT), encoding="utf-8")
@@ -362,7 +364,8 @@ def test_drift_from_the_layout_is_a_warning(make_pack, figure_toolkit) -> None:
     pack.layout_path.write_text(json.dumps(DEMO_LAYOUT), encoding="utf-8")
     assert not toolkit.execute_tool("submit_layout", {}).is_error
     moved = toolkit.execute_tool(
-        "move_objects", {"ids": ["node-observation"], "dx": 0, "dy": 30}
+        "set_attributes",
+        {"id": "node-observation", "attributes": {"transform": "translate(0 30)"}},
     )
     report = moved.data["report"]
     drift = [f for f in report["findings"] if f["check"] == "blueprint_fidelity"]
