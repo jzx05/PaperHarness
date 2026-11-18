@@ -43,8 +43,10 @@ disagreements with documentation instead of assuming either is correct.
   `config.toml`) that draw the blueprint candidates; `paperharness/ocr.py`
   reads their text.
 - `paperharness/session/`: revision history and the agent-session runner.
-- `paperharness/evaluation/`, `prompt/`, `cli/`, `utils/`: run records,
-  prompt rendering, entry points, helpers.
+- `paperharness/evaluation/`: run records, and judging figures against
+  PaperBanana-Bench originals with the configured judge (`paperharness eval`).
+- `paperharness/prompt/`, `cli/`, `utils/`: prompt rendering, entry points,
+  helpers (pinned Hugging Face downloads in `utils/hub.py`).
 - `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
   figure's text face, TeX Gyre Termes regular and bold,
   converted to TrueType (see `docs/fonts.md`), and optional Arimo and Inter.

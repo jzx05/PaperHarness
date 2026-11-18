@@ -6,34 +6,29 @@ reference pool, 298). Only ``ref`` goes into the library: ``test`` is the
 regression set, and seeing its figures would make the scores meaningless.
 No ``ref`` paper is a ``test`` paper (checked by title, 2026-11-18).
 
-The file is pinned to a commit and checked by its SHA-256. It downloads from
-``HF_ENDPOINT`` (Hugging Face's own variable, e.g. a mirror), else
-huggingface.co, and is kept under ``<home>/cache/library/``.
+The file is pinned to a commit and checked by its SHA-256
+(:mod:`paperharness.utils.hub`).
 """
 
 from __future__ import annotations
 
-import hashlib
 import io
 import json
-import os
 import re
 from collections.abc import Callable, Mapping
-from pathlib import Path
 
 import httpx
 
 from paperharness.library.search import contact_sheet
 from paperharness.library.store import Exemplar, Library
 from paperharness.library.taxonomy import STRUCTURES, TOPICS
-from paperharness.utils.config import home_dir
-from paperharness.utils.io import write_bytes_atomic
+from paperharness.utils.hub import Pinned, hub_file
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("library")
 
 #: The reference split, pinned: dataset, commit, file, and its SHA-256.
-PAPERBANANA_REF = (
+PAPERBANANA_REF = Pinned(
     "dwzhu/PaperBananaBench",
     "2ac62aa3e9118d0ea8d169d00a8c3b0f05b9cb09",
     "data/diagram/ref-00000-of-00001.parquet",
@@ -60,7 +55,7 @@ def import_paperbanana_ref(
     import pyarrow.parquet as pq
     from PIL import Image
 
-    table = pq.read_table(io.BytesIO(_download(PAPERBANANA_REF, transport)))
+    table = pq.read_table(io.BytesIO(hub_file(PAPERBANANA_REF, transport)))
     added = 0
     for row in table.to_pylist():
         picture = Image.open(io.BytesIO(row["image"]["bytes"])).convert("RGB")
@@ -160,37 +155,3 @@ def _parse_labels(answer: str) -> dict[int, dict]:
     return {
         int(k): v for k, v in data.items() if str(k).isdigit() and isinstance(v, dict)
     }
-
-
-def _download(
-    pinned: tuple[str, str, str, str], transport: httpx.BaseTransport | None
-) -> bytes:
-    """The pinned file, from the cache or the Hub, checked by its hash.
-
-    Raises:
-        RuntimeError: If it cannot be downloaded intact.
-    """
-    dataset, revision, name, digest = pinned
-    cache = home_dir() / "cache" / "library" / f"{digest[:16]}-{Path(name).name}"
-    if cache.is_file() and _sha256(cache.read_bytes()) == digest:
-        return cache.read_bytes()
-    endpoint = os.environ.get("HF_ENDPOINT", "https://huggingface.co").rstrip("/")
-    url = f"{endpoint}/datasets/{dataset}/resolve/{revision}/{name}"
-    try:
-        with httpx.Client(
-            timeout=600, transport=transport, follow_redirects=True
-        ) as client:
-            response = client.get(url)
-            response.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise RuntimeError(
-            f"cannot download {url}: {exc}; set HF_ENDPOINT to a mirror"
-        ) from exc
-    if _sha256(response.content) != digest:
-        raise RuntimeError(f"{url} does not match the pinned file")
-    write_bytes_atomic(cache, response.content)
-    return response.content
-
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()

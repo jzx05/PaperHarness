@@ -61,10 +61,11 @@ starting. Network and relay setup are as in the `run-figure` skill.
   in `.paperharness/paperharness.log`).
 - Time, tool calls, revisions, and cost. Record cost; it is not an acceptance
   criterion.
-- Blind pairwise comparison against the original figure:
-  `google/gemini-3.1-pro-preview` through CommonStack, both image orders,
-  3 runs. Store judgements in `evaluations/<study>/`, not in
-  the packs.
+- Comparison against the original figure: `paperharness eval <test id>
+  NAME=PATH ... --study <study>` runs PaperBanana's referenced comparison
+  (official prompts, original first, 3 repeats) with the first
+  `[[eval.judges]]` judge in `config.toml` (gpt-6-sol). Judgements go to
+  `evaluations/<study>/`, not the packs.
 - For starter papers, the user's manual edit time to make the figure
   submission-ready.
 
@@ -89,8 +90,8 @@ project cannot be masked, so the dev set runs from the PDFs.
   (docs/design.md §16). Without one the run fails at the start; an image that
   cannot be drawn (after one retry) stops the run. Count such runs as failed
   and report the error from `pack.json` (`blueprint.candidates`).
-- The judge and the aggregation tooling arrive in M8. Until then, report raw
-  outputs and note what was not scored.
+- Aggregation across items arrives in M8. Until then, report each item's
+  scores and note what was not scored.
 
 ## Report
 

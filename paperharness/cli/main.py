@@ -8,6 +8,8 @@ Subcommands:
 * ``decide``    accept or reject a delivered figure.
 * ``check``     judge the pack's current ``figure.svg`` with the full gate.
 * ``mcp``       serve a pack's drawing tools over stdio for any MCP client.
+* ``library``   fill and list the exemplar library.
+* ``eval``      judge figures against a PaperBanana-Bench original (``evaluations/``).
 
 Commands that render own their renderer: each opens one with
 ``open_renderer`` before any work starts, so a missing browser fails before a
@@ -225,6 +227,23 @@ def _build_parser() -> argparse.ArgumentParser:
     labeled.add_argument("--model", help="model name passed to the agent")
     actions.add_parser("list", help="count the figures by source, topic, and structure")
     library.set_defaults(handler=_cmd_library)
+
+    evaluate = commands.add_parser(
+        "eval",
+        help="judge figures against a PaperBanana-Bench original with the configured judge",
+    )
+    evaluate.add_argument("item", help="a test-split id, e.g. test_250")
+    evaluate.add_argument(
+        "images", nargs="+", metavar="NAME=PATH", help="images to judge, each named"
+    )
+    evaluate.add_argument("--repeats", type=int, default=3, help="default 3")
+    evaluate.add_argument(
+        "--judge", help="model of an [[eval.judges]] table (default: the first)"
+    )
+    evaluate.add_argument(
+        "--study", help="directory under evaluations/ (default: today's date)"
+    )
+    evaluate.set_defaults(handler=_cmd_eval)
 
     dashboard = commands.add_parser("dashboard", help="start the web dashboard")
     dashboard.add_argument(
@@ -538,6 +557,49 @@ def _cmd_library(args: argparse.Namespace) -> int:
             "topics": Counter(e.topic for e in items),
             "structures": Counter(e.structure or "unlabeled" for e in items),
         }, ensure_ascii=False, indent=2))  # fmt: skip
+    return 0
+
+
+def _cmd_eval(args: argparse.Namespace) -> int:
+    import time
+    from dataclasses import asdict
+
+    from paperharness.evaluation.judge import Judge
+    from paperharness.evaluation.paperbanana import (
+        PAPERBANANA_TEST,
+        bench_items,
+        compare,
+    )
+    from paperharness.utils.config import home_dir
+    from paperharness.utils.io import write_json_atomic
+
+    paths = dict(text.partition("=")[::2] for text in args.images)
+    if any(not name or not path for name, path in paths.items()):
+        raise SystemExit("images are NAME=PATH")
+    if len(paths) < len(args.images):
+        raise SystemExit("image names must differ")
+    try:
+        judge = Judge.from_config(args.judge)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    item = bench_items([args.item])[args.item]
+    images = {name: Path(path).read_bytes() for name, path in paths.items()}
+    results = compare(judge, item, images, repeats=args.repeats)
+    study = home_dir() / "evaluations" / (args.study or time.strftime("%Y%m%d"))
+    out = study / f"{args.item}.{judge.model}.json"
+    write_json_atomic(out, {
+        "benchmark": f"{PAPERBANANA_TEST.dataset}@{PAPERBANANA_TEST.revision[:7]} test",
+        "protocol": "PaperBanana referenced comparison, official prompts, original first",
+        "judge": {"api": judge.api, "model": judge.model, "base_url": judge.base_url},
+        "item": args.item,
+        "repeats": args.repeats,
+        "images": paths,
+        "results": {name: asdict(c) for name, c in results.items()},
+    })  # fmt: skip
+    print(json.dumps({
+        "judge": judge.model, "item": args.item, "out": str(out),
+        "scores": {name: c.scores for name, c in results.items()},
+    }, indent=2))  # fmt: skip
     return 0
 
 
