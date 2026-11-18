@@ -141,3 +141,16 @@ def test_without_a_library_the_spec_session_has_no_exemplar_tools(make_pack) -> 
 
 
 pytest.importorskip("pyarrow")
+
+
+def test_the_search_tool_publishes_its_choices(make_pack, tmp_path) -> None:
+    from paperharness.tools.base import iter_tools
+
+    tools = ExemplarTools(make_pack(), _library(tmp_path), own_paper="")
+    schema = next(
+        t for t in iter_tools(tools) if t.name == "find_exemplars"
+    ).input_schema
+    published = json.dumps(schema)
+    # The ids are in the schema, not in a placeholder the agent never sees filled.
+    assert "pipeline_with_inset" in published and "vision_perception" in published
+    assert "{{" not in published

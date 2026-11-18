@@ -13,6 +13,21 @@ ranks by structure within a topic (:mod:`paperharness.library.search`).
 
 from __future__ import annotations
 
+from typing import Literal, get_args
+
+#: Topic and structure ids as types: a tool taking one publishes its choices
+#: in its schema (an enum), so an agent never guesses a name.
+Topic = Literal[
+    "agent_reasoning",
+    "vision_perception",
+    "generative_learning",
+    "science_applications",
+]
+Structure = Literal[
+    "pipeline", "multi_panel", "pipeline_with_inset", "encoder_decoder", "loop",
+    "comparison", "hierarchy", "graph", "other",
+]  # fmt: skip
+
 #: Topic id -> Chinese name: PaperBanana-Bench's categories.
 TOPICS = {
     "agent_reasoning": "智能体与推理",
@@ -34,3 +49,8 @@ STRUCTURES = {
     "graph": "nodes and edges in a network rather than a flow",
     "other": "none of the above",
 }
+
+# The types and the tables name the same ids.
+assert set(get_args(Topic)) == set(TOPICS) and set(get_args(Structure)) == set(
+    STRUCTURES
+)

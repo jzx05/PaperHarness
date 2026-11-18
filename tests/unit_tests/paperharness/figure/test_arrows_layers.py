@@ -198,3 +198,39 @@ def test_unused_construction_tools_are_gone(figure_toolkit) -> None:
         "delete_objects",
     }
     assert "set_attributes" in names
+
+
+def test_a_crop_takes_in_the_outline_it_stops_short_of() -> None:
+    def card(pen: ImageDraw.ImageDraw) -> None:
+        pen.rounded_rectangle((200, 150, 500, 400), radius=12, fill=(220, 235, 250),
+                              outline=(40, 60, 90), width=4)  # fmt: skip
+        pen.line((240, 270, 460, 270), fill=(30, 90, 200), width=6)  # the picture
+
+    pixels = Pixels(_png(card))
+    grown = pixels.grow_to_outline(BBox(206, 156, 288, 238))  # just inside the outline
+    # PIL draws the outline on pixels 200..500, so its outer edge is at 501.
+    assert grown.x <= 200 and grown.y <= 150 and grown.x2 >= 501 and grown.y2 >= 401
+    # A crop with no outline around it stays as it is.
+    assert pixels.grow_to_outline(BBox(600, 450, 100, 80)).to_list() == [
+        600,
+        450,
+        100,
+        80,
+    ]
+
+
+def test_the_inset_direction_wins_a_near_tie() -> None:
+    from paperharness.figure.blueprint import _ranked
+
+    def drawn(name: str, direction: int, score: float) -> dict:
+        return {
+            "name": name,
+            "image": "x",
+            "direction": direction,
+            "screening": {"score": score},
+        }
+
+    panels, inset = drawn("c1", 1, 0.97), drawn("c2", 0, 0.95)
+    assert [c["name"] for c in _ranked([panels, inset])] == ["c2", "c1"]
+    clearly_better = drawn("c1", 1, 0.99)
+    assert _ranked([clearly_better, drawn("c2", 0, 0.80)])[0]["name"] == "c1"

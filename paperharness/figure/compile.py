@@ -412,7 +412,9 @@ class _Compiler:
         for item in self.layout.illustrations:
             if item.inside != owner:
                 continue
-            crop = box(item.box)
+            # Take in the frame drawn around the picture, which the layout's box
+            # often stops just short of.
+            crop = self.pixels.grow_to_outline(box(item.box))
             path = f"{ASSET_DIR}/{item.id}.png"
             self.pending.append((path, crop))
             placed = self.scale.box(crop)
