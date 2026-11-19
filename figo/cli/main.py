@@ -63,6 +63,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 2
     setup_logging(args.log_level)
+    if _under_pi(args):
+        # Claim stdout for the protocol before anything else writes there.
+        from figo.planner.pi import connect
+
+        connect()
     try:
         return int(args.handler(args) or 0)
     except (ValueError, OSError, RuntimeError) as exc:
@@ -280,6 +285,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evaluate.set_defaults(handler=_cmd_eval)
 
+    doctor = commands.add_parser(
+        "doctor", help="check what this checkout needs before a run"
+    )
+    doctor.set_defaults(handler=_cmd_doctor)
+
     dashboard = commands.add_parser("dashboard", help="start the web dashboard")
     dashboard.add_argument(
         "--port", type=int, default=8765, help="port to listen on (default 8765)"
@@ -397,6 +407,10 @@ def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
     ``--no-ask``. Only the ``claude_code`` backend has a dialogue channel; the
     other backends run without one.
     """
+    if _under_pi(args):
+        from figo.planner.pi import BridgeAsker
+
+        return DefaultAsker() if no_ask else BridgeAsker()
     if args.planner != "claude_code":
         if not no_ask:
             logger.warning(
@@ -417,6 +431,11 @@ def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
 # ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
+
+
+def _under_pi(args: argparse.Namespace) -> bool:
+    """Whether the pi extension started this run (``--planner pi``)."""
+    return getattr(args, "planner", None) == "pi"
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
@@ -463,6 +482,13 @@ def _run(
 ) -> int:
     # From here on the pack keeps its own log, appended across commands.
     setup_logging(args.log_level, pack.state_dir / "figo.log")
+    # Under pi, the run's events and outcome go to the extension.
+    bridge = None
+    if _under_pi(args):
+        from figo.planner.pi import connect
+
+        bridge = connect()
+        bridge.notify("pack", {"pack": str(pack.root), "status": pack.status})
     try:
         with _interruptible(agent.picker):
             status = pipeline.run(
@@ -471,6 +497,7 @@ def _run(
                 renderer=renderer,
                 stop_after_spec=args.stop_after_spec,
                 images=images,
+                events=bridge.event if bridge else None,
             )
     except KeyboardInterrupt:
         # The pack keeps what it reached (answers, spec, revisions), so the
@@ -515,6 +542,8 @@ def _run(
             summary["next"] = (
                 f'read the report, then `figo decide "{pack.root}" accept` (or reject)'
             )
+    if bridge is not None:
+        bridge.notify("summary", summary)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if status in ("passed", "spec_ready") else 1
 
@@ -544,6 +573,15 @@ def _interruptible(asker: Asker | None) -> Iterator[None]:
         yield
     finally:
         signal.signal(signal.SIGINT, previous)
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    from figo.cli.doctor import run_checks
+
+    checks = run_checks()
+    for check in checks:
+        print(f"{check.level:<5} {check.name:<13} {check.detail}")
+    return 1 if any(check.level == "fail" for check in checks) else 0
 
 
 def _cmd_decide(args: argparse.Namespace) -> int:

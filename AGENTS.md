@@ -33,6 +33,9 @@ disagreements with documentation instead of assuming either is correct.
   favorites, built-in styles), the visual review, gate, the spec and figure
   toolkits, semantic edit operations, prompts and skills, the pipeline from
   pack to delivery, the report, and the model-facing guides and template.
+- `pi/`: the pi extension (TypeScript, loaded by pi without a build):
+  `/paper` runs the pipeline in a pi session with figo as its child process
+  (`figo/planner/pi.py`). See `docs/pi.md`.
 - `figo/pack.py`: one directory per figure task (inputs, references,
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `figo/sources/`: PDF and idea extraction, masking, sketch crops.

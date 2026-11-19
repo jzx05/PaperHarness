@@ -7,6 +7,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 | M0 打地基 | 清理旧结构，切换到 Linux 和 Chromium，修好认证 | 单元测试在 Linux 上全部通过；离线演示用 Chromium 渲染出图 | 完成 |
 | M1 核心闭环 | 论文 PDF 或 idea（可附草图）→ 冻结规格 → 快速版（gpt-image-2）→ 画 SVG（三条强制规则）→ 硬门槛 → 导出 → 素材包 | 三篇入门论文遮掉原图各跑一遍；再挑一篇拿原图当草图跑一遍 | 完成 |
 | M2 Dashboard MVP | New Task（PDF、idea、草图）、Live Run、Results（快速版和正式版、采用、导出）、History | 在 dashboard 里发起任务，实时看着它跑完 | 完成 |
+| M2.2 终端界面（pi） | 在 pi 里 `/paper` 跑完整流程：澄清问答、蓝本候选显示和挑选、两个 agent 阶段、gate、状态和花费；`pi install ./pi` 安装，`figo doctor` 自检（[pi.md](pi.md)） | 在 pi 里跑一篇论文出图 | 进行中：通道、后端、扩展和测试完成，等真实运行 |
 | M2.1 终端澄清 | agent 读完论文或 idea 后，在终端里逐题问清只有你知道的需求，答案进 `brief.json` | 终端里跑一篇论文，回答几道问题后出图 | 完成 |
 | M3 输入 | LaTeX 工程（含 arXiv 编号，暂缓）；从论文里精确裁图、配上图注，嵌进方法图 | 交一个 LaTeX 工程直接出图 | 部分完成：LaTeX 工程输入做完；嵌图和精确裁图没做 |
 | M3.5 蓝本复刻 | 多家生图模型出候选（提示词存成 txt）→ OCR 初筛 → 你挑选或写意见改 → 蓝本 → scene graph（layout.json）→ 从像素测样式、编译出 SVG → agent 精修；新增线条交叉检查；`ph-*` 改名 `ph-*` | 一篇论文从候选挑到蓝本，SVG 和蓝本并排看着基本一致，门槛通过 | 进行中 |

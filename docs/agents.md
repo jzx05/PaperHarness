@@ -16,6 +16,7 @@ Figo 把 agent 和环境之间的契约收窄成两件事，因此接入新的 a
 | `claude_code` | Claude Agent SDK | 进程内 SDK MCP server | 追加到 Claude Code 默认系统提示词 | hooks：自己的文件工具也受约束 |
 | `codex` | Codex SDK | 本地 HTTP MCP（config override） | `developer_instructions` | 只在调用 harness 工具时把关；每轮结束后由门槛决定要不要再来一轮 |
 | `dsh` | DeepSeek Harness SDK | 本地 HTTP MCP（Cordis patch 插入 `dsh-mcp-client`） | MCP server instructions（进入系统提示词） | 同 `codex` |
+| `pi` | pi 扩展（`pi/`），figo 作为它的子进程 | stdio 上的 JSON-lines 通道，工具注册成 pi 原生工具 | 替换本阶段的系统提示词 | pi 事件：`tool_call`、`tool_result`、`agent_before_settle`（见 [pi.md](pi.md)） |
 | `scripted` | 无模型，按阶段回放脚本 | 直接调用 toolkit | — | 只调用 harness 工具 |
 
 ## 三条强制规则

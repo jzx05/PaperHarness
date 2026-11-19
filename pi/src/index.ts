@@ -1,0 +1,229 @@
+// figo in pi: `/paper <input>` draws a method figure in this session.
+//
+// figo (Python) runs the pipeline as a child process (bridge.ts); this
+// extension is its front end. It answers figo's questions in dialogs, shows
+// the blueprint candidates and the result, and runs each agent phase in the
+// open session with that phase's prompt, context, and tools. pi's own file
+// tools are held to figo's path policy (guard), each edit is recorded
+// (after_edit), and the agent may settle only when figo's gate lets it
+// (before_stop): the hooks the Claude Code backend installs, on pi's events.
+
+import { existsSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Text } from "@earendil-works/pi-tui";
+import { Bridge } from "./bridge.ts";
+import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
+import { ask, note, registerRenderers } from "./ui.ts";
+
+/** The checkout this extension lives in (pi/src/index.ts → the repo root). */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+/** pi's own file tools a phase may use; every path passes figo's guard. */
+const READ_TOOLS = ["read", "ls", "find", "grep"];
+const WRITE_TOOLS = ["write", "edit"];
+const KICKOFF = "figo-phase";
+const GATE = "figo-gate";
+const USAGE = "/paper <arXiv ID | PDF | LaTeX project | idea.md | pack folder> [figo new options]";
+
+/** The checkout's own environment first, so the extension and figo come from one commit. */
+function figoCommand(): string {
+	const venv = join(ROOT, ".venv", "bin", "figo");
+	return existsSync(venv) ? venv : "figo";
+}
+
+/** Split command arguments, keeping quoted parts (paths with spaces) whole. */
+function split(args: string): string[] {
+	return (args.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((part) => part.replace(/^(["'])(.*)\1$/, "$2"));
+}
+
+export default function figo(pi: ExtensionAPI): void {
+	let bridge: Bridge | undefined;
+	let phase: Phase | undefined;
+	/** The latest context, for dialogs and status from figo's requests. */
+	let ui: ExtensionContext | undefined;
+	/** The pack's folder, and its name for the status line. */
+	let packRoot = "";
+	let pack = "";
+	let spent = 0;
+	let stopping = false;
+
+	const status = (text: string | undefined) => {
+		const cost = spent + (phase?.stats.total_cost_usd ?? 0);
+		ui?.ui.setStatus("figo", text && `figo · ${pack || "starting"} · ${text}${cost ? ` · $${cost.toFixed(2)}` : ""}`);
+	};
+
+	/** Register (again) one of figo's tools: a phase may describe a tool its own way. */
+	function register(tool: ToolSpec): void {
+		pi.registerTool({
+			name: tool.name,
+			label: tool.name,
+			description: tool.description,
+			parameters: tool.input_schema as any,
+			// Off outside a figure phase; each phase turns on its own tools.
+			defaultActive: false,
+			async execute(_id, params) {
+				if (!bridge) throw new Error("no figure task is running");
+				const result = await bridge.request("call_tool", { name: tool.name, arguments: params });
+				return { content: result.content, details: undefined, isError: result.is_error };
+			},
+		});
+	}
+
+	async function session(request: SessionRequest): Promise<SessionStats> {
+		request.tools.forEach(register);
+		const saved = pi.getActiveTools();
+		pi.setActiveTools([
+			...request.tools.map((tool) => tool.name),
+			...READ_TOOLS,
+			...WRITE_TOOLS,
+			...(request.allow_bash ? ["bash"] : []),
+		]);
+		const current = (phase = new Phase(request));
+		status(`${request.phase} phase`);
+		pi.sendMessage(
+			{ customType: KICKOFF, content: request.user_message, display: true, details: { phase: request.phase } },
+			{ triggerTurn: true, deliverAs: "followUp" },
+		);
+		try {
+			return await current.ended;
+		} finally {
+			spent += current.stats.total_cost_usd;
+			phase = undefined;
+			pi.setActiveTools(saved);
+		}
+	}
+
+	function notified(method: string, params: any): void {
+		if (method === "pack") {
+			packRoot = params.pack;
+			pack = basename(packRoot);
+			status(params.status);
+		} else if (method === "summary") {
+			const lines = [`status: ${params.status}`, params.error, params.next, params.report && `report: ${params.report}`];
+			note(pi, { title: "Figure task ended", lines: lines.filter(Boolean) });
+		} else if (method === "event") {
+			shown(params.type, params.data ?? {});
+		}
+	}
+
+	/** The pipeline's events worth a line in the transcript; tool calls show themselves. */
+	function shown(type: string, data: any): void {
+		if (type === "stage" && !data.done) status(data.stage);
+		else if (type === "blueprint") note(pi, { title: `Blueprint: ${data.chosen}`, images: [join(packRoot, data.image)] });
+		else if (type === "session") {
+			const gate = data.gate_passed === null ? "no gate" : data.gate_passed ? "gate passed" : "gate failed";
+			note(pi, { title: `${data.phase} session ended`, lines: [`${gate}, agent: ${data.agent ?? "did not finish"}`] });
+		} else if (type === "result") {
+			const pngs = (data.exports ?? []).filter((name: string) => name.endsWith(".png"));
+			note(pi, { title: `Figure ${data.status}`, lines: (data.exports ?? []).map((name: string) => join(packRoot, name)), images: pngs.map((name: string) => join(packRoot, name)) });
+		}
+	}
+
+	function start(argv: string[], cwd: string): void {
+		stopping = false;
+		packRoot = pack = "";
+		spent = 0;
+		const task = new Bridge(figoCommand(), argv, cwd, { session, ask: (q) => ask(pi, ui!, q) }, notified);
+		bridge = task;
+		status("preparing the paper");
+		void task.exited.then((code) => {
+			bridge = undefined;
+			phase?.end({ error: "figo exited" });
+			status(undefined);
+			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/paper ${packRoot} continues from here`] : [] });
+			else if (code !== 0) note(pi, { title: `figo failed (exit ${code})`, lines: task.tail() });
+		});
+	}
+
+	registerRenderers(pi);
+	pi.registerMessageRenderer(KICKOFF, (message, { expanded }, theme) => {
+		const title = theme.fg("accent", `▶ figo: ${(message.details as any)?.phase ?? ""} phase`);
+		return new Text(expanded ? `${title}\n${message.content}` : title, 1, 0);
+	});
+
+	pi.registerCommand("paper", {
+		description: `Draw a method figure: ${USAGE}`,
+		handler: async (args, ctx) => {
+			ui = ctx;
+			if (bridge) return ctx.ui.notify("A figure task is running; /stop ends it.", "warning");
+			const [input, ...options] = split(args);
+			if (!input) return ctx.ui.notify(`Usage: ${USAGE}`, "info");
+			const path = resolve(ctx.cwd, input);
+			const command = existsSync(join(path, "pack.json")) ? ["resume", path] : ["new", input];
+			start([...command, ...options, "--planner", "pi"], ctx.cwd);
+		},
+	});
+
+	pi.registerCommand("stop", {
+		description: "Stop the figure task; /paper <pack> continues it later",
+		handler: async (_args, ctx) => {
+			if (!bridge) return ctx.ui.notify("No figure task is running.", "info");
+			stopping = true;
+			bridge.stop();
+			if (!ctx.isIdle()) ctx.abort();
+		},
+	});
+
+	pi.on("session_start", (_event, ctx) => {
+		ui = ctx;
+	});
+	pi.on("session_shutdown", () => {
+		stopping = true;
+		bridge?.stop();
+	});
+
+	// A phase sees its own prompt and only the messages since it began.
+	pi.on("before_agent_start", (_event, ctx) => {
+		ui = ctx;
+		if (!phase) return;
+		phase.mayEnd = false;
+		return { systemPrompt: phase.request.system_prompt };
+	});
+	pi.on("context", (event) => {
+		if (!phase) return;
+		const since = phase.started;
+		return { messages: event.messages.filter((message: any) => (message.timestamp ?? since) >= since) };
+	});
+
+	// figo's guard for pi's own file tools; relative paths mean the pack.
+	pi.on("tool_call", async (event) => {
+		const write = WRITE_TOOLS.includes(event.toolName);
+		if (!phase || !bridge || !(write || READ_TOOLS.includes(event.toolName))) return;
+		const input = event.input as { path?: string };
+		input.path = phase.resolve(input.path);
+		const { reason } = await bridge.request("guard", { path: input.path, write });
+		if (reason) return { block: true, reason };
+	});
+	pi.on("tool_result", async (event) => {
+		if (!phase || !bridge || event.isError || !WRITE_TOOLS.includes(event.toolName)) return;
+		const { text } = await bridge.request("after_edit", { path: (event.input as { path: string }).path });
+		if (text) return { content: [...event.content, { type: "text" as const, text }] };
+	});
+
+	pi.on("message_end", (event) => {
+		const message = event.message as any;
+		if (!phase || message.role !== "assistant" || !message.usage) return;
+		phase.count(message.usage);
+		status(`${phase.request.phase} phase`);
+	});
+
+	// The gate decides when a phase may end; Escape (an aborted run) never ends it.
+	pi.on("agent_before_settle", async (event) => {
+		if (!phase || !bridge) return;
+		const { reason } = await bridge.request("before_stop", {});
+		if (!reason) {
+			phase.mayEnd = true;
+			return;
+		}
+		return {
+			entries: [...event.entries, { type: "custom_message" as const, customType: GATE, content: reason, display: true }],
+			continue: true,
+		};
+	});
+	pi.on("agent_settled", (event, ctx) => {
+		if (!phase?.mayEnd || event.aborted) return;
+		const model = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
+		phase.end({ model, session_file: ctx.sessionManager.getSessionFile() });
+	});
+}

@@ -1,0 +1,133 @@
+"""``figo doctor``: what this checkout needs before a run, one line per check.
+
+Each check says what it found and, when something is missing, the command
+that fixes it. A failed check makes a run fail; a warning does not.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from figo.utils.config import CHECKOUT, home_dir, load_config
+
+#: The extension, which pi loads from this checkout (``pi install ./pi``).
+EXTENSION = CHECKOUT / "pi"
+#: pi's settings, where ``pi install`` records packages.
+PI_SETTINGS = Path.home() / ".pi" / "agent" / "settings.json"
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    level: Literal["ok", "warn", "fail"]
+    detail: str
+
+
+def run_checks() -> list[Check]:
+    checks: list[Callable[[], Check]] = [
+        _config,
+        _images,
+        _judge,
+        _browser,
+        _pi,
+        _extension,
+    ]
+    return [check() for check in checks]
+
+
+def _config() -> Check:
+    path = home_dir() / "config.toml"
+    if not path.is_file():
+        return Check(
+            "config",
+            "fail",
+            f"no {path}; run `cp config.example.toml config.toml` and fill in your keys",
+        )
+    try:
+        load_config()
+    except ValueError as exc:
+        return Check("config", "fail", f"{path}: {exc}")
+    return Check("config", "ok", str(path))
+
+
+def _images() -> Check:
+    from figo.imagegen import ImageSettings
+
+    try:
+        settings = ImageSettings.from_config()
+    except (ValueError, OSError) as exc:
+        return Check("image models", "fail", str(exc))
+    names = ", ".join(model.model for model in settings.models)
+    return Check("image models", "ok", f"{names}; {settings.candidates} candidates")
+
+
+def _judge() -> Check:
+    from figo.evaluation.judge import Judge
+    from figo.imagegen import ImageSettings
+
+    config = load_config()
+    if not config.get("eval", {}).get("judges"):
+        return Check("judge", "warn", "none configured; only `figo eval` needs one")
+    try:
+        judge = Judge.from_config(config=config)
+        image_keys = {
+            model.api_key for model in ImageSettings.from_config(config).models
+        }
+    except ValueError as exc:
+        return Check("judge", "fail", str(exc))
+    # The judge must not share a key with the image models (docs/design.md §16).
+    if judge.api_key in image_keys:
+        return Check(
+            "judge", "fail", f"{judge.model} uses an image model's key; give it its own"
+        )
+    return Check("judge", "ok", judge.model)
+
+
+def _browser() -> Check:
+    from figo.canvas.render import open_renderer
+
+    try:
+        open_renderer().close()
+    except RuntimeError as exc:
+        return Check("browser", "fail", f"{exc}; run `playwright install chromium`")
+    return Check("browser", "ok", "renders")
+
+
+def _pi() -> Check:
+    if shutil.which("pi") is None:
+        return Check(
+            "pi", "warn", "not installed; the terminal UI needs it (docs/pi.md)"
+        )
+    found = subprocess.run(
+        ["pi", "--version"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    tested = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))[
+        "devDependencies"
+    ]["@earendil-works/pi-coding-agent"]
+    if found != tested:
+        return Check("pi", "warn", f"{found}; the extension is tested with {tested}")
+    return Check("pi", "ok", found)
+
+
+def _extension() -> Check:
+    if shutil.which("pi") is None:
+        return Check("pi extension", "warn", "pi is not installed")
+    packages = []
+    if PI_SETTINGS.is_file():
+        packages = json.loads(PI_SETTINGS.read_text(encoding="utf-8")).get(
+            "packages", []
+        )
+    for package in packages:
+        source = package["source"] if isinstance(package, dict) else package
+        # Local sources are recorded relative to the settings file.
+        if (PI_SETTINGS.parent / source).resolve() == EXTENSION.resolve():
+            return Check("pi extension", "ok", str(EXTENSION))
+    return Check(
+        "pi extension", "warn", f"not registered; run `pi install {EXTENSION}`"
+    )

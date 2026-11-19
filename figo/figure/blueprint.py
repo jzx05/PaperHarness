@@ -484,6 +484,7 @@ def _question(
         why=f"The SVG follows the blueprint's layout and style. Images: {files}",
         options=lines,
         recommended=0,
+        images=[str(pack.root / c["image"]) for c in options],
     )
 
 

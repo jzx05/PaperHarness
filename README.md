@@ -59,6 +59,15 @@ playwright install chromium
 sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 ```
 
+填好配置，再逐项自检（缺什么会给出修复命令）：
+
+```bash
+cp config.example.toml config.toml   # 填自己的 key；git 不收这个文件
+figo doctor
+```
+
+想在终端界面里用，装好 [pi](https://pi.dev) 后运行 `pi install ./pi`，然后在 pi 里输入 `/paper <论文>`（见 [docs/pi.md](docs/pi.md)）。
+
 验证安装：
 
 ```bash

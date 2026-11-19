@@ -1,0 +1,75 @@
+// What the user sees of a figure task: questions, pictures, and notes.
+
+import { readFileSync } from "node:fs";
+import { extname, basename } from "node:path";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Box, Image, Text } from "@earendil-works/pi-tui";
+
+/** A question figo asks (figo.figure.intent.Question). */
+export interface Question {
+	id: string;
+	question: string;
+	why: string;
+	options: string[];
+	recommended: number;
+	images: string[];
+}
+
+/** The answer figo reads (BridgeAsker in figo/planner/pi.py). */
+export type Reply = { option: number; default?: boolean } | { text: string };
+
+/** A transcript entry the model never sees: a title, some lines, some pictures. */
+export interface Note {
+	title: string;
+	lines?: string[];
+	images?: string[];
+}
+
+export const NOTE = "figo-note";
+/** Terminal rows a picture may take. */
+const IMAGE_ROWS = 16;
+const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+
+export function registerRenderers(pi: ExtensionAPI): void {
+	pi.registerEntryRenderer<Note>(NOTE, (entry, _options, theme) => {
+		const note = entry.data;
+		if (!note) return undefined;
+		const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+		box.addChild(new Text(theme.bold(theme.fg("accent", note.title))));
+		for (const line of note.lines ?? []) box.addChild(new Text(line));
+		for (const path of note.images ?? []) {
+			box.addChild(new Text(theme.fg("dim", basename(path))));
+			try {
+				const data = readFileSync(path).toString("base64");
+				const mime = MIME[extname(path).toLowerCase()] ?? "image/png";
+				box.addChild(new Image(data, mime, { fallbackColor: (s) => theme.fg("dim", s) }, { maxHeightCells: IMAGE_ROWS, filename: path }));
+			} catch {
+				box.addChild(new Text(theme.fg("error", `cannot read ${path}`)));
+			}
+		}
+		return box;
+	});
+}
+
+export function note(pi: ExtensionAPI, value: Note): void {
+	pi.appendEntry<Note>(NOTE, value);
+}
+
+const TYPE = "Type an answer…";
+const DONE = "Done: take the recommendations for the rest";
+
+/** Put one question to the user. Escape takes the recommendation. */
+export async function ask(pi: ExtensionAPI, ctx: ExtensionContext, q: Question): Promise<Reply> {
+	if (q.images.length) note(pi, { title: "Candidates", images: q.images });
+	const labels = q.options.map((option, i) => (i === q.recommended ? `${option}  (recommended)` : option));
+	const title = q.why ? `${q.question}\n${q.why}` : q.question;
+	const choice = await ctx.ui.select(title, [...labels, TYPE, DONE]);
+	const taken: Reply = { option: q.recommended, default: true };
+	if (choice === undefined) return taken;
+	if (choice === DONE) return { text: "done" };
+	if (choice === TYPE) {
+		const text = (await ctx.ui.input(q.question))?.trim();
+		return text ? { text } : taken;
+	}
+	return { option: labels.indexOf(choice) };
+}
