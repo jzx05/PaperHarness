@@ -27,6 +27,7 @@ BUILTIN_PLANNERS: dict[str, str] = {
     "claude_code": "figo.planner.claude_code:ClaudeCodePlanner",
     "codex": "figo.planner.codex:CodexPlanner",
     "dsh": "figo.planner.deepseek_harness:DeepSeekHarnessPlanner",
+    "pi": "figo.planner.pi:PiPlanner",
 }
 ENTRY_POINT_GROUP = "figo.planners"
 

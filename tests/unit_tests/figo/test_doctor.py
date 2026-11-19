@@ -1,0 +1,41 @@
+"""``figo doctor``: config checks, offline (``isolated_home`` holds a test config)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from figo.cli import doctor
+from tests.unit_tests.conftest import TEST_CONFIG
+
+JUDGE = """
+[[eval.judges]]
+api = "openai"
+base_url = "https://judge.example/v1"
+model = "judge-model"
+api_key = "{key}"
+"""
+
+
+def test_a_missing_config_fails_with_the_fix(isolated_home: Path) -> None:
+    (isolated_home / "config.toml").unlink()
+    check = doctor._config()
+    assert check.level == "fail"
+    assert "config.example.toml" in check.detail
+
+
+@pytest.mark.parametrize(("key", "level"), [("sk-test", "fail"), ("sk-judge", "ok")])
+def test_the_judge_needs_a_key_of_its_own(
+    isolated_home: Path, key: str, level: str
+) -> None:
+    (isolated_home / "config.toml").write_text(
+        TEST_CONFIG + JUDGE.format(key=key), encoding="utf-8"
+    )
+    check = doctor._judge()
+    assert check.level == level
+    assert key not in check.detail  # a key is never printed
+
+
+def test_without_a_judge_only_eval_is_affected(isolated_home: Path) -> None:
+    assert doctor._judge().level == "warn"

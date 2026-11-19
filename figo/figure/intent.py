@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Literal, Protocol, TextIO
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from figo.utils.io import write_json_atomic
 
@@ -65,6 +66,10 @@ class Question(BaseModel):
         "width / height). The harness cannot read a ratio out of prose, so the agent "
         "must copy the chosen number into the spec. Leave empty for advice.",
     )
+    #: Pictures the question is about (the blueprint candidates), as absolute
+    #: paths, for front ends that can show them. Set by the harness, so the
+    #: schema leaves it out.
+    images: SkipJsonSchema[list[str]] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _recommended_is_an_option(self) -> Question:
