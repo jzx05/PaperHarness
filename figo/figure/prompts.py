@@ -309,9 +309,10 @@ def spec_prompts(
             "Before the spec, settle what only the user knows; the `intent` skill says "
             "what to ask, how, and when to stop. Never ask what the inputs answer or what "
             "you can decide yourself.",
-            "Write all questions to `notes/questions.json` first, one object per "
-            "question: `id` (e.g. `q-aspect`), `question`, `why` (one line on what it "
-            "changes), `options` (2 to 4 likely answers), `recommended` (the index you "
+            'Write all questions to `notes/questions.json` first, as `{"questions": '
+            "[...]}` with one object per question: `id` (e.g. `q-aspect`), `question`, "
+            "`why` (one line on what it changes), `options` (2 to 4 likely answers), "
+            "`recommended` (the index you "
             'would choose), and `field` (`"aspect"` when the answer is the canvas '
             "width / height, else omitted). At most {{max_questions}}.",
             "Ask them one at a time with `ask_user(question_id)`, in the order you wrote "

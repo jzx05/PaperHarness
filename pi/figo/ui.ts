@@ -1,7 +1,7 @@
 // What the user sees of a figure task: questions, pictures, and notes.
 
 import { readFileSync } from "node:fs";
-import { extname, basename } from "node:path";
+import { extname } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Box, Image, Text } from "@earendil-works/pi-tui";
 
@@ -38,7 +38,8 @@ export function registerRenderers(pi: ExtensionAPI): void {
 		box.addChild(new Text(theme.bold(theme.fg("accent", note.title))));
 		for (const line of note.lines ?? []) box.addChild(new Text(line));
 		for (const path of note.images ?? []) {
-			box.addChild(new Text(theme.fg("dim", basename(path))));
+			// The full path: where a terminal shows no picture, it still opens the file.
+			box.addChild(new Text(theme.fg("dim", path)));
 			try {
 				const data = readFileSync(path).toString("base64");
 				const mime = MIME[extname(path).toLowerCase()] ?? "image/png";

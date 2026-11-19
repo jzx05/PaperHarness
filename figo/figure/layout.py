@@ -252,7 +252,10 @@ def layout_problems(
         )  # fmt: skip
         if problem:
             problems.append(f"implied {problem}")
-    used = set(matched.values())
+    # ``shown`` lists the non-extra edges first; map its indices back to
+    # ``layout.edges``, where an extra edge earlier in the list shifts them.
+    arrows_of = [i for i, edge in enumerate(layout.edges) if not edge.extra]
+    used = {arrows_of[k] for k in matched.values() if k < len(arrows_of)}
     crops = [(item, box(item.box)) for item in layout.illustrations]
     for index, edge in enumerate(layout.edges):
         where = f"edge {edge.source} -> {edge.target}"

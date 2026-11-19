@@ -51,7 +51,9 @@ EXEMPLAR_GUARD = (
 
 class Choice(BaseModel):
     direction: int = Field(
-        ge=1, description="The image prompt this exemplar serves, from 1."
+        ge=1,
+        description="The number of the image prompt this exemplar serves, from 1 "
+        "(not the layout's name).",
     )
     id: str = Field(description="An exemplar id from find_exemplars.")
     analysis: str = Field(

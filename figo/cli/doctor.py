@@ -7,6 +7,7 @@ that fixes it. A failed check makes a run fail; a warning does not.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -37,6 +38,7 @@ def run_checks() -> list[Check]:
         _browser,
         _pi,
         _extension,
+        _terminal_images,
     ]
     return [check() for check in checks]
 
@@ -130,4 +132,20 @@ def _extension() -> Check:
             return Check("pi extension", "ok", str(EXTENSION))
     return Check(
         "pi extension", "warn", f"not registered; run `pi install {EXTENSION}`"
+    )
+
+
+def _terminal_images() -> Check:
+    """pi shows no pictures in VS Code's terminal unless told its protocol."""
+    if os.environ.get("TERM_PROGRAM") != "vscode":
+        return Check("pictures", "ok", "pi detects this terminal itself")
+    if os.environ.get("PI_IMAGE_PROTOCOL"):
+        return Check(
+            "pictures", "ok", f"PI_IMAGE_PROTOCOL={os.environ['PI_IMAGE_PROTOCOL']}"
+        )
+    return Check(
+        "pictures",
+        "warn",
+        "VS Code's terminal: add `export PI_IMAGE_PROTOCOL=iterm2` to ~/.bashrc and "
+        'set "terminal.integrated.enableImages": true',
     )

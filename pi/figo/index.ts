@@ -47,6 +47,9 @@ export default function figo(pi: ExtensionAPI): void {
 	let pack = "";
 	let spent = 0;
 	let stopping = false;
+	/** False once this session's runtime shuts down (quit, /reload, /new): pi and every
+	 * ctx it gave are stale then, and figo's late messages and exit must not touch them. */
+	let live = true;
 	/** The candidates being drawn, until the user is asked to pick one. */
 	let drawing: Drawing | undefined;
 	/** What figo is doing (the status line's step), and the question waiting for the user. */
@@ -100,11 +103,12 @@ export default function figo(pi: ExtensionAPI): void {
 		} finally {
 			spent += current.stats.total_cost_usd;
 			phase = undefined;
-			pi.setActiveTools(saved);
+			if (live) pi.setActiveTools(saved);
 		}
 	}
 
 	function notified(method: string, params: any): void {
+		if (!live) return;
 		if (method === "pack") {
 			packRoot = params.pack;
 			pack = basename(packRoot);
@@ -182,8 +186,9 @@ export default function figo(pi: ExtensionAPI): void {
 		status("preparing the paper");
 		void task.exited.then((code) => {
 			bridge = undefined;
-			endDrawing();
 			phase?.end({ error: "figo exited" });
+			if (!live) return;
+			endDrawing();
 			status(undefined);
 			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/paper ${packRoot} continues from here`] : [] });
 			else if (code !== 0) note(pi, { title: `figo failed (exit ${code})`, lines: task.tail() });
@@ -222,7 +227,11 @@ export default function figo(pi: ExtensionAPI): void {
 	pi.on("session_start", (_event, ctx) => {
 		ui = ctx;
 	});
+	// A running task ends with the session: the child is stopped (the pack keeps
+	// what it reached), and nothing afterwards uses this runtime.
 	pi.on("session_shutdown", () => {
+		live = false;
+		ui = undefined;
 		stopping = true;
 		bridge?.stop();
 	});
