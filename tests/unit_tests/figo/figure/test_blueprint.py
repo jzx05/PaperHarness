@@ -111,6 +111,31 @@ def test_a_candidate_that_fails_twice_is_recorded_and_none_drawn_stops_the_run(
     assert (pack.candidates_dir / "c1.txt").is_file()  # the prompt is kept anyway
 
 
+def test_drawing_reports_each_attempt_and_each_drawing(make_pack, monkeypatch) -> None:
+    from figo.figure import blueprint
+
+    calls = iter([ImageResult(None, {"error": "HTTP 429: busy"}), None])
+    real = blueprint.generate_image
+
+    def flaky(prompt: str, **kwargs: Any) -> ImageResult:
+        return next(calls, None) or real(prompt, **kwargs)
+
+    monkeypatch.setattr(blueprint, "generate_image", flaky)
+    events: list[tuple[str, dict]] = []
+    pack = make_pack(DEMO_SPEC)
+    make_candidates(
+        pack,
+        load_spec(pack.spec_path),
+        _settings(),
+        events=lambda t, d: events.append((t, d)),
+    )
+    assert events == [
+        ("drawing", {"total": 1, "models": ["m0"]}),
+        ("candidate", {"name": "c1", "attempt": 1, "error": "HTTP 429: busy"}),
+        ("candidate", {"name": "c1", "image": "blueprint/candidates/c1.png"}),
+    ]
+
+
 def test_without_an_asker_the_best_screened_candidate_becomes_the_blueprint(
     make_pack, fake_image_model
 ) -> None:

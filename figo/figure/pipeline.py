@@ -467,7 +467,7 @@ def make_blueprint(
         BlueprintError: If no candidate could be drawn.
     """
     if not any(c.get("image") for c in pack.blueprint.get("candidates", [])):
-        make_candidates(pack, spec, images)
+        make_candidates(pack, spec, images, events=events)
     if events is not None:
         events("candidates", {"candidates": pack.blueprint["candidates"]})
     chosen = choose_blueprint(pack, spec, images, asker)

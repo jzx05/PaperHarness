@@ -72,6 +72,8 @@ ATTEMPTS = 2
 #: are reported as crowded.
 CROWDED_OVERLAP = 0.15
 
+#: A live event channel, as the pipeline's: ``emit(type, data)``.
+Emit = Callable[[str, Any], None]
 #: Draws one image, with :func:`figo.imagegen.generate_image`'s signature.
 Generate = Callable[..., ImageResult]
 
@@ -205,8 +207,13 @@ def _draw(
     generate: Generate,
     transport: httpx.BaseTransport | None,
     extra: dict[str, Any],
+    events: Emit | None = None,
 ) -> dict[str, Any]:
-    """Draw and screen one candidate, writing its three files; the record goes into ``pack.json``."""
+    """Draw and screen one candidate, writing its three files; the record goes into ``pack.json``.
+
+    With ``events``, each failed attempt and the finished drawing are reported
+    as ``candidate`` events, so a front end shows progress while requests wait.
+    """
     directory = pack.candidates_dir
     directory.mkdir(parents=True, exist_ok=True)
     # The prompt is written before the request, so it is on disk even when
@@ -227,6 +234,10 @@ def _draw(
         if result.png is not None:
             break
         logger.warning("%s attempt %d failed: %s", name, attempt, result.error)
+        if events is not None:
+            events(
+                "candidate", {"name": name, "attempt": attempt, "error": result.error}
+            )
     assert result is not None
     record: dict[str, Any] = {
         "name": name,
@@ -244,6 +255,8 @@ def _draw(
         write_bytes_atomic(directory / f"{name}.png", result.png)
         lines = read_text(result.png)
         record["screening"] = screen(lines, spec)
+        if events is not None:
+            events("candidate", {"name": name, "image": record["image"]})
     write_json_atomic(
         directory / f"{name}.json",
         {
@@ -262,8 +275,12 @@ def make_candidates(
     *,
     generate: Generate | None = None,
     transport: httpx.BaseTransport | None = None,
+    events: Emit | None = None,
 ) -> list[dict[str, Any]]:
     """Draw every model x direction once, in parallel, and record them in ``pack.json``.
+
+    With ``events``, a ``drawing`` event announces the jobs and each candidate
+    reports its progress (:func:`_draw`).
 
     Raises:
         ValueError: If the spec has fewer image prompts than directions.
@@ -282,6 +299,9 @@ def make_candidates(
     exemplars = exemplar_inputs(pack)
     jobs = [(m, d) for m in settings.models for d in range(settings.directions)]
     logger.info("drawing %d candidate(s)", len(jobs))
+    if events is not None:
+        models = sorted({model.model for model in settings.models})
+        events("drawing", {"total": len(jobs), "models": models})
     # Requests wait on the network for minutes, so they run side by side.
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         futures = [
@@ -309,6 +329,7 @@ def make_candidates(
                     "style": style.source,
                     "exemplar": exemplars.for_prompt(direction).id,
                 },
+                events=events,
             )
             for index, (model, direction) in enumerate(jobs, 1)
         ]
