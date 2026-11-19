@@ -11,8 +11,9 @@ class LibraryReview {
         this.items = [];
         this.verdicts = new Map();      // id -> "keep" | "drop", this page only
         this.review = "";
-        $("library-review").addEventListener("change", () => this.load());
-        $("library-source").addEventListener("change", () => this.load());
+        this.offset = 0;                // first figure of the page shown
+        $("library-review").addEventListener("change", () => { this.offset = 0; this.load(); });
+        $("library-source").addEventListener("change", () => { this.offset = 0; this.load(); });
         $("library-save").addEventListener("click", () => this.save());
         document.addEventListener("keydown", (event) => {
             if (this.viewing) { if (event.key === "Escape") history.back(); return; }
@@ -33,7 +34,9 @@ class LibraryReview {
 
     async load() {
         this.review = $("library-review").value;
-        const query = new URLSearchParams({ review: this.review, source: $("library-source").value });
+        const query = new URLSearchParams({
+            review: this.review, source: $("library-source").value, offset: this.offset,
+        });
         const response = await fetch(`/api/library?${query}`);
         if (!response.ok) { $("library-grid").replaceChildren(el("p", "empty", "The library could not be read.")); return; }
         const data = await response.json();
@@ -60,8 +63,22 @@ class LibraryReview {
         const grid = $("library-grid");
         if (!this.items.length) { grid.replaceChildren(el("p", "empty", "Nothing here.")); return; }
         const cards = this.items.map((item) => this.card(item));
-        const note = el("p", "hint", `Showing ${this.items.length} of ${total}.`);
-        grid.replaceChildren(...cards, note);
+        const pager = el("div", "row library-pager");
+        const prev = el("button", "btn-secondary", "Previous page");
+        const next = el("button", "btn-secondary", "Next page");
+        prev.disabled = this.offset === 0;
+        next.disabled = this.offset + this.items.length >= total;
+        prev.addEventListener("click", () => this.page(-this.items.length || -48));
+        next.addEventListener("click", () => this.page(this.items.length));
+        const first = total ? this.offset + 1 : 0;
+        pager.append(prev, el("span", "hint", `${first}–${this.offset + this.items.length} of ${total}`), next);
+        grid.replaceChildren(...cards, pager);
+    }
+
+    page(step) {
+        this.offset = Math.max(0, this.offset + step);
+        window.scrollTo(0, 0);
+        this.load();
     }
 
     card(item) {
@@ -98,6 +115,16 @@ class LibraryReview {
         $("library-viewer-img").src = `/api/library/image/${encodeURI(item.id)}`;
         $("library-viewer-img").alt = item.caption || item.id;
         $("library-viewer-caption").textContent = `${item.id} · ${item.caption || "(no caption)"}`;
+        const analysis = $("library-analysis");
+        analysis.hidden = !item.analysis;
+        analysis.replaceChildren(...(item.analysis || "").split(/\n\s*\n/).map((block) => {
+            // "**Point**: text" paragraphs, the analysis's own shape.
+            const [, name, text] = block.match(/^\*\*(.+?)\*\*:?\s*([\s\S]*)$/) || [, "", block];
+            const paragraph = el("p");
+            if (name) paragraph.append(el("b", "", `${name}: `));
+            paragraph.append(text);
+            return paragraph;
+        }));
         this.fit(true);
         this.labelViewer();
         $("library-viewer").hidden = false;

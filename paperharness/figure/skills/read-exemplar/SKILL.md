@@ -16,10 +16,17 @@ craft and leave the content behind.
 ## Pick
 
 For each direction, search with its layout as the structure, then open the
-two or three most promising figures with `view_exemplar`. Keep the one
-that is the most beautiful and the richest in drawing while sharing the
-direction's layout; a different topic is fine. One figure may serve several
-directions.
+two or three most promising figures with `view_exemplar`. A query may name
+the look you want as well as the method ("pale cards with soft shadows,
+waveforms as gradient curves"): every library figure carries an analysis of
+how it is drawn, and the search matches it. Keep the one that is the most
+beautiful and the richest in drawing while sharing the direction's layout;
+a different topic is fine. One figure may serve several directions.
+
+`view_exemplar` returns the figure's analysis, read once when it entered
+the library as the next section describes. Start from it: check it against
+the picture, and correct or extend what it misses rather than writing it
+again.
 
 ## Read
 

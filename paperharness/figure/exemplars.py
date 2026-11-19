@@ -125,7 +125,7 @@ class ExemplarTools:
         """Search the library of other papers' method figures; returns a numbered contact sheet and the list. Search once per layout direction, with its layout as the structure.
 
         Args:
-            query: What the figure shows: the method, its parts, its data.
+            query: What the figure shows (the method, its parts, its data), and the look you want.
             topic: The topic to prefer.
             structure: The layout of the direction you search for.
         """
@@ -164,6 +164,7 @@ class ExemplarTools:
                 "id": id,
                 "structure": exemplar.structure,
                 "caption": exemplar.caption,
+                "analysis": exemplar.analysis,
             },
             images=[image],
         )

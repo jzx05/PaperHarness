@@ -267,12 +267,14 @@ def test_a_review_folder_goes_out_and_its_verdicts_come_back(tmp_path) -> None:
     library = _library(tmp_path / "lib")
     out = tmp_path / "review"
     assert export_review(library, out) == 4
-    assert (out / "review.html").is_file() and (out / "thumbs/a/agent.jpg").is_file()
+    assert (out / "review.html").is_file()
     figures = json.loads(
         (out / "data.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";\n")
     )
     assert {f["id"] for f in figures} == {e.id for e in library.all()}
-    assert (out / figures[0]["image"]).is_file()
+    assert all(
+        (out / f["image"]).is_file() and (out / f["thumb"]).is_file() for f in figures
+    )
     verdicts = tmp_path / "verdicts.json"
     verdicts.write_text(json.dumps({"reviewer": "x", "verdicts": {
         "a/agent": "drop", "a/detector": "keep", "a/ghost": "keep", "a/diffusion": "maybe"}}),
@@ -285,3 +287,53 @@ def test_a_review_folder_goes_out_and_its_verdicts_come_back(tmp_path) -> None:
     }
     reread = Library(library.root)
     assert reread.get("a/agent").review == "drop"
+
+
+def test_figures_live_under_their_topic_and_move_with_it(tmp_path) -> None:
+    library = Library(tmp_path / "lib")
+    library.add(Exemplar("src/a", "Paper A", "caption"), PNG)
+    library.add(
+        Exemplar("src/b", "Paper B", "caption", topics=["agent_reasoning"]), PNG
+    )
+    library.save()
+    root = library.root
+    assert (root / "unlabeled/src/a.png").is_file()
+    assert (root / "agent_reasoning/src/b.png").is_file()
+    # A topic read later moves the file at the next save.
+    library.get("src/a").topics = ["vision_perception"]
+    library.save()
+    assert not (root / "unlabeled/src/a.png").exists()
+    assert Library(root).image_path("src/a") == root / "vision_perception/src/a.png"
+    assert Library(root).image_path("src/a").is_file()
+    # Removing deletes the file and the record.
+    assert library.remove(["src/b", "src/ghost"]) == 1
+    library.save()
+    assert not (root / "agent_reasoning/src/b.png").exists()
+    assert [e.id for e in Library(root).all()] == ["src/a"]
+
+
+def test_kept_figures_are_analyzed_once_and_the_analysis_is_searched(tmp_path) -> None:
+    from paperharness.figure.prompts import SKILLS_DIR
+    from paperharness.skills import load_skills, section
+
+    library = _library(tmp_path)
+    library.get("a/agent").review = "drop"
+    library.save()
+    (reader,) = [s for s in load_skills(SKILLS_DIR) if s.name == "read-exemplar"]
+    instructions = section(reader, "Read")
+    asked = []
+
+    def consult(prompt: str, files: dict[str, bytes]) -> str:
+        asked.append(prompt)
+        assert list(files) == ["figure.jpg"] and files["figure.jpg"][:2] == b"\xff\xd8"
+        return "**Palette**: pale lavender cards with soft shadows."
+
+    # Kept figures only (three of four), each once.
+    assert sources.analyze(library, consult, instructions) == 3
+    assert "**Composition**" in asked[0] and "Pick" not in asked[0]
+    assert sources.analyze(library, consult, instructions) == 0
+    reread = Library(library.root)
+    assert reread.get("a/detector").analysis.startswith("**Palette**")
+    # A query may ask for the look: the analysis is matched.
+    reread.get("a/diffusion").analysis = "Stages as glossy teal cylinders."
+    assert search(reread, "glossy teal cylinders", limit=1)[0].id == "a/diffusion"

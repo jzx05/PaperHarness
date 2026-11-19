@@ -447,6 +447,7 @@ def _library_item(exemplar: Exemplar) -> dict[str, Any]:
         "paper": exemplar.paper,
         "caption": exemplar.caption,
         "structure": exemplar.structure,
+        "analysis": exemplar.analysis,
         "quality": exemplar.quality,
         "flags": flags(exemplar.quality),
     }
