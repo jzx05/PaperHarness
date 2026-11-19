@@ -8,6 +8,10 @@ LESS TEXT, MORE DRAWING
   a picture rather than words: small illustrations and data glyphs (waveforms,
   spectrograms, token grids, feature-map stacks, noise textures, heatmaps,
   curves, image thumbnails, 3D blocks, icons) beside or inside the shapes.
+- Add such pictures freely wherever they make the figure richer and clearer:
+  a sample image by an image encoder, a small chart by a metric. Pictures may
+  be added; the structure may not: draw exactly the modules, steps, and
+  arrows the brief names, no more.
 - Text only names things: short labels, no sentences, no explanations, no
   notes, no titles or captions beyond a panel's short title.
 - Use formulas sparingly: only the few key symbols or one short equation the

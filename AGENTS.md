@@ -127,7 +127,7 @@ Read the relevant skill when the task calls for it.
 
 The product's own agent sessions follow the skills in
 `paperharness/figure/skills/`: process skills (`intent`, `image-prompt`,
-`trace-blueprint`), layout skills (`layout-*`), and domain styles
+`read-exemplar`, `trace-blueprint`), layout skills (`layout-*`), and domain styles
 (`style-*`); `metadata.phases` in each front matter names the sessions that
 list it. Their prompts state the task, the tools, and the rules the harness
 checks; the skills hold how to work, and each rule is written once. Every

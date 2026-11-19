@@ -35,8 +35,8 @@ from paperharness.figure.style import (
     add_favorite,
     builtin_styles,
 )
-from paperharness.library.quality import flags
-from paperharness.library.store import Exemplar, Library, Review
+from paperharness.library.quality import doubt, flags
+from paperharness.library.store import INDEX, Exemplar, Library, Review, library_dir
 from paperharness.pack import Pack
 from paperharness.session.events import read_events
 from paperharness.sources.arxiv import ArxivId
@@ -363,28 +363,28 @@ def create_app() -> FastAPI:
     # Library review
     # ------------------------------------------------------------------
 
+    # Plain functions, not coroutines: FastAPI runs them on its thread pool,
+    # so reading the index or an image never blocks the event loop.
     @app.get("/api/library")
-    async def library_page(
+    def library_page(
         review: Review = "", source: str = "", offset: int = 0
     ) -> JSONResponse:
         """One page of figures with this review, doubtful ones first."""
-        library = Library.default()
-        items = [
-            e for e in library.all()
-            if e.review == review and (not source or e.source == source)
-        ]  # fmt: skip
-        items.sort(key=_doubt)
-        page = items[offset : offset + LIBRARY_PAGE]
+        library = _library()
+        items = sorted(
+            (e for e in library.all() if e.review == review and (not source or e.source == source)),
+            key=lambda e: doubt(e.quality),
+        )  # fmt: skip
         return JSONResponse({
             "total": len(items),
-            "counts": _review_counts(library),
+            "counts": library.review_counts(),
             "sources": sorted({e.source for e in library.all()}),
-            "items": [_library_item(e) for e in page],
+            "items": [_library_item(e) for e in items[offset : offset + LIBRARY_PAGE]],
         })  # fmt: skip
 
     @app.get("/api/library/image/{exemplar_id:path}")
-    async def library_image(exemplar_id: str) -> FileResponse:
-        library = Library.default()
+    def library_image(exemplar_id: str) -> FileResponse:
+        library = _library()
         # Only ids in the index: a crafted id cannot reach another file.
         try:
             library.get(exemplar_id)
@@ -393,17 +393,10 @@ def create_app() -> FastAPI:
         return FileResponse(library.image_path(exemplar_id))
 
     @app.post("/api/library/review")
-    async def library_review(body: Reviews) -> JSONResponse:
-        library = Library.default()
-        for exemplar_id, verdict in body.reviews.items():
-            try:
-                exemplar = library.get(exemplar_id)
-            except KeyError:
-                continue
-            exemplar.review = verdict
-            library.update(exemplar)
-        library.save()
-        return JSONResponse({"counts": _review_counts(library)})
+    def library_review(body: Reviews) -> JSONResponse:
+        library = _library()
+        library.review(body.reviews)
+        return JSONResponse({"counts": library.review_counts()})
 
     @app.post("/api/packs/{name}/decide")
     async def decide(name: str, request: Request) -> JSONResponse:
@@ -433,21 +426,19 @@ def create_app() -> FastAPI:
     return app
 
 
-def _doubt(exemplar: Exemplar) -> tuple[int, float, float]:
-    """Sort key: flagged figures first, then the least crisp, then the smallest."""
-    quality = exemplar.quality
-    return (
-        -len(flags(quality)),
-        quality.get("edge", 0.0),
-        quality.get("short_side", 0.0),
-    )
+#: The library as last read, and the index's modification time then: a page of
+#: 48 figures asks for 48 images, and each would otherwise parse the index.
+_LIBRARY: dict[str, Any] = {}
 
 
-def _review_counts(library: Library) -> dict[str, int]:
-    counts = {"": 0, "keep": 0, "drop": 0}
-    for exemplar in library.all():
-        counts[exemplar.review] += 1
-    return counts
+def _library() -> Library:
+    """The library, read again only when its index changed on disk."""
+    root = library_dir()
+    index = root / INDEX
+    stamp = index.stat().st_mtime_ns if index.is_file() else None
+    if _LIBRARY.get("stamp") != stamp or _LIBRARY.get("root") != root:
+        _LIBRARY.update(root=root, stamp=stamp, library=Library(root))
+    return _LIBRARY["library"]
 
 
 def _library_item(exemplar: Exemplar) -> dict[str, Any]:

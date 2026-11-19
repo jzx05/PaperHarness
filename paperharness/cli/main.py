@@ -215,14 +215,21 @@ def _build_parser() -> argparse.ArgumentParser:
     actions = library.add_subparsers(dest="action", required=True)
     imported = actions.add_parser(
         "import",
-        help="add a source: paperbanana-ref (PaperBanana-Bench's reference split) or "
-        "figurebench-dev (FigureBench's development split, images downloaded first)",
+        help="add a source: paperbanana-ref (PaperBanana-Bench's reference split), "
+        "or figurebench-dev (FigureBench's development split, images downloaded first)",
     )
     imported.add_argument("source", choices=["paperbanana-ref", "figurebench-dev"])
     imported.add_argument(
         "--images",
         type=Path,
         help="figurebench-dev: the folder of its downloaded images",
+    )
+    imported.add_argument(
+        "--since",
+        default="",
+        type=_arxiv_month,
+        metavar="YYMM",
+        help="figurebench-dev: keep papers from this arXiv month on, e.g. 2401",
     )
     labeled = actions.add_parser(
         "label", help="read each figure's topics and structure with the agent's model"
@@ -231,7 +238,19 @@ def _build_parser() -> argparse.ArgumentParser:
         "--relabel", action="store_true", help="label every figure again"
     )
     labeled.add_argument("--model", help="model name passed to the agent")
-    actions.add_parser("list", help="count the figures by source, topic, structure, and review")
+    actions.add_parser(
+        "list", help="count the figures by source, topic, structure, and review"
+    )
+    exported = actions.add_parser(
+        "export-review",
+        help="write a folder a friend opens in a browser to review the figures",
+    )
+    exported.add_argument("out", type=Path)
+    applied = actions.add_parser(
+        "apply-review",
+        help="write the verdicts a review page exported into the library",
+    )
+    applied.add_argument("verdicts", type=Path)
     library.set_defaults(handler=_cmd_library)
 
     evaluate = commands.add_parser(
@@ -553,12 +572,21 @@ def _cmd_library(args: argparse.Namespace) -> int:
     from paperharness.planner.registry import resolve_planner_class
 
     library = Library.default()
-    if args.action == "import" and args.source == "figurebench-dev":
+    if args.action == "export-review":
+        from paperharness.library.share import export_review
+
+        count = export_review(library, args.out)
+        print(json.dumps({"figures": count, "out": str(args.out)}))
+    elif args.action == "apply-review":
+        from paperharness.library.share import apply_verdicts
+
+        print(json.dumps(apply_verdicts(library, args.verdicts)))
+    elif args.action == "import" and args.source == "figurebench-dev":
         if args.images is None:
             raise SystemExit(
                 "figurebench-dev needs --images, the downloaded image folder"
             )
-        added = import_figurebench_dev(library, args.images)
+        added = import_figurebench_dev(library, args.images, since=args.since)
         print(json.dumps({"imported": added, "library": str(library.root)}))
     elif args.action == "import":
         added = import_paperbanana_ref(library)
@@ -573,7 +601,7 @@ def _cmd_library(args: argparse.Namespace) -> int:
             "sources": Counter(e.source for e in items),
             "topics": Counter(e.topic for e in items),
             "structures": Counter(e.structure or "unlabeled" for e in items),
-            "reviews": Counter(e.review or "not reviewed" for e in items),
+            "reviews": library.review_counts(),
         }, ensure_ascii=False, indent=2))  # fmt: skip
     return 0
 
@@ -623,6 +651,13 @@ def _cmd_eval(args: argparse.Namespace) -> int:
         "scores": {name: c.scores for name, c in results.items()},
     }, indent=2))  # fmt: skip
     return 0
+
+
+def _arxiv_month(text: str) -> str:
+    """``--since``: an arXiv month as its id starts, e.g. ``2401``."""
+    if len(text) != 4 or not text.isdigit() or not 1 <= int(text[2:]) <= 12:
+        raise argparse.ArgumentTypeError(f"{text!r} is not YYMM, e.g. 2401")
+    return text
 
 
 def _cmd_check(args: argparse.Namespace) -> int:

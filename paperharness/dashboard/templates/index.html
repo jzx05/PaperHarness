@@ -181,9 +181,21 @@
                 <h2 id="library-title">Library</h2>
                 <div class="library-counts" id="library-counts"></div>
             </div>
-            <p class="hint">Only figures you keep are used. Click a figure to mark it dropped
-                (blurry, cropped badly, not a method figure); Save keeps the rest of the page.
-                Doubtful figures come first. <kbd>s</kbd> saves the page.</p>
+            <p class="hint">Only figures you keep are used. Click a figure to drop it; Save keeps
+                the rest of the page (<kbd>s</kbd>). Doubtful figures come first.</p>
+            <!-- The review criteria; the offline review page holds the same text
+                 (paperharness/library/review.html): change both together. -->
+            <details class="criteria" open>
+                <summary>What to keep</summary>
+                <p>Keep a figure you would want your own to look like. Keep it only if it is all four:</p>
+                <ul>
+                    <li><b>Sharp</b>: crisp lines and readable text at full size.</li>
+                    <li><b>Clean</b>: aligned, well spaced, one clear reading direction, nothing cramped.</li>
+                    <li><b>Rich</b>: pictures, thumbnails, and data glyphs (token grids, heatmaps, point clouds, icons), not only boxes and words.</li>
+                    <li><b>Well colored</b>: pale tints, each hue with a meaning, a modern look.</li>
+                </ul>
+                <p>Drop it for any one of: blurry, badly cropped, or a page screenshot; not a method figure (result plots, tables, sample grids); walls of text or crowded boxes; plain black boxes and text only. When unsure, drop: each direction uses one figure, so a few excellent ones beat many fair ones.</p>
+            </details>
             <div class="row library-controls">
                 <label>Show
                     <select id="library-review">
@@ -197,6 +209,15 @@
                 <button class="btn-primary" id="library-save">Save page</button>
             </div>
             <div id="library-grid" class="library-grid"><p class="empty">Loading…</p></div>
+            <div class="library-viewer" id="library-viewer" hidden>
+                <div class="row align-center library-viewer-bar">
+                    <button class="btn-secondary" id="library-back">← Back</button>
+                    <button class="btn-secondary" id="library-viewer-drop"></button>
+                    <button class="btn-secondary" id="library-fit"></button>
+                    <span class="library-caption" id="library-viewer-caption"></span>
+                </div>
+                <div class="library-viewer-scroll"><img id="library-viewer-img" alt=""></div>
+            </div>
         </section>
     </main>
 

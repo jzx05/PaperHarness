@@ -33,7 +33,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 
 | 类别 | 技能 | 阶段 |
 |---|---|---|
-| 流程 | `intent`（问清需求）、`image-prompt`（写生图提示词） | spec |
+| 流程 | `intent`（问清需求）、`image-prompt`（写生图提示词）、`read-exemplar`（读懂范例图，写出借鉴清单） | spec |
 | 流程 | `trace-blueprint`（还原蓝本、修改 SVG） | draw |
 | 版式 | `layout-pipeline-inset`、`layout-stage-panels`、`layout-stacked-rows`、`layout-method-shaped` | spec、draw：规格阶段用来写提示词，绘图阶段用来还原 |
 | 领域风格 | `style-agent-reasoning`、`style-vision-perception`、`style-generative-learning`、`style-science-applications` | spec |
@@ -55,7 +55,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 同一份知识有三种形态，各管各的：
 
 1. **资料收集**：从论文里取出方法图、图注和方法节，放进范例库（`paperharness/library/`）。
-2. **范例库**：一张张具体的图，写规格时按内容检索，随生图请求发出。
+2. **范例库**：一张张具体的图，人工审过才用；写规格时每个方向检索一张，agent 读懂后写成借鉴清单，和图一起发给该方向的生图请求。
 3. **技能**：从范例库归纳出的做法。
 
 更新的流程：

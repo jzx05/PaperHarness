@@ -59,16 +59,14 @@ draw. The user's own style wins over it.
 The spec names the parts; how the drawing groups them is decided later, from
 the chosen blueprint, so the same summary serves every layout.
 
-## With related figures
+## With exemplars
 
-The exemplars you keep (`use_exemplars`) go to the image model with every
-request, with their captions and an excerpt of their method text, and the
-request tells it to borrow composition and visual vocabulary only. Choose
-them for structure first: a figure composed the way you want this one
-(three panels, a pipeline with an inset, data drawn as glyphs) helps more
-than one on the same topic drawn differently. Say in the image prompt what
-to take from each, in your own words; never name their modules or copy
-their labels.
+Each direction may carry one exemplar, a well drawn figure from another
+paper in the same layout; the `read-exemplar` skill says how to pick and
+read it. Its borrow list is appended to that direction's prompt with the
+picture, so the prompt itself stays about this figure: write the borrowed
+look into the components' descriptions where it fits, and never mention the
+exemplar's content.
 
 ## With style references
 

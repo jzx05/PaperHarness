@@ -397,3 +397,16 @@ details.panel summary {
 .library-flags { display: flex; gap: 4px; min-height: 1.1rem; }
 .library-flags .flag { font-size: 0.7rem; color: var(--fail); border: 1px solid var(--fail); border-radius: 3px; padding: 0 4px; }
 .library-open { font-size: 0.75rem; color: var(--accent); align-self: flex-start; }
+
+/* Library full-size view: over the page, so closing it returns to the grid as it was. */
+.library-viewer { position: fixed; inset: 0; z-index: 20; background: var(--paper); display: grid;
+    grid-template-rows: auto 1fr; gap: var(--space-sm); padding: var(--space-md); }
+.library-viewer[hidden] { display: none; }
+.library-viewer-bar { gap: var(--space-sm); flex-wrap: wrap; }
+.library-viewer-scroll { overflow: auto; background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); }
+.library-viewer-scroll img { display: block; }
+
+.criteria { font-size: 0.85rem; color: var(--ink-soft); max-width: 90ch; margin: var(--space-xs) 0; }
+.criteria summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.criteria p, .criteria ul { margin: 4px 0; }
+.criteria ul { padding-left: 1.2rem; }
