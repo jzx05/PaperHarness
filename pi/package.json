@@ -5,7 +5,7 @@
   "type": "module",
   "keywords": ["pi-package"],
   "pi": {
-    "extensions": ["./src/index.ts"]
+    "extensions": ["./figo/index.ts"]
   },
   "scripts": {
     "check": "tsc --noEmit"
