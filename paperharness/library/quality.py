@@ -49,3 +49,13 @@ def flags(quality: dict[str, float]) -> list[str]:
     if quality.get("edge", MIN_EDGE) < MIN_EDGE:
         found.append("blurry")
     return found
+
+
+def doubt(quality: dict[str, float]) -> tuple[int, float, float]:
+    """Sort key for review: flagged figures first, then the least crisp, then
+    the smallest."""
+    return (
+        -len(flags(quality)),
+        quality.get("edge", 0.0),
+        quality.get("short_side", 0.0),
+    )

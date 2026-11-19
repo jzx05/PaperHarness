@@ -35,6 +35,15 @@ STOP = set(
 )
 
 
+def search_pool(
+    library: Library, *, exclude_papers: Iterable[str] = ()
+) -> list[Exemplar]:
+    """The figures a session may use: reviewed and kept, none from the excluded
+    papers (the paper being drawn, so a benchmark run never sees its answer)."""
+    excluded = {_normal(title) for title in exclude_papers if title}
+    return [e for e in library.usable() if _normal(e.paper) not in excluded]
+
+
 def search(
     library: Library,
     query: str,
@@ -52,8 +61,7 @@ def search(
         exclude_papers: Titles whose figures must not come back: the paper
             being drawn, so a benchmark run never sees its own answer.
     """
-    excluded = {_normal(title) for title in exclude_papers if title}
-    pool = [e for e in library.usable() if _normal(e.paper) not in excluded]
+    pool = search_pool(library, exclude_papers=exclude_papers)
     if topic:
         in_topic = [e for e in pool if topic in e.topics]
         pool = in_topic if len(in_topic) >= MIN_IN_TOPIC else pool

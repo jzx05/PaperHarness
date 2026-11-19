@@ -89,7 +89,11 @@ FIGUREBENCH_DEV = Pinned(
 
 
 def import_figurebench_dev(
-    library: Library, images: Path, *, transport: httpx.BaseTransport | None = None
+    library: Library,
+    images: Path,
+    *,
+    since: str = "",
+    transport: httpx.BaseTransport | None = None,
 ) -> int:
     """Add FigureBench's development split; returns how many figures were added.
 
@@ -99,6 +103,10 @@ def import_figurebench_dev(
     on: the figure's caption is read from the figure environment that
     includes it, and the text from the rest. The split has no titles, so a
     figure's paper is its arXiv id.
+
+    Args:
+        since: The earliest arXiv month kept, as ``YYMM`` (``2401``): older
+            figures follow older drawing habits.
     """
     import pyarrow.parquet as pq
 
@@ -111,6 +119,8 @@ def import_figurebench_dev(
             continue
         latex = row["messages"][1]["content"].split("\n", 1)[-1]
         arxiv = name.split("/", 1)[0]
+        if arxiv[:4] < since:  # new-style arXiv ids start with YYMM
+            continue
         exemplar = Exemplar(
             id=f"figurebench-dev/{arxiv}",
             paper=f"arXiv:{arxiv}",
@@ -119,7 +129,12 @@ def import_figurebench_dev(
             origin={"dataset": FIGUREBENCH_DEV[0], "revision": FIGUREBENCH_DEV[1],
                     "arxiv": arxiv},
         )  # fmt: skip
-        library.add(exemplar, _png(path.read_bytes()))
+        try:
+            png = _png(path.read_bytes())
+        except OSError:  # a download cut short; importing again adds it later
+            logger.warning("skipping %s: the image is incomplete", name)
+            continue
+        library.add(exemplar, png)
         added += 1
     library.save()
     return added

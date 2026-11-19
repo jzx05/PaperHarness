@@ -31,7 +31,7 @@ from typing import Any
 
 import httpx
 
-from paperharness.figure.exemplars import ExemplarInputs, exemplar_inputs
+from paperharness.figure.exemplars import ExemplarInput, exemplar_inputs
 from paperharness.figure.intent import Answer, Asker, Brief, Question
 from paperharness.figure.spec import FigureSpec
 from paperharness.figure.style import StyleInputs, style_inputs
@@ -90,12 +90,13 @@ def compose_prompt(
     *,
     style: StyleInputs | None = None,
     sketch: bool = False,
-    exemplars: ExemplarInputs | None = None,
+    exemplar: ExemplarInput | None = None,
 ) -> str:
     """The user prompt of one candidate: a request to redraw the sketch if there
     is one, the spec's direction, the style (:mod:`paperharness.figure.style`),
-    then the related figures (:mod:`paperharness.figure.exemplars`), whose
-    pictures follow the style references. The rules live in :func:`system_prompt`."""
+    then what to borrow from the direction's exemplar
+    (:mod:`paperharness.figure.exemplars`), whose picture follows the style
+    references. The rules live in :func:`system_prompt`."""
     parts = []
     if sketch:
         parts.append(
@@ -104,7 +105,7 @@ def compose_prompt(
         )
     parts.append(direction.strip())
     parts += style.lines() if style is not None else []
-    parts += exemplars.lines if exemplars is not None else ()
+    parts += exemplar.lines if exemplar is not None else ()
     return "\n\n".join(parts)
 
 
@@ -278,7 +279,7 @@ def make_candidates(
     sketch = pack.sketch_path.is_file()
     images = _sketch(pack)
     style = style_inputs(pack)
-    related = exemplar_inputs(pack)
+    exemplars = exemplar_inputs(pack)
     jobs = [(m, d) for m in settings.models for d in range(settings.directions)]
     logger.info("drawing %d candidate(s)", len(jobs))
     # Requests wait on the network for minutes, so they run side by side.
@@ -289,12 +290,15 @@ def make_candidates(
                 pack,
                 f"c{index}",
                 compose_prompt(
-                    prompts[direction], style=style, sketch=sketch, exemplars=related
+                    prompts[direction],
+                    style=style,
+                    sketch=sketch,
+                    exemplar=exemplars.for_prompt(direction),
                 ),
                 aspect_ratio=spec.aspect_ratio,
                 model=model,
                 images=images,
-                references=[*style.images, *related.images],
+                references=[*style.images, *exemplars.for_prompt(direction).images],
                 spec=spec,
                 generate=generate,
                 transport=transport,
@@ -303,7 +307,7 @@ def make_candidates(
                     "parent": None,
                     "feedback": None,
                     "style": style.source,
-                    "exemplars": list(related.ids),
+                    "exemplar": exemplars.for_prompt(direction).id,
                 },
             )
             for index, (model, direction) in enumerate(jobs, 1)

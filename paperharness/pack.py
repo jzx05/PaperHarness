@@ -163,14 +163,19 @@ class Pack:
     @property
     def exemplars_dir(self) -> Path:
         """The library figures chosen for the image requests, copied as sent:
-        ``exemplar-<n>.png`` and :attr:`exemplars_path`."""
+        ``exemplar-<direction>.png``, :attr:`exemplars_path`, and
+        :attr:`exemplars_analysis_path`."""
         return self.root / "exemplars"
 
     @property
     def exemplars_path(self) -> Path:
-        """Each chosen exemplar: id, what it lends, its paper, caption, and the
-        excerpt sent with it."""
+        """Each direction's exemplar: id, paper, caption, image, borrow list."""
         return self.exemplars_dir / "exemplars.json"
+
+    @property
+    def exemplars_analysis_path(self) -> Path:
+        """The spec agent's reading of each exemplar, for a person to check."""
+        return self.exemplars_dir / "analysis.md"
 
     @property
     def exports_dir(self) -> Path:

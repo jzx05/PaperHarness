@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from paperharness.figure.blueprint import make_candidates
-from paperharness.figure.exemplars import ExemplarTools, exemplar_inputs
+from paperharness.figure.exemplars import ExemplarTools
 from paperharness.figure.spec import load_spec
 from paperharness.imagegen import ImageSettings
 from paperharness.library import sources
@@ -98,39 +98,64 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
     assert sources.label(library, consult) == 0  # labeled ones are skipped
 
 
-def test_chosen_exemplars_go_to_the_image_model_with_their_text(
+ANALYSIS = "Three pale stage panels left to right, each a rounded card. " * 5
+
+
+def _choice(direction: int, exemplar_id: str, *borrow: str) -> dict[str, Any]:
+    return {"direction": direction, "id": exemplar_id, "analysis": ANALYSIS,
+            "borrow": list(borrow) or ["pale cards", "soft shadows", "thumbnails"]}  # fmt: skip
+
+
+def test_each_direction_carries_only_its_own_exemplar(
     make_pack, tmp_path, fake_image_model
 ) -> None:
-    library = _library(tmp_path)
-    pack = make_pack(DEMO_SPEC)
-    tools = ExemplarTools(pack, library, own_paper="Paper a/agent")
-    found = tools.find_exemplars("detection pipeline")
-    assert found.images and "a/agent" not in json.dumps(found.data)
-    assert tools.use_exemplars(
-        [{"id": f"a/{n}", "borrow": "x y z"} for n in ("a", "b", "c", "d")]
-    ).is_error  # type: ignore[list-item]
     from paperharness.figure.exemplars import Choice
 
-    tools.use_exemplars([Choice(id="a/agent", borrow="a loop")])
-    kept = tools.use_exemplars([Choice(id="a/segmenter", borrow="three panels")])
-    assert not kept.is_error and exemplar_inputs(pack).ids == ("a/segmenter",)
+    library = _library(tmp_path)
+    spec = {
+        **DEMO_SPEC,
+        "image_prompts": [
+            *DEMO_SPEC["image_prompts"],
+            "Stage panels: the same content in three side-by-side framed panels.",
+        ],
+    }
+    pack = make_pack(spec)
+    tools = ExemplarTools(pack, library, own_paper="Paper a/agent", directions=2)
+    found = tools.find_exemplars("detection pipeline")
+    assert found.images and "a/agent" not in json.dumps(found.data)
+    assert tools.view_exemplar("a/segmenter").images
+    assert tools.view_exemplar("a/nope").is_error
+    # One per direction, inside the configured directions, with an analysis.
+    assert tools.use_exemplars(
+        [Choice(**_choice(1, "a/detector")), Choice(**_choice(1, "a/segmenter"))]
+    ).is_error
+    assert tools.use_exemplars([Choice(**_choice(3, "a/detector"))]).is_error
+    with pytest.raises(ValueError):
+        Choice(**{**_choice(1, "a/detector"), "analysis": "too short"})
+    kept = tools.use_exemplars([
+        Choice(**_choice(1, "a/detector", "draw stages as pale cards", "soft shadows", "photo inputs")),
+        Choice(**_choice(2, "a/segmenter")),
+    ])  # fmt: skip
+    assert not kept.is_error
+    assert "Direction 2: `a/segmenter`" in pack.exemplars_analysis_path.read_text(
+        encoding="utf-8"
+    )
     # The pack keeps what is sent, so it shows it even once the library changes.
-    assert sorted(p.name for p in pack.exemplars_dir.iterdir()) == [
-        "exemplar-1.png",
-        "exemplars.json",
-    ]
-    library.image_path("a/segmenter").unlink()
+    library.image_path("a/detector").unlink()
 
     settings = ImageSettings.from_config(
-        {"image": {"directions": 1, "models": [{"base_url": "https://x/v1", "model": "m", "api_key": "k"}]}},
+        {"image": {"directions": 2, "models": [{"base_url": "https://x/v1", "model": "m", "api_key": "k"}]}},
         environ={},
     )  # fmt: skip
     records = make_candidates(pack, load_spec(pack.spec_path), settings)
-    call: dict[str, Any] = fake_image_model[-1]
-    assert [name for name, _ in call["references"]] == ["exemplar-1.png"]
-    assert "Related figure 1 (lends: three panels)" in call["prompt"]
-    assert "never copy their" in call["prompt"]
-    assert records[0]["exemplars"] == ["a/segmenter"]
+    calls = sorted(fake_image_model, key=lambda c: "Stage panels:" in c["prompt"])
+    assert [n for n, _ in calls[0]["references"]] == ["exemplar-1.png"]
+    assert [n for n, _ in calls[1]["references"]] == ["exemplar-2.png"]
+    assert "- draw stages as pale cards" in calls[0]["prompt"]
+    assert "never copy" in calls[0]["prompt"]
+    # The exemplar's own text never reaches the image model.
+    assert "region proposal network" not in calls[0]["prompt"]
+    assert {r["exemplar"] for r in records} == {"a/detector", "a/segmenter"}
 
 
 def test_without_a_library_the_spec_session_has_no_exemplar_tools(make_pack) -> None:
@@ -149,7 +174,7 @@ pytest.importorskip("pyarrow")
 def test_the_search_tool_publishes_its_choices(make_pack, tmp_path) -> None:
     from paperharness.tools.base import iter_tools
 
-    tools = ExemplarTools(make_pack(), _library(tmp_path), own_paper="")
+    tools = ExemplarTools(make_pack(), _library(tmp_path), own_paper="", directions=1)
     schema = next(
         t for t in iter_tools(tools) if t.name == "find_exemplars"
     ).input_schema
@@ -231,3 +256,32 @@ def test_figurebench_dev_reads_caption_and_text_from_the_latex(
     assert exemplar.caption == "Overview of X: an encoder and a decoder."
     assert "We propose X." in exemplar.text and "\\caption" not in exemplar.text
     assert exemplar.paper == "arXiv:2301.00001" and exemplar.review == ""
+    # Older papers stay out when a first month is given.
+    assert sources.import_figurebench_dev(Library(tmp_path / "recent"), images,
+                                          since="2401", transport=hub) == 0  # fmt: skip
+
+
+def test_a_review_folder_goes_out_and_its_verdicts_come_back(tmp_path) -> None:
+    from paperharness.library.share import apply_verdicts, export_review
+
+    library = _library(tmp_path / "lib")
+    out = tmp_path / "review"
+    assert export_review(library, out) == 4
+    assert (out / "review.html").is_file() and (out / "thumbs/a/agent.jpg").is_file()
+    figures = json.loads(
+        (out / "data.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";\n")
+    )
+    assert {f["id"] for f in figures} == {e.id for e in library.all()}
+    assert (out / figures[0]["image"]).is_file()
+    verdicts = tmp_path / "verdicts.json"
+    verdicts.write_text(json.dumps({"reviewer": "x", "verdicts": {
+        "a/agent": "drop", "a/detector": "keep", "a/ghost": "keep", "a/diffusion": "maybe"}}),
+        encoding="utf-8")  # fmt: skip
+    assert apply_verdicts(library, verdicts) == {
+        "keep": 1,
+        "drop": 1,
+        "": 0,
+        "skipped": 2,
+    }
+    reread = Library(library.root)
+    assert reread.get("a/agent").review == "drop"

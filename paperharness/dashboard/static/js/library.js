@@ -15,8 +15,19 @@ class LibraryReview {
         $("library-source").addEventListener("change", () => this.load());
         $("library-save").addEventListener("click", () => this.save());
         document.addEventListener("keydown", (event) => {
+            if (this.viewing) { if (event.key === "Escape") history.back(); return; }
             const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
             if (event.key === "s" && !typing && $("library").classList.contains("active")) this.save();
+        });
+        // The full-size view is a history entry: the browser's back button,
+        // the Back button, and Esc all close it and leave the grid as it was.
+        this.viewing = null;
+        window.addEventListener("popstate", () => { if (this.viewing) this.closeViewer(); });
+        $("library-back").addEventListener("click", () => history.back());
+        $("library-fit").addEventListener("click", () => this.fit(!this.fitted));
+        $("library-viewer-drop").addEventListener("click", () => {
+            this.viewing.card.click();  // the card's own toggle, one rule for both
+            this.labelViewer();
         });
     }
 
@@ -67,8 +78,11 @@ class LibraryReview {
         item.flags.forEach((flag) => tags.append(el("span", "flag", flag)));
         const open = el("a", "library-open", "Full size");
         open.href = image.src;
-        open.target = "_blank";
-        open.addEventListener("click", (event) => event.stopPropagation());
+        open.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.view(item, card);
+        });
         card.append(image, tags, caption, meta, open);
         card.addEventListener("click", () => {
             const next = this.verdicts.get(item.id) === "drop" ? "keep" : "drop";
@@ -77,6 +91,33 @@ class LibraryReview {
         });
         this.paint(card, this.verdicts.get(item.id));
         return card;
+    }
+
+    view(item, card) {
+        this.viewing = { item, card };
+        $("library-viewer-img").src = `/api/library/image/${encodeURI(item.id)}`;
+        $("library-viewer-img").alt = item.caption || item.id;
+        $("library-viewer-caption").textContent = `${item.id} · ${item.caption || "(no caption)"}`;
+        this.fit(true);
+        this.labelViewer();
+        $("library-viewer").hidden = false;
+        history.pushState({ libraryViewer: item.id }, "");
+    }
+
+    closeViewer() {
+        $("library-viewer").hidden = true;
+        this.viewing = null;
+    }
+
+    fit(on) {
+        this.fitted = on;
+        $("library-viewer-img").style.maxWidth = on ? "100%" : "none";
+        $("library-fit").textContent = on ? "Actual size" : "Fit to window";
+    }
+
+    labelViewer() {
+        const dropped = this.verdicts.get(this.viewing.item.id) === "drop";
+        $("library-viewer-drop").textContent = dropped ? "Keep this figure" : "Drop this figure";
     }
 
     paint(card, verdict) {

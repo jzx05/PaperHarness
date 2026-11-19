@@ -366,15 +366,15 @@ def spec_prompts(
                 "call each."
                 if may_ask
                 else None,
-                "Find related figures with `find_exemplars` (the method in a sentence or "
-                "two; once per layout direction, with its structure), look at the sheet, "
-                "and keep up to three with `use_exemplars`, each with what it lends: they "
-                "go to the image model with the prompts. Keep none if none fits."
-                if exemplars
-                else None,
                 "Write `notes/brief.md`, the distilled summary, and confirm it with "
                 "`confirm_brief`."
                 if may_ask
+                else None,
+                "Choose each direction's layout. For each, find an exemplar in that layout "
+                "(`find_exemplars`, `view_exemplar`), then keep one per direction with its "
+                "analysis and borrow list (`use_exemplars`), as the `read-exemplar` skill "
+                "says. A direction with no fitting exemplar gets none."
+                if exemplars
                 else None,
                 "Crop the sketch with `use_paper_figure`."
                 if sketch.get("kind") == "paper_figure"

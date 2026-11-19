@@ -17,14 +17,22 @@ An imported figure waits unreviewed; a blurry or badly cropped one is marked
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from paperharness.utils.config import home_dir
 from paperharness.utils.io import read_json, write_bytes_atomic, write_json_atomic
 
 INDEX = "index.json"
+
+
+def library_dir() -> Path:
+    """Where the user's library lives: ``<home>/library``."""
+    return home_dir() / "library"
+
+
 #: A person's verdict on a figure; "" until reviewed.
 Review = Literal["", "keep", "drop"]
 
@@ -73,7 +81,7 @@ class Library:
 
     @classmethod
     def default(cls) -> Library:
-        return cls(home_dir() / "library")
+        return cls(library_dir())
 
     def __len__(self) -> int:
         return len(self._items)
@@ -84,6 +92,28 @@ class Library:
     def usable(self) -> list[Exemplar]:
         """The figures a person kept: the only ones runs search and send."""
         return [e for e in self._items.values() if e.review == "keep"]
+
+    def review(self, verdicts: Mapping[str, str]) -> dict[str, int]:
+        """Record a person's verdicts and save; returns how many of each were
+        applied. Unknown ids and verdicts are skipped, so a stale or edited
+        verdict file cannot add anything."""
+        applied = {"keep": 0, "drop": 0, "": 0, "skipped": 0}
+        for exemplar_id, verdict in verdicts.items():
+            exemplar = self._items.get(exemplar_id)
+            if exemplar is None or verdict not in get_args(Review):
+                applied["skipped"] += 1
+                continue
+            exemplar.review = verdict  # type: ignore[assignment]
+            applied[verdict] += 1
+        self.save()
+        return applied
+
+    def review_counts(self) -> dict[str, int]:
+        """Figures per verdict, "" for those not reviewed yet."""
+        counts = dict.fromkeys(get_args(Review), 0)
+        for exemplar in self._items.values():
+            counts[exemplar.review] += 1
+        return counts
 
     def get(self, exemplar_id: str) -> Exemplar:
         """Raises: KeyError if there is no such exemplar."""

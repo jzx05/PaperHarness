@@ -256,9 +256,13 @@ def _style(pack: Pack) -> str | None:
     if pack.exemplars_path.is_file():
         # Recorded for comparing runs with and without the library, and so a
         # benchmark report can say which figures the model saw.
-        lines.append("Related figures sent with the requests (exemplar library):")
+        analysis = pack.exemplars_analysis_path.relative_to(pack.root).as_posix()
+        lines.append(
+            f"Exemplars, one per direction (analysis in [{analysis}]({analysis})):"
+        )
         lines += [
-            f"- ![{c['id']}](exemplars/{c['image']}) `{c['id']}` ({c['paper']}): {c['borrow']}"
+            f"- Direction {c['direction']}: ![{c['id']}](exemplars/{c['image']}) "
+            f"`{c['id']}` ({c['paper']})"
             for c in read_json(pack.exemplars_path)
         ]
     return "\n".join(lines)

@@ -94,7 +94,14 @@ class SpecToolkit(Toolkit):
         # tools exactly when they work.
         if library is not None and library.usable():
             self.add_tools(
-                iter_tools(ExemplarTools(pack, library, own_paper=paper.title))
+                iter_tools(
+                    ExemplarTools(
+                        pack,
+                        library,
+                        own_paper=paper.title,
+                        directions=self.images.directions,
+                    )
+                )
             )
         self.add_tool(self.submit_spec)
         if self.sketch_hint is not None:
