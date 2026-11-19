@@ -15,6 +15,7 @@ The protocol follows PaperBanana (``utils/eval_toolkits.py`` @ 9ceea03):
 Only the ``test`` split is judged; the library holds ``ref``
 (:mod:`figo.library.sources`). The split is read from the pinned
 dataset file, so the method text, caption, and figure are the published ones.
+:func:`write_ideas` turns its items into the idea files a run starts from.
 """
 
 from __future__ import annotations
@@ -25,12 +26,14 @@ import time
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 
 from figo.evaluation import paperbanana_prompts
 from figo.evaluation.judge import TIMEOUT_S, Judge, mime_type
 from figo.utils.hub import Pinned, hub_file
+from figo.utils.io import write_text_atomic
 from figo.utils.logging import get_logger
 
 logger = get_logger("evaluation")
@@ -107,6 +110,48 @@ def bench_items(
     if missing := sorted(wanted - set(items)):
         raise ValueError(f"not in PaperBanana-Bench's test split: {missing}")
     return items
+
+
+#: A line holding only a picture link, with the blank line after it: the
+#: split ships the method text without its pictures.
+_PICTURE = re.compile(r"[ \t]*!\[[^\]]*\]\([^)]*\)[ \t]*\n(?:[ \t]*\n)?")
+
+
+def idea_markdown(title: str, caption: str, content: str) -> str:
+    """One test item as an idea: what the figure must convey, then the method."""
+    method = _PICTURE.sub("", content).strip()
+    return (
+        f"# {title}\n\n## Figure caption (what the figure must convey)\n\n"
+        f"{caption.strip()}\n\n## Method section\n\n{method}\n"
+    )
+
+
+def write_ideas(
+    out: Path,
+    ids: Iterable[str] | None = None,
+    transport: httpx.BaseTransport | None = None,
+) -> list[Path]:
+    """Write ``<id>.md`` idea files for the named test items (all without ids).
+
+    Raises:
+        ValueError: If an id is not in the test split.
+    """
+    import pyarrow.parquet as pq
+
+    columns = ["id", "method_section_title", "visual_intent", "content"]
+    rows = pq.read_table(
+        io.BytesIO(hub_file(PAPERBANANA_TEST, transport)), columns=columns
+    ).to_pylist()
+    wanted = set(ids) if ids else {row["id"] for row in rows}
+    if missing := sorted(wanted - {row["id"] for row in rows}):
+        raise ValueError(f"not in PaperBanana-Bench's test split: {missing}")
+    written = []
+    for row in rows:
+        if row["id"] in wanted:
+            path = out / f"{row['id']}.md"
+            write_text_atomic(path, idea_markdown(row["method_section_title"], row["visual_intent"], row["content"]))  # fmt: skip
+            written.append(path)
+    return written
 
 
 def compare(

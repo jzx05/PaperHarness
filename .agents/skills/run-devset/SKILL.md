@@ -19,6 +19,10 @@ starting. Network and relay setup are as in the `run-figure` skill.
 - Regression: about 30 items from the PaperBanana-Bench test split. Never use
   its reference split for evaluation, and never show test-split figures to
   the agent.
+  `figo ideas [ID ...]` writes the items as idea files into
+  `devset/paperbanana/ideas/` (the method section and the caption, never the
+  figure); `devset/paperbanana/test_meta.json` gives each item's
+  `rounded_ratio` for `--aspect`.
 - Sources live in the checkout's `devset/<arxiv-id>/`, which git ignores.
   `devset/devset.json` lists each starter paper's PDF (relative to that
   file), the
