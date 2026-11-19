@@ -382,6 +382,42 @@ def run(
     return pack.status
 
 
+def progress(pack: Pack) -> dict[str, Any]:
+    """Where a pack stands, for a front end that resumes it: what is done,
+    the files that show it, and what the run does next."""
+    latest = pack.history.latest()
+    render = (
+        pack.history.path(latest.index, "render.png")
+        if latest is not None and "render.png" in latest.files
+        else None
+    )
+    if pack.result:
+        upcoming = "nothing: the figure was delivered"
+    elif not pack.spec_frozen:
+        upcoming = "the spec session"
+    elif pack.chosen is None:
+        upcoming = "the blueprint candidates"
+    else:
+        upcoming = "the draw session"
+    shown = {
+        "brief": pack.summary_path,
+        "blueprint": pack.blueprint_path,
+        "render": render,
+    }
+    return {
+        "status": pack.status,
+        "next": upcoming,
+        **{name: str(path) for name, path in shown.items() if path and path.is_file()},
+        "sessions": [
+            {
+                key: session.get(key)
+                for key in ("phase", "elapsed_s", "gate_passed", "cost_usd")
+            }
+            for session in pack.sessions
+        ],
+    }
+
+
 def adopt_user_spec(pack: Pack) -> None:
     """Validate and freeze a spec the user wrote or edited; an unchanged frozen spec stays.
 

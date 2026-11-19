@@ -34,7 +34,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | 命令 | 作用 |
 |---|---|
 | `/paper 2401.12345` | 新建任务。参数同 `figo new`：PDF、arXiv 编号、LaTeX 工程、idea（`.md`），后面可以跟 `figo new` 的选项，比如 `--aspect 16:9`、`--no-ask` |
-| `/paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume` |
+| `/paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和画图过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、最新渲染图、下一步） |
 | `/ask <问题>` | 旁路提问：用另一个快速模型（Sonnet 5.5）立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它 |
 | `/stop` | 结束任务。素材包保留，之后用上一条命令接着跑 |
 | Enter（agent 工作时） | 插话：等当前这一轮回复和它的工具调用做完，交给下一轮。阶段的提示词要求 agent 先用一两句话回你，再继续任务 |
@@ -83,6 +83,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 | 门槛不过就打回 | `agent_before_settle`：调用 `before_stop`，有意见就作为消息发回并继续 | `Toolkit.before_stop` |
 
 - **阶段什么时候结束**：gate 放行之后，pi 进入 `agent_settled`，并且这次不是用户按 Esc 打断的。按 Esc 打断的那次不算结束，等你插话或者让它继续。
+- **会话和素材包互相记着**：`/paper` 把 pi 会话命名为 `figo · <素材包>`，`/resume` 列表里一眼就能找到；figo 把会话文件的路径记进 `pack.json` 的 `pi_session`，接着跑时按它切回去。
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
 - **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入状态栏。pi 后端不再依赖 Claude Code。
