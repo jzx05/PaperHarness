@@ -2,8 +2,8 @@
 
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { Box, Image, Text } from "@earendil-works/pi-tui";
+import { type ExtensionAPI, type ExtensionContext, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
+import { Box, Image, Markdown, Text } from "@earendil-works/pi-tui";
 
 /** A question figo asks (figo.figure.intent.Question). */
 export interface Question {
@@ -18,10 +18,11 @@ export interface Question {
 /** The answer figo reads (BridgeAsker in figo/planner/pi.py). */
 export type Reply = { option: number; default?: boolean } | { text: string };
 
-/** A transcript entry the model never sees: a title, some lines, some pictures. */
+/** A transcript entry the model never sees: a title, then lines, Markdown, or pictures. */
 export interface Note {
 	title: string;
 	lines?: string[];
+	markdown?: string;
 	images?: string[];
 }
 
@@ -37,6 +38,7 @@ export function registerRenderers(pi: ExtensionAPI): void {
 		const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
 		box.addChild(new Text(theme.bold(theme.fg("accent", note.title))));
 		for (const line of note.lines ?? []) box.addChild(new Text(line));
+		if (note.markdown) box.addChild(new Markdown(note.markdown, 0, 0, getMarkdownTheme()));
 		for (const path of note.images ?? []) {
 			// The full path: where a terminal shows no picture, it still opens the file.
 			box.addChild(new Text(theme.fg("dim", path)));
@@ -59,17 +61,26 @@ export function note(pi: ExtensionAPI, value: Note): void {
 const TYPE = "Type an answer…";
 const DONE = "Done: take the recommendations for the rest";
 
-/** Put one question to the user. Escape takes the recommendation. */
+/** Put one question to the user. Escape takes the recommendation.
+ *
+ * The dialog holds only the question's first paragraph: one taller than the
+ * screen can be neither scrolled nor answered. What follows it (the brief to
+ * confirm, say) goes into the transcript, which scrolls, and an answer to such
+ * a question is typed in the multi-line editor. */
 export async function ask(pi: ExtensionAPI, ctx: ExtensionContext, q: Question): Promise<Reply> {
+	const [head, ...rest] = q.question.split(/\n\s*\n/);
+	const body = rest.join("\n\n").trim();
+	if (body) note(pi, { title: head, markdown: body });
 	if (q.images.length) note(pi, { title: "Candidates", images: q.images });
 	const labels = q.options.map((option, i) => (i === q.recommended ? `${option}  (recommended)` : option));
-	const title = q.why ? `${q.question}\n${q.why}` : q.question;
+	const title = q.why ? `${head}\n${q.why}` : head;
 	const choice = await ctx.ui.select(title, [...labels, TYPE, DONE]);
 	const taken: Reply = { option: q.recommended, default: true };
 	if (choice === undefined) return taken;
 	if (choice === DONE) return { text: "done" };
 	if (choice === TYPE) {
-		const text = (await ctx.ui.input(q.question))?.trim();
+		const typed = body ? await ctx.ui.editor(head) : await ctx.ui.input(head);
+		const text = typed?.trim();
 		return text ? { text } : taken;
 	}
 	return { option: labels.indexOf(choice) };

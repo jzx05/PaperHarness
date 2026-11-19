@@ -63,14 +63,20 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return home
 
 
-@pytest.fixture
-def pi(tmp_path: Path, home: Path) -> Iterator[Pi]:
+def _paper(cwd: Path, *options: str) -> Pi:
+    """pi with ``/paper`` sent: the spec phase of the toy idea."""
     if shutil.which("pi") is None:
         pytest.skip("pi is not installed")
+    running = Pi(cwd)
+    message = " ".join(["/paper", str(IDEA), "--stop-after-spec", *options])
+    running.send({"id": "1", "type": "prompt", "message": message})
+    return running
+
+
+@pytest.fixture
+def pi(tmp_path: Path, home: Path) -> Iterator[Pi]:
     # tmp_path as the working folder: pi asks no project-trust question there.
-    running = Pi(tmp_path)
-    running.send({"id": "1", "type": "prompt",
-                  "message": f"/paper {IDEA} --no-ask --stop-after-spec"})  # fmt: skip
+    running = _paper(tmp_path, "--no-ask")
     yield running
     running.close()
 
@@ -123,3 +129,24 @@ def test_a_new_session_stops_the_task_and_pi_lives_on(pi: Pi) -> None:
             break
     assert replies and replies[0]["success"] is True
     assert pi.process.poll() is None
+
+
+def test_a_long_question_keeps_its_dialog_short(tmp_path: Path, home: Path) -> None:
+    """confirm_brief asks with the whole brief; the dialog shows its first line."""
+    pi = _paper(tmp_path)
+    titles = []
+    try:
+        for event in pi.events():
+            if event.get("method") == "select":
+                titles.append(event["title"])
+                reply = {"id": event["id"], "value": event["options"][0]}
+                pi.send({"type": "extension_ui_response", **reply})
+            if _figo_exited(event):
+                break
+    finally:
+        pi.close()
+    assert titles, "no question reached pi"
+    assert titles[0].startswith(
+        "Here is everything the figure will follow. Is it right?"
+    )
+    assert "# Brief" not in titles[0]
