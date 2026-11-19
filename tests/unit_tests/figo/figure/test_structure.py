@@ -79,6 +79,28 @@ def test_layout_problems_follow_the_structure() -> None:
     assert layout_problems(Layout.model_validate(kept), spec, (1000, 600)) == []
 
 
+def test_an_extra_edge_listed_first_shifts_no_match() -> None:
+    spec = FigureSpec.model_validate(spec_data(
+        components=[{"id": f"node-{n}", "label": n, "ref": "s1"} for n in "abc"],
+        relations=[
+            {"source": "node-a", "target": "node-b", "ref": "s1"},
+            {"source": "node-b", "target": "node-c", "ref": "s1"},
+        ],
+    ))  # fmt: skip
+    layout = Layout.model_validate({
+        "nodes": [
+            {"id": f"node-{n}", "box": [20 + 300 * i, 40, 100, 60]}
+            for i, n in enumerate("abc")
+        ],
+        "edges": [
+            {"source": "node-c", "target": "node-a", "points": [[650, 110], [70, 110]], "extra": True},
+            {"source": "node-a", "target": "node-b", "points": [[120, 70], [320, 70]]},
+            {"source": "node-b", "target": "node-c", "points": [[420, 70], [620, 70]]},
+        ],
+    })  # fmt: skip
+    assert layout_problems(layout, spec, (1000, 600)) == []
+
+
 def test_the_gate_reads_membership_and_ends_from_the_layout(figure_toolkit) -> None:
     def figure(part_inside: bool) -> str:
         part = node("node-part", 300, 160, 100, 60, "Part")

@@ -8,7 +8,7 @@ figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-age
 - 插话随时都可以；
 - 用 pi 当前选中的模型；
 - 界面是英文；
-- VS Code 终端需要打开 `terminal.integrated.enableImages` 才能显示图片；
+- VS Code 终端显示图片要两步：设置里打开 `terminal.integrated.enableImages`，再设环境变量 `PI_IMAGE_PROTOCOL=iterm2`（pi 默认不在 VS Code 里开图片，这是它留的官方开关）；显示不了时，对话里给出图片的完整路径，点开即可；
 - dashboard 先留着，等终端界面好用之后再删。
 
 ## 安装
