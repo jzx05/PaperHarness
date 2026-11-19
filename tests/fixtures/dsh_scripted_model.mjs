@@ -6,7 +6,7 @@
 // Every request is appended to `config.requestsPath` as one JSON line.
 import { appendFileSync } from 'node:fs';
 
-export const name = 'paperharness-scripted-model';
+export const name = 'figo-scripted-model';
 export const inject = ['llm'];
 
 export async function apply(ctx, config) {
@@ -51,5 +51,5 @@ export async function apply(ctx, config) {
       yield { type: 'finish', reason: { kind: entry.calls ? 'tool-calls' : 'stop' } };
     },
   };
-  ctx.llm.registerAdapter([config.provider ?? 'paperharness-scripted'], adapter);
+  ctx.llm.registerAdapter([config.provider ?? 'figo-scripted'], adapter);
 }

@@ -1,6 +1,6 @@
 # ResearchStudio-Reel 参考实现
 
-> **只作参考实现。** PaperHarness 本身不调用这里的脚本，只借鉴其中的机制（见 [docs/design.md](../../docs/design.md) §4）。
+> **只作参考实现。** Figo 本身不调用这里的脚本，只借鉴其中的机制（见 [docs/design.md](../../docs/design.md) §4）。
 
 这里是从 ResearchStudio-Reel 拷来的两个 skill（`SKILL.md` 加脚本），原本交给 coding agent 直接使用：
 
@@ -9,7 +9,7 @@
 | `paper2assets/` | 论文 PDF → 共享素材包：全文、图注、清洗后的原图、9 节摘要、稳定的节 ID、口播稿、机构 logo、二维码 |
 | `paper2poster/` | 素材包 → HTML 海报（分档填充循环）→ PDF、PNG，并经 `html2pptx/` 导出可编辑的 PPTX |
 
-开发 PaperHarness 时用的 skill 在 `.agents/skills/`，与这里无关。
+开发 Figo 时用的 skill 在 `.agents/skills/`，与这里无关。
 
 ## 来源
 
@@ -22,7 +22,7 @@
 
 第一次提交是原样拷贝，之后的每处修改单独提交，并记在这里。
 
-- **脚本路径**：上游在命令里写死了 `~/.claude/skills/`，只有把 skill 装进全局 Claude 目录才能用。现在改为 `$PAPERHARNESS_SKILLS/`，共 34 处，分布在两个 `SKILL.md`、`paper2poster/references/` 下的两份说明和 `paper2poster/scripts/utils/deliverables.py` 的提示文字里。两个 `SKILL.md` 的标题下各加了一段说明。
+- **脚本路径**：上游在命令里写死了 `~/.claude/skills/`，只有把 skill 装进全局 Claude 目录才能用。现在改为 `$FIGO_SKILLS/`，共 34 处，分布在两个 `SKILL.md`、`paper2poster/references/` 下的两份说明和 `paper2poster/scripts/utils/deliverables.py` 的提示文字里。两个 `SKILL.md` 的标题下各加了一段说明。
 - **位置**：M0 把整个目录从 `skills/` 挪到了 `reference/reel/`，两个 `SKILL.md` 里的路径说明随之更新，脚本没有改动。
 
 ## 用法
@@ -30,14 +30,14 @@
 1. 设置脚本根目录：
 
    ```bash
-   export PAPERHARNESS_SKILLS=/path/to/PaperHarness/reference/reel
+   export FIGO_SKILLS=/path/to/Figo/reference/reel
    ```
 
 2. 让 agent 找到 skill。不要装进全局 `~/.claude/skills`，在工作目录里建链接即可：
 
    ```bash
    mkdir -p work/.claude/skills
-   ln -s "$PAPERHARNESS_SKILLS/paper2assets" "$PAPERHARNESS_SKILLS/paper2poster" work/.claude/skills/
+   ln -s "$FIGO_SKILLS/paper2assets" "$FIGO_SKILLS/paper2poster" work/.claude/skills/
    cd work && claude
    ```
 
@@ -45,7 +45,7 @@
 
 3. 依赖。上游只给了部分依赖清单（`paper2poster/requirements.txt`、`paper2poster/html2pptx/requirements.txt`），下面是按脚本里的 import 补全的：
    - Python 包：PyMuPDF、cairosvg、numpy、Pillow、qrcode、playwright、lxml、python-pptx、pdf2image、pyphen、fonttools；配音还需要 edge-tts。
-   - Playwright 自带的 Chromium：脚本用 `p.chromium.launch()` 启动，需要先运行 `playwright install chromium`。PaperHarness 自己的渲染器依次找系统的 Edge、Chrome，最后才用 Playwright 自带的 Chromium；Reel 的脚本只用自带的 Chromium。
+   - Playwright 自带的 Chromium：脚本用 `p.chromium.launch()` 启动，需要先运行 `playwright install chromium`。Figo 自己的渲染器依次找系统的 Edge、Chrome，最后才用 Playwright 自带的 Chromium；Reel 的脚本只用自带的 Chromium。
    - 系统工具：`pdfinfo`（poppler-utils）、`fc-cache`（fontconfig）。`html2pptx` 校验输出时还会用到 LibreOffice。
 
 ## 注意

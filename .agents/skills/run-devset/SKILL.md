@@ -1,6 +1,6 @@
 ---
 name: run-devset
-description: Run PaperHarness on the dev-set papers or the PaperBanana-Bench regression subset under the agreed protocol, and report gate results and comparisons separately from agent claims.
+description: Run Figo on the dev-set papers or the PaperBanana-Bench regression subset under the agreed protocol, and report gate results and comparisons separately from agent claims.
 ---
 
 # Run the dev set
@@ -43,7 +43,7 @@ starting. Network and relay setup are as in the `run-figure` skill.
   Gemini, its tiers). The same paper gets the same ratio in every run.
 - Pin the renderer to the Playwright Chromium build so geometry is comparable:
   run `playwright install chromium` once, then set
-  `PAPERHARNESS_BROWSER=chromium`. Every revision and `result.json` record the
+  `FIGO_BROWSER=chromium`. Every revision and `result.json` record the
   browser name and version; check that they match across runs.
 - Run each starter paper 3 times; agent runs are stochastic.
 
@@ -58,10 +58,10 @@ starting. Network and relay setup are as in the `run-figure` skill.
   agent refined the compiled figure or rewrote it. A rewrite means the
   compile or the measurement missed; note what it missed.
 - Session continuations after a dropped stream (`the stream dropped for good`
-  in `.paperharness/paperharness.log`).
+  in `.figo/figo.log`).
 - Time, tool calls, revisions, and cost. Record cost; it is not an acceptance
   criterion.
-- Comparison against the original figure: `paperharness eval <test id>
+- Comparison against the original figure: `figo eval <test id>
   NAME=PATH ... --study <study>` runs PaperBanana's referenced comparison
   (official prompts, original first, 3 repeats) with the first
   `[[eval.judges]]` judge in `config.toml` (gpt-6-sol). Judgements go to
@@ -75,7 +75,7 @@ Acceptance: at least 8 of 9 starter runs pass the gate, and at least 2 of the
 ## Run
 
 ```bash
-paperharness new devset/2605.11987/paper.pdf --mask "5:0.1683,0.1086,0.799,0.2866" \
+figo new devset/2605.11987/paper.pdf --mask "5:0.1683,0.1086,0.799,0.2866" \
   --aspect 16:9 --no-ask --pack packs/<YYYYMMDD>-devset-2605.11987-r1 \
   > out.json 2> err.log
 ```

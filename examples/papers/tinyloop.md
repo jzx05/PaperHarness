@@ -1,6 +1,6 @@
 # TinyLoop: A Toy Planner–Critic Pipeline
 
-> Synthetic example paper for PaperHarness demos and tests. The method, names,
+> Synthetic example paper for Figo demos and tests. The method, names,
 > and numbers are invented and describe no real system.
 
 ## Abstract

@@ -288,7 +288,7 @@ Search and Ranking; System, Efficiency and Scalability; Recommender Systems; Mac
 
 ## 5. PaperBanana-Bench 四类到统一主题的映射
 
-PaperBanana-Bench 的四个类别是 agent_reasoning, vision_perception, generative_learning, science_applications。各类别的具体范围描述本次没有重新抓取，下表按类别名称和 PaperHarness 现有用法做的对应，属于推断，需要用该基准的样例抽样校对。
+PaperBanana-Bench 的四个类别是 agent_reasoning, vision_perception, generative_learning, science_applications。各类别的具体范围描述本次没有重新抓取，下表按类别名称和 Figo 现有用法做的对应，属于推断，需要用该基准的样例抽样校对。
 
 | PaperBanana 类别 | primary 主题 | 可能出现的其他主题 |
 | --- | --- | --- |

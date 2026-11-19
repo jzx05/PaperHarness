@@ -3,7 +3,7 @@
 - 调研日期：2026-11-08
 - 2026-11-09 补充核查：近邻系统的能力与评测见 `neighbors_capability_matrix.md`，与本文冲突时以它为准。连续编辑方向已于 2026-11-09 暂停，相关的三份核查（编辑一致性先验工作、HCI 人机交替编辑、SVG 编辑器往返）归档在 `paused_editing/`。
 - 输入：`/home/erejin/research/visual_harness_parts/` 四份分稿（01 代码配图、02 poster 与 slides、03 harness 与渲染反馈、04 表示与编辑）；`figure_harness_research_proposal.md`、`academic_visual_generation_may_june_2026.md`、`harness_vla_memory_notes.md`。
-- PaperHarness 代码：`/home/erejin/Awesome_codes/PaperHarness`，只读核对，未修改、未运行。快照时间 2026-11-08 21:57；核对期间仓库仍在变动（`tasks/figure`、`tasks/poster`、`tests/` 在 21:48–21:56 之间出现），本文结论以该快照为准。
+- Figo 代码：`/home/erejin/Awesome_codes/Figo`，只读核对，未修改、未运行。快照时间 2026-11-08 21:57；核对期间仓库仍在变动（`tasks/figure`、`tasks/poster`、`tests/` 在 21:48–21:56 之间出现），本文结论以该快照为准。
 
 约定：性能数字均为作者报告，未复现。"推断"指由证据推出、未被直接证明的判断。"代码阅读"指只读核对源码，未运行。路线分类沿用分稿：生图为主 / 混合 / 生图后再矢量化 / 代码（矢量）路线；评测类条目按其评测对象标注。
 
@@ -15,7 +15,7 @@
 4. **检索范围内可辩护的空白（有限证据）。** 绘图领域中三类接口的分离消融；多轮（自然语言加手动）编辑的局部性与一致性协议；图到 poster 的对象级一致性指标。
 5. **渲染反馈有正向消融，但多为"有无"式、作者自报。** One Figure 87.04→61.85，PaperBanana 60.2→45.6，MatPlotAgent 61.16→53.44。VLM 批评有位置偏差、过度接受与自偏好；空间关系与箭头方向是稳定弱点。
 6. **最大新颖性风险。** Crafter、LiveFigure、FigTree、ResearchStudio-Reel、PosterVisor 已覆盖"agent + 领域工具或 skill + 可编辑 + 多产物"的主要组合。仅"用 Claude Code 或 Codex 写绘图代码"不构成贡献。
-7. **PaperHarness 快照中 `tasks/figure`（含 `ops` 档）已实现，但未运行验证。** 有三处会污染消融：(a) `.paperharness/revisions/*/report.json` 对 agent 可读，code 与 render 档会泄漏检查结果；(b) `--renderer auto` 可能静默降为几何近似，文字类检查随之降为 warning；(c) `edge_anchors` 只产生 warning，连线错位不影响任何档的 verdict。另外 `ops` 档不禁用自由编辑。
+7. **Figo 快照中 `tasks/figure`（含 `ops` 档）已实现，但未运行验证。** 有三处会污染消融：(a) `.figo/revisions/*/report.json` 对 agent 可读，code 与 render 档会泄漏检查结果；(b) `--renderer auto` 可能静默降为几何近似，文字类检查随之降为 warning；(c) `edge_anchors` 只产生 warning，连线错位不影响任何档的 verdict。另外 `ops` 档不禁用自由编辑。
 8. **第一阶段建议。** 先封堵泄漏、固定 Playwright、单列连线指标；再以四档加因子化补充做 pilot（约 20–30 题 × 4 档 × 2–3 次）估计效应量。若要检出 15 个百分点的通过率差，独立设计约需每臂 170 题（推断，基准率 50%）。
 
 ## 2. 定位检验
@@ -230,7 +230,7 @@ PosterMELD 与 AutoPresent 的对比数字见 2.3。
 |---|---|---|---|
 | 渲染与检查作为工具输出 | 进程内 SDK MCP 工具（`create_sdk_mcp_server`）；工具结果可含 image 块 | 经 MCP（HTTP 或 stdio）接入；图像结果是否进入模型未核实 | 当前渲染放在 toolkit 的 `observe()` 中，两平台共用，建议保持 |
 | 自动渲染 hook | PostToolUse 可用 `updatedToolOutput` 替换结果；`additionalContext` 超过 10,000 字符改写为文件，仅给 2,000 字符预览 | PostToolUse 源码中未见替换结果的字段，只能注入文本或阻断 | 不把渲染主路径放进 hook；hook 只用于门禁（见 5.3） |
-| hook 生效条件 | `--bare` 跳过 hooks；PaperHarness 的 Claude 规划器设 `setting_sources=[]`（`planner/claude_code.py:86`），设置文件中的 hooks 不会加载（代码阅读推断） | hook 需要受信；`--dangerously-bypass-hook-trust` 仅限已审核的自动化 | 若要用 hook，须经 SDK 选项直接传入（推断，参数名未核实） |
+| hook 生效条件 | `--bare` 跳过 hooks；Figo 的 Claude 规划器设 `setting_sources=[]`（`planner/claude_code.py:86`），设置文件中的 hooks 不会加载（代码阅读推断） | hook 需要受信；`--dangerously-bypass-hook-trust` 仅限已审核的自动化 | 若要用 hook，须经 SDK 选项直接传入（推断，参数名未核实） |
 | 预算与回合 | `--budget-usd`（`cli/main.py:94`）与 SDK 的 `max_turns`、`max_budget_usd` | 按回合截断（`planner/codex.py:142,162–170`）；无预算参数 | 同预算对照在 Codex 上只能按回合近似 |
 
 设计原则（来自 Harness VLA 与笔记）：完成判定以环境为准。RPent 的 solved 取自环境的 terminated 状态，而不是 planner 的文本（笔记 `harness_vla_memory_notes.md`），与本框架的 verdict 与 finish 分离一致。Harness VLA 的"学习"是外部经验文件，不是训练（[论文](https://arxiv.org/html/2607.08448v5)；笔记）。
@@ -243,7 +243,7 @@ PosterMELD 与 AutoPresent 的对比数字见 2.3。
 - 稳定 ID 是编辑保持的前提。Excalidraw 的官方 schema 规定编辑保留 id，复制粘贴生成新 id；Figma 的节点 id 在文档内唯一（分稿 04 §2）。
 - 布局稳定性：Graphviz 的 [`pin`](https://graphviz.org/docs/attrs/pin/) 可固定节点位置（分稿 04 §6.1）。
 
-建议（对 PaperHarness）：
+建议（对 Figo）：
 - 状态 = 源码（真源）+ 对象树（来自 `id` 与 `data-ph-role`，编辑后 ID 不变）+ 运行时几何（Playwright 测量的 bbox 与连线端点）+ 渲染 PNG（审美与全局）+ 可选的 ID 叠加图。现有 `scene.json`、`report.json`、`render.png`、`overlay.png` 已覆盖这些。
 - 补一个缺口：编辑后显式检测 ID 变化。`diff_scenes` 会把改名计为"删除加新增"，应单独报告。
 - `inspect` 档的 scene 摘要只返回按角色计数（`canvas/toolkit.py:190`）；对象细节需要调用 `inspect_objects`（上限 200 个）。两者都计入上下文成本。
@@ -286,7 +286,7 @@ VLM 批评的可靠性：
 - 迭代不总是有效：约束迭代 refinement 显示 VLM 的自我纠错不足（2608.28678，无数字）。
 
 建议：
-- **hooks 自动渲染：不建议作为主路径。** 渲染已在 `observe()` 中随每次编辑发生，无需 hook；而且 hook 存在平台不对等（5.0）。hook 更适合做门禁，例如拒绝写入 `.paperharness/`、拒绝非法 ID。若用于附加 Claude 专属摘要，须在所有档位对称使用，否则破坏可比性。
+- **hooks 自动渲染：不建议作为主路径。** 渲染已在 `observe()` 中随每次编辑发生，无需 hook；而且 hook 存在平台不对等（5.0）。hook 更适合做门禁，例如拒绝写入 `.figo/`、拒绝非法 ID。若用于附加 Claude 专属摘要，须在所有档位对称使用，否则破坏可比性。
 - **VLM 批评的用法：**
   1. 只判语义与审美；几何、连线、重叠、溢出、对齐交给确定性检查（`FIGURE_CHECKS` 已如此设计）。
   2. 输出二值 rubric，并引用对象 ID。
@@ -304,7 +304,7 @@ VLM 批评的可靠性：
 - 布局稳定：Graphviz `pin`、ELK `interactive` 选项；动态图的 mental map 文献（Misue 等，1995；Archambault 与 Purchase，全文未读，分稿 04 §6.1）。
 - 现有 poster 复用是整图复制：`import_figure` 把 SVG 复制到 `assets/`，返回 `<img>` 标签，并记录 `matches_latest_revision`（`tasks/poster/toolkit.py`）。代码阅读未见自动同步机制；图更新后 poster 不会跟随变化，也不是对象级共享。
 
-建议（PaperHarness）：
+建议（Figo）：
 - 每轮记录"目标集与实际改动集"（`preservation` 与 `off_target_changes` 已实现，`session/runner.py:112,195`）。
 - 增加依赖集标注（哪些对象应同步变化），计算耦合更新召回（推断，参照 ChartRevise、VAO-Bench）。
 - 回归检测：编辑后相对前一修订新增的 error 数（需逐修订比较 `report.json`）。分稿 03 指出"修改回归率与过度修改率"缺证据。
@@ -312,16 +312,16 @@ VLM 批评的可靠性：
 
 ## 6. 第一阶段实验建议
 
-### 6.1 PaperHarness 现状核对（代码阅读，快照 2026-11-08 21:57；未运行）
+### 6.1 Figo 现状核对（代码阅读，快照 2026-11-08 21:57；未运行）
 
 | 检查项 | 现状 | 位置 | 对实验的影响 |
 |---|---|---|---|
 | 任务包 | `tasks/figure` 与 `tasks/poster` 已存在；按代码应可通过 `--task figure` 解析 | `tasks/figure/spec.py:34`；`tasks/poster/toolkit.py` | 可以开始 pilot，但需先跑通一次端到端 |
 | ops 档 | `semantic_ops=True` 时注册 6 个 ID 寻址操作；自由编辑仍可用 | `tasks/figure/toolkit.py:21–24`；`tasks/figure/prompt_bundle.py:23–24` | ops 对比的是"增加操作接口"（见 5.2） |
-| 读取泄漏 | `read_roots` 包含整个 workspace 根，`.paperharness/revisions/rNNN/` 下的 `scene.json`、`report.json` 可被 `read_text_file`、`list_dir` 以及 Claude 的 Read、Glob、Grep 读取；`protected` 只拦截写入 | `tasks/figure/spec.py:63,65`；`tools/common.py:26,28–40`；`planner/claude_code.py:52,82`；`canvas/workspace.py:5–13`；`tasks/figure/prompts/system.py:17` | code 与 render 档可能拿到检查结果，档位差异被污染。pilot 前须封堵（例如把 revisions 移出 agent 可读目录，或拒绝该路径的读取），并用 `transcript.jsonl` 审计 |
+| 读取泄漏 | `read_roots` 包含整个 workspace 根，`.figo/revisions/rNNN/` 下的 `scene.json`、`report.json` 可被 `read_text_file`、`list_dir` 以及 Claude 的 Read、Glob、Grep 读取；`protected` 只拦截写入 | `tasks/figure/spec.py:63,65`；`tools/common.py:26,28–40`；`planner/claude_code.py:52,82`；`canvas/workspace.py:5–13`；`tasks/figure/prompts/system.py:17` | code 与 render 档可能拿到检查结果，档位差异被污染。pilot 前须封堵（例如把 revisions 移出 agent 可读目录，或拒绝该路径的读取），并用 `transcript.jsonl` 审计 |
 | 渲染器 | `--renderer auto` 依次尝试 Playwright、cairosvg、null；后两者几何为 approx，文字类检查降为 warning | `canvas/render.py:285–307`；`canvas/checks.py:150`；`cli/main.py:88` | 实验须固定 `--renderer playwright`，并核对最终修订 `report.json` 中 `geometry` 为 `exact`（`RunRecord.verdict` 本身不含 geometry）。本机默认位置未找到 Playwright 浏览器缓存（`~/.cache/ms-playwright`，`PLAYWRIGHT_BROWSERS_PATH` 未设置），auto 很可能降级，需先验证 |
 | 几何测量与 rasterize | Playwright 无论 `rasterize` 取值都测量盒子；cairosvg 与 null 不测量 | `canvas/render.py:148,197–220`；`canvas/svg.py:170` | 同一渲染器下四档的 verdict 可比 |
-| 连线检查 | `edge_anchors` 的发现全部为 warning；`edge_references` 只检查端点 ID 是否存在（error）；verdict 的 `passed` 只看 error；`move_objects` 不重路由边 | `canvas/checks.py:285–310`；`tasks/figure/ops.py:110–111`；测试 `tests/unit_tests/paperharness/canvas/test_checks_and_diff.py:59` | 连线几何错位不会使任何档的 verdict 失败。实验应单列 `edge_anchors` 的 warning 数，或预先注册"连线 warning 计为失败"的严格口径 |
+| 连线检查 | `edge_anchors` 的发现全部为 warning；`edge_references` 只检查端点 ID 是否存在（error）；verdict 的 `passed` 只看 error；`move_objects` 不重路由边 | `canvas/checks.py:285–310`；`tasks/figure/ops.py:110–111`；测试 `tests/unit_tests/figo/canvas/test_checks_and_diff.py:59` | 连线几何错位不会使任何档的 verdict 失败。实验应单列 `edge_anchors` 的 warning 数，或预先注册"连线 warning 计为失败"的严格口径 |
 | finish 守卫 | `strict_finish`（inspect、ops）对 success 最多拒绝 2 次，之后放行 | `tools/toolkit.py:41,238–247` | 分析以 verdict 为准，不以 agent 声明为准；拒绝次数从 `trace.jsonl` 的 `finish_refused` 统计 |
 | 修订与人工编辑 | 修订带 action（baseline、manual_edit、verdict、final，以及工具名）；会话之间的手动修改记为 manual_edit；会话中途的手动修改会并入下一次工具修订（代码阅读推断） | `canvas/toolkit.py:95–138`、`:140–147` | 迭代次数只计 agent 工具动作；人工编辑次数在回合之间统计 |
 | 观察体量 | inspect 档的 scene 只返回按角色计数；报告最多 25 条发现；图像每次修订 1–2 张 | `canvas/toolkit.py:173–193` | 各档 token 成本不同，需记录 usage 与 elapsed_s |
@@ -364,7 +364,7 @@ VLM 批评的可靠性：
 
 | 基准 | 任务 | 规模（分稿） | 获取与许可 | 用途 |
 |---|---|---|---|---|
-| [Edit2TikZ](https://arxiv.org/abs/2608.13441) | TikZ 编辑：完成度与无关内容保留 | 1,548 样本，14 个 MLLM | 代码 [Solunny/Edit2TikZ](https://github.com/Solunny/Edit2TikZ)，Apache-2.0（gh 核实）；数据"将发布"，未核实 | 编辑局部性主基准候选；但它是 TikZ，PaperHarness 是 SVG（见 6.1） |
+| [Edit2TikZ](https://arxiv.org/abs/2608.13441) | TikZ 编辑：完成度与无关内容保留 | 1,548 样本，14 个 MLLM | 代码 [Solunny/Edit2TikZ](https://github.com/Solunny/Edit2TikZ)，Apache-2.0（gh 核实）；数据"将发布"，未核实 | 编辑局部性主基准候选；但它是 TikZ，Figo 是 SVG（见 6.1） |
 | [EdiTikZ / DaEdiTikZ-Bench](https://arxiv.org/abs/2609.01409) | TikZ 编辑（训练式对照） | 690 例人工精修 | 代码 [NL2G/EdiTikZ](https://github.com/NL2G/EdiTikZ)，**未声明许可证**；论文 CC BY-SA 4.0 | 上界参照；不宜直接复用代码 |
 | [ChartEdit](https://arxiv.org/abs/2505.11935) | 图表代码级与图级编辑 | 1,405 条指令，233 张图 | [xxlllz/ChartEdit](https://github.com/xxlllz/ChartEdit)，**未声明许可证** | 图表编辑对照（非 SVG） |
 | [VeriEdit-Bench](https://arxiv.org/abs/2610.04381) | 结构化资产的确定性编辑 | 1,740 例（分稿 04） | [flare200020/VeriEdit-Bench](https://github.com/flare200020/VeriEdit-Bench)，MIT（gh 核实，2026-10-03 推送）；路线分类待核（C2） | 确定性局部性评测候选 |
@@ -404,7 +404,7 @@ VLM 批评的可靠性：
 
 - 同一 planner、模型、effort、max_turns、预算、renderer（playwright）、论文与指令；只改变档位。
 - 任务规格（需求清单、必需标签）写入所有档的提示词，只改变反馈与工具。
-- 泄漏封堵后，用 `transcript.jsonl` 审计 code 与 render 档是否读取了 `.paperharness/`；读取过的样本按预先注册的规则剔除或计为失败。
+- 泄漏封堵后，用 `transcript.jsonl` 审计 code 与 render 档是否读取了 `.figo/`；读取过的样本按预先注册的规则剔除或计为失败。
 - 同预算 best-of-N：每档各跑 N 次，按 verdict 选优（或用 verifier-free 选择），总成本与更丰富的档对齐。分稿 03 §4.4 未找到已核实的同类对照，这一对照本身有价值。
 - 生图基线：同一论文与指令，用生图模型生成，用同一判据（成对偏好加人工）评测。编辑对比按 APEX 的分类使用"再生成"，若可用也用局部重绘。生图输出没有对象级 verdict 与 preservation，需用成对评估或像素级指标替代（推断）。
 - 混合基线：AutoFigure（MIT 代码，混合路线，未运行）。
@@ -445,7 +445,7 @@ pilot（推断）：20–30 题 × 4 档 × 2–3 次，估计效应量、不一
 | 编号 | 冲突 | 说法 A | 说法 B | 建议 |
 |---|---|---|---|---|
 | C1 | Edit2TikZ 是否多步 | 分稿 01 §6.3："单次或少量步骤编辑" | 分稿 04 §6.2："1,548 个样本，含多步编辑" | 回读 [arXiv 2608.13441](https://arxiv.org/abs/2608.13441) |
-| C2 | VeriEdit-Bench 的路线 | 分稿 01 §2.7、§5.1："结构化资产上的图像编辑"，生图为主（待核） | 分稿 04 §6.2：由 153 个 SVG、图表、网页、幻灯片的源码受控编辑得到，确定性评测 | 回读原文；若属后者，对 PaperHarness 直接可用 |
+| C2 | VeriEdit-Bench 的路线 | 分稿 01 §2.7、§5.1："结构化资产上的图像编辑"，生图为主（待核） | 分稿 04 §6.2：由 153 个 SVG、图表、网页、幻灯片的源码受控编辑得到，确定性评测 | 回读原文；若属后者，对 Figo 直接可用 |
 | C3 | FigTree 的最大降幅 | 分稿 01 §2.4：去掉 render-critic 为 7.86（Δ −0.52），"验证记忆去掉后下降最大" | 分稿 01 §4："渲染维度下降最多（Δ −0.89）" | 可能是总分与维度两种口径；回读 HTML Table 3 |
 | C4 | DEEPCHART 的规模与角色 | 分稿 03：VLM judge，2,339 个条目级判断，准确率 94.1%，κ 0.852 | 分稿 03 子任务另称 1,482 个实例；分稿 01 将其列为数据科学图表生成系统（仅摘要） | 样本数未核实；角色以原文为准 |
 | C5 | 代码与生图的质量方向 | ScImage（代码总体更好）、AutoPresent（程序化更优）、PhyDrawGen（代码物理正确性胜） | GENFIG1（文生图整体胜 SVG）、PosterMELD（GPT-Image-2 的 PRR 与 Universal 略高）、PaperBanana §6.2（生图的可读性与美观占优） | 并列；任务与指标不同，不能合并为单一结论 |
@@ -503,7 +503,7 @@ pilot（推断）：20–30 题 × 4 档 × 2–3 次，估计效应量、不一
 2. **评测口径（高）。** 读取泄漏（6.1）、渲染器降级（6.1）、连线只告警（6.1）、守卫两次后放行（6.1）任一未处理，都会让档位差异或 verdict 失真。
 3. **ops 对比的含义（中高）。** 可选操作与强制操作的差别（5.2）。在加入强制臂之前，结论只能是"增加操作接口的效应"。
 4. **评审器偏差（中高）。** 位置偏差、过度接受、自偏好、空间盲区。未校准前不宜使用绝对分。
-5. **基准不匹配（中）。** Edit2TikZ 与 EdiTikZ 为 TikZ，PaperHarness 为 SVG；多数 SVG 基准没有局部性指标；ChartRevise 的数据未核实。
+5. **基准不匹配（中）。** Edit2TikZ 与 EdiTikZ 为 TikZ，Figo 为 SVG；多数 SVG 基准没有局部性指标；ChartRevise 的数据未核实。
 6. **许可（中）。** 多数相关代码未声明许可证，Edit-Banana 为 AGPL-3.0。仅可作为研究内运行的基线，不宜复用或再分发（需法务确认）。
 7. **成本（中）。** 论文普遍不报告成本。PosterMELD 显示代码路线单次成本约为生图的 60 倍（作者报告）；Anthropic 的完整 harness 约为单次运行的 22 倍（作者报告）。预算需按档位预估。
 8. **作者报告偏差（中）。** 多数数字未复现；多数消融是"去掉整个组件"。笔记指出 RPent 的 Flash 模式选的是 retrospective best-card，而非独立 held-out 验证。实验中不得在同一批 seed 上挑选最优卡。
@@ -512,4 +512,4 @@ pilot（推断）：20–30 题 × 4 档 × 2–3 次，估计效应量、不一
 
 ---
 
-本文件未经人工复核。PaperHarness 相关结论均为代码阅读所得，以 2026-11-08 21:57 快照为准，尚未运行验证。
+本文件未经人工复核。Figo 相关结论均为代码阅读所得，以 2026-11-08 21:57 快照为准，尚未运行验证。

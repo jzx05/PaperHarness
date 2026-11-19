@@ -3,12 +3,12 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "paperharness"
+name = "figo"
 version = "0.0.1"
 description = "Turn a paper or an idea into an editable SVG method figure, drawn by a coding agent in a checked environment"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.12"
-authors = [{ name = "PaperHarness Contributors" }]
+authors = [{ name = "Figo Contributors" }]
 keywords = ["coding-agent", "harness", "scientific-figures", "method-figure", "svg"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
@@ -42,11 +42,11 @@ blueprint = [
 # Pillow and NumPy store and measure the figures.
 library = ["pyarrow>=15", "pillow>=10", "numpy>=1.26"]
 test = ["pytest>=8", "pytest-timeout>=2.3"]
-dev = ["paperharness[test]", "ruff>=0.6", "pre-commit>=3.7"]
-all = ["paperharness[claude,codex,dsh,mcp,render,pdf,latex,dashboard,blueprint,library]"]
+dev = ["figo[test]", "ruff>=0.6", "pre-commit>=3.7"]
+all = ["figo[claude,codex,dsh,mcp,render,pdf,latex,dashboard,blueprint,library]"]
 
 [project.scripts]
-paperharness = "paperharness.cli.main:main"
+figo = "figo.cli.main:main"
 
 [tool.uv]
 # openai-codex is published as a pre-release.
@@ -57,10 +57,10 @@ include-package-data = true
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["paperharness*"]
+include = ["figo*"]
 
 [tool.setuptools.package-data]
-"paperharness.figure" = ["guides/*.md", "templates/*", "skills/*/SKILL.md", "image_system.md", "styles.toml"]
+"figo.figure" = ["guides/*.md", "templates/*", "skills/*/SKILL.md", "image_system.md", "styles.toml"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]
@@ -79,10 +79,10 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 # Copied unchanged from PaperBanana; its prompts keep their trailing spaces.
-"paperharness/evaluation/paperbanana_prompts.py" = ["W291"]
+"figo/evaluation/paperbanana_prompts.py" = ["W291"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["paperharness"]
+known-first-party = ["figo"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

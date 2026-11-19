@@ -10,7 +10,7 @@
   <rect x="0" y="0" width="1200" height="630" fill="#FFFFFF"/>
 
   <g id="title" ph-role="title">
-    <text x="1170" y="80" text-anchor="end" font-size="26" font-weight="700" fill="#0F172A">PaperHarness</text>
+    <text x="1170" y="80" text-anchor="end" font-size="26" font-weight="700" fill="#0F172A">Figo</text>
     <text x="1170" y="106" text-anchor="end" font-size="15" fill="#64748B">v1 · editable method figures</text>
   </g>
 

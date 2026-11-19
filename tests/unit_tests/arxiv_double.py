@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 
-from paperharness.sources.arxiv import ArxivClient
+from figo.sources.arxiv import ArxivClient
 from tests.unit_tests.helpers import make_pdf, make_png, tarball
 
 ATOM = """<?xml version="1.0" encoding="UTF-8"?>

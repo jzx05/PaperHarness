@@ -6,7 +6,7 @@ allowed-tools: Bash(*), Read, Write, Edit, Grep, Glob, AskUserQuestion, WebFetch
 
 # paper2poster — paper_spec.md → HTML poster → PDF/PNG + editable PPTX
 
-> **Script paths (PaperHarness).** Commands in this skill use `$PAPERHARNESS_SKILLS`, the directory that holds this skill and its sibling skills (`reference/reel/` in the PaperHarness repo). Set it before use, for example `export PAPERHARNESS_SKILLS=/path/to/PaperHarness/reference/reel`. Upstream hardcodes `~/.claude/skills/` instead.
+> **Script paths (Figo).** Commands in this skill use `$FIGO_SKILLS`, the directory that holds this skill and its sibling skills (`reference/reel/` in the Figo repo). Set it before use, for example `export FIGO_SKILLS=/path/to/Figo/reference/reel`. Upstream hardcodes `~/.claude/skills/` instead.
 
 This skill is the **rendering stage** of a 3-skill pipeline. It assumes `paper2assets` has already produced the input `<outdir>/`. Given that outdir, it picks figures, renders an HTML poster, iteratively fills the layout to fit a fixed page (60×36in landscape or 33.1×46.8in A0 portrait), generates per-section narration audio, hands the HTML to the bundled **html2pptx** sub-skill (vendored at `html2pptx/`) for an editable `.pptx`, and exports PDF + PNG. The html2pptx handoff is a **standard final step**, not optional — one run yields `poster.{html,pptx,pdf,png}`, because users want the editable deck in the same pass and won't call html2pptx separately.
 
@@ -110,8 +110,8 @@ already exist**:
 if [[ -f "$outdir/poster.html" \
       && -f "$outdir/poster.pdf" \
       && -f "$outdir/poster.png" ]]; then
-  if python $PAPERHARNESS_SKILLS/paper2poster/scripts/select_figures.py "$outdir" \
-      && python $PAPERHARNESS_SKILLS/paper2poster/scripts/check_poster.py \
+  if python $FIGO_SKILLS/paper2poster/scripts/select_figures.py "$outdir" \
+      && python $FIGO_SKILLS/paper2poster/scripts/check_poster.py \
           preflight "$outdir/poster.html"; then
     echo "[paper2poster] CACHED in $outdir: semantic preflight passed, reusing."
     echo "  poster.html  $(stat -c%s "$outdir/poster.html") bytes"
@@ -180,11 +180,11 @@ fi
 
 # B. Retry fetch_logos.py from this skill (it's a paper2assets script
 #    but safe to call from paper2poster as a recovery step).
-python $PAPERHARNESS_SKILLS/paper2assets/scripts/fetch_logos.py \
+python $FIGO_SKILLS/paper2assets/scripts/fetch_logos.py \
     --from-spec <outdir>/assets/meta/paper_spec.md --outdir <outdir>
 
 # C. Same for qr/ if missing
-python $PAPERHARNESS_SKILLS/paper2assets/scripts/make_qr.py \
+python $FIGO_SKILLS/paper2assets/scripts/make_qr.py \
     --from-metadata <outdir>/assets/meta/metadata.json --outdir <outdir>
 ```
 
@@ -252,7 +252,7 @@ If a picked figure has **asymmetric noise** the deterministic chain couldn't cat
 2. **Decide** a tight pixel bbox `(X0, Y0, X1, Y1)`.
 3. **Apply:**
    ```bash
-   python $PAPERHARNESS_SKILLS/paper2assets/scripts/crop_figure.py box <outdir>/assets/figures/<file>.png --box X0 Y0 X1 Y1
+   python $FIGO_SKILLS/paper2assets/scripts/crop_figure.py box <outdir>/assets/figures/<file>.png --box X0 Y0 X1 Y1
    ```
    This writes a one-time `<file>.png.bak` (or preserves the existing one from paper2assets' earlier work) and updates `figures.json`.
 4. **Re-Read** the result. Cap at 3 attempts per figure; restore from `.bak` with `cp` if you over-cut.
@@ -428,7 +428,7 @@ When two methods are independent (different columns) you may apply both in one p
 **Machine-checked exit gate.** The loop is done only when this command exits `0`:
 
 ```bash
-python $PAPERHARNESS_SKILLS/paper2poster/scripts/check_poster.py slack \
+python $FIGO_SKILLS/paper2poster/scripts/check_poster.py slack \
     <outdir>/poster.html --with-polish --strict
 ```
 
@@ -458,7 +458,7 @@ semantic metadata.
 paper2assets produced the narration **script** (`<outdir>/assets/meta/narration.json`); paper2poster turns it into the mp3s the Listen buttons play — paper2poster is where TTS happens (paper2assets does NOT):
 
 ```bash
-python $PAPERHARNESS_SKILLS/paper2poster/scripts/generate_audio.py \
+python $FIGO_SKILLS/paper2poster/scripts/generate_audio.py \
     <outdir>/assets/meta/narration.json --outdir <outdir>/assets/audio
 ```
 
@@ -479,7 +479,7 @@ python references/fit_logos.py --poster <outdir>/poster.html
 ### Step 6 — Render the poster to PDF + PNG (FIRST — applies + bakes the expand)
 
 ```bash
-python $PAPERHARNESS_SKILLS/paper2poster/scripts/render_poster.py <outdir>/poster.html
+python $FIGO_SKILLS/paper2poster/scripts/render_poster.py <outdir>/poster.html
 ```
 
 Run this **before Step 7 (html2pptx)** so the expand is baked into `poster.html` *before* html2pptx reads it — the editable `poster.pptx` then matches the PDF/PNG instead of shipping the pre-expand layout. The script reads `@page { size: <W> <H> }` from the HTML, mirrors the bundled Inter webfonts into `<outdir>/assets/fonts/`, freezes any selected OS-font stack to its licensed portable browser face, opens Chromium with print emulation, waits for MathJax to settle, applies the render-time expand, **bakes that expand back into `poster.html`**, then writes `<outdir>/poster.pdf` and `<outdir>/poster.png` (0.35× scale by default). The poster HTML and `assets/fonts/` therefore stay self-contained for sharing across platforms.
@@ -509,7 +509,7 @@ Useful flags (defaults usually fine):
 After rendering, run the final dimension gate:
 
 ```bash
-python $PAPERHARNESS_SKILLS/paper2poster/scripts/check_poster.py verify-final \
+python $FIGO_SKILLS/paper2poster/scripts/check_poster.py verify-final \
     <outdir>/poster.pdf --from-html <outdir>/poster.html
 ```
 
@@ -530,7 +530,7 @@ The skill extracts the DOM via Playwright, builds a native `.pptx` (editable tex
 ### Step 7.5 — Final deliverable check (MANDATORY before declaring done)
 
 ```bash
-python $PAPERHARNESS_SKILLS/paper2poster/scripts/check_poster.py deliverables <outdir>
+python $FIGO_SKILLS/paper2poster/scripts/check_poster.py deliverables <outdir>
 ```
 
 Deterministic gate, not advisory. It exits `0` only when **all four** core artifacts exist in `<outdir>` and meet minimum size thresholds:
@@ -572,7 +572,7 @@ scripts/
 
 `check_poster.py slack` and `render_poster.py` both read `@page { size: W H }` from the input HTML — the templates set this — so the canvas size doesn't need to be passed on the command line.
 
-Note: figure-cropping tools (`crop_figure.py`, `extract_pdf.py`, `fetch_logos.py`, `make_qr.py`) live in the **paper2assets** skill. If you need a one-off visual `box` re-crop on a figure paper2assets' deterministic chain couldn't handle, invoke them via `$PAPERHARNESS_SKILLS/paper2assets/scripts/` (see Step 2.5).
+Note: figure-cropping tools (`crop_figure.py`, `extract_pdf.py`, `fetch_logos.py`, `make_qr.py`) live in the **paper2assets** skill. If you need a one-off visual `box` re-crop on a figure paper2assets' deterministic chain couldn't handle, invoke them via `$FIGO_SKILLS/paper2assets/scripts/` (see Step 2.5).
 
 ## Templates
 

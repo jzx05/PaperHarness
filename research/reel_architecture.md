@@ -1,4 +1,4 @@
-# ResearchStudio-Reel 的实现方式（供 PaperHarness 参考）
+# ResearchStudio-Reel 的实现方式（供 Figo 参考）
 
 - 核查日期：2026-11-09
 - 来源：
@@ -73,7 +73,7 @@ paper2reel → reel.html + content_alignment.json
    - `html2pptx` 按 DOM 中的位置和样式生成原生 PPT 对象：文本框、可替换的图片、原生公式、形状。
    - `content_alignment.json` 把每个节 ID 映射到海报块、幻灯片、视频起止时间、字幕和博客段落。
 
-## 它没做的（与 PaperHarness 的差异）
+## 它没做的（与 Figo 的差异）
 
 - **人工修改不读回。**
   - 论文：作者在 PowerPoint 里修改后，"re-export without re-running the fill loop"（§2.2.2）。
@@ -83,7 +83,7 @@ paper2reel → reel.html + content_alignment.json
 - **不生成新图。** 海报的图都取自论文原图。
 - **评测缺口。** 没有消融；评审模型与生成模型同家族；PaperQuiz 细节题得分低于所有自动基线。
 
-## 对照 PaperHarness（2026-11-09）
+## 对照 Figo（2026-11-09）
 
 - 海报检查：`POSTER_CHECKS` 有 11 项，只查溢出，不查填不满。
 - 观察：检查结果不附带出问题片段的源码。

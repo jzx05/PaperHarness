@@ -1,0 +1,191 @@
+"""Arrows: how the figure draws an edge of the layout.
+
+The blueprint decides an arrow's course (straight, diagonal, bent, curved),
+its color, width, and dashes, which are measured from the pixels
+(:meth:`~figo.figure.measure.Pixels.line`); the layout adds what the
+pixels cannot say reliably: the kind of head, a head at both ends, and a
+*block* arrow (a broad filled shape, traced from the blueprint as is).
+
+Everything here is in canvas units.
+"""
+
+from __future__ import annotations
+
+import math
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+
+from figo.canvas.geometry import BBox
+from figo.canvas.svg import sub_element
+
+Point = tuple[float, float]
+
+#: Arrowhead paths in the marker's 10 x 10 box, tip at (10, 5).
+HEADS = {
+    "filled": {"d": "M 0 0 L 10 5 L 0 10 z"},
+    "open": {"d": "M 1 1 L 10 5 L 1 9", "fill": "none", "stroke_width": "1.5"},
+}
+
+
+@dataclass(frozen=True)
+class Arrow:
+    """One arrow, resolved: its course and its look."""
+
+    points: list[Point]
+    color: str
+    width: float
+    #: Dash and gap length; ``None`` when solid.
+    dash: tuple[float, float] | None = None
+    #: ``filled``, ``open``, or ``none``.
+    head: str = "filled"
+    both: bool = False
+    curve: bool = False
+    #: The traced shape of a block arrow, drawn filled instead of a line.
+    outline: list[Point] | None = None
+
+
+class Markers:
+    """Arrowheads in ``<defs>``, one per color, size, and kind, defined once."""
+
+    def __init__(self, defs: ET.Element) -> None:
+        self._defs = defs
+        self._made: dict[tuple[str, float, str], str] = {}
+
+    def ref(self, color: str, width: float, head: str) -> str:
+        """``url(#...)`` of the head for a line of this color and width."""
+        # Sized in canvas units, about six line widths long, instead of the
+        # default stroke-width units, which make a thick line's head huge.
+        size = round(min(max(width * 6.0, 10.0), 28.0), 1)
+        key = (color, size, head)
+        if key not in self._made:
+            name = "ph-arrow" if not self._made else f"ph-arrow-{len(self._made) + 1}"
+            self._made[key] = name
+            marker = sub_element(
+                self._defs, "marker", id=name, viewBox="0 0 10 10", refX=10, refY=5,
+                markerUnits="userSpaceOnUse", markerWidth=_n(size), markerHeight=_n(size),
+                orient="auto-start-reverse",
+            )  # fmt: skip
+            paint = {"fill": color, **HEADS[head]}
+            if paint["fill"] == "none":
+                paint["stroke"] = color
+            sub_element(marker, "path", **paint)
+        return f"url(#{self._made[key]})"
+
+    @property
+    def empty(self) -> bool:
+        return not self._made
+
+
+def draw(parent: ET.Element, arrow: Arrow, markers: Markers) -> ET.Element:
+    """The arrow's shape, appended to ``parent``."""
+    if arrow.outline:
+        corners = arrow.outline
+        return sub_element(
+            parent, "path", d=path_data(corners) + " Z", fill=arrow.color, stroke="none"
+        )
+    paint: dict[str, str] = {
+        "d": path_data(arrow.points, curve=arrow.curve),
+        "fill": "none",
+        "stroke": arrow.color,
+        "stroke_width": _n(arrow.width),
+    }
+    if arrow.dash:
+        paint["stroke_dasharray"] = f"{_n(arrow.dash[0])} {_n(arrow.dash[1])}"
+    if arrow.head != "none":
+        head = markers.ref(arrow.color, arrow.width, arrow.head)
+        paint["marker_end"] = head
+        if arrow.both:
+            paint["marker_start"] = head
+    return sub_element(parent, "path", **paint)
+
+
+def path_data(points: list[Point], *, curve: bool = False) -> str:
+    """Path data through ``points``: straight segments, or with ``curve`` a
+    smooth curve through every point (Catmull-Rom, as cubic Béziers)."""
+    start = f"M {_n(points[0][0])} {_n(points[0][1])}"
+    if not curve or len(points) < 3:
+        return start + "".join(f" L {_n(x)} {_n(y)}" for x, y in points[1:])
+    # Each piece runs from p1 to p2; its handles follow the tangent through
+    # the neighbors p0 and p3 (the ends repeat themselves as neighbors).
+    padded = [points[0], *points, points[-1]]
+    pieces = []
+    for p0, p1, p2, p3 in zip(padded, padded[1:], padded[2:], padded[3:], strict=False):
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        pieces.append(" C " + " ".join(f"{_n(x)} {_n(y)}" for x, y in (c1, c2, p2)))
+    return start + "".join(pieces)
+
+
+def snap(points: list[Point], source: BBox | None, target: BBox | None) -> list[Point]:
+    """Move the route's ends onto the frames' outlines.
+
+    The start moves to where the first segment, followed backwards, leaves
+    the source frame; the tip to where the last segment enters the target
+    frame. A segment that does not meet its frame ends at the nearest point
+    of the outline instead. Any direction works: diagonal segments are
+    clipped like straight ones.
+    """
+    points = list(points)
+    if source is not None:
+        points[0] = _onto(source, points[1], points[0])
+    if target is not None:
+        points[-1] = _onto(target, points[-2], points[-1])
+    return points
+
+
+def callout_lines(module: BBox, inset: BBox) -> list[tuple[Point, Point]]:
+    """Corner-to-corner lines between the facing sides of ``module`` and the
+    ``inset`` that opens it up, as zoom-in callouts are drawn."""
+    dx, dy = inset.cx - module.cx, inset.cy - module.cy
+    if abs(dy) * module.w >= abs(dx) * module.h:  # the inset lies above or below
+        my, iy = (module.y2, inset.y) if dy > 0 else (module.y, inset.y2)
+        return [((module.x, my), (inset.x, iy)), ((module.x2, my), (inset.x2, iy))]
+    mx, ix = (module.x2, inset.x) if dx > 0 else (module.x, inset.x2)
+    return [((mx, module.y), (ix, inset.y)), ((mx, module.y2), (ix, inset.y2))]
+
+
+def _onto(frame: BBox, outside: Point, end: Point) -> Point:
+    """Where the segment from ``outside`` toward ``end`` first meets ``frame``."""
+    hit = _entry(frame, outside, end)
+    if hit is not None:
+        return hit
+    # No crossing: clamp onto the nearest side of the outline.
+    x = min(max(end[0], frame.x), frame.x2)
+    y = min(max(end[1], frame.y), frame.y2)
+    candidates = [
+        (abs(x - frame.x), (frame.x, y)),
+        (abs(frame.x2 - x), (frame.x2, y)),
+        (abs(y - frame.y), (x, frame.y)),
+        (abs(frame.y2 - y), (x, frame.y2)),
+    ]
+    return min(candidates, key=lambda item: item[0])[1]
+
+
+def _entry(frame: BBox, start: Point, end: Point) -> Point | None:
+    """First point on the box of the line from ``start`` through ``end``, by slab clipping.
+
+    The parameter may run past ``end`` (an arrow drawn short of its frame is
+    extended), but not behind ``start``.
+    """
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    if math.hypot(dx, dy) < 1e-9 or frame.covers(*start):
+        return None
+    low, high = 0.0, math.inf
+    for origin, delta, lo, hi in (
+        (start[0], dx, frame.x, frame.x2),
+        (start[1], dy, frame.y, frame.y2),
+    ):
+        if abs(delta) < 1e-9:
+            if not lo <= origin <= hi:
+                return None
+            continue
+        t0, t1 = (lo - origin) / delta, (hi - origin) / delta
+        low, high = max(low, min(t0, t1)), min(high, max(t0, t1))
+    if low > high or low == math.inf:
+        return None
+    return start[0] + dx * low, start[1] + dy * low
+
+
+def _n(value: float) -> str:
+    """A coordinate with at most one decimal."""
+    return f"{round(value, 1):g}"

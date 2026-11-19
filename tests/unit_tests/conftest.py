@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from paperharness.figure.pipeline import create_pack
-from paperharness.figure.spec import FigureSpec
-from paperharness.figure.toolkit import FigureToolkit
-from paperharness.pack import FigureOptions, Pack
+from figo.figure.pipeline import create_pack
+from figo.figure.spec import FigureSpec
+from figo.figure.toolkit import FigureToolkit
+from figo.pack import FigureOptions, Pack
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, spec_data
 
 #: One image model, never reached: :func:`fake_image_model` answers for it.
@@ -45,15 +45,15 @@ def isolated_home(
     """
     home = tmp_path_factory.mktemp("home")
     (home / "config.toml").write_text(TEST_CONFIG, encoding="utf-8")
-    monkeypatch.setenv("PAPERHARNESS_HOME", str(home))
+    monkeypatch.setenv("FIGO_HOME", str(home))
     return home
 
 
 @pytest.fixture(autouse=True)
 def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """Every candidate is the demo's blueprint; the calls are recorded, nothing is sent."""
-    from paperharness.figure import asset_tools, blueprint
-    from paperharness.imagegen import ImageResult
+    from figo.figure import asset_tools, blueprint
+    from figo.imagegen import ImageResult
 
     calls: list[dict[str, Any]] = []
     png = (DEMO_DIR / "blueprint.png").read_bytes()
@@ -135,7 +135,7 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
 @pytest.fixture
 def measure(renderer, tmp_path: Path) -> Callable[[str], object]:
     """Measure SVG source in the browser and return its scene."""
-    from paperharness.canvas.svg import annotate_indices, parse_svg
+    from figo.canvas.svg import annotate_indices, parse_svg
 
     def run(svg: str):
         output = renderer.render_svg(

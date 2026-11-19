@@ -1,6 +1,6 @@
-# Working on PaperHarness
+# Working on Figo
 
-PaperHarness is a personal, Linux-first tool that turns a paper (arXiv ID,
+Figo is a personal, Linux-first tool that turns a paper (arXiv ID,
 LaTeX project, or PDF) or a clear idea into an editable SVG method figure,
 exported to PDF, PNG, and PPTX. An image model draws the blueprint the user
 picks; a coding agent reproduces it as SVG; a fixed set of mature tools
@@ -19,33 +19,33 @@ disagreements with documentation instead of assuming either is correct.
 
 ## Repository map
 
-- `paperharness/planner/`: planner registry and adapters (Claude Agent SDK,
+- `figo/planner/`: planner registry and adapters (Claude Agent SDK,
   Codex SDK, DeepSeek Harness SDK, scripted replay), shared runtime helpers,
   and the MCP bridges (stdio, in-process HTTP). See `docs/agents.md`.
-- `paperharness/tools/`: tool declarations, toolkit dispatch and
+- `figo/tools/`: tool declarations, toolkit dispatch and
   observation, the gate's stop protocol, shared file tools and their path
   policy.
-- `paperharness/canvas/`: the measuring environment: SVG parsing, the
+- `figo/canvas/`: the measuring environment: SVG parsing, the
   browser renderer (measurement and PDF printing), scene model, checks,
   diffs, overlays.
-- `paperharness/figure/`: the method-figure task: spec, the blueprint
+- `figo/figure/`: the method-figure task: spec, the blueprint
   (candidates, layout, pixel measurement, compile), style inputs (references,
   favorites, built-in styles), the visual review, gate, the spec and figure
   toolkits, semantic edit operations, prompts and skills, the pipeline from
   pack to delivery, the report, and the model-facing guides and template.
-- `paperharness/pack.py`: one directory per figure task (inputs, references,
+- `figo/pack.py`: one directory per figure task (inputs, references,
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
-- `paperharness/sources/`: PDF and idea extraction, masking, sketch crops.
-- `paperharness/assets/`: local assets, independent of the figure task: vector
+- `figo/sources/`: PDF and idea extraction, masking, sketch crops.
+- `figo/assets/`: local assets, independent of the figure task: vector
   icons (local folder and CDN), isolated pictures drawn by an image model with
   their background cleared, and their provenance.
-- `paperharness/imagegen.py`: the image models (gpt-image and Gemini, set in
-  `config.toml`) that draw the blueprint candidates; `paperharness/ocr.py`
+- `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
+  `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
-- `paperharness/session/`: revision history and the agent-session runner.
-- `paperharness/evaluation/`: run records, and judging figures against
-  PaperBanana-Bench originals with the configured judge (`paperharness eval`).
-- `paperharness/prompt/`, `cli/`, `utils/`: prompt rendering, entry points,
+- `figo/session/`: revision history and the agent-session runner.
+- `figo/evaluation/`: run records, and judging figures against
+  PaperBanana-Bench originals with the configured judge (`figo eval`).
+- `figo/prompt/`, `cli/`, `utils/`: prompt rendering, entry points,
   helpers (pinned Hugging Face downloads in `utils/hub.py`).
 - `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
   figure's text face, TeX Gyre Termes regular and bold,
@@ -70,8 +70,8 @@ disagreements with documentation instead of assuming either is correct.
 - The figure spec is frozen once written. No code path may let the agent
   change it during a run; coverage of the spec is part of the gate.
 - The representation contract is shared by code, prompts, and guides. Change
-  `docs/representation.md`, `paperharness/figure/guides/svg_conventions.md`,
-  and `paperharness/canvas/svg.py` together.
+  `docs/representation.md`, `figo/figure/guides/svg_conventions.md`,
+  and `figo/canvas/svg.py` together.
 - Linux first. Read and write text as UTF-8 explicitly, use `pathlib`, and
   support non-ASCII paths (the user's projects live under `科研项目`). Depend
   only on pip-installable packages plus Playwright's bundled Chromium: no
@@ -122,16 +122,16 @@ Read the relevant skill when the task calls for it.
 | Select and run checks for a change and report evidence | [verify-change](.agents/skills/verify-change/SKILL.md) |
 | Run the dev set or the PaperBanana-Bench regression and report results | [run-devset](.agents/skills/run-devset/SKILL.md) |
 | Connect a new coding agent as a planner backend | [add-planner](.agents/skills/add-planner/SKILL.md) |
-| Plan a figure with the user and write a brief for `paperharness new` (`/figure-brief`) | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
+| Plan a figure with the user and write a brief for `figo new` (`/figure-brief`) | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
 | Run one real figure end to end and report it (`/run-figure`) | [run-figure](.agents/skills/run-figure/SKILL.md) |
 
 The product's own agent sessions follow the skills in
-`paperharness/figure/skills/`: process skills (`intent`, `image-prompt`,
+`figo/figure/skills/`: process skills (`intent`, `image-prompt`,
 `read-exemplar`, `trace-blueprint`), layout skills (`layout-*`), and domain styles
 (`style-*`); `metadata.phases` in each front matter names the sessions that
 list it. Their prompts state the task, the tools, and the rules the harness
 checks; the skills hold how to work, and each rule is written once. Every
-backend gets the same mechanism (`paperharness/skills.py`, `docs/skills.md`):
+backend gets the same mechanism (`figo/skills.py`, `docs/skills.md`):
 the prompt lists the phase's skills by name and description, and the agent
 reads one with `read_skill` when its task matches. Development skills live in
 `.agents/skills/`. `.claude/skills` links to that directory and `CLAUDE.md`

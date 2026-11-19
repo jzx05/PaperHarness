@@ -6,7 +6,7 @@
 
 默认是 `tex-gyre-termes`（Times 一类的衬线体）：标签和公式都用 TeX Gyre Termes（2026-11-17 定，取代原来的 Liberation Sans）。蓝本仍用生图模型自己的字体，只有 SVG 换成 Termes。
 
-- **随素材包走。** 画布根节点的字体栈是 `PH Termes, TeX Gyre Termes, Times New Roman, serif`，`<defs><style>` 里的 `@font-face` 把 `PH Termes` 指向素材包的 `assets/fonts/`，所以图不依赖看图的机器装了什么字体。字体文件随仓库放在 `fonts/`（GUST 字体许可证，允许再分发），开始画图时复制进素材包（`paperharness/fonts/files.py`），运行时不需要 TeX，也不需要联网。
+- **随素材包走。** 画布根节点的字体栈是 `PH Termes, TeX Gyre Termes, Times New Roman, serif`，`<defs><style>` 里的 `@font-face` 把 `PH Termes` 指向素材包的 `assets/fonts/`，所以图不依赖看图的机器装了什么字体。字体文件随仓库放在 `fonts/`（GUST 字体许可证，允许再分发），开始画图时复制进素材包（`figo/fonts/files.py`），运行时不需要 TeX，也不需要联网。
 - **转成 TrueType。** Termes 发布的是 CFF 轮廓的 OpenType，Chromium 打印 PDF 时把这种字体存成 Type 3，门槛不认（会议的 PDF 检查器，比如 IEEE PDF eXpress，也不认）。所以仓库里放的是用 fontTools 转成 TrueType 二次曲线的版本（误差不超过 1/1000 em，做法见 `fonts/README.md`），Chromium 把它作为子集 TrueType 嵌进 PDF，文字可以复制。
 - **字号。** 编译器测的是蓝本字体的字号，按大写字高换算到 Termes：`× 0.716 / 0.662`，两种字体的大写字母一样高。
 - **字重跟蓝本。** 测量从墨迹里量笔画粗细（水平墨迹段长度的中位数 ÷ 字号）：常规体约 0.09–0.11 em，粗体 0.15 以上，超过 0.13 的文字块写 `font-weight="bold"`，其余是常规体。
@@ -26,7 +26,7 @@
 选择字体集：
 
 ```bash
-paperharness new paper.pdf --font latin-modern
+figo new paper.pdf --font latin-modern
 ```
 
 ```toml
@@ -39,7 +39,7 @@ set = "tex-gyre-termes"
 
 ## 怎么加载字体
 
-字体集只存名字，不存路径。`fontspec` 接受两种名字：fontconfig 认识的字体族名（`Liberation Sans`、`Latin Modern Math`），或 TeX Live 自己能找到的文件名（`STIXTwoMath-Regular.otf`）。哪种可用取决于发行版怎么装它。`tests/unit_tests/paperharness/fonts` 对每个字体集编译一个公式，这台机器加载不了的集会在那里失败，而不是在付费的绘图会话里。
+字体集只存名字，不存路径。`fontspec` 接受两种名字：fontconfig 认识的字体族名（`Liberation Sans`、`Latin Modern Math`），或 TeX Live 自己能找到的文件名（`STIXTwoMath-Regular.otf`）。哪种可用取决于发行版怎么装它。`tests/unit_tests/figo/fonts` 对每个字体集编译一个公式，这台机器加载不了的集会在那里失败，而不是在付费的绘图会话里。
 
 `liberation-sans` 的数学部分：先用 Latin Modern Math（符号、运算符、`\mathcal`、`\mathbb`），再把 `\mathup` 和 `\mathit` 的拉丁字母、希腊字母和数字换成 Liberation Sans，所以变量 `\hat{y}_t`、希腊字母和 `\text{...}` 都和标签同一个字体。符号仍来自 Latin Modern Math，笔画比字母略细。
 

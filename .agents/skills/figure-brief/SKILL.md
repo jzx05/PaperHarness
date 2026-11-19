@@ -1,6 +1,6 @@
 ---
 name: figure-brief
-description: Grill the user about a method figure they want, in rounds with recommended answers, and write a complete brief (with a detailed image prompt) that `paperharness new` can take as its idea. Use when someone wants to plan a figure, says "grill me about the figure", or brings a rough or long image prompt to refine.
+description: Grill the user about a method figure they want, in rounds with recommended answers, and write a complete brief (with a detailed image prompt) that `figo new` can take as its idea. Use when someone wants to plan a figure, says "grill me about the figure", or brings a rough or long image prompt to refine.
 ---
 
 # Figure brief: settle the figure with the user, then write it down
@@ -8,9 +8,9 @@ description: Grill the user about a method figure they want, in rounds with reco
 The product asks a few questions itself (the `intent` skill of the spec
 session), but a planning conversation with you can go deeper and is cheaper to
 iterate. The output is one Markdown file the user hands to
-`paperharness new <brief.md>`; the spec session then treats it as the user's
+`figo new <brief.md>`; the spec session then treats it as the user's
 intent and distills it into the image prompts
-(`paperharness/figure/skills/image-prompt/SKILL.md`). Write the brief in
+(`figo/figure/skills/image-prompt/SKILL.md`). Write the brief in
 English: everything that reaches the figure is English (CLAUDE.md).
 
 ## Read first
@@ -56,12 +56,12 @@ project, never inside `packs/`). Structure:
 1. One paragraph: the paper, the figure's message, the venue.
 2. The decisions, one bullet each, with the answer that settled it.
 3. **Image prompt**: a distilled brief in the spirit of the image-prompt
-   skill and the system prompt (`paperharness/figure/image_system.md`): the
+   skill and the system prompt (`figo/figure/image_system.md`): the
    method's core, short labels, only key symbols, and how the figure should
    look. Not everything the paper says.
 
 Show the user the brief, apply their corrections, then give the command:
 
 ```bash
-paperharness new <brief.md> --aspect <W:H from [image] aspects>
+figo new <brief.md> --aspect <W:H from [image] aspects>
 ```

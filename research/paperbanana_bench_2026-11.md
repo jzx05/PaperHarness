@@ -186,12 +186,12 @@
 
 - 类别间的差别是定性的（每类只看了 5–6 张）：vision_perception 看的 5 张全部含照片或医学图像；agent_reasoning 与 generative_learning 有一半以上是干净框图或曲线；science_applications 以 3D 分子、脑图和公式为主。
 - 辅助指标：对全部 292 张图统计量化为 4096 色后占比 ≥0.05% 的色数。目测有照片的 9 张里 5 张 ≥80 色，目测无照片的 8 张里 1 张。按该阈值全集有 67 张（23%）。这个指标漏掉小面积的照片，只能当下界，不当估计。
-- 对 PaperHarness 的含义：蓝本里的插图靠从生成蓝本裁剪、由工具放置（M5）；照片与 3D 渲染没有矢量等价物，只能作为位图素材处理；公式则由门槛里的规格公式排版。所以这 30 条里约 4 成会走"裁剪位图"路径，3 成会压力测试公式排版，评测结果需要按这两个标签拆开看，见 §5.1。
+- 对 Figo 的含义：蓝本里的插图靠从生成蓝本裁剪、由工具放置（M5）；照片与 3D 渲染没有矢量等价物，只能作为位图素材处理；公式则由门槛里的规格公式排版。所以这 30 条里约 4 成会走"裁剪位图"路径，3 成会压力测试公式排版，评测结果需要按这两个标签拆开看，见 §5.1。
 
-## 4. 与 PaperHarness 现状的对接事实（本次读代码）
+## 4. 与 Figo 现状的对接事实（本次读代码）
 
-- `paperharness new <input> --aspect … --no-ask --pack DIR`：输入可为 `.md` 或 `.txt` 的 idea（`paperharness/cli/main.py` 帮助文本、`paperharness/sources/inputs.py` 的 `IDEA_SUFFIXES`）。
-- idea 读入后按 ATX 标题切段，`read_paper` 每次默认最多返回 20,000 字符（`paperharness/sources/paper.py`）。
+- `figo new <input> --aspect … --no-ask --pack DIR`：输入可为 `.md` 或 `.txt` 的 idea（`figo/cli/main.py` 帮助文本、`figo/sources/inputs.py` 的 `IDEA_SUFFIXES`）。
+- idea 读入后按 ATX 标题切段，`read_paper` 每次默认最多返回 20,000 字符（`figo/sources/paper.py`）。
 - `--aspect` 必须和 `[image] aspects` 里某档相差不到 1%（`imagegen.py` 的 `ASPECT_TOLERANCE = 0.01`、`aspect_problem`），否则报错 "not one the image models draw"。本机配置包含 `3:2`、`16:9`、`21:9`，三档都可用；因此**不能把原图的真实比（如 2.26）直接传进去**。
 - 评审设计已定于 `docs/design.md` §11：`google/gemini-3.1-pro-preview` 经 CommonStack，两两对比，交换左右位置，各跑 3 次，裁判不能和生成方同一家。§20 仍记着"CommonStack 的 key 2026-11-10 试过，Gemini 也返回 403"，评审接口未定。
 - 现有技能 [run-devset](../.agents/skills/run-devset/SKILL.md) 写的成本是"一条致密图约 US$4、20–40 分钟，每篇跑 3 次"（2026-11，项目内记录，本次没有重测）。
@@ -219,7 +219,7 @@
 关于"图注泄露答案"：
 
 - 在官方协议里所有系统都拿到图注，所以我们也给，才与协议一致。
-- 泄露确实存在，而且比"图注"本身更广（本次实测）：138 条的方法节里原样含图注开头 60 个字符，260 条提到本图的图号，93 条的图注直接写出分块（(a)(b)）。因此图注会决定一部分版式，PaperHarness 的相对优势应在"同样拿到图注的基线"之间比较（§5.4）。
+- 泄露确实存在，而且比"图注"本身更广（本次实测）：138 条的方法节里原样含图注开头 60 个字符，260 条提到本图的图号，93 条的图注直接写出分块（(a)(b)）。因此图注会决定一部分版式，Figo 的相对优势应在"同样拿到图注的基线"之间比较（§5.4）。
 - 第三方的 [PaperBananaBench-Intent](https://huggingface.co/datasets/limhyeonseok/PaperBananaBench-Intent) 提供了"只给一句话意图"和"不给任何提示"两种较弱的输入。它是第三方、2026-11-13 新出、意图句没有人工检查，所以不建议放进主评测，最多作为次要实验。
 - 长度：这 30 条的方法节在 902–4,987 词，按 Markdown 标题切段后每段远小于 20,000 字符，不会触发 `read_paper` 的截断。
 
@@ -264,7 +264,7 @@
 **怎么放在官方数字旁边而不声称可比**
 
 1. 报告里单列一张表，列：系统、评审（模型 ID 与日期）、样本数与抽样规则、输入、分数。官方行写"作者报告，评审为 Gemini-3-Pro / gemini-3.1-pro-preview，292 条，未复现"；我们行写"本次 30 条，评审 X"。表头旁写一行："评审、样本集与输入都不同，数字不可比，仅作量级参考。"
-2. **加一个同评审的基线**：在同一 30 条、同一图注与方法节、同一比例档上，用与蓝本相同的生图模型直接出图（官方的 vanilla 基线：方法节加图注，一步出图），用同一评审、同一流程评一遍。这样我们报告的是"PaperHarness 减 vanilla 的差值"，与文献里的差值对照：PaperBanana 对 vanilla NB Pro，原论文 +17.0（60.2−43.2），Crafter 论文的评审下 +13.5（35.96−22.43），Interact 下 +27.9（50.3−22.4）。（差值由我从作者报告的数字相减得出。）差值比绝对值稳，但同样不保证可比；它也只在 30 条上，标准误约 8 分。
+2. **加一个同评审的基线**：在同一 30 条、同一图注与方法节、同一比例档上，用与蓝本相同的生图模型直接出图（官方的 vanilla 基线：方法节加图注，一步出图），用同一评审、同一流程评一遍。这样我们报告的是"Figo 减 vanilla 的差值"，与文献里的差值对照：PaperBanana 对 vanilla NB Pro，原论文 +17.0（60.2−43.2），Crafter 论文的评审下 +13.5（35.96−22.43），Interact 下 +27.9（50.3−22.4）。（差值由我从作者报告的数字相减得出。）差值比绝对值稳，但同样不保证可比；它也只在 30 条上，标准误约 8 分。
 3. 不要报告"超过人类 X 分"的说法：官方数字里 50 表示与人工图持平，但评审、提示词标签与 SVG 栅格化都与官方不同。
 4. 报告里要附：运行配置（`[image]` 表、模型、浏览器版本，去掉密钥）、抽样种子与数据集提交号、栅格化尺寸、judge 的原始输出路径。
 
@@ -288,4 +288,4 @@
 - [PaperBanana-Interact, arXiv 2608.30241 v1](https://arxiv.org/html/2608.30241v1)；[Crafter, arXiv 2605.30611 v1](https://arxiv.org/html/2605.30611v1)；[DiagramBank, arXiv 2604.20857 v3](https://arxiv.org/html/2604.20857v3)
 - [xqwu/MTPaperBananaBench](https://huggingface.co/datasets/xqwu/MTPaperBananaBench)；[limhyeonseok/PaperBananaBench-Intent](https://huggingface.co/datasets/limhyeonseok/PaperBananaBench-Intent)
 - 模型状态（搜索摘要，未直连）：[Gemini deprecations](https://ai.google.dev/gemini-api/docs/deprecations)、[Gemini Nano Banana 2.1](https://ai.google.dev/gemini-api/docs/models/gemini-nano-banana-2.1)、[Gemini API changelog](https://ai.google.dev/gemini-api/docs/changelog)
-- 本仓库：`docs/design.md` §11、§17、§20；`paperharness/cli/main.py`；`paperharness/imagegen.py`；`paperharness/sources/paper.py`；`.agents/skills/run-devset/SKILL.md`
+- 本仓库：`docs/design.md` §11、§17、§20；`figo/cli/main.py`；`figo/imagegen.py`；`figo/sources/paper.py`；`.agents/skills/run-devset/SKILL.md`

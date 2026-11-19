@@ -1,6 +1,6 @@
 # 开发指南
 
-PaperHarness 只供个人使用。本文是开发约定，项目定位和各项决策见 [docs/design.md](docs/design.md)。
+Figo 只供个人使用。本文是开发约定，项目定位和各项决策见 [docs/design.md](docs/design.md)。
 
 ## 环境
 
@@ -19,8 +19,8 @@ pre-commit install
 
 - **改动聚焦**：功能、重构、全仓清理分开提交。
 - **精简可读**：一个模块只做一件事，命名直白，控制流直接，不为假想的需求加选项。设计不再需要的代码直接删掉，不留开关。
-- **代码放对位置**：方法图专属的放在 `paperharness/figure/`，通用的放在 `paperharness/` 下职责匹配的模块。修改共享接口前，先检查所有调用方和子类。
-- **可选依赖在使用处导入**：agent SDK、`mcp`、Playwright、PyMuPDF 都在用到的地方导入，保证 `import paperharness` 和 `--help` 在只装核心依赖时也能工作。
+- **代码放对位置**：方法图专属的放在 `figo/figure/`，通用的放在 `figo/` 下职责匹配的模块。修改共享接口前，先检查所有调用方和子类。
+- **可选依赖在使用处导入**：agent SDK、`mcp`、Playwright、PyMuPDF 都在用到的地方导入，保证 `import figo` 和 `--help` 在只装核心依赖时也能工作。
 - **Windows 优先**：
   - 文本文件一律显式用 UTF-8 读写，路径用 `pathlib`，并支持中文路径。
   - 只依赖 pip 能装的库和系统自带的 Edge，不引入 poppler、Ghostscript、LibreOffice、fontconfig、cairo，也不依赖 WSL。

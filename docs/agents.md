@@ -1,8 +1,8 @@
 # 接入 agent
 
-PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入新的 agent 不需要改动环境本身：
+Figo 把 agent 和环境之间的契约收窄成两件事，因此接入新的 agent 不需要改动环境本身：
 
-1. **工具一律走 MCP。** 所有 harness 工具都通过 MCP 暴露（`paperharness/planner/mcp_server.py`，支持 stdio 和本地 streamable HTTP），工具名统一为 `mcp__paperharness__<tool>`。任何支持 MCP 的 agent 都能直接使用。
+1. **工具一律走 MCP。** 所有 harness 工具都通过 MCP 暴露（`figo/planner/mcp_server.py`，支持 stdio 和本地 streamable HTTP），工具名统一为 `mcp__figo__<tool>`。任何支持 MCP 的 agent 都能直接使用。
 2. **判定一律由 toolkit 记录。** `finish`、门槛、revision、工具调用计数、打回次数都在 toolkit 一侧记录，不需要去解析各家 agent 的输出格式。
 
 接入一个 agent，只需要回答三个问题：怎么启动它（SDK、CLI 还是 ACP）；怎么把 MCP server 告诉它；怎么把领域说明放进它的系统提示词。
@@ -30,7 +30,7 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 - `finish` 和 Stop hook 共用一个打回计数，一个会话最多打回三次（`MAX_GATE_REFUSALS`）。之后放行，素材包标"待你判定"。
 - `--allow-bash` 给 Claude Code 开 Bash。Bash 不经过这些 hook，规则会变弱，一般不要开。
 - harness 的通用文件工具（`read_text_file`、`write_text_file`、`list_dir`、`view_image`）给没有自带文件工具、或者自带工具不经过 hook 的后端用：Codex 和 DSH 自己改文件时 harness 看不到，`write_text_file` 是受约束、会记版本的写法，所以保留。Claude Code 自己的 Read、Write、Edit 已经经过上面这些 hook，两套功能重复，所以它的会话不注册这 4 个（`Planner.hooked_file_tools`，2026-11-18 起）。
-- `paperharness mcp` 把绘图工具挂到交互式会话上，这种用法不执行三条规则。
+- `figo mcp` 把绘图工具挂到交互式会话上，这种用法不执行三条规则。
 
 ## Claude Code（默认）
 
@@ -56,30 +56,30 @@ PaperHarness 把 agent 和环境之间的契约收窄成两件事，因此接入
 
 ## DeepSeek Harness
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT 协议）是 DeepSeek 的 agent 运行时。官方 Python SDK 通过 stdio 上的 JSON-RPC 驱动随包附带的 `dsh`。PaperHarness 的做法是：生成一个 Cordis patch，插入一行 `@deepseek-ai/dsh-mcp-client`，指向本地 HTTP MCP server；dsh 会把 harness 工具和它自己的原生工具一起交给模型。这与 RPent 接入 DeepSeek Harness 的方式一致（[RPent PR #330](https://github.com/RLinf/RPent/pull/330)）。
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT 协议）是 DeepSeek 的 agent 运行时。官方 Python SDK 通过 stdio 上的 JSON-RPC 驱动随包附带的 `dsh`。Figo 的做法是：生成一个 Cordis patch，插入一行 `@deepseek-ai/dsh-mcp-client`，指向本地 HTTP MCP server；dsh 会把 harness 工具和它自己的原生工具一起交给模型。这与 RPent 接入 DeepSeek Harness 的方式一致（[RPent PR #330](https://github.com/RLinf/RPent/pull/330)）。
 
 ```bash
 UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple uv pip install -e ".[dsh]"
 
-paperharness new path/to/paper.pdf --planner dsh --model deepseek-flash
+figo new path/to/paper.pdf --planner dsh --model deepseek-flash
 ```
 
 凭据有两种提供方式，任选其一：
 
 - 设置 `DEEPSEEK_API_KEY` 环境变量；需要时再设置 `DEEPSEEK_BASE_URL`。
-- 使用 harness home 里保存的登录凭据。默认 home 是 `~/.paperharness/dsh-home`，与个人的 `~/.dsh` 分开；也可以设置 `PAPERHARNESS_DSH_HOME`。在该 home 下按 dsh 文档完成一次登录即可。若想直接复用个人 home，传 `--planner-option dsh_home=~/.dsh`；这样会话记录也会写进这个目录。
+- 使用 harness home 里保存的登录凭据。默认 home 是 `~/.figo/dsh-home`，与个人的 `~/.dsh` 分开；也可以设置 `FIGO_DSH_HOME`。在该 home 下按 dsh 文档完成一次登录即可。若想直接复用个人 home，传 `--planner-option dsh_home=~/.dsh`；这样会话记录也会写进这个目录。
 
 `--planner-option KEY=VALUE` 可用的键：
 
 | 键 | 含义 | 默认 |
 | --- | --- | --- |
-| `dsh_home` | harness home（profile、凭据、会话） | `~/.paperharness/dsh-home` |
+| `dsh_home` | harness home（profile、凭据、会话） | `~/.figo/dsh-home` |
 | `provider` | provider 路由 | `deepseek-official` |
 | `profile` | dsh profile | `sdk` |
 | `max_tokens` | 单次请求的输出 token 上限 | 由 provider 决定 |
 | `patch` | 额外的 Cordis patch 文件，逗号分隔 | — |
 | `system_prompt` | `instructions`（经 MCP server instructions）或 `message`（拼在首条消息前） | `instructions` |
-| `session_id` | dsh 会话 id | `paperharness-<运行目录名>` |
+| `session_id` | dsh 会话 id | `figo-<运行目录名>` |
 
 `--model` 和 `--effort` 对应 SDK 的 `model` 和 `reasoning_effort`。不指定时沿用 SDK 的默认值（`deepseek-v4-flash`，纯文本，见下）。
 
@@ -95,16 +95,16 @@ paperharness new path/to/paper.pdf --planner dsh --model deepseek-flash
 
 ## 接入新的 agent
 
-1. **先在交互模式下试用。** 对一个已经有冻结规格的素材包运行 `paperharness mcp <素材包>`，再用该 agent 的 `mcp add` 挂上，确认工具可用、图片结果能显示。
-2. **编写 planner。** 新建 `paperharness/planner/<agent>.py`，实现 `Planner.solve` 和 `from_context`：
+1. **先在交互模式下试用。** 对一个已经有冻结规格的素材包运行 `figo mcp <素材包>`，再用该 agent 的 `mcp add` 挂上，确认工具可用、图片结果能显示。
+2. **编写 planner。** 新建 `figo/planner/<agent>.py`，实现 `Planner.solve` 和 `from_context`：
    - agent 需要 URL 连接时复用 `HttpMcpServer`，stdio 或进程内连接用 `build_server`；
    - 用 `runtime.TranscriptWriter` 记录 transcript，用 `loopback_environment()` 让本地连接绕过代理；
    - 以 `toolkit.finish_result` 作为 finish 的唯一来源；
    - 有 hook 机制的 agent 接上 `guard_edit`、`guard_read`、`after_edit`、`before_stop`；没有的，每轮结束后调用 `before_stop`，返回消息就再来一轮。
-3. **注册。** 在 `paperharness/planner/registry.py` 的 `BUILTIN_PLANNERS` 里加一行；或者在外部包里声明 entry point：
+3. **注册。** 在 `figo/planner/registry.py` 的 `BUILTIN_PLANNERS` 里加一行；或者在外部包里声明 entry point：
 
    ```toml
-   [project.entry-points."paperharness.planners"]
+   [project.entry-points."figo.planners"]
    my_agent = "my_package.planner:MyAgentPlanner"
    ```
 

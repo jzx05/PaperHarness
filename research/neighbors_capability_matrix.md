@@ -1,4 +1,4 @@
-# 近邻系统能力矩阵：PaperHarness 定位核查
+# 近邻系统能力矩阵：Figo 定位核查
 
 - 核验日期：2026-11-09
 - 对象：Crafter（arXiv 2605.30611）、LiveFigure（2605.23527）、ResearchStudio-Reel（2607.04438）为主；AutoFigure-Edit（2603.06674）、PosterVisor（2609.17326）为次要。另补充核查 PaperBanana-Interact（2608.30241），不在原清单，但与多轮编辑直接相关。
