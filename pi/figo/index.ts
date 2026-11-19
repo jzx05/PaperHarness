@@ -68,6 +68,10 @@ export default function figo(pi: ExtensionAPI): void {
 			parameters: tool.input_schema as any,
 			// Off outside a figure phase; each phase turns on its own tools.
 			defaultActive: false,
+			// pi runs one response's tool calls in parallel unless one of them is
+			// sequential. figo's tools read what pi's write/edit just changed
+			// (write layout.json, then preview it), so a batch with them runs in order.
+			executionMode: "sequential",
 			async execute(_id, params) {
 				if (!bridge) throw new Error("no figure task is running");
 				const result = await bridge.request("call_tool", { name: tool.name, arguments: params });
