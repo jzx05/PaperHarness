@@ -61,10 +61,12 @@ def test_paper_runs_the_spec_phase_in_pi(tmp_path: Path, monkeypatch) -> None:
         pi.terminate()
         pi.wait(timeout=30)
 
-    assert tools[:4] == [
+    # confirm_brief reads the note written in the same response: run in order, it finds it.
+    assert tools[:5] == [
         ("ls", False),
         ("read_skill", False),
         ("write", False),
+        ("confirm_brief", False),
         ("write", True),
     ]
     (pack,) = (home / "packs").iterdir()
@@ -73,6 +75,6 @@ def test_paper_runs_the_spec_phase_in_pi(tmp_path: Path, monkeypatch) -> None:
     (result,) = pack.glob(".figo/runs/*/result.json")
     record = json.loads(result.read_text(encoding="utf-8"))
     assert record["planner"] == "pi"
-    assert record["tool_calls"] == {"read_skill": 1}
+    assert record["tool_calls"] == {"read_skill": 1, "confirm_brief": 1}
     assert record["gate_refusals"] >= 1
     assert record["planner_stats"]["model"] == "faux/script"

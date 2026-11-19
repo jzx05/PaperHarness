@@ -2,8 +2,9 @@
 //
 // Loaded next to the figo extension with `pi -e`, it registers the provider
 // `faux` whose model `script` plays a short spec phase without a network: it
-// lists the pack, reads a skill through figo, writes a note, tries to write
-// outside the pack, then only answers in text, so the gate decides the end.
+// lists the pack, reads a skill through figo, writes a note and has figo
+// confirm it in the same response, tries to write outside the pack, then only
+// answers in text, so the gate decides the end.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
@@ -13,7 +14,11 @@ export default function (pi: ExtensionAPI): void {
 	const steps = [
 		fauxAssistantMessage(fauxToolCall("ls", {}), { stopReason: "toolUse" }),
 		fauxAssistantMessage(fauxToolCall("read_skill", { name: "intent" }), { stopReason: "toolUse" }),
-		fauxAssistantMessage(fauxToolCall("write", { path: "notes/brief.md", content: "# Brief\n" }), { stopReason: "toolUse" }),
+		// One response that writes a file and has figo read it: the call order must hold.
+		fauxAssistantMessage(
+			[fauxToolCall("write", { path: "notes/brief.md", content: "# Brief\n" }), fauxToolCall("confirm_brief", {})],
+			{ stopReason: "toolUse" },
+		),
 		fauxAssistantMessage(fauxToolCall("write", { path: "../outside.txt", content: "no" }), { stopReason: "toolUse" }),
 	];
 	// Once the script runs out, every reply ends the turn, so the gate decides.
