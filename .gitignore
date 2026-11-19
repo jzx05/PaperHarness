@@ -16,12 +16,12 @@ dist/
 
 # The user's data lives in the checkout but never in git (docs/design.md §16):
 # the packs, downloads, the dev-set papers, and config.toml, which holds API keys.
-# Evaluation results (evaluations/) are committed: they hold scores, never keys.
+# Evaluation results (evaluations/) and the exemplar library (library/) are
+# committed: scores and reviewed figures, never keys.
 /packs/
 /cache/
 /devset
 /preferences/
-/library/
 /config.toml
 
 uv.lock

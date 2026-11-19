@@ -92,10 +92,12 @@ disagreements with documentation instead of assuming either is correct.
   flow direct; make resource ownership explicit (the CLI owns renderers).
 - Secrets and data: never log, print, or persist API keys or relay tokens.
   The user's data lives in the checkout but stays out of git: `config.toml`
-  (it holds API keys), the packs, `devset/` (dev-set papers), and the
-  library are all ignored. Never commit them or copy them elsewhere.
-  Evaluation results (`evaluations/`) are committed, so scores stay
-  traceable; they record the judge's model and route, never its key.
+  (it holds API keys), the packs, and `devset/` (dev-set papers) are
+  ignored. Never commit them or copy them elsewhere. Evaluation results
+  (`evaluations/`) are committed, so scores stay traceable; they record the
+  judge's model and route, never its key. The exemplar library (`library/`,
+  the reviewed figures and their analyses) is committed too, since
+  2026-11-19; the repository is private.
 - Write prose about current behavior and real constraints; mark planned
   behavior with its milestone. In Chinese docs, translate meaning into natural
   Chinese and keep identifiers unchanged.
