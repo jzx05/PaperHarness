@@ -286,6 +286,19 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evaluate.set_defaults(handler=_cmd_eval)
 
+    ideas = commands.add_parser(
+        "ideas", help="write PaperBanana-Bench test items as idea files to run"
+    )
+    ideas.add_argument(
+        "items", nargs="*", metavar="ID", help="test-split ids (default: all)"
+    )
+    ideas.add_argument(
+        "--out",
+        type=Path,
+        help="folder (default: <home>/devset/paperbanana/ideas)",
+    )
+    ideas.set_defaults(handler=_cmd_ideas)
+
     doctor = commands.add_parser(
         "doctor", help="check what this checkout needs before a run"
     )
@@ -574,6 +587,16 @@ def _interruptible(asker: Asker | None) -> Iterator[None]:
         yield
     finally:
         signal.signal(signal.SIGINT, previous)
+
+
+def _cmd_ideas(args: argparse.Namespace) -> int:
+    from figo.evaluation.paperbanana import write_ideas
+    from figo.utils.config import home_dir
+
+    out = args.out or home_dir() / "devset" / "paperbanana" / "ideas"
+    written = write_ideas(out, args.items)
+    print(json.dumps({"ideas": len(written), "folder": str(out)}))
+    return 0
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:

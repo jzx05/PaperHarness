@@ -14,7 +14,7 @@ from PIL import Image
 
 from figo.evaluation import paperbanana
 from figo.evaluation.judge import Judge
-from figo.evaluation.paperbanana import BenchItem, compare, overall
+from figo.evaluation.paperbanana import BenchItem, compare, idea_markdown, overall
 
 
 def _png(width: int) -> bytes:
@@ -168,3 +168,13 @@ def test_bench_items_come_from_the_pinned_test_split(monkeypatch) -> None:
     )
     with pytest.raises(ValueError, match="test_9"):
         paperbanana.bench_items(["test_9"], transport=hub)
+
+
+def test_an_idea_keeps_the_method_without_its_picture_links() -> None:
+    content = "We denoise.\n\n![](images/a.jpg)  \n\n# 3.1 Encoder\nIt encodes.\n"
+    idea = idea_markdown("3 Method", "Figure 2: the pipeline. ", content)
+    assert idea == (
+        "# 3 Method\n\n## Figure caption (what the figure must convey)\n\n"
+        "Figure 2: the pipeline.\n\n## Method section\n\n"
+        "We denoise.\n\n# 3.1 Encoder\nIt encodes.\n"
+    )
