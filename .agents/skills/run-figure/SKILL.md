@@ -1,6 +1,6 @@
 ---
 name: run-figure
-description: Run PaperHarness end to end on one paper or brief with the real image model and agent, watch it, and report the blueprint, the compiled and final figures, the gate, and the cost. Use when asked to run a real figure, try a change on a real input, or reproduce a run.
+description: Run Figo end to end on one paper or brief with the real image model and agent, watch it, and report the blueprint, the compiled and final figures, the gate, and the cost. Use when asked to run a real figure, try a change on a real input, or reproduce a run.
 ---
 
 # Run one real figure
@@ -27,7 +27,7 @@ real run.
 ## Run
 
 ```bash
-paperharness new <paper-or-brief> --aspect <ratio> --no-ask \
+figo new <paper-or-brief> --aspect <ratio> --no-ask \
   --pack packs/<YYYYMMDD>-<name> > out.json 2> err.log
 ```
 
@@ -42,7 +42,7 @@ From the pack, in this order:
    did the summary and the prompt keep the message and the hard constraints,
    and distill the rest? `<name>.json` has the OCR screening against the
    spec's labels.
-2. `.paperharness/revisions/`: the revision right after `submit_layout` is the
+2. `.figo/revisions/`: the revision right after `submit_layout` is the
    compiled figure; its `report.json` counts say how far automatic
    reproduction got, and `compare.png` shows blueprint and render side by side.
 3. The final revision's `compare.png` and `exports/figure.png`.

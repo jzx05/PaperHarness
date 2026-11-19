@@ -63,7 +63,7 @@
    - agent 用自己的文件工具改 `figure.svg`，或者调用语义编辑工具。
    - 每次改动之后，PostToolUse hook 调用 `capture()`：解析、渲染、测量、检查，记一个版本，再把没过的检查项和"蓝本 | 渲染"并排图反馈给 agent。
    - agent 调用 `finish` 或想结束这一轮时，计算硬门槛：没过就打回，最多三次；第三次之后放行。
-5. **交付。** 对最终版本再算一次门槛，导出 `exports/figure.pdf`（就是门槛检查过的那份打印件）和 `exports/figure.png`，写 `report.md` 和 `pack.json` 的 `result`。门槛通过就复制进论文工程；没通过就标"待你判定"，用 `paperharness decide` 记下采用或不采用，采用后再复制。
+5. **交付。** 对最终版本再算一次门槛，导出 `exports/figure.pdf`（就是门槛检查过的那份打印件）和 `exports/figure.png`，写 `report.md` 和 `pack.json` 的 `result`。门槛通过就复制进论文工程；没通过就标"待你判定"，用 `figo decide` 记下采用或不采用，采用后再复制。
 
 ## 素材包布局
 
@@ -81,12 +81,12 @@ packs/<YYYYMMDD>-<slug>/
 ├── exports/                  figure.pdf、figure.png
 ├── report.md                 最终报告：三栏判定、5 类门槛、规格、草图差异、蓝本和候选、各次会话
 ├── pack.json                 元数据：输入、选项、规格哈希、候选和蓝本、layout 哈希、各次会话、结果、你的判定
-└── .paperharness/            harness 专用，agent 只读
+└── .figo/            harness 专用，agent 只读
     ├── revisions/rNNN/       每个版本的源码快照、render.png、overlay.png、compare.png、scene.json、report.json，
     │                         门槛判过的版本还有 print.pdf、export.json
     ├── runs/<时间>-<阶段>/    result.json、trace.jsonl、transcript.jsonl、system_prompt.md、
     │                         user_prompt.md、tools.json
-    └── paperharness.log
+    └── figo.log
 ```
 
 agent 能写的只有 `figure.svg`（`layout.json` 冻结之后）、`assets/`、`notes/`，以及冻结之前的 `figure_spec.json` 和 `layout.json`；能读的只有素材包和绘图指南。`--allow-bash` 打开的 Bash 不受这条限制。
@@ -111,7 +111,7 @@ agent 能写的只有 `figure.svg`（`layout.json` 冻结之后）、`assets/`�
 
 | 目标 | 位置 |
 |---|---|
-| 新检查 | `paperharness/canvas/checks.py` 里用 `register_check(name, gate_class)` 注册，再加进 `FIGURE_CHECKS`；要读规格的检查放在 `figure/gate.py` |
-| 新 agent 后端 | `paperharness/planner/` 下实现 `Planner` 和 `from_context`，见 `.agents/skills/add-planner` |
-| 新输入类型 | `paperharness/sources/`，再在 `figure/pipeline.py` 的 `create_pack` 里接上 |
+| 新检查 | `figo/canvas/checks.py` 里用 `register_check(name, gate_class)` 注册，再加进 `FIGURE_CHECKS`；要读规格的检查放在 `figure/gate.py` |
+| 新 agent 后端 | `figo/planner/` 下实现 `Planner` 和 `from_context`，见 `.agents/skills/add-planner` |
+| 新输入类型 | `figo/sources/`，再在 `figure/pipeline.py` 的 `create_pack` 里接上 |
 | 新风格 | `styles/`（M4 定格式） |

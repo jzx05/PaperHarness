@@ -1,7 +1,7 @@
-# PaperHarness
+# Figo
 
 <p align="center">
-  <img src="docs/assets/overview.svg" alt="PaperHarness v1：从论文或 idea 到可编辑方法图的流程" width="100%">
+  <img src="docs/assets/overview.svg" alt="Figo v1：从论文或 idea 到可编辑方法图的流程" width="100%">
 </p>
 
 **给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF），或者一个讲清楚的 idea：生图模型先画出几张整图候选，你挑一张作为蓝本；coding agent 再在一个可观测、可判定的环境里把蓝本逐个组件还原成可编辑的 SVG，导出 PDF、PNG 和 PPTX。架构参照 [Harness VLA](https://arxiv.org/abs/2607.08448)（代码是 [RPent](https://github.com/RLinf/RPent)），并吸收了 [ResearchStudio-Reel](https://arxiv.org/abs/2607.04438) 的设计。
@@ -62,8 +62,8 @@ sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 验证安装：
 
 ```bash
-python -c "from paperharness.canvas.render import Renderer; print('render ok')"   # 渲染模块（需要 Playwright）
-python -c "from paperharness.fonts.texrender import render_formula"             # 公式（需要 TeX Live）
+python -c "from figo.canvas.render import Renderer; print('render ok')"   # 渲染模块（需要 Playwright）
+python -c "from figo.fonts.texrender import render_formula"             # 公式（需要 TeX Live）
 pytest tests/unit_tests -q                                                     # 离线测试
 ```
 
@@ -71,25 +71,25 @@ pytest tests/unit_tests -q                                                     #
 
 - `no browser available`：运行 `playwright install chromium`。
 - `xelatex not found`：装上面的 TeX Live 包；图中不含公式时可以先不管。
-- 端口被占用（dashboard 默认 8765）：`paperharness dashboard --port 8766`。
+- 端口被占用（dashboard 默认 8765）：`figo dashboard --port 8766`。
 
-渲染和测量默认用 Playwright 自带的 Chromium（最稳定、跨平台一致）；也可以用系统的 Chrome。要指定浏览器，就设置 `PAPERHARNESS_BROWSER` 环境变量，取值为 `chromium`、`chrome` 或浏览器可执行文件的路径。
+渲染和测量默认用 Playwright 自带的 Chromium（最稳定、跨平台一致）；也可以用系统的 Chrome。要指定浏览器，就设置 `FIGO_BROWSER` 环境变量，取值为 `chromium`、`chrome` 或浏览器可执行文件的路径。
 
 **画一张方法图**：
 
 ```bash
-paperharness new path/to/paper.pdf --copy-to path/to/paper/fig/method.pdf
-paperharness new path/to/paper.pdf --sketch-figure "Fig. 2"     # 拿论文里的图当草图
-paperharness new idea.md --sketch sketch.png --aspect 2.4        # idea 加一张手画草图
-paperharness new path/to/latex-project/                          # LaTeX 工程：文件夹、.zip、.tar.gz 或 .tex
+figo new path/to/paper.pdf --copy-to path/to/paper/fig/method.pdf
+figo new path/to/paper.pdf --sketch-figure "Fig. 2"     # 拿论文里的图当草图
+figo new idea.md --sketch sketch.png --aspect 2.4        # idea 加一张手画草图
+figo new path/to/latex-project/                          # LaTeX 工程：文件夹、.zip、.tar.gz 或 .tex
 ```
 
 - **LaTeX 工程比 PDF 准**：数学是原始 LaTeX，图注是作者写的，每张图是它自己的文件（`extracted/figures/`），agent 看到的是原图而不是页面截图。要装 `latex` 这个 extra。LaTeX 工程没有 PDF，所以不能用 `--mask` 和 `--sketch-figure`。
-- **arXiv 编号**也能直接给（`paperharness new 2605.11987`），会下载 PDF 和源码；这一块暂缓，经本地代理时连接可能被掐断，重试几次仍失败就报错。那时自己下载源码包，把 `.tar.gz` 或解压后的文件夹交给上面的命令。下载缓存在 `cache/`。
+- **arXiv 编号**也能直接给（`figo new 2605.11987`），会下载 PDF 和源码；这一块暂缓，经本地代理时连接可能被掐断，重试几次仍失败就报错。那时自己下载源码包，把 `.tar.gz` 或解压后的文件夹交给上面的命令。下载缓存在 `cache/`。
 
-- 素材包建在仓库的 `packs/<日期>-<名字>/`（设置 `PAPERHARNESS_HOME` 可以换位置），结果看里面的 `report.md`。
+- 素材包建在仓库的 `packs/<日期>-<名字>/`（设置 `FIGO_HOME` 可以换位置），结果看里面的 `report.md`。
 - 生图模型的接口和 key 写在仓库根目录的 `config.toml` 里（不进 git，格式见 design §16），没配置就不能跑。要装 `blueprint` 这个 extra（RapidOCR、Pillow、NumPy）。
-- 想先审规格，加 `--stop-after-spec`，改好 `figure_spec.json` 后运行 `paperharness resume <素材包>`。
+- 想先审规格，加 `--stop-after-spec`，改好 `figure_spec.json` 后运行 `figo resume <素材包>`。
 - 目标宽度默认 17.5 cm（双栏论文的通栏），用 `--width-cm` 改；字号不设下限，照蓝本还原。
 
 **离线演示**：不需要模型和网络，演示蓝本（`examples/scripts/figure_demo/blueprint.png`）代替生图模型。脚本化的 agent 先读 idea、写出并提交规格；候选经 OCR 初筛后被选为蓝本；agent 写 `layout.json` 并提交，编译出的初版 SVG 直接过门槛；然后脚本故意写一张有缺陷的图，`finish` 被门槛打回一次，改好后通过。
@@ -104,19 +104,19 @@ python examples/scripts/figure_demo/offline_demo.py
 
 | 命令 | 作用 |
 |---|---|
-| `paperharness resume <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
-| `paperharness decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
-| `paperharness check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
-| `paperharness mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add paperharness -- <项目>/.venv/bin/paperharness mcp <素材包>`）；这种用法不执行三条规则 |
-| `paperharness dashboard` | 打开 dashboard（`127.0.0.1:8765`）：发起任务、实时看运行、看结果、采用或导出、翻历史 |
+| `figo resume <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
+| `figo decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
+| `figo check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
+| `figo mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add figo -- <项目>/.venv/bin/figo mcp <素材包>`）；这种用法不执行三条规则 |
+| `figo dashboard` | 打开 dashboard（`127.0.0.1:8765`）：发起任务、实时看运行、看结果、采用或导出、翻历史 |
 
-启动一次运行之前，规格会话会先在终端里问清只有你知道的需求（图要强调什么、宽高比等）：回车取推荐，输入编号或自己的答案，`done` 收尾。按 Ctrl-C 会立刻结束，并打印可以直接粘贴的 `paperharness resume <素材包>`；`resume` 把已答的问题和答案交给新的规格会话，只问没答的。Ctrl-D 和输入 `done` 一样，表示问到这里为止。脚本、CI 这类没有终端的环境要显式加 `--no-ask`，否则报错退出。
+启动一次运行之前，规格会话会先在终端里问清只有你知道的需求（图要强调什么、宽高比等）：回车取推荐，输入编号或自己的答案，`done` 收尾。按 Ctrl-C 会立刻结束，并打印可以直接粘贴的 `figo resume <素材包>`；`resume` 把已答的问题和答案交给新的规格会话，只问没答的。Ctrl-D 和输入 `done` 一样，表示问到这里为止。脚本、CI 这类没有终端的环境要显式加 `--no-ask`，否则报错退出。
 
 ## 目录
 
 ```text
-paperharness/         核心：素材包、输入、生图、canvas 环境（解析、渲染、检查、diff）、工具层、agent 适配、版本记录、命令行
-paperharness/figure/  方法图任务：规格、门槛、两个会话的工具和提示词、流水线、报告、绘图指南
+figo/         核心：素材包、输入、生图、canvas 环境（解析、渲染、检查、diff）、工具层、agent 适配、版本记录、命令行
+figo/figure/  方法图任务：规格、门槛、两个会话的工具和提示词、流水线、报告、绘图指南
 docs/                 设计、架构、路线图、表示约定、agent 接入
 examples/             虚构的示例 idea 和离线演示脚本
 tests/                离线单元测试、端到端测试（都用浏览器，都不联网）

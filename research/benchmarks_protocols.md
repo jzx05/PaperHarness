@@ -1,7 +1,7 @@
 # 主评测基准的输入与官方评测流程：PaperBanana-Bench 与 Paper2Poster
 
 - 核验日期：2026-11-09
-- 用途：为 PaperHarness 设计"同一套 harness 组件在多个 coding agent 上各带来多少增益"的实验，确定两个主评测的协议。背景见 `neighbors_capability_matrix.md` §2 和 `reel_architecture.md`。
+- 用途：为 Figo 设计"同一套 harness 组件在多个 coding agent 上各带来多少增益"的实验，确定两个主评测的协议。背景见 `neighbors_capability_matrix.md` §2 和 `reel_architecture.md`。
 - 一手来源及版本：
   - PaperBanana
     - 论文：[arXiv 2601.23265 v2](https://arxiv.org/html/2601.23265v2)（2026-03-24）
@@ -73,7 +73,7 @@
 - **test 分布**（[数据集卡](https://huggingface.co/datasets/dwzhu/PaperBananaBench/blob/2ac62aa3e9118d0ea8d169d00a8c3b0f05b9cb09/README.md)）：
   - 类别：Agent & Reasoning 92、Vision & Perception 73、Generative & Learning 73、Science & Applications 54；
   - 宽高比：21:9 共 174、16:9 共 91、3:2 共 27。
-- **plot 子任务**：输入是 JSON 表格数据加一句视觉描述，由 ChartMimic 改造而来（[§5.5](https://arxiv.org/html/2601.23265v2#S5.SS5)、[附录 D](https://arxiv.org/html/2601.23265v2#A4)）。PaperHarness 只做方法图，可不用。
+- **plot 子任务**：输入是 JSON 表格数据加一句视觉描述，由 ChartMimic 改造而来（[§5.5](https://arxiv.org/html/2601.23265v2#S5.SS5)、[附录 D](https://arxiv.org/html/2601.23265v2#A4)）。Figo 只做方法图，可不用。
 - **许可证**：数据集卡与代码均为 Apache-2.0（[卡片 License 节](https://huggingface.co/datasets/dwzhu/PaperBananaBench/blob/2ac62aa3e9118d0ea8d169d00a8c3b0f05b9cb09/README.md)；GitHub API）。卡片同时声明，图与文字摘录的版权仍归原论文作者。
 - **卡片自述的数据问题**：
   - zip 里 9 个图片文件名编码错误，parquet 已修复；

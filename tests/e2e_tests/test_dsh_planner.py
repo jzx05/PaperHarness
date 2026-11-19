@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from paperharness.figure.pipeline import create_pack, figure_toolkit
-from paperharness.figure.spec import FigureSpec
-from paperharness.pack import FigureOptions
-from paperharness.planner.base import build_planner, mcp_tool_name
-from paperharness.session.runner import run_session
+from figo.figure.pipeline import create_pack, figure_toolkit
+from figo.figure.spec import FigureSpec
+from figo.pack import FigureOptions
+from figo.planner.base import build_planner, mcp_tool_name
+from figo.session.runner import run_session
 from tests.unit_tests.helpers import GOOD, TOY_PAPER, spec_data
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "dsh_scripted_model.mjs"
@@ -32,7 +32,7 @@ def _run(tmp_path: Path, renderer, responses: list[dict]) -> tuple[dict, list[di
         {
             "insert": [
                 {
-                    "id": "paperharness-scripted-model",
+                    "id": "figo-scripted-model",
                     "name": str(FIXTURE),
                     "config": {"responses": responses, "requestsPath": str(requests)},
                 }
@@ -57,7 +57,7 @@ def _run(tmp_path: Path, renderer, responses: list[dict]) -> tuple[dict, list[di
         model="scripted",
         options={
             "dsh_home": str(tmp_path / "dsh-home"),
-            "provider": "paperharness-scripted",
+            "provider": "figo-scripted",
             "patch": str(patch),
         },
     )

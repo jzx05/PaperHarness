@@ -8,7 +8,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 
 1. **技能目录**：一个技能一个文件夹，里面一个 `SKILL.md`。开头写 `name` 和 `description`，下面是正文。正文提到的附属文件（`references/`、`assets/`）放在同一个文件夹里。
 2. **按阶段列出**：`metadata.phases` 写明这个技能在哪个会话里列出，可以是 `spec`、`draw` 或两个都写。`metadata` 是标准里留给各家客户端的字段。
-3. **提示词里只放目录**：每个会话的系统提示词末尾附一份"技能目录"，列出本阶段技能的名字和描述（`paperharness/skills.py` 的 `catalog`）。
+3. **提示词里只放目录**：每个会话的系统提示词末尾附一份"技能目录"，列出本阶段技能的名字和描述（`figo/skills.py` 的 `catalog`）。
    - 目录超过 8,000 字符（Codex 的默认上限）时，去掉描述，只保留名字。
    - 触发规则照搬 Codex：任务符合某个技能的描述，就必须先完整读它再动手；几个都适用时，用最少的一组。
 4. **用工具读**：agent 用 harness 的 `read_skill(name, file?)` 读技能全文，或者读它点到的某个附属文件。
@@ -29,7 +29,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 - **描述就是触发条件**：`description` 要写清"什么时候用"，agent 只凭目录里的描述决定读不读。
 - **一条规则只写一处**：比如四种版式的写法在 `layout-*` 里，`image-prompt` 只说"每个方向读对应的版式技能"。
 
-## 现有技能（`paperharness/figure/skills/`）
+## 现有技能（`figo/figure/skills/`）
 
 | 类别 | 技能 | 阶段 |
 |---|---|---|
@@ -54,7 +54,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 
 同一份知识有三种形态，各管各的：
 
-1. **资料收集**：从论文里取出方法图、图注和方法节，放进范例库（`paperharness/library/`）。
+1. **资料收集**：从论文里取出方法图、图注和方法节，放进范例库（`figo/library/`）。
 2. **范例库**：一张张具体的图，人工审过才用；写规格时每个方向检索一张，agent 读懂后写成借鉴清单，和图一起发给该方向的生图请求。
 3. **技能**：从范例库归纳出的做法。
 
@@ -68,6 +68,6 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 
 ## 新增一个技能
 
-1. 在 `paperharness/figure/skills/<name>/SKILL.md` 写好 front matter：`name` 和文件夹同名；`description` 写"是什么、什么时候用"；`metadata.phases` 写阶段。
+1. 在 `figo/figure/skills/<name>/SKILL.md` 写好 front matter：`name` 和文件夹同名；`description` 写"是什么、什么时候用"；`metadata.phases` 写阶段。
 2. 正文写做法，遵守上面的解耦原则；较长的细节放进 `references/`，正文里点到即可。
-3. 运行 `tests/unit_tests/paperharness/test_skills.py`：它检查每个技能都有名字、描述和合法的阶段，并且出现在对应阶段的目录里。
+3. 运行 `tests/unit_tests/figo/test_skills.py`：它检查每个技能都有名字、描述和合法的阶段，并且出现在对应阶段的目录里。

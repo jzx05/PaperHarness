@@ -1,6 +1,6 @@
 # 表示约定
 
-PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph-*` 属性从源码中读出对象结构。2026-11-16 起属性名从 `data-ph-*` 改为 `ph-*`：浏览器和 SVG 解析器都照常读取，但它们不是标准属性，个别编辑器另存时可能丢掉（比如 Inkscape 的某些导出），所以交给 harness 检查的始终是 `figure.svg` 本身。旧素材包里 `data-ph-*` 的图不再被识别。面向 agent 的版本见 `paperharness/figure/guides/svg_conventions.md`，解析代码在 `paperharness/canvas/svg.py`。三处必须同步修改。
+Figo 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph-*` 属性从源码中读出对象结构。2026-11-16 起属性名从 `data-ph-*` 改为 `ph-*`：浏览器和 SVG 解析器都照常读取，但它们不是标准属性，个别编辑器另存时可能丢掉（比如 Inkscape 的某些导出），所以交给 harness 检查的始终是 `figure.svg` 本身。旧素材包里 `data-ph-*` 的图不再被识别。面向 agent 的版本见 `figo/figure/guides/svg_conventions.md`，解析代码在 `figo/canvas/svg.py`。三处必须同步修改。
 
 ## 属性
 
@@ -22,7 +22,7 @@ PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph
 
 ## 和图规格的对应
 
-硬门槛的"规格覆盖"按 id 对应，见 `paperharness/figure/gate.py`：
+硬门槛的"规格覆盖"按 id 对应，见 `figo/figure/gate.py`：
 
 - 规格的每个组件 = 一个 `ph-role="node"`、`id` 相同的节点，`ph-label`（没有时取它自己的文字）和组件标签一致，忽略大小写和多余空白；
 - 每条关系 = 一条边，`ph-from`、`ph-to` 和关系的两端一致；或者一端换成等价的对象：放大插图（`layout.json` 里写了 `zooms` 的分组）里的部件和它放大的模块互相等价；
@@ -36,7 +36,7 @@ PaperHarness 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph
 
 规格标签里的 `$...$` 由工具 `place_formulas` 用 XeLaTeX 排成矢量片段，直接写进组件的节点里（agent 不手抄片段）。片段是一个嵌套的 `<svg>`，里面所有元素的 `id` 都以 `ph-f<键>-` 开头：键是公式（空白折叠后）和字体预设的哈希。这个前缀是门槛认出"排版出来的公式"的标记，也让同一张 SVG 里的多个片段互不共用 id。dvisvgm 的字形编号是 `g<字体号>-<字形码>`，我没能构造出两个不同字形共用一个编号的例子，但字体号取决于编译遇到的字体，也没法排除，所以保留命名空间。
 
-硬门槛按这个前缀找公式，见 `paperharness/figure/gate.py` 的 `formula_findings`：组件标签里的每个公式必须出现在它自己的节点里，关系标签里的公式在图中任意位置出现即可。用 `<text>` 或 `<tspan>` 画出来的"公式"不算。片段上的 `ph-formula` 只是给人看的记录，门槛不读它。片段里的元素有 `id` 但没有 role，记为 `element` 对象：参与 diff，不参与布局检查。
+硬门槛按这个前缀找公式，见 `figo/figure/gate.py` 的 `formula_findings`：组件标签里的每个公式必须出现在它自己的节点里，关系标签里的公式在图中任意位置出现即可。用 `<text>` 或 `<tspan>` 画出来的"公式"不算。片段上的 `ph-formula` 只是给人看的记录，门槛不读它。片段里的元素有 `id` 但没有 role，记为 `element` 对象：参与 diff，不参与布局检查。
 
 ## 几何
 
@@ -58,8 +58,8 @@ diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文�
 
 ## 蓝本和 layout
 
-- `layout.json` 是蓝本的 scene graph，坐标是蓝本的像素（`[x, y, w, h]`，原点在左上角），结构见 `paperharness/figure/layout.py`：`nodes`（每个规格组件一个，含形状和可见文字的分行）、`groups`（含标题框）、`edges`（起点、拐点、箭头尖，虚线，标签框）、`labels`（规格以外要保留的文字）、`illustrations`（要从蓝本裁出来的插画）。
-- 编译（`paperharness/figure/compile.py`）把它变成符合本约定的初版 SVG：坐标按"画布 ÷ 蓝本"横纵分别缩放；框贴在描边的中线上（SVG 的描边以几何为中线）；样式从像素里测（`paperharness/figure/measure.py`）；公式不进文字，由 `render_formula` 补。
+- `layout.json` 是蓝本的 scene graph，坐标是蓝本的像素（`[x, y, w, h]`，原点在左上角），结构见 `figo/figure/layout.py`：`nodes`（每个规格组件一个，含形状和可见文字的分行）、`groups`（含标题框）、`edges`（起点、拐点、箭头尖，虚线，标签框）、`labels`（规格以外要保留的文字）、`illustrations`（要从蓝本裁出来的插画）。
+- 编译（`figo/figure/compile.py`）把它变成符合本约定的初版 SVG：坐标按"画布 ÷ 蓝本"横纵分别缩放；框贴在描边的中线上（SVG 的描边以几何为中线）；样式从像素里测（`figo/figure/measure.py`）；公式不进文字，由 `render_formula` 补。
 - 裁出来的插画是 `<image id="illus-…" href="assets/blueprint/illus-….png" ph-source="blueprint/blueprint.png#xywh=x,y,w,h">`，`ph-source` 记录它来自蓝本的哪个像素区域。
 - 渐变可以用（`<defs>` 里的 `linearGradient`），解析时跳过 `<defs>`，不影响对象结构。`filter` 和 `pattern` 不行：Chromium 打印时会把它们栅格化，PDF 就不再是矢量的。
 - 关系的标签只在 layout 给了 `label_box`（蓝本上有这个标签）时才编译进去。

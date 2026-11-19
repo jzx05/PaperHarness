@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: Select and run PaperHarness checks for a code, prompt, documentation, or dependency change, and report the evidence before handoff or a pull request.
+description: Select and run Figo checks for a code, prompt, documentation, or dependency change, and report the evidence before handoff or a pull request.
 ---
 
 # Verify a change
@@ -17,10 +17,10 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
   `blueprint` extra (RapidOCR, Pillow). Add or extend tests for new behavior
   or a concrete regression. Never weaken a failing test to make a change pass.
 - Prompt, skill, or tool-set changes: read the rendered prompts and
-  declarations in a run directory (`.paperharness/runs/<id>/system_prompt.md`,
+  declarations in a run directory (`.figo/runs/<id>/system_prompt.md`,
   `tools.json`) and check that they name only registered tools. A rule the
   harness checks lives in the prompt; how to work lives in the session's skill
-  (`paperharness/figure/skills/`); state each once.
+  (`figo/figure/skills/`); state each once.
 - Planner adapter changes: the offline adapter tests, then one short real
   session if credentials are available (state the model and cost). Never print
   or log `ANTHROPIC_AUTH_TOKEN` or any other key while debugging.

@@ -1,12 +1,12 @@
 ---
 name: add-task
-description: Extend the PaperHarness method-figure task (tools, checks, prompts, guides, template, pipeline stages) using the existing contracts.
+description: Extend the Figo method-figure task (tools, checks, prompts, guides, template, pipeline stages) using the existing contracts.
 ---
 
 # Extend the figure task
 
 Read [docs/architecture.md](../../../docs/architecture.md) first. The figure
-task lives in [paperharness/figure/](../../../paperharness/figure/): the spec
+task lives in [figo/figure/](../../../figo/figure/): the spec
 (`spec.py`), the image candidates and the choice (`blueprint.py`), the layout
 (`layout.py`, `layout_tools.py`), pixel measurement (`measure.py`), the
 compiler from layout to SVG (`compile.py`), the gate's figure checks
@@ -20,7 +20,7 @@ teaser figure) would follow the same shape in its own package.
 ## Where changes go
 
 1. **Checks.** Scene checks go through `register_check(name, gate_class)` in
-   `paperharness/canvas/checks.py` and are listed in `FIGURE_CHECKS`; checks
+   `figo/canvas/checks.py` and are listed in `FIGURE_CHECKS`; checks
    that read the frozen spec belong in `figure/gate.py` (`SPEC_CHECKS`). Every
    check belongs to one of the five gate classes (docs/design.md §8). Keep
    findings specific: which object, and by how much.
@@ -49,7 +49,7 @@ teaser figure) would follow the same shape in its own package.
 
 ## Validate
 
-Extend the tests under `tests/unit_tests/paperharness/figure/` (they use the
+Extend the tests under `tests/unit_tests/figo/figure/` (they use the
 session browser and never reach the network). Update the scripted demo under
 `examples/scripts/figure_demo/` when the end-to-end flow changes. Then follow
 [verify-change](../verify-change/SKILL.md).

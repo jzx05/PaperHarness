@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exemplar Review</title>
+<style>
+/* A working page for judging ~1,400 figures fast: a dense grid, one action per
+   figure (click = drop), one per page (keep the rest). */
+:root {
+  --bg: #f6f7f5; --card: #ffffff; --ink: #1f2423; --soft: #5b6662; --faint: #8d9894;
+  --rule: #dfe3e0; --accent: #22695b; --drop: #b23a3a; --drop-bg: #f8e9e8; --keep: #2e6a4c;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "PingFang SC", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151918; --card: #1d2221; --ink: #e3e9e6; --soft: #a6b1ad; --faint: #7b8682;
+  --rule: #2f3634; --accent: #6cc3ad; --drop: #e07a7a; --drop-bg: #3a2424; --keep: #7cc79d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #151918; --card: #1d2221; --ink: #e3e9e6; --soft: #a6b1ad; --faint: #7b8682;
+  --rule: #2f3634; --accent: #6cc3ad; --drop: #e07a7a; --drop-bg: #3a2424; --keep: #7cc79d; color-scheme: dark }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--rule); padding-block: 12px; display: grid; gap: 8px; }
+h1 { font-size: 1.15rem; margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.counts { color: var(--soft); font-variant-numeric: tabular-nums; }
+.counts b { color: var(--ink); }
+.bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; flex: 1 1 200px; max-width: 360px; }
+.bar > i { display: block; height: 100%; background: var(--accent); width: 0; }
+label { color: var(--soft); }
+select, button, input[type=text] { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 4px 10px; }
+button { cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--card); }
+button:focus-visible, .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { color: var(--faint); font-size: 0.85rem; margin: 0; max-width: 70ch; }
+kbd { font-family: var(--mono); font-size: 0.8rem; border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 14px; }
+.card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 6px; background: var(--card);
+  border: 2px solid var(--rule); border-radius: 6px; cursor: pointer; font: inherit; color: inherit; min-width: 0; }
+.card:hover { border-color: var(--accent); }
+.card img { width: 100%; height: 180px; object-fit: contain; background: #fff; border-radius: 3px; }
+.card.drop { border-color: var(--drop); background: var(--drop-bg); }
+.card.drop img { opacity: 0.35; }
+.card.keep { border-color: var(--keep); }
+.state { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; min-height: 1.1rem; display: flex; gap: 6px; }
+.state .k { color: var(--keep); } .state .d { color: var(--drop); }
+.flag { color: var(--drop); border: 1px solid var(--drop); border-radius: 3px; padding: 0 4px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.cap { font-size: 0.78rem; color: var(--soft); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.meta { font: 0.7rem var(--mono); color: var(--faint); margin: 0; overflow-wrap: anywhere; }
+.open { font-size: 0.75rem; color: var(--accent); align-self: flex-start; }
+.pager { margin-top: 16px; }
+.empty { color: var(--faint); font-style: italic; }
+.criteria { font-size: 0.85rem; color: var(--soft); max-width: 90ch; }
+.criteria summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.criteria p, .criteria ul { margin: 4px 0; }
+.criteria ul { padding-left: 1.2rem; }
+/* Full-size view: over the grid, so closing it returns to the same place. */
+.viewer { position: fixed; inset: 0; z-index: 5; background: var(--bg); display: grid; grid-template-rows: auto 1fr;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); gap: 8px; }
+.viewer[hidden] { display: none; }
+.viewer .scroll { overflow: auto; background: #fff; border: 1px solid var(--rule); border-radius: 4px; }
+.viewer img { display: block; max-width: none; }
+.viewer .cap { -webkit-line-clamp: 3; line-clamp: 3; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color .12s, background .12s; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Exemplar Review</h1>
+    <span class="counts" id="counts"></span>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+  </div>
+  <div class="row">
+    <label>Reviewer <input type="text" id="reviewer" placeholder="your name" size="12"></label>
+    <label>Show
+      <select id="filter">
+        <option value="todo">Not reviewed</option>
+        <option value="keep">Kept</option>
+        <option value="drop">Dropped</option>
+        <option value="all">All</option>
+      </select>
+    </label>
+    <label>Source <select id="source"><option value="">All</option></select></label>
+    <button class="primary" id="keep-page">Keep the rest of this page</button>
+    <button id="export">Export verdicts</button>
+    <button id="import">Import verdicts</button>
+    <input type="file" id="import-file" accept="application/json" hidden>
+  </div>
+  <!-- The review criteria; the dashboard's Library page holds the same text
+       (figo/dashboard/templates/index.html): change both together. -->
+  <details class="criteria" open>
+      <summary>What to keep</summary>
+      <p>Keep a figure you would want your own to look like. Keep it only if it is all four:</p>
+      <ul>
+          <li><b>Sharp</b>: crisp lines and readable text at full size.</li>
+          <li><b>Clean</b>: aligned, well spaced, one clear reading direction, nothing cramped.</li>
+          <li><b>Rich</b>: pictures, thumbnails, and data glyphs (token grids, heatmaps, point clouds, icons), not only boxes and words.</li>
+          <li><b>Well colored</b>: pale tints, each hue with a meaning, a modern look.</li>
+      </ul>
+      <p>Drop it for any one of: blurry, badly cropped, or a page screenshot; not a method figure (result plots, tables, sample grids); walls of text or crowded boxes; plain black boxes and text only. When unsure, drop: each direction uses one figure, so a few excellent ones beat many fair ones.</p>
+  </details>
+  <p class="hint">Click a figure to drop it; click again to keep it. <b>Full size</b> opens the original; Back (or <kbd>Esc</kbd>) returns.
+    <b>Keep the rest of this page</b> keeps every figure you did not click and moves on (<kbd>s</kbd>). Your verdicts are
+    saved in this browser; <b>Export verdicts</b> writes them to a file to send back.</p>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="row pager">
+    <button id="prev">Previous page</button>
+    <span class="counts" id="page"></span>
+    <button id="next">Next page</button>
+  </div>
+</main>
+<div class="viewer" id="viewer" hidden>
+  <div class="row">
+    <button id="back">← Back</button>
+    <button id="viewer-drop"></button>
+    <button id="fit">Fit to window</button>
+    <p class="cap" id="viewer-cap"></p>
+  </div>
+  <div class="scroll"><img id="viewer-img" alt=""></div>
+</div>
+<script src="data.js"></script>
+<script>
+"use strict";
+// FIGURES comes from data.js: [{id, source, caption, paper, flags, thumb, image}],
+// doubtful figures first. Verdicts live in localStorage under one key, so a
+// reload or a closed tab loses nothing; the export is the copy to send back.
+const PAGE = 48;
+const KEY = "exemplar-review.v1";
+const $ = (id) => document.getElementById(id);
+const figures = window.FIGURES || [];
+let verdicts = {};
+let page = 0;
+let shown = [];
+
+function load() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
+  verdicts = saved.verdicts || {};
+  $("reviewer").value = saved.reviewer || "";
+}
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify({ reviewer: $("reviewer").value, verdicts })); } catch {}
+}
+
+function filtered() {
+  const want = $("filter").value, source = $("source").value;
+  return figures.filter((f) => (!source || f.source === source) &&
+    (want === "all" || (want === "todo" ? !verdicts[f.id] : verdicts[f.id] === want)));
+}
+
+function render() {
+  const list = filtered();
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  page = Math.min(page, pages - 1);
+  shown = list.slice(page * PAGE, page * PAGE + PAGE);
+  const grid = $("grid");
+  grid.replaceChildren(...shown.map(card));
+  if (!shown.length) grid.replaceChildren(Object.assign(document.createElement("p"), { className: "empty", textContent: "Nothing here." }));
+  $("page").textContent = `Page ${page + 1} of ${pages} · ${list.length} figures`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  counts();
+}
+
+function counts() {
+  const all = figures.length;
+  const kept = figures.filter((f) => verdicts[f.id] === "keep").length;
+  const dropped = figures.filter((f) => verdicts[f.id] === "drop").length;
+  $("counts").innerHTML = `<b>${kept}</b> kept · <b>${dropped}</b> dropped · <b>${all - kept - dropped}</b> to review`;
+  $("bar").style.width = `${(100 * (kept + dropped)) / Math.max(all, 1)}%`;
+}
+
+function card(f) {
+  const node = document.createElement("button");
+  node.type = "button"; node.className = "card";
+  const img = document.createElement("img");
+  img.loading = "lazy"; img.src = f.thumb; img.alt = f.caption || f.id;
+  const state = document.createElement("div"); state.className = "state";
+  const cap = document.createElement("p"); cap.className = "cap"; cap.textContent = f.caption || "(no caption)";
+  const meta = document.createElement("p"); meta.className = "meta"; meta.textContent = `${f.id} · ${f.paper}`;
+  const open = document.createElement("a"); open.className = "open"; open.href = f.image; open.textContent = "Full size";
+  open.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); view(f, node); });
+  node.append(img, state, cap, meta, open);
+  const paint = () => {
+    const v = verdicts[f.id];
+    node.classList.toggle("drop", v === "drop"); node.classList.toggle("keep", v === "keep");
+    node.setAttribute("aria-pressed", v === "drop" ? "true" : "false");
+    state.replaceChildren();
+    if (v) state.append(Object.assign(document.createElement("span"), { className: v === "keep" ? "k" : "d", textContent: v === "keep" ? "Kept" : "Dropped" }));
+    f.flags.forEach((flag) => state.append(Object.assign(document.createElement("span"), { className: "flag", textContent: flag })));
+  };
+  node.addEventListener("click", () => {
+    verdicts[f.id] = verdicts[f.id] === "drop" ? "keep" : "drop";
+    store(); paint(); counts();
+  });
+  paint();
+  return node;
+}
+
+// The full-size view is a history entry, so the browser's back button (and
+// the Back button) close it and leave the grid where it was.
+let viewing = null;
+let fitted = true;
+function view(f, node) {
+  viewing = { f, node };
+  $("viewer-img").src = f.image; $("viewer-img").alt = f.caption || f.id;
+  $("viewer-cap").textContent = `${f.id} · ${f.caption || "(no caption)"}`;
+  fit(true); label();
+  $("viewer").hidden = false;
+  history.pushState({ viewer: f.id }, "");
+}
+function label() {
+  $("viewer-drop").textContent = verdicts[viewing.f.id] === "drop" ? "Keep this figure" : "Drop this figure";
+}
+function fit(on) {
+  fitted = on;
+  $("viewer-img").style.maxWidth = on ? "100%" : "none";
+  $("fit").textContent = on ? "Actual size" : "Fit to window";
+}
+function closeViewer() { $("viewer").hidden = true; viewing = null; }
+window.addEventListener("popstate", () => { if (viewing) closeViewer(); });
+$("back").addEventListener("click", () => history.back());
+$("fit").addEventListener("click", () => fit(!fitted));
+$("viewer-drop").addEventListener("click", () => { viewing.node.click(); label(); });
+
+function keepPage() {
+  shown.forEach((f) => { if (!verdicts[f.id]) verdicts[f.id] = "keep"; });
+  store();
+  // In "Not reviewed" the page empties itself, so the next one slides in.
+  if ($("filter").value !== "todo") page += 1;
+  render(); window.scrollTo(0, 0);
+}
+
+function exportVerdicts() {
+  const reviewer = $("reviewer").value.trim() || "reviewer";
+  const body = JSON.stringify({ reviewer, exported: new Date().toISOString(), verdicts }, null, 1);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([body], { type: "application/json" }));
+  link.download = `verdicts-${reviewer.replace(/[^\w-]+/g, "_")}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function importVerdicts(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      Object.assign(verdicts, data.verdicts || {});
+      if (data.reviewer && !$("reviewer").value) $("reviewer").value = data.reviewer;
+      store(); render();
+    } catch { window.alert?.("That file is not an export of this page."); }
+  };
+  reader.readAsText(file);
+}
+
+[...new Set(figures.map((f) => f.source))].sort().forEach((s) => $("source").append(new Option(s, s)));
+load();
+$("filter").addEventListener("change", () => { page = 0; render(); });
+$("source").addEventListener("change", () => { page = 0; render(); });
+$("reviewer").addEventListener("input", store);
+$("keep-page").addEventListener("click", keepPage);
+$("export").addEventListener("click", exportVerdicts);
+$("import").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", (e) => e.target.files[0] && importVerdicts(e.target.files[0]));
+$("prev").addEventListener("click", () => { page -= 1; render(); window.scrollTo(0, 0); });
+$("next").addEventListener("click", () => { page += 1; render(); window.scrollTo(0, 0); });
+document.addEventListener("keydown", (e) => {
+  if (viewing) { if (e.key === "Escape") history.back(); return; }
+  if (e.key === "s" && document.activeElement?.tagName !== "INPUT") keepPage();
+});
+render();
+</script>
+</body>
+</html>

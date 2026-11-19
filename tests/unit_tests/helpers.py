@@ -120,8 +120,8 @@ def tarball(files: dict[str, bytes]) -> bytes:
 
 def prepare_blueprint(pack: Any) -> None:
     """Make the demo's blueprint the chosen one, as the blueprint stage leaves it."""
-    from paperharness.ocr import read_text
-    from paperharness.utils.io import write_json_atomic
+    from figo.ocr import read_text
+    from figo.utils.io import write_json_atomic
 
     png = (DEMO_DIR / "blueprint.png").read_bytes()
     pack.blueprint_dir.mkdir(parents=True, exist_ok=True)

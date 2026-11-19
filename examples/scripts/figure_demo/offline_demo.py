@@ -5,7 +5,7 @@
 Every other step is the product's own: the spec session, the candidate (one,
 the demo blueprint), its OCR screening, the choice (taken as recommended),
 the layout and its compilation, the gate, and delivery. No model, no network.
-``PAPERHARNESS_HOME`` decides where the pack goes, as for the CLI; the image
+``FIGO_HOME`` decides where the pack goes, as for the CLI; the image
 models of ``config.toml`` are replaced by one placeholder that is never called.
 """
 
@@ -26,9 +26,9 @@ def main() -> int:
     parser.add_argument("--pack", type=Path, help="pack directory (default: a new one)")
     args = parser.parse_args()
 
-    from paperharness.cli.main import main as cli
-    from paperharness.figure import blueprint
-    from paperharness.imagegen import ImageModel, ImageResult, ImageSettings
+    from figo.cli.main import main as cli
+    from figo.figure import blueprint
+    from figo.imagegen import ImageModel, ImageResult, ImageSettings
 
     png = (HERE / "blueprint.png").read_bytes()
 

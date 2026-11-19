@@ -61,7 +61,7 @@
 
 ## 改动
 
-- `paperharness/library/taxonomy.py`：构图标签换成上表的版式，前四个就是蓝本的版式方向；范例库的 `structure` 按这次的标注重写。
+- `figo/library/taxonomy.py`：构图标签换成上表的版式，前四个就是蓝本的版式方向；范例库的 `structure` 按这次的标注重写。
 - 四个版式技能（`layout-*`）和四个领域风格技能（`style-*`）根据这份统计写成。技能里只写做法，不写这里的数字和出处（见 `docs/skills.md` 的解耦原则）。
 - `figure/image_system.md`：
   - 配色：浅色调，饱和色只留给损失、高亮和输出；
