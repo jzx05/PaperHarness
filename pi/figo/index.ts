@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Bridge } from "./bridge.ts";
-import { answer } from "./side.ts";
+import { answer, type Attached, consult } from "./side.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { ask, Drawing, note, type Question, type Reply, registerRenderers } from "./ui.ts";
 
@@ -35,6 +35,15 @@ const USAGE = "/paper <arXiv ID | PDF | LaTeX project | idea.md | pack folder> [
 function figoCommand(): string {
 	const venv = join(ROOT, ".venv", "bin", "figo");
 	return existsSync(venv) ? venv : "figo";
+}
+
+/** The review's JSON array of points as a Markdown list; any other answer as it is. */
+function bullets(text: string): string {
+	try {
+		const points = JSON.parse(text);
+		if (Array.isArray(points)) return points.map((point) => `- ${point}`).join("\n") || "No points.";
+	} catch {}
+	return text;
 }
 
 /** Split command arguments, keeping quoted parts (paths with spaces) whole. */
@@ -182,11 +191,21 @@ export default function figo(pi: ExtensionAPI): void {
 		}
 	}
 
+	/** figo's visual review, with pi's selected model; the points go back to figo. */
+	async function reviewed({ prompt, files }: { prompt: string; files: Attached[] }): Promise<string> {
+		if (!ui) throw new Error("no session to ask in");
+		const reply = await consult(ui, prompt, files);
+		spent += reply.cost;
+		note(pi, { title: "Visual review", markdown: bullets(reply.text) });
+		status(step);
+		return reply.text;
+	}
+
 	function start(argv: string[], cwd: string): void {
 		stopping = false;
 		packRoot = pack = "";
 		spent = 0;
-		const task = new Bridge(figoCommand(), argv, cwd, { session, ask: asked }, notified);
+		const task = new Bridge(figoCommand(), argv, cwd, { session, ask: asked, consult: reviewed }, notified);
 		bridge = task;
 		status("preparing the paper");
 		void task.exited.then((code) => {
@@ -226,8 +245,10 @@ export default function figo(pi: ExtensionAPI): void {
 			if (!question) return ctx.ui.notify("Usage: /ask <question>", "info");
 			const state = bridge ? taskState() : "No figure task is running.";
 			try {
-				const text = await answer(ctx, question, state, packRoot && join(packRoot, "notes", "brief.md"));
-				note(pi, { title: `/ask ${question}`, markdown: text });
+				const reply = await answer(ctx, question, state, packRoot && join(packRoot, "notes", "brief.md"));
+				spent += reply.cost;
+				status(step);
+				note(pi, { title: `/ask ${question}`, markdown: reply.text });
 			} catch (error) {
 				ctx.ui.notify(`/ask failed: ${error instanceof Error ? error.message : String(error)}`, "error");
 			}

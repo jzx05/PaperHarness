@@ -8,8 +8,9 @@ the child's stdin and stdout, one JSON object per line. Either side may send:
 - a notification ``{"method": m, "params": {...}}``, which gets no answer.
 
 figo asks pi for ``session`` (run one agent phase in the open pi session;
-answered once the agent has settled and the gate let it stop) and ``ask`` (one
-question for the user), and notifies ``event`` (what the dashboard streams)
+answered once the agent has settled and the gate let it stop), ``ask`` (one
+question for the user), and ``consult`` (one question to pi's model about some
+files, the visual review), and notifies ``event`` (what the dashboard streams)
 and ``summary`` (the run's outcome). During a session pi asks figo for
 ``call_tool``, ``guard`` (may pi's own file tools touch a path),
 ``after_edit``, and ``before_stop``: the three hooks the Claude Code backend
@@ -22,6 +23,7 @@ library's output lands in the log instead of corrupting the stream.
 
 from __future__ import annotations
 
+import base64
 import itertools
 import json
 import os
@@ -184,10 +186,8 @@ class PiPlanner(Planner):
 
     @classmethod
     def consultant(cls, model: str | None) -> Consult:
-        # The visual review stays a fresh Claude Code session (docs/pi.md).
-        from figo.planner.claude_code import ClaudeCodePlanner
-
-        return ClaudeCodePlanner.consultant(None)
+        """A question pi answers with its selected model (the visual review)."""
+        return consult
 
     @classmethod
     def from_context(cls, context: PlannerContext) -> PiPlanner:
@@ -240,6 +240,18 @@ class PiPlanner(Planner):
             transcript_path=self._transcript_path,
             run=run,
         )
+
+
+def consult(prompt: str, files: Mapping[str, bytes]) -> str:
+    """Ask pi's model one question about ``files``; its answer.
+
+    The files travel base64-encoded, under the names the prompt uses.
+    """
+    attached = [
+        {"name": name, "data": base64.b64encode(data).decode("ascii")}
+        for name, data in files.items()
+    ]
+    return str(connect().request("consult", {"prompt": prompt, "files": attached}))
 
 
 def _handlers(toolkit: Toolkit) -> dict[str, Handler]:

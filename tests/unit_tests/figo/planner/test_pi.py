@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import threading
@@ -171,3 +172,18 @@ def test_a_session_runs_tools_hooks_and_the_gate_through_pi(
     assert result.stats["model"] == "faux/m"
     assert result.stats["total_cost_usd"] == 0.5
     assert toolkit.tool_counts["render"] == 1
+
+
+def test_the_visual_review_asks_pi_with_the_files_attached(monkeypatch) -> None:
+    seen: list[tuple[str, dict]] = []
+    fake = FakePi(
+        lambda method, params, call: seen.append((method, params)) or '["Fix x."]'
+    )
+    monkeypatch.setattr(pi, "_bridge", fake.bridge)
+    consult = pi.PiPlanner.consultant(None)
+    answer = consult("Review it.", {"render.png": b"\x89PNG", "spec.md": b"# Spec"})
+    assert answer == '["Fix x."]'
+    method, params = seen[0]
+    assert (method, params["prompt"]) == ("consult", "Review it.")
+    files = {f["name"]: base64.b64decode(f["data"]) for f in params["files"]}
+    assert files == {"render.png": b"\x89PNG", "spec.md": b"# Spec"}
