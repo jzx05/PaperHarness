@@ -17,7 +17,7 @@ import { Bridge } from "./bridge.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { ask, note, registerRenderers } from "./ui.ts";
 
-/** The checkout this extension lives in (pi/src/index.ts → the repo root). */
+/** The checkout this extension lives in (pi/figo/index.ts → the repo root). */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /** pi's own file tools a phase may use; every path passes figo's guard. */
 const READ_TOOLS = ["read", "ls", "find", "grep"];

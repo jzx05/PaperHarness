@@ -53,7 +53,7 @@ pi 用的模型配在 `~/.pi/agent/models.json`，不在仓库里。2026-11-19 �
 Python 仍是流水线的主控，pi 只是它的前端。扩展把 figo 作为子进程启动：`figo new|resume … --planner pi`。两边通过子进程的 stdin 和 stdout 通信，每行一个 JSON 对象，双方都可以发请求和通知。
 
 ```
-pi（TUI，pi/src/index.ts）                 figo（Python 子进程）
+pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
   /paper → 启动子进程            ─────▶   pipeline.run(...)（不改）
   ask → 弹出选择框               ◀─────   BridgeAsker（一种 Asker）
   session → 跑一个 agent 阶段    ◀─────   PiPlanner（一个 planner 后端）

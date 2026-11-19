@@ -21,7 +21,7 @@ import pytest
 from tests.unit_tests.conftest import TEST_CONFIG
 
 ROOT = Path(__file__).resolve().parents[2]
-EXTENSION = ROOT / "pi" / "src" / "index.ts"
+EXTENSION = ROOT / "pi" / "figo" / "index.ts"
 MODEL = ROOT / "tests" / "fixtures" / "pi_scripted_model.ts"
 IDEA = ROOT / "examples" / "papers" / "tinyloop.md"
 #: Seconds the whole run may take; the scripted model answers at once.
