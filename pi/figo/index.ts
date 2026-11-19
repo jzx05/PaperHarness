@@ -15,7 +15,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { Text } from "@earendil-works/pi-tui";
 import { Bridge } from "./bridge.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
-import { ask, note, registerRenderers } from "./ui.ts";
+import { ask, Drawing, note, type Question, type Reply, registerRenderers } from "./ui.ts";
 
 /** The checkout this extension lives in (pi/figo/index.ts → the repo root). */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -47,8 +47,14 @@ export default function figo(pi: ExtensionAPI): void {
 	let pack = "";
 	let spent = 0;
 	let stopping = false;
+	/** The candidates being drawn, until the user is asked to pick one. */
+	let drawing: Drawing | undefined;
+	/** What figo is doing (the status line's step), and the question waiting for the user. */
+	let step = "";
+	let asking: string | undefined;
 
 	const status = (text: string | undefined) => {
+		step = text ?? "";
 		const cost = spent + (phase?.stats.total_cost_usd ?? 0);
 		ui?.ui.setStatus("figo", text && `figo · ${pack || "starting"} · ${text}${cost ? ` · $${cost.toFixed(2)}` : ""}`);
 	};
@@ -110,6 +116,13 @@ export default function figo(pi: ExtensionAPI): void {
 	/** The pipeline's events worth a line in the transcript; tool calls show themselves. */
 	function shown(type: string, data: any): void {
 		if (type === "stage" && !data.done) status(data.stage);
+		else if (type === "drawing") {
+			drawing = new Drawing(data.total, data.models);
+			showDrawing();
+		} else if (type === "candidate" && drawing) {
+			drawing.update(data);
+			showDrawing();
+		} else if (type === "candidates") endDrawing();
 		else if (type === "blueprint") note(pi, { title: `Blueprint: ${data.chosen}`, images: [join(packRoot, data.image)] });
 		else if (type === "session") {
 			const gate = data.gate_passed === null ? "no gate" : data.gate_passed ? "gate passed" : "gate failed";
@@ -120,15 +133,52 @@ export default function figo(pi: ExtensionAPI): void {
 		}
 	}
 
+	/** For the model between phases: a task runs beside the chat, and this is where it stands. */
+	function taskState(): string {
+		const lines = [
+			"# Figure task in progress",
+			"figo is running a figure task beside this conversation; you are not working on it now, but the user may ask about it.",
+			`- Pack: ${packRoot || "being created"}`,
+			`- Step: ${step || "starting"}`,
+			...(drawing?.render().map((line) => `  ${line}`) ?? []),
+		];
+		if (asking) lines.push(`- Waiting for the user to answer: ${asking.split("\n")[0]}`);
+		return lines.join("\n");
+	}
+
+	function showDrawing(): void {
+		if (!drawing) return;
+		ui?.ui.setWidget("figo", drawing.render());
+		status(drawing.progress);
+	}
+
+	/** Keep the drawing's outcome in the transcript and take the live lines away. */
+	function endDrawing(): void {
+		if (!drawing) return;
+		note(pi, { title: "Candidates", lines: drawing.render().slice(1) });
+		drawing = undefined;
+		ui?.ui.setWidget("figo", undefined);
+	}
+
+	async function asked(question: Question): Promise<Reply> {
+		asking = question.question;
+		try {
+			return await ask(pi, ui!, question);
+		} finally {
+			asking = undefined;
+		}
+	}
+
 	function start(argv: string[], cwd: string): void {
 		stopping = false;
 		packRoot = pack = "";
 		spent = 0;
-		const task = new Bridge(figoCommand(), argv, cwd, { session, ask: (q) => ask(pi, ui!, q) }, notified);
+		const task = new Bridge(figoCommand(), argv, cwd, { session, ask: asked }, notified);
 		bridge = task;
 		status("preparing the paper");
 		void task.exited.then((code) => {
 			bridge = undefined;
+			endDrawing();
 			phase?.end({ error: "figo exited" });
 			status(undefined);
 			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/paper ${packRoot} continues from here`] : [] });
@@ -173,10 +223,11 @@ export default function figo(pi: ExtensionAPI): void {
 		bridge?.stop();
 	});
 
-	// A phase sees its own prompt and only the messages since it began.
-	pi.on("before_agent_start", (_event, ctx) => {
+	// A phase sees its own prompt and only the messages since it began; between
+	// phases the chat is plain pi, told where the running task stands.
+	pi.on("before_agent_start", (event, ctx) => {
 		ui = ctx;
-		if (!phase) return;
+		if (!phase) return bridge ? { systemPrompt: `${event.systemPrompt}\n\n${taskState()}` } : undefined;
 		phase.mayEnd = false;
 		return { systemPrompt: phase.request.system_prompt };
 	});

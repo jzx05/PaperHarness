@@ -73,3 +73,34 @@ export async function ask(pi: ExtensionAPI, ctx: ExtensionContext, q: Question):
 	}
 	return { option: labels.indexOf(choice) };
 }
+
+/** The blueprint candidates while the image models draw them: one line each, live above the editor. */
+export class Drawing {
+	private readonly lines = new Map<string, string>();
+	private drawn = 0;
+
+	constructor(
+		private readonly total: number,
+		private readonly models: string[],
+	) {}
+
+	/** A `candidate` event: a failed attempt, or a finished drawing. */
+	update(event: { name: string; image?: string; attempt?: number; error?: string }): void {
+		if (event.image) {
+			this.drawn += 1;
+			this.lines.set(event.name, `✓ ${event.name} drawn`);
+		} else {
+			// The endpoint's message can run long; its first line says enough.
+			const reason = (event.error ?? "").split("\n")[0].slice(0, 100);
+			this.lines.set(event.name, `✗ ${event.name} attempt ${event.attempt} failed: ${reason}`);
+		}
+	}
+
+	get progress(): string {
+		return `blueprint ${this.drawn}/${this.total}`;
+	}
+
+	render(): string[] {
+		return [`Drawing ${this.total} candidates with ${this.models.join(", ")}…`, ...this.lines.values()];
+	}
+}
