@@ -85,7 +85,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 - **阶段什么时候结束**：gate 放行之后，pi 进入 `agent_settled`，并且这次不是用户按 Esc 打断的。按 Esc 打断的那次不算结束，等你插话或者让它继续。
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
-- **视觉评审**仍然新开一个 Claude Code 会话（`PiPlanner.consultant`），和 claude_code 后端一样。
+- **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入状态栏。pi 后端不再依赖 Claude Code。
 
 ## 测试
 
