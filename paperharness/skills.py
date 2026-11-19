@@ -19,6 +19,7 @@ for a client's own keys.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -95,6 +96,23 @@ class SkillTools:
             return tool_error("no_file", f"{file!r} is not a file of skill {name!r}")
         return ToolResult(data={"skill": name, "file": file or SKILL_FILE,
                                 "text": target.read_text(encoding="utf-8")})  # fmt: skip
+
+
+def section(skill: Skill, heading: str) -> str:
+    """The text under ``## heading`` in a skill's SKILL.md, without the heading.
+
+    Lets one rule serve a session and an offline step alike: the library's
+    analysis reads the ``read-exemplar`` skill's "Read" section.
+
+    Raises:
+        KeyError: If the skill has no such section.
+    """
+    text = (skill.path / SKILL_FILE).read_text(encoding="utf-8")
+    parts = re.split(r"^## +(.+?)\s*$", text, flags=re.M)
+    for name, body in zip(parts[1::2], parts[2::2], strict=True):
+        if name == heading:
+            return body.strip()
+    raise KeyError(f"{skill.name} has no section {heading!r}")
 
 
 def _front_matter(text: str) -> dict[str, str]:

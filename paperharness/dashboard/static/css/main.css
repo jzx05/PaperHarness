@@ -400,7 +400,7 @@ details.panel summary {
 
 /* Library full-size view: over the page, so closing it returns to the grid as it was. */
 .library-viewer { position: fixed; inset: 0; z-index: 20; background: var(--paper); display: grid;
-    grid-template-rows: auto 1fr; gap: var(--space-sm); padding: var(--space-md); }
+    grid-template-rows: auto minmax(0, 1fr); gap: var(--space-sm); padding: var(--space-md); }
 .library-viewer[hidden] { display: none; }
 .library-viewer-bar { gap: var(--space-sm); flex-wrap: wrap; }
 .library-viewer-scroll { overflow: auto; background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); }
@@ -410,3 +410,10 @@ details.panel summary {
 .criteria summary { cursor: pointer; color: var(--ink); font-weight: 600; }
 .criteria p, .criteria ul { margin: 4px 0; }
 .criteria ul { padding-left: 1.2rem; }
+.library-viewer-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 30%); gap: var(--space-md); min-height: 0; }
+.library-viewer-body .library-viewer-scroll { min-height: 0; }
+.library-analysis { overflow: auto; font-size: 0.85rem; color: var(--ink-soft); display: grid; gap: var(--space-xs); align-content: start; }
+.library-analysis b { color: var(--ink); }
+.library-analysis[hidden] { display: none; }
+@media (max-width: 800px) { .library-viewer-body { grid-template-columns: 1fr; } }
+.library-pager { grid-column: 1 / -1; gap: var(--space-md); align-items: center; justify-content: center; margin-top: var(--space-sm); }

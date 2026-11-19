@@ -1,8 +1,13 @@
 """Where exemplars live: ``<home>/library/``, one PNG and one record each.
 
     library/
-      index.json                 every record, the search reads only this
-      <source>/<id>.png          the figure
+      index.json                          every record, the search reads only this
+      <topic>/<source>/<name>.png         the figure, under its primary topic
+      unlabeled/<source>/<name>.png       a figure with no topic yet
+
+The folders are for a person browsing the library; the index is the truth.
+A figure's file follows its record: when its primary topic changes, the
+next :meth:`Library.save` moves it.
 
 A record holds what retrieval and the image model need: the caption, a
 method excerpt, the paper, the labels. Ids are ``<source>/<name>``, unique
@@ -17,7 +22,7 @@ An imported figure waits unreviewed; a blurry or badly cropped one is marked
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -26,6 +31,8 @@ from paperharness.utils.config import home_dir
 from paperharness.utils.io import read_json, write_bytes_atomic, write_json_atomic
 
 INDEX = "index.json"
+#: The folder of figures with no topic yet.
+UNLABELED = "unlabeled"
 
 
 def library_dir() -> Path:
@@ -55,6 +62,9 @@ class Exemplar:
     #: Where it came from, as the source gave it (venue, original category, URL).
     origin: dict[str, Any] = field(default_factory=dict)
     review: Review = ""
+    #: How the figure is drawn, read once from the picture
+    #: (:func:`paperharness.library.sources.analyze`); "" until read.
+    analysis: str = ""
     #: Measured from the picture (:func:`paperharness.library.quality.measure`).
     quality: dict[str, float] = field(default_factory=dict)
 
@@ -78,6 +88,9 @@ class Library:
         index = root / INDEX
         records = read_json(index) if index.is_file() else []
         self._items = {item["id"]: Exemplar(**item) for item in records}
+        #: Where each figure's file is now; :meth:`save` moves the ones whose
+        #: record says otherwise.
+        self._files = {e.id: self._file(e) for e in self._items.values()}
 
     @classmethod
     def default(cls) -> Library:
@@ -120,26 +133,54 @@ class Library:
         return self._items[exemplar_id]
 
     def image_path(self, exemplar_id: str) -> Path:
-        return self.root / f"{exemplar_id}.png"
+        """The figure's file.
+
+        Raises: KeyError if there is no such exemplar.
+        """
+        return self._files[exemplar_id]
+
+    def _file(self, exemplar: Exemplar) -> Path:
+        return self.root / (exemplar.topic or UNLABELED) / f"{exemplar.id}.png"
 
     def add(self, exemplar: Exemplar, png: bytes) -> None:
         """Store the figure, measure it, and keep its record; call :meth:`save`
-        after a batch. Importing a figure again keeps its review and its
-        structure label: work a person or the labeler did."""
+        after a batch. Importing a figure again keeps its review, labels, and
+        analysis: work a person or a model did."""
         from paperharness.library.quality import measure
 
-        path = self.image_path(exemplar.id)
-        write_bytes_atomic(path, png)
-        exemplar.quality = measure(path)
         if previous := self._items.get(exemplar.id):
             exemplar.review = previous.review
             exemplar.structure = exemplar.structure or previous.structure
+            exemplar.topics = exemplar.topics or previous.topics
+            exemplar.analysis = exemplar.analysis or previous.analysis
+            self._files[exemplar.id].unlink(missing_ok=True)
+        path = self._file(exemplar)
+        write_bytes_atomic(path, png)
+        exemplar.quality = measure(path)
         self._items[exemplar.id] = exemplar
+        self._files[exemplar.id] = path
+
+    def remove(self, exemplar_ids: Iterable[str]) -> int:
+        """Delete these figures, file and record; returns how many. Call
+        :meth:`save` after."""
+        removed = 0
+        for exemplar_id in exemplar_ids:
+            if self._items.pop(exemplar_id, None) is not None:
+                self._files.pop(exemplar_id).unlink(missing_ok=True)
+                removed += 1
+        return removed
 
     def update(self, exemplar: Exemplar) -> None:
         self._items[exemplar.id] = exemplar
 
     def save(self) -> None:
+        """Write the index, and move each file whose topic changed to its folder."""
+        for exemplar in self._items.values():
+            target = self._file(exemplar)
+            if self._files[exemplar.id] != target:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                self._files[exemplar.id].replace(target)
+                self._files[exemplar.id] = target
         write_json_atomic(
             self.root / INDEX, [item.to_dict() for item in self._items.values()]
         )

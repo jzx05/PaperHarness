@@ -241,6 +241,18 @@ def _build_parser() -> argparse.ArgumentParser:
     actions.add_parser(
         "list", help="count the figures by source, topic, structure, and review"
     )
+    analyzed = actions.add_parser(
+        "analyze",
+        help="read how each kept figure is drawn, once, with the agent's model",
+    )
+    analyzed.add_argument("--id", action="append", help="only this figure (repeatable)")
+    analyzed.add_argument("--redo", action="store_true", help="read figures again")
+    analyzed.add_argument("--model", help="model name passed to the agent")
+    pruned = actions.add_parser(
+        "prune",
+        help="delete a source's figures that were not kept (dropped or unreviewed)",
+    )
+    pruned.add_argument("source", help="e.g. paperbanana-ref")
     exported = actions.add_parser(
         "export-review",
         help="write a folder a friend opens in a browser to review the figures",
@@ -572,7 +584,28 @@ def _cmd_library(args: argparse.Namespace) -> int:
     from paperharness.planner.registry import resolve_planner_class
 
     library = Library.default()
-    if args.action == "export-review":
+    if args.action == "analyze":
+        from paperharness.figure.prompts import SKILLS_DIR
+        from paperharness.library.sources import analyze
+        from paperharness.skills import load_skills, section
+
+        # The figure task's skill says what to read, so the rule lives once.
+        (reader,) = [s for s in load_skills(SKILLS_DIR) if s.name == "read-exemplar"]
+        consult = resolve_planner_class("claude_code").consultant(args.model)
+        done = analyze(
+            library, consult, section(reader, "Read"), ids=args.id, redo=args.redo
+        )
+        print(json.dumps({"analyzed": done}))
+    elif args.action == "prune":
+        doomed = [
+            e.id
+            for e in library.all()
+            if e.source == args.source and e.review != "keep"
+        ]
+        removed = library.remove(doomed)
+        library.save()
+        print(json.dumps({"removed": removed, "source": args.source}))
+    elif args.action == "export-review":
         from paperharness.library.share import export_review
 
         count = export_review(library, args.out)

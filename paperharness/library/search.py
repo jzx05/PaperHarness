@@ -65,7 +65,10 @@ def search(
     if topic:
         in_topic = [e for e in pool if topic in e.topics]
         pool = in_topic if len(in_topic) >= MIN_IN_TOPIC else pool
-    scores = _bm25(_tokens(query), [_tokens(f"{e.caption} {e.text}") for e in pool])
+    # The analysis says how a figure is drawn, so a query may ask for a look
+    # ("pale cards with shadows") as well as for a method.
+    documents = [_tokens(f"{e.caption} {e.text} {e.analysis}") for e in pool]
+    scores = _bm25(_tokens(query), documents)
     best = max(scores, default=0.0) or 1.0
     ranked = sorted(
         zip(pool, scores, strict=True),

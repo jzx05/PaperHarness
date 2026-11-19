@@ -163,6 +163,8 @@ def consult(
             allowed_tools=["Read"],
             setting_sources=[],
             env=session_environment(effort),
+            # A large figure read back with Read passes the SDK's 1 MB default.
+            max_buffer_size=MAX_MESSAGE_BYTES,
         )
         answer = ""
         async for message in sdk.query(prompt=prompt, options=options):

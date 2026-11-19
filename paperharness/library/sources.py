@@ -1,5 +1,5 @@
 """Filling the library: PaperBanana-Bench's reference split, FigureBench's
-development split, and labeling.
+development split, labeling, and analysis.
 
 PaperBanana-Bench (``dwzhu/PaperBananaBench`` on Hugging Face) splits its
 method diagrams into ``test`` (the benchmark, 292) and ``ref`` (the
@@ -25,6 +25,7 @@ from paperharness.library.search import contact_sheet
 from paperharness.library.store import Exemplar, Library
 from paperharness.library.taxonomy import STRUCTURES, TOPICS
 from paperharness.utils.hub import Pinned, hub_file
+from paperharness.utils.images import scale_png
 from paperharness.utils.logging import get_logger
 
 logger = get_logger("library")
@@ -229,6 +230,60 @@ def _label_prompt(batch: list[Exemplar]) -> str:
         f"Structures (one id, how the figure is composed):\n{structures}\n\n"
         f"Figures and captions:\n{figures}\n\n"
         'Answer with JSON only: {"0": {"topics": [...], "structure": "..."}, ...}'
+    )
+
+
+#: Longest side of a figure shown for analysis: palette and strokes stay
+#: readable, and the JPEG stays under the agent SDK's 1 MB message limit.
+ANALYSIS_SIDE = 1600
+
+
+def analyze(
+    library: Library,
+    consult: Consult,
+    instructions: str,
+    *,
+    ids: list[str] | None = None,
+    redo: bool = False,
+) -> int:
+    """Read how each kept figure is drawn, once, and store it; returns how many.
+
+    ``instructions`` say what to read (the figure task's ``read-exemplar``
+    skill supplies them), so the rule lives in one place. Only figures a
+    person kept are read: the others are never used. One figure per
+    question, at full detail; a failed one is skipped and tried next time.
+    """
+    pending = [
+        e for e in library.usable()
+        if (ids is None or e.id in ids) and (redo or not e.analysis)
+    ]  # fmt: skip
+    done = 0
+    for exemplar in pending:
+        image = scale_png(
+            library.image_path(exemplar.id).read_bytes(), max_side=ANALYSIS_SIDE
+        )
+        try:
+            answer = consult(
+                _analysis_prompt(instructions), {"figure.jpg": _jpeg(image)}
+            )
+        except Exception as exc:  # one failed figure must not cost the others
+            logger.warning("analyzing %s failed: %s", exemplar.id, exc)
+            continue
+        if answer.strip():
+            exemplar.analysis = answer.strip()
+            library.save()  # after every figure, so an interruption keeps the work
+            done += 1
+    return done
+
+
+def _analysis_prompt(instructions: str) -> str:
+    return (
+        "figure.jpg is a method figure from an AI paper, kept as an exemplar of good "
+        "figure design. Read it at full detail, then write its analysis as the "
+        "instructions below say: Markdown, one short paragraph per numbered point, "
+        "headed by the point's name in bold. Describe how it is drawn; name its "
+        "parts only as far as needed to place them. Answer with the analysis only.\n\n"
+        f"{instructions.strip()}"
     )
 
 
