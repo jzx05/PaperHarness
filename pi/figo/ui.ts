@@ -54,6 +54,35 @@ export function registerRenderers(pi: ExtensionAPI): void {
 	});
 }
 
+/** Where a resumed pack stands (figo.figure.pipeline.progress). */
+export interface Progress {
+	status: string;
+	next: string;
+	brief?: string;
+	blueprint?: string;
+	render?: string;
+	sessions: { phase: string; elapsed_s?: number; gate_passed?: boolean | null; cost_usd?: number | null }[];
+}
+
+/** The recap a resumed pack opens with: the sessions so far, the brief, the blueprint, the latest render. */
+export function progressNote(progress: Progress): Note {
+	const sessions = progress.sessions.map((s) => {
+		const gate = s.gate_passed == null ? "" : s.gate_passed ? ", gate passed" : ", gate failed";
+		const cost = s.cost_usd ? `, $${s.cost_usd.toFixed(2)}` : "";
+		return `${s.phase}: ${Math.round(s.elapsed_s ?? 0)} s${gate}${cost}`;
+	});
+	let brief = "";
+	try {
+		brief = progress.brief ? readFileSync(progress.brief, "utf-8").trim() : "";
+	} catch {}
+	return {
+		title: "Where this task stands",
+		lines: [`status: ${progress.status}`, ...sessions, `next: ${progress.next}`],
+		markdown: brief || undefined,
+		images: [progress.blueprint, progress.render].filter((path): path is string => Boolean(path)),
+	};
+}
+
 export function note(pi: ExtensionAPI, value: Note): void {
 	pi.appendEntry<Note>(NOTE, value);
 }

@@ -502,7 +502,13 @@ def _run(
         from figo.planner.pi import connect
 
         bridge = connect()
-        bridge.notify("pack", {"pack": str(pack.root), "status": pack.status})
+        # The extension shows where the pack stands and names the pi session it
+        # runs in; a later `/paper <pack>` goes back to that session.
+        reply = bridge.request(
+            "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
+        )
+        if session := (reply or {}).get("session_file"):
+            pack.update(pi_session=session)
     try:
         with _interruptible(agent.picker):
             status = pipeline.run(

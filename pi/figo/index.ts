@@ -8,7 +8,7 @@
 // (after_edit), and the agent may settle only when figo's gate lets it
 // (before_stop): the hooks the Claude Code backend installs, on pi's events.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -16,7 +16,7 @@ import { Text } from "@earendil-works/pi-tui";
 import { Bridge } from "./bridge.ts";
 import { answer, type Attached, consult } from "./side.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
-import { ask, Drawing, note, type Question, type Reply, registerRenderers } from "./ui.ts";
+import { ask, Drawing, note, type Progress, progressNote, type Question, type Reply, registerRenderers } from "./ui.ts";
 
 /** The checkout this extension lives in (pi/figo/index.ts → the repo root). */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -46,6 +46,15 @@ function bullets(text: string): string {
 	return text;
 }
 
+/** The pi session a pack last ran in, as figo recorded it in pack.json. */
+function piSession(root: string): string | undefined {
+	try {
+		return JSON.parse(readFileSync(join(root, "pack.json"), "utf-8")).pi_session;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Split command arguments, keeping quoted parts (paths with spaces) whole. */
 function split(args: string): string[] {
 	return (args.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((part) => part.replace(/^(["'])(.*)\1$/, "$2"));
@@ -61,6 +70,8 @@ export default function figo(pi: ExtensionAPI): void {
 	let pack = "";
 	let spent = 0;
 	let stopping = false;
+	/** A resumed pack opened outside the session it ran in: show where it stands. */
+	let recap = false;
 	/** False once this session's runtime shuts down (quit, /reload, /new): pi and every
 	 * ctx it gave are stale then, and figo's late messages and exit must not touch them. */
 	let live = true;
@@ -121,13 +132,23 @@ export default function figo(pi: ExtensionAPI): void {
 		}
 	}
 
+	/** figo's first word on a run: which pack, and where it stands. The session takes
+	 * the pack's name, and figo records the session file in the pack, so a later
+	 * `/paper <pack>` can come back here. */
+	function opened({ pack: root, progress }: { pack: string; progress: Progress }): { session_file?: string } {
+		packRoot = root;
+		pack = basename(root);
+		if (live) {
+			pi.setSessionName(`figo · ${pack}`);
+			status(progress.status);
+			if (recap) note(pi, progressNote(progress));
+		}
+		return { session_file: ui?.sessionManager.getSessionFile() };
+	}
+
 	function notified(method: string, params: any): void {
 		if (!live) return;
-		if (method === "pack") {
-			packRoot = params.pack;
-			pack = basename(packRoot);
-			status(params.status);
-		} else if (method === "summary") {
+		if (method === "summary") {
 			const lines = [`status: ${params.status}`, params.error, params.next, params.report && `report: ${params.report}`];
 			note(pi, { title: "Figure task ended", lines: lines.filter(Boolean) });
 		} else if (method === "event") {
@@ -205,7 +226,7 @@ export default function figo(pi: ExtensionAPI): void {
 		stopping = false;
 		packRoot = pack = "";
 		spent = 0;
-		const task = new Bridge(figoCommand(), argv, cwd, { session, ask: asked, consult: reviewed }, notified);
+		const task = new Bridge(figoCommand(), argv, cwd, { pack: opened, session, ask: asked, consult: reviewed }, notified);
 		bridge = task;
 		status("preparing the paper");
 		void task.exited.then((code) => {
@@ -233,8 +254,19 @@ export default function figo(pi: ExtensionAPI): void {
 			const [input, ...options] = split(args);
 			if (!input) return ctx.ui.notify(`Usage: ${USAGE}`, "info");
 			const path = resolve(ctx.cwd, input);
-			const command = existsSync(join(path, "pack.json")) ? ["resume", path] : ["new", input];
-			start([...command, ...options, "--planner", "pi"], ctx.cwd);
+			const resuming = existsSync(join(path, "pack.json"));
+			const previous = resuming ? piSession(path) : undefined;
+			const current = ctx.sessionManager.getSessionFile();
+			if (previous && previous !== current && existsSync(previous)) {
+				// Go back to the session the pack ran in and run /paper there, in
+				// the new runtime: this one is stale once the session switches.
+				const switched = await ctx.switchSession(previous, {
+					withSession: (next) => next.sendUserMessage(`/paper ${args}`, { expandPromptTemplates: true }),
+				});
+				if (!switched.cancelled) return;
+			}
+			recap = resuming && previous !== current;
+			start([...(resuming ? ["resume", path] : ["new", input]), ...options, "--planner", "pi"], ctx.cwd);
 		},
 	});
 

@@ -30,8 +30,10 @@ TIMEOUT_S = 120
 class Pi:
     """pi in RPC mode: commands in on stdin, events out on stdout (docs/rpc.md)."""
 
-    def __init__(self, cwd: Path) -> None:
-        command = ["pi", "--mode", "rpc", "--no-session", "-e", str(EXTENSION),
+    def __init__(self, cwd: Path, sessions: Path | None = None) -> None:
+        """``sessions`` keeps pi's session files there; without it pi keeps none."""
+        keep = ["--session-dir", str(sessions)] if sessions else ["--no-session"]
+        command = ["pi", "--mode", "rpc", *keep, "-e", str(EXTENSION),
                    "-e", str(MODEL), "--provider", "faux", "--model", "script"]  # fmt: skip
         self.process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)  # fmt: skip
@@ -40,6 +42,20 @@ class Pi:
         assert self.process.stdin is not None
         self.process.stdin.write(json.dumps(command).encode() + b"\n")
         self.process.stdin.flush()
+
+    def call(self, command: dict) -> dict:
+        """Send a command and return its response, skipping the events between."""
+        self.send(command)
+        for event in self.events():
+            if event.get("type") == "response" and event.get("id") == command["id"]:
+                return event
+        raise AssertionError(f"no response to {command}")
+
+    def until_figo_exits(self) -> None:
+        for event in self.events():
+            if _figo_exited(event):
+                return
+        raise AssertionError("figo did not finish")
 
     def events(self) -> Iterator[dict]:
         assert self.process.stdout is not None
@@ -63,11 +79,11 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return home
 
 
-def _paper(cwd: Path, *options: str) -> Pi:
+def _paper(cwd: Path, *options: str, sessions: Path | None = None) -> Pi:
     """pi with ``/paper`` sent: the spec phase of the toy idea."""
     if shutil.which("pi") is None:
         pytest.skip("pi is not installed")
-    running = Pi(cwd)
+    running = Pi(cwd, sessions)
     message = " ".join(["/paper", str(IDEA), "--stop-after-spec", *options])
     running.send({"id": "1", "type": "prompt", "message": message})
     return running
@@ -150,3 +166,63 @@ def test_a_long_question_keeps_its_dialog_short(tmp_path: Path, home: Path) -> N
         "Here is everything the figure will follow. Is it right?"
     )
     assert "# Brief" not in titles[0]
+
+
+def test_resuming_a_pack_goes_back_to_its_session(tmp_path: Path, home: Path) -> None:
+    pi = _paper(tmp_path, "--no-ask", sessions=tmp_path / "sessions")
+    try:
+        pi.until_figo_exits()
+        first = pi.call({"id": "s1", "type": "get_state"})["data"]
+        (pack,) = (home / "packs").iterdir()
+        recorded = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
+        # The session is named after the pack, and the pack knows its session.
+        assert first["sessionName"] == f"figo · {pack.name}"
+        assert recorded["pi_session"] == first["sessionFile"]
+
+        pi.call({"id": "n", "type": "new_session"})
+        assert (
+            pi.call({"id": "s2", "type": "get_state"})["data"]["sessionFile"]
+            != first["sessionFile"]
+        )
+        pi.send(
+            {
+                "id": "r",
+                "type": "prompt",
+                "message": f"/paper {pack} --no-ask --stop-after-spec",
+            }
+        )
+        pi.until_figo_exits()
+        back = pi.call({"id": "s3", "type": "get_state"})["data"]
+    finally:
+        pi.close()
+    assert back["sessionFile"] == first["sessionFile"]
+
+
+def test_a_pack_without_its_session_opens_with_a_recap(
+    tmp_path: Path, home: Path
+) -> None:
+    first = _paper(tmp_path, "--no-ask")  # pi keeps no session: the pack records none
+    try:
+        first.until_figo_exits()
+    finally:
+        first.close()
+    (pack,) = (home / "packs").iterdir()
+    pi = Pi(tmp_path, tmp_path / "sessions")
+    try:
+        pi.send(
+            {
+                "id": "r",
+                "type": "prompt",
+                "message": f"/paper {pack} --no-ask --stop-after-spec",
+            }
+        )
+        titles = []
+        for event in pi.events():
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                titles.append(entry["data"]["title"])
+            if _figo_exited(event):
+                break
+    finally:
+        pi.close()
+    assert titles[0] == "Where this task stands"
