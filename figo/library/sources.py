@@ -40,8 +40,9 @@ PAPERBANANA_REF = Pinned(
 SOURCE = "paperbanana-ref"
 #: Characters of the method section kept with an exemplar.
 TEXT_CHARS = 2400
-#: Figures labeled per question, so labeling ~300 figures takes ~30 questions.
-LABEL_BATCH = 10
+#: Figures labeled per question. Four fill a 2 x 2 sheet, each large enough
+#: that its structure is read from the drawing, not guessed from a thumbnail.
+LABEL_BATCH = 4
 
 #: ``consult(prompt, files) -> answer``, as :data:`figo.planner.base.Consult`.
 Consult = Callable[[str, Mapping[str, bytes]], str]

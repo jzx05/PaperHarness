@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import functools
 import json
 import signal
 import sys
@@ -608,6 +609,17 @@ def _cmd_favorite(args: argparse.Namespace) -> int:
     return 0
 
 
+#: Reasoning effort of the library's readings: each figure is labeled and read
+#: once and reused by every run, so quality is worth more than speed here.
+LIBRARY_EFFORT = "high"
+
+
+def _library_consult(model: str | None) -> Any:
+    from figo.planner.claude_code import consult
+
+    return functools.partial(consult, model=model, effort=LIBRARY_EFFORT)
+
+
 def _cmd_library(args: argparse.Namespace) -> int:
     from collections import Counter
 
@@ -617,7 +629,6 @@ def _cmd_library(args: argparse.Namespace) -> int:
         label,
     )
     from figo.library.store import Library
-    from figo.planner.registry import resolve_planner_class
 
     library = Library.default()
     if args.action == "analyze":
@@ -627,7 +638,7 @@ def _cmd_library(args: argparse.Namespace) -> int:
 
         # The figure task's skill says what to read, so the rule lives once.
         (reader,) = [s for s in load_skills(SKILLS_DIR) if s.name == "read-exemplar"]
-        consult = resolve_planner_class("claude_code").consultant(args.model)
+        consult = _library_consult(args.model)
         done = analyze(
             library, consult, section(reader, "Read"), ids=args.id, redo=args.redo
         )
@@ -661,7 +672,7 @@ def _cmd_library(args: argparse.Namespace) -> int:
         added = import_paperbanana_ref(library)
         print(json.dumps({"imported": added, "library": str(library.root)}))
     elif args.action == "label":
-        consult = resolve_planner_class("claude_code").consultant(args.model)
+        consult = _library_consult(args.model)
         print(json.dumps({"labeled": label(library, consult, relabel=args.relabel)}))
     else:
         items = library.all()
