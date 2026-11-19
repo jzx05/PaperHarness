@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Bridge } from "./bridge.ts";
+import { answer } from "./side.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { ask, Drawing, note, type Question, type Reply, registerRenderers } from "./ui.ts";
 
@@ -24,6 +25,10 @@ const READ_TOOLS = ["read", "ls", "find", "grep"];
 const WRITE_TOOLS = ["write", "edit"];
 const KICKOFF = "figo-phase";
 const GATE = "figo-gate";
+/** Appended to a phase's prompt: the user may write while the agent works (Enter steers). */
+const INTERJECTIONS =
+	"The user can write to you while you work. When a message from the user arrives, " +
+	"answer it in a sentence or two first, then go on with the task.";
 const USAGE = "/paper <arXiv ID | PDF | LaTeX project | idea.md | pack folder> [figo new options]";
 
 /** The checkout's own environment first, so the extension and figo come from one commit. */
@@ -214,6 +219,21 @@ export default function figo(pi: ExtensionAPI): void {
 		},
 	});
 
+	pi.registerCommand("ask", {
+		description: "Ask about the figure task; a quick model answers without interrupting the agent",
+		handler: async (args, ctx) => {
+			const question = args.trim();
+			if (!question) return ctx.ui.notify("Usage: /ask <question>", "info");
+			const state = bridge ? taskState() : "No figure task is running.";
+			try {
+				const text = await answer(ctx, question, state, packRoot && join(packRoot, "notes", "brief.md"));
+				note(pi, { title: `/ask ${question}`, markdown: text });
+			} catch (error) {
+				ctx.ui.notify(`/ask failed: ${error instanceof Error ? error.message : String(error)}`, "error");
+			}
+		},
+	});
+
 	pi.registerCommand("stop", {
 		description: "Stop the figure task; /paper <pack> continues it later",
 		handler: async (_args, ctx) => {
@@ -242,7 +262,7 @@ export default function figo(pi: ExtensionAPI): void {
 		ui = ctx;
 		if (!phase) return bridge ? { systemPrompt: `${event.systemPrompt}\n\n${taskState()}` } : undefined;
 		phase.mayEnd = false;
-		return { systemPrompt: phase.request.system_prompt };
+		return { systemPrompt: `${phase.request.system_prompt}\n\n${INTERJECTIONS}` };
 	});
 	pi.on("context", (event) => {
 		if (!phase) return;
