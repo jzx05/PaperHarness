@@ -14,8 +14,9 @@ compiler from layout to SVG (`compile.py`), the gate's figure checks
 `toolkit.py` for the draw session), semantic edits (`ops.py`, including
 `place_formulas`), prompts (`prompts.py`), the pipeline (`pipeline.py`), the
 report (`report.py`), the model-facing `guides/` and `templates/`, the image
-system prompt (`image_system.md`), and the sessions' `skills/`. paper2poster is paused; a new kind of output (for example a
-teaser figure) would follow the same shape in its own package.
+system prompt (`image_system.md`), and the sessions' `skills/`. A new kind of
+output (for example a teaser figure) would follow the same shape in its own
+package.
 
 ## Where changes go
 
@@ -28,16 +29,18 @@ teaser figure) would follow the same shape in its own package.
    the toolkit. Stateful tools (those that change the source) are followed by
    a capture. Every run gets the full tool set; don't add switches that hide
    tools or feedback.
-3. **Hooks.** Claude Code's own edits reach the toolkit through
-   `guard_edit`, `guard_read`, `after_edit`, and `before_stop`; keep those
-   entry points consistent with the harness file tools' `FileAccess` policy.
+3. **Hooks.** pi's own file edits reach the
+   toolkit through `guard_edit`, `guard_read`, `after_edit`, and
+   `before_stop`; keep those entry points consistent with the harness file
+   tools' `FileAccess` policy.
 4. **Spec fields.** Change `FigureSpec`, the example and rules in
    `prompts.py`, the gate checks that read them, and `spec_markdown` together.
 5. **Prompts, skills, and guides.** All model-facing and user-facing text is
    English. The prompt states the session's task, its tools, and the rules
    the harness checks; the skills (`figure/skills/`, listed per session by
-   `metadata.phases`, see `docs/skills.md`) hold how to work. Write each rule once. Mention only tools the session's
-   toolkit registers; text from the user or the paper goes in as a variable
+   `metadata.phases`, see `docs/skills.md`) hold how to work; write them
+   with [writing-for-agents](../writing-for-agents/SKILL.md). Write each rule
+   once. Mention only tools the session's toolkit registers; text from the user or the paper goes in as a variable
    value, never into a template.
 6. **Pipeline stages.** Each stage records its outcome in `pack.json` so
    `resume` can continue after it; the report is rebuilt from `pack.json`.

@@ -1,54 +1,70 @@
 ---
 name: run-figure
-description: Run Figo end to end on one paper or brief with the real image model and agent, watch it, and report the blueprint, the compiled and final figures, the gate, and the cost. Use when asked to run a real figure, try a change on a real input, or reproduce a run.
+description: Prepare one real figo run in pi (paper, arXiv ID, LaTeX project, or brief), hand the user the exact `/paper` command, and afterwards inspect the pack and report the blueprint, the compiled and final figures, the gate verdict, time, and cost. Use when the user wants to run a real figure, try a change on a real input, or get a report on a finished pack.
 ---
 
 # Run one real figure
 
-A real run costs money (an image or a few, plus two agent sessions: about
-US$4 and 20 minutes for a dense 3:1 figure on 2026-11-16) and changes nothing
-in the code. Say so before starting, and start only when the user asked for a
-real run.
+A real run spends money and time: several image-model calls plus two agent
+sessions, about US$4 and 20 minutes for a dense 3:1 figure (2026-11). State
+the estimate before the user starts one. It changes no code.
 
-## Before
+You cannot start the run yourself: `/paper` is an extension command the user
+types, and while it runs pi's model is figo's agent, not you. Your part is
+before and after.
 
-- `config.toml` has an `[[image.models]]` table (docs/design.md §16) and
-  `~/.claude/settings.json` the agent relay; check without printing keys.
-- The `blueprint` extra is installed (`python -c "import rapidocr, PIL"`).
-- Network: unset `ALL_PROXY all_proxy`; if the local proxy drops TLS (curl
-  to the relay fails with `unexpected eof`), unset `HTTPS_PROXY https_proxy
-  HTTP_PROXY http_proxy` too and go direct. Never add proxy code to the
-  package. In Claude Code, outbound HTTPS needs the sandbox disabled for this
-  one command.
-- Without a terminal, add `--no-ask`: the spec session takes its recommended
-  answers and the best-screened candidate becomes the blueprint. Tell the user
-  that they were not asked.
+## Before: prepare the command
 
-## Run
+1. Run `figo doctor` and fix what it reports: `config.toml` with at least one
+   `[[image.models]]`, the review model, the browser, the pi extension. Never
+   print a key while checking.
+2. Network: unset `ALL_PROXY all_proxy`. If HTTPS to the relay fails with
+   `unexpected eof`, the local proxy drops TLS: unset `HTTPS_PROXY https_proxy
+   HTTP_PROXY http_proxy` as well and go direct. Never add proxy handling to
+   the code.
+3. Settle the input and the shape:
+   - input: a PDF, an arXiv ID, a LaTeX project, or a brief (`.md`, written
+     with `/skill:figure-brief`);
+   - `--aspect`: one of `[image] aspects` in `config.toml`; for a paper's
+     original figure, its width / height rounded to the nearest one;
+   - `--no-ask` only when the user wants it unattended: the spec session then
+     takes its recommended answers and the best-screened candidate becomes the
+     blueprint. Say that the user will not be asked.
+4. Give the user one line to type:
 
-```bash
-figo new <paper-or-brief> --aspect <ratio> --no-ask \
-  --pack packs/<YYYYMMDD>-<name> > out.json 2> err.log
-```
+   ```text
+   /paper <input> --aspect <W:H> [--no-ask] [--pack packs/<YYYYMMDD>-<name>]
+   ```
 
-Run it in the background and wait for it to finish; `err.log` shows the
-stages and the agent's one-line narration.
+   `/paper packs/<pack>` resumes a pack that stopped.
 
-## Look, then report
+## After: inspect, then report
 
-From the pack, in this order:
+Read the pack in this order, and look at every image you cite:
 
-1. `notes/brief.md` and `blueprint/candidates/<name>.txt` against the input:
-   did the summary and the prompt keep the message and the hard constraints,
-   and distill the rest? `<name>.json` has the OCR screening against the
-   spec's labels.
-2. `.figo/revisions/`: the revision right after `submit_layout` is the
-   compiled figure; its `report.json` counts say how far automatic
-   reproduction got, and `compare.png` shows blueprint and render side by side.
-3. The final revision's `compare.png` and `exports/figure.png`.
-4. `pack.json`: `sessions` (time and cost per session), `result.verdict`.
+1. **Intent**: `notes/brief.md` and `blueprint/candidates/<name>.txt` against
+   the input. Did they keep the message and the hard constraints, and drop
+   the rest? `<name>.json` holds the OCR screening against the spec's labels.
+2. **Blueprint**: `blueprint/blueprint.png` and why it was picked
+   (`pack.json` → `blueprint.candidates`).
+3. **Compiled figure**: in `.figo/revisions/`, the first revision after
+   `submit_layout`. Its `report.json` counts show how far automatic
+   reproduction got; `compare.png` puts blueprint and render side by side.
+4. **Final figure**: the last revision's `compare.png` and
+   `exports/figure.png`.
+5. **Numbers**: `pack.json` → `sessions` (time, cost, gate refusals per
+   phase), `result.verdict` (per gate class), `review` (visual review rounds).
 
-Report what the gate judged and what the agent claimed separately (CLAUDE.md:
-the environment judges). Name each problem with its cause and the fix it
-suggests, and say which fixes were made and which wait for a decision. Record
-a run worth remembering in the M3.5 section of `docs/roadmap.md`.
+Report in this shape:
+
+- **Gate**: passed or not, per class, with the error and warning counts. The
+  agent's `finish` summary is a claim; quote it separately, never as the
+  result.
+- **Figure**: what matches the blueprint, what drifted, what is wrong. Each
+  problem with its likely cause and the fix it suggests (prompt, skill, code,
+  or threshold). Use `/skill:diagnose-run` when the cause is not obvious.
+- **Cost**: time and US$ per phase and in total.
+- **Open**: what waits for the user's decision (`figo decide`).
+
+Record a run worth remembering (a new failure, a record, a regression) in
+`docs/roadmap.md` under the milestone it bears on.

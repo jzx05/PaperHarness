@@ -52,7 +52,7 @@
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |
 | Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/ops.py`、`figure/gate.py` | M4 图标和评审 |
 | Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/` | M7 PPTX |
-| Storage | 素材包、喜好库、风格库、开发集、评测结果 | `packs/`、`devset/devset.json` | M4 风格库，M8 评测 |
+| Storage | 素材包、喜好库、风格库、开发集、评测结果 | `packs/`、`devset/` | M4 风格库，M8 评测 |
 
 ## 一次运行的执行过程
 
@@ -112,6 +112,6 @@ agent 能写的只有 `figure.svg`（`layout.json` 冻结之后）、`assets/`�
 | 目标 | 位置 |
 |---|---|
 | 新检查 | `figo/canvas/checks.py` 里用 `register_check(name, gate_class)` 注册，再加进 `FIGURE_CHECKS`；要读规格的检查放在 `figure/gate.py` |
-| 新 agent 后端 | `figo/planner/` 下实现 `Planner` 和 `from_context`，见 `.agents/skills/add-planner` |
+| 新 agent 后端 | `figo/planner/` 下实现 `Planner` 和 `from_context`，参照 `figo/planner/pi.py` |
 | 新输入类型 | `figo/sources/`，再在 `figure/pipeline.py` 的 `create_pack` 里接上 |
 | 新风格 | `styles/`（M4 定格式） |
