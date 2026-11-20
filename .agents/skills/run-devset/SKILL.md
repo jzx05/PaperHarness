@@ -10,9 +10,15 @@ gate), §10 (blueprint), and §17 (dev set and evaluation) first.
 
 Each item is one real run (about US$4 and 20–40 minutes for a dense figure,
 2026-11), and starter papers run 3 times each. Give the user the total
-estimate and the item list before anything starts. As in
-[run-figure](../run-figure/SKILL.md), the user starts each run with `/paper`,
-one pi session per pack; you prepare the commands, then collect and report.
+estimate and the item list before anything starts.
+
+- **Regression items run unattended** with `figo batch run <study> <ids…>
+  --model <provider/id>` from a terminal (design §17): one fresh pi per item,
+  conditions recorded in `evaluations/<study>/batch.json`, rerun the same
+  command to go on after a stop. Prepare the command; the user runs it.
+- **Starter papers** need a masked PDF, so as in
+  [run-figure](../run-figure/SKILL.md) the user starts each with `/paper`,
+  one pi session per pack; you prepare the commands, then collect and report.
 
 ## Items
 
@@ -72,7 +78,9 @@ A run command, for the user to type:
 
 ## Score
 
-`figo eval <test id> NAME=PATH ... --study <study>` runs PaperBanana's
+For a batch, `figo batch report <study> --judge` judges every exported figure
+not yet judged and writes the table to `evaluations/<study>/summary.json`.
+For a single figure, `figo eval <test id> NAME=PATH ... --study <study>` runs PaperBanana's
 referenced comparison (official prompts, original first, 3 repeats) with the
 first `[[eval.judges]]` judge in `config.toml`. Results go to
 `evaluations/<study>/`, which is committed; never into the packs.
