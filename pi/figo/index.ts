@@ -25,6 +25,10 @@ const READ_TOOLS = ["read", "ls", "find", "grep"];
 const WRITE_TOOLS = ["write", "edit"];
 const KICKOFF = "figo-phase";
 const GATE = "figo-gate";
+/** Session entry: the pack this session's task works on, and whether the task is
+ * running. Written when the task opens and when figo exits while pi still runs; a
+ * pi that quits mid-task cannot write, so the last entry still says running. */
+const TASK = "figo-task";
 /** Appended to a phase's prompt: the user may write while the agent works (Enter steers). */
 const INTERJECTIONS =
 	"The user can write to you while you work. When a message from the user arrives, " +
@@ -61,6 +65,25 @@ function piSession(root: string): string | undefined {
 	}
 }
 
+/** The pack whose task this session was running when its pi closed, if any. */
+function pausedPack(ctx: ExtensionContext): string | undefined {
+	const tasks = ctx.sessionManager
+		.getEntries()
+		.filter((entry: any) => entry.type === "custom" && entry.customType === TASK);
+	const last = tasks.at(-1) as { data?: { root?: string; running?: boolean } } | undefined;
+	return last?.data?.running && last.data.root && existsSync(join(last.data.root, "pack.json"))
+		? last.data.root
+		: undefined;
+}
+
+/** Whether ``path`` lies inside a pack: a folder above it holds ``pack.json``. */
+function inPack(path: string): boolean {
+	for (let dir = dirname(path); dir !== dirname(dir); dir = dirname(dir)) {
+		if (existsSync(join(dir, "pack.json"))) return true;
+	}
+	return false;
+}
+
 /** Split command arguments, keeping quoted parts (paths with spaces) whole. */
 function split(args: string): string[] {
 	return (args.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((part) => part.replace(/^(["'])(.*)\1$/, "$2"));
@@ -86,6 +109,8 @@ export default function figo(pi: ExtensionAPI): void {
 	/** What figo is doing (the status line's step), and the question waiting for the user. */
 	let step = "";
 	let asking: string | undefined;
+	/** A pack whose task stopped with the pi that ran it; /paper continues it. */
+	let paused: string | undefined;
 
 	const status = (text: string | undefined) => {
 		step = text ?? "";
@@ -144,7 +169,9 @@ export default function figo(pi: ExtensionAPI): void {
 	function opened({ pack: root, progress }: { pack: string; progress: Progress }): { session_file?: string } {
 		packRoot = root;
 		pack = basename(root);
+		paused = undefined;
 		if (live) {
+			pi.appendEntry(TASK, { root, running: true });
 			pi.setSessionName(`figo · ${pack}`);
 			status(progress.status);
 			if (recap) note(pi, progressNote(progress));
@@ -180,6 +207,16 @@ export default function figo(pi: ExtensionAPI): void {
 			const pngs = (data.exports ?? []).filter((name: string) => name.endsWith(".png"));
 			note(pi, { title: `Figure ${data.status}`, lines: (data.exports ?? []).map((name: string) => join(packRoot, name)), images: pngs.map((name: string) => join(packRoot, name)) });
 		}
+	}
+
+	/** For the model in a session whose task stopped with its pi. */
+	function pausedState(root: string): string {
+		return [
+			"# Figure task paused",
+			`This session ran a figure task on ${root}; it stopped when the pi running it closed.`,
+			"figo is not running: its tools (preview_layout, render, submit_layout, ...) are unavailable and the pack is read-only.",
+			`Do not continue the task yourself. If the user wants it continued, tell them to type: /paper ${root}`,
+		].join("\n");
 	}
 
 	/** For the model between phases: a task runs beside the chat, and this is where it stands. */
@@ -237,8 +274,13 @@ export default function figo(pi: ExtensionAPI): void {
 		status("preparing the paper");
 		void task.exited.then((code) => {
 			bridge = undefined;
+			const midPhase = phase !== undefined;
 			phase?.end({ error: "figo exited" });
 			if (!live) return;
+			if (packRoot) pi.appendEntry(TASK, { root: packRoot, running: false });
+			// The phase's tools are gone with figo: an agent still in its turn would
+			// only call tools that no longer exist.
+			if (midPhase && ui && !ui.isIdle()) ui.abort();
 			endDrawing();
 			status(undefined);
 			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/paper ${packRoot} continues from here`] : [] });
@@ -305,6 +347,13 @@ export default function figo(pi: ExtensionAPI): void {
 
 	pi.on("session_start", (_event, ctx) => {
 		ui = ctx;
+		paused = pausedPack(ctx);
+		if (paused) {
+			note(pi, {
+				title: "Figure task paused",
+				lines: [`It stopped when the pi running it closed. /paper ${paused} continues it.`],
+			});
+		}
 	});
 	// A running task ends with the session: the child is stopped (the pack keeps
 	// what it reached), and nothing afterwards uses this runtime.
@@ -319,7 +368,11 @@ export default function figo(pi: ExtensionAPI): void {
 	// phases the chat is plain pi, told where the running task stands.
 	pi.on("before_agent_start", (event, ctx) => {
 		ui = ctx;
-		if (!phase) return bridge ? { systemPrompt: `${event.systemPrompt}\n\n${taskState()}` } : undefined;
+		if (!phase) {
+			if (bridge) return { systemPrompt: `${event.systemPrompt}\n\n${taskState()}` };
+			if (paused) return { systemPrompt: `${event.systemPrompt}\n\n${pausedState(paused)}` };
+			return undefined;
+		}
 		phase.mayEnd = false;
 		return { systemPrompt: `${phase.request.system_prompt}\n\n${INTERJECTIONS}` };
 	});
@@ -330,8 +383,18 @@ export default function figo(pi: ExtensionAPI): void {
 	});
 
 	// figo's guard for pi's own file tools; relative paths mean the pack.
-	pi.on("tool_call", async (event) => {
+	pi.on("tool_call", async (event, ctx) => {
 		const write = WRITE_TOOLS.includes(event.toolName);
+		// Outside a phase nothing guards a pack, and a frozen spec must stay frozen:
+		// only a running task writes into a pack.
+		if (!phase && write) {
+			const path = resolve(ctx.cwd, (event.input as { path?: string }).path ?? "");
+			if (inPack(path)) {
+				const resume = paused ? ` /paper ${paused} continues the task.` : "";
+				return { block: true, reason: `No figure task is running, so its pack is read-only.${resume}` };
+			}
+			return;
+		}
 		if (!phase || !bridge || !(write || READ_TOOLS.includes(event.toolName))) return;
 		const input = event.input as { path?: string };
 		input.path = phase.resolve(input.path);
@@ -354,6 +417,17 @@ export default function figo(pi: ExtensionAPI): void {
 	// The gate decides when a phase may end; Escape (an aborted run) never ends it.
 	pi.on("agent_before_settle", async (event) => {
 		if (!phase || !bridge) return;
+		// A run that ended on a failed model request (after pi's own retries) is not
+		// the agent asking to stop: it costs no gate refusal, and pi would not run the
+		// continuation anyway (an error is a hard exit). The phase stays open; any
+		// message from the user resumes it.
+		if (event.outcome === "error") {
+			note(pi, {
+				title: "Model request failed",
+				lines: ["pi's retries ran out; the phase is still open. Send `continue` to resume it."],
+			});
+			return;
+		}
 		const { reason } = await bridge.request("before_stop", {});
 		if (!reason) {
 			phase.mayEnd = true;

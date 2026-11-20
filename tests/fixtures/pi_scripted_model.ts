@@ -4,14 +4,18 @@
 // `faux` whose model `script` plays a short spec phase without a network: it
 // lists the pack, reads a skill through figo, writes a note and has figo
 // confirm it in the same response, tries to write outside the pack, then only
-// answers in text, so the gate decides the end.
+// answers in text, so the gate decides the end. With FIGO_FAUX_WRITE set, it
+// instead writes that path once (a pack's file, outside any task), then answers.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 
 export default function (pi: ExtensionAPI): void {
 	const faux = createFauxCore({ provider: "faux", models: [{ id: "script", input: ["text", "image"] }] });
-	const steps = [
+	const target = process.env.FIGO_FAUX_WRITE;
+	const steps = target
+		? [fauxAssistantMessage(fauxToolCall("write", { path: target, content: "{}" }), { stopReason: "toolUse" })]
+		: [
 		fauxAssistantMessage(fauxToolCall("ls", {}), { stopReason: "toolUse" }),
 		fauxAssistantMessage(fauxToolCall("read_skill", { name: "intent" }), { stopReason: "toolUse" }),
 		// One response that writes a file and has figo read it: the call order must hold.
@@ -20,7 +24,7 @@ export default function (pi: ExtensionAPI): void {
 			{ stopReason: "toolUse" },
 		),
 		fauxAssistantMessage(fauxToolCall("write", { path: "../outside.txt", content: "no" }), { stopReason: "toolUse" }),
-	];
+			];
 	// Once the script runs out, every reply ends the turn, so the gate decides.
 	faux.setResponses([...steps, ...Array.from({ length: 20 }, () => fauxAssistantMessage("Done."))]);
 	pi.registerProvider("faux", {

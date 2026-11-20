@@ -27,7 +27,8 @@ figo doctor                               # 逐项自检，缺什么给出修复
 
 - `pi install ./pi` 把本地路径记进 `~/.pi/agent/settings.json`。pi 直接从这个目录加载扩展，改完代码在 pi 里输入 `/reload` 就生效。
 - 扩展按自己所在的位置找到仓库：有 `.venv/bin/figo` 就用它，没有就用 PATH 里的 `figo`（比如 conda 环境）。扩展和 Python 来自同一份 checkout，版本不会错开。
-- `figo doctor` 检查这几项：`config.toml`、生图模型、评审模型（它的 key 不能和生图模型相同）、浏览器、pi 的版本（扩展用 1.5.2 测过），以及扩展是否已经注册。
+- `figo doctor` 检查这几项：`config.toml`、生图模型、评审模型（它的 key 不能和生图模型相同）、浏览器、pi 的版本（固定为 1.5.2，不一致时报错），以及扩展是否已经注册。
+- **pi 固定在 1.5.2**（2026-11-20）：扩展依赖的事件（`agent_before_settle`、`tool_call` 等）会随 pi 版本变，所以只用测过的版本。`pi/package.json` 的 `devDependencies` 和 `peerDependencies` 都写死 1.5.2，`figo doctor` 按它比对。本机另外两处：`~/.bashrc` 设 `PI_SKIP_VERSION_CHECK=1`，不再提示新版本；`~/.pi/agent/settings.json` 的 `selfUpdateCommand` 换成一条只报错的命令，误敲 `pi update` 也不会升级。要升级时：先在 `pi/` 里装新版本的类型、跑完 `tsc` 和 e2e，再改 pin 和这两处。
 
 ## 用法
 
@@ -84,6 +85,10 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 
 - **阶段什么时候结束**：gate 放行之后，pi 进入 `agent_settled`，并且这次不是用户按 Esc 打断的。按 Esc 打断的那次不算结束，等你插话或者让它继续。
 - **会话和素材包互相记着**：`/paper` 把 pi 会话命名为 `figo · <素材包>`，`/resume` 列表里一眼就能找到；figo 把会话文件的路径记进 `pack.json` 的 `pi_session`，接着跑时按它切回去。
+- **退出 pi 会带走任务**（2026-11-20）：figo 是 pi 的子进程，退出 pi、`/new` 或 `/reload` 都会结束正在跑的任务。重开这个会话（`pi --continue`、`/resume`）不会让任务接着跑，要输入 `/paper packs/<素材包>`。为了不让人和模型误以为任务还在：
+  - 扩展在会话里记一条 `figo-task`（素材包路径和是否在跑）：任务开始时记"在跑"，figo 正常退出时记"停了"。pi 被关掉时写不进去，所以重开会话看到最后一条是"在跑"，就知道任务是被中断的。这时会话开头显示 "Figure task paused" 和接续命令，模型的系统提示也写明 figo 的工具不可用、要用户输入 `/paper`。
+  - 没有阶段在跑时，pi 自己的 `write`、`edit` 不能写进任何素材包（往上找到有 `pack.json` 的目录就算）。冻结的规格因此不会在任务之外被改动。
+  - figo 在某个阶段中途意外退出时，扩展同时中断 agent 当前这一轮，免得它继续调用已经移除的工具。
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
 - **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入状态栏。评审只有 pi 提供。

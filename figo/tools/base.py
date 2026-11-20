@@ -89,7 +89,7 @@ class Tool:
     @property
     def input_schema(self) -> dict[str, Any]:
         """JSON Schema of the arguments, without pydantic's generated titles."""
-        return _strip_titles(self.args_model.model_json_schema())
+        return _strip_titles(_inline_refs(self.args_model.model_json_schema()))
 
     def __get__(self, instance: Any, owner: type | None = None) -> Tool:
         if instance is None:
@@ -252,6 +252,30 @@ def _parse_docstring(docstring: str | None) -> tuple[str, dict[str, str]]:
         elif current is not None:
             arguments[current] = f"{arguments[current]} {line.strip()}".strip()
     return "\n".join(summary).strip(), arguments
+
+
+def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
+    """Replace each ``$ref`` to ``$defs`` with the definition itself.
+
+    Some relays and models do not resolve references: an agent that sees
+    ``items: {"$ref": ...}`` sees no field names, types, or descriptions, and
+    guesses (2026-11-20: ``direction`` sent as a layout name instead of its
+    number). Argument models are not recursive, so inlining ends.
+    """
+    defs = schema.pop("$defs", {})
+
+    def resolve(node: Any) -> Any:
+        if isinstance(node, dict):
+            if (ref := node.get("$ref", "")).startswith("#/$defs/"):
+                # Keys beside the reference (a field's description) win.
+                rest = {k: v for k, v in node.items() if k != "$ref"}
+                return {**resolve(defs[ref.removeprefix("#/$defs/")]), **resolve(rest)}
+            return {key: resolve(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [resolve(item) for item in node]
+        return node
+
+    return resolve(schema)
 
 
 def _strip_titles(schema: Any) -> Any:
