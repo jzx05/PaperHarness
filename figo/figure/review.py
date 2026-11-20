@@ -4,20 +4,28 @@ When the draw session's figure passes the gate and the agent wants to stop
 (``finish`` or the end of its turn), :meth:`FigureToolkit.critique` asks a
 :data:`Reviewer` about the latest render and the spec (``docs/design.md``
 §11). The reviewer sees no blueprint, no history, and no SVG: only what a
-reader would see, and what the figure must show. Its points go back to the
-agent, which answers each with ``answer_review`` (fixed, or declined with a
-reason: the reviewer cannot see the blueprint the user chose) and stops again,
-which asks for the next round. After :data:`MAX_REVIEW_ROUNDS` rounds, a round
-without points, or a reviewer that fails, the agent may stop. The review never
-decides success; the gate does.
+reader would see, and what the figure must show.
 
-Rounds land in ``pack.json`` (``review``) and the report.
+Each point is major or minor. Only major points (the figure misstates the
+method, or a reader cannot follow or read it) go back to the agent, which
+answers each with ``answer_review`` (fixed, or declined with a reason: the
+reviewer cannot see the blueprint the user chose) and stops again, which asks
+for the next round. Minor points (polish) go to the report for the user: on
+the runs of 2026-11-19 every round raised polish points, so no review ever
+ended on its own and it took over a third of the draw time. After
+:data:`MAX_REVIEW_ROUNDS` rounds, a round without major points, or a reviewer
+that fails, the agent may stop. The review never decides success; the gate
+does.
+
+Rounds land in ``pack.json`` (``review``: ``points`` are the major ones the
+agent answers, ``notes`` the minor ones) and the report.
 """
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,9 +43,19 @@ MAX_REVIEW_ROUNDS = 3
 #: Points one round may raise: the few that matter most.
 MAX_POINTS = 6
 
+
+@dataclass(frozen=True)
+class Point:
+    """One point of a review: what to change, and whether it blocks stopping."""
+
+    text: str
+    #: Major points go back to the agent; minor ones only to the report.
+    major: bool
+
+
 #: Reviews a render (PNG bytes) against the spec; returns its points, the most
 #: important first. Raising means no review this time.
-Reviewer = Callable[[bytes, FigureSpec], list[str]]
+Reviewer = Callable[[bytes, FigureSpec], list[Point]]
 
 REVIEW_PROMPT = """\
 You review the method figure of a machine-learning paper before it is
@@ -56,8 +74,16 @@ leave them out. Give at most {max_points} points, the most important first,
 each one sentence that names the object and what to change. If nothing
 matters, give none.
 
-Answer with a JSON array of strings and nothing else, e.g.
-["The encoder's label is hard to read on its dark fill; lighten the fill."]
+Rate each point:
+- "major": the figure misstates the method (a missing or wrong component,
+  arrow, or label; an arrow pointing the wrong way), or a reader cannot
+  follow the flow or read a label;
+- "minor": the figure is correct and readable, and the point would polish
+  it (spacing, balance, colors, consistent sizes or strokes).
+
+Answer with a JSON array of objects and nothing else, e.g.
+[{{"severity": "major", "point": "The arrow from the encoder points back into it; point it at the decoder."}},
+ {{"severity": "minor", "point": "The encoder's fill is darker than its neighbors; lighten it."}}]
 """
 
 
@@ -73,8 +99,12 @@ class ReviewAnswer(BaseModel):
     )
 
 
-def parse_points(text: str) -> list[str]:
-    """The points of a reviewer's answer: the last JSON array of strings in it.
+def parse_points(text: str) -> list[Point]:
+    """The points of a reviewer's answer: the last JSON array of points in it.
+
+    A point is ``{"severity": ..., "point": ...}``; a bare string, or a
+    severity other than ``minor``, counts as major, so a point never slips
+    past the agent because the reviewer misspelled its rating.
 
     Raises:
         ValueError: If the answer holds no such array.
@@ -88,23 +118,41 @@ def parse_points(text: str) -> list[str]:
             value, _ = decoder.raw_decode(text, start)
         except json.JSONDecodeError:
             continue
-        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        if isinstance(value, list) and all(map(_is_point, value)):
+            points = [_point(item) for item in value]
             # A reviewer that ignores the limit is cut to its first points,
             # which it was asked to rank first.
-            return [item.strip() for item in value if item.strip()][:MAX_POINTS]
+            return [point for point in points if point.text][:MAX_POINTS]
     raise ValueError(f"the review holds no JSON array of points: {text[:200]!r}")
 
 
-def review_message(points: list[str], round_index: int) -> str:
+def _is_point(item: Any) -> bool:
+    return isinstance(item, str) or (
+        isinstance(item, dict) and isinstance(item.get("point"), str)
+    )
+
+
+def _point(item: str | dict[str, Any]) -> Point:
+    if isinstance(item, str):
+        return Point(item.strip(), major=True)
+    return Point(item["point"].strip(), major=item.get("severity") != "minor")
+
+
+def review_message(points: list[str], round_index: int, notes: int) -> str:
     """What the drawing agent is told about one round of review."""
     listed = "\n".join(f"{index}. {point}" for index, point in enumerate(points, 1))
+    noted = (
+        f" ({notes} minor point(s) went to the report for the user; leave them.)"
+        if notes
+        else ""
+    )
     return (
         f"Visual review, round {round_index} of {MAX_REVIEW_ROUNDS}. A reviewer who "
-        "sees only the render and the spec (not the blueprint) raised these points:\n"
-        f"{listed}\n"
-        "Fix the ones that make the figure better; keep the gate passing. Then "
-        "answer every point with `answer_review` (fixed, or declined with the "
-        "reason, e.g. that the blueprint the user chose has it so) and stop again."
+        "sees only the render and the spec (not the blueprint) found these major "
+        f"problems:{noted}\n{listed}\n"
+        "Fix them with small edits; keep the gate passing. Then answer every point "
+        "with `answer_review` (fixed, or declined with the reason, e.g. that the "
+        "blueprint the user chose has it so) and stop again."
     )
 
 
@@ -115,7 +163,7 @@ class ConsultReviewer:
     def __init__(self, consult: Consult) -> None:
         self._consult = consult
 
-    def __call__(self, render: bytes, spec: FigureSpec) -> list[str]:
+    def __call__(self, render: bytes, spec: FigureSpec) -> list[Point]:
         files = {"render.png": render, "spec.md": spec_markdown(spec).encode("utf-8")}
         return parse_points(
             self._consult(REVIEW_PROMPT.format(max_points=MAX_POINTS), files)
@@ -146,17 +194,25 @@ class Review:
             rounds and rounds[-1]["revision"] == revision
         ):
             return None
-        entry: dict[str, Any] = {"revision": revision, "points": [], "answers": []}
+        entry: dict[str, Any] = {
+            "revision": revision,
+            "points": [],
+            "notes": [],
+            "answers": [],
+        }
         try:
-            entry["points"] = self._reviewer(render, spec)
+            points = self._reviewer(render, spec)
         except Exception as exc:  # the review is advice: a failure lets the agent stop
             logger.warning("visual review failed: %s", exc, exc_info=True)
             entry["error"] = f"{type(exc).__name__}: {exc}"
+        else:
+            entry["points"] = [point.text for point in points if point.major]
+            entry["notes"] = [point.text for point in points if not point.major]
         rounds.append(entry)
         self._save(rounds)
         if not entry["points"]:
             return None
-        return review_message(entry["points"], len(rounds))
+        return review_message(entry["points"], len(rounds), len(entry["notes"]))
 
     # Readonly: it leaves the figure as it is, so it needs no render; the
     # review rounds in pack.json are written only by the stopping agent.

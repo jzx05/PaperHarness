@@ -392,14 +392,17 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
 def _frame_of(obj: SceneObject, infos: list[_Info]) -> BBox | None:
     """Box of the shape that frames ``obj``, or ``None``.
 
-    In order of preference: the first element marked ``ph-frame``
-    anywhere inside the object (nested objects included), the object's own
-    element when it is a shape, then the first shape without a role that the
-    object directly owns.
+    In order of preference: the first element marked ``ph-frame`` that the
+    object owns itself, the object's own element when it is a shape, then the
+    first shape without a role that the object directly owns.
+
+    A ``ph-frame`` inside a nested object marks that object's frame, never
+    its container's: a group whose member has a shadow would otherwise take
+    the member's frame as its own, and every other member would stick out.
     """
     for info in infos:
         if (
-            obj.id in info.chain
+            info.owner == obj.id
             and info.element.get("ph-frame") is not None
             and info.box
         ):

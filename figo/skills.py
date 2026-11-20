@@ -92,7 +92,16 @@ class SkillTools:
             )
         target = (skill.path / (file or SKILL_FILE)).resolve()
         # A skill reads only its own folder, whatever the pack's file policy.
-        if not target.is_relative_to(skill.path.resolve()) or not target.is_file():
+        # Agents guess that files near the skills (the guides) are skill files;
+        # say where those are read so the next call lands.
+        if not target.is_relative_to(skill.path.resolve()):
+            return tool_error(
+                "outside_skill",
+                f"{file!r} is outside skill {name!r}; read_skill reads only "
+                "files inside the skill's folder. Read other files, such as the "
+                "guides named in your prompt, by their path with your file tool.",
+            )
+        if not target.is_file():
             return tool_error("no_file", f"{file!r} is not a file of skill {name!r}")
         return ToolResult(data={"skill": name, "file": file or SKILL_FILE,
                                 "text": target.read_text(encoding="utf-8")})  # fmt: skip

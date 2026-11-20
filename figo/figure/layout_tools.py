@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import base64
 import xml.etree.ElementTree as ET
-from typing import TYPE_CHECKING
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
+from figo.canvas.checks import run_checks
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import (
     SVG_NS,
@@ -22,7 +24,8 @@ from figo.canvas.svg import (
     serialize,
     sub_element,
 )
-from figo.figure.compile import compile_layout, write_assets
+from figo.figure.compile import Compiled, compile_layout, write_assets
+from figo.figure.gate import FigureContext
 from figo.figure.layout import (
     Layout,
     Scale,
@@ -43,6 +46,9 @@ if TYPE_CHECKING:
 
 #: Longest side, in pixels, of the images these tools return.
 VIEW_SIZE = 1600
+#: Compiled errors ``preview_layout`` lists; the rest are counted. Enough to
+#: show the kinds of mistake without flooding the agent's context.
+MAX_PREVIEW_ERRORS = 25
 #: Colors of the layout preview, per kind (Tableau 10, as the ID overlay).
 PREVIEW_COLORS = {
     "node": "#1f77b4",
@@ -60,18 +66,33 @@ def layout_scale(toolkit: FigureToolkit, size: tuple[int, int]) -> Scale:
     return Scale.of(size, (canvas.w, canvas.h))
 
 
+def layout_context(
+    base: FigureContext, layout: Layout, scale: Scale, blueprint: bytes | None
+) -> FigureContext:
+    """``base`` with what ``layout`` decides for the checks: where each object
+    belongs (the fidelity warnings), the structure (coverage), and the
+    relations it shows without an arrow. ``blueprint`` enables the region
+    comparison; ``None`` skips it."""
+    return replace(
+        base,
+        targets=targets(layout, scale),
+        structure=structure(layout),
+        implied=[(i.by, i.source, i.target) for i in layout.implied],
+        blueprint=blueprint,
+        render=None,
+    )
+
+
 def bind_frozen_layout(toolkit: FigureToolkit) -> None:
-    """Give the checks what the frozen layout decides: where each object
-    belongs (the fidelity warnings) and the structure (coverage)."""
+    """Judge the figure from now on by what the frozen layout decides."""
     pack = toolkit.pack
     if not pack.layout_frozen or not pack.blueprint_path.is_file():
         return
     layout = load_layout(pack.layout_path)
     scale = layout_scale(toolkit, image_size(pack.blueprint_path))
-    toolkit.check_context.targets = targets(layout, scale)
-    toolkit.check_context.structure = structure(layout)
-    toolkit.check_context.implied = [(i.by, i.source, i.target) for i in layout.implied]
-    toolkit.check_context.blueprint = pack.blueprint_path.read_bytes()
+    toolkit.check_context = layout_context(
+        toolkit.check_context, layout, scale, pack.blueprint_path.read_bytes()
+    )
 
 
 class LayoutTools:
@@ -119,13 +140,14 @@ class LayoutTools:
 
     @tool(readonly=True)
     def preview_layout(self) -> ToolResult:
-        """Draw layout.json over the blueprint (nodes blue, extras cyan, groups green, edges orange, labels purple, illustrations red) and list what keeps it from being submitted."""
+        """Draw layout.json over the blueprint (nodes blue, extras cyan, groups green, edges orange, labels purple, illustrations red), list what keeps it from being submitted, and list the gate errors the figure compiled from it would have. Fix those in layout.json (a box, a group, an edge's points) before you submit: once frozen, the layout no longer changes."""
         toolkit = self._toolkit
         try:
             layout = load_layout(toolkit.pack.layout_path)
         except ValueError as exc:
             return tool_error("invalid_layout", str(exc))
         problems = layout_problems(layout, toolkit.spec, self.pixels.size)
+        compiled = None if problems else self._compiled_errors(layout)
         svg = _preview_svg(
             toolkit.pack.blueprint_path.read_bytes(), self.pixels.size, layout
         )
@@ -138,9 +160,49 @@ class LayoutTools:
         if output.error or output.png is None:
             return tool_error("render_failed", output.error or "no image")
         return ToolResult(
-            data={"problems": problems or None, "ready": not problems},
+            data={
+                "problems": problems or None,
+                "ready": not problems,
+                "compiled": compiled,
+            },
             images=[output.png],
         )
+
+    def _compile(self, layout: Layout) -> Compiled:
+        """The figure ``layout`` compiles to, on the current source's canvas."""
+        pack = self._toolkit.pack
+        canvas, _ = canvas_box(parse_tree(pack.read_source()))
+        return compile_layout(
+            layout,
+            self._toolkit.spec,
+            self.pixels,
+            load_ocr(pack.blueprint_ocr_path),
+            canvas=(round(canvas.w), round(canvas.h)),
+        )
+
+    def _compiled_errors(self, layout: Layout) -> dict[str, Any]:
+        """The gate's errors on the figure ``layout`` would compile to.
+
+        Compiled in memory and measured without writing to the pack: the
+        layout is not frozen, so nothing here may become the figure. The
+        checks are the gate's own, judged by what this layout decides; crops
+        are not written yet, so pictures count by their boxes, not pixels.
+        Warnings are only counted: the agent sees them after submitting.
+        """
+        toolkit = self._toolkit
+        compiled = self._compile(layout)
+        measurement = toolkit.measure(compiled.svg, rasterize=False, overlay=False)
+        if measurement.scene is None:
+            return {"error": measurement.error}
+        scale = layout_scale(toolkit, self.pixels.size)
+        context = layout_context(toolkit.check_context, layout, scale, blueprint=None)
+        report = run_checks(measurement.scene, toolkit.checks, context)
+        errors = [f.message for f in report.findings if f.severity == "error"]
+        return {
+            "errors": errors[:MAX_PREVIEW_ERRORS] or None,
+            "more_errors": max(0, len(errors) - MAX_PREVIEW_ERRORS) or None,
+            "warnings": report.counts()["warning"],
+        }
 
     # Stateful: it freezes the layout and writes the figure.
     @tool
@@ -159,14 +221,7 @@ class LayoutTools:
         problems = layout_problems(layout, toolkit.spec, self.pixels.size)
         if problems:
             return tool_error("invalid_layout", "\n".join(problems))
-        canvas, _ = canvas_box(parse_tree(pack.read_source()))
-        compiled = compile_layout(
-            layout,
-            toolkit.spec,
-            self.pixels,
-            load_ocr(pack.blueprint_ocr_path),
-            canvas=(round(canvas.w), round(canvas.h)),
-        )
+        compiled = self._compile(layout)
         # Frozen only once compiled: if compiling fails, the agent can fix the
         # layout and submit again instead of refining a blank template.
         write_assets(compiled, pack.root)

@@ -65,8 +65,10 @@ EDIT_TEMPLATE = (
     "Edit this method figure as follows: {feedback}\n"
     "Keep everything else as it is: the components, labels, layout, and style."
 )
-#: How many times one candidate is drawn before it counts as failed: the
-#: endpoint (or the local proxy) drops a request now and then.
+#: How many times one endpoint is asked for a candidate before the next one
+#: (``[[image.fallbacks]]``) takes over: an endpoint (or the local proxy)
+#: drops a request now and then, but one that is out of quota (HTTP 429) or
+#: down stays so for minutes, which another relay is not.
 ATTEMPTS = 2
 #: Two OCR lines whose boxes share more than this fraction of the smaller one
 #: are reported as crowded.
@@ -200,7 +202,7 @@ def _draw(
     prompt: str,
     *,
     aspect_ratio: float,
-    model: ImageModel,
+    endpoints: Sequence[ImageModel],
     images: Sequence[tuple[str, bytes]],
     references: Sequence[tuple[str, bytes]],
     spec: FigureSpec,
@@ -211,6 +213,9 @@ def _draw(
 ) -> dict[str, Any]:
     """Draw and screen one candidate, writing its three files; the record goes into ``pack.json``.
 
+    ``endpoints`` are tried in order, :data:`ATTEMPTS` times each, until one
+    draws; the record names the one that did (``model``, ``api``, and
+    ``fallback``, its place among the fallbacks, ``None`` for the model's own).
     With ``events``, each failed attempt and the finished drawing are reported
     as ``candidate`` events, so a front end shows progress while requests wait.
     """
@@ -220,8 +225,12 @@ def _draw(
     # the request fails or the run is interrupted.
     system = system_prompt()
     write_text_atomic(directory / f"{name}.txt", prompt_record(system, prompt))
-    result = None
-    for attempt in range(1, ATTEMPTS + 1):
+    # Every try in order: each endpoint ATTEMPTS times, the model's own first.
+    tries = [
+        (index, model) for index, model in enumerate(endpoints) for _ in range(ATTEMPTS)
+    ]
+    result, attempt = None, 0
+    for attempt, (_, model) in enumerate(tries, 1):
         result = generate(
             prompt,
             system=system,
@@ -233,16 +242,20 @@ def _draw(
         )
         if result.png is not None:
             break
-        logger.warning("%s attempt %d failed: %s", name, attempt, result.error)
+        logger.warning(
+            "%s attempt %d (%s) failed: %s", name, attempt, model.base_url, result.error
+        )
         if events is not None:
             events(
                 "candidate", {"name": name, "attempt": attempt, "error": result.error}
             )
     assert result is not None
+    used, model = tries[attempt - 1]
     record: dict[str, Any] = {
         "name": name,
         "model": model.model,
         "api": model.api,
+        "fallback": used - 1 if used else None,
         **extra,
         "image": f"blueprint/candidates/{name}.png" if result.png else None,
         "prompt": f"blueprint/candidates/{name}.txt",
@@ -316,7 +329,7 @@ def make_candidates(
                     exemplar=exemplars.for_prompt(direction),
                 ),
                 aspect_ratio=spec.aspect_ratio,
-                model=model,
+                endpoints=settings.endpoints(model),
                 images=images,
                 references=[*style.images, *exemplars.for_prompt(direction).images],
                 spec=spec,
@@ -418,7 +431,7 @@ def _derive(
         _next_name(pack, parent["name"], kind),
         prompt,
         aspect_ratio=spec.aspect_ratio,
-        model=model,
+        endpoints=settings.endpoints(model),
         images=images,
         references=references,
         spec=spec,

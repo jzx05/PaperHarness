@@ -37,11 +37,17 @@ function figoCommand(): string {
 	return existsSync(venv) ? venv : "figo";
 }
 
-/** The review's JSON array of points as a Markdown list; any other answer as it is. */
+/** The review's JSON array of points (figo/figure/review.py) as a Markdown list; any other answer as it is. */
 function bullets(text: string): string {
 	try {
 		const points = JSON.parse(text);
-		if (Array.isArray(points)) return points.map((point) => `- ${point}`).join("\n") || "No points.";
+		if (Array.isArray(points)) {
+			const line = (point: unknown) =>
+				typeof point === "object" && point !== null && "point" in point
+					? `- **${(point as { severity?: string }).severity ?? "major"}**: ${(point as { point: string }).point}`
+					: `- ${point}`;
+			return points.map(line).join("\n") || "No points.";
+		}
 	} catch {}
 	return text;
 }
