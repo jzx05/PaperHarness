@@ -25,7 +25,7 @@ import re
 import time
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import httpx
@@ -191,6 +191,27 @@ def compare(
         }
         results[name] = Comparison(runs, scores)
     return results
+
+
+def record(
+    judge: Judge,
+    item: BenchItem,
+    images: Mapping[str, Path],
+    results: Mapping[str, Comparison],
+    repeats: int,
+) -> dict[str, object]:
+    """The committed record of one comparison (``evaluations/<study>/<item>.<judge>.json``):
+    the benchmark revision, the protocol, the judge's model and route (never its
+    key), and every verdict."""
+    return {
+        "benchmark": f"{PAPERBANANA_TEST.dataset}@{PAPERBANANA_TEST.revision[:7]} test",
+        "protocol": "PaperBanana referenced comparison, official prompts, original first",
+        "judge": {"api": judge.api, "model": judge.model, "base_url": judge.base_url},
+        "item": item.id,
+        "repeats": repeats,
+        "images": {name: str(path) for name, path in images.items()},
+        "results": {name: asdict(c) for name, c in results.items()},
+    }
 
 
 def overall(run: Mapping[str, str]) -> str:

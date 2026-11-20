@@ -297,6 +297,36 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evaluate.set_defaults(handler=_cmd_eval)
 
+    batch = commands.add_parser(
+        "batch",
+        help="run PaperBanana-Bench items unattended in pi, and report a study",
+    )
+    steps = batch.add_subparsers(dest="action", required=True)
+    ran = steps.add_parser(
+        "run", help="one fresh pi per item: /paper <idea> --no-ask --aspect <ratio>"
+    )
+    ran.add_argument("study", help="folder under evaluations/, e.g. 20261121-baseline")
+    ran.add_argument("items", nargs="+", help="test-split ids, e.g. test_12")
+    ran.add_argument(
+        "--model", required=True, help="pi's model, provider/id (as in /model)"
+    )
+    ran.add_argument("--thinking", default="medium", help="pi's thinking level")
+    ran.add_argument(
+        "--jobs", type=int, default=1, help="runs at once (each its own pi)"
+    )
+    reported = steps.add_parser(
+        "report", help="a row per run: status, gate, refusals, time, cost, score"
+    )
+    reported.add_argument("study")
+    reported.add_argument(
+        "--judge",
+        nargs="?",
+        const="",
+        help="judge exported figures not yet judged (default judge: the first)",
+    )
+    reported.add_argument("--repeats", type=int, default=3, help="default 3")
+    batch.set_defaults(handler=_cmd_batch)
+
     ideas = commands.add_parser(
         "ideas", help="write PaperBanana-Bench test items as idea files to run"
     )
@@ -685,16 +715,59 @@ def _cmd_memory(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_batch(args: argparse.Namespace) -> int:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from figo.evaluation import batch
+    from figo.utils.io import write_json_atomic
+
+    study = batch.Study(args.study)
+    if args.action == "run":
+        try:
+            items = batch.bench_items(args.items)
+            study.start(batch.conditions(args.model, args.thinking))
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+
+        def one(item: batch.Item) -> None:
+            pack = study.pack(item.id)
+            if batch.finished(pack):
+                logger.info("%s: already finished in %s", item.id, pack.name)
+                return
+            run = batch.run_in_pi(item, pack, args.model, args.thinking)
+            study.record(item.id, run)
+            logger.info("%s: %s after %.0f s", item.id, run["ended_by"], run["wall_s"])
+
+        with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+            list(pool.map(one, items))
+        print(json.dumps({"study": str(study.root), "items": len(items)}))
+        return 0
+    judge_model = None
+    if args.judge is not None:
+        from figo.evaluation.judge import Judge
+
+        judge = Judge.from_config(args.judge or None)
+        batch.judge_runs(study, judge, args.repeats)
+        judge_model = judge.model
+    rows = batch.report(study, judge_model)
+    totals = batch.summary(rows)
+    if judge_model is not None:
+        totals["judge"] = judge_model
+    write_json_atomic(study.root / batch.SUMMARY, totals)
+    print(batch.table(rows))
+    print(json.dumps({k: v for k, v in totals.items() if k != "rows"}, indent=2))
+    return 0
+
+
 def _cmd_eval(args: argparse.Namespace) -> int:
     import time
-    from dataclasses import asdict
 
     from figo.evaluation.judge import Judge
     from figo.evaluation.paperbanana import (
-        PAPERBANANA_TEST,
         JudgeRefused,
         bench_items,
         compare,
+        record,
     )
     from figo.utils.config import home_dir
     from figo.utils.io import write_json_atomic
@@ -716,15 +789,8 @@ def _cmd_eval(args: argparse.Namespace) -> int:
         raise SystemExit(str(exc)) from exc
     study = home_dir() / "evaluations" / (args.study or time.strftime("%Y%m%d"))
     out = study / f"{args.item}.{judge.model}.json"
-    write_json_atomic(out, {
-        "benchmark": f"{PAPERBANANA_TEST.dataset}@{PAPERBANANA_TEST.revision[:7]} test",
-        "protocol": "PaperBanana referenced comparison, official prompts, original first",
-        "judge": {"api": judge.api, "model": judge.model, "base_url": judge.base_url},
-        "item": args.item,
-        "repeats": args.repeats,
-        "images": paths,
-        "results": {name: asdict(c) for name, c in results.items()},
-    })  # fmt: skip
+    sources = {name: Path(path) for name, path in paths.items()}
+    write_json_atomic(out, record(judge, item, sources, results, args.repeats))
     print(json.dumps({
         "judge": judge.model, "item": args.item, "out": str(out),
         "scores": {name: c.scores for name, c in results.items()},

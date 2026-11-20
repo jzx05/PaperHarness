@@ -401,6 +401,8 @@ api_key = "sk-..."                      # 也可以用 key_env
 - 用它的数据和官方评审提示词，不用官方脚本：原定的裁判 Gemini-3-Pro 已经下线，官方脚本有 bug，同一系统在不同论文里测出过 60.2 和 35.96。数据按固定的提交和哈希读取（`utils/hub.py`），提示词原样收在 `evaluation/paperbanana_prompts.py`。
 - 打分分两部分：硬门槛通过率，加上 §11 的参照对比（`figo eval <题号> 名字=图片 …`，结果写进 `evaluations/<研究名>/`）。
 - 原定"有快速版参考和没有参考"的对比作废：蓝本是必经步骤（2026-11-16）。
+- **无人值守批量运行**（2026-11-21）：`figo batch run <研究名> <题号…> --model <provider/id>`，每条单独起一个 RPC 模式的 pi，发 `/paper <idea> --no-ask --aspect <原图比例> --pack packs/<研究名>-<题号>`，figo 退出后关掉 pi 再跑下一条；中断后同一条命令接着跑（跑完的跳过，没跑完的续跑）。条件（pi 的模型和思考档位、去掉 key 的 `[image]`、pi 版本、figo 的提交）记进 `evaluations/<研究名>/batch.json`，条件不同就要新开研究。`figo batch report <研究名> [--judge]` 从素材包读结果（状态、没过的门槛类、打回次数、评审轮数、revision 数、用时、花费），`--judge` 时给还没评的导出图做 §11 的参照对比，汇总写进 `summary.json`。agent 自己的 `finish` 不进报告。
+- **第一批基线**（计划）：4 个类别各抽 5 条（随机种子 20261121）：`test_29 test_164 test_210 test_229 test_43 test_139 test_240 test_136 test_100 test_18 test_167 test_241 test_235 test_4 test_255 test_270 test_143 test_219 test_292 test_124`。
 
 ## 18. 开发流程
 
