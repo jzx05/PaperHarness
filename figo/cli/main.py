@@ -257,6 +257,29 @@ def _build_parser() -> argparse.ArgumentParser:
     pruned.add_argument("source", help="e.g. paperbanana-ref")
     library.set_defaults(handler=_cmd_library)
 
+    memory = commands.add_parser(
+        "memory",
+        help="verified repair recipes: extract them from packs, verify, publish",
+    )
+    memory.add_argument(
+        "--dir", type=Path, help="the memory folder (default: <home>/memory)"
+    )
+    steps = memory.add_subparsers(dest="action", required=True)
+    steps.add_parser("list", help="every memory with its status and evidence")
+    extracted = steps.add_parser(
+        "extract", help="store the repairs in packs' revisions as evidence"
+    )
+    extracted.add_argument("packs", nargs="+", type=Path)
+    verified = steps.add_parser(
+        "verify", help="replay the evidence with today's checks (browser)"
+    )
+    verified.add_argument("ids", nargs="*", help="memories to verify (default: all)")
+    published = steps.add_parser(
+        "publish", help="let agents read a verified memory whose recipe is written"
+    )
+    published.add_argument("id")
+    memory.set_defaults(handler=_cmd_memory)
+
     evaluate = commands.add_parser(
         "eval",
         help="judge figures against a PaperBanana-Bench original with the configured judge",
@@ -317,6 +340,12 @@ def _run_args(parser: Any) -> None:
         help="give the agent a shell; the harness cannot guard it",
     )
     parser.add_argument(
+        "--memory",
+        type=Path,
+        help="read published memories from this folder (default: <home>/memory); "
+        "an evaluation passes a frozen copy",
+    )
+    parser.add_argument(
         "--no-ask",
         action="store_true",
         help="answer the clarifying questions with their defaults instead of asking",
@@ -372,6 +401,7 @@ def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
         allow_bash=args.allow_bash,
         script=args.script.resolve() if args.script else None,
         asker=_asker(args, no_ask),
+        memory=args.memory.resolve() if args.memory else None,
     )
 
 
@@ -613,6 +643,45 @@ def _cmd_library(args: argparse.Namespace) -> int:
             "structures": Counter(e.structure or "unlabeled" for e in items),
             "reviews": library.review_counts(),
         }, ensure_ascii=False, indent=2))  # fmt: skip
+    return 0
+
+
+def _cmd_memory(args: argparse.Namespace) -> int:
+    from figo.memory.lifecycle import extract, publish
+    from figo.memory.store import MemoryStore
+    from figo.utils.config import memory_dir
+
+    store = MemoryStore((args.dir or memory_dir()).resolve())
+    if args.action == "list":
+        rows = [
+            {"id": m.id, "check": m.check, "status": m.status,
+             "evidence": len(m.evidence), "unwritten": m.unwritten()}
+            for m in store.all()
+        ]  # fmt: skip
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+    elif args.action == "extract":
+        for root in args.packs:
+            result = extract(store, Pack.open(root.resolve()))
+            print(json.dumps({"pack": root.name, "added": result.added,
+                              "already_stored": result.known}, ensure_ascii=False))  # fmt: skip
+    elif args.action == "verify":
+        from figo.memory.verify import verify
+
+        memories = [store.get(i) for i in args.ids] if args.ids else store.all()
+        with open_renderer() as renderer:
+            for memory in memories:
+                replays = verify(store, memory, renderer)
+                print(json.dumps({
+                    "id": memory.id, "status": memory.status,
+                    "holds": sum(r.holds for r in replays), "evidence": len(replays),
+                    "failed": [vars(r) for r in replays if not r.holds],
+                }, ensure_ascii=False))  # fmt: skip
+    elif args.action == "publish":
+        try:
+            memory = publish(store, args.id)
+        except (KeyError, ValueError) as exc:
+            raise SystemExit(str(exc).strip("'\"")) from exc
+        print(json.dumps({"id": memory.id, "status": memory.status}))
     return 0
 
 

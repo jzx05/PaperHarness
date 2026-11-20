@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from figo.tools.base import ToolResult, tool, tool_error
+from figo.utils import frontmatter
 
 SKILL_FILE = "SKILL.md"
 #: Longest catalog in the prompt, as Codex's default; past it, descriptions
@@ -51,7 +52,7 @@ def load_skills(root: Path, phase: str | None = None) -> list[Skill]:
     """The skills under ``root``, sorted by name; with ``phase``, those it lists."""
     skills = []
     for file in sorted(root.glob(f"*/{SKILL_FILE}")):
-        fields = _front_matter(file.read_text(encoding="utf-8"))
+        fields, _ = frontmatter.split(file.read_text(encoding="utf-8"))
         phases = tuple(
             p.strip() for p in fields.get("phases", "").split(",") if p.strip()
         )
@@ -122,19 +123,3 @@ def section(skill: Skill, heading: str) -> str:
         if name == heading:
             return body.strip()
     raise KeyError(f"{skill.name} has no section {heading!r}")
-
-
-def _front_matter(text: str) -> dict[str, str]:
-    """``name``, ``description``, and the keys under ``metadata``, as strings.
-
-    A small reader for the flat front matter skills use, so the core needs no
-    YAML library: ``key: value`` lines, and indented ones under ``metadata:``.
-    """
-    if not text.startswith("---"):
-        return {}
-    fields = {}
-    for line in text.split("---", 2)[1].splitlines():
-        key, sep, value = line.strip().partition(":")
-        if sep and value.strip():
-            fields[key.strip()] = value.strip().strip("\"'")
-    return fields

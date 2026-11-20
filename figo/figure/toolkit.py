@@ -345,7 +345,9 @@ class FigureToolkit(Toolkit):
             if latest is not None and "render.png" in latest.files:
                 return None
             revision = self.capture("edit", {"tool": "edit", "path": str(path)})
-        return feedback_text(revision, self.structured(revision, "report.json"))
+        report = self.structured(revision, "report.json")
+        hints = self.memory_hints(report["findings"]) if report else []
+        return "\n".join([feedback_text(revision, report), *hints])
 
     def _measured(self, revision: Revision) -> bool:
         return "report.json" in revision.files
@@ -373,6 +375,8 @@ class FigureToolkit(Toolkit):
                 "objects_by_role": dict(roles),
             }
             data["report"] = CheckReport.from_dict(report).to_dict(limit=25)
+            if hints := self.memory_hints(report["findings"]):
+                data["memory"] = hints
         first = "compare.png" if "compare.png" in revision.files else "render.png"
         images = [
             self.history.read_bytes(revision.index, name)

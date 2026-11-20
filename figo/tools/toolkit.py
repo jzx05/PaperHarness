@@ -30,7 +30,7 @@ import threading
 import time
 import traceback
 from collections import Counter
-from collections.abc import Callable, Generator, Iterable, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -38,6 +38,8 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
+from figo.memory.store import Memory
+from figo.memory.tools import MemoryTools
 from figo.tools.base import Tool, ToolResult, iter_tools, tool, tool_error
 from figo.tools.common import FileAccess, FileTools
 from figo.utils.logging import get_logger
@@ -152,8 +154,21 @@ class Toolkit:
         #: Calls per tool name. Unknown tools and invalid arguments are rejected
         #: before counting.
         self.tool_counts: Counter[str] = Counter()
+        #: Published memories this session may read (:meth:`use_memory`).
+        self.memory: MemoryTools | None = None
         self.add_tools(iter_tools(FileTools(access)))
         self.add_tool(self.finish)
+
+    def use_memory(self, memories: Sequence[Memory]) -> None:
+        """Let the agent read ``memories``; failing findings with one name it.
+        Without any, ``read_memory`` is not registered."""
+        if memories:
+            self.memory = MemoryTools(memories)
+            self.add_tools(iter_tools(self.memory))
+
+    def memory_hints(self, findings: Iterable[Mapping[str, Any]]) -> list[str]:
+        """Lines naming the memories for these findings' failing checks."""
+        return self.memory.hints(findings) if self.memory is not None else []
 
     # ------------------------------------------------------------------
     # Registration
@@ -337,7 +352,8 @@ class Toolkit:
         return (
             "The gate has not passed, so you may not stop yet "
             f"(refusal {self.gate_refusals} of {MAX_GATE_REFUSALS}). Fix these "
-            "findings, then call finish:\n" + findings_text(verdict)
+            "findings, then call finish:\n"
+            + "\n".join([findings_text(verdict), *self.memory_hints(verdict.findings)])
         )
 
     def critique(self) -> str | None:
@@ -377,11 +393,13 @@ class Toolkit:
         may_stop, verdict = self.stop_decision()
         if not may_stop:
             assert verdict is not None
+            hints = self.memory_hints(verdict.findings)
             return tool_error(
                 "finish_refused",
                 f"The gate has not passed (refusal {self.gate_refusals} of "
                 f"{MAX_GATE_REFUSALS}). Fix the findings and render again.",
                 verdict=verdict.to_dict(limit=10),
+                **({"memory": hints} if hints else {}),
             )
         if (critique := self._critique_passed(verdict)) is not None:
             return tool_error("review", critique)
