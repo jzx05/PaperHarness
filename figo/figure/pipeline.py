@@ -48,6 +48,7 @@ from figo.fonts import get_font_set, tex_available
 from figo.fonts.files import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
+from figo.memory.store import Memory, MemoryStore
 from figo.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
 from figo.planner.base import Planner, build_planner
 from figo.planner.registry import resolve_planner_class
@@ -59,7 +60,7 @@ from figo.sources.latex_input import render_figures
 from figo.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
 from figo.tools.common import IMAGE_SUFFIXES, png_bytes
 from figo.utils.clock import now
-from figo.utils.config import get_font_set_name, packs_dir
+from figo.utils.config import get_font_set_name, memory_dir, packs_dir
 from figo.utils.images import image_size
 from figo.utils.io import (
     write_bytes_atomic,
@@ -96,6 +97,13 @@ class AgentOptions:
     #: blueprint; ``None`` runs without the ``ask_user`` tool and takes the
     #: best-screened candidate. A live object, so not a command-line value.
     asker: Asker | None = field(default=None, compare=False)
+    #: The memory folder the draw session reads published memories from;
+    #: ``None`` is ``<home>/memory``. An evaluation passes a frozen copy.
+    memory: Path | None = None
+
+    def memories(self) -> list[Memory]:
+        """The published memories the draw session may read."""
+        return MemoryStore(self.memory or memory_dir()).published()
 
     def reviewer(self) -> Reviewer | None:
         """The visual reviewer: a fresh session of the same agent, for backends
@@ -510,6 +518,7 @@ def figure_toolkit(
     events: Emit | None = None,
     reviewer: Reviewer | None = None,
     images: ImageSettings | None = None,
+    memory: Sequence[Memory] = (),
 ) -> FigureToolkit:
     """The drawing environment of a pack: tools, checks, and the gate.
 
@@ -517,7 +526,7 @@ def figure_toolkit(
     """
     if spec is not None:
         ensure_source(pack, spec)
-    return FigureToolkit(
+    toolkit = FigureToolkit(
         pack=pack,
         renderer=renderer,
         spec=spec,
@@ -527,6 +536,8 @@ def figure_toolkit(
         reviewer=reviewer,
         asset_model=images.models[0] if images and images.models else None,
     )
+    toolkit.use_memory(memory)
+    return toolkit
 
 
 def draw(
@@ -548,6 +559,7 @@ def draw(
         events=events,
         reviewer=agent.reviewer(),
         images=images,
+        memory=agent.memories(),
     )
     try:
         width, height = spec.canvas(CANVAS_WIDTH)

@@ -45,6 +45,9 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
+- `figo/memory/`: verified execution memory (`docs/memory.md`): repair
+  recipes mined from packs' revisions, replayed by today's checks, published
+  by a person, and named beside failing findings (`read_memory`).
 - `figo/session/`: revision history and the agent-session runner (stopping a
   run is pi's `/stop`; there is no event file or stop flag).
 - `figo/evaluation/`: run records, and judging figures against

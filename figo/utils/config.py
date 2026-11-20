@@ -29,6 +29,11 @@ def packs_dir() -> Path:
     return home_dir() / "packs"
 
 
+def memory_dir() -> Path:
+    """Verified execution memory (``figo/memory/``): committed with the checkout."""
+    return home_dir() / "memory"
+
+
 def cache_dir() -> Path:
     """Downloads kept between runs, such as arXiv papers (``docs/design.md`` §16)."""
     return home_dir() / "cache"

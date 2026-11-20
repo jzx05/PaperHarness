@@ -115,6 +115,7 @@ python examples/scripts/figure_demo/offline_demo.py
 | `figo resume <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
 | `figo decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
 | `figo check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
+| `figo memory extract\|verify\|publish\|list` | 修复配方：从素材包挖证据，按今天的检查重放核实，写好后发布给 agent（[docs/memory.md](docs/memory.md)） |
 
 启动一次运行之前，规格会话会先问清只有你知道的需求（图要强调什么、宽高比等），在 pi 的对话框里回答：选推荐答案、选其他选项或自己打字。`--no-ask` 一律取推荐答案，报告里注明未参与澄清；`--planner scripted` 的离线回放不问任何人。停止一次运行用 pi 的 `/stop`，之后 `figo resume <素材包>`（或 `/paper packs/<素材包>`）接着跑。
 
@@ -139,6 +140,7 @@ research/             定位调整前的调研笔记，只作背景
 | [docs/roadmap.md](docs/roadmap.md) | 里程碑 M0–M8 |
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
 | [docs/agents.md](docs/agents.md) | agent 后端和认证 |
+| [docs/memory.md](docs/memory.md) | 执行记忆：修复配方的记录、生命周期和用法 |
 | [CONTRIBUTING.md](CONTRIBUTING.md)、[AGENTS.md](AGENTS.md) | 开发约定 |
 
 ## 使用范围与致谢

@@ -1,0 +1,134 @@
+"""Repairs mined from a pack's revisions, and their evidence snapshots.
+
+A repair is one step of a run, from one measured revision to the next, after
+which a check's errors are gone. Only steps worth learning from count:
+
+- the step is a local edit, not a tool that rewrites the whole figure
+  (:data:`WHOLESALE`): compiling a layout clears every coverage error at once
+  and teaches nothing about fixing one;
+- the objects the error named are still in the scene afterwards, so the
+  error was fixed, not deleted away;
+- the step brought in no new error, so the evidence shows a clean fix.
+
+The evidence of a repair is a folder holding the source before and after,
+their unified diff, the frozen spec (some checks read it), and
+``repair.json``: the pack, the revisions, the tool, and the error messages.
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import re
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from figo.pack import Pack
+from figo.utils.io import write_json_atomic, write_text_atomic
+
+#: Tools whose step replaces the figure rather than fixing part of it.
+WHOLESALE = frozenset({"submit_layout", "restore_revision"})
+BEFORE = "before.svg"
+AFTER = "after.svg"
+SPEC = "figure_spec.json"
+RECORD = "repair.json"
+
+
+@dataclass(frozen=True)
+class Repair:
+    """One step that cleared a check's errors."""
+
+    pack: str
+    before: int
+    after: int
+    check: str
+    #: The error messages the step cleared, as the gate wrote them.
+    messages: tuple[str, ...]
+    #: The objects those errors named.
+    ids: tuple[str, ...]
+    #: The tool that made the step (``edit`` for the agent's own file tools).
+    tool: str | None
+
+    @property
+    def id(self) -> str:
+        """Unique across packs: the pack, the step, and the check."""
+        name = re.sub(r"[^A-Za-z0-9_.-]+", "-", self.pack)
+        return f"{name}-r{self.before:03d}-r{self.after:03d}-{self.check}"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _errors(report: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """A report's errors by check."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for item in report.get("findings", []):
+        if item["severity"] == "error":
+            found.setdefault(item["check"], []).append(item)
+    return found
+
+
+def repairs(pack: Pack) -> list[Repair]:
+    """The repairs in ``pack``'s revisions, in order."""
+    history = pack.history
+    measured = [r for r in history.all() if "report.json" in r.files]
+    found = []
+    for old, new in zip(measured, measured[1:], strict=False):
+        tool = (new.command or {}).get("tool") or new.action
+        if tool in WHOLESALE:
+            continue
+        before = _errors(history.read_json(old.index, "report.json"))
+        after = _errors(history.read_json(new.index, "report.json"))
+        # A step that added an error of a check it did not fix is not clean.
+        if any(check not in before for check in after) or any(
+            len(after[check]) > len(before[check]) for check in after
+        ):
+            continue
+        scene = (
+            history.read_json(new.index, "scene.json")
+            if "scene.json" in new.files
+            else {}
+        )
+        present = {obj["id"] for obj in scene.get("objects", []) if obj.get("id")}
+        for check, items in before.items():
+            if check in after:
+                continue
+            ids = tuple(dict.fromkeys(i for item in items for i in item.get("ids", ())))
+            if not set(ids) <= present:
+                continue
+            messages = tuple(dict.fromkeys(item["message"] for item in items))
+            found.append(
+                Repair(pack.root.name, old.index, new.index, check, messages, ids, tool)
+            )
+    return found
+
+
+def snapshot(pack: Pack, repair: Repair, root: Path) -> Path:
+    """Write ``repair``'s evidence under ``root``; returns its folder."""
+    folder = root / repair.id
+    history = pack.history
+    old, new = history.get(repair.before), history.get(repair.after)
+    before = history.read_bytes(old.index, old.source_name).decode("utf-8")
+    after = history.read_bytes(new.index, new.source_name).decode("utf-8")
+    write_text_atomic(folder / BEFORE, before)
+    write_text_atomic(folder / AFTER, after)
+    diff = difflib.unified_diff(
+        before.splitlines(keepends=True),
+        after.splitlines(keepends=True),
+        f"r{repair.before:03d}/{old.source_name}",
+        f"r{repair.after:03d}/{new.source_name}",
+    )
+    write_text_atomic(folder / "diff.patch", "".join(diff))
+    if pack.spec_path.is_file():
+        write_text_atomic(folder / SPEC, pack.spec_path.read_text(encoding="utf-8"))
+    write_json_atomic(folder / RECORD, repair.to_dict())
+    return folder
+
+
+def load(folder: Path) -> Repair:
+    """The repair an evidence folder records."""
+    data = json.loads((folder / RECORD).read_text(encoding="utf-8"))
+    return Repair(
+        **{**data, "messages": tuple(data["messages"]), "ids": tuple(data["ids"])}
+    )
