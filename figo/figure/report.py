@@ -299,15 +299,23 @@ def _review(pack: Pack) -> str | None:
         if entry.get("error"):
             lines += [f"{heading}: the reviewer failed ({entry['error']}).", ""]
             continue
-        if not entry["points"]:
+        notes = entry.get("notes", [])
+        if not entry["points"] and not notes:
             lines += [f"{heading}: no points.", ""]
             continue
-        answers = {answer["point"]: answer for answer in entry.get("answers", [])}
-        lines += [f"{heading}:", "", "| # | Point | Answer |", "|---|---|---|"]
-        for index, point in enumerate(entry["points"], 1):
-            said = _answer_text(answers.get(index))
-            lines.append(f"| {index} | {table_cell(point)} | {table_cell(said)} |")
-        lines.append("")
+        lines += [f"{heading}:", ""]
+        if entry["points"]:
+            answers = {answer["point"]: answer for answer in entry.get("answers", [])}
+            lines += ["| # | Major point | Answer |", "|---|---|---|"]
+            for index, point in enumerate(entry["points"], 1):
+                said = _answer_text(answers.get(index))
+                lines.append(f"| {index} | {table_cell(point)} | {table_cell(said)} |")
+            lines.append("")
+        if notes:
+            # Minor points never reach the agent: they are the user's to apply.
+            lines += ["Minor points, left for you:", ""]
+            lines += [f"- {note}" for note in notes]
+            lines.append("")
     return "\n".join(lines).rstrip()
 
 

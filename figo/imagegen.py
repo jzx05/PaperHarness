@@ -40,6 +40,11 @@ from figo.utils.logging import get_logger
 
 logger = get_logger("imagegen")
 
+#: The image API of an entry that names none.
+DEFAULT_API = "gemini"
+#: What a ``[[image.fallbacks]]`` entry takes from the first model when it
+#: does not say; its endpoint and key are always its own.
+INHERITED = ("api", "model", "size", "quality")
 #: A high-quality image can take minutes; the client waits this long.
 TIMEOUT_S = 300.0
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -128,6 +133,10 @@ class ImageSettings:
     and the aspect ratios the figure may take."""
 
     models: list[ImageModel] = field(default_factory=list)
+    #: Other endpoints, tried in order when a model's own requests fail: the
+    #: same model through another relay, or another model. They draw no
+    #: candidates of their own (``[[image.fallbacks]]``).
+    fallbacks: list[ImageModel] = field(default_factory=list)
     #: Layout directions per model; the spec writes one image prompt per direction.
     directions: int = 1
     #: The ratios (``"W:H"``) the spec may choose from, so that every model draws
@@ -169,6 +178,11 @@ class ImageSettings:
     def candidates(self) -> int:
         return len(self.models) * self.directions
 
+    def endpoints(self, model: ImageModel) -> list[ImageModel]:
+        """Where a candidate of ``model`` is drawn: the model first, then the
+        fallbacks in order."""
+        return [model, *self.fallbacks]
+
     @classmethod
     def from_config(
         cls,
@@ -191,12 +205,24 @@ class ImageSettings:
                 "(api, base_url, model, api_key); see docs/design.md §16"
             )
         models = [_model(entry, index, environ) for index, entry in enumerate(entries)]
+        # A fallback names only what differs from the first model, usually the
+        # relay and its key; the rest (api, model, size, quality) is inherited.
+        inherited = {key: entries[0][key] for key in INHERITED if key in entries[0]}
+        fallbacks = [
+            _model({**inherited, **entry}, index, environ, table="image.fallbacks")
+            for index, entry in enumerate(table.get("fallbacks") or [])
+        ]
         directions = int(table.get("directions", 1))
         if directions < 1:
             raise ValueError("[image] directions must be at least 1")
-        aspects, aspect = _aspects(table, models)
+        # A fallback draws the same candidates, so it must draw the same ratios.
+        aspects, aspect = _aspects(table, [*models, *fallbacks])
         settings = cls(
-            models=models, directions=directions, aspects=aspects, aspect=aspect
+            models=models,
+            fallbacks=fallbacks,
+            directions=directions,
+            aspects=aspects,
+            aspect=aspect,
         )
         if settings.candidates > MAX_CANDIDATES:
             raise ValueError(
@@ -238,10 +264,14 @@ def _aspects(
 
 
 def _model(
-    entry: Mapping[str, Any], index: int, environ: Mapping[str, str]
+    entry: Mapping[str, Any],
+    index: int,
+    environ: Mapping[str, str],
+    *,
+    table: str = "image.models",
 ) -> ImageModel:
-    where = f"[[image.models]] #{index + 1}"
-    api = str(entry.get("api", "openai"))
+    where = f"[[{table}]] #{index + 1}"
+    api = str(entry.get("api", DEFAULT_API))
     if api not in ("openai", "gemini"):
         raise ValueError(f"{where}: api must be 'openai' or 'gemini', not {api!r}")
     for key in ("model", "base_url"):

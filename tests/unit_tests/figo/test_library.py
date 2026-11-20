@@ -337,3 +337,48 @@ def test_kept_figures_are_analyzed_once_and_the_analysis_is_searched(tmp_path) -
     # A query may ask for the look: the analysis is matched.
     reread.get("a/diffusion").analysis = "Stages as glossy teal cylinders."
     assert search(reread, "glossy teal cylinders", limit=1)[0].id == "a/diffusion"
+
+
+def test_the_spec_is_refused_until_every_direction_has_a_searched_exemplar(
+    make_pack, tmp_path
+) -> None:
+    from figo.figure.spec_toolkit import SpecToolkit
+    from tests.unit_tests.helpers import spec_data
+
+    pack = make_pack()
+    settings = ImageSettings.from_config(
+        {"image": {"directions": 2, "models": [{"base_url": "https://x/v1", "model": "m", "api_key": "k"}]}},
+        environ={},
+    )  # fmt: skip
+    toolkit = SpecToolkit(
+        pack=pack, paper=pack.paper(), library=_library(tmp_path), images=settings
+    )
+    prompts = [
+        "Inset: the pipeline left to right, with its key module enlarged below.",
+        "Stage panels: the same content in three side-by-side framed panels.",
+    ]
+    toolkit.execute_tool(
+        "write_text_file",
+        {
+            "path": "figure_spec.json",
+            "content": json.dumps(
+                spec_data(image_prompts=prompts, aspect_ratio=21 / 9)
+            ),
+        },
+    )
+
+    def refusal() -> str:
+        result = toolkit.execute_tool("submit_spec", {}).data
+        return result.get("error", {}).get("message", "")
+
+    # Skipping the step (the 2026-11-20 run) is refused: nothing was searched.
+    assert "no exemplar was searched" in refusal()
+    toolkit.execute_tool("find_exemplars", {"query": "detection pipeline"})
+    toolkit.execute_tool("use_exemplars", {"choices": [_choice(1, "a/detector")]})
+    assert "direction(s) 2 have no exemplar" in refusal()
+    # One figure may serve both directions.
+    toolkit.execute_tool(
+        "use_exemplars",
+        {"choices": [_choice(1, "a/detector"), _choice(2, "a/detector")]},
+    )
+    assert toolkit.execute_tool("submit_spec", {}).data.get("frozen") is True

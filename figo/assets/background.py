@@ -1,37 +1,64 @@
-"""Make a picture's plain background transparent.
+"""Make a picture's plain backdrop transparent: the colour around its border.
 
-Image models without a transparent output draw assets on white (the prompt
-asks for it). The background is the near-white region connected to the
-picture's border: flood-filling from the border clears it and keeps white
-inside the subject, such as the white of an eye or a page. A heavier remover
-(rembg) can replace :func:`clear_background` behind the same signature.
+Two kinds of picture need it: what the image model draws as an isolated
+asset (on white, as the prompt asks), and a blueprint crop of one object on
+a panel's fill. Either way the backdrop is known: it is the colour that runs
+around the picture's border. :func:`clear_background` takes the commonest
+border colour and flood-fills from every border pixel of that colour, so only
+backdrop connected to the edge goes; white or fill inside the subject (the
+white of an eye, the gaps of a grid) stays.
+
+No model, no GPU: Pillow only, milliseconds per picture. On the blueprint
+crops of 2026-11-20 this beat rembg's ``isnet-general-use`` (which guesses the
+salient subject): rembg turned stacks of feature maps half-transparent and
+erased a waveform and a grid, while the flood fill kept all three whole. Its
+limit: backdrop enclosed by the subject (between a scatter plot's edges)
+keeps its colour. A plot, heatmap, or photo is content edge to edge and is
+never cleared; the caller decides.
 """
 
 from __future__ import annotations
 
+from collections import Counter
+
 from figo.utils.images import encode_png, open_rgba
 
-#: Largest per-channel distance from white that still counts as background:
-#: above JPEG-like noise and anti-aliasing halos, below pale fills (#e8f0fb).
-WHITE_TOLERANCE = 24
-#: Border pixels flood-filled from, every this many pixels along each edge.
-BORDER_STEP = 16
+#: Largest per-channel distance from the backdrop colour that still counts as
+#: backdrop: above anti-aliasing halos and JPEG-like noise, below the pale
+#: fills a subject is drawn in (#e8f0fb on white).
+TOLERANCE = 24
+#: Border pixels sampled for the backdrop colour and seeded from, every this
+#: many pixels along each edge.
+BORDER_STEP = 4
+
+
+def _border(width: int, height: int) -> list[tuple[int, int]]:
+    """Every :data:`BORDER_STEP`-th pixel along the four edges."""
+    points = [(x, y) for x in range(0, width, BORDER_STEP) for y in (0, height - 1)]
+    points += [(x, y) for y in range(0, height, BORDER_STEP) for x in (0, width - 1)]
+    return points
 
 
 def clear_background(png: bytes) -> bytes:
-    """``png`` with its near-white border region transparent, as RGBA PNG."""
+    """``png`` with its backdrop (the border colour, connected to the edge)
+    transparent, as RGBA PNG."""
     from PIL import ImageDraw
 
     image = open_rgba(png)
-    width, height = image.size
-    clear = (255, 255, 255, 0)
-    seeds = [(x, y) for x in range(0, width, BORDER_STEP) for y in (0, height - 1)]
-    seeds += [(x, y) for y in range(0, height, BORDER_STEP) for x in (0, width - 1)]
+    seeds = _border(*image.size)
+    # The backdrop is the commonest border colour, read in coarse bins so a
+    # little noise does not split it.
+    bins = Counter(tuple(c // 8 for c in image.getpixel(p)[:3]) for p in seeds)
+    backdrop = [c * 8 + 4 for c in bins.most_common(1)[0][0]]
     for seed in seeds:
         r, g, b, a = image.getpixel(seed)
-        # Only seeds on the background start a fill; a cleared pixel has alpha 0.
-        if a and min(r, g, b) >= 255 - WHITE_TOLERANCE:
-            ImageDraw.floodfill(image, seed, clear, thresh=WHITE_TOLERANCE)
+        # A cleared pixel has alpha 0, so each region is filled once.
+        if (
+            a
+            and max(abs(v - w) for v, w in zip((r, g, b), backdrop, strict=True))
+            <= TOLERANCE
+        ):
+            ImageDraw.floodfill(image, seed, (r, g, b, 0), thresh=TOLERANCE)
     return encode_png(image)
 
 

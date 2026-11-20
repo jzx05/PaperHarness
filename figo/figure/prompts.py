@@ -374,7 +374,7 @@ def spec_prompts(
                 "Choose each direction's layout. For each, find an exemplar in that layout "
                 "(`find_exemplars`, `view_exemplar`), then keep one per direction with its "
                 "analysis and borrow list (`use_exemplars`), as the `read-exemplar` skill "
-                "says. A direction with no fitting exemplar gets none."
+                "says. `submit_spec` refuses the spec until every direction has one."
                 if exemplars
                 else None,
                 "Crop the sketch with `use_paper_figure`."
@@ -521,7 +521,8 @@ def draw_prompts(
             "Every spec component, group, and relation needs an entry, also where the "
             "blueprint lacks it. The `trace-blueprint` skill says how to read the "
             "blueprint into this file.",
-            "Check with `preview_layout`, fix what it shows or lists, then call "
+            "Check with `preview_layout` (it also lists the compiled figure's gate "
+            "errors), fix what it shows or lists, then call "
             "`submit_layout`. It measures colors, outlines, radii, text sizes, and arrow "
             "widths from the pixels and compiles `figure.svg`.",
         ],
@@ -583,9 +584,9 @@ def draw_prompts(
             "`finish`, and ending your turn, are refused while the gate fails, up to three "
             "times; after that the figure goes to the user with its failures listed.",
             "Once the gate passes, a visual reviewer who sees only the render and the "
-            "spec may send points back before you stop. Fix the ones that improve the "
-            "figure, answer every point with `answer_review` (fixed, or declined with "
-            "the reason), and stop again.",
+            "spec may send major problems back before you stop (minor ones go to the "
+            "report). Fix them, answer every point with `answer_review` (fixed, or "
+            "declined with the reason), and stop again.",
         ],
         "Workflow": Numbered(
             [

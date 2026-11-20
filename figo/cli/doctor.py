@@ -66,7 +66,10 @@ def _images() -> Check:
     except (ValueError, OSError) as exc:
         return Check("image models", "fail", str(exc))
     names = ", ".join(model.model for model in settings.models)
-    return Check("image models", "ok", f"{names}; {settings.candidates} candidates")
+    detail = f"{names}; {settings.candidates} candidates"
+    if settings.fallbacks:
+        detail += f"; {len(settings.fallbacks)} fallback endpoint(s)"
+    return Check("image models", "ok", detail)
 
 
 def _judge() -> Check:
@@ -78,9 +81,8 @@ def _judge() -> Check:
         return Check("judge", "warn", "none configured; only `figo eval` needs one")
     try:
         judge = Judge.from_config(config=config)
-        image_keys = {
-            model.api_key for model in ImageSettings.from_config(config).models
-        }
+        images = ImageSettings.from_config(config)
+        image_keys = {model.api_key for model in (*images.models, *images.fallbacks)}
     except ValueError as exc:
         return Check("judge", "fail", str(exc))
     # The judge must not share a key with the image models (docs/design.md §16).

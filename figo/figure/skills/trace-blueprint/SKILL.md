@@ -57,8 +57,12 @@ skill is how to work. Two steps; the first decides most of the result.
    in an empty spot near its neighbors, never on a drawn box. A misspelled
    label keeps its box; the compiler writes the spec's label.
 5. **Check.** `preview_layout` until it lists no problems and every outline
-   sits on its shape; then `submit_layout`. If it reports a problem, the
-   layout is not frozen yet: fix it and submit again.
+   sits on its shape. It also lists the gate errors of the figure this
+   layout compiles to: fix the ones the layout causes (a group box that
+   stops short of a member, overlapping boxes, an edge's points) in
+   `layout.json` now, since a frozen layout no longer changes; text and
+   arrow details can wait for the SVG. Then `submit_layout`. If it reports a
+   problem, the layout is not frozen yet: fix it and submit again.
 
 ## Step 2: refine the compiled figure
 

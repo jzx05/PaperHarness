@@ -108,7 +108,42 @@ def test_a_candidate_that_fails_twice_is_recorded_and_none_drawn_stops_the_run(
     assert len(attempts) == 2  # one retry
     record = pack.meta["blueprint"]["candidates"][0]
     assert record["image"] is None and record["attempts"] == 2
+    assert record["fallback"] is None  # no fallback configured
     assert (pack.candidates_dir / "c1.txt").is_file()  # the prompt is kept anyway
+
+
+def test_a_failing_endpoint_hands_the_candidate_to_the_fallback(
+    make_pack, monkeypatch
+) -> None:
+    from figo.figure import blueprint
+
+    asked: list[str] = []
+    real = blueprint.generate_image
+
+    def quota(prompt: str, **kwargs: Any) -> ImageResult:
+        asked.append(kwargs["model"].base_url)
+        if kwargs["model"].base_url == "https://main/v1":
+            return ImageResult(None, {"error": "HTTP 429: Resource exhausted"})
+        return real(prompt, **kwargs)
+
+    monkeypatch.setattr(blueprint, "generate_image", quota)
+    settings = ImageSettings.from_config(
+        {
+            "image": {
+                "models": [
+                    {"base_url": "https://main/v1", "model": "m", "api_key": "k"}
+                ],
+                "fallbacks": [{"base_url": "https://other/v1", "api_key": "k2"}],
+            }
+        },
+        environ={},
+    )
+    pack = make_pack(DEMO_SPEC)
+    (record,) = make_candidates(pack, load_spec(pack.spec_path), settings)
+    # The model's own endpoint is asked ATTEMPTS times, then the fallback.
+    assert asked == ["https://main/v1", "https://main/v1", "https://other/v1"]
+    assert record["image"] and record["fallback"] == 0 and record["attempts"] == 3
+    assert record["error"] is None
 
 
 def test_drawing_reports_each_attempt_and_each_drawing(make_pack, monkeypatch) -> None:
@@ -306,6 +341,7 @@ def test_submit_layout_compiles_a_figure_that_passes_the_gate(
     pack.layout_path.write_text(json.dumps(DEMO_LAYOUT), encoding="utf-8")
     preview = toolkit.execute_tool("preview_layout", {})
     assert not preview.is_error and preview.data["ready"] is True and preview.images
+    assert preview.data["compiled"]["errors"] is None  # what submit_layout will give
     result = toolkit.execute_tool("submit_layout", {})
     assert not result.is_error, result.data
     assert pack.layout_frozen and pack.layout_path in pack.protected_paths()
@@ -330,6 +366,30 @@ def test_submit_layout_compiles_a_figure_that_passes_the_gate(
     assert any(
         "layout.json changed after it was frozen" in f["message"] for f in findings
     )
+
+
+def test_preview_lists_the_compiled_figures_errors_and_writes_nothing(
+    make_pack, figure_toolkit, fake_image_model
+) -> None:
+    pack = make_pack(DEMO_SPEC)
+    prepare_blueprint(pack)
+    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
+    toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
+    # The group's box stops short of the critic, which still belongs to it
+    # (its center is inside): a mistake in the layout that only shows once
+    # compiled, and cannot be fixed once frozen.
+    layout = json.loads(json.dumps(DEMO_LAYOUT))
+    layout["groups"][0]["box"] = [540, 30, 1580, 740]
+    pack.layout_path.write_text(json.dumps(layout), encoding="utf-8")
+    source, revisions = pack.source_bytes(), len(toolkit.history)
+    preview = toolkit.execute_tool("preview_layout", {})
+    assert preview.data["ready"] is True  # nothing blocks the submission itself
+    errors = preview.data["compiled"]["errors"]
+    assert errors and any("node-critic" in error for error in errors), errors
+    # Nothing compiled in memory reaches the pack.
+    assert pack.source_bytes() == source and not pack.layout_frozen
+    assert not (pack.root / "assets" / "blueprint").exists()
+    assert len(toolkit.history) == revisions  # no revision recorded
 
 
 def test_a_failed_compile_leaves_the_layout_open(

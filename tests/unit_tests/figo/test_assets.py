@@ -57,6 +57,21 @@ def test_the_background_clears_from_the_border_and_keeps_white_inside() -> None:
     assert middle == (255, 255, 255, 255)  # the white dot inside the disc
 
 
+def test_a_coloured_panel_backdrop_is_cleared_and_the_object_kept() -> None:
+    from PIL import Image, ImageDraw
+
+    # A blueprint crop: a box drawn on a lilac panel, whose own fill is pale.
+    image = Image.new("RGB", (200, 150), (225, 210, 235))
+    ImageDraw.Draw(image).rectangle((50, 40, 150, 110), fill=(232, 240, 251),
+                                    outline=(40, 60, 90), width=3)  # fmt: skip
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    cleared = Image.open(io.BytesIO(clear_background(buffer.getvalue())))
+    assert cleared.getpixel((5, 5))[3] == 0  # the panel's fill
+    assert cleared.getpixel((100, 75))[3] == 255  # the box, pale as it is
+    assert cleared.getpixel((50, 75))[3] == 255  # its outline
+
+
 def test_a_generated_picture_is_transparent_and_refused_with_text() -> None:
     asset = generate_asset(
         "a disc", model=MODEL, aspect_ratio=5.0, generate=_drawn(_shape_png())
@@ -195,6 +210,15 @@ def test_a_blueprint_region_is_placed_as_a_known_picture(
     placed = toolkit.execute_tool("place_crop", crop)
     assert not placed.is_error, placed.data
     assert (pack.root / "assets/blueprint/illus-plot.png").is_file()
+    # With clear_background, the backdrop around the object is transparent.
+    from PIL import Image
+
+    cleared = toolkit.execute_tool(
+        "place_crop", {**crop, "id": "illus-icon", "clear_background": True}
+    )
+    assert not cleared.is_error, cleared.data
+    icon = Image.open(pack.root / "assets/blueprint/illus-icon.png")
+    assert icon.mode == "RGBA" and icon.getchannel("A").getextrema()[0] == 0
     assert (
         'ph-source="blueprint/blueprint.png#xywh=100,100,200,120"' in pack.read_source()
     )

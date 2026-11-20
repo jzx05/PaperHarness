@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from figo.assets import background
 from figo.assets.generated import AssetError, Generate, generate_asset
 from figo.assets.icons import IconLibrary, icon_element
 from figo.assets.provenance import Provenance
@@ -114,6 +115,7 @@ class AssetTools:
         y: float,
         width: float,
         height: float,
+        clear_background: bool = False,
     ) -> ToolResult:
         """Place a region of the blueprint into an element of figure.svg as a picture: a plot, a diagram, or a drawing the figure lacks or redrew poorly (the region warnings name such regions). Text in the region stays in the picture; placing the same id again replaces it.
 
@@ -125,6 +127,7 @@ class AssetTools:
             y: Top edge, in canvas units.
             width: Width, in canvas units.
             height: Height, in canvas units.
+            clear_background: Make the plain backdrop around the drawing transparent (the colour along the region's border), for an object on a panel's fill: an icon, a stack of maps, a small drawing. Not for a plot, heatmap, photo, or grid, which are content edge to edge. Check the render; place again without it if the drawing lost pieces.
         """
         if problem := _check_id(id, "illus"):
             return tool_error("invalid_id", problem)
@@ -143,9 +146,10 @@ class AssetTools:
             )
         crop = BBox.from_list(region)
         path = self._pack.root / ASSET_DIR / f"{id}.png"
-        write_bytes_atomic(
-            path, Pixels(self._pack.blueprint_path.read_bytes()).crop_png(crop)
-        )
+        png = Pixels(self._pack.blueprint_path.read_bytes()).crop_png(crop)
+        if clear_background:
+            png = background.clear_background(png)
+        write_bytes_atomic(path, png)
         file = self._pack.relative(path)
         source = ",".join(str(round(v)) for v in crop.to_list(0))
         element = (

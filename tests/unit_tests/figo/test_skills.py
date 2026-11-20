@@ -47,6 +47,18 @@ def test_read_skill_reads_a_skill_and_its_files_only(tmp_path: Path) -> None:
     assert tools.read_skill("nope").is_error
 
 
+def test_a_path_outside_the_skill_points_to_the_file_tool(tmp_path: Path) -> None:
+    # Agents guess that the guides next to the skills folder are skill files
+    # (``../../guides/svg_conventions.md``); the error must say where to go.
+    _skill(tmp_path, "trace", "draw")
+    tools = SkillTools(load_skills(tmp_path, "draw"))
+    escaped = tools.read_skill("trace", "../../guides/svg_conventions.md")
+    assert escaped.is_error and "outside_skill" in str(escaped.data)
+    assert "file tool" in str(escaped.data)
+    missing = tools.read_skill("trace", "references/none.md")
+    assert missing.is_error and "no_file" in str(missing.data)
+
+
 def test_the_figure_skills_are_listed_in_their_sessions(
     make_pack, figure_toolkit
 ) -> None:

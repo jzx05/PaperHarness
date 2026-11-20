@@ -2,6 +2,11 @@
 
 The spec agent searches the library (:mod:`figo.library`) once per
 direction, with that direction's layout, and picks the best drawn figure.
+The search is required, not advice: ``submit_spec`` refuses the spec until
+this session has searched and every direction has its exemplar
+(:meth:`ExemplarTools.problems`). On 2026-11-20 a spec agent skipped the step
+on an idea that read like a finished brief, and four candidates were drawn
+without any reference.
 It opens it at full size (``view_exemplar``), reads its structure and look
 (the ``read-exemplar`` skill), and keeps it for that direction with its
 analysis and a list of what to borrow (``use_exemplars``).
@@ -119,6 +124,9 @@ class ExemplarTools:
         #: The paper being drawn: its own figure must never come back.
         self._own = own_paper
         self._directions = directions
+        #: Whether this session has searched the library; a choice kept in an
+        #: earlier session (``exemplars.json``) counts as searched there.
+        self._searched = False
 
     @tool(readonly=True)
     def find_exemplars(
@@ -138,6 +146,7 @@ class ExemplarTools:
             structure=structure,
             exclude_papers=[self._own],
         )
+        self._searched = True
         listed: list[dict[str, Any]] = [
             {
                 "number": number,
@@ -173,10 +182,10 @@ class ExemplarTools:
 
     @tool
     def use_exemplars(self, choices: list[Choice]) -> ToolResult:
-        """Keep one exemplar per layout direction, each with your analysis and what its image prompt borrows. Calling again replaces the choice; an empty list uses none.
+        """Keep one exemplar per layout direction, each with your analysis and what its image prompt borrows. Every direction needs one before submit_spec accepts the spec; calling again replaces the whole choice.
 
         Args:
-            choices: At most one per direction; one figure may serve several.
+            choices: One per direction; one figure may serve several.
         """
         directions = [c.direction for c in choices]
         if len(set(directions)) < len(directions):
@@ -193,6 +202,32 @@ class ExemplarTools:
             return tool_error("unknown_exemplar", f"not in the library: {unknown}")
         keep(self._pack, self._library, choices)
         return ToolResult(data={"kept": {c.direction: c.id for c in choices}})
+
+    def problems(self) -> list[str]:
+        """What keeps the spec from being submitted: no search yet, or a
+        direction without its exemplar."""
+        kept = (
+            read_json(self._pack.exemplars_path)
+            if self._pack.exemplars_path.is_file()
+            else []
+        )
+        if not self._searched and not kept:
+            return [
+                "no exemplar was searched for: search the library with "
+                "find_exemplars, once per direction with its layout, and keep one "
+                "per direction with use_exemplars"
+            ]
+        missing = sorted(
+            set(range(1, self._directions + 1)) - {k["direction"] for k in kept}
+        )
+        return (
+            [
+                f"direction(s) {', '.join(map(str, missing))} have no exemplar: keep one "
+                "for each with use_exemplars (one figure may serve several)"
+            ]
+            if missing
+            else []
+        )
 
     def _allowed(self) -> dict[str, Exemplar]:
         """What this session may open and keep: the same pool the search draws from."""

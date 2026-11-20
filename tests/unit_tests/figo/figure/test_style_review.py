@@ -11,6 +11,7 @@ from figo.figure.blueprint import make_candidates
 from figo.figure.review import (
     MAX_REVIEW_ROUNDS,
     REVIEW_PROMPT,
+    Point,
     parse_points,
 )
 from figo.figure.spec import FigureSpec
@@ -100,21 +101,35 @@ def test_favorites_keep_a_packs_blueprint_or_a_candidate(make_pack) -> None:
 
 
 def test_review_points_are_read_from_the_reviewers_answer() -> None:
-    assert parse_points('Here:\n["Lighten X_K = U(I)[S_K].", " "]') == [
-        "Lighten X_K = U(I)[S_K]."
+    answer = (
+        'Here:\n[{"severity": "minor", "point": "Lighten X_K = U(I)[S_K]."},'
+        ' {"severity": "major", "point": "The arrow points back."},'
+        ' {"severity": "minor", "point": " "}]'
+    )
+    assert parse_points(answer) == [
+        Point("Lighten X_K = U(I)[S_K].", major=False),
+        Point("The arrow points back.", major=True),
+    ]
+    # A bare string or an unknown rating never lets a point slip past the agent.
+    assert parse_points('["Fix it.", {"severity": "big", "point": "And it."}]') == [
+        Point("Fix it.", major=True),
+        Point("And it.", major=True),
     ]
     assert parse_points("[]") == []
     with pytest.raises(ValueError):
         parse_points("Looks great.")
-    assert "JSON array" in REVIEW_PROMPT
+    assert "JSON array" in REVIEW_PROMPT and '"minor"' in REVIEW_PROMPT
 
 
 def test_a_passing_figure_is_reviewed_before_the_agent_stops(figure_toolkit) -> None:
     calls = []
 
-    def reviewer(render: bytes, spec: FigureSpec) -> list[str]:
+    def reviewer(render: bytes, spec: FigureSpec) -> list[Point]:
         calls.append(len(render))
-        return ["The encoder's fill is too dark.", "Arrows are too thin."]
+        return [
+            Point("The encoder's arrow points the wrong way.", major=True),
+            Point("The decoder's label is unreadable.", major=True),
+        ]
 
     toolkit = figure_toolkit(GOOD, spec=True, reviewer=reviewer)
     toolkit.execute_tool("render", {})
@@ -152,8 +167,46 @@ def test_a_passing_figure_is_reviewed_before_the_agent_stops(figure_toolkit) -> 
     assert "## Visual review" in report and "declined: the blueprint has it" in report
 
 
+def test_minor_points_go_to_the_report_and_never_hold_the_agent(
+    figure_toolkit,
+) -> None:
+    def reviewer(render: bytes, spec: FigureSpec) -> list[Point]:
+        return [
+            Point("The arrow into the decoder points backwards.", major=True),
+            Point("Tighten the gap under the legend.", major=False),
+        ]
+
+    toolkit = figure_toolkit(GOOD, spec=True, reviewer=reviewer)
+    toolkit.execute_tool("render", {})
+    message = toolkit.before_stop()
+    assert "points backwards" in message and "legend" not in message
+    assert "1 minor point(s)" in message
+    toolkit.execute_tool(
+        "answer_review",
+        {"answers": [{"point": 1, "action": "fixed", "reason": "flipped"}]},
+    )
+    assert toolkit.before_stop() is None
+    entry = toolkit.pack.review_rounds[0]
+    assert entry["points"] == ["The arrow into the decoder points backwards."]
+    assert entry["notes"] == ["Tighten the gap under the legend."]
+    from figo.figure.report import write_report
+
+    write_report(toolkit.pack)
+    report = toolkit.pack.report_path.read_text(encoding="utf-8")
+    assert "Minor points, left for you" in report and "under the legend" in report
+
+
+def test_a_round_of_only_minor_points_lets_the_agent_stop(figure_toolkit) -> None:
+    toolkit = figure_toolkit(
+        GOOD, spec=True, reviewer=lambda render, spec: [Point("Polish.", major=False)]
+    )
+    toolkit.execute_tool("render", {})
+    assert toolkit.before_stop() is None
+    assert toolkit.pack.review_rounds[0]["notes"] == ["Polish."]
+
+
 def test_a_failing_reviewer_lets_the_agent_stop(figure_toolkit) -> None:
-    def broken(render: bytes, spec: FigureSpec) -> list[str]:
+    def broken(render: bytes, spec: FigureSpec) -> list[Point]:
         raise RuntimeError("relay down")
 
     toolkit = figure_toolkit(GOOD, spec=True, reviewer=broken)
@@ -197,10 +250,12 @@ def test_a_reviewer_is_a_fresh_session_of_backends_that_offer_one() -> None:
 
     def consult(prompt: str, files) -> str:
         asked.update(prompt=prompt, files=dict(files))
-        return '["Thicker arrows."]'
+        return '[{"severity": "minor", "point": "Thicker arrows."}]'
 
     spec = FigureSpec.model_validate(DEMO_SPEC)
-    assert ConsultReviewer(consult)(b"png", spec) == ["Thicker arrows."]
+    assert ConsultReviewer(consult)(b"png", spec) == [
+        Point("Thicker arrows.", major=False)
+    ]
     assert set(asked["files"]) == {"render.png", "spec.md"}
     assert "render.png" in asked["prompt"]
     assert isinstance(AgentOptions().reviewer(), ConsultReviewer)

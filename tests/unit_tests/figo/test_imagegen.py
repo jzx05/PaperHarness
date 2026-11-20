@@ -220,17 +220,18 @@ def test_settings_list_the_models_and_refuse_what_cannot_run() -> None:
         "image": {
             "directions": 2,
             "models": [
-                {"base_url": "https://x/v1/", "model": "a", "api_key": "k1"},
                 {
-                    "api": "gemini",
-                    "base_url": "https://g/v1beta",
-                    "model": "b",
-                    "key_env": "MY_KEY",
+                    "api": "openai",
+                    "base_url": "https://x/v1/",
+                    "model": "a",
+                    "api_key": "k1",
                 },
+                {"base_url": "https://g/v1beta", "model": "b", "key_env": "MY_KEY"},
             ],
         }
     }
     settings = ImageSettings.from_config(table, environ={"MY_KEY": "k2"})
+    # An entry that names no api is Gemini, the default image model.
     assert [m.api for m in settings.models] == ["openai", "gemini"]
     assert settings.models[0].base_url == "https://x/v1"
     assert settings.models[1].api_key == "k2" and settings.candidates == 4
@@ -289,7 +290,7 @@ def test_the_system_prompt_goes_where_each_api_takes_it() -> None:
 
 def test_the_aspect_ratios_are_those_the_models_draw() -> None:
     gemini = {"api": "gemini", "base_url": "https://g", "model": "b", "api_key": "k"}
-    openai = {"base_url": "https://x", "model": "a", "api_key": "k"}
+    openai = {"api": "openai", "base_url": "https://x", "model": "a", "api_key": "k"}
     # gpt-image alone draws any ratio up to 3:1; Gemini only its tiers.
     alone = ImageSettings.from_config({"image": {"models": [openai]}}, {})
     assert alone.aspect_problem(3.0) is None and alone.aspect_problem(4.0)
@@ -331,3 +332,28 @@ def test_ratios_are_read_in_every_usual_form(isolated_home) -> None:
     assert load_config()["image"]["directions"] == 1
     path.write_text(path.read_text(encoding="utf-8") + '\n[extra]\nnote = "x"\n')
     assert load_config()["extra"]["note"] == "x"
+
+
+def test_a_fallback_names_only_its_relay_and_inherits_the_rest() -> None:
+    table = {
+        "image": {
+            "models": [
+                {
+                    "base_url": "https://main/v1beta",
+                    "model": "gemini-3-pro-image-preview",
+                    "size": "2K",
+                    "api_key": "k1",
+                }
+            ],
+            "fallbacks": [{"base_url": "https://other/v1beta/", "key_env": "OTHER"}],
+        }
+    }
+    settings = ImageSettings.from_config(table, environ={"OTHER": "k2"})
+    (main,) = settings.models
+    (other,) = settings.fallbacks
+    assert (other.api, other.model, other.size) == (main.api, main.model, main.size)
+    assert other.base_url == "https://other/v1beta" and other.api_key == "k2"
+    assert settings.endpoints(main) == [main, other]
+    assert settings.candidates == 1  # a fallback draws no candidate of its own
+    with pytest.raises(ValueError, match=r"\[\[image.fallbacks\]\] #1: no key"):
+        ImageSettings.from_config(table, environ={})
