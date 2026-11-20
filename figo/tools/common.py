@@ -1,9 +1,9 @@
 """Shared file tools, scoped by an explicit path policy.
 
 These tools serve planners without native file access (the scripted planner)
-and give every planner the same scoped view. They do not sandbox the native
-tools of Claude Code or Codex; Claude Code's own edits are guarded by the
-toolkit's hooks instead (``Toolkit.guard_edit``).
+and give every planner the same scoped view. pi's own file tools are
+guarded by the toolkit's hooks instead (``Toolkit.guard_edit``,
+``Toolkit.guard_read``).
 """
 
 from __future__ import annotations

@@ -284,10 +284,10 @@ api_key = "k"
     assert Pack.open(root).options.aspect_ratio == pytest.approx(21 / 9)
 
 
-def test_a_resume_with_nothing_left_to_ask_needs_no_terminal(
-    tmp_path: Path, capsys
-) -> None:
+def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, capsys) -> None:
     from figo.cli.main import _agent, _build_parser
+    from figo.figure.intent import DefaultAsker
+    from figo.planner.pi import BridgeAsker
 
     root = tmp_path / "pack"
     status, _ = _cli(
@@ -296,13 +296,15 @@ def test_a_resume_with_nothing_left_to_ask_needs_no_terminal(
     )  # fmt: skip
     assert status == 0
     pack = Pack.open(root)
-    # Tests run without a terminal; the spec and the blueprint are settled.
+    # The spec and the blueprint are settled: a resume under pi asks nothing.
     args = _build_parser().parse_args(["resume", str(root)])
-    assert args.planner == "claude_code" and not args.no_ask
-    assert _agent(args, pack).asker is not None
-    # An edited spec voids the blueprint, which must be chosen again.
+    assert args.planner == "pi" and not args.no_ask
+    assert isinstance(_agent(args, pack).asker, DefaultAsker)
+    # An edited spec voids the blueprint, which the user must choose again in pi.
     pack.spec_path.write_text(
         pack.spec_path.read_text(encoding="utf-8") + "\n", encoding="utf-8"
     )
-    with pytest.raises(ValueError, match="no terminal"):
-        _agent(args, pack)
+    assert isinstance(_agent(args, pack).asker, BridgeAsker)
+    # A scripted replay has nobody to ask.
+    replay = _build_parser().parse_args(["resume", str(root), "--planner", "scripted"])
+    assert _agent(replay, pack).asker is None

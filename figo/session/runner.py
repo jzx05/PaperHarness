@@ -35,7 +35,6 @@ def run_session(
     planner: Planner,
     system_prompt: str,
     user_message: str,
-    model: str | None,
     events: Callable[[str, Any], None] | None = None,
 ) -> RunRecord:
     """Run a planner session and write ``result.json`` into ``run_dir``.
@@ -78,7 +77,8 @@ def run_session(
         phase=phase,
         run_id=run_dir.name,
         planner=planner.name,
-        model=model,
+        # The model the agent really ran, as its backend reports it.
+        model=result.stats.get("model"),
         pack=str(workdir),
         elapsed_s=round(elapsed, 2),
         agent_finish=result.finish_result,

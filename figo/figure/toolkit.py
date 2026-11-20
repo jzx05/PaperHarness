@@ -10,8 +10,8 @@
   writes ``layout.json`` (:mod:`figo.figure.layout_tools`);
   ``submit_layout`` compiles the first ``figure.svg``, and only then may the
   agent edit it. Every tool that changes the source ends with a capture,
-  and so does every edit the agent makes with its own tools (Claude Code's
-  PostToolUse hook calls :meth:`after_edit`), so each step leaves an
+  and so does every edit the agent makes with its own tools (pi's
+  ``tool_result`` event calls :meth:`after_edit`), so each step leaves an
   inspectable state.
 * A revision stands for the current source only while their hashes match, so
   the toolkit compares hashes before reusing one.
@@ -56,7 +56,6 @@ from figo.figure.review import Review, Reviewer
 from figo.figure.spec import FigureSpec
 from figo.imagegen import ImageModel
 from figo.pack import Pack
-from figo.session.control import RunControl
 from figo.session.history import Revision
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools
@@ -103,7 +102,6 @@ class FigureToolkit(Toolkit):
         render_scale: float = 1.0,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
-        control: RunControl | None = None,
         reviewer: Reviewer | None = None,
         icons: IconLibrary | None = None,
         asset_model: ImageModel | None = None,
@@ -119,7 +117,6 @@ class FigureToolkit(Toolkit):
             variables={"source_name": pack.source_name},
             trace_path=trace_path,
             events=events,
-            control=control,
         )
         self.pack = pack
         self.history = pack.history

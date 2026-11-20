@@ -27,6 +27,10 @@ TEMPERATURE = 1.0
 MAX_OUTPUT_TOKENS = 32_000
 #: A reasoning judge may think for minutes.
 TIMEOUT_S = 600.0
+#: Instructions over a consult: the prompt names the files it asks about.
+CONSULT_SYSTEM = (
+    "Answer the question about the attached files, each sent after its name."
+)
 #: Image formats sent, by their leading bytes.
 MIME_TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg"}
 
@@ -82,6 +86,19 @@ class Judge:
         if not key:
             raise ValueError("[[eval.judges]]: no key; set api_key or key_env")
         return cls(api, str(entry["model"]), str(entry["base_url"]).rstrip("/"), key)  # type: ignore[arg-type]
+
+    def consult(self, prompt: str, files: Mapping[str, bytes]) -> str:
+        """Answer ``prompt`` about ``files`` (images), each sent after its name,
+        as :data:`figo.planner.base.Consult`: the library's readings use it.
+
+        Raises:
+            httpx.HTTPError: If the request fails.
+        """
+        parts: list[Part] = [prompt]
+        for name, data in files.items():
+            parts += [f"File {name}:", data]
+        with httpx.Client(timeout=TIMEOUT_S) as client:
+            return self.ask(CONSULT_SYSTEM, parts, client)
 
     def ask(self, system: str, parts: Sequence[Part], client: httpx.Client) -> str:
         """The judge's answer text to ``system`` and the user message ``parts``.

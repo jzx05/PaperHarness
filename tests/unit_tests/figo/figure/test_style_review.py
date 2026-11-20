@@ -239,7 +239,8 @@ def test_the_command_line_takes_references_a_preset_and_favorites(
     kept = json.loads(capsys.readouterr().out)["favorite"]
     assert Path(kept).is_file()
     with pytest.raises(SystemExit):
-        main(["new", str(TOY_PAPER), "--ref", str(tmp_path / "missing.png")])
+        main(["new", str(TOY_PAPER), "--ref", str(tmp_path / "missing.png"),
+              "--planner", "scripted", "--script", str(script)])  # fmt: skip
 
 
 def test_a_reviewer_is_a_fresh_session_of_backends_that_offer_one() -> None:

@@ -278,7 +278,7 @@ def extract_pdf(
         if not with_text:
             return Paper(title=title or pdf.stem, pages=count)
         # pymupdf4llm prints parser notes to stdout, which belongs to the CLI's
-        # JSON output (and to the MCP protocol in ``figo mcp``).
+        # JSON output (and, under pi, to the bridge's protocol).
         with contextlib.redirect_stdout(io.StringIO()):
             markdown = pymupdf4llm.to_markdown(
                 document, use_ocr=False, show_progress=False

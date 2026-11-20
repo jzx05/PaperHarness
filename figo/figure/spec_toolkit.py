@@ -47,7 +47,6 @@ from figo.fonts import (
 from figo.imagegen import ImageSettings, same_ratio
 from figo.library.store import Library
 from figo.pack import Pack
-from figo.session.control import RunControl
 from figo.session.history import sha256
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools, crop_page
@@ -69,7 +68,6 @@ class SpecToolkit(Toolkit):
         library: Library | None = None,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
-        control: RunControl | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -77,9 +75,7 @@ class SpecToolkit(Toolkit):
             write_roots=(pack.root,),
             protected=pack.protected_paths,
         )
-        super().__init__(
-            access=access, trace_path=trace_path, events=events, control=control
-        )
+        super().__init__(access=access, trace_path=trace_path, events=events)
         self.pack = pack
         self.asker = asker
         #: The image models: the spec writes one image prompt per layout

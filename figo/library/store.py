@@ -16,8 +16,8 @@ across sources; adding an id again replaces it.
 Every figure is reviewed by a person before it is used: only those marked
 ``keep`` (:meth:`Library.usable`) are searched and sent to the image model.
 An imported figure waits unreviewed; a blurry or badly cropped one is marked
-``drop`` and stays out. The review page sorts by measured quality
-(:mod:`figo.library.quality`) so the doubtful ones come first.
+``drop`` and stays out. The review is written into the index by hand (the
+review page did its job: every figure was reviewed by 2026-11-20).
 """
 
 from __future__ import annotations
@@ -65,8 +65,6 @@ class Exemplar:
     #: How the figure is drawn, read once from the picture
     #: (:func:`figo.library.sources.analyze`); "" until read.
     analysis: str = ""
-    #: Measured from the picture (:func:`figo.library.quality.measure`).
-    quality: dict[str, float] = field(default_factory=dict)
 
     @property
     def source(self) -> str:
@@ -143,11 +141,9 @@ class Library:
         return self.root / (exemplar.topic or UNLABELED) / f"{exemplar.id}.png"
 
     def add(self, exemplar: Exemplar, png: bytes) -> None:
-        """Store the figure, measure it, and keep its record; call :meth:`save`
+        """Store the figure and keep its record; call :meth:`save`
         after a batch. Importing a figure again keeps its review, labels, and
         analysis: work a person or a model did."""
-        from figo.library.quality import measure
-
         if previous := self._items.get(exemplar.id):
             exemplar.review = previous.review
             exemplar.structure = exemplar.structure or previous.structure
@@ -156,7 +152,6 @@ class Library:
             self._files[exemplar.id].unlink(missing_ok=True)
         path = self._file(exemplar)
         write_bytes_atomic(path, png)
-        exemplar.quality = measure(path)
         self._items[exemplar.id] = exemplar
         self._files[exemplar.id] = path
 

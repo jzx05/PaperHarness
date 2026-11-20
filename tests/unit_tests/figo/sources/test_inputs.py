@@ -469,8 +469,7 @@ def _without_pylatexenc(code: str) -> str:
 def test_the_command_line_starts_without_the_latex_extra() -> None:
     """Regression: ``pipeline`` imported ``pylatexenc`` at module level, so even ``--help`` failed."""
     out = _without_pylatexenc(
-        "import figo.cli.main as cli, figo.dashboard.server\n"
-        "cli.main(['new', '--help'])"
+        "import figo.cli.main as cli\ncli.main(['new', '--help'])"
     )
     assert "ModuleNotFoundError" not in out and "usage: figo new" in out
 

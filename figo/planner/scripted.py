@@ -47,7 +47,6 @@ class ScriptedPlanner(Planner):
 
     @classmethod
     def from_context(cls, context: PlannerContext) -> ScriptedPlanner:
-        context.take_options({})
         if context.script is None:
             raise ValueError("the scripted planner needs --script")
         return cls(

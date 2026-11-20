@@ -2,9 +2,9 @@
 
 技能装的是"怎么做"：怎么问清需求、怎么写生图提示词、怎么按某种版式构图、怎么还原蓝本。提示词只写任务、工具和 harness 会检查的规则。同一条规则只写一处。
 
-## 机制：照 Claude Code 和 Codex 的做法（2026-11-18 定）
+## 机制：照 Claude Code 和 Codex 的做法（2026-11-18 定，2026-11-20 起只有 pi 和 scripted）
 
-Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是**按需展开**：会话开始时只列出技能目录，agent 判断任务用得上哪个，再去读那个技能的全文。我们照这个做，并且所有后端用同一套：
+Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是**按需展开**：会话开始时只列出技能目录，agent 判断任务用得上哪个，再去读那个技能的全文。我们照这个做，所有 planner 用同一套：
 
 1. **技能目录**：一个技能一个文件夹，里面一个 `SKILL.md`。开头写 `name` 和 `description`，下面是正文。正文提到的附属文件（`references/`、`assets/`）放在同一个文件夹里。
 2. **按阶段列出**：`metadata.phases` 写明这个技能在哪个会话里列出，可以是 `spec`、`draw` 或两个都写。`metadata` 是标准里留给各家客户端的字段。
@@ -14,10 +14,10 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 4. **用工具读**：agent 用 harness 的 `read_skill(name, file?)` 读技能全文，或者读它点到的某个附属文件。
    - 只能读该技能自己文件夹里的文件，与素材包的读取限制无关。
    - 每次读取都计入运行记录的工具调用次数，能看出哪个技能被用过。
-5. **不用 agent 自带的技能加载**：Claude Code 的 `Skill` 工具和插件加载都关掉了，所以 Claude Code、Codex 和 DeepSeek 看到的技能、加载方式完全一样。
+5. **不用 agent 自带的技能加载**：技能只走目录加 `read_skill`，不依赖 agent 自带的加载方式，也不会混进用户自己的技能（pi 的系统提示词整段替换，见 [pi.md](pi.md)）。
 
-为什么不用 Claude Code 原生的加载：
-- 只有 Claude Code 有这种加载方式，别的后端就只能把技能全文拼进提示词，两边行为不一样；
+为什么不用 agent 原生的加载（当时是 Claude Code 的 `Skill` 工具，后端已删）：
+- 不是每个 agent 都有这种加载方式，行为会不一样；
 - 2026-11-18 查出，此前所有 Claude Code 运行里，agent 的工具列表都没有 `Skill`，技能一次也没加载过，却没有任何报错。
 
 改由 harness 自己负责加载之后，加载与否可以测试，也会留在运行记录里。

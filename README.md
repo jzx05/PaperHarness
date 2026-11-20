@@ -8,7 +8,7 @@
 
 > **当前状态**
 > - v1 按[路线图](docs/roadmap.md)开发。M0（打地基）和 M1（核心闭环）已完成：论文 PDF 或 idea 进来，经过冻结的图规格、gpt-image-2 快速版（M3.5 起改为蓝本）、带三条强制规则的绘图会话和 6 类硬门槛，交付可编辑的 SVG、PDF 和 PNG。
-> - M2（dashboard）、M2.1（终端澄清）已完成，M3（LaTeX 输入）部分完成。M3.5（蓝本复刻，2026-11-16 定）进行中：生图从"快速版"升为版式蓝本。
+> - M2（dashboard，2026-11-20 已删除，改用 pi）、M2.1（终端澄清，现在在 pi 里）已完成，M3（LaTeX 输入）部分完成。M3.5（蓝本复刻，2026-11-16 定）进行中：生图从"快速版"升为版式蓝本。
 
 ## 它怎么工作
 
@@ -22,7 +22,7 @@
 5. **硬门槛**：规格覆盖、版面（含边穿节点、边穿文字等交叉检查）、尺寸、素材、导出，5 类检查全部通过才算完成。agent 自己说"完成"不算数。打回三次仍不过，就交给你判定。
 6. **交付**：SVG（唯一的源码）、矢量 PDF、PNG、蓝本和全部候选、一份报告。门槛通过或你采用之后，复制进论文工程。PPTX、修订和变体在后面的里程碑。
 
-以后所有任务都在本地 dashboard 里发起和观看（M2）。风格有三个来源，优先级依次是：你这次给的参考图、你的喜好库、从真实论文图整理出的内置风格库。你只需要做选择，不需要写提示词。
+所有任务都在 pi 里用 `/paper` 发起和观看（[docs/pi.md](docs/pi.md)）。风格有三个来源，优先级依次是：你这次给的参考图、你的喜好库、从真实论文图整理出的内置风格库。你只需要做选择，不需要写提示词。
 
 ## 设计要点
 
@@ -38,7 +38,7 @@
 
 | 项目 | 借鉴的内容 |
 |---|---|
-| Harness VLA / RPent | 整体思路：agent 负责规划，固定的基础操作负责执行，冻结的模型也当作一个基础操作，成败由环境判定。实现上参照它的 planner 适配层和 dashboard |
+| Harness VLA / RPent | 整体思路：agent 负责规划，固定的基础操作负责执行，冻结的模型也当作一个基础操作，成败由环境判定。实现上参照它的 planner 适配层 |
 | ResearchStudio-Reel | 素材包只抽一次；测量给出精确差值；只返回出问题的源码片段；风格组合；独立复核；防止来回改；交付门禁 |
 
 详见[设计文档](docs/design.md) §3、§4。
@@ -50,7 +50,7 @@
 ```bash
 # 创建虚拟环境并安装依赖
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[test,render,pdf,claude,mcp,latex]"
+pip install -e ".[test,render,pdf,latex]"
 
 # 安装 Playwright 浏览器（Chromium，必需）
 playwright install chromium
@@ -66,7 +66,7 @@ cp config.example.toml config.toml   # 填自己的 key；git 不收这个文件
 figo doctor
 ```
 
-想在终端界面里用，装好 [pi](https://pi.dev) 后运行 `pi install ./pi`，然后在 pi 里输入 `/paper <论文>`（见 [docs/pi.md](docs/pi.md)）。
+真实运行只能在 pi 里：装好 [pi](https://pi.dev) 后运行 `pi install ./pi`，然后在 pi 里输入 `/paper <论文>`（见 [docs/pi.md](docs/pi.md)）。
 
 验证安装：
 
@@ -80,11 +80,10 @@ pytest tests/unit_tests -q                                                     #
 
 - `no browser available`：运行 `playwright install chromium`。
 - `xelatex not found`：装上面的 TeX Live 包；图中不含公式时可以先不管。
-- 端口被占用（dashboard 默认 8765）：`figo dashboard --port 8766`。
 
 渲染和测量默认用 Playwright 自带的 Chromium（最稳定、跨平台一致）；也可以用系统的 Chrome。要指定浏览器，就设置 `FIGO_BROWSER` 环境变量，取值为 `chromium`、`chrome` 或浏览器可执行文件的路径。
 
-**画一张方法图**：
+**画一张方法图**（在 pi 里输入 `/paper <参数>`，参数同 `figo new`；在普通终端里直接跑 `figo new` 会被拒绝，只有 `--planner scripted` 的离线回放可以）：
 
 ```bash
 figo new path/to/paper.pdf --copy-to path/to/paper/fig/method.pdf
@@ -116,10 +115,8 @@ python examples/scripts/figure_demo/offline_demo.py
 | `figo resume <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
 | `figo decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
 | `figo check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
-| `figo mcp <素材包>` | 把绘图工具挂到交互式 Claude Code 上用（`claude mcp add figo -- <项目>/.venv/bin/figo mcp <素材包>`）；这种用法不执行三条规则 |
-| `figo dashboard` | 打开 dashboard（`127.0.0.1:8765`）：发起任务、实时看运行、看结果、采用或导出、翻历史 |
 
-启动一次运行之前，规格会话会先在终端里问清只有你知道的需求（图要强调什么、宽高比等）：回车取推荐，输入编号或自己的答案，`done` 收尾。按 Ctrl-C 会立刻结束，并打印可以直接粘贴的 `figo resume <素材包>`；`resume` 把已答的问题和答案交给新的规格会话，只问没答的。Ctrl-D 和输入 `done` 一样，表示问到这里为止。脚本、CI 这类没有终端的环境要显式加 `--no-ask`，否则报错退出。
+启动一次运行之前，规格会话会先问清只有你知道的需求（图要强调什么、宽高比等），在 pi 的对话框里回答：选推荐答案、选其他选项或自己打字。`--no-ask` 一律取推荐答案，报告里注明未参与澄清；`--planner scripted` 的离线回放不问任何人。停止一次运行用 pi 的 `/stop`，之后 `figo resume <素材包>`（或 `/paper packs/<素材包>`）接着跑。
 
 ## 目录
 

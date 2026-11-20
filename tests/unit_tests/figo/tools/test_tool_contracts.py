@@ -181,7 +181,7 @@ def test_an_agent_with_hooked_file_tools_gets_no_duplicates(tmp_path: Path) -> N
     run_session(
         phase="draw", workdir=tmp_path, history=RevisionHistory(tmp_path / "h"),
         run_dir=tmp_path / "run", toolkit=toolkit, planner=Hooked(),
-        system_prompt="s", user_message="u", model=None,
+        system_prompt="s", user_message="u",
     )  # fmt: skip
     published = json.loads(
         (tmp_path / "run" / "tools.json").read_text(encoding="utf-8")

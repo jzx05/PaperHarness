@@ -1,8 +1,5 @@
-"""Clarifying questions: the question format, the terminal dialogue, and the binding.
-
-The dialogue reads from and writes to injected streams, so these tests drive
-the same code the CLI runs without a terminal.
-"""
+"""Clarifying questions: the question format, the brief, and the spec session's
+``ask_user`` and ``confirm_brief`` tools, driven by a scripted asker."""
 
 from __future__ import annotations
 
@@ -15,7 +12,6 @@ from figo.figure.intent import (
     MAX_QUESTIONS,
     Brief,
     DefaultAsker,
-    DialogueAsker,
     Question,
     Questions,
     load_brief,
@@ -23,7 +19,7 @@ from figo.figure.intent import (
     save_brief,
 )
 from figo.figure.spec_toolkit import SpecToolkit
-from tests.unit_tests.helpers import spec_data
+from tests.unit_tests.helpers import Replies, spec_data
 
 
 def _question(**overrides) -> dict:
@@ -65,22 +61,6 @@ def test_ids_are_unique_and_the_list_is_bounded() -> None:
         Questions.model_validate({"questions": many})
 
 
-def test_the_dialogue_takes_enter_a_number_or_typed_text() -> None:
-    question = Question.model_validate(_question())
-    replies = iter(["", "2", "16:9", "done"])
-    shown: list[str] = []
-    asker = DialogueAsker(read=lambda prompt: next(replies), write=shown.append)
-
-    accepted = asker.ask(question, accepted=Brief())
-    assert accepted.accepted_default and accepted.option == 0
-    chosen = asker.ask(question, accepted=Brief())
-    assert chosen.option == 1 and chosen.answer.startswith("1.6")
-    typed = asker.ask(question, accepted=Brief())
-    assert typed.option is None and typed.answer == "16:9"
-    assert asker.ask(question, accepted=Brief()).answer == "done"
-    assert "(recommended)" in shown[0]
-
-
 def test_the_default_asker_takes_every_recommendation() -> None:
     answer = DefaultAsker().ask(Question.model_validate(_question()), accepted=Brief())
     assert answer.accepted_default and answer.option == 0
@@ -101,12 +81,7 @@ def test_each_answer_is_on_disk_before_the_next_question(tmp_path) -> None:
 def test_ask_user_records_answers_and_never_repeats_one(make_pack) -> None:
     pack = make_pack()
     _write_questions(pack, [_question()])
-    replies = iter(["", ""])
-    toolkit = SpecToolkit(
-        pack=pack,
-        paper=pack.paper(),
-        asker=DialogueAsker(read=lambda prompt: next(replies), write=lambda text: None),
-    )
+    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=Replies("", ""))
     assert "ask_user" in toolkit.tool_names()
 
     first = toolkit.execute_tool("ask_user", {"question_id": "q-aspect"}).data
@@ -183,13 +158,8 @@ def test_the_spec_follows_a_summary_the_user_confirmed(make_pack) -> None:
     pack.idea_path.write_text(
         'Draw it about 3:1 with the label "Old Name".', encoding="utf-8"
     )
-    replies = iter(["Also mention the critic.", ""])
-    asked: list[str] = []
-    toolkit = SpecToolkit(
-        pack=pack,
-        paper=pack.paper(),
-        asker=DialogueAsker(read=lambda prompt: next(replies), write=asked.append),
-    )
+    replies = Replies("Also mention the critic.", "")
+    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=replies)
     spec = spec_data(
         image_prompts=["A flat diagram: an Encoder box with an arrow to a Decoder box."]
     )
@@ -207,7 +177,7 @@ def test_the_spec_follows_a_summary_the_user_confirmed(make_pack) -> None:
         "correction": "Also mention the critic.",
         "note": first["note"],
     }
-    assert "Encoder then Decoder" in asked[0]
+    assert "Encoder then Decoder" in replies.questions[0].question
     second = toolkit.execute_tool("confirm_brief", {}).data
     assert second["confirmed"] is True and pack.meta["summary"]["rounds"] == 2
     # Confirmed, the spec goes through.
@@ -243,18 +213,17 @@ def test_questions_load_errors_are_readable(tmp_path) -> None:
         load_questions(path)
 
 
-def test_the_cli_refuses_to_skip_clarification_without_saying_so(
-    monkeypatch, capsys
-) -> None:
+def test_a_run_typed_in_a_terminal_is_sent_to_pi(monkeypatch, capsys) -> None:
     from figo.cli.main import main
     from tests.unit_tests.helpers import TOY_PAPER
 
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
-    monkeypatch.setattr("sys.stderr.isatty", lambda: False)
+    # pi starts figo with pipes; a terminal on stdin means nobody would answer
+    # the bridge, so the command says where to run it instead of hanging.
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     with pytest.raises(SystemExit) as exited:
         main(["new", str(TOY_PAPER)])
     assert exited.value.code == 2
-    assert "--no-ask" in capsys.readouterr().err
+    assert "/paper" in capsys.readouterr().err
 
 
 def test_the_spec_prompt_offers_clarification_only_when_asked(make_pack) -> None:
@@ -285,130 +254,8 @@ def test_the_report_quotes_the_questions_and_answers(make_pack) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Ctrl-C and resume: the two ways a terminal session is cut short
+# Resume
 # ---------------------------------------------------------------------------
-
-
-def _terminal():
-    """A stand-in terminal: the stream the asker reads, and the end we type into."""
-    import os
-
-    read_fd, write_fd = os.pipe()
-    return os.fdopen(read_fd, "r"), os.fdopen(write_fd, "w")
-
-
-def _ask_with(typed: str | None):
-    from figo.figure.intent import DialogueAsker
-
-    reader, writer = _terminal()
-    if typed is not None:
-        writer.write(typed)
-        writer.flush()
-    else:
-        writer.close()  # end of input: Ctrl-D, or the terminal went away
-    asker = DialogueAsker(write=lambda text: None, stdin=reader)
-    return asker.ask(Question.model_validate(_question()), accepted=Brief())
-
-
-def test_the_default_reader_takes_a_typed_line_and_end_of_input() -> None:
-    assert _ask_with("2\n").option == 1
-    assert _ask_with("\n").accepted_default
-    assert _ask_with(None).answer == "done"  # Ctrl-D ends the questions
-
-
-def test_interrupt_wakes_a_question_that_is_waiting() -> None:
-    import threading
-    import time
-
-    from figo.figure.intent import DialogueAsker
-
-    reader, _writer = _terminal()  # nobody types
-    asker = DialogueAsker(write=lambda text: None, stdin=reader)
-    outcome: dict[str, BaseException] = {}
-
-    def wait() -> None:
-        try:
-            asker.ask(Question.model_validate(_question()), accepted=Brief())
-        except BaseException as exc:  # the thread must end with this one
-            outcome["raised"] = exc
-
-    thread = threading.Thread(target=wait, daemon=True)
-    thread.start()
-    time.sleep(0.4)
-    assert thread.is_alive()  # it really is waiting
-    asker.interrupt()
-    thread.join(timeout=3)
-    assert not thread.is_alive() and isinstance(outcome["raised"], KeyboardInterrupt)
-
-
-def test_ctrl_c_ends_a_run_that_is_waiting_for_an_answer() -> None:
-    """Regression: a question blocks an executor thread that ``asyncio.run`` waits for.
-
-    Ctrl-C used to leave the process hanging until Enter, and a second Ctrl-C did
-    not help; the same program now ends within a moment. It runs the way the
-    planner does: a tool call on a thread, under ``asyncio.run``.
-    """
-    import os
-    import signal
-    import subprocess
-    import sys
-    import time
-
-    program = """
-import asyncio
-from figo.cli.main import _interruptible
-from figo.figure.intent import Brief, DialogueAsker, Question
-
-question = Question.model_validate(
-    {"id": "q-x", "question": "?", "options": ["a", "b"]}
-)
-asker = DialogueAsker(write=lambda text: None)
-
-async def main():
-    print("ready", flush=True)
-    await asyncio.to_thread(asker.ask, question, accepted=Brief())
-
-with _interruptible(asker):
-    asyncio.run(main())
-"""
-    read_fd, write_fd = os.pipe()  # a terminal nobody types on
-    process = subprocess.Popen(
-        [sys.executable, "-c", program],
-        stdin=read_fd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    try:
-        assert process.stdout.readline().strip() == b"ready"
-        time.sleep(0.5)  # let the question start waiting
-        process.send_signal(signal.SIGINT)
-        started = time.time()
-        process.wait(timeout=10)
-        assert time.time() - started < 5
-        assert b"KeyboardInterrupt" in process.stderr.read()
-    finally:
-        process.kill()
-        os.close(write_fd)
-
-
-def test_the_sigint_handler_wakes_the_asker_and_is_restored() -> None:
-    import os
-    import signal
-    import time
-
-    from figo.cli.main import _interruptible
-    from figo.figure.intent import DialogueAsker
-
-    before = signal.getsignal(signal.SIGINT)
-    asker = DialogueAsker(write=lambda text: None)
-    with pytest.raises(KeyboardInterrupt):
-        with _interruptible(asker):
-            os.kill(os.getpid(), signal.SIGINT)
-            time.sleep(1)  # the handler runs between bytecodes
-    assert asker.interrupted and signal.getsignal(signal.SIGINT) is before
-    # Another asker needs no handler of its own.
-    with _interruptible(DefaultAsker()):
-        assert signal.getsignal(signal.SIGINT) is before
 
 
 def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> None:

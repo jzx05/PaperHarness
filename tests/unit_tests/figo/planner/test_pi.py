@@ -180,7 +180,7 @@ def test_the_visual_review_asks_pi_with_the_files_attached(monkeypatch) -> None:
         lambda method, params, call: seen.append((method, params)) or '["Fix x."]'
     )
     monkeypatch.setattr(pi, "_bridge", fake.bridge)
-    consult = pi.PiPlanner.consultant(None)
+    consult = pi.PiPlanner.consultant()
     answer = consult("Review it.", {"render.png": b"\x89PNG", "spec.md": b"# Spec"})
     assert answer == '["Fix x."]'
     method, params = seen[0]

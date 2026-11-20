@@ -9,12 +9,12 @@ tests/
 │   └── figo/      # 镜像 figo/ 的模块结构
 │       ├── canvas/        # 解析、测量、检查、diff
 │       ├── figure/        # 规格和门槛、两个会话的工具集、流水线（经命令行，用 scripted planner）
-│       ├── planner/       # MCP 桥、SDK 选项、三个 hook（缺依赖时跳过）
+│       ├── planner/       # planner 注册表、pi 通道（BridgeAsker、PiPlanner）、scripted 回放
 │       ├── session/
 │       ├── sources/       # PDF 抽取和遮挡、idea、草图、素材包
 │       ├── tools/
 │       └── test_imagegen.py   # 生图客户端，走 httpx 的 MockTransport
-└── e2e_tests/             # 需要外部 agent 运行时的流程（现在是 dsh），缺依赖时跳过
+└── e2e_tests/             # 需要外部 agent 运行时的流程（现在是 pi 扩展），缺依赖时跳过
 ```
 
 ## 放置规则
@@ -22,7 +22,7 @@ tests/
 - 测试放在 `tests/unit_tests/figo/<module>/`，镜像被测模块的位置。
 - 整条链路（建素材包 → 规格 → 绘图 → 交付 → 判定）用 scripted planner 经命令行跑，不调模型。脚本按阶段写，见 `examples/scripts/figure_demo/script.json`。
 - 生图用 httpx 的 `MockTransport`，不联网。`conftest.py` 会把 `FIGO_HOME` 指到临时目录，并清掉 `FIGO_IMAGE_API_KEY`，测试碰不到真实的素材包、配置和 key。
-- 单元测试可以经过本机回环（例如 HTTP MCP server），但不能访问外部服务。
+- 单元测试可以经过本机回环（例如 pi 通道的管道），但不能访问外部服务。
 - 测试可观察的行为和具体的回归。不要逐行复述实现，也不要为了通过而改弱断言。
 
 ## 运行
@@ -32,4 +32,4 @@ pytest tests/unit_tests tests/e2e_tests -v
 ```
 
 - 测试用的浏览器和正式运行一样，依次找 Edge、Chrome、Playwright 的 Chromium；要固定某一个，设置 `FIGO_BROWSER`（例如 `chromium`）。
-- `test_dsh_planner.py` 需要 `dsh` 依赖，没装时跳过。
+- `test_pi_extension.py` 需要本机装有 pi，没装时跳过。

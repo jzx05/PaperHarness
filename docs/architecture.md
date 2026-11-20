@@ -5,10 +5,10 @@
 ## 分层
 
 ```text
- 浏览器（Chromium）
-   │  HTTP + SSE（只监听 127.0.0.1）
+ pi（终端，pi 扩展 /paper）
+   │  子进程 stdin/stdout 上的 JSON-lines 通道（见 pi.md）
    ▼
- Dashboard server ─────────── 新建任务 · 实时进度 · 结果 · 喜好库 · 历史 · 风格画廊（M2）
+ figo CLI ─────────────────── new · resume · library · eval …
    │
    ▼
  Pipeline ─────────────────── 建素材包 · 规格会话 · 候选和蓝本 · 还原会话 · 交付 · 判定
@@ -20,8 +20,8 @@
    ▼
  Session runner ───────────── 写下提示词和工具声明 · 启动 planner · 计算最终门槛 · 写运行记录
    ▼
- Planner adapter ──────────── claude_code（默认）· codex · dsh · scripted
-   │  MCP 工具 + hooks（三条强制规则）
+ Planner adapter ──────────── pi（默认）· scripted
+   │  pi 事件钩子（三条强制规则）
    ▼
  Toolkits ─────────────────── 规格会话：读论文 · 裁草图 · submit_spec
    │                          还原会话：读蓝本 · 写并提交 layout（测样式、编译 SVG）· 渲染 · 查看对象 · 版本对比 · 语义编辑 · finish
@@ -32,14 +32,13 @@
    ▼
  Storage ──────────────────── <仓库>/{packs, cache, preferences, styles, devset, evaluations}
 
- 模型：Claude（规划、评审子 agent）· gpt-image 和 Gemini 图像模型（蓝本候选、素材）· 别家的多模态模型（评测裁判，现在是 GPT-6-sol）
+ 模型：pi 里选中的模型（规划、评审）· gpt-image 和 Gemini 图像模型（蓝本候选、素材）· 别家的多模态模型（评测裁判，现在是 GPT-6-sol）
 ```
 
 ## 组件
 
 | 组件 | 职责 | 代码 | 以后 |
 |---|---|---|---|
-| Dashboard | 6 个页面，见 design §12 | 没有，M1 用命令行 | M2 起，参照 RPent 的 `rpent/dashboard/` |
 | Pipeline | 把一个素材包从输入推到交付；每一步的结果写进 `pack.json`，中断后能接着跑 | `figure/pipeline.py`、`figure/report.py`、`cli/main.py` | M6 修订和变体 |
 | Pack | 一次任务一个目录：布局、元数据、状态、只读范围 | `pack.py` | M2 并发读写 |
 | Input pipeline | 判断输入是什么；PDF 按节抽文字、每页渲染成图；LaTeX 工程读成章节、图注、作者和图片文件；arXiv 下载和缓存；测评时遮住原方法图；idea；草图 | `sources/`：`inputs.py`、`acquire.py`、`paper.py`、`tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_input.py`、`arxiv.py` | M3 的嵌图和 PDF 精确裁图 |
@@ -47,8 +46,8 @@
 | Image model | gpt-image（OpenAI 兼容，任意合法尺寸）和 Gemini（比例档位）两种接口；记下出处 | `imagegen.py` | M5 局部素材、透明背景 |
 | Blueprint | 候选：每个模型 × 每个版式方向各出一张，完整提示词存成 txt；OCR 初筛；挑选、以图改图、重画；选定的复制成 `blueprint.png` | `figure/blueprint.py`、`ocr.py` | M4 风格参考图作为输入图 |
 | Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具 | `figure/layout.py`、`figure/measure.py`、`figure/compile.py`、`figure/layout_tools.py` | 测渐变和阴影 |
-| Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py` | M2 为 dashboard 输出事件流 |
-| Planner adapter | 驱动 agent；Claude 用 hooks 执行三条强制规则；Codex 和 dsh 每轮结束后由门槛决定要不要再来一轮 | `planner/` | — |
+| Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py` | — |
+| Planner adapter | 驱动 agent；pi 用事件钩子执行三条强制规则；scripted 离线回放 | `planner/` | — |
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |
 | Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/ops.py`、`figure/gate.py` | M4 图标和评审 |
 | Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/` | M7 PPTX |
@@ -58,7 +57,7 @@
 
 1. **创建素材包。** 先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有素材包目录，不留残缺），再在 `packs/` 下新建目录，复制输入。PDF 按章节抽出文字，每页渲染成图片，写入 `extracted/`；测评运行先把原方法图从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（测评运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
 2. **规格会话。** 第一个 agent 会话读论文（文字和页面图片）和草图，写出 `figure_spec.json`，调用 `submit_spec`。校验通过就冻结：哈希写进 `pack.json`，文件变成只读。草图是论文里的某张图时，agent 先用 `use_paper_figure` 把它裁成 `input/sketch.png`。打开"写完规格先停下"时，运行到这里结束；你改过规格再 `resume`，harness 校验后按你的版本冻结。
-3. **候选和蓝本。** harness 把规格里每个版式方向的提示词接上结构约束，交给每个配置的生图模型（并行，失败重试一次）；完整提示词、图和出处写进 `blueprint/candidates/`。OCR 初筛后，你在终端或 dashboard 里挑一张，或者写意见以图改图、选"重画"，直到选定；没人选时取推荐的那张。选定的复制成 `blueprint/blueprint.png`，OCR 结果写进 `blueprint/ocr.json`。一张都画不出来就报错停下。
+3. **候选和蓝本。** harness 把规格里每个版式方向的提示词接上结构约束，交给每个配置的生图模型（并行，失败重试一次）；完整提示词、图和出处写进 `blueprint/candidates/`。OCR 初筛后，你在 pi 的对话框里挑一张，或者写意见以图改图、选"重画"，直到选定；没人选时取推荐的那张。选定的复制成 `blueprint/blueprint.png`，OCR 结果写进 `blueprint/ocr.json`。一张都画不出来就报错停下。
 4. **绘图会话。** 第二个 agent 会话先看蓝本（`read_blueprint`），写 `layout.json`，用 `preview_layout` 核对，`submit_layout` 校验后冻结，并从像素测样式、编译出初版 `figure.svg`（冻结之前 `figure.svg` 对 agent 只读）。然后精修：
    - agent 用自己的文件工具改 `figure.svg`，或者调用语义编辑工具。
    - 每次改动之后，PostToolUse hook 调用 `capture()`：解析、渲染、测量、检查，记一个版本，再把没过的检查项和"蓝本 | 渲染"并排图反馈给 agent。

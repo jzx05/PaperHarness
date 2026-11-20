@@ -3,7 +3,7 @@
 A tool is a callable plus a pydantic model of its arguments. The model is
 generated from the signature, and Google-style docstrings supply the tool and
 parameter descriptions, so one declaration serves every planner backend
-(Claude Agent SDK, Codex via MCP, the scripted planner) without duplication.
+(pi through its bridge, the scripted planner) without duplication.
 """
 
 from __future__ import annotations

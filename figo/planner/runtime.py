@@ -1,11 +1,9 @@
-"""Helpers shared by agent adapters: transcripts, JSON conversion, usage totals,
-and keeping a session going after a dropped stream (:func:`converse`).
+"""Helpers shared by planner backends: transcripts, JSON conversion, and
+running one recorded session.
 
-Adapters differ in how they launch an agent and read its events; they should
-not differ in how runs are recorded. New adapters use these helpers so every
-backend leaves the same kind of transcript in the run directory. Each adapter
-keeps a small recorder of its own, for what its events mean (turns, tool
-calls, cost), and writes through :class:`TranscriptWriter`.
+Backends differ in how they run an agent; they should not differ in how runs
+are recorded. Each keeps a small recorder of its own, for what its events
+mean (turns, tool calls, cost), and writes through :class:`TranscriptWriter`.
 """
 
 from __future__ import annotations
@@ -14,7 +12,7 @@ import dataclasses
 import json
 import threading
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -23,19 +21,6 @@ from figo.tools.toolkit import Toolkit
 from figo.utils.logging import get_logger
 
 logger = get_logger("planner")
-
-#: Times a session continues after a response was lost to a dropped stream.
-#: The agent's client has given up on it by then (Claude Code retries a cut
-#: response twice); the session's context, the files, and the revisions are
-#: intact, so the agent is asked to go on instead of the run ending.
-MAX_RECONNECTS = 2
-#: What the agent is told when its session continues after a dropped stream.
-RECONNECT_MESSAGE = (
-    "The connection to the model dropped and your last response was lost; "
-    "nothing in it was applied. The files are as your last successful tool call "
-    "left them: look at them before you continue. Then continue the task in "
-    "smaller steps: one bounded edit per response, never the whole figure at once."
-)
 
 #: Strings longer than this are truncated in transcripts.
 _MAX_STRING = 20_000
@@ -98,46 +83,6 @@ class TranscriptWriter:
             self._file.close()
 
 
-def add_usage(totals: dict[str, int], value: Any) -> None:
-    """Add every integer field of each ``usage`` mapping found in ``value`` to ``totals``.
-
-    Agents report usage in different shapes (``input_tokens``,
-    ``inputTokens``, nested totals); summing whatever integer counters appear
-    keeps the record agent-neutral. Key names are kept as reported.
-    """
-    if isinstance(value, Mapping):
-        for key, item in value.items():
-            if key == "usage" and isinstance(item, Mapping):
-                for name, count in item.items():
-                    if isinstance(count, int) and not isinstance(count, bool):
-                        totals[name] = totals.get(name, 0) + count
-            else:
-                add_usage(totals, item)
-    elif isinstance(value, list):
-        for item in value:
-            add_usage(totals, item)
-
-
-async def converse(turn: Callable[[str], Awaitable[bool]], message: str) -> None:
-    """Send ``message`` and keep the session going while responses are lost.
-
-    ``turn`` sends one user message and waits for the whole response; it
-    returns whether the response's stream dropped before the agent was done.
-    Then the session continues with :data:`RECONNECT_MESSAGE`, at most
-    :data:`MAX_RECONNECTS` times.
-    """
-    for reconnect in range(MAX_RECONNECTS + 1):
-        if not await turn(message):
-            return
-        if reconnect < MAX_RECONNECTS:
-            logger.warning(
-                "the stream dropped for good; continuing the session (%d of %d)",
-                reconnect + 1,
-                MAX_RECONNECTS,
-            )
-        message = RECONNECT_MESSAGE
-
-
 class SessionRecorder(Protocol):
     """What :func:`recorded_session` needs of an adapter's recorder."""
 
@@ -184,16 +129,3 @@ def recorded_session(
         },
         error=error or recorder.error,
     )
-
-
-def until_gate(turn: Callable[[str], None], message: str, toolkit: Toolkit) -> None:
-    """Run turns until the gate lets the agent stop, for agents without hooks.
-
-    ``turn`` sends one message and waits for the agent's whole turn. After it,
-    :meth:`Toolkit.before_stop` judges the artifact and returns the message
-    that sends the agent back, or ``None``.
-    """
-    next_message: str | None = message
-    while next_message is not None:
-        turn(next_message)
-        next_message = toolkit.before_stop()

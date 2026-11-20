@@ -16,14 +16,14 @@ from figo.figure.blueprint import (
     prompt_record,
     system_prompt,
 )
-from figo.figure.intent import Answer, Brief, DefaultAsker, Question
+from figo.figure.intent import DefaultAsker
 from figo.figure.layout import Layout, layout_problems
 from figo.figure.measure import Pixels
 from figo.figure.pipeline import ensure_source
 from figo.figure.spec import FigureSpec, load_spec
 from figo.imagegen import ImageResult, ImageSettings
 from figo.ocr import TextBox, read_text
-from tests.unit_tests.helpers import DEMO_DIR, prepare_blueprint
+from tests.unit_tests.helpers import DEMO_DIR, Replies, prepare_blueprint
 
 DEMO_SPEC = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
 DEMO_LAYOUT = json.loads((DEMO_DIR / "layout.json").read_text(encoding="utf-8"))
@@ -38,21 +38,6 @@ def _settings(models: int = 1, directions: int = 1) -> ImageSettings:
     return ImageSettings.from_config(
         {"image": {"directions": directions, "models": entries}}, environ={}
     )
-
-
-class Replies:
-    """An asker that gives prepared answers, recording each question."""
-
-    def __init__(self, *replies: str | int) -> None:
-        self.replies = list(replies)
-        self.questions: list[Question] = []
-
-    def ask(self, question: Question, *, accepted: Brief) -> Answer:
-        self.questions.append(question)
-        reply = self.replies.pop(0)
-        if isinstance(reply, int):
-            return Answer(question.id, question.options[reply], option=reply)
-        return Answer(question.id, reply)
 
 
 def test_candidates_keep_the_exact_prompt_and_their_screening(

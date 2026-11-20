@@ -3,9 +3,10 @@
 Before writing the spec, the spec session asks you what only you know: what the
 figure must stress, the aspect ratio, how it should differ from the paper's own
 drawing. The agent writes the questions to ``notes/questions.json``, the
-``ask_user`` tool puts them to you one at a time (:class:`Asker`), and every
-answer is appended to ``input/brief.json`` at once, so an interrupted terminal
-resumes at the first unanswered question (``docs/design.md`` §6).
+``ask_user`` tool puts them to you one at a time (:class:`Asker`; under pi,
+in pi's dialogs), and every answer is appended to ``input/brief.json`` at
+once, so an interrupted run resumes at the first unanswered question
+(``docs/design.md`` §6).
 
 The question list is a file rather than a stream of prompts for one reason: it
 is the record the final report quotes, and a resumed run must know what was
@@ -15,21 +16,15 @@ already asked without replaying a model conversation.
 from __future__ import annotations
 
 import json
-import select
-import sys
-import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Protocol, TextIO
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from figo.utils.io import write_json_atomic
-
-#: Seconds a pending question waits between looks at its interrupt flag.
-POLL_S = 0.2
 
 #: Questions one run may ask. A judgement, not a limit anyone should hit: the
 #: asker stops when the spec is decidable, and this only ends a runaway loop.
@@ -167,76 +162,11 @@ class Asker(Protocol):
         """
 
 
-class DialogueAsker:
-    """Ask on a terminal: one question, numbered options, a line of input.
-
-    Enter takes the recommendation, a number picks that option, and anything
-    else is a typed answer. ``done`` ends the questions, and so does end of
-    input (Ctrl-D). The streams are injected so tests and other front ends can
-    drive the same dialogue.
-
-    The planner runs a tool call on an executor thread, and ``asyncio.run``
-    waits for that thread when it shuts down. A blocking ``input()`` cannot be
-    woken from outside, so Ctrl-C during a question would hang until Enter.
-    The default reader therefore polls, and :meth:`interrupt` ends the wait.
-    """
-
-    def __init__(
-        self,
-        *,
-        read: Callable[[str], str] | None = None,
-        write: Callable[[str], None] | None = None,
-        stdin: TextIO | None = None,
-    ) -> None:
-        self._write = write or _stdout
-        self._stdin = stdin if stdin is not None else sys.stdin
-        self._read = read or self._read_line
-        self._interrupted = threading.Event()
-
-    @property
-    def interrupted(self) -> bool:
-        return self._interrupted.is_set()
-
-    def interrupt(self) -> None:
-        """End a pending question with ``KeyboardInterrupt``; later ones fail at once."""
-        self._interrupted.set()
-
-    def _read_line(self, prompt: str) -> str:
-        """One line from the terminal, or ``done`` at end of input.
-
-        Raises:
-            KeyboardInterrupt: Once :meth:`interrupt` was called.
-        """
-        sys.stderr.write(prompt)
-        sys.stderr.flush()
-        # A terminal in line mode hands over one line per read, so the stream's
-        # own buffer never holds a line that ``select`` cannot see.
-        while not self._interrupted.is_set():
-            ready, _, _ = select.select([self._stdin], [], [], POLL_S)
-            if ready:
-                line = self._stdin.readline()
-                return line.rstrip("\r\n") if line else "done"
-        raise KeyboardInterrupt
-
-    def ask(self, question: Question, *, accepted: Brief) -> Answer:
-        self._write(_render(question, len(accepted.answers)))
-        reply = self._read("> ").strip()
-        if reply.lower() == "done":
-            return Answer(question.id, "done", option=None)
-        if not reply:
-            return _choose(question, question.recommended, accepted_default=True)
-        if reply.isdigit():
-            index = int(reply) - 1
-            if 0 <= index < len(question.options):
-                return _choose(question, index)
-        return Answer(question.id, reply)
-
-
 class DefaultAsker:
     """Take the recommendation for every question without reading input.
 
-    Used with ``--no-ask`` and by runs without a terminal; the brief records
-    that nobody answered, so the report can say so.
+    Used with ``--no-ask``; the brief records that nobody answered, so the
+    report can say so.
     """
 
     def ask(self, question: Question, *, accepted: Brief) -> Answer:
@@ -269,28 +199,12 @@ def _choose(
     return Answer(question.id, text, option=index, accepted_default=accepted_default)
 
 
-def _render(question: Question, index: int) -> str:
-    lines = ["", f"Question {index + 1}: {question.question}"]
-    if question.why:
-        lines.append(f"  {question.why}")
-    for number, option in enumerate(question.options, 1):
-        mark = "  (recommended)" if number - 1 == question.recommended else ""
-        lines.append(f"  {number}. {option}{mark}")
-    lines.append("  Enter takes the recommendation; type a number or your own answer;")
-    lines.append("  type 'done' once you have said enough.")
-    return "\n".join(lines)
-
-
 def _describe(exc: ValidationError) -> str:
     return "\n".join(
         f"- {'.'.join(str(part) for part in error['loc']) or 'questions'}: "
         f"{error['msg']}"
         for error in exc.errors(include_url=False, include_context=False)
     )
-
-
-def _stdout(text: str) -> None:
-    print(text, file=sys.stderr, flush=True)
 
 
 def load_brief(path: Path) -> Brief | None:
