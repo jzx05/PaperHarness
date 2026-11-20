@@ -12,8 +12,8 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
 ## Select checks
 
 - Any Python change: `pytest tests/unit_tests tests/e2e_tests -v`. Tests are
-  offline but need Playwright and a browser (the system Edge or Chrome, or the
-  Playwright Chromium), as real runs do; the blueprint tests also need the
+  offline but need Playwright and a browser (the Playwright Chromium or the
+  system Chrome), as real runs do; the blueprint tests also need the
   `blueprint` extra (RapidOCR, Pillow). Add or extend tests for new behavior
   or a concrete regression. Never weaken a failing test to make a change pass.
 - Prompt, skill, or tool-set changes: read the rendered prompts and
@@ -21,17 +21,18 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
   `tools.json`) and check that they name only registered tools. A rule the
   harness checks lives in the prompt; how to work lives in the session's skill
   (`figo/figure/skills/`); state each once.
-- Planner adapter changes: the offline adapter tests, then one short real
-  session if credentials are available (state the model and cost). Never print
-  or log `ANTHROPIC_AUTH_TOKEN` or any other key while debugging.
+- pi extension or `figo/planner/pi.py` changes: the checks in the
+  [pi-extension](../pi-extension/SKILL.md) skill. Never print or log a key
+  or relay token while debugging.
 - End-to-end flow: the scripted demo, in a scratch home:
 
   ```bash
   python examples/scripts/figure_demo/offline_demo.py
   ```
 
-- A change that needs the real image model or agent: the `run-figure`
-  skill, and only when the user asked for a real run (it costs money).
+- A change that needs the real image model or agent: ask the user to run it
+  in pi (`/skill:run-figure` prepares the `/paper` line and reports the
+  pack); never start a paid run yourself.
 - Paths: changes to file I/O or paths need a case with a non-ASCII path,
   because the user's projects live under `科研项目`.
 

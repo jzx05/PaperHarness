@@ -345,7 +345,7 @@ dashboard 是主入口。运行 `figo dashboard`，会启动本地页面并在�
 ├── cache/                      下载缓存：arXiv 论文按带版本号的编号存放
 ├── preferences/                喜好库：收藏的参考图、preferences.md（M4）
 ├── styles/                     内置风格库（M4）
-├── devset/                     开发集论文的 PDF 和 devset.json
+├── devset/                     开发集：paperbanana/、figurebench/ 的原图和 idea 文件
 ├── library/                    范例库：审过的图按主题分文件夹，index.json 存标签和分析，进 git
 └── evaluations/                评测结果（M8），进 git
 ```
@@ -403,7 +403,7 @@ api_key = "sk-..."                      # 也可以用 key_env
 | 备选：[2401.01326](https://arxiv.org/abs/2401.01326) ATG | Fig. 2 | 中等 | 编码器–解码器结构，数学标签多 |
 | 备选：[2606.06878](https://arxiv.org/abs/2606.06878) cross-view grasp | Fig. 2 | 复杂 | 带渲染图的双分支结构，两条分支共享权重 |
 
-不用 3D-Mem（基本是照片拼贴）和 RA-SGG（太密）。论文的 PDF 和 `devset.json` 放在仓库的 `devset/` 下，不进 git。测评运行遮住原方法图（§6）。
+不用 3D-Mem（基本是照片拼贴）和 RA-SGG（太密）。入门论文按 arXiv 编号拉取；回归集的原图和 idea 文件放在仓库的 `devset/` 下，不进 git。测评运行遮住原方法图（§6）。
 
 **回归评测**：
 

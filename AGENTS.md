@@ -59,8 +59,8 @@ disagreements with documentation instead of assuming either is correct.
   roadmap. Docs are written in Chinese.
 - `reference/reel/`: ResearchStudio-Reel's `paper2assets` and
   `paper2poster`, kept as a reference implementation only; the harness never
-  calls them. Ruff skips this directory. Development skills live in
-  `.agents/skills/` instead.
+  calls them. Ruff skips this directory. Agent skills live in
+  `.agents/skills/` (pi) and `.claude/skills/` (Claude Code) instead.
 - `research/`: research notes (Chinese) from before the repositioning. They
   are background only; `docs/design.md` wins where they conflict.
 
@@ -119,16 +119,25 @@ disagreements with documentation instead of assuming either is correct.
 
 ## Task skills
 
-Read the relevant skill when the task calls for it.
+Two agents share this checkout. pi uses figo and loads `.agents/skills/`;
+Claude Code develops and tests figo and loads `.claude/skills/`. Read the
+relevant skill when the task calls for it.
 
-| Task | Skill |
+| Task (pi: using figo) | Skill |
 | --- | --- |
-| Extend the figure task's tools, checks, prompts, guides, or template | [add-task](.agents/skills/add-task/SKILL.md) |
-| Select and run checks for a change and report evidence | [verify-change](.agents/skills/verify-change/SKILL.md) |
+| Plan a figure with the user and write a brief for `/paper` | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
+| Prepare one real run and report its pack | [run-figure](.agents/skills/run-figure/SKILL.md) |
 | Run the dev set or the PaperBanana-Bench regression and report results | [run-devset](.agents/skills/run-devset/SKILL.md) |
-| Connect a new coding agent as a planner backend | [add-planner](.agents/skills/add-planner/SKILL.md) |
-| Plan a figure with the user and write a brief for `figo new` (`/figure-brief`) | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
-| Run one real figure end to end and report it (`/run-figure`) | [run-figure](.agents/skills/run-figure/SKILL.md) |
+| Find why a run went wrong from its pack | [diagnose-run](.agents/skills/diagnose-run/SKILL.md) |
+| Write a handoff for the next session or for Claude Code (`/skill:handoff`) | [handoff](.agents/skills/handoff/SKILL.md) |
+| Search the web; drive a browser | `brave-search`, `browser-tools` (badlogic/pi-skills, MIT; `npm install` in the folder once; `brave-search` needs `BRAVE_API_KEY`; `browser-tools` patched to find Chrome on Linux) |
+
+| Task (Claude Code: developing figo) | Skill |
+| --- | --- |
+| Extend the figure task's tools, checks, prompts, guides, or template | [add-task](.claude/skills/add-task/SKILL.md) |
+| Change the pi extension (`pi/`) or `figo/planner/pi.py` | [pi-extension](.claude/skills/pi-extension/SKILL.md) |
+| Select and run checks for a change and report evidence | [verify-change](.claude/skills/verify-change/SKILL.md) |
+| Design modules, prototype, write skills and prompts | `codebase-design`, `prototype`, `writing-for-agents` (Matt Pocock, MIT) |
 
 The product's own agent sessions follow the skills in
 `figo/figure/skills/`: process skills (`intent`, `image-prompt`,
@@ -139,5 +148,5 @@ checks; the skills hold how to work, and each rule is written once. Every
 backend gets the same mechanism (`figo/skills.py`, `docs/skills.md`):
 the prompt lists the phase's skills by name and description, and the agent
 reads one with `read_skill` when its task matches. Development skills live in
-`.agents/skills/`. `.claude/skills` links to that directory and `CLAUDE.md`
-links to this file, so both clients share them.
+`.agents/skills/` (pi) and `.claude/skills/` (Claude Code); `CLAUDE.md`
+links to this file.

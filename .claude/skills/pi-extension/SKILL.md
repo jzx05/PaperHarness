@@ -1,0 +1,63 @@
+---
+name: pi-extension
+description: "Change figo's pi extension (`pi/figo/*.ts`) or its Python side (`figo/planner/pi.py`): commands like /paper and /ask, the JSON-lines protocol, phases, dialogs, and the hooks that enforce figo's run rules on pi's events. Use for any change under `pi/` or to how figo runs inside pi."
+---
+
+# Change the pi extension
+
+Read [docs/pi.md](../../../docs/pi.md) first: it holds the requirements, the
+architecture diagram, and the rule-to-event table. pi's own API is documented
+in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
+`rpc.md`, `skills.md`); run `npm install` in `pi/` if it is missing.
+
+## Where things live
+
+| Concern | File |
+| --- | --- |
+| Commands (`/paper`, `/ask`, `/stop`), pi event hooks, tool registration, status line | `pi/figo/index.ts` |
+| The figo child process and its JSON-RPC | `pi/figo/bridge.ts` ↔ `figo/planner/pi.py` (`Bridge`, `connect`) |
+| One agent phase (spec, draw) in the open session | `pi/figo/phase.ts` ↔ `PiPlanner.solve` |
+| Side model calls (`/ask`, the visual review `consult`) | `pi/figo/side.ts` ↔ `PiPlanner.consultant` |
+| Questions, pictures, notes the user sees | `pi/figo/ui.ts` ↔ `BridgeAsker` |
+
+## Rules that must hold
+
+- **Python stays the pipeline's owner.** pi is a front end: never move
+  pipeline, gate, or resume logic into TypeScript. A new feature that both
+  sides see is a new protocol method; define it in the `pi.py` docstring
+  first, then implement both ends in the same change.
+- **The protocol owns stdout.** One JSON object per line. Nothing in figo may
+  write to the real stdout except `Bridge`; `connect()` points fd 1 at
+  stderr, so leave that in place and log instead of printing.
+- **The three run rules** (docs/design.md §5): `tool_call` asks `guard` before
+  pi's `read`/`write`/`edit` touch a path; `tool_result` calls `after_edit`
+  after a successful write or edit; `agent_before_settle` calls `before_stop`
+  and sends its message back. A phase ends only on `agent_settled` after the
+  gate let it stop, never on an Esc interrupt. Don't add a path around them.
+- **A phase sees only its own world.** `before_agent_start` replaces the system
+  prompt, `context` keeps only messages since the phase began, and
+  `setActiveTools` opens only the phase's tools plus pi's file tools. The
+  user's AGENTS.md and skills must not leak into a phase.
+- **Survive `/reload`, `/new`, and quit.** pi unloads the extension then: every
+  `ctx` it gave is stale (`live` in `index.ts`). Late messages and figo's exit
+  must not touch them, and `/paper packs/<pack>` must resume the run.
+- **One task, one pi session**, named `figo · <pack>`; `pack.json`'s
+  `pi_session` points back to it.
+- Product text in the UI is English; keep dialogs short and put long text in
+  the transcript.
+
+## Validate
+
+1. `cd pi && npm run check` (tsc, no build; pi loads the `.ts` directly).
+2. `pytest tests/unit_tests/figo/planner/test_pi.py` (a thread plays the
+   extension over a pipe pair).
+3. `pytest tests/e2e_tests/test_pi_extension.py`: real pi in RPC mode, the
+   real extension, figo as the child, and the scripted fake model
+   `tests/fixtures/pi_scripted_model.ts`. It skips when pi is not installed,
+   so say so if it skipped. Extend the fake model's script for new behavior.
+4. Ask the user to check it in a live pi: `/reload`, then `/paper` on a
+   small idea (or a resumed pack) to see dialogs, pictures, and the status
+   line. Tested with pi 1.5.2;
+   `figo doctor` reports the installed version.
+5. Update `docs/pi.md` (Chinese) when commands, keys, or the protocol change,
+   then follow [verify-change](../verify-change/SKILL.md).
