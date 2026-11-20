@@ -9,6 +9,7 @@ so the tests need no network or credentials. ``/paper`` starts figo with
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -30,13 +31,20 @@ TIMEOUT_S = 120
 class Pi:
     """pi in RPC mode: commands in on stdin, events out on stdout (docs/rpc.md)."""
 
-    def __init__(self, cwd: Path, sessions: Path | None = None) -> None:
-        """``sessions`` keeps pi's session files there; without it pi keeps none."""
+    def __init__(
+        self, cwd: Path, sessions: Path | None = None, *, session: Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> None:  # fmt: skip
+        """``sessions`` keeps pi's session files there; without it pi keeps none.
+        ``session`` opens that session file; ``env`` adds environment variables."""
         keep = ["--session-dir", str(sessions)] if sessions else ["--no-session"]
+        if session is not None:
+            keep += ["--session", str(session)]
         command = ["pi", "--mode", "rpc", *keep, "-e", str(EXTENSION),
                    "-e", str(MODEL), "--provider", "faux", "--model", "script"]  # fmt: skip
         self.process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)  # fmt: skip
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                        env={**os.environ, **(env or {})})  # fmt: skip
 
     def send(self, command: dict) -> None:
         assert self.process.stdin is not None
@@ -226,3 +234,52 @@ def test_a_pack_without_its_session_opens_with_a_recap(
     finally:
         pi.close()
     assert titles[0] == "Where this task stands"
+
+
+def test_a_task_cut_off_by_quitting_pi_is_paused_and_its_pack_kept(
+    tmp_path: Path, home: Path
+) -> None:
+    sessions = tmp_path / "sessions"
+    first = _paper(tmp_path, "--no-ask", sessions=sessions)
+    try:
+        for event in first.events():
+            # Mid-phase, pi goes away (the user quits it); figo goes with it.
+            if event.get("type") == "tool_execution_end":
+                break
+        session = first.call({"id": "s", "type": "get_state"})["data"]["sessionFile"]
+    finally:
+        first.close()
+    (pack,) = (home / "packs").iterdir()
+    spec = pack / "figure_spec.json"
+    before = spec.read_bytes() if spec.is_file() else None
+
+    # The session reopened: it says the task is paused, and its model, told so,
+    # still may not write into the pack.
+    pi = Pi(
+        tmp_path, sessions, session=Path(session), env={"FIGO_FAUX_WRITE": str(spec)}
+    )
+    try:
+        writes = []
+        pi.send({"id": "p", "type": "prompt", "message": "continue"})
+        for event in pi.events():
+            if (
+                event.get("type") == "tool_execution_end"
+                and event["toolName"] == "write"
+            ):
+                writes.append(event)
+            if event.get("type") == "agent_end":
+                break
+    finally:
+        pi.close()
+    # A note appended while the session opens is not streamed over RPC; the
+    # session file holds it, and the terminal shows it when the session loads.
+    lines = Path(session).read_text(encoding="utf-8").splitlines()
+    notes = [
+        entry["data"]["title"]
+        for entry in map(json.loads, lines)
+        if entry.get("customType") == "figo-note"
+    ]
+    assert "Figure task paused" in notes
+    assert writes and writes[0]["isError"] is True
+    assert "read-only" in json.dumps(writes[0]["result"])
+    assert (spec.read_bytes() if spec.is_file() else None) == before

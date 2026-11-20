@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from figo.tools import (
     FileAccess,
@@ -75,6 +75,30 @@ def test_docstring_and_signature_become_schema(tmp_path: Path) -> None:
     assert schema["properties"]["times"]["description"] == "How many times to repeat."
     assert schema["properties"]["times"]["maximum"] == 3
     assert "title" not in schema
+
+
+class _Point(BaseModel):
+    x: int = Field(description="Across, from the left.")
+
+
+def test_nested_arguments_are_spelled_out_in_place() -> None:
+    # Relays and models that do not resolve $ref would see no fields at all.
+    class Owner:
+        @tool(readonly=True)
+        def place(self, points: list[_Point], anchor: _Point) -> ToolResult:
+            """Place points."""
+            return ToolResult()
+
+    schema = next(iter_tools(Owner())).input_schema
+    assert "$ref" not in str(schema) and "$defs" not in schema
+    item = schema["properties"]["points"]["items"]["properties"]["x"]
+    assert item == {"description": "Across, from the left.", "type": "integer"}
+    assert schema["properties"]["anchor"]["properties"]["x"]["type"] == "integer"
+    # The spec session's nested tool reaches the agent spelled out too.
+    from figo.figure.exemplars import ExemplarTools
+
+    use = next(t for t in iter_tools(ExemplarTools) if t.name == "use_exemplars")
+    assert "$ref" not in str(use.input_schema)
 
 
 def test_execute_validates_strictly_and_reports_errors(tmp_path: Path) -> None:

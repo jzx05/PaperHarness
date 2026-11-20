@@ -111,12 +111,19 @@ def _pi() -> Check:
     found = subprocess.run(
         ["pi", "--version"], capture_output=True, text=True, check=False
     ).stdout.strip()
-    tested = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))[
+    # pi is pinned to the version the extension is built and tested against: the
+    # hooks it relies on (agent_before_settle, tool_call) change between releases.
+    pinned = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))[
         "devDependencies"
     ]["@earendil-works/pi-coding-agent"]
-    if found != tested:
-        return Check("pi", "warn", f"{found}; the extension is tested with {tested}")
-    return Check("pi", "ok", found)
+    if found != pinned:
+        return Check(
+            "pi",
+            "fail",
+            f"{found}; figo is pinned to pi {pinned}: switch back to it "
+            f"(~/.pi/agent/install/releases/{pinned}) or update the pin in pi/package.json",
+        )
+    return Check("pi", "ok", f"{found} (pinned)")
 
 
 def _extension() -> Check:
