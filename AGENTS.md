@@ -10,8 +10,8 @@ ResearchStudio-Reel's mechanisms.
 
 The project was repositioned on 2026-11-10. [docs/design.md](docs/design.md)
 records the decisions, and [docs/roadmap.md](docs/roadmap.md) the milestones
-(M0–M8). M0–M2.1 are done (foundation, core loop, dashboard, clarification);
-M3 is partly done (LaTeX input); M3.5 (the image-model blueprint) and M4
+(M0–M8). M0–M2.1 are done (foundation, core loop, clarification; the M2
+dashboard was deleted on 2026-11-20); M3 is partly done (LaTeX input); M3.5 (the image-model blueprint) and M4
 (style and visual review) are built and wait for a confirmed real run.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, testing, and
 commits. Use the implementation and its callers to verify behavior; report
@@ -19,9 +19,9 @@ disagreements with documentation instead of assuming either is correct.
 
 ## Repository map
 
-- `figo/planner/`: planner registry and adapters (Claude Agent SDK,
-  Codex SDK, DeepSeek Harness SDK, scripted replay), shared runtime helpers,
-  and the MCP bridges (stdio, in-process HTTP). See `docs/agents.md`.
+- `figo/planner/`: planner registry and its two planners (`pi`, the default,
+  which runs figo as the pi extension's child process; `scripted`, offline
+  replay) and shared runtime helpers. See `docs/agents.md` and `docs/pi.md`.
 - `figo/tools/`: tool declarations, toolkit dispatch and
   observation, the gate's stop protocol, shared file tools and their path
   policy.
@@ -45,7 +45,8 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
-- `figo/session/`: revision history and the agent-session runner.
+- `figo/session/`: revision history and the agent-session runner (stopping a
+  run is pi's `/stop`; there is no event file or stop flag).
 - `figo/evaluation/`: run records, and judging figures against
   PaperBanana-Bench originals with the configured judge (`figo eval`).
 - `figo/prompt/`, `cli/`, `utils/`: prompt rendering, entry points,
@@ -79,12 +80,12 @@ disagreements with documentation instead of assuming either is correct.
   support non-ASCII paths (the user's projects live under `科研项目`). Depend
   only on pip-installable packages plus Playwright's bundled Chromium: no
   system-specific binaries like poppler, Ghostscript, LibreOffice, or cairo.
-- Product text is English: dashboard, intent questions, reports, prompts, and
+- Product text is English: intent questions, reports, prompts, and
   text inside figures.
 - Prefer mature, widely used tools (Playwright, PyMuPDF, pylatexenc,
   python-pptx) over hand-written replacements. This is a personal tool, so
   licenses don't constrain choices.
-- Keep optional imports (agent SDKs, `mcp`, Playwright, PyMuPDF) at their use
+- Keep optional imports (Playwright, PyMuPDF) at their use
   sites so the core and CLI help work without them.
 - Keep prompts and tool descriptions short and model-facing; name only tools
   the toolkit registers.
@@ -111,7 +112,7 @@ disagreements with documentation instead of assuming either is correct.
   control flow, no speculative options. Delete what the design no longer
   needs instead of keeping it behind a flag.
 - Comment important code in English: protocols, concurrency, units and
-  coordinate systems, thresholds, Windows-specific handling, and any branch
+  coordinate systems, thresholds, and any branch
   whose reason is not obvious. Say why and what must hold; don't narrate
   what the code already says, and leave trivial code uncommented.
 - Workflow: commit once per milestone after the user confirms the demo (M1

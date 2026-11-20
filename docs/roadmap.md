@@ -1,12 +1,14 @@
 # 路线图
 
-M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时演示（M2 起在 dashboard 里），测试全部通过，经确认后提交一次；推送前也先确认。各项设计见 [design.md](design.md)。
+M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时演示（M2 起在 dashboard 里，2026-11-20 起在 pi 里），测试全部通过，经确认后提交一次；推送前也先确认。各项设计见 [design.md](design.md)。
+
+2026-11-20：Dashboard、Claude Code、Codex、DeepSeek Harness 三个 planner 后端、MCP server（`figo mcp`）、运行事件文件和停止标志都已删除，只留 pi 和 scripted（[design.md](design.md) §14、§19）。下面各里程碑照历史写，凡涉及这些的地方只作记录，不再是现状。
 
 | 里程碑 | 内容 | 结束时的演示 | 状态 |
 |---|---|---|---|
 | M0 打地基 | 清理旧结构，切换到 Linux 和 Chromium，修好认证 | 单元测试在 Linux 上全部通过；离线演示用 Chromium 渲染出图 | 完成 |
 | M1 核心闭环 | 论文 PDF 或 idea（可附草图）→ 冻结规格 → 快速版（gpt-image-2）→ 画 SVG（三条强制规则）→ 硬门槛 → 导出 → 素材包 | 三篇入门论文遮掉原图各跑一遍；再挑一篇拿原图当草图跑一遍 | 完成 |
-| M2 Dashboard MVP | New Task（PDF、idea、草图）、Live Run、Results（快速版和正式版、采用、导出）、History | 在 dashboard 里发起任务，实时看着它跑完 | 完成 |
+| M2 Dashboard MVP | New Task（PDF、idea、草图）、Live Run、Results（快速版和正式版、采用、导出）、History | 在 dashboard 里发起任务，实时看着它跑完 | 完成（2026-11-20 已删除，改用 pi） |
 | M2.2 终端界面（pi） | 在 pi 里 `/paper` 跑完整流程：澄清问答、蓝本候选显示和挑选、两个 agent 阶段、gate、状态和花费；`pi install ./pi` 安装，`figo doctor` 自检（[pi.md](pi.md)） | 在 pi 里跑一篇论文出图 | 进行中：通道、后端、扩展和测试完成，等真实运行 |
 | M2.1 终端澄清 | agent 读完论文或 idea 后，在终端里逐题问清只有你知道的需求，答案进 `brief.json` | 终端里跑一篇论文，回答几道问题后出图 | 完成 |
 | M3 输入 | LaTeX 工程（含 arXiv 编号，暂缓）；从论文里精确裁图、配上图注，嵌进方法图 | 交一个 LaTeX 工程直接出图 | 部分完成：LaTeX 工程输入做完；嵌图和精确裁图没做 |
@@ -87,7 +89,9 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - 演示中修掉的问题：SDK 默认的 1 MB 消息缓冲放不下几张页面图；CommonStack 的 key 没有图像模型权限，改走 beeapi.dev；在 Claude Code 会话里启动运行会继承 `CLAUDE_CODE_EFFORT_LEVEL=max`，复杂的图在写第一版前就把一次响应的输出上限想满，反复空转（两个 GL-LFGNN 的绘图会话是在修好之前按 max 跑完的）；提示词里的最小字号没向上取整；规格表把画法提示和标签挤在一格。
 - 中途停掉重跑的会话花费没进上表。
 
-## M2 Dashboard MVP（完成）
+## M2 Dashboard MVP（完成；2026-11-20 已删除）
+
+> 2026-11-20：Dashboard 和下面的事件流（`.figo/events.jsonl`）、协作式停止（`RunControl`）都已删除；现在用 pi 的 `/paper` 和 `/stop`。以下是当时的记录。
 
 - 技术方案照搬 RPent：FastAPI、SSE、原生 JS。运行 `figo dashboard`，服务开始监听后在默认浏览器中打开。
 - **New Task**：PDF 或 idea、草图、宽高、宽高比、图注和风格说明、复制目标、"写完规格先停下"、"是否生成快速版"。表单里没有必答的意图题；需要问的由 M2.1 在终端里问。
@@ -98,7 +102,9 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **停止**：协作式。之后的工具调用返回 `stopped`，管道在阶段之间抛出 `RunStopped`；正在流式输出的那次模型响应会跑完，但它的改动不会落地。
 - **逐对象对比**推迟到 M6，因为那时才有修订运行的对比语义。
 
-## M2.1 终端澄清（完成）
+## M2.1 终端澄清（完成；2026-11-20 起提问在 pi 的对话框里）
+
+> 2026-11-20：终端问答（`DialogueAsker`）已删除，提问由 pi 的对话框（`BridgeAsker`）承担，`--no-ask` 取推荐答案（`DefaultAsker`），scripted 运行不问任何人。以下是当时的记录。
 
 - 规格会话里，agent 读完论文或 idea 后先问清只有你知道的需求，再写规格和生图提示词。
 - **随包发布的提示词技能** `figure/skills/intent/SKILL.md`（改写自 grilling 的按轮提问方法）以本地插件形式加载；`setting_sources=[]` 下只有插件能加载技能，所以不依赖任何本机配置。
@@ -117,10 +123,10 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **找主文件**：认 arXiv 的 `00README.json` 里的 `toplevel`；没有就找含 `\begin{document}` 且没被别的文件 `\input` 的那个，名字像 main、paper、ms、manuscript、article 的优先，最后取最大的。
 - **展开文本**：去掉注释、`comment` 环境和 `\iffalse` 块（被注释掉的 `\input` 不会被跟）；`\input`、`\include`、`\subfile` 换成文件内容，只读工程目录以内的文件（`../` 和指向目录外的链接都不读）；作者自己的 `\newcommand`、`\def`、`\DeclareMathOperator`（也读工程里的 `.sty`）在文字和公式里一并展开，展开有大小上限。
 - **转成素材**：pylatexenc 解析，按 `\section` 切章节；数学保留成 `$...$` 和 `$$...$$`（规格标签里的公式就从这里照抄）；`\ref` 换成读者看到的编号，`\cite` 留引用键，脚注丢掉；图、表、算法变成一行 `[Figure N: 图注]`，子图的图注并进主图；列表和 `\paragraph` 保留。解析不了的一节保留原始 LaTeX，不连累整篇。
-- **图**：每个 `figure` 记下编号、图注、标签、图片文件和所在章节；按 TeX 的找法（先 PDF 后位图，认 `\graphicspath`）找到文件，渲染成 `extracted/figures/figNN.png`（PDF 渲染到长边约 2400 像素，但分辨率不低于 150 DPI、长边不超过 4000 像素；位图的透明底铺成白底，过大的缩小）。`paper_outline` 列出每张图的图注和文件，agent 用 `view_image` 看（Claude Code 用它自己的 Read）。EPS 要 Ghostscript，不渲染，原因记在 `pack.json` 的 `missing` 里。
+- **图**：每个 `figure` 记下编号、图注、标签、图片文件和所在章节；按 TeX 的找法（先 PDF 后位图，认 `\graphicspath`）找到文件，渲染成 `extracted/figures/figNN.png`（PDF 渲染到长边约 2400 像素，但分辨率不低于 150 DPI、长边不超过 4000 像素；位图的透明底铺成白底，过大的缩小）。`paper_outline` 列出每张图的图注和文件，agent 用 `view_image` 看。EPS 要 Ghostscript，不渲染，原因记在 `pack.json` 的 `missing` 里。
 - **测评运行**（`--mask`）：不把论文的图文件放进素材包，只留图注，和基准的输入一致。LaTeX 工程本身没有 PDF，不能遮，所以 LaTeX 工程不接受 `--mask` 和 `--sketch-figure`。
 - **作者和单位**：只读两类写法（Springer llncs 和 ECCV 的 `\inst` 加 `\institute`，NeurIPS 一类的 `\And` 分块）；模板里没改的占位作者（"First Author"、"Springer Heidelberg"）整体丢掉；读不了就是空。
-- **输入判断**：存在的路径永远优先，一个叫 `2605.11987` 的文件夹就是文件夹；不是路径又像 arXiv 编号的才去 arXiv。命令行和 dashboard 都能交 LaTeX 工程。
+- **输入判断**：存在的路径永远优先，一个叫 `2605.11987` 的文件夹就是文件夹；不是路径又像 arXiv 编号的才去 arXiv。命令行（和 pi 里的 `/paper`）都能交 LaTeX 工程。
 - **三篇入门论文的 LaTeX 源码**（RS-GNN、GL-LFGNN、NoPA）离线跑通：每篇 1–3 秒，全部图渲染出来，作者按规则读出，GL-LFGNN 里被 `\begin{comment}` 包住的占位作者没有被读进来。NoPA 有 9 张图，素材包约 16 MB。
 
 **有代码，但暂缓：arXiv 下载**（`arxiv.py`、`acquire.py`）。能用的部分：编号和链接的识别（带 `v2` 的、旧式 `hep-th/9901001` 的）；取元数据、PDF、源码；两次请求之间隔 3 秒；arXiv 说忙（429、503）时按它给的时间等；按带版本号的编号缓存在 `cache/arxiv/`，同一个版本不再联网（不带版本号的编号每次问一次当前版本，这样新版本出来了能发现）；源码包是不可信输入，解包拒绝绝对路径、`..`、指向外面的链接，并限制文件数和大小；没有源码（只投了 PDF）或源码读不出正文时退回 PDF 的文字，`pack.json` 和报告里写明。问题在网络：这台机器经本地代理上网，代理会随机掐断 TLS 握手。三篇里两篇下载并建好了素材包，第三篇的源码连试 4 次（含重试）都失败。客户端对连接中断重试 3 次，仍失败就报一个说明原因的错，不留残缺的素材包。遇到这种情况，办法是自己下载源码包，把 `.tar.gz` 或解压后的文件夹交给 `figo new`。这一块暂不继续做，也不删。
@@ -206,8 +212,8 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 
 2026-11-17 按蓝本范式重新定（design §9、§11）：图的样子由生图模型决定，所以风格都作用在生图上；SVG 照旧按蓝本还原，原计划里的"SVG 预设"不再需要。
 
-- **本次参考图**：命令行 `--ref <文件>`（可多次；PNG、JPG，或 `paper.pdf#3` 取 PDF 第 3 页），dashboard 拖入。存进素材包的 `references/`。参考图作为输入图片传给生图模型，规格会话的 agent 再写一份风格分析 `notes/style.md`，提炼进生图提示词；只学风格，不照搬内容。
-- **喜好库** `preferences/`：收藏的图，加一份 `preferences.md` 记长期偏好。`figo favorite <素材包> [候选名]` 或 dashboard 一键收藏。`preferences.md` 每次都接进生图提示词；没有本次参考图时，收藏的图充当参考图。
+- **本次参考图**：命令行 `--ref <文件>`（可多次；PNG、JPG，或 `paper.pdf#3` 取 PDF 第 3 页）。存进素材包的 `references/`。参考图作为输入图片传给生图模型，规格会话的 agent 再写一份风格分析 `notes/style.md`，提炼进生图提示词；只学风格，不照搬内容。
+- **喜好库** `preferences/`：收藏的图，加一份 `preferences.md` 记长期偏好。`figo favorite <素材包> [候选名]` 收藏。`preferences.md` 每次都接进生图提示词；没有本次参考图时，收藏的图充当参考图。
 - **内置风格库**：手工定的 6–8 种有名字的风格，每种是一段生图提示词片段，外加一张示例图。`--style-preset <名字>` 或 New Task 里选。清单先按草案写入，名字和要点待你审定，示例图审定后再生成。
 - **优先级**：本次参考图 > 收藏的图 > 选中的内置风格 > 生图 system prompt 的默认观感；`preferences.md` 和 `--style` 始终叠加。每次最多 3 张参考图传给模型。
 - **视觉评审**：绘图 agent 过了门槛要结束时，一个全新上下文的 Claude 评审只看渲染图和规格（不看蓝本），列出语义和美观问题，退回绘图 agent；agent 逐条用 `answer_review` 说明已改或不改的理由，改完仍要过门槛。最多 3 轮，不计入门槛，报告列出每条意见和处理结果。
@@ -231,7 +237,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 
 **箭头、图层和瘦身（2026-11-18）**：箭头不再只用横竖，跟蓝本走；蓝本用位置表达的关系可以标 `implied`，不再补线；裁图里的箭头和规格文字用 inpaint 修补掉，图片在箭头下、箭头在文字下，文字统一进文字层（`ph-owner`）；图片当障碍物；从像素测渐变和投影；组件可以无框。删掉了 17 次真实运行里从没用过的 5 个编辑工具（`add_node`、`connect`、`move_objects`、`set_text`、`delete_objects`），绘图会话从 23 个工具降到 18 个。用旧 layout 重新编译验证过；还没用新提示词真实跑过。
 
-**框架（2026-11-17）**：参考图、喜好库、内置风格（草案清单）、风格输入的组装、评审的停止协议和 `answer_review` 都已接好，离线测试覆盖；Claude 评审的真实调用、dashboard 的收藏按钮和参考图上传、示例图还没有真实跑过。
+**框架（2026-11-17）**：参考图、喜好库、内置风格（草案清单）、风格输入的组装、评审的停止协议和 `answer_review` 都已接好，离线测试覆盖；Claude 评审的真实调用、dashboard 的收藏按钮和参考图上传、示例图还没有真实跑过（dashboard 已于 2026-11-20 删除，评审改由 pi 当前模型承担）。
 
 ## M5 局部素材（框架完成）
 
@@ -246,7 +252,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 ## M6 修订和变体
 
 - **修订**：写修改意见，可以同时改规格，然后从最新版本接着改。意见里没提到的对象做保持性检查；可以退回任意一版。
-- **变体**：并行生成 1–3 个，在 dashboard 里并排比较；选中的那张成为交付图，也可以一键加入喜好库。
+- **变体**：并行生成 1–3 个，并排比较；选中的那张成为交付图，也可以一键加入喜好库。
 
 ## M7 PPTX
 

@@ -48,7 +48,7 @@ Figo 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph-*` 属�
 
 ## Revision 与 baseline
 
-源码是唯一真源。toolkit 每次构造时（每次绘图会话、`check`、`mcp`）都会比较源码哈希与最新 revision；不一致时（包括还没有任何 revision），先把当前源码记为一个 `baseline` revision。本次会话就从这个 baseline 开始，`diff_revisions` 默认也以它为对比基准。agent 用自己的工具改完 `figure.svg` 后，PostToolUse hook 记一个 `edit` revision。
+源码是唯一真源。toolkit 每次构造时（每次绘图会话、`check`）都会比较源码哈希与最新 revision；不一致时（包括还没有任何 revision），先把当前源码记为一个 `baseline` revision。本次会话就从这个 baseline 开始，`diff_revisions` 默认也以它为对比基准。agent 用自己的工具改完 `figure.svg` 后，PostToolUse hook 记一个 `edit` revision。
 
 ## 可编辑性与 diff
 

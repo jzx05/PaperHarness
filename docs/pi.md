@@ -1,6 +1,6 @@
 # 在 pi 里用 figo
 
-figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/paper <论文>`，就在当前会话里跑完整个流程。你在这里回答澄清问题、看蓝本候选并挑选、看着 agent 画图，随时可以插话。`figo new` 和 dashboard 照常可用，三者跑的是同一条流水线。
+figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/paper <论文>`，就在当前会话里跑完整个流程。你在这里回答澄清问题、看蓝本候选并挑选、看着 agent 画图，随时可以插话。`figo new` 等命令行子命令照常可用（`--planner pi` 的运行只能由扩展启动，在普通终端里直接跑会被拒绝）。
 
 需求在 2026-11-19 定下：
 - 名字先叫 figo，扩展的命令是 `/paper`；
@@ -9,7 +9,7 @@ figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-age
 - 用 pi 当前选中的模型；
 - 界面是英文；
 - VS Code 终端显示图片要两步：设置里打开 `terminal.integrated.enableImages`，再设环境变量 `PI_IMAGE_PROTOCOL=iterm2`（pi 默认不在 VS Code 里开图片，这是它留的官方开关）；显示不了时，对话里给出图片的完整路径，点开即可；
-- dashboard 先留着，等终端界面好用之后再删。
+- dashboard 已于 2026-11-20 删除，pi 是唯一入口（见 [design.md](design.md) §19）。
 
 ## 安装
 
@@ -18,7 +18,7 @@ pi 扩展就在本仓库的 `pi/` 目录里，不发 npm。别人拿到代码后
 ```bash
 git clone <repo> && cd <repo>
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[render,pdf,claude,mcp,latex,blueprint,library]"
+pip install -e ".[render,pdf,latex,blueprint,library]"
 playwright install chromium
 cp config.example.toml config.toml        # 填自己的 key
 pi install ./pi                           # 把扩展注册给 pi：本地路径，不复制
@@ -50,7 +50,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 
 ## 模型
 
-pi 用的模型配在 `~/.pi/agent/models.json`，不在仓库里。2026-11-19 定下：先只配中转站 `commonstack` 上的 Claude Opus、Sonnet 和 Haiku 5.5，走 `anthropic-messages` 协议，和 Claude Code 用同一条路；默认用 Opus 5.5，在 pi 里用 `/model` 切换。中转站上的其他厂商模型走 OpenAI 兼容接口，每家的思考参数格式不同，逐个测过再加。生图模型不变，仍按 `config.toml` 的 `[[image.models]]`。
+pi 用的模型配在 `~/.pi/agent/models.json`，不在仓库里。2026-11-19 定下：先只配中转站 `commonstack` 上的 Claude Opus、Sonnet 和 Haiku 5.5，走 `anthropic-messages` 协议；默认用 Opus 5.5，在 pi 里用 `/model` 切换。中转站上的其他厂商模型走 OpenAI 兼容接口，每家的思考参数格式不同，逐个测过再加。生图模型不变，仍按 `config.toml` 的 `[[image.models]]`。
 
 ## 架构
 
@@ -64,17 +64,17 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
   工具调用 → call_tool            ─────▶   toolkit.execute_tool
   read/write/edit → guard、after_edit ──▶ 路径规则、记版本
   agent 要停 → before_stop        ─────▶   gate
-  状态栏、图片                   ◀─────   events（和 dashboard 同一套）
+  状态栏、图片                   ◀─────   事件（状态、图片、进度）
 ```
 
-- **Python 端**（`figo/planner/pi.py`）只是现有接口的新实现：`PiPlanner` 和 `claude_code`、`codex` 并列，`BridgeAsker` 和终端问答、dashboard 的提问并列。流水线、断点续跑、gate 和运行记录都不改。
+- **Python 端**（`figo/planner/pi.py`）只是现有接口的新实现：`PiPlanner` 是默认 planner（另一个是离线回放的 `scripted`），`BridgeAsker` 是提问的实现之一（`--no-ask` 用 `DefaultAsker`）。流水线、断点续跑、gate 和运行记录都不改。
 - **协议独占 stdout**：通道建立时，figo 把文件描述符 1 复制一份留给协议，再把 fd 1 指向 stderr。这样任何 `print` 或第三方库的输出都只会进日志，不会弄坏协议。
-- **工具**：扩展用 `pi.registerTool` 把 figo 的工具注册成 pi 的原生工具，参数直接用 figo 给出的 JSON Schema。这些工具默认关闭，只在 figo 的阶段里打开。不走 MCP，也不改用户的 pi 配置；`figo mcp` 保留给别的 MCP 客户端用。
+- **工具**：扩展用 `pi.registerTool` 把 figo 的工具注册成 pi 的原生工具，参数直接用 figo 给出的 JSON Schema。这些工具默认关闭，只在 figo 的阶段里打开。不走 MCP，也不改用户的 pi 配置。
 - **一个任务一个 pi 会话**：pi 换会话时会卸载并重载扩展，子进程会跟着断。所以每个阶段不另开会话，而是：
   - `context` 钩子只保留本阶段开始以后的消息；
   - `before_agent_start` 换成本阶段的系统提示词，整段替换，所以用户自己的 AGENTS.md 和技能不会混进来；
   - `setActiveTools` 只开放本阶段的工具和 pi 自带的 `read`、`ls`、`find`、`grep`、`write`、`edit`。
-- **三条强制规则**，对应 Claude Code 后端的三个 hook：
+- **三条强制规则**，见 [agents.md](agents.md)：
 
 | 规则 | pi 事件 | figo |
 |---|---|---|
@@ -86,7 +86,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 - **会话和素材包互相记着**：`/paper` 把 pi 会话命名为 `figo · <素材包>`，`/resume` 列表里一眼就能找到；figo 把会话文件的路径记进 `pack.json` 的 `pi_session`，接着跑时按它切回去。
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
-- **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入状态栏。pi 后端不再依赖 Claude Code。
+- **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入状态栏。评审只有 pi 提供。
 
 ## 测试
 
@@ -100,4 +100,3 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
   - `/revise`：改内容，重新冻结规格；
   - `/view`：看当前的 SVG；
   - `/export`：导出。
-- 终端界面好用之后，删掉 dashboard。

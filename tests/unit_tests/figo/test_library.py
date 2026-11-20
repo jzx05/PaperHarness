@@ -191,12 +191,11 @@ def test_only_figures_a_person_kept_are_used(make_pack, tmp_path) -> None:
     library.save()
     found = [e.id for e in search(Library(library.root), "agent planner tools")]
     assert "b/blurry" not in found and "a/agent" not in found
-    # Importing again keeps the verdict and the label, and measures the figure.
+    # Importing again keeps the verdict and the label.
     again = Library(library.root)
     again.add(Exemplar("a/agent", "Paper a/agent", "new caption"), PNG)
     assert again.get("a/agent").review == "drop"
     assert again.get("a/agent").structure == "method_shaped"
-    assert again.get("a/agent").quality["short_side"] > 0
     # With nothing kept, the spec session offers no exemplar tools.
     from figo.figure.spec_toolkit import SpecToolkit
 
@@ -205,21 +204,6 @@ def test_only_figures_a_person_kept_are_used(make_pack, tmp_path) -> None:
     pack = make_pack()
     names = SpecToolkit(pack=pack, paper=pack.paper(), library=unreviewed).tool_names()
     assert "find_exemplars" not in names
-
-
-def test_blurry_and_small_figures_are_flagged(tmp_path) -> None:
-    from PIL import Image, ImageDraw, ImageFilter
-
-    from figo.library.quality import flags, measure
-
-    crisp = Image.new("RGB", (800, 500), "white")
-    ImageDraw.Draw(crisp).rectangle([100, 100, 700, 400], outline="black", width=3)
-    crisp.save(tmp_path / "crisp.png")
-    crisp.filter(ImageFilter.GaussianBlur(4)).save(tmp_path / "blurry.png")
-    crisp.resize((200, 125)).save(tmp_path / "small.png")
-    assert flags(measure(tmp_path / "crisp.png")) == []
-    assert flags(measure(tmp_path / "blurry.png")) == ["blurry"]
-    assert "small" in flags(measure(tmp_path / "small.png"))
 
 
 def test_figurebench_dev_reads_caption_and_text_from_the_latex(
@@ -259,34 +243,6 @@ def test_figurebench_dev_reads_caption_and_text_from_the_latex(
     # Older papers stay out when a first month is given.
     assert sources.import_figurebench_dev(Library(tmp_path / "recent"), images,
                                           since="2401", transport=hub) == 0  # fmt: skip
-
-
-def test_a_review_folder_goes_out_and_its_verdicts_come_back(tmp_path) -> None:
-    from figo.library.share import apply_verdicts, export_review
-
-    library = _library(tmp_path / "lib")
-    out = tmp_path / "review"
-    assert export_review(library, out) == 4
-    assert (out / "review.html").is_file()
-    figures = json.loads(
-        (out / "data.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";\n")
-    )
-    assert {f["id"] for f in figures} == {e.id for e in library.all()}
-    assert all(
-        (out / f["image"]).is_file() and (out / f["thumb"]).is_file() for f in figures
-    )
-    verdicts = tmp_path / "verdicts.json"
-    verdicts.write_text(json.dumps({"reviewer": "x", "verdicts": {
-        "a/agent": "drop", "a/detector": "keep", "a/ghost": "keep", "a/diffusion": "maybe"}}),
-        encoding="utf-8")  # fmt: skip
-    assert apply_verdicts(library, verdicts) == {
-        "keep": 1,
-        "drop": 1,
-        "": 0,
-        "skipped": 2,
-    }
-    reread = Library(library.root)
-    assert reread.get("a/agent").review == "drop"
 
 
 def test_figures_live_under_their_topic_and_move_with_it(tmp_path) -> None:

@@ -71,11 +71,6 @@ def _namespace(root: ET.Element) -> str:
     return root.tag[1:].split("}", 1)[0] if root.tag.startswith("{") else ""
 
 
-def _tag(root: ET.Element, name: str) -> str:
-    namespace = _namespace(root)
-    return f"{{{namespace}}}{name}" if namespace else name
-
-
 def parse_fragment(root: ET.Element, text: str) -> ET.Element:
     """Parse one SVG element (a formula, an icon) into the document's namespace."""
     namespace = _namespace(root)

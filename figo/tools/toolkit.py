@@ -12,10 +12,10 @@ environment:
 - :meth:`Toolkit.verdict` is the environment's judgement of the artifact (for
   figures, the hard gate). The agent's ``finish`` call is a claim; results
   report both separately. While the verdict fails, the agent may not stop: a
-  ``finish`` call, or the end of its turn (Claude Code's Stop hook), is sent
+  ``finish`` call, or the end of its turn (pi's ``agent_before_settle`` event), is sent
   back with the failing findings, at most :data:`MAX_GATE_REFUSALS` times per
   session. After that the session may end and the user decides.
-- Planners with hooks (Claude Code) also route the agent's own file access
+- Planners with hooks (pi) also route the agent's own file access
   through :meth:`Toolkit.guard_edit`, :meth:`Toolkit.guard_read`, and
   :meth:`Toolkit.after_edit`, so reads and edits made without harness tools
   are guarded and edits are recorded too.
@@ -38,7 +38,6 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from figo.session.control import RunControl
 from figo.tools.base import Tool, ToolResult, iter_tools, tool, tool_error
 from figo.tools.common import FileAccess, FileTools
 from figo.utils.logging import get_logger
@@ -138,17 +137,14 @@ class Toolkit:
         variables: Mapping[str, Any] | None = None,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
-        control: RunControl | None = None,
     ) -> None:
         self._tools: dict[str, Tool] = {}
         self._lock = _ReadWriteLock()
         self._access = access
         self._variables = dict(variables or {})
         self._trace_path = trace_path
-        #: Optional event stream for live viewers (``session.events``).
+        #: Optional event stream for live viewers (under pi, the bridge).
         self._events = events
-        #: Optional stop flag; a stopped run refuses further tool calls.
-        self._control = control
         self._trace_lock = threading.Lock()
         self._finish: dict[str, Any] | None = None
         #: Times the gate has sent the agent back (see :meth:`stop_decision`).
@@ -209,12 +205,6 @@ class Toolkit:
         Never raises for agent mistakes: an unknown tool, invalid arguments, and
         handler exceptions all come back as structured errors.
         """
-        if self._control is not None and self._control.stopped:
-            # The first check of a stopped run: the agent reads this error and
-            # winds down; the pipeline raises ``RunStopped`` between stages.
-            return tool_error(
-                "stopped", "The user stopped the run; do not start new work."
-            )
         declaration = self._tools.get(name)
         if declaration is None:
             return tool_error(
@@ -231,8 +221,8 @@ class Toolkit:
             )
         kwargs = {key: getattr(parsed, key) for key in type(parsed).model_fields}
         started = time.perf_counter()
-        # Readonly calls share the lock and may run in parallel: the MCP bridges
-        # run each call on a worker thread. A stateful call holds the lock
+        # Readonly calls share the lock and may run in parallel when a planner
+        # calls tools from several threads. A stateful call holds the lock
         # exclusively through its handler and the observation, so no other
         # harness tool can change the source before its revision is recorded.
         guard = self._lock.read() if declaration.readonly else self._lock.write()
@@ -335,12 +325,10 @@ class Toolkit:
     def before_stop(self) -> str | None:
         """Why the agent may not end its turn yet, or ``None`` to let it stop.
 
-        Claude Code's Stop hook calls this. An accepted ``finish`` already went
+        pi's ``agent_before_settle`` hook calls this. An accepted ``finish`` already went
         through the gate, so only a turn that ends without one is judged here.
         """
         if self._finish is not None:
-            return None
-        if self._control is not None and self._control.stopped:
             return None
         with self._lock.write():
             may_stop, verdict = self.stop_decision()

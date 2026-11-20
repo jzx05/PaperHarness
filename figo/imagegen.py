@@ -161,7 +161,7 @@ class ImageSettings:
         return None
 
     def resolve_aspect(self, requested: float | None) -> float | None:
-        """The run's aspect ratio: the one asked for (command line, dashboard),
+        """The run's aspect ratio: the one asked for (command line, ``/paper``),
         else ``[image] aspect``, else ``None``, which the spec session asks.
 
         Raises:

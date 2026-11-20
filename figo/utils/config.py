@@ -52,8 +52,8 @@ def load_config() -> dict[str, Any]:
     path = home_dir() / "config.toml"
     if not path.is_file():
         return {}
-    # Parsed once per version of the file: the dashboard reads it for every
-    # task and still sees an edit at once. Callers get a copy to change freely.
+    # Parsed once per version of the file: a long-lived process reads it for
+    # every task and still sees an edit at once. Callers get a copy to change freely.
     stat = path.stat()
     stamp = (path, stat.st_mtime_ns, stat.st_size)
     if _CACHE.get("stamp") != stamp:

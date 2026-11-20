@@ -10,11 +10,11 @@ the child's stdin and stdout, one JSON object per line. Either side may send:
 figo asks pi for ``session`` (run one agent phase in the open pi session;
 answered once the agent has settled and the gate let it stop), ``ask`` (one
 question for the user), and ``consult`` (one question to pi's model about some
-files, the visual review), and notifies ``event`` (what the dashboard streams)
+files, the visual review), and notifies ``event`` (the run's progress, shown in pi)
 and ``summary`` (the run's outcome). During a session pi asks figo for
 ``call_tool``, ``guard`` (may pi's own file tools touch a path),
-``after_edit``, and ``before_stop``: the three hooks the Claude Code backend
-installs, here run by the extension on pi's events.
+``after_edit``, and ``before_stop``: the three hooks, run by the extension
+on pi's events.
 
 The protocol owns the real stdout: :func:`connect` keeps a private copy of
 file descriptor 1 and points fd 1 at stderr, so a stray ``print`` or a
@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from figo.figure.intent import Answer, Brief, Question
-from figo.planner.base import Consult, Planner, PlannerResult, mcp_content
+from figo.planner.base import Consult, Planner, PlannerResult, content_blocks
 from figo.planner.registry import PlannerContext
 from figo.planner.runtime import TranscriptWriter, recorded_session
 from figo.tools.toolkit import Toolkit
@@ -185,13 +185,12 @@ class PiPlanner(Planner):
     hooked_file_tools = True
 
     @classmethod
-    def consultant(cls, model: str | None) -> Consult:
+    def consultant(cls) -> Consult:
         """A question pi answers with its selected model (the visual review)."""
         return consult
 
     @classmethod
     def from_context(cls, context: PlannerContext) -> PiPlanner:
-        context.take_options({})
         return cls(
             cwd=context.cwd,
             phase=context.phase,
@@ -259,7 +258,7 @@ def _handlers(toolkit: Toolkit) -> dict[str, Handler]:
 
     def call_tool(params: dict[str, Any]) -> dict[str, Any]:
         result = toolkit.execute_tool(params["name"], params.get("arguments") or {})
-        return {"content": mcp_content(result), "is_error": result.is_error}
+        return {"content": content_blocks(result), "is_error": result.is_error}
 
     def guard(params: dict[str, Any]) -> dict[str, Any]:
         path = Path(params["path"])

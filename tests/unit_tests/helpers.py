@@ -138,3 +138,33 @@ def prepare_blueprint(pack: Any) -> None:
             "rounds": [],
         }
     )
+
+
+class Replies:
+    """An asker that gives prepared answers in order, recording each question.
+
+    An ``int`` picks that option; ``""`` takes the recommendation, as the
+    user who chooses nothing; any other text is a typed answer (``"done"``
+    ends the questions).
+    """
+
+    def __init__(self, *replies: str | int) -> None:
+        self.replies = list(replies)
+        self.questions: list = []
+
+    def ask(self, question, *, accepted):
+        from figo.figure.intent import Answer
+
+        self.questions.append(question)
+        reply = self.replies.pop(0)
+        if reply == "":
+            reply = question.recommended
+            return Answer(
+                question.id,
+                question.options[reply],
+                option=reply,
+                accepted_default=True,
+            )
+        if isinstance(reply, int):
+            return Answer(question.id, question.options[reply], option=reply)
+        return Answer(question.id, reply)

@@ -6,7 +6,7 @@
 // open session with that phase's prompt, context, and tools. pi's own file
 // tools are held to figo's path policy (guard), each edit is recorded
 // (after_edit), and the agent may settle only when figo's gate lets it
-// (before_stop): the hooks the Claude Code backend installs, on pi's events.
+// (before_stop), each on one of pi's events.
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";

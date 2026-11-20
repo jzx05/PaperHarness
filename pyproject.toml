@@ -16,21 +16,15 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 # The core (tool contracts, toolkits, SVG scene parsing, checks, the image-model
-# client, scripted planner) needs pydantic and httpx. Agent SDKs, the browser
+# client, the pi bridge, the scripted planner) needs pydantic and httpx. The browser
 # driver, PDF parsing, and LaTeX parsing are extras imported at their use sites;
 # a real run needs `render`, `pdf`, and `blueprint`, and LaTeX or arXiv input needs `latex` (or `all`).
 dependencies = ["pydantic>=2.6", "httpx>=0.27"]
 
 [project.optional-dependencies]
-claude = ["claude-agent-sdk>=0.1.60"]
-codex = ["openai-codex>=0.1.0b3", "mcp>=1.23,<2", "uvicorn>=0.27"]
-mcp = ["mcp>=1.23,<2"]
-# DeepSeek Harness; the runtime wheel (~300 MB) bundles dsh and needs no system Node.
-dsh = ["deepseek-harness-sdk==0.2.1rc2", "mcp>=1.23,<2", "uvicorn>=0.27"]
 render = ["playwright>=1.45"]
 pdf = ["pymupdf>=2.1", "pymupdf4llm>=2.1"]
 latex = ["pylatexenc>=2.10"]
-dashboard = ["fastapi>=0.115", "uvicorn>=0.27", "sse-starlette>=2.0"]
 # The blueprint: OCR (RapidOCR ships its ONNX models in the wheel) and pixel
 # measurements (OpenCV fits and traces frame outlines, compares regions). A
 # real run needs it.
@@ -43,14 +37,10 @@ blueprint = [
 library = ["pyarrow>=15", "pillow>=10", "numpy>=1.26"]
 test = ["pytest>=8", "pytest-timeout>=2.3"]
 dev = ["figo[test]", "ruff>=0.6", "pre-commit>=3.7"]
-all = ["figo[claude,codex,dsh,mcp,render,pdf,latex,dashboard,blueprint,library]"]
+all = ["figo[render,pdf,latex,blueprint,library]"]
 
 [project.scripts]
 figo = "figo.cli.main:main"
-
-[tool.uv]
-# openai-codex is published as a pre-release.
-prerelease = "if-necessary-or-explicit"
 
 [tool.setuptools]
 include-package-data = true

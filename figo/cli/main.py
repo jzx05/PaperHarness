@@ -2,12 +2,10 @@
 
 Subcommands:
 
-* ``dashboard`` start the web dashboard (main entry point).
 * ``new``       create a pack from a paper (PDF, arXiv ID, LaTeX) or an idea and run it to delivery.
 * ``resume``    continue a pack that stopped: after the spec, or interrupted.
 * ``decide``    accept or reject a delivered figure.
 * ``check``     judge the pack's current ``figure.svg`` with the full gate.
-* ``mcp``       serve a pack's drawing tools over stdio for any MCP client.
 * ``library``   fill and list the exemplar library.
 * ``eval``      judge figures against a PaperBanana-Bench original (``evaluations/``).
 
@@ -23,20 +21,15 @@ errors exit with 2.
 from __future__ import annotations
 
 import argparse
-import asyncio
-import functools
 import json
-import signal
 import sys
-import threading
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from figo.canvas.render import Renderer, open_renderer
 from figo.figure import pipeline
-from figo.figure.intent import Asker, DefaultAsker, DialogueAsker
+from figo.figure.intent import Asker, DefaultAsker
 from figo.figure.pipeline import AgentOptions
 from figo.figure.spec import load_spec
 from figo.figure.style import (
@@ -47,7 +40,7 @@ from figo.figure.style import (
 from figo.fonts import DEFAULT_FONT, FONT_SETS
 from figo.imagegen import ImageSettings, parse_ratio
 from figo.pack import DELIVERABLES, Pack
-from figo.planner.registry import available_planners, parse_planner_options
+from figo.planner.registry import PLANNERS
 from figo.sources.paper import Mask
 from figo.utils.config import load_config
 from figo.utils.logging import get_logger, setup_logging
@@ -64,6 +57,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 2
     setup_logging(args.log_level)
+    if _under_pi(args) and sys.stdin.isatty():
+        # The extension starts figo with pipes; a terminal on stdin means a
+        # person typed the command, and the bridge would wait on them forever.
+        parser.error(
+            f"{args.command} runs inside pi: type `/paper ...` there, or replay "
+            "offline with --planner scripted --script FILE"
+        )
     if _under_pi(args):
         # Claim stdout for the protocol before anything else writes there.
         from figo.planner.pi import connect
@@ -207,12 +207,6 @@ def _build_parser() -> argparse.ArgumentParser:
     check.add_argument("pack", type=Path)
     check.set_defaults(handler=_cmd_check)
 
-    mcp = commands.add_parser(
-        "mcp", help="serve a pack's drawing tools over stdio (MCP)"
-    )
-    mcp.add_argument("pack", type=Path)
-    mcp.set_defaults(handler=_cmd_mcp)
-
     library = commands.add_parser(
         "library", help="the exemplar library: other papers' method figures"
     )
@@ -236,37 +230,31 @@ def _build_parser() -> argparse.ArgumentParser:
         help="figurebench-dev: keep papers from this arXiv month on, e.g. 2401",
     )
     labeled = actions.add_parser(
-        "label", help="read each figure's topics and structure with the agent's model"
+        "label", help="read each figure's topics and structure with the judge's model"
     )
     labeled.add_argument(
         "--relabel", action="store_true", help="label every figure again"
     )
-    labeled.add_argument("--model", help="model name passed to the agent")
+    labeled.add_argument(
+        "--model", help="a judge in [[eval.judges]] (default: the first)"
+    )
     actions.add_parser(
         "list", help="count the figures by source, topic, structure, and review"
     )
     analyzed = actions.add_parser(
         "analyze",
-        help="read how each kept figure is drawn, once, with the agent's model",
+        help="read how each kept figure is drawn, once, with the judge's model",
     )
     analyzed.add_argument("--id", action="append", help="only this figure (repeatable)")
     analyzed.add_argument("--redo", action="store_true", help="read figures again")
-    analyzed.add_argument("--model", help="model name passed to the agent")
+    analyzed.add_argument(
+        "--model", help="a judge in [[eval.judges]] (default: the first)"
+    )
     pruned = actions.add_parser(
         "prune",
         help="delete a source's figures that were not kept (dropped or unreviewed)",
     )
     pruned.add_argument("source", help="e.g. paperbanana-ref")
-    exported = actions.add_parser(
-        "export-review",
-        help="write a folder a friend opens in a browser to review the figures",
-    )
-    exported.add_argument("out", type=Path)
-    applied = actions.add_parser(
-        "apply-review",
-        help="write the verdicts a review page exported into the library",
-    )
-    applied.add_argument("verdicts", type=Path)
     library.set_defaults(handler=_cmd_library)
 
     evaluate = commands.add_parser(
@@ -304,15 +292,6 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     doctor.set_defaults(handler=_cmd_doctor)
 
-    dashboard = commands.add_parser("dashboard", help="start the web dashboard")
-    dashboard.add_argument(
-        "--port", type=int, default=8765, help="port to listen on (default 8765)"
-    )
-    dashboard.add_argument(
-        "--no-browser", action="store_true", help="don't open browser automatically"
-    )
-    dashboard.set_defaults(handler=_cmd_dashboard)
-
     return parser
 
 
@@ -324,16 +303,10 @@ def _run_args(parser: Any) -> None:
         help="stop once the spec is frozen, to review it",
     )
     parser.add_argument(
-        "--planner", choices=list(available_planners()), default="claude_code"
-    )
-    parser.add_argument("--model", help="model name passed to the agent")
-    parser.add_argument("--effort", help="reasoning effort passed to the agent")
-    parser.add_argument(
-        "--planner-option",
-        action="append",
-        default=[],
-        metavar="KEY=VALUE",
-        help="backend-specific setting (repeatable), e.g. dsh_home=/path",
+        "--planner",
+        choices=list(PLANNERS),
+        default="pi",
+        help="pi (started by the pi extension's /paper) or scripted (offline replay)",
     )
     parser.add_argument(
         "--script", type=Path, help="tool-call script for --planner scripted"
@@ -341,7 +314,7 @@ def _run_args(parser: Any) -> None:
     parser.add_argument(
         "--allow-bash",
         action="store_true",
-        help="give Claude Code its Bash tool; the harness cannot guard Bash",
+        help="give the agent a shell; the harness cannot guard it",
     )
     parser.add_argument(
         "--no-ask",
@@ -385,71 +358,40 @@ def _copy_target(text: str) -> Path:
     return path.resolve()
 
 
+def _under_pi(args: argparse.Namespace) -> bool:
+    """Whether the pi extension started this run (``--planner pi``)."""
+    return getattr(args, "planner", None) == "pi"
+
+
 def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
     """The agent options; ``pack`` is the pack a resumed run continues."""
-    # A resumed run with no question left needs no terminal.
+    # A resumed run with no question left asks nothing.
     no_ask = args.no_ask or (pack is not None and pack.settled)
     return AgentOptions(
         planner=args.planner,
-        model=args.model,
-        effort=args.effort,
         allow_bash=args.allow_bash,
         script=args.script.resolve() if args.script else None,
-        planner_options=parse_planner_options(args.planner_option),
-        asker=(asker := _asker(args, no_ask)),
-        # With an asker, it picks the blueprint too (``AgentOptions.picker``).
-        chooser=None if asker is not None else _chooser(no_ask),
+        asker=_asker(args, no_ask),
     )
 
 
-def _chooser(no_ask: bool) -> Asker | None:
-    """Who picks the blueprint when the backend cannot ask the spec questions.
-
-    Choosing needs no dialogue channel inside the agent, only a terminal.
-    """
-    if no_ask or not (sys.stdin.isatty() and sys.stderr.isatty()):
-        return None
-    return DialogueAsker()
-
-
 def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
-    """Who answers the spec session's questions.
+    """Who answers the spec session's questions and picks the blueprint.
 
-    A terminal is interactive, so the run asks. Without one, asking is an
-    error rather than a silent default: the clarification step is part of the
-    product, and skipping it must be the user's explicit choice with
-    ``--no-ask``. Only the ``claude_code`` backend has a dialogue channel; the
-    other backends run without one.
+    Under pi, the user, in pi's dialogs. A scripted replay has nobody to ask:
+    its script holds whatever the spec needs, and the best-screened candidate
+    becomes the blueprint.
     """
-    if _under_pi(args):
-        from figo.planner.pi import BridgeAsker
-
-        return DefaultAsker() if no_ask else BridgeAsker()
-    if args.planner != "claude_code":
-        if not no_ask:
-            logger.warning(
-                "the %s backend cannot ask questions; answering them with defaults",
-                args.planner,
-            )
+    if not _under_pi(args):
         return None
-    if no_ask:
-        return DefaultAsker()
-    if not (sys.stdin.isatty() and sys.stderr.isatty()):
-        raise ValueError(
-            "the spec session asks you what only you know, and there is no terminal "
-            "to ask on; add --no-ask to accept the defaults"
-        )
-    return DialogueAsker()
+    from figo.planner.pi import BridgeAsker
+
+    return DefaultAsker() if no_ask else BridgeAsker()
 
 
 # ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
-
-
-def _under_pi(args: argparse.Namespace) -> bool:
-    """Whether the pi extension started this run (``--planner pi``)."""
-    return getattr(args, "planner", None) == "pi"
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
@@ -510,15 +452,14 @@ def _run(
         if session := (reply or {}).get("session_file"):
             pack.update(pi_session=session)
     try:
-        with _interruptible(agent.picker):
-            status = pipeline.run(
-                pack,
-                agent,
-                renderer=renderer,
-                stop_after_spec=args.stop_after_spec,
-                images=images,
-                events=bridge.event if bridge else None,
-            )
+        status = pipeline.run(
+            pack,
+            agent,
+            renderer=renderer,
+            stop_after_spec=args.stop_after_spec,
+            images=images,
+            events=bridge.event if bridge else None,
+        )
     except KeyboardInterrupt:
         # The pack keeps what it reached (answers, spec, revisions), so the
         # next step is a command to paste, not a traceback.
@@ -568,33 +509,6 @@ def _run(
     return 0 if status in ("passed", "spec_ready") else 1
 
 
-@contextmanager
-def _interruptible(asker: Asker | None) -> Iterator[None]:
-    """Let Ctrl-C wake a question that is waiting for an answer.
-
-    A question blocks an executor thread, which ``asyncio.run`` waits for when
-    it shuts down, so a plain Ctrl-C would hang until Enter. The handler wakes
-    the question first and then raises ``KeyboardInterrupt`` in the main thread
-    as usual. Only the main thread can install a signal handler.
-    """
-    if (
-        not isinstance(asker, DialogueAsker)
-        or threading.current_thread() is not threading.main_thread()
-    ):
-        yield
-        return
-
-    def on_sigint(signum: int, frame: Any) -> None:
-        asker.interrupt()
-        signal.default_int_handler(signum, frame)
-
-    previous = signal.signal(signal.SIGINT, on_sigint)
-    try:
-        yield
-    finally:
-        signal.signal(signal.SIGINT, previous)
-
-
 def _cmd_ideas(args: argparse.Namespace) -> int:
     from figo.evaluation.paperbanana import write_ideas
     from figo.utils.config import home_dir
@@ -638,15 +552,11 @@ def _cmd_favorite(args: argparse.Namespace) -> int:
     return 0
 
 
-#: Reasoning effort of the library's readings: each figure is labeled and read
-#: once and reused by every run, so quality is worth more than speed here.
-LIBRARY_EFFORT = "high"
-
-
 def _library_consult(model: str | None) -> Any:
-    from figo.planner.claude_code import consult
+    """The library's reader: the named judge of ``[[eval.judges]]``, else the first."""
+    from figo.evaluation.judge import Judge
 
-    return functools.partial(consult, model=model, effort=LIBRARY_EFFORT)
+    return Judge.from_config(model).consult
 
 
 def _cmd_library(args: argparse.Namespace) -> int:
@@ -681,15 +591,6 @@ def _cmd_library(args: argparse.Namespace) -> int:
         removed = library.remove(doomed)
         library.save()
         print(json.dumps({"removed": removed, "source": args.source}))
-    elif args.action == "export-review":
-        from figo.library.share import export_review
-
-        count = export_review(library, args.out)
-        print(json.dumps({"figures": count, "out": str(args.out)}))
-    elif args.action == "apply-review":
-        from figo.library.share import apply_verdicts
-
-        print(json.dumps(apply_verdicts(library, args.verdicts)))
     elif args.action == "import" and args.source == "figurebench-dev":
         if args.images is None:
             raise SystemExit(
@@ -792,33 +693,3 @@ def _cmd_check(args: argparse.Namespace) -> int:
     }
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if verdict.passed else 1
-
-
-def _cmd_mcp(args: argparse.Namespace) -> int:
-    from figo.planner.mcp_server import serve_stdio
-
-    pack = Pack.open(args.pack)
-    if not pack.spec_frozen:
-        raise ValueError(f"{pack.root.name} has no frozen spec yet")
-    spec = load_spec(pack.spec_path)
-    with open_renderer() as renderer:
-        toolkit = pipeline.figure_toolkit(pack, spec, renderer)
-        try:
-            # Stdout carries the MCP protocol, so this command prints nothing;
-            # logs go to stderr.
-            asyncio.run(serve_stdio(toolkit))
-        finally:
-            toolkit.close()
-    return 0
-
-
-def _cmd_dashboard(args: argparse.Namespace) -> int:
-    from figo.dashboard import start_dashboard
-
-    logger.info("Starting dashboard on port %d", args.port)
-    start_dashboard(port=args.port, open_browser=not args.no_browser)
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

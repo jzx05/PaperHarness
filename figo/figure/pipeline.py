@@ -51,7 +51,6 @@ from figo.library.store import Library
 from figo.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
 from figo.planner.base import Planner, build_planner
 from figo.planner.registry import resolve_planner_class
-from figo.session.control import RunControl
 from figo.session.runner import run_session
 from figo.sources.acquire import Acquired, acquire
 from figo.sources.arxiv import ArxivClient
@@ -81,7 +80,7 @@ CANVAS_WIDTH = 1200
 EXPORT_SCALE = 2.0
 
 
-#: A live event channel (``session.events.EventSink``): ``emit(type, data, **fields)``.
+#: A live event channel: ``emit(type, data, **fields)``; under pi, the bridge's.
 Emit = Callable[[str, Any], None]
 
 
@@ -89,47 +88,29 @@ Emit = Callable[[str, Any], None]
 class AgentOptions:
     """Which agent runs the sessions, and how; from the command line."""
 
-    planner: str = "claude_code"
-    model: str | None = None
-    effort: str | None = None
+    planner: str = "pi"
     allow_bash: bool = False
     #: Tool-call script for the ``scripted`` planner.
     script: Path | None = None
-    #: Backend-specific settings (``--planner-option KEY=VALUE``).
-    planner_options: Mapping[str, str] = field(default_factory=dict)
-    #: Who answers the spec session's clarifying questions; ``None`` runs
-    #: without the ``ask_user`` tool. A live object (it may read a terminal),
-    #: so it is not a command-line value.
+    #: Who answers the spec session's clarifying questions and picks the
+    #: blueprint; ``None`` runs without the ``ask_user`` tool and takes the
+    #: best-screened candidate. A live object, so not a command-line value.
     asker: Asker | None = field(default=None, compare=False)
-    #: Who picks the blueprint among the candidates; ``None`` falls back to
-    #: ``asker``, and without either the best-screened candidate is taken.
-    chooser: Asker | None = field(default=None, compare=False)
-
-    @property
-    def picker(self) -> Asker | None:
-        """Who picks the blueprint: the chooser, else the asker."""
-        return self.chooser or self.asker
 
     def reviewer(self) -> Reviewer | None:
         """The visual reviewer: a fresh session of the same agent, for backends
         that offer one (:meth:`~figo.planner.base.Planner.consultant`)."""
-        consult = resolve_planner_class(self.planner).consultant(self.model)
+        consult = resolve_planner_class(self.planner).consultant()
         return ConsultReviewer(consult) if consult is not None else None
 
-    def planner_for(
-        self, pack: Pack, run_dir: Path, phase: str, extra_dirs: tuple[Path, ...] = ()
-    ) -> Planner:
+    def planner_for(self, pack: Pack, run_dir: Path, phase: str) -> Planner:
         return build_planner(
             self.planner,
             cwd=pack.root,
             run_dir=run_dir,
             phase=phase,
-            extra_dirs=extra_dirs,
-            model=self.model,
-            effort=self.effort,
             allow_bash=self.allow_bash,
             script=self.script,
-            options=self.planner_options,
         )
 
 
@@ -302,10 +283,7 @@ def _extract(pack: Pack, acquired: Acquired, mask: Mask | None) -> Paper:
 # ---------------------------------------------------------------------------
 
 
-def _enter(stage: str, events: Emit | None, control: RunControl | None) -> None:
-    """Start a stage: leave the run if it was stopped, and say the stage began."""
-    if control is not None:
-        control.raise_if_stopped()
+def _enter(stage: str, events: Emit | None) -> None:
     if events is not None:
         events("stage", {"stage": stage})
 
@@ -322,7 +300,6 @@ def run(
     renderer: Renderer,
     stop_after_spec: bool = False,
     events: Emit | None = None,
-    control: RunControl | None = None,
     images: ImageSettings | None = None,
 ) -> str:
     """Take a pack from where it stands to delivery, and return its status.
@@ -345,11 +322,11 @@ def run(
         )
     # A missing or broken image configuration fails before any paid session.
     images = images or ImageSettings.from_config()
-    _enter("run", events, control)
+    _enter("run", events)
     if pack.spec_frozen:
         adopt_user_spec(pack)
     else:
-        write_spec(pack, agent, images, events=events, control=control)
+        write_spec(pack, agent, images, events=events)
         if not pack.spec_frozen:
             return pack.status
     if stop_after_spec:
@@ -358,13 +335,11 @@ def run(
     spec = load_spec(pack.spec_path)
     _end("spec", events)
     if pack.chosen is None:
-        _enter("blueprint", events, control)
-        make_blueprint(pack, spec, images, agent.picker, events=events)
+        _enter("blueprint", events)
+        make_blueprint(pack, spec, images, agent.asker, events=events)
         _end("blueprint", events)
-    record = draw(
-        pack, spec, agent, renderer, events=events, control=control, images=images
-    )
-    _enter("deliver", events, control)
+    record = draw(pack, spec, agent, renderer, events=events, images=images)
+    _enter("deliver", events)
     deliver(pack, renderer, record)
     _end("deliver", events)
     if events is not None:
@@ -446,7 +421,6 @@ def write_spec(
     images: ImageSettings,
     *,
     events: Emit | None = None,
-    control: RunControl | None = None,
 ) -> RunRecord:
     """The spec session: the agent reads the inputs, asks what only you know, and submits the spec."""
     paper = pack.paper()
@@ -459,7 +433,6 @@ def write_spec(
         library=Library.default(),
         trace_path=run_dir / "trace.jsonl",
         events=events,
-        control=control,
     )
     try:
         system, user = spec_prompts(
@@ -480,7 +453,6 @@ def write_spec(
             planner=planner,
             system_prompt=with_skills(system, "spec"),
             user_message=user,
-            model=agent.model,
             events=events,
         )
     finally:
@@ -536,7 +508,6 @@ def figure_toolkit(
     *,
     trace_path: Path | None = None,
     events: Emit | None = None,
-    control: RunControl | None = None,
     reviewer: Reviewer | None = None,
     images: ImageSettings | None = None,
 ) -> FigureToolkit:
@@ -553,7 +524,6 @@ def figure_toolkit(
         paper=pack.paper(),
         trace_path=trace_path,
         events=events,
-        control=control,
         reviewer=reviewer,
         asset_model=images.models[0] if images and images.models else None,
     )
@@ -566,7 +536,6 @@ def draw(
     renderer: Renderer,
     *,
     events: Emit | None = None,
-    control: RunControl | None = None,
     images: ImageSettings | None = None,
 ) -> RunRecord:
     """The draw session: the agent draws ``figure.svg`` until the gate lets it stop."""
@@ -577,7 +546,6 @@ def draw(
         renderer,
         trace_path=run_dir / "trace.jsonl",
         events=events,
-        control=control,
         reviewer=agent.reviewer(),
         images=images,
     )
@@ -590,7 +558,7 @@ def draw(
             guides_dir=str(GUIDES_DIR),
             blueprint_size=image_size(pack.blueprint_path),
         )
-        planner = agent.planner_for(pack, run_dir, "draw", extra_dirs=(GUIDES_DIR,))
+        planner = agent.planner_for(pack, run_dir, "draw")
         record = run_session(
             phase="draw",
             workdir=pack.root,
@@ -600,7 +568,6 @@ def draw(
             planner=planner,
             system_prompt=with_skills(system, "draw"),
             user_message=user,
-            model=agent.model,
             events=events,
         )
     finally:
