@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from figo.memory import lifecycle
 from figo.memory.evidence import repairs
 from figo.memory.lifecycle import extract, publish
 from figo.memory.store import TODO, Memory, MemoryStore
@@ -58,6 +59,35 @@ def test_a_fixed_error_becomes_evidence_that_replays_and_can_be_published(
     store.save(_written(store.get(memory.id)))
     assert publish(store, memory.id).status == "published"
     assert [m.id for m in store.published()] == [memory.id]
+
+
+def _padded(lines: int) -> str:
+    """GOOD with ``lines`` comment lines added: a fix that changed more."""
+    return GOOD.replace("</svg>", "\n<!-- note -->" * lines + "\n</svg>")
+
+
+def test_a_memory_keeps_its_plainest_evidence(
+    figure_toolkit, tmp_path, monkeypatch
+) -> None:
+    store = MemoryStore(tmp_path / "memory")
+    # A step that changed many lines fixed more than one thing: not stored.
+    big = _fixed(figure_toolkit, SHORT, _padded(lifecycle.MAX_CHANGED_LINES))
+    assert extract(store, big.pack).skipped == 1 and store.all() == []
+    # A full memory trades its worst evidence only for a better one.
+    monkeypatch.setattr(lifecycle, "MAX_EVIDENCE", 1)
+    first = _fixed(figure_toolkit, SHORT, _padded(5)).pack
+    extract(store, first)
+    smaller = _fixed(figure_toolkit, SHORT, GOOD).pack
+    assert extract(store, smaller).added
+    memory = store.get("repair-edge-anchors")
+    assert [e.split("-r0")[0] for e in memory.evidence] == [smaller.root.name]
+    assert first.root.name not in memory.body
+    assert not any(
+        p.name.startswith(first.root.name) for p in store.evidence_dir.iterdir()
+    )
+    larger = _fixed(figure_toolkit, SHORT, _padded(3)).pack
+    assert extract(store, larger).skipped == 1
+    assert store.get("repair-edge-anchors").evidence == memory.evidence
 
 
 def test_an_error_deleted_with_its_object_is_no_repair(figure_toolkit) -> None:
