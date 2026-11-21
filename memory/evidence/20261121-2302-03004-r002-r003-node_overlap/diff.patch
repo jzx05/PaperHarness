@@ -1,0 +1,48 @@
+--- r002/figure.svg
++++ r003/figure.svg
+@@ -42,13 +42,13 @@
+       <rect x="772" y="295" width="275" height="129" fill="none" stroke="none" />
+     </g>
+     <g id="node-memory" ph-role="node" ph-label="Memory $\mathcal{M}^{(t)}$">
+-      <rect x="352" y="550" width="153" height="110" fill="none" stroke="none" />
++      <rect x="358" y="550" width="147" height="110" fill="none" stroke="none" />
+     </g>
+     <g id="extra-inc-input" ph-role="extra">
+       <rect x="16.6" y="373" width="152.6" height="231" fill="none" stroke="none" />
+     </g>
+     <g id="extra-inc-backbone" ph-role="extra">
+-      <rect x="203" y="371" width="170" height="231" fill="none" stroke="none" />
++      <rect x="203" y="371" width="148" height="231" fill="none" stroke="none" />
+     </g>
+     <g id="extra-inc-loss" ph-role="extra">
+       <rect x="864" y="441" width="214" height="164" rx="10" fill="#f2cfcd" stroke="#d9a3a3" stroke-width="1.5" />
+@@ -76,7 +76,7 @@
+     <path d="M 1047 322 L 1069 322 L 1069 236" fill="none" stroke="#bb8a08" stroke-width="6" marker-end="url(#ph-arrow-gold)" />
+   </g>
+   <g id="edge-memory-projection" ph-role="edge" ph-from="node-memory" ph-to="node-projection">
+-    <path d="M 505 605 L 557 605 L 557 211" fill="none" stroke="#a9b6cb" stroke-width="4" marker-end="url(#ph-arrow-blue)" />
++    <path d="M 505 585 L 508 585 L 508 195 L 514 195" fill="none" stroke="#a9b6cb" stroke-width="3" marker-end="url(#ph-arrow-grey)" />
+   </g>
+   <g id="edge-loss-projection" ph-role="edge" ph-from="node-loss" ph-to="node-projection">
+     <path d="M 860 235 L 860 263 L 580 263 L 580 211" fill="none" stroke="#4a5568" stroke-width="3" stroke-dasharray="6 3" marker-end="url(#ph-arrow-grey)" />
+@@ -87,6 +87,20 @@
+   <g id="edge-etf-prediction" ph-role="edge" ph-from="node-etf" ph-to="node-prediction">
+     <path d="M 1047 340 L 1106 340" fill="none" stroke="#bb8a08" stroke-width="6" marker-end="url(#ph-arrow-gold)" />
+   </g>
++  <g id="deco-flow">
++    <rect x="749" y="160" width="14.8" height="18" fill="#d9a066" stroke="#333"/><rect x="763.8" y="160" width="14.8" height="18" fill="#4f7fc4" stroke="#333"/><rect x="778.6" y="160" width="14.8" height="18" fill="#9fd49a" stroke="#333"/><rect x="793.4" y="160" width="14.8" height="18" fill="#f5d680" stroke="#333"/><rect x="808.2" y="160" width="14.8" height="18" fill="#e8746f" stroke="#333"/><rect x="823" y="160" width="14.8" height="18" fill="#bdbdbd" stroke="#333"/>
++    <path d="M 706 169 L 742 169" stroke="#010101" stroke-width="5" fill="none" marker-end="url(#ph-arrow)"/>
++    <path d="M 600 502 L 640 502" stroke="#010101" stroke-width="5" fill="none" marker-end="url(#ph-arrow)"/>
++    <path d="M 706 502 L 742 502" stroke="#010101" stroke-width="5" fill="none" marker-end="url(#ph-arrow)"/>
++    <path d="M 838 502 L 862 502" stroke="#010101" stroke-width="5" fill="none" marker-end="url(#ph-arrow)"/>
++    <rect x="749" y="493" width="14.8" height="18" fill="#d9a066" stroke="#333"/><rect x="763.8" y="493" width="14.8" height="18" fill="#4f7fc4" stroke="#333"/><rect x="778.6" y="493" width="14.8" height="18" fill="#9fd49a" stroke="#333"/><rect x="793.4" y="493" width="14.8" height="18" fill="#f5d680" stroke="#333"/><rect x="808.2" y="493" width="14.8" height="18" fill="#e8746f" stroke="#333"/><rect x="823" y="493" width="14.8" height="18" fill="#bdbdbd" stroke="#333"/>
++    <rect x="377" y="492" width="15" height="18" fill="#d9a066" stroke="#333"/><rect x="392" y="492" width="15" height="18" fill="#4f7fc4" stroke="#333"/><rect x="407" y="492" width="15" height="18" fill="#9fd49a" stroke="#333"/><rect x="422" y="492" width="15" height="18" fill="#f5d680" stroke="#333"/><rect x="437" y="492" width="15" height="18" fill="#e8746f" stroke="#333"/><rect x="452" y="492" width="15" height="18" fill="#bdbdbd" stroke="#333"/>
++    <path d="M 343 501 L 377 501" stroke="#a9b6cb" stroke-width="4" fill="none" marker-end="url(#ph-arrow-grey)"/>
++    <path d="M 468 501 L 514 501" stroke="#a9b6cb" stroke-width="4" fill="none" marker-end="url(#ph-arrow-grey)"/>
++    <path d="M 556 142 L 556 400" stroke="#4774c6" stroke-width="10" fill="none"/>
++    <path d="M 540 395 L 572 395 L 556 425 Z" fill="#4774c6"/>
++    <rect x="1070" y="165" width="8" height="4" fill="none"/>
++  </g>
+   <g id="layer-text">
+   </g>
+ </svg>

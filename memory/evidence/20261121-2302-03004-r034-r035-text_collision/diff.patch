@@ -1,0 +1,15 @@
+--- r034/figure.svg
++++ r035/figure.svg
+@@ -115,9 +115,9 @@
+     <text x="821" y="311" font-size="21" text-anchor="middle" dominant-baseline="middle" ph-owner="node-etf">ETF</text>
+     <text x="821" y="336" font-size="21" text-anchor="middle" dominant-baseline="middle" ph-owner="node-etf">classifier</text>
+     <text x="358" y="644" font-size="20" dominant-baseline="middle" ph-owner="node-memory">Memory</text>
+-    <text x="1155" y="249" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">Prediction:</text>
+-    <text x="1155" y="264" font-size="16" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">argmax</text>
+-    <text x="1155" y="282" font-size="15" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">⟨μ,w⟩</text>
++    <text x="1155" y="247" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">Prediction:</text>
++    <text x="1155" y="266" font-size="16" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">argmax</text>
++    <text x="1155" y="285" font-size="15" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">⟨μ,w⟩</text>
+     <text x="1155" y="391" font-size="18" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">Output</text>
+     <text x="1155" y="412" font-size="18" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">class</text>
+     <text x="98" y="389" font-size="20" text-anchor="middle" dominant-baseline="middle" ph-owner="extra-inc-input">few-shots</text>

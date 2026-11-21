@@ -1,0 +1,13 @@
+{
+  "pack": "20261120-2403-05327",
+  "before": 16,
+  "after": 17,
+  "check": "duplicate_ids",
+  "messages": [
+    "IDs must be unique."
+  ],
+  "ids": [
+    "ph-f605d6bcd9cddca90-page1"
+  ],
+  "tool": "edit"
+}

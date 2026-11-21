@@ -1,0 +1,25 @@
+--- r033/figure.svg
++++ r034/figure.svg
+@@ -115,17 +115,17 @@
+     <text x="821" y="311" font-size="21" text-anchor="middle" dominant-baseline="middle" ph-owner="node-etf">ETF</text>
+     <text x="821" y="336" font-size="21" text-anchor="middle" dominant-baseline="middle" ph-owner="node-etf">classifier</text>
+     <text x="358" y="644" font-size="20" dominant-baseline="middle" ph-owner="node-memory">Memory</text>
+-    <text x="1155" y="243" font-size="13" font-weight="bold" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">Prediction:</text>
+-    <text x="1155" y="258" font-size="16" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">argmax</text>
+-    <text x="1155" y="277" font-size="15" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">⟨μ,w⟩</text>
++    <text x="1155" y="249" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">Prediction:</text>
++    <text x="1155" y="264" font-size="16" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">argmax</text>
++    <text x="1155" y="282" font-size="15" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">⟨μ,w⟩</text>
+     <text x="1155" y="391" font-size="18" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">Output</text>
+     <text x="1155" y="412" font-size="18" text-anchor="middle" dominant-baseline="middle" ph-owner="node-prediction">class</text>
+     <text x="98" y="389" font-size="20" text-anchor="middle" dominant-baseline="middle" ph-owner="extra-inc-input">few-shots</text>
+     <text x="229" y="391" font-size="22" dominant-baseline="middle" ph-owner="extra-inc-backbone">Backbone <tspan font-style="italic" font-weight="bold">f</tspan></text>
+     <text x="971" y="585" font-size="20" text-anchor="middle" dominant-baseline="middle" ph-owner="extra-inc-loss">Dot-regression loss <tspan font-style="italic">L</tspan></text>
+     <rect x="58" y="247" width="34" height="28" fill="#ffffff" ph-owner="node-input" />
+-    <text x="1072" y="250" font-size="15" dominant-baseline="middle" ph-owner="edge-etf-loss">fixed</text>
+-    <text x="1072" y="267" font-size="15" dominant-baseline="middle" ph-owner="edge-etf-loss">target</text>
++    <text x="1068" y="250" font-size="14" dominant-baseline="middle" ph-owner="edge-etf-loss">fixed</text>
++    <text x="1068" y="267" font-size="14" dominant-baseline="middle" ph-owner="edge-etf-loss">target</text>
+     <text x="780" y="142" font-size="20" font-weight="bold" font-style="italic" dominant-baseline="middle">μ<tspan font-size="13" dy="4">i</tspan></text>
+     <path d="M 783 130 L 787 126 L 791 130" stroke="#000" stroke-width="1.5" fill="none" />
+     <text x="780" y="475" font-size="20" font-weight="bold" font-style="italic" dominant-baseline="middle">μ<tspan font-size="13" dy="4">i</tspan></text>

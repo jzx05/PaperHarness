@@ -1,0 +1,14 @@
+{
+  "pack": "20261121-2301-09474",
+  "before": 3,
+  "after": 4,
+  "check": "edge_label_overlap",
+  "messages": [
+    "The label 'next layer' of edge-state-propagation-diffusivity-inference covers node-state-conservation."
+  ],
+  "ids": [
+    "edge-state-propagation-diffusivity-inference",
+    "node-state-conservation"
+  ],
+  "tool": "edit"
+}

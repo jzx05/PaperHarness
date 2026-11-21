@@ -31,6 +31,7 @@ from figo.utils.io import write_json_atomic, write_text_atomic
 WHOLESALE = frozenset({"submit_layout", "restore_revision"})
 BEFORE = "before.svg"
 AFTER = "after.svg"
+DIFF = "diff.patch"
 SPEC = "figure_spec.json"
 RECORD = "repair.json"
 
@@ -104,22 +105,50 @@ def repairs(pack: Pack) -> list[Repair]:
     return found
 
 
-def snapshot(pack: Pack, repair: Repair, root: Path) -> Path:
-    """Write ``repair``'s evidence under ``root``; returns its folder."""
-    folder = root / repair.id
+@dataclass(frozen=True)
+class Step:
+    """The sources on both sides of a repair, and their unified diff."""
+
+    before: str
+    after: str
+    diff: str
+
+    @property
+    def size(self) -> int:
+        """Lines the step changed: the diff's added and removed lines."""
+        return changed_lines(self.diff)
+
+
+def changed_lines(diff: str) -> int:
+    """Added and removed lines of a unified diff, its file headers left out."""
+    return sum(
+        1
+        for line in diff.splitlines()
+        if line[:1] in "+-" and not line.startswith(("+++", "---"))
+    )
+
+
+def step(pack: Pack, repair: Repair) -> Step:
+    """``repair``'s sources from ``pack``'s history."""
     history = pack.history
     old, new = history.get(repair.before), history.get(repair.after)
     before = history.read_bytes(old.index, old.source_name).decode("utf-8")
     after = history.read_bytes(new.index, new.source_name).decode("utf-8")
-    write_text_atomic(folder / BEFORE, before)
-    write_text_atomic(folder / AFTER, after)
     diff = difflib.unified_diff(
         before.splitlines(keepends=True),
         after.splitlines(keepends=True),
         f"r{repair.before:03d}/{old.source_name}",
         f"r{repair.after:03d}/{new.source_name}",
     )
-    write_text_atomic(folder / "diff.patch", "".join(diff))
+    return Step(before, after, "".join(diff))
+
+
+def snapshot(pack: Pack, repair: Repair, change: Step, root: Path) -> Path:
+    """Write ``repair``'s evidence under ``root``; returns its folder."""
+    folder = root / repair.id
+    write_text_atomic(folder / BEFORE, change.before)
+    write_text_atomic(folder / AFTER, change.after)
+    write_text_atomic(folder / DIFF, change.diff)
     if pack.spec_path.is_file():
         write_text_atomic(folder / SPEC, pack.spec_path.read_text(encoding="utf-8"))
     write_json_atomic(folder / RECORD, repair.to_dict())

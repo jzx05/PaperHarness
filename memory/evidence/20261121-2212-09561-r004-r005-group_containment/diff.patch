@@ -1,0 +1,11 @@
+--- r004/figure.svg
++++ r005/figure.svg
+@@ -65,7 +65,7 @@
+     </g>
+   </g>
+   <g id="group-forward" ph-role="group">
+-    <rect x="24" y="10" width="751" height="291" fill="#ffffff" stroke="none" />
++    <rect x="24" y="4" width="751" height="297" fill="#ffffff" stroke="none" />
+     <rect x="24" y="28.3" width="751" height="272.7" rx="16" fill="#ffffff" stroke="#2b3c53" stroke-width="1.7" />
+     <rect x="56" y="14" width="284" height="30" fill="#ffffff" stroke="none" />
+     <image id="illus-forward-icon" href="assets/blueprint/illus-forward-icon.png" x="3.9" y="3.9" width="52.3" height="52.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=9,9,120,120" />

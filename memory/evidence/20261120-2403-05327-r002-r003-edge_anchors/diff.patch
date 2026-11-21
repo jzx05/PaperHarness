@@ -1,0 +1,54 @@
+--- r002/figure.svg
++++ r003/figure.svg
+@@ -12,7 +12,7 @@
+     <g id="group-initial-estimation" ph-role="group">
+       <rect x="131.8" y="37.9" width="461" height="235.6" rx="8" fill="#bac7d7" stroke="none" />
+       <g id="node-warp-init" ph-role="node" ph-label="Warp">
+-        <path ph-frame="true" d="M 150.1 133.3 A 9 9 0 1 1 168.1 133.3 A 9 9 0 1 1 150.1 133.3 Z M 141 108 L 177 108 L 177 124 L 141 124 Z" fill="none" stroke="none" />
++        <path ph-frame="true" d="M 150.1 133.3 A 9 9 0 1 1 168.1 133.3 A 9 9 0 1 1 150.1 133.3 Z M 139 104 L 179 104 L 179 125 L 139 125 Z" fill="none" stroke="none" />
+         <circle cx="159.1" cy="133.3" r="9" fill="#ffffff" stroke="#111111" stroke-width="1.5" />
+         <path d="M 150.1 133.3 L 168.1 133.3 M 159.1 124.3 L 159.1 142.3" stroke="#111111" stroke-width="1.5" fill="none" />
+       </g>
+@@ -36,7 +36,7 @@
+     <g id="group-refinement" ph-role="group">
+       <rect x="606.1" y="37.9" width="579.5" height="235.6" rx="8" fill="#cecac9" stroke="none" />
+       <g id="node-warp-refine" ph-role="node" ph-label="Warp">
+-        <path ph-frame="true" d="M 621.7 133.3 A 9 9 0 1 1 639.7 133.3 A 9 9 0 1 1 621.7 133.3 Z M 613 142 L 649 142 L 649 159 L 613 159 Z" fill="none" stroke="none" />
++        <path ph-frame="true" d="M 621.7 133.3 A 9 9 0 1 1 639.7 133.3 A 9 9 0 1 1 621.7 133.3 Z M 611 141 L 651 141 L 651 161 L 611 161 Z" fill="none" stroke="none" />
+         <circle cx="630.7" cy="133.3" r="9" fill="#ffffff" stroke="#111111" stroke-width="1.5" />
+         <path d="M 621.7 133.3 L 639.7 133.3 M 630.7 124.3 L 630.7 142.3" stroke="#111111" stroke-width="1.5" fill="none" />
+       </g>
+@@ -116,7 +116,7 @@
+     <path d="M 362.5 133.3 L 373.1 133.3 L 373.1 172.3 L 385.6 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-feature-extraction-init-global-correlation-init-6" ph-role="extra-edge" ph-from="node-feature-extraction-init" ph-to="node-global-correlation-init">
+-    <path d="M 362.5 229.2 L 373.1 229.2 L 373.1 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
++    <path d="M 362.5 229.2 L 373.1 229.2 L 373.1 172.3 L 385.6 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
+   </g>
+   <g id="edge-global-correlation-init-initial-estimate" ph-role="edge" ph-from="node-global-correlation-init" ph-to="node-initial-estimate">
+     <path d="M 463.6 172.3 L 480.3 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+@@ -137,7 +137,7 @@
+     <path d="M 803.8 133.3 L 814.4 133.3 L 814.4 172.3 L 826.9 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-feature-extraction-refine-transformer-13" ph-role="extra-edge" ph-from="node-feature-extraction-refine" ph-to="node-transformer">
+-    <path d="M 803.8 229.2 L 814.4 229.2 L 814.4 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
++    <path d="M 803.8 229.2 L 814.4 229.2 L 814.4 172.3 L 826.9 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
+   </g>
+   <g id="edge-transformer-global-correlation-refine" ph-role="edge" ph-from="node-transformer" ph-to="node-global-correlation-refine">
+     <path d="M 955.7 172.3 L 974.2 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+@@ -179,11 +179,11 @@
+     <text x="64.8" y="25.5" font-size="16" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="extra-noisy-flow-input">Noisy flow <tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="11" dy="4">t</tspan></text>
+     <text x="159.1" y="116.5" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-warp-init">Warp</text>
+     <text x="630.7" y="151" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-warp-refine">Warp</text>
+-    <text x="326.1" y="84" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
+-    <text x="326.1" y="184" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
++    <text x="326.1" y="87" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
++    <text x="326.1" y="187" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
+     <text x="424.6" y="130" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-global-correlation-init"><tspan x="424.6" dy="0">Global</tspan><tspan x="424.6" dy="16">Correlation</tspan></text>
+-    <text x="767.5" y="84" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
+-    <text x="767.5" y="184" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
++    <text x="767.5" y="87" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
++    <text x="767.5" y="187" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
+     <text x="891.3" y="84" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-transformer"><tspan x="891.3" dy="0">Local-Global-Cross</tspan><tspan x="891.3" dy="15">Transformer</tspan></text>
+     <text x="1013" y="130" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-global-correlation-refine"><tspan x="1013" dy="0">Global</tspan><tspan x="1013" dy="16">Correlation</tspan></text>
+     <text x="146" y="339.5" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-noise">Gaussian noise</text>

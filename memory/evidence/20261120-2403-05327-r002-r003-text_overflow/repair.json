@@ -1,0 +1,16 @@
+{
+  "pack": "20261120-2403-05327",
+  "before": 2,
+  "after": 3,
+  "check": "text_overflow",
+  "messages": [
+    "Text 'Warp' extends outside its node frame by 3 units.",
+    "Text 'Feature / Extraction' extends outside its node frame by 3 units."
+  ],
+  "ids": [
+    "node-warp-init",
+    "node-feature-extraction-init",
+    "node-feature-extraction-refine"
+  ],
+  "tool": "edit"
+}

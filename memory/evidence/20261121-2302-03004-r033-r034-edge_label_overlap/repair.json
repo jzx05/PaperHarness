@@ -1,0 +1,14 @@
+{
+  "pack": "20261121-2302-03004",
+  "before": 33,
+  "after": 34,
+  "check": "edge_label_overlap",
+  "messages": [
+    "The label 'target' of edge-etf-loss covers node-prediction."
+  ],
+  "ids": [
+    "edge-etf-loss",
+    "node-prediction"
+  ],
+  "tool": "edit"
+}

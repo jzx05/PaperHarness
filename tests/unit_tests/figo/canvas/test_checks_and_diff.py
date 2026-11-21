@@ -198,3 +198,52 @@ def test_diff_ignores_containers_of_changed_objects(measure) -> None:
     diff = diff_scenes(measure(figure("Encoder")), measure(figure("Tokenizer")))
     assert diff.changed == {"node-a": ["label", "texts"]}
     assert diff.unchanged == ["group-g"]
+
+
+def _bare(node_id: str, x: float, y: float, w: float, h: float, inner: str) -> str:
+    """A node whose frame paints nothing, holding ``inner``."""
+    return (
+        f'<g id="{node_id}" ph-role="node"><rect x="{x}" y="{y}" width="{w}" '
+        f'height="{h}" fill="none" stroke="none"/>{inner}</g>'
+    )
+
+
+def _disc(cx: float, cy: float, r: float) -> str:
+    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="#88aadd"/>'
+
+
+def test_an_unpainted_frame_is_measured_by_what_it_paints(measure) -> None:
+    # Frames apart, drawings overlapping: resizing an invisible box hides nothing.
+    found = _findings(measure(svg_doc(
+        _bare("node-a", 0, 0, 100, 100, _disc(150, 50, 40))
+        + _bare("node-b", 200, 0, 100, 100, _disc(200, 50, 40))
+    )))  # fmt: skip
+    assert found.get("node_overlap") == "error"
+    # Frames overlapping, drawings apart: no false overlap from empty boxes.
+    found = _findings(measure(svg_doc(
+        _bare("node-a", 0, 0, 300, 100, _disc(50, 50, 40))
+        + _bare("node-b", 100, 0, 300, 100, _disc(350, 50, 40))
+    )))  # fmt: skip
+    assert "node_overlap" not in found
+    # An arrow that meets the empty box stops short of the drawing.
+    scene = measure(svg_doc(
+        _bare("node-a", 0, 0, 100, 100, _disc(50, 50, 10))
+        + node("node-b", 300, 0, 100, 100, "B")
+        + edge("edge-a-b", "node-a", "node-b", "M 100 50 L 300 50")
+    ))  # fmt: skip
+    assert _findings(scene)["edge_anchors"] == "error"
+    assert scene.objects["node-a"].frame.to_list() == [40.0, 40.0, 20.0, 20.0]
+
+
+def test_transparent_and_hidden_frames_paint_nothing(measure) -> None:
+    for frame in (
+        '<rect x="0" y="0" width="300" height="100" fill="transparent"/>',
+        '<g opacity="0"><rect x="0" y="0" width="300" height="100" fill="red"/></g>',
+    ):
+        scene = measure(svg_doc(
+            f'<g id="node-a" ph-role="node">{frame}{_disc(50, 50, 10)}</g>'
+        ))  # fmt: skip
+        assert scene.objects["node-a"].frame.to_list() == [40.0, 40.0, 20.0, 20.0]
+    # A painted frame is the frame, whatever it holds.
+    scene = measure(svg_doc(node("node-a", 0, 0, 300, 100, "A")))
+    assert scene.objects["node-a"].frame.to_list() == [0.0, 0.0, 300.0, 100.0]

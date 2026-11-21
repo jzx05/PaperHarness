@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 674" width="1200" height="674" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24" orient="auto-start-reverse">
+      <path fill="#192c65" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-navy-small" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="15" markerHeight="15" orient="auto-start-reverse">
+      <path fill="#192b61" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-orange" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+      <path fill="#dd8a4e" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="674" fill="#fffffe" />
+  <g id="deco-layer-detail">
+    <rect x="364" y="377" width="631" height="284" rx="6" fill="#e2eedd" stroke="#1b2950" stroke-width="1.5" />
+    <line x1="519" y1="276" x2="374" y2="377" stroke="#1b2950" stroke-width="1" stroke-dasharray="4 3" />
+    <line x1="663" y1="253" x2="960" y2="377" stroke="#1b2950" stroke-width="1" stroke-dasharray="4 3" />
+  </g>
+  <g id="group-diffusion" ph-role="group">
+    <rect x="240.2" y="1.6" width="458.5" height="335.9" rx="3.7" fill="#dbe9f7" stroke="#192c64" stroke-width="1.5" />
+    <image id="illus-layer-stack" href="assets/blueprint/illus-layer-stack.png" x="292.2" y="51.8" width="392.4" height="228.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=670,118,900,520" />
+    <image id="illus-energy-curve" href="assets/blueprint/illus-energy-curve.png" x="388.1" y="245.7" width="296.5" height="70.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=890,560,680,160" />
+    <g id="node-regularized-energy" ph-role="node" ph-label="Regularized energy">
+      <rect x="252.9" y="263.3" width="139.5" height="64.9" fill="none" stroke="none" />
+    </g>
+  </g>
+  <g id="group-prediction" ph-role="group">
+    <rect x="1035.1" y="1.7" width="162.4" height="335.8" rx="3.7" fill="#fcf4df" stroke="#1b274b" stroke-width="1.6" />
+    <g id="node-predictions" ph-role="node" ph-label="Predictions">
+      <rect x="1046.5" y="87.8" width="151.7" height="193.1" fill="none" stroke="none" />
+      <image id="illus-pred-dots" href="assets/blueprint/illus-pred-dots.png" x="1050.9" y="92.1" width="143.9" height="153.6" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2410,210,330,350" />
+    </g>
+  </g>
+  <g id="node-input-instances" ph-role="node" ph-label="Input instances">
+    <rect x="2.5" y="1.7" width="175.9" height="335.8" rx="3.7" fill="#f6f7f8" stroke="#182448" stroke-width="1.6" />
+    <image id="illus-input-dots" href="assets/blueprint/illus-input-dots.png" x="19.6" y="83.4" width="143.9" height="184.3" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=45,190,330,420" />
+  </g>
+  <g id="node-final-states" ph-role="node" ph-label="Final instance states">
+    <rect x="783.5" y="12" width="145.4" height="240.8" fill="none" stroke="none" ph-frame="" />
+    <rect x="783.5" y="78.9" width="145.4" height="173.9" rx="4" fill="#d6e3f4" stroke="#1b2950" stroke-width="1.6" />
+    <image id="illus-final-dots" href="assets/blueprint/illus-final-dots.png" x="798" y="94.3" width="129.9" height="144.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1830,215,298,330" />
+  </g>
+  <g id="node-mlp" ph-role="node" ph-label="MLP">
+    <rect x="944.2" y="147.6" width="59.9" height="43.6" rx="5.6" fill="#fefeff" stroke="#192b61" stroke-width="3.2" />
+  </g>
+  <g id="node-diffusivity-inference" ph-role="node" ph-label="Diffusivity inference">
+    <rect x="383.7" y="421.2" width="184.4" height="180.5" rx="6" fill="#f3f8f2" stroke="#1b2950" stroke-width="1.5" />
+    <image id="illus-heatmap" href="assets/blueprint/illus-heatmap.png" x="386.3" y="454.3" width="178.8" height="119.5" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=886,1042,410,274" /></g>
+  <g id="node-state-conservation" ph-role="node" ph-label="State conservation">
+    <rect x="636.2" y="432.2" width="172" height="167.8" fill="none" stroke="none" />
+    <image id="illus-conservation" href="assets/blueprint/illus-conservation.png" x="649.7" y="434.4" width="150.4" height="136.9" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1490,990,345,312" />
+  </g>
+  <g id="node-state-propagation" ph-role="node" ph-label="State propagation">
+    <rect x="818" y="432.4" width="168.8" height="167.6" fill="none" stroke="none" />
+    <image id="illus-propagation" href="assets/blueprint/illus-propagation.png" x="824.1" y="435.3" width="146.1" height="133" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1890,992,335,303" />
+  </g>
+  <g id="edge-input-instances-diffusion" ph-role="edge" ph-from="node-input-instances" ph-to="group-diffusion">
+    <path d="M 178.4 170.3 L 240.2 170.3" fill="none" stroke="#192c65" stroke-width="4.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-diffusion-final-states" ph-role="edge" ph-from="group-diffusion" ph-to="node-final-states">
+    <path d="M 698.7 168.9 L 783.5 168.9" fill="none" stroke="#192b61" stroke-width="4.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-final-states-mlp" ph-role="edge" ph-from="node-final-states" ph-to="node-mlp">
+    <path d="M 928.9 168.9 L 944.2 168.9" fill="none" stroke="#1c2e66" stroke-width="4.5" />
+  </g>
+  <g id="edge-mlp-predictions" ph-role="edge" ph-from="node-mlp" ph-to="node-predictions">
+    <path d="M 1005.8 168.9 L 1046.5 168.9" fill="none" stroke="#182c65" stroke-width="4.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-diffusivity-inference-state-propagation" ph-role="edge" ph-from="node-diffusivity-inference" ph-to="node-state-propagation">
+    <path d="M 568.1 488 L 622 488 L 622 421 L 898 421 L 898 432.4" fill="none" stroke="#dd8a4e" stroke-width="2" marker-end="url(#ph-arrow-orange)" />
+  </g>
+  <g id="edge-state-propagation-diffusivity-inference" ph-role="edge" ph-from="node-state-propagation" ph-to="node-diffusivity-inference">
+    <path d="M 935 600 Q 720 690 530 601.7" fill="none" stroke="#192b61" stroke-width="3" marker-end="url(#ph-arrow-navy-small)" />
+  </g>
+  <g id="edge-regularized-energy-diffusivity-inference" ph-role="edge" ph-from="node-regularized-energy" ph-to="node-diffusivity-inference">
+    <path d="M 311.8 328.2 L 311.8 504.6 L 383.7 504.6" fill="none" stroke="#dd8a4e" stroke-width="2" marker-end="url(#ph-arrow-orange)" />
+  </g>
+  <g id="layer-text">
+    <g id="label-diffusion" ph-role="label" ph-owner="group-diffusion">
+      <text x="469.5" y="27" font-size="23" fill="#000004" dominant-baseline="middle" text-anchor="middle">Energy-constrained diffusion (× K layers)</text>
+    </g>
+    <g id="label-prediction" ph-role="label" ph-owner="group-prediction">
+      <text x="1116.3" y="27" font-size="23" fill="#010000" dominant-baseline="middle" text-anchor="middle">Prediction</text>
+    </g>
+    <text x="90.4" y="28" font-size="23" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-input-instances">Input instances</text>
+    <text x="312.1" y="282" font-size="20" fill="#d07f45" dominant-baseline="middle" text-anchor="middle" ph-owner="node-regularized-energy">
+      <tspan x="312.1" dy="0">Regularized</tspan>
+      <tspan x="312.1" dy="1.15em">energy</tspan>
+    </text>
+    <text x="856.2" y="30" font-size="21" fill="#1f1f1f" dominant-baseline="middle" text-anchor="middle" ph-owner="node-final-states">
+      <tspan x="856.2" dy="0">Final instance</tspan>
+      <tspan x="856.2" dy="1.15em">states</tspan>
+    </text>
+    <text x="974.2" y="170" font-size="22" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-mlp">MLP</text>
+    <text x="1122.4" y="263" font-size="21" fill="#1f1f1f" dominant-baseline="middle" text-anchor="middle" ph-owner="node-predictions">Predictions</text>
+    <text x="475.9" y="585" font-size="20" fill="#000200" dominant-baseline="middle" text-anchor="middle" ph-owner="node-diffusivity-inference">Diffusivity inference</text>
+    <text x="722.2" y="587" font-size="19.5" fill="#000200" dominant-baseline="middle" text-anchor="middle" ph-owner="node-state-conservation">State conservation</text>
+    <text x="902.4" y="587" font-size="19.5" fill="#000200" dominant-baseline="middle" text-anchor="middle" ph-owner="node-state-propagation">State propagation</text>
+    <text x="736" y="123" font-size="20" fill="#162347" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-diffusion-final-states">
+      <tspan x="736" dy="0">after K</tspan>
+      <tspan x="736" dy="1.1em">layers</tspan>
+    </text>
+    <text x="704" y="626" font-size="21" fill="#152846" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-state-propagation-diffusivity-inference">next layer</text>
+    <text x="282" y="420" font-size="19" fill="#d07f45" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-regularized-energy-diffusivity-inference">guides</text>
+    <g id="label-all-pair" ph-role="label">
+      <text x="475.9" y="440" font-size="19" fill="#000200" dominant-baseline="middle" text-anchor="middle">All-pair weights</text>
+    </g>
+    <g id="label-detail-title" ph-role="label">
+      <text x="679.5" y="399" font-size="21" fill="#000100" dominant-baseline="middle" text-anchor="middle"><tspan font-weight="bold">Diffusivity inference &amp; propagation</tspan> (per layer)</text>
+    </g>
+  </g>
+</svg>

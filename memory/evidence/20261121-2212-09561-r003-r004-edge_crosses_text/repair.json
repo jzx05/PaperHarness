@@ -1,0 +1,14 @@
+{
+  "pack": "20261121-2212-09561",
+  "before": 3,
+  "after": 4,
+  "check": "edge_crosses_text",
+  "messages": [
+    "edge-question-llm-forward crosses the text 'Jackie ... / 10 apples ... / .'."
+  ],
+  "ids": [
+    "edge-question-llm-forward",
+    "node-question"
+  ],
+  "tool": "edit"
+}

@@ -1,0 +1,40 @@
+{
+  "title": "Overview of NC-FSCIL: a fixed ETF classifier as the shared target across sessions",
+  "reading_direction": "left-to-right",
+  "aspect_ratio": 1.78,
+  "components": [
+    {"id": "node-input", "label": "Input $x_i$", "kind": "input", "ref": "s3", "note": "image thumbnails; base-session data and few-shot incremental data"},
+    {"id": "node-backbone", "label": "Backbone $f$", "kind": "module", "ref": "s3", "note": "feature-map stack; trainable in base session, frozen (snowflake) in incremental sessions"},
+    {"id": "node-feature", "label": "Feature $h_i$", "kind": "data", "ref": "s2", "note": "coloured bar vector"},
+    {"id": "node-projection", "label": "Projection layer $g$", "kind": "module", "ref": "s3", "note": "small MLP/linear; trainable (flame) in all sessions"},
+    {"id": "node-normalize", "label": "$\\ell_2$ normalization", "kind": "operation", "ref": "s3", "note": "unit-sphere icon; output $\\hat{\\mu}_i$"},
+    {"id": "node-etf", "label": "ETF classifier $\\hat{W}_{\\rm ETF}$", "kind": "module", "ref": "s2", "note": "emphasized: simplex of maximally separated prototype arrows on a sphere, lock icon (fixed), covers whole label space K0+K'"},
+    {"id": "node-loss", "label": "Dot-regression loss $\\mathcal{L}$", "kind": "loss", "ref": "s3", "note": "pull arrow from feature to its class prototype; no push term; no regularizer"},
+    {"id": "node-memory", "label": "Memory $\\mathcal{M}^{(t)}$", "kind": "data", "ref": "s3", "note": "small cylinder of mean old-class features h_c; incremental sessions only"},
+    {"id": "node-prediction", "label": "Prediction: argmax inner product", "kind": "output", "ref": "s3", "note": "evaluation: nearest prototype by inner product"}
+  ],
+  "relations": [
+    {"source": "node-input", "target": "node-backbone", "kind": "flow", "ref": "s3"},
+    {"source": "node-backbone", "target": "node-feature", "kind": "flow", "ref": "s3"},
+    {"source": "node-feature", "target": "node-projection", "kind": "flow", "ref": "s3"},
+    {"source": "node-projection", "target": "node-normalize", "kind": "flow", "ref": "s3"},
+    {"source": "node-normalize", "target": "node-loss", "kind": "flow", "ref": "s3"},
+    {"source": "node-etf", "target": "node-loss", "label": "fixed target", "kind": "flow", "ref": "s2"},
+    {"source": "node-memory", "target": "node-projection", "label": "old-class features", "kind": "flow", "ref": "s3"},
+    {"source": "node-loss", "target": "node-projection", "label": "update", "kind": "feedback", "ref": "s3"},
+    {"source": "node-normalize", "target": "node-prediction", "label": "evaluation", "kind": "optional", "ref": "s3"},
+    {"source": "node-etf", "target": "node-prediction", "kind": "optional", "ref": "s3"}
+  ],
+  "groups": [
+    {"id": "group-base-session", "label": "Base session $t=0$", "ref": "s3"},
+    {"id": "group-incremental-sessions", "label": "Incremental sessions $1\\le t\\le T$", "ref": "s3"}
+  ],
+  "sketch": "",
+  "sketch_differences": [],
+  "image_prompts": [
+    "A wide 16:9 method figure in stacked rows. Top band 'Base session t=0': image thumbnails (x_i) → feature-map-stack 'Backbone f' (flame, trainable) → coloured bar 'h_i' → small MLP 'Projection layer g' (flame) → unit-sphere 'ℓ2 normalization' → 'μ̂_i' bar → 'Dot-regression loss ℒ' box. Bottom band 'Incremental sessions 1≤t≤T': few-shot thumbnails → same backbone f with snowflake (frozen) → h_i → g (flame) → normalize → loss; plus a small cylinder 'Memory ℳ(t)' of old-class mean features feeding directly into g. Between the bands, at the right, a large golden glowing sphere with a simplex of equally spaced prototype arrows labelled 'ETF classifier Ŵ_ETF' with a lock icon, feeding a fixed-target arrow into both loss boxes; a small pull arrow in the loss shows feature μ̂_i drawn toward its prototype. Small 'argmax ⟨μ̂, w_k⟩' prediction card at far right. Legend chips: flame trainable, snowflake frozen. Blue for trainable, ice-grey for frozen, gold for the ETF. Pale dashed band frames, little text.",
+    "A method-shaped figure with a central hub: a large golden sphere with a simplex ETF of maximally separated prototype arrows, labelled 'ETF classifier Ŵ_ETF', lock icon, 'fixed target for all classes K0+K′' in the centre. On the left a blue pipeline for the base session (x_i → Backbone f → h_i → Projection g → ℓ2 norm → μ̂_i) and on the right a mirrored pipeline for incremental sessions with f snowflake-frozen and a memory cylinder ℳ(t) feeding g. From each pipeline, feature vectors μ̂_i curve as pull arrows to their class prototypes on the sphere; a small box 'Dot-regression loss ℒ = ½(ŵᵀμ̂ − 1)²' sits on the hub. Bottom: 'Prediction argmax ⟨μ̂, w_k⟩'. Pastel fills, few words, legend for flame/snowflake.",
+    "Three to four side-by-side rounded panels on a white 16:9 canvas with small italic titles. Panel 1 'ETF classifier': a sphere with gold simplex prototype arrows w_1…w_K, lock icon, 'fixed, whole label space'. Panel 2 'Base session t=0': image thumbnails → backbone f (flame) → h_i → projection g (flame) → normalize → μ̂_i scatter points clustering onto prototypes, loss ℒ. Panel 3 'Incremental sessions 1≤t≤T': few-shot thumbnails → backbone f (snowflake) → h_i → g (flame) → μ̂_i; memory cylinder ℳ(t) of old-class features feeds g; points pulled to same fixed prototypes. Panel 4 'Evaluation': test image → μ̂ → inner product with prototypes → argmax. Thin arrows between panels, light tinted panel backgrounds, minimal text.",
+    "A main left-to-right pipeline of solid rounded boxes along the bottom: thumbnails 'x_i' → 'Backbone f' → 'h_i' → 'Projection layer g' → 'ℓ2 norm' → 'μ̂_i', with a small snowflake/flame marker on f and g and a memory cylinder 'ℳ(t)' feeding g in incremental sessions, a tab distinguishing base session t=0 from incremental sessions 1≤t≤T. At the right, a large light-blue tinted zoom-in inset connected by dashed lines shows the ETF classifier Ŵ_ETF as a golden simplex of prototype arrows on a sphere with a lock icon, the feature μ̂_i pulled toward its prototype w_{y_i}, and a vertical 'Dot-regression loss ℒ = ½(ŵᵀμ̂ − 1)²' bar. Feedback arrow from loss to g. Pale palette, little text."
+  ]
+}

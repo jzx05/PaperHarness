@@ -1,0 +1,14 @@
+{
+  "pack": "20261121-2212-09561",
+  "before": 4,
+  "after": 5,
+  "check": "group_containment",
+  "messages": [
+    "label-forward sticks out of group group-forward by 3 units."
+  ],
+  "ids": [
+    "label-forward",
+    "group-forward"
+  ],
+  "tool": "edit"
+}
