@@ -34,7 +34,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 | 类别 | 技能 | 阶段 |
 |---|---|---|
 | 流程 | `intent`（问清需求）、`image-prompt`（写生图提示词）、`read-exemplar`（读懂范例图，写出借鉴清单） | spec |
-| 流程 | `trace-blueprint`（还原蓝本、修改 SVG） | draw |
+| 流程 | `trace-blueprint`（还原蓝本、修改 SVG）、`place-icons`（从精选图标库挑图标、定颜色大小位置；`references/concepts.md` 是概念清单，由 `figo icons curate` 按 `icons/concepts.json` 生成） | draw |
 | 版式 | `layout-pipeline-inset`、`layout-stage-panels`、`layout-stacked-rows`、`layout-method-shaped` | spec、draw：规格阶段用来写提示词，绘图阶段用来还原 |
 | 领域风格 | `style-agent-reasoning`、`style-vision-perception`、`style-generative-learning`、`style-science-applications` | spec |
 

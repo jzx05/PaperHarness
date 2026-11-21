@@ -89,10 +89,10 @@ sizes. Look at the side-by-side image after every change.
 - **Icons and pictures.** Keep the blueprint's crops where they look right.
   A drawing the figure lacks or redrew poorly is `place_crop` of its
   blueprint region first. Where the blueprint's own drawing is blurred or
-  wrong: a simple symbol (database, document, gear) is a vector icon
-  (`find_icons`, then `place_icon` in the node's outline color); a
-  photo-like object or small scene is `generate_asset`, which costs a minute
-  and money, so ask for exactly what the box needs, without text.
+  wrong, a simple symbol is a vector icon: the `place-icons` skill says how
+  to choose and place one. A photo-like object or small scene is
+  `generate_asset`, which costs a minute and money, so ask for exactly what
+  the box needs, without text.
 - **Depth as the blueprint has it.** Gradients with `linearGradient`; a
   shadow as an offset, slightly darker copy of the shape (no `filter`); a
   card stack as two or three offset copies behind the frame; a grid with
