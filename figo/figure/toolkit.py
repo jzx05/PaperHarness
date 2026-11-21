@@ -62,7 +62,6 @@ from figo.sources.paper import Paper, PaperTools
 from figo.tools.base import ToolResult, iter_tools, tool, tool_error
 from figo.tools.common import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
-from figo.utils.config import load_config
 from figo.utils.images import scale_png
 from figo.utils.logging import get_logger
 
@@ -146,7 +145,7 @@ class FigureToolkit(Toolkit):
         assets = AssetTools(
             self,
             ops,
-            icons=icons or IconLibrary.from_config(load_config()),
+            icons=icons or IconLibrary.default(),
             model=asset_model,
         )
         self.add_tools(iter_tools(assets))

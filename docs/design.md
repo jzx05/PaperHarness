@@ -262,7 +262,12 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 
 **局部素材**（M5，`figo/assets/` 和 `figure/asset_tools.py`）：蓝本缺的、或者裁得不好的图标和示意小图，由绘图 agent 用工具按需补，2026-11-17 定：
 
-- **矢量图标**：`find_icons` 按名字找，`place_icon` 重新着色后直接写进 SVG。来源先本地后网络：`<home>/icons/<图标集>/<名字>.svg`（用户自己放的，任何图标集都行），没有再从 jsDelivr 取 Lucide、Tabler（版本固定），缓存在 `<home>/cache/icons/`。图标是不可信输入，只保留基本形状和画图属性。`[icons] online = false` 关掉下载。
+- **矢量图标**（2026-11-21 改为本地图标库）：
+  - **精选库**（运行时只用它）：仓库里的 `icons/`，随仓库提交。`icons/concepts.json` 列出 AI 方法图常用的 90 个概念（按范例库 565 张图的分析统计，如冻结和可训练、文档、数据库、机器人、GPU、品牌 logo、细胞），每个概念有检索词和人工挑的 2 到 3 个图标，单色可改色的优先，再配一个彩色的，共 253 个。`figo icons curate` 按清单从全库复制到 `icons/<图标集>/<名字>.svg` 并写 `icons/index.json`（概念作分类、检索词作别名）。自己的图标也放进 `icons/<图标集>/`，不在索引里，检索时排在最前；重新 curate 不会动它们。
+  - **全库**（挑图标时用）：`figo icons build` 按固定版本下载 10 套，收录约 3.6 万个，建成 `<home>/cache/icons/`（不进 git，可重建）。单色、可改色的 mdi、carbon、tabler、lucide、healthicons；生物和化学的 Bioicons（GitHub 固定提交，整包下载）；品牌 logo simple-icons、logos；彩色的 icon-park、fluent-emoji-flat。清单在 `figo/assets/icon_sources.py`。不收 noto（几乎全靠渐变）和 material-symbols（与 mdi 重复）。`figo icons search <词> --catalog --sheet x.png` 在全库里找候选。
+  - **清洗**（`figo/assets/svg_clean.py`）：图标是不可信输入。保留形状、渐变、裁剪路径、蒙版和指向内部的 `<use>`，去掉脚本、外链、图片、文字和编辑器私有标签；`<style>` 里的类规则和 `style` 属性改写成普通属性；放进图里时内部 id 加上元素 id 作前缀。
+  - **由环境验收**（`figo/assets/icon_build.py`）：清洗前后各渲染一次（每页 16×16 个 48 px 的格子），超过 3% 的像素变了或渲染成空白的不收，原因记进 `build.json`。
+  - **检索和挑选**：`find_icons` 在 `icons/` 里按名字、别名、分类和图标集名匹配（不联网），返回编号列表和一张编号拼图，agent 看图挑；`place_icon` 把 `currentColor` 改成指定颜色（`recolor: false` 的彩色图标保留原色）。出处记录写上许可证和作者，CC BY 类的图标可据此署名。
 - **生成的图片**：`generate_asset` 用第一个生图模型画单独一个主体，再放进指定的框。透明背景：gpt-image 直接要 `background: "transparent"`，其他模型画在白底上，再按边缘底色清成透明（见上），最后裁掉空白边。OCR 在原图上查字，有字就拒绝。
 - **出处**：都记进 `assets/provenance.json`，报告里列出；门槛要求每个 `<image>` 都有已知出处（§8）。
 
@@ -365,9 +370,6 @@ api_key = "sk-..."                      # 也可以用 key_env 指定一个环�
 # [[image.fallbacks]]                   # 备用接口：主接口两次都画不出（429、超时、中转站挂了）时按顺序换用
 # base_url = "https://another-relay.example/v1beta"
 # api_key = "..."                       # 只写和第一个模型不同的；api、model、size、quality 沿用第一个模型
-
-[icons]
-online = true                           # false：只用 <home>/icons 和缓存，不从 jsDelivr 下载图标
 
 [[eval.judges]]                         # 评测裁判；默认用第一张表，可以写多张备用
 api = "openai"                          # openai（OpenAI 兼容的 /chat/completions）或 gemini

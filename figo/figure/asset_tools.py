@@ -48,6 +48,7 @@ class AssetTools:
         generate: Generate | None = None,
     ) -> None:
         self._pack = toolkit.pack
+        self._renderer = toolkit.renderer
         self._ops = ops
         self._icons = icons
         #: The image model that draws assets: the first configured one.
@@ -57,12 +58,35 @@ class AssetTools:
 
     @tool(readonly=True)
     def find_icons(self, query: str) -> ToolResult:
-        """Find vector icons by name (e.g. 'database', 'brain', 'file text'). Returns `<set>/<name>` refs for `place_icon`; prefer an icon to a generated picture for simple symbols.
+        """Search the local icon library (line icons, logos, colored illustrations, biology and chemistry) and see the hits as a numbered sheet. Pick by looking, then place one with `place_icon`; prefer an icon to a generated picture for a simple symbol.
 
         Args:
-            query: Words the icon's name contains.
+            query: One to three words of what it shows, e.g. 'database', 'neural network', 'cell membrane', 'pytorch'.
         """
-        return ToolResult(data={"icons": self._icons.search(query)})
+        hits = self._icons.search(query)
+        if not hits:
+            hint = (
+                ""
+                if self._icons.built
+                else " The icons folder has no index: `figo icons curate`."
+            )
+            return ToolResult(
+                data={
+                    "icons": [],
+                    "note": f"no icon matches {query!r}; try other or fewer words.{hint}",
+                }
+            )
+        listed = [
+            {"n": n, "icon": icon.ref, "category": icon.category or None,
+             "recolor": icon.recolor}
+            for n, icon in enumerate(hits, start=1)
+        ]  # fmt: skip
+        sheet = self._icons.sheet(hits, self._renderer)
+        data = {
+            "icons": listed,
+            "note": "Numbers match the sheet. recolor: true icons take `color`; the others keep their own colors.",
+        }
+        return ToolResult(data=data, images=[sheet] if sheet else [])
 
     @tool
     def place_icon(
@@ -89,7 +113,7 @@ class AssetTools:
         if problem := _check_id(id, "icon"):
             return tool_error("invalid_id", problem)
         try:
-            svg, source = self._icons.svg(icon)
+            svg, found = self._icons.svg(icon)
             text = icon_element(
                 svg,
                 element_id=id,
@@ -101,7 +125,10 @@ class AssetTools:
             return tool_error("no_icon", str(exc))
         result = self._place(id, into, text)
         if result is None:
-            self._provenance.add(id, kind="icon", icon=icon, source=source)
+            self._provenance.add(
+                id, kind="icon", icon=icon, source=found.url,
+                license=found.license, author=found.author,
+            )  # fmt: skip
             return ToolResult(data={"placed": id, "icon": icon})
         return result
 
