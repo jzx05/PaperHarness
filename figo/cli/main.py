@@ -297,6 +297,30 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evaluate.set_defaults(handler=_cmd_eval)
 
+    icons = commands.add_parser(
+        "icons", help="the local icon library: build it from pinned sets, search it"
+    )
+    icon_steps = icons.add_subparsers(dest="action", required=True)
+    icon_steps.add_parser(
+        "build",
+        help="download the pinned sets, clean each icon, keep those that render alike",
+    )
+    icon_steps.add_parser(
+        "curate",
+        help="copy the icons icons/concepts.json lists from the catalog into icons/",
+    )
+    searched = icon_steps.add_parser(
+        "search", help="curated icons matching some words, as a run finds them"
+    )
+    searched.add_argument("query", nargs="+")
+    searched.add_argument(
+        "--catalog", action="store_true", help="search the whole built catalog"
+    )
+    searched.add_argument(
+        "--sheet", type=Path, help="also write the numbered sheet the agent sees"
+    )
+    icons.set_defaults(handler=_cmd_icons)
+
     batch = commands.add_parser(
         "batch",
         help="run PaperBanana-Bench items unattended in pi, and report a study",
@@ -713,6 +737,40 @@ def _cmd_memory(args: argparse.Namespace) -> int:
             raise SystemExit(str(exc).strip("'\"")) from exc
         print(json.dumps({"id": memory.id, "status": memory.status}))
     return 0
+
+
+def _cmd_icons(args: argparse.Namespace) -> int:
+    from figo.assets.icons import IconLibrary
+
+    if args.action == "build":
+        from figo.assets.icon_build import build
+
+        with open_renderer() as renderer:
+            manifest = build(IconLibrary.catalog().root, renderer)
+        print(json.dumps({k: manifest[k] for k in ("kept", "left_out")}, indent=2))
+        return 0
+    if args.action == "curate":
+        from figo.assets.icon_curate import curate
+
+        try:
+            print(
+                json.dumps(
+                    curate(IconLibrary.catalog().root, IconLibrary.default().root)
+                )
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        return 0
+    library = IconLibrary.catalog() if args.catalog else IconLibrary.default()
+    hits = library.search(" ".join(args.query))
+    for n, icon in enumerate(hits, start=1):
+        print(f"{n:>2}  {icon.ref:45} {icon.category:28} {icon.license}")
+    if args.sheet and hits:
+        with open_renderer() as renderer:
+            png = library.sheet(hits, renderer)
+        if png is not None:
+            args.sheet.write_bytes(png)
+    return 0 if hits else 1
 
 
 def _cmd_batch(args: argparse.Namespace) -> int:

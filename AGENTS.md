@@ -40,7 +40,8 @@ disagreements with documentation instead of assuming either is correct.
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `figo/sources/`: PDF and idea extraction, masking, sketch crops.
 - `figo/assets/`: local assets, independent of the figure task: vector
-  icons (local folder and CDN), isolated pictures drawn by an image model with
+  icons (the curated set in `icons/`, picked from a catalog that `figo icons
+  build` makes from pinned sets), isolated pictures drawn by an image model with
   their background cleared, and their provenance.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
@@ -54,6 +55,10 @@ disagreements with documentation instead of assuming either is correct.
   PaperBanana-Bench originals with the configured judge (`figo eval`).
 - `figo/prompt/`, `cli/`, `utils/`: prompt rendering, entry points,
   helpers (pinned Hugging Face downloads in `utils/hub.py`).
+- `icons/`: the curated icons a run searches (`concepts.json`, the
+  hand-picked list; `index.json` and `<set>/<name>.svg`, written by
+  `figo icons curate`); the user's own `<set>/<name>.svg` go there too.
+  Committed, like `library/`.
 - `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
   figure's text face, TeX Gyre Termes regular and bold,
   converted to TrueType (see `docs/fonts.md`), and optional Arimo and Inter.

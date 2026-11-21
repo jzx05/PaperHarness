@@ -543,8 +543,10 @@ def draw_prompts(
             if formula_owners
             else None,
             "Pictures the figure lacks or redrew poorly: `place_crop` places a region of "
-            "the blueprint as it is; `find_icons` and `place_icon` give a vector icon "
-            "(preferred for simple symbols); `generate_asset` draws an isolated picture "
+            "the blueprint as it is; `find_icons` shows matching vector icons on a numbered "
+            "sheet (line icons, logos, colored icons, biology and chemistry) and "
+            "`place_icon` places one (preferred for simple symbols); `generate_asset` "
+            "draws an isolated picture "
             "with the image model. Each places its element itself and records its "
             "source, which the gate requires of every `<image>`.",
             "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "
