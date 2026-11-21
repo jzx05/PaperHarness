@@ -2,16 +2,16 @@
 id: repair-edge-label-overlap
 kind: repair
 check: edge_label_overlap
-status: candidate
+status: verified
 title: Fixing edge_label_overlap
-evidence: 20261121-2301-09474-r003-r004-edge_label_overlap, 20261121-2302-03004-r026-r027-edge_label_overlap, 20261121-2302-03004-r033-r034-edge_label_overlap
+evidence: 20261121-2302-03004-r026-r027-edge_label_overlap
 ---
 
 ## Applies when
 
 The gate reports `edge_label_overlap` errors, such as:
 
-- The label 'next layer' of edge-state-propagation-diffusivity-inference covers node-state-conservation.
+- The label 'fixed target' of edge-etf-loss covers node-loss.
 
 ## Does not apply
 
@@ -26,6 +26,4 @@ The gate reports `edge_label_overlap` errors, such as:
 
 ## Evidence
 
-- `20261121-2301-09474-r003-r004-edge_label_overlap`: 20261121-2301-09474 r3 → r4 by `edit`
 - `20261121-2302-03004-r026-r027-edge_label_overlap`: 20261121-2302-03004 r26 → r27 by `edit`
-- `20261121-2302-03004-r033-r034-edge_label_overlap`: 20261121-2302-03004 r33 → r34 by `edit`

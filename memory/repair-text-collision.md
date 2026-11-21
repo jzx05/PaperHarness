@@ -12,6 +12,7 @@ evidence: 20261121-2302-03004-r030-r031-text_collision, 20261121-2302-03004-r034
 The gate reports `text_collision` errors, such as:
 
 - Texts 'fixed' and 'target' overlap.
+- Texts 'Prediction:' and 'argmax' overlap.
 
 ## Does not apply
 

@@ -4,7 +4,7 @@ kind: repair
 check: edge_crosses_text
 status: verified
 title: Fixing edge_crosses_text
-evidence: 20261121-2212-09561-r003-r004-edge_crosses_text, 20261121-2301-09474-r001-r002-edge_crosses_text
+evidence: 20261121-2212-09561-r003-r004-edge_crosses_text
 ---
 
 ## Applies when
@@ -27,4 +27,3 @@ The gate reports `edge_crosses_text` errors, such as:
 ## Evidence
 
 - `20261121-2212-09561-r003-r004-edge_crosses_text`: 20261121-2212-09561 r3 → r4 by `edit`
-- `20261121-2301-09474-r001-r002-edge_crosses_text`: 20261121-2301-09474 r1 → r2 by `edit`
