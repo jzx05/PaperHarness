@@ -28,6 +28,8 @@ front matter 只用扁平的 `key: value`（合法的 YAML），和技能文件�
 
 ## 生命周期
 
+pi 里用 `/figo-memory <操作>`，命令行是 `figo memory <操作>`。
+
 | 命令 | 做什么 | 状态变化 |
 |---|---|---|
 | `figo memory extract <素材包>...` | 从 revision 历史里挖修复，存证据，没有记忆的检查项起草一条候选 | → `candidate` |

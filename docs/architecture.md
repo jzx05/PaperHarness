@@ -5,7 +5,7 @@
 ## 分层
 
 ```text
- pi（终端，pi 扩展 /paper）
+ pi（终端，pi 扩展 /figo-paper）
    │  子进程 stdin/stdout 上的 JSON-lines 通道（见 pi.md）
    ▼
  figo CLI ─────────────────── new · resume · library · eval …

@@ -31,7 +31,7 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
   ```
 
 - A change that needs the real image model or agent: ask the user to run it
-  in pi (`/skill:run-figure` prepares the `/paper` line and reports the
+  in pi (`/skill:run-figure` prepares the `/figo-paper` line and reports the
   pack); never start a paid run yourself.
 - Paths: changes to file I/O or paths need a case with a non-ASCII path,
   because the user's projects live under `科研项目`.

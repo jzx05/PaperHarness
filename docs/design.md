@@ -283,11 +283,12 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 
 ## 12. 终端界面（pi）
 
-2026-11-20 起，入口是 pi 里的 `/paper`（[pi.md](pi.md)）；原来的 Dashboard（`figo dashboard`、`figo/dashboard/`）已删除，决定见 §14。
+2026-11-20 起，入口是 pi 里的 `/figo-paper`（[pi.md](pi.md)）；原来的 Dashboard（`figo dashboard`、`figo/dashboard/`）已删除，决定见 §14。
 
-- 提问、挑蓝本、看进度、插话、停止（`/stop`）都在 pi 里。
+- 提问、挑蓝本、看进度、插话、停止（`/figo-stop`）都在 pi 里。
 - **运行中途**可以插话（pi 的 Enter / Alt+Enter），但 agent 的规格仍冻结，纠偏走修订（§13）。
 - 想看运行的过程，读素材包里的 `transcript.jsonl`、`result.json` 和 pi 自己的会话文件；`.figo/events.jsonl` 已不存在。
+- **其他命令也在 pi 里**（2026-11-21 定）：所有命令以 `/figo-` 开头（`/paper`、`/ask`、`/stop` 改名为 `/figo-paper`、`/figo-ask`、`/figo-stop`），按对象分 10 个：画图、提问、停止，加上 `/figo-pack`、`/figo-icons`、`/figo-memory`、`/figo-batch`、`/figo-eval`、`/figo-library`、`/figo-doctor`，组内再选操作。命令由 Python 的目录生成（`figo/cli/catalog.py`），扩展不写死；花钱、耗时、改数据的先确认，后台命令同时只跑一个，`batch run` 脱离 pi 独立运行。聊天里的模型通过 `figo_command` 工具调用同一套命令，规则一样。只扩展、不 fork pi。细节见 [pi.md](pi.md)。
 
 ## 13. 修订与变体
 
@@ -301,7 +302,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 
 ## 14. Agent 与认证
 
-- **2026-11-20 决定：只留 `pi` 和 `scripted`。** 原因：现在只用 pi，Claude Code、Codex、DeepSeek Harness 三个后端、MCP server（`figo mcp`）、entry-point 插件和 Dashboard 都没人用了。项目规则是"删掉设计不再需要的东西，不放在开关后面"，所以直接删，git 历史里能找回。随之删掉的还有终端问答（`DialogueAsker`）、运行事件文件（`.figo/events.jsonl`）和停止标志（`RunControl`）；停止一次运行用 pi 的 `/stop`。
+- **2026-11-20 决定：只留 `pi` 和 `scripted`。** 原因：现在只用 pi，Claude Code、Codex、DeepSeek Harness 三个后端、MCP server（`figo mcp`）、entry-point 插件和 Dashboard 都没人用了。项目规则是"删掉设计不再需要的东西，不放在开关后面"，所以直接删，git 历史里能找回。随之删掉的还有终端问答（`DialogueAsker`）、运行事件文件（`.figo/events.jsonl`）和停止标志（`RunControl`）；停止一次运行用 pi 的 `/figo-stop`。
 - **`pi`**（默认）：figo 是 pi 扩展的子进程，用 pi 当前选中的模型；模型和认证配在 pi 里（`~/.pi/agent/models.json`），figo 不读也不存 agent 的密钥。在普通终端里直接跑会被拒绝。见 [pi.md](pi.md)。
 - **`scripted`** 只用于离线测试和演示。
 - **`figo library label` / `analyze`** 不再用 Claude Code，改用 `config.toml` 的 `[[eval.judges]]` 里配置的裁判（`Judge.consult`，普通 HTTP）；`--model` 指裁判名。
@@ -403,7 +404,7 @@ api_key = "sk-..."                      # 也可以用 key_env
 - 用它的数据和官方评审提示词，不用官方脚本：原定的裁判 Gemini-3-Pro 已经下线，官方脚本有 bug，同一系统在不同论文里测出过 60.2 和 35.96。数据按固定的提交和哈希读取（`utils/hub.py`），提示词原样收在 `evaluation/paperbanana_prompts.py`。
 - 打分分两部分：硬门槛通过率，加上 §11 的参照对比（`figo eval <题号> 名字=图片 …`，结果写进 `evaluations/<研究名>/`）。
 - 原定"有快速版参考和没有参考"的对比作废：蓝本是必经步骤（2026-11-16）。
-- **无人值守批量运行**（2026-11-21）：`figo batch run <研究名> <题号…> --model <provider/id>`，每条单独起一个 RPC 模式的 pi，发 `/paper <idea> --no-ask --aspect <原图比例> --pack packs/<研究名>-<题号>`，figo 退出后关掉 pi 再跑下一条；中断后同一条命令接着跑（跑完的跳过，没跑完的续跑）。条件（pi 的模型和思考档位、去掉 key 的 `[image]`、pi 版本、figo 的提交）记进 `evaluations/<研究名>/batch.json`，条件不同就要新开研究。`figo batch report <研究名> [--judge]` 从素材包读结果（状态、没过的门槛类、打回次数、评审轮数、revision 数、用时、花费），`--judge` 时给还没评的导出图做 §11 的参照对比，汇总写进 `summary.json`。agent 自己的 `finish` 不进报告。
+- **无人值守批量运行**（2026-11-21）：`figo batch run <研究名> <题号…> --model <provider/id>`，每条单独起一个 RPC 模式的 pi，发 `/figo-paper <idea> --no-ask --aspect <原图比例> --pack packs/<研究名>-<题号>`，figo 退出后关掉 pi 再跑下一条；中断后同一条命令接着跑（跑完的跳过，没跑完的续跑）。条件（pi 的模型和思考档位、去掉 key 的 `[image]`、pi 版本、figo 的提交）记进 `evaluations/<研究名>/batch.json`，条件不同就要新开研究。`figo batch report <研究名> [--judge]` 从素材包读结果（状态、没过的门槛类、打回次数、评审轮数、revision 数、用时、花费），`--judge` 时给还没评的导出图做 §11 的参照对比，汇总写进 `summary.json`。agent 自己的 `finish` 不进报告。
 - **第一批基线**（计划）：4 个类别各抽 5 条（随机种子 20261121）：`test_29 test_164 test_210 test_229 test_43 test_139 test_240 test_136 test_100 test_18 test_167 test_241 test_235 test_4 test_255 test_270 test_143 test_219 test_292 test_124`。
 
 ## 18. 开发流程

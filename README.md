@@ -22,7 +22,7 @@
 5. **硬门槛**：规格覆盖、版面（含边穿节点、边穿文字等交叉检查）、尺寸、素材、导出，5 类检查全部通过才算完成。agent 自己说"完成"不算数。打回三次仍不过，就交给你判定。
 6. **交付**：SVG（唯一的源码）、矢量 PDF、PNG、蓝本和全部候选、一份报告。门槛通过或你采用之后，复制进论文工程。PPTX、修订和变体在后面的里程碑。
 
-所有任务都在 pi 里用 `/paper` 发起和观看（[docs/pi.md](docs/pi.md)）。风格有三个来源，优先级依次是：你这次给的参考图、你的喜好库、从真实论文图整理出的内置风格库。你只需要做选择，不需要写提示词。
+所有任务都在 pi 里用 `/figo-paper` 发起和观看（[docs/pi.md](docs/pi.md)）。风格有三个来源，优先级依次是：你这次给的参考图、你的喜好库、从真实论文图整理出的内置风格库。你只需要做选择，不需要写提示词。
 
 ## 设计要点
 
@@ -66,7 +66,7 @@ cp config.example.toml config.toml   # 填自己的 key；git 不收这个文件
 figo doctor
 ```
 
-真实运行只能在 pi 里：装好 [pi](https://pi.dev) 后运行 `pi install ./pi`，然后在 pi 里输入 `/paper <论文>`（见 [docs/pi.md](docs/pi.md)）。
+真实运行只能在 pi 里：装好 [pi](https://pi.dev) 后运行 `pi install ./pi`，然后在 pi 里输入 `/figo-paper <论文>`（见 [docs/pi.md](docs/pi.md)）。
 
 验证安装：
 
@@ -83,7 +83,7 @@ pytest tests/unit_tests -q                                                     #
 
 渲染和测量默认用 Playwright 自带的 Chromium（最稳定、跨平台一致）；也可以用系统的 Chrome。要指定浏览器，就设置 `FIGO_BROWSER` 环境变量，取值为 `chromium`、`chrome` 或浏览器可执行文件的路径。
 
-**画一张方法图**（在 pi 里输入 `/paper <参数>`，参数同 `figo new`；在普通终端里直接跑 `figo new` 会被拒绝，只有 `--planner scripted` 的离线回放可以）：
+**画一张方法图**（在 pi 里输入 `/figo-paper <参数>`，参数同 `figo new`；在普通终端里直接跑 `figo new` 会被拒绝，只有 `--planner scripted` 的离线回放可以）：
 
 ```bash
 figo new path/to/paper.pdf --copy-to path/to/paper/fig/method.pdf
@@ -108,16 +108,20 @@ python examples/scripts/figure_demo/offline_demo.py
 
 有缺陷的那一版有 11 个 error：两条边的端点没接到节点上，两个节点重叠，一个标签超出了框，还缺了规格里的分组和反馈边等。最后一版全部改好，5 类门槛通过。
 
-**其他命令**：
+**其他命令**都在 pi 里，以 `/figo-` 开头，输入 `/figo-` 就能列出（详见 [docs/pi.md](docs/pi.md)）：
 
 | 命令 | 作用 |
 |---|---|
-| `figo resume <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
-| `figo decide <素材包> accept\|reject --note "..."` | 对"待你判定"的图记下采用或不采用；采用后复制进论文工程 |
-| `figo check <素材包>` | 手改 `figure.svg` 之后，用硬门槛重新判一次 |
-| `figo memory extract\|verify\|publish\|list` | 修复配方：从素材包挖证据，按今天的检查重放核实，写好后发布给 agent（[docs/memory.md](docs/memory.md)） |
+| `/figo-paper <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
+| `/figo-pack check\|decide\|favorite` | 一个素材包：手改 `figure.svg` 后用门槛重判；对"待你判定"的图采用或不采用；收藏 |
+| `/figo-icons search\|build\|curate` | 图标：检索精选库（带拼图）、建全库、生成精选库 |
+| `/figo-memory list\|extract\|verify\|publish` | 修复配方（[docs/memory.md](docs/memory.md)） |
+| `/figo-batch run\|report\|judge\|stop`、`/figo-eval` | 评测：批量跑 PaperBanana-Bench、汇总、裁判打分 |
+| `/figo-library`、`/figo-doctor` | 范例库；检查环境 |
 
-启动一次运行之前，规格会话会先问清只有你知道的需求（图要强调什么、宽高比等），在 pi 的对话框里回答：选推荐答案、选其他选项或自己打字。`--no-ask` 一律取推荐答案，报告里注明未参与澄清；`--planner scripted` 的离线回放不问任何人。停止一次运行用 pi 的 `/stop`，之后 `figo resume <素材包>`（或 `/paper packs/<素材包>`）接着跑。
+花钱、耗时或改数据的命令会先弹框确认。聊天里也可以直接让 pi 做（它通过 `figo_command` 工具调用同一套命令）。终端里的 `figo` 命令行照常可用，开发和调试时用。
+
+启动一次运行之前，规格会话会先问清只有你知道的需求（图要强调什么、宽高比等），在 pi 的对话框里回答：选推荐答案、选其他选项或自己打字。`--no-ask` 一律取推荐答案，报告里注明未参与澄清；`--planner scripted` 的离线回放不问任何人。停止一次运行用 pi 的 `/figo-stop`，之后 `/figo-paper packs/<素材包>` 接着跑。
 
 ## 目录
 

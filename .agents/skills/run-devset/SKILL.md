@@ -12,12 +12,13 @@ Each item is one real run (about US$4 and 20–40 minutes for a dense figure,
 2026-11), and starter papers run 3 times each. Give the user the total
 estimate and the item list before anything starts.
 
-- **Regression items run unattended** with `figo batch run <study> <ids…>
-  --model <provider/id>` from a terminal (design §17): one fresh pi per item,
-  conditions recorded in `evaluations/<study>/batch.json`, rerun the same
-  command to go on after a stop. Prepare the command; the user runs it.
+- **Regression items run unattended**: call `figo_command` with `batch run`
+  and `<study> <ids…>` (design §17); `--model` is the model pi runs with.
+  It asks the user first, then runs apart from pi (one fresh pi per item,
+  conditions in `evaluations/<study>/batch.json`); running it again goes on
+  after a stop. The user can type `/figo-batch run` instead.
 - **Starter papers** need a masked PDF, so as in
-  [run-figure](../run-figure/SKILL.md) the user starts each with `/paper`,
+  [run-figure](../run-figure/SKILL.md) the user starts each with `/figo-paper`,
   one pi session per pack; you prepare the commands, then collect and report.
 
 ## Items
@@ -27,7 +28,7 @@ estimate and the item list before anything starts.
   embedded images). Alternates: 2401.01326 (ATG), 2606.06878 (cross-view
   grasp).
 - **Regression**: about 30 items of the PaperBanana-Bench `test` split.
-  `figo ideas [ID ...]` writes them as idea files into
+  `batch run` writes a missing item's idea file into
   `devset/paperbanana/ideas/` (method section and caption, never the
   figure); `devset/paperbanana/test_meta.json` gives each item's
   `rounded_ratio` for `--aspect`.
@@ -57,7 +58,7 @@ Every run of a comparison must differ only in what is being compared.
 A run command, for the user to type:
 
 ```text
-/paper <paper.pdf> --mask "5:0.168,0.109,0.799,0.287" --aspect 16:9 --no-ask --pack packs/<YYYYMMDD>-devset-2605.11987-r1
+/figo-paper <paper.pdf> --mask "5:0.168,0.109,0.799,0.287" --aspect 16:9 --no-ask --pack packs/<YYYYMMDD>-devset-2605.11987-r1
 ```
 
 ## Collect, per run
@@ -78,9 +79,10 @@ A run command, for the user to type:
 
 ## Score
 
-For a batch, `figo batch report <study> --judge` judges every exported figure
-not yet judged and writes the table to `evaluations/<study>/summary.json`.
-For a single figure, `figo eval <test id> NAME=PATH ... --study <study>` runs PaperBanana's
+For a batch, `figo_command` `batch report <study>` shows where the runs stand;
+`batch judge <study>` (asks first, paid) judges every exported figure not yet
+judged and writes the table to `evaluations/<study>/summary.json`.
+For a single figure, `eval <test id> NAME=PATH ...` runs PaperBanana's
 referenced comparison (official prompts, original first, 3 repeats) with the
 first `[[eval.judges]]` judge in `config.toml`. Results go to
 `evaluations/<study>/`, which is committed; never into the packs.
@@ -93,7 +95,7 @@ at least 2 of the 3 starter figures need 15 minutes or less of manual edit.
 ## Report
 
 1. Conditions: model, thinking level, `[image]` settings, browser version,
-   the exact `/paper` lines.
+   the exact `/figo-paper` lines.
 2. A table, one row per run: item, gate, refusals, compile reach, judge
    score, time, cost.
 3. Against acceptance, and against the previous study if one exists.

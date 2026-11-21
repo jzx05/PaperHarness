@@ -29,8 +29,9 @@ def _script(tmp_path: Path, **phases: list[dict]) -> Path:
 
 
 def _cli(capsys, *args: str | Path) -> tuple[int, dict]:
-    status = main(["--log-level", "WARNING", *map(str, args)])
-    return status, json.loads(capsys.readouterr().out)
+    """Run figo as pi does (``--json``); returns the exit code and the data."""
+    status = main(["--log-level", "WARNING", "--json", *map(str, args)])
+    return status, json.loads(capsys.readouterr().out)["data"]
 
 
 @pytest.mark.parametrize("folder", ["plain", "科研 项目"])
@@ -285,7 +286,8 @@ api_key = "k"
 
 
 def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, capsys) -> None:
-    from figo.cli.main import _agent, _build_parser
+    from figo.cli.groups.figure import _agent
+    from figo.cli.main import build_parser
     from figo.figure.intent import DefaultAsker
     from figo.planner.pi import BridgeAsker
 
@@ -297,7 +299,7 @@ def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, capsys) -
     assert status == 0
     pack = Pack.open(root)
     # The spec and the blueprint are settled: a resume under pi asks nothing.
-    args = _build_parser().parse_args(["resume", str(root)])
+    args = build_parser().parse_args(["resume", str(root)])
     assert args.planner == "pi" and not args.no_ask
     assert isinstance(_agent(args, pack).asker, DefaultAsker)
     # An edited spec voids the blueprint, which the user must choose again in pi.
@@ -306,5 +308,5 @@ def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, capsys) -
     )
     assert isinstance(_agent(args, pack).asker, BridgeAsker)
     # A scripted replay has nobody to ask.
-    replay = _build_parser().parse_args(["resume", str(root), "--planner", "scripted"])
+    replay = build_parser().parse_args(["resume", str(root), "--planner", "scripted"])
     assert _agent(replay, pack).asker is None

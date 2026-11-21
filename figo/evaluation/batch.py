@@ -4,32 +4,36 @@ A study is a named folder under ``evaluations/`` (committed): ``batch.json``
 holds its conditions (pi's model and thinking level, the image settings
 without keys, pi's version, figo's commit) and one entry per run; the packs
 themselves stay in ``packs/`` (ignored). Each run is one fresh pi in RPC mode,
-started on the checkout, that is sent ``/paper <idea> --no-ask --aspect
+started on the checkout, that is sent ``/figo-paper <idea> --no-ask --aspect
 <ratio> --pack <pack>`` and closed once figo exits: the same run a person
 starts by hand, with the recommended answers and the best-screened blueprint.
 
-Items are PaperBanana-Bench ``test`` items: ``figo ideas`` writes their idea
-files, and the original's ratio comes from ``test_meta.json``. The report
-reads each pack's record (status, gate, refusals, time, cost, revisions) and,
-when asked, has the judge compare the exported PNG with the original
-(:func:`figo.evaluation.paperbanana.compare`).
+Items are PaperBanana-Bench ``test`` items: their idea files are written when
+missing, and the original's ratio comes from ``test_meta.json``. While a batch
+runs, its study holds the process id (``run.pid``), so it can be found and
+stopped from another process. The report reads each pack's record (status,
+gate, refusals, time, cost, revisions) and, when asked, has the judge compare
+the exported PNG with the original (:func:`figo.evaluation.paperbanana.compare`).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import queue
+import signal
 import subprocess
 import threading
 import time
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from figo.utils.clock import now
 from figo.utils.config import CHECKOUT, home_dir, load_config, packs_dir
-from figo.utils.io import read_json, write_json_atomic
+from figo.utils.io import read_json, write_json_atomic, write_text_atomic
 from figo.utils.logging import get_logger
 
 logger = get_logger("batch")
@@ -41,8 +45,14 @@ PI = ["pi"]
 #: The longest one run may take before its pi is closed (a dense figure takes
 #: 20-40 minutes; image models alone can take 6).
 RUN_TIMEOUT_S = 3 * 3600
-#: Where the bench's idea files and metadata live (``figo ideas`` writes them).
+#: Where the bench's idea files and metadata live; missing ideas are written
+#: from the pinned split (:func:`figo.evaluation.paperbanana.write_ideas`).
 BENCH = Path("devset") / "paperbanana"
+#: The running batch's process id, in its study folder, while it runs.
+PID = "run.pid"
+#: Set when the batch is told to stop (SIGTERM): no new run starts, and the
+#: running ones close their pi, which stops figo with it.
+STOP = threading.Event()
 
 
 @dataclass(frozen=True)
@@ -54,13 +64,19 @@ class Item:
 
 
 def bench_items(ids: Sequence[str]) -> list[Item]:
-    """The bench items to run, in order.
+    """The bench items to run, in order; idea files missing are written first.
 
     Raises:
-        ValueError: If an id has no idea file or no ratio.
+        ValueError: If an id is not in the test split's metadata.
     """
     root = home_dir() / BENCH
     meta = {m["id"]: m for m in read_json(root / "test_meta.json")}
+    if absent := [
+        i for i in ids if i in meta and not (root / "ideas" / f"{i}.md").is_file()
+    ]:
+        from figo.evaluation.paperbanana import write_ideas
+
+        write_ideas(root / "ideas", absent)
     items, missing = [], []
     for item_id in ids:
         idea = root / "ideas" / f"{item_id}.md"
@@ -69,7 +85,7 @@ def bench_items(ids: Sequence[str]) -> list[Item]:
             continue
         items.append(Item(item_id, idea, meta[item_id]["rounded_ratio"]))
     if missing:
-        raise ValueError(f"no idea file or ratio for {missing}; run `figo ideas` first")
+        raise ValueError(f"not in PaperBanana-Bench's test split: {missing}")
     return items
 
 
@@ -154,6 +170,64 @@ def finished(pack: Path) -> bool:
     return path.is_file() and read_json(path).get("result") is not None
 
 
+def running_pid(study: Study) -> int | None:
+    """The process id of ``study``'s batch if it is running, else ``None``."""
+    path = study.root / PID
+    try:
+        pid = int(path.read_text(encoding="utf-8"))
+        os.kill(pid, 0)
+    except (OSError, ValueError):
+        return None
+    return pid
+
+
+def run_study(
+    study: Study, items: Sequence[Item], model: str, thinking: str, jobs: int = 1
+) -> list[str]:
+    """Run each item not yet finished, ``jobs`` at a time; returns the items run.
+
+    The study holds this process's id while it runs, so ``figo batch stop``
+    (and pi's ``/figo-stop``) can find it; SIGTERM stops it between runs and
+    closes the runs in flight.
+    """
+    if (pid := running_pid(study)) is not None:
+        raise ValueError(f"study {study.name} is running already (process {pid})")
+    STOP.clear()
+    previous = signal.signal(signal.SIGTERM, lambda *_: STOP.set())
+    write_text_atomic(study.root / PID, str(os.getpid()))
+    done: list[str] = []
+
+    def one(item: Item) -> None:
+        pack = study.pack(item.id)
+        if STOP.is_set() or finished(pack):
+            return
+        run = run_in_pi(item, pack, model, thinking)
+        study.record(item.id, run)
+        done.append(item.id)
+        logger.info("%s: %s after %.0f s", item.id, run["ended_by"], run["wall_s"])
+
+    try:
+        with ThreadPoolExecutor(max(1, jobs)) as pool:
+            list(pool.map(one, items))
+    finally:
+        (study.root / PID).unlink(missing_ok=True)
+        signal.signal(signal.SIGTERM, previous)
+    return done
+
+
+def stop(study: Study) -> int:
+    """Tell ``study``'s running batch to stop; returns its process id.
+
+    Raises:
+        ValueError: If the study is not running.
+    """
+    pid = running_pid(study)
+    if pid is None:
+        raise ValueError(f"study {study.name} is not running")
+    os.kill(pid, signal.SIGTERM)
+    return pid
+
+
 def _lines(stream: Any, sink: queue.Queue[str | None]) -> None:
     for line in stream:
         sink.put(line)
@@ -167,7 +241,7 @@ def _events(
     a silent pi (a long image request) from blocking the deadline."""
     lines: queue.Queue[str | None] = queue.Queue()
     threading.Thread(target=_lines, args=(process.stdout, lines), daemon=True).start()
-    while (left := deadline - time.monotonic()) > 0:
+    while (left := deadline - time.monotonic()) > 0 and not STOP.is_set():
         try:
             line = lines.get(timeout=min(left, 5.0))
         except queue.Empty:
@@ -183,13 +257,13 @@ def _events(
 def run_in_pi(item: Item, pack: Path, model: str, thinking: str) -> dict[str, Any]:
     """One run of ``item`` in a fresh pi; returns its manifest entry.
 
-    A pack that exists already is resumed (``/paper <pack>``), so a batch cut
+    A pack that exists already is resumed (``/figo-paper <pack>``), so a batch cut
     off midway goes on from where each run stood.
     """
     target = [str(pack)] if (pack / "pack.json").is_file() else [
         str(item.idea), "--aspect", item.aspect, "--pack", str(pack)
     ]  # fmt: skip
-    message = " ".join(["/paper", *target, "--no-ask"])
+    message = " ".join(["/figo-paper", *target, "--no-ask"])
     command = [*PI, "--mode", "rpc", "--model", model, "--thinking", thinking]
     started, clock = now(), time.monotonic()
     process = subprocess.Popen(
@@ -227,7 +301,10 @@ def run_in_pi(item: Item, pack: Path, model: str, thinking: str) -> dict[str, An
                 ended_by = "figo exited"
                 break
         else:
-            ended_by = "pi exited" if process.poll() is not None else "timeout"
+            if STOP.is_set():
+                ended_by = "stopped"
+            else:
+                ended_by = "pi exited" if process.poll() is not None else "timeout"
     finally:
         if process.stdin is not None:
             process.stdin.close()

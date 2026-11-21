@@ -88,11 +88,11 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _paper(cwd: Path, *options: str, sessions: Path | None = None) -> Pi:
-    """pi with ``/paper`` sent: the spec phase of the toy idea."""
+    """pi with ``/figo-paper`` sent: the spec phase of the toy idea."""
     if shutil.which("pi") is None:
         pytest.skip("pi is not installed")
     running = Pi(cwd, sessions)
-    message = " ".join(["/paper", str(IDEA), "--stop-after-spec", *options])
+    message = " ".join(["/figo-paper", str(IDEA), "--stop-after-spec", *options])
     running.send({"id": "1", "type": "prompt", "message": message})
     return running
 
@@ -196,7 +196,7 @@ def test_resuming_a_pack_goes_back_to_its_session(tmp_path: Path, home: Path) ->
             {
                 "id": "r",
                 "type": "prompt",
-                "message": f"/paper {pack} --no-ask --stop-after-spec",
+                "message": f"/figo-paper {pack} --no-ask --stop-after-spec",
             }
         )
         pi.until_figo_exits()
@@ -221,7 +221,7 @@ def test_a_pack_without_its_session_opens_with_a_recap(
             {
                 "id": "r",
                 "type": "prompt",
-                "message": f"/paper {pack} --no-ask --stop-after-spec",
+                "message": f"/figo-paper {pack} --no-ask --stop-after-spec",
             }
         )
         titles = []
@@ -256,7 +256,14 @@ def test_a_task_cut_off_by_quitting_pi_is_paused_and_its_pack_kept(
     # The session reopened: it says the task is paused, and its model, told so,
     # still may not write into the pack.
     pi = Pi(
-        tmp_path, sessions, session=Path(session), env={"FIGO_FAUX_WRITE": str(spec)}
+        tmp_path,
+        sessions,
+        session=Path(session),
+        env={
+            "FIGO_FAUX_CALL": json.dumps(
+                {"name": "write", "arguments": {"path": str(spec), "content": "{}"}}
+            )
+        },
     )
     try:
         writes = []
@@ -283,3 +290,68 @@ def test_a_task_cut_off_by_quitting_pi_is_paused_and_its_pack_kept(
     assert writes and writes[0]["isError"] is True
     assert "read-only" in json.dumps(writes[0]["result"])
     assert (spec.read_bytes() if spec.is_file() else None) == before
+
+
+def _notes(pi: Pi, until: str) -> list[dict]:
+    """The notes figo writes into the session, up to the one titled ``until``."""
+    found = []
+    for event in pi.events():
+        entry = event.get("entry") or {}
+        if entry.get("customType") == "figo-note":
+            found.append(entry["data"])
+            if entry["data"]["title"].startswith(until):
+                return found
+        if event.get("method") == "confirm":
+            # The user says no to whatever asks first.
+            pi.send(
+                {"type": "extension_ui_response", "id": event["id"], "confirmed": False}
+            )
+    raise AssertionError(f"no note {until!r}; saw {found}")
+
+
+def test_figo_commands_run_from_pi_and_ask_before_acting(
+    tmp_path: Path, home: Path
+) -> None:
+    if shutil.which("pi") is None:
+        pytest.skip("pi is not installed")
+    pi = Pi(tmp_path)
+    try:
+        pi.send({"id": "1", "type": "prompt", "message": "/figo-memory list"})
+        (listed,) = _notes(pi, "/figo-memory list")
+        assert listed["markdown"].startswith("No memories yet")
+        # Publishing asks first; declined, nothing runs.
+        pi.send(
+            {"id": "2", "type": "prompt", "message": "/figo-memory publish repair-x"}
+        )
+        (declined,) = _notes(pi, "/figo-memory publish")
+        assert declined["lines"] == ["The user declined."]
+    finally:
+        pi.close()
+
+
+@pytest.mark.parametrize(
+    ("arguments", "error", "text"),
+    [({"command": "memory list"}, False, "No memories yet"),
+     ({"command": "pack check"}, True, "pack is required")],
+)  # fmt: skip
+def test_the_chat_model_runs_figo_commands_through_its_tool(
+    tmp_path: Path, home: Path, arguments: dict, error: bool, text: str
+) -> None:
+    if shutil.which("pi") is None:
+        pytest.skip("pi is not installed")
+    call = {"name": "figo_command", "arguments": arguments}
+    pi = Pi(tmp_path, env={"FIGO_FAUX_CALL": json.dumps(call)})
+    try:
+        pi.send({"id": "p", "type": "prompt", "message": "what do you remember?"})
+        for event in pi.events():
+            if (
+                event.get("type") == "tool_execution_end"
+                and event["toolName"] == "figo_command"
+            ):
+                break
+        else:
+            raise AssertionError("figo_command never ran")
+    finally:
+        pi.close()
+    assert event["isError"] is error
+    assert text in json.dumps(event["result"])

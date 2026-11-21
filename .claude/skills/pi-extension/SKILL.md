@@ -1,6 +1,6 @@
 ---
 name: pi-extension
-description: "Change figo's pi extension (`pi/figo/*.ts`) or its Python side (`figo/planner/pi.py`): commands like /paper and /ask, the JSON-lines protocol, phases, dialogs, and the hooks that enforce figo's run rules on pi's events. Use for any change under `pi/` or to how figo runs inside pi."
+description: "Change figo's pi extension (`pi/figo/*.ts`) or its Python side (`figo/planner/pi.py`): commands like /figo-paper and /figo-ask, the JSON-lines protocol, phases, dialogs, and the hooks that enforce figo's run rules on pi's events. Use for any change under `pi/` or to how figo runs inside pi."
 ---
 
 # Change the pi extension
@@ -14,14 +14,22 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
 
 | Concern | File |
 | --- | --- |
-| Commands (`/paper`, `/ask`, `/stop`), pi event hooks, tool registration, status line | `pi/figo/index.ts` |
+| Commands (`/figo-paper`, `/figo-ask`, `/figo-stop`), pi event hooks, tool registration, status line | `pi/figo/index.ts` |
 | The figo child process and its JSON-RPC | `pi/figo/bridge.ts` ↔ `figo/planner/pi.py` (`Bridge`, `connect`) |
 | One agent phase (spec, draw) in the open session | `pi/figo/phase.ts` ↔ `PiPlanner.solve` |
-| Side model calls (`/ask`, the visual review `consult`) | `pi/figo/side.ts` ↔ `PiPlanner.consultant` |
+| Side model calls (`/figo-ask`, the visual review `consult`) | `pi/figo/side.ts` ↔ `PiPlanner.consultant` |
 | Questions, pictures, notes the user sees | `pi/figo/ui.ts` ↔ `BridgeAsker` |
+| `/figo-<group>` commands, pickers, confirmations, the `figo_command` tool | `pi/figo/commands.ts` ↔ `figo/cli/catalog.py`, `figo/cli/groups/` |
+| The catalog read from `figo commands`, choices from `figo choices` | `pi/figo/catalog.ts` |
+| Running one figo command (front, background, detached) | `pi/figo/jobs.ts` ↔ `figo/cli/output.py` (`--json`) |
 
 ## Rules that must hold
 
+- **A new figo command is Python only.** Declare it in its group under
+  `figo/cli/groups/` (parser, handler reporting through `output.show`, and
+  an `Action` with its level, effect, and argument sources); pi lists it as
+  `/figo-<group>` without TypeScript. Anything that costs money or changes
+  data is `level="confirm"` with its `effect` named.
 - **Python stays the pipeline's owner.** pi is a front end: never move
   pipeline, gate, or resume logic into TypeScript. A new feature that both
   sides see is a new protocol method; define it in the `pi.py` docstring
@@ -40,7 +48,7 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
   user's AGENTS.md and skills must not leak into a phase.
 - **Survive `/reload`, `/new`, and quit.** pi unloads the extension then: every
   `ctx` it gave is stale (`live` in `index.ts`). Late messages and figo's exit
-  must not touch them, and `/paper packs/<pack>` must resume the run.
+  must not touch them, and `/figo-paper packs/<pack>` must resume the run.
 - **One task, one pi session**, named `figo · <pack>`; `pack.json`'s
   `pi_session` points back to it.
 - Product text in the UI is English; keep dialogs short and put long text in
@@ -55,7 +63,7 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
    real extension, figo as the child, and the scripted fake model
    `tests/fixtures/pi_scripted_model.ts`. It skips when pi is not installed,
    so say so if it skipped. Extend the fake model's script for new behavior.
-4. Ask the user to check it in a live pi: `/reload`, then `/paper` on a
+4. Ask the user to check it in a live pi: `/reload`, then `/figo-paper` on a
    small idea (or a resumed pack) to see dialogs, pictures, and the status
    line. Tested with pi 1.5.2;
    `figo doctor` reports the installed version.

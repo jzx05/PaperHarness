@@ -1,6 +1,6 @@
 ---
 name: run-figure
-description: Prepare one real figo run in pi (paper, arXiv ID, LaTeX project, or brief), hand the user the exact `/paper` command, and afterwards inspect the pack and report the blueprint, the compiled and final figures, the gate verdict, time, and cost. Use when the user wants to run a real figure, try a change on a real input, or get a report on a finished pack.
+description: Prepare one real figo run in pi (paper, arXiv ID, LaTeX project, or brief), hand the user the exact `/figo-paper` command, and afterwards inspect the pack and report the blueprint, the compiled and final figures, the gate verdict, time, and cost. Use when the user wants to run a real figure, try a change on a real input, or get a report on a finished pack.
 ---
 
 # Run one real figure
@@ -9,13 +9,14 @@ A real run spends money and time: several image-model calls plus two agent
 sessions, about US$4 and 20 minutes for a dense 3:1 figure (2026-11). State
 the estimate before the user starts one. It changes no code.
 
-You cannot start the run yourself: `/paper` is an extension command the user
+You cannot start the run yourself: `/figo-paper` is an extension command the user
 types, and while it runs pi's model is figo's agent, not you. Your part is
 before and after.
 
 ## Before: prepare the command
 
-1. Run `figo doctor` and fix what it reports: `config.toml` with at least one
+1. Run `doctor` with `figo_command` (or have the user type `/figo-doctor`)
+   and fix what it reports: `config.toml` with at least one
    `[[image.models]]`, the review model, the browser, the pi extension. Never
    print a key while checking.
 2. Network: unset `ALL_PROXY all_proxy`. If HTTPS to the relay fails with
@@ -33,10 +34,10 @@ before and after.
 4. Give the user one line to type:
 
    ```text
-   /paper <input> --aspect <W:H> [--no-ask] [--pack packs/<YYYYMMDD>-<name>]
+   /figo-paper <input> --aspect <W:H> [--no-ask] [--pack packs/<YYYYMMDD>-<name>]
    ```
 
-   `/paper packs/<pack>` resumes a pack that stopped.
+   `/figo-paper packs/<pack>` resumes a pack that stopped.
 
 ## After: inspect, then report
 
@@ -64,7 +65,7 @@ Report in this shape:
   problem with its likely cause and the fix it suggests (prompt, skill, code,
   or threshold). Use `/skill:diagnose-run` when the cause is not obvious.
 - **Cost**: time and US$ per phase and in total.
-- **Open**: what waits for the user's decision (`figo decide`).
+- **Open**: what waits for the user's decision (`/figo-pack decide`).
 
 Record a run worth remembering (a new failure, a record, a regression) in
 `docs/roadmap.md` under the milestone it bears on.

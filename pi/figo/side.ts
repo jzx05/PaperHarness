@@ -1,4 +1,4 @@
-// Model calls beside the agent, with pi's own models: /ask (a side question
+// Model calls beside the agent, with pi's own models: /figo-ask (a side question
 // about the task) and consult (figo's visual review). Neither enters the
 // agent's context; each answer is shown as a transcript note.
 
@@ -59,7 +59,7 @@ function attach(file: Attached): (TextContent | ImageContent)[] {
 	return [{ type: "text", text: `${file.name}:\n\n${Buffer.from(file.data, "base64").toString("utf-8")}` }];
 }
 
-/** /ask: a quick model answers from the task state, the brief, and the latest messages. */
+/** /figo-ask: a quick model answers from the task state, the brief, and the latest messages. */
 export function answer(ctx: ExtensionContext, question: string, state: string, brief: string): Promise<Reply> {
 	const material = [state, `# The brief\n${read(brief) || "(not written yet)"}`, `# The session's latest messages\n${recent(ctx)}`];
 	return complete(ctx, [{ type: "text", text: question }], {

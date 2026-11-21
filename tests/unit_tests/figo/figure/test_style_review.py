@@ -235,8 +235,8 @@ def test_the_command_line_takes_references_a_preset_and_favorites(
     pack = Pack.open(root)
     assert status == 0 and pack.options.style_preset == "line-art"
     assert (pack.references_dir / "ref-1.png").is_file()
-    assert main(["favorite", str(root), "c1"]) == 0
-    kept = json.loads(capsys.readouterr().out)["favorite"]
+    assert main(["--json", "favorite", str(root), "c1"]) == 0
+    kept = json.loads(capsys.readouterr().out)["data"]["favorite"]
     assert Path(kept).is_file()
     with pytest.raises(SystemExit):
         main(["new", str(TOY_PAPER), "--ref", str(tmp_path / "missing.png"),
