@@ -1,6 +1,6 @@
 """What the user gave as the paper: decide whether it is a PDF, an idea, LaTeX, or an arXiv ID.
 
-``figo new`` and ``/paper`` take one string. A path that exists is a
+``figo new`` and ``/figo-paper`` take one string. A path that exists is a
 path, whatever it looks like: a folder named ``2605.11987`` is a project, not a
 download. Only a string that is not a path and reads as an arXiv ID or URL goes
 to arXiv. Anything else says what is accepted, so a typo in a file name is

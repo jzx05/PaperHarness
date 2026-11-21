@@ -23,6 +23,9 @@ dist/
 /devset
 /preferences/
 /config.toml
+# A running bench batch's process id and log, beside its committed record.
+/evaluations/*/run.pid
+/evaluations/*/run.log
 
 uv.lock
 .claude/settings.local.json

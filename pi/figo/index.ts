@@ -1,4 +1,5 @@
-// figo in pi: `/paper <input>` draws a method figure in this session.
+// figo in pi: `/figo-paper <input>` draws a method figure in this session,
+// and /figo-<group> runs figo's other commands (commands.ts).
 //
 // figo (Python) runs the pipeline as a child process (bridge.ts); this
 // extension is its front end. It answers figo's questions in dialogs, shows
@@ -14,6 +15,8 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Bridge } from "./bridge.ts";
+import { Catalog } from "./catalog.ts";
+import { FigoCommands } from "./commands.ts";
 import { answer, type Attached, consult } from "./side.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { ask, Drawing, note, type Progress, progressNote, type Question, type Reply, registerRenderers } from "./ui.ts";
@@ -33,7 +36,7 @@ const TASK = "figo-task";
 const INTERJECTIONS =
 	"The user can write to you while you work. When a message from the user arrives, " +
 	"answer it in a sentence or two first, then go on with the task.";
-const USAGE = "/paper <arXiv ID | PDF | LaTeX project | idea.md | pack folder> [figo new options]";
+const USAGE = "/figo-paper <arXiv ID | PDF | LaTeX project | idea.md | pack folder> [figo new options]";
 
 /** The checkout's own environment first, so the extension and figo come from one commit. */
 function figoCommand(): string {
@@ -109,7 +112,7 @@ export default function figo(pi: ExtensionAPI): void {
 	/** What figo is doing (the status line's step), and the question waiting for the user. */
 	let step = "";
 	let asking: string | undefined;
-	/** A pack whose task stopped with the pi that ran it; /paper continues it. */
+	/** A pack whose task stopped with the pi that ran it; /figo-paper continues it. */
 	let paused: string | undefined;
 
 	const status = (text: string | undefined) => {
@@ -165,7 +168,7 @@ export default function figo(pi: ExtensionAPI): void {
 
 	/** figo's first word on a run: which pack, and where it stands. The session takes
 	 * the pack's name, and figo records the session file in the pack, so a later
-	 * `/paper <pack>` can come back here. */
+	 * `/figo-paper <pack>` can come back here. */
 	function opened({ pack: root, progress }: { pack: string; progress: Progress }): { session_file?: string } {
 		packRoot = root;
 		pack = basename(root);
@@ -215,7 +218,7 @@ export default function figo(pi: ExtensionAPI): void {
 			"# Figure task paused",
 			`This session ran a figure task on ${root}; it stopped when the pi running it closed.`,
 			"figo is not running: its tools (preview_layout, render, submit_layout, ...) are unavailable and the pack is read-only.",
-			`Do not continue the task yourself. If the user wants it continued, tell them to type: /paper ${root}`,
+			`Do not continue the task yourself. If the user wants it continued, tell them to type: /figo-paper ${root}`,
 		].join("\n");
 	}
 
@@ -283,7 +286,7 @@ export default function figo(pi: ExtensionAPI): void {
 			if (midPhase && ui && !ui.isIdle()) ui.abort();
 			endDrawing();
 			status(undefined);
-			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/paper ${packRoot} continues from here`] : [] });
+			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/figo-paper ${packRoot} continues from here`] : [] });
 			else if (code !== 0) note(pi, { title: `figo failed (exit ${code})`, lines: task.tail() });
 		});
 	}
@@ -294,22 +297,41 @@ export default function figo(pi: ExtensionAPI): void {
 		return new Text(expanded ? `${title}\n${message.content}` : title, 1, 0);
 	});
 
-	pi.registerCommand("paper", {
-		description: `Draw a method figure: ${USAGE}`,
+	const catalog = new Catalog(figoCommand(), ROOT);
+	const commands = new FigoCommands(pi, catalog, figoCommand(), ROOT, split);
+	commands.register();
+
+	/** What /figo-paper runs on when nothing was typed: a pack to go on with, or a paper or idea. */
+	async function pickInput(ctx: ExtensionContext): Promise<string | undefined> {
+		const packs = (await catalog.choices("pack")).filter((p) => p.description !== "passed");
+		const TYPE = "A paper or idea… (arXiv ID, PDF, LaTeX project, idea.md)";
+		const labels = [TYPE, ...packs.map((p) => `Go on with ${p.label}  ·  ${p.description}`)];
+		const picked = await ctx.ui.select("Draw a method figure", labels);
+		if (picked === undefined) return undefined;
+		if (picked === TYPE) return (await ctx.ui.input("Paper or idea"))?.trim() || undefined;
+		return packs[labels.indexOf(picked) - 1].value;
+	}
+
+	pi.registerCommand("figo-paper", {
+		description: `Draw a method figure, or go on with a pack: ${USAGE}`,
 		handler: async (args, ctx) => {
 			ui = ctx;
-			if (bridge) return ctx.ui.notify("A figure task is running; /stop ends it.", "warning");
-			const [input, ...options] = split(args);
-			if (!input) return ctx.ui.notify(`Usage: ${USAGE}`, "info");
+			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it.", "warning");
+			const typed = split(args);
+			const input = typed[0] ?? (await pickInput(ctx));
+			const options = typed.slice(1);
+			if (!input) return;
+			// A picked path goes on as one argument, spaces and all.
+			if (!typed.length) args = `"${input}"`;
 			const path = resolve(ctx.cwd, input);
 			const resuming = existsSync(join(path, "pack.json"));
 			const previous = resuming ? piSession(path) : undefined;
 			const current = ctx.sessionManager.getSessionFile();
 			if (previous && previous !== current && existsSync(previous)) {
-				// Go back to the session the pack ran in and run /paper there, in
+				// Go back to the session the pack ran in and run /figo-paper there, in
 				// the new runtime: this one is stale once the session switches.
 				const switched = await ctx.switchSession(previous, {
-					withSession: (next) => next.sendUserMessage(`/paper ${args}`, { expandPromptTemplates: true }),
+					withSession: (next) => next.sendUserMessage(`/figo-paper ${args}`, { expandPromptTemplates: true }),
 				});
 				if (!switched.cancelled) return;
 			}
@@ -318,30 +340,41 @@ export default function figo(pi: ExtensionAPI): void {
 		},
 	});
 
-	pi.registerCommand("ask", {
+	pi.registerCommand("figo-ask", {
 		description: "Ask about the figure task; a quick model answers without interrupting the agent",
 		handler: async (args, ctx) => {
 			const question = args.trim();
-			if (!question) return ctx.ui.notify("Usage: /ask <question>", "info");
+			if (!question) return ctx.ui.notify("Usage: /figo-ask <question>", "info");
 			const state = bridge ? taskState() : "No figure task is running.";
 			try {
 				const reply = await answer(ctx, question, state, packRoot && join(packRoot, "notes", "brief.md"));
 				spent += reply.cost;
 				status(step);
-				note(pi, { title: `/ask ${question}`, markdown: reply.text });
+				note(pi, { title: `/figo-ask ${question}`, markdown: reply.text });
 			} catch (error) {
-				ctx.ui.notify(`/ask failed: ${error instanceof Error ? error.message : String(error)}`, "error");
+				ctx.ui.notify(`/figo-ask failed: ${error instanceof Error ? error.message : String(error)}`, "error");
 			}
 		},
 	});
 
-	pi.registerCommand("stop", {
-		description: "Stop the figure task; /paper <pack> continues it later",
+	pi.registerCommand("figo-stop", {
+		description: "Stop the figure task, a background command, or a bench study; each goes on when run again",
 		handler: async (_args, ctx) => {
-			if (!bridge) return ctx.ui.notify("No figure task is running.", "info");
-			stopping = true;
-			bridge.stop();
-			if (!ctx.isIdle()) ctx.abort();
+			const task = bridge;
+			const running = [
+				...(task
+					? [{ label: `the figure task${pack ? ` on ${pack}` : ""}`, stop: () => {
+							stopping = true;
+							task.stop();
+							if (!ctx.isIdle()) ctx.abort();
+						} }]
+					: []),
+				...(await commands.stoppables(ctx)),
+			];
+			if (!running.length) return ctx.ui.notify("Nothing of figo's is running.", "info");
+			const labels = running.map((r) => r.label);
+			const picked = running.length === 1 ? labels[0] : await ctx.ui.select("Stop which?", labels);
+			if (picked !== undefined) await running[labels.indexOf(picked)].stop();
 		},
 	});
 
@@ -351,7 +384,7 @@ export default function figo(pi: ExtensionAPI): void {
 		if (paused) {
 			note(pi, {
 				title: "Figure task paused",
-				lines: [`It stopped when the pi running it closed. /paper ${paused} continues it.`],
+				lines: [`It stopped when the pi running it closed. /figo-paper ${paused} continues it.`],
 			});
 		}
 	});
@@ -390,7 +423,7 @@ export default function figo(pi: ExtensionAPI): void {
 		if (!phase && write) {
 			const path = resolve(ctx.cwd, (event.input as { path?: string }).path ?? "");
 			if (inPack(path)) {
-				const resume = paused ? ` /paper ${paused} continues the task.` : "";
+				const resume = paused ? ` /figo-paper ${paused} continues the task.` : "";
 				return { block: true, reason: `No figure task is running, so its pack is read-only.${resume}` };
 			}
 			return;

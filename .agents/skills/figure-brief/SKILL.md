@@ -1,13 +1,13 @@
 ---
 name: figure-brief
-description: Interview the user about a method figure they want, in rounds of numbered questions with recommended answers, and write a complete English brief (with a distilled image prompt) that `/paper <brief.md>` takes as its idea. Use when the user wants to plan a figure, says "grill me about the figure", or brings a rough or long image prompt to refine.
+description: Interview the user about a method figure they want, in rounds of numbered questions with recommended answers, and write a complete English brief (with a distilled image prompt) that `/figo-paper <brief.md>` takes as its idea. Use when the user wants to plan a figure, says "grill me about the figure", or brings a rough or long image prompt to refine.
 ---
 
 # Figure brief
 
 figo asks a few questions itself (the spec session's `intent` skill). A
 planning conversation here goes deeper and costs far less to iterate. The
-result is one Markdown file the user runs with `/paper <brief.md>`; the spec
+result is one Markdown file the user runs with `/figo-paper <brief.md>`; the spec
 session treats it as the user's intent and distills it into the image
 prompts (`figo/figure/skills/image-prompt/SKILL.md`).
 
@@ -64,5 +64,5 @@ project, never inside `packs/`. Sections:
 Show the brief, apply the user's corrections, then give the command:
 
 ```text
-/paper <brief.md> --aspect <W:H>
+/figo-paper <brief.md> --aspect <W:H>
 ```

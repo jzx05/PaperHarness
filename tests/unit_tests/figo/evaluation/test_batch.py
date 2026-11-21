@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -50,11 +51,25 @@ def fake_pi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return log
 
 
-def test_an_item_needs_its_idea_and_ratio(bench: Path) -> None:
-    (item,) = batch.bench_items(["test_1"])
-    assert item.aspect == "21:9" and item.idea.name == "test_1.md"
-    with pytest.raises(ValueError, match="test_2"):
-        batch.bench_items(["test_1", "test_2"])
+def test_an_item_gets_its_idea_written_and_its_ratio(
+    bench: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from figo.evaluation import paperbanana
+
+    written = []
+
+    def write_ideas(out: Path, ids: list[str]) -> list[Path]:
+        written.extend(ids)
+        for item_id in ids:
+            (out / f"{item_id}.md").write_text("# Idea\n", encoding="utf-8")
+        return [out / f"{i}.md" for i in ids]
+
+    monkeypatch.setattr(paperbanana, "write_ideas", write_ideas)
+    first, second = batch.bench_items(["test_1", "test_2"])
+    assert written == ["test_2"]  # only the missing idea is written
+    assert (first.aspect, second.aspect) == ("21:9", "1:1")
+    with pytest.raises(ValueError, match="test_9"):
+        batch.bench_items(["test_9"])
 
 
 def test_a_run_is_one_paper_command_in_a_fresh_pi(bench: Path, fake_pi: Path) -> None:
@@ -72,7 +87,7 @@ def test_a_run_is_one_paper_command_in_a_fresh_pi(bench: Path, fake_pi: Path) ->
         "high",
     ]
     assert seen["prompt"]["message"] == (
-        f"/paper {item.idea} --aspect 21:9 --pack {study.pack('test_1')} --no-ask"
+        f"/figo-paper {item.idea} --aspect 21:9 --pack {study.pack('test_1')} --no-ask"
     )
     # Nothing is left waiting on a question.
     assert seen["answer"] == {
@@ -85,7 +100,7 @@ def test_a_run_is_one_paper_command_in_a_fresh_pi(bench: Path, fake_pi: Path) ->
     (study.pack("test_1") / "pack.json").write_text("{}", encoding="utf-8")
     batch.run_in_pi(item, study.pack("test_1"), "prov/model", "high")
     resumed = json.loads(fake_pi.read_text(encoding="utf-8"))["prompt"]["message"]
-    assert resumed == f"/paper {study.pack('test_1')} --no-ask"
+    assert resumed == f"/figo-paper {study.pack('test_1')} --no-ask"
 
 
 def test_a_study_keeps_its_conditions_and_no_keys(
@@ -145,3 +160,28 @@ def test_the_report_reads_packs_not_claims(isolated_home: Path) -> None:
     assert (totals["runs"], totals["passed"], totals["with_result"]) == (2, 1, 1)
     assert totals["mean_score"] == 62.5
     assert "test_2" in batch.table(rows)
+
+
+def test_a_running_batch_is_found_by_its_study_and_stops_between_runs(
+    bench: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    study = batch.Study("s4")
+    study.root.mkdir(parents=True)
+    items = batch.bench_items(["test_1", "test_1"])
+    seen = []
+
+    def run(item, pack, model, thinking):
+        # While it runs, the study names this process; then it is told to stop.
+        seen.append(batch.running_pid(study))
+        batch.STOP.set()
+        return {"pack": str(pack), "wall_s": 1.0, "ended_by": "figo exited"}
+
+    monkeypatch.setattr(batch, "run_in_pi", run)
+    try:
+        done = batch.run_study(study, items, "prov/model", "medium")
+    finally:
+        batch.STOP.clear()  # process-wide: later tests run unstopped
+    assert seen == [os.getpid()] and done == ["test_1"]  # the second never starts
+    assert batch.running_pid(study) is None  # the id goes with the run
+    with pytest.raises(ValueError, match="not running"):
+        batch.stop(study)

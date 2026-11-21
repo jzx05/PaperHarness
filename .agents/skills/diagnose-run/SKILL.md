@@ -53,9 +53,9 @@ only inherit it.
 
 Use the cheapest check that shows the symptom, run it, and quote the output:
 
-- **Gate**: `figo check <pack>` re-judges the current `figure.svg`. To judge
-  an older revision, copy the pack to `/tmp` and put that revision's
-  `figure.svg` in place; never change the original pack.
+- **Gate**: `figo_command` `pack check <pack>` re-judges the current
+  `figure.svg`. To judge an older revision, copy the pack to `/tmp` and put
+  that revision's `figure.svg` in place; never change the original pack.
 - **Prompt or skill**: compare `system_prompt.md` and the skill text with
   what the agent did in the transcript. Model behavior is one sample per
   run; say so, and suggest a rerun with `/skill:run-figure` if more evidence

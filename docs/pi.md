@@ -1,9 +1,9 @@
 # 在 pi 里用 figo
 
-figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/paper <论文>`，就在当前会话里跑完整个流程。你在这里回答澄清问题、看蓝本候选并挑选、看着 agent 画图，随时可以插话。`figo new` 等命令行子命令照常可用（`--planner pi` 的运行只能由扩展启动，在普通终端里直接跑会被拒绝）。
+figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑完整个流程。你在这里回答澄清问题、看蓝本候选并挑选、看着 agent 画图，随时可以插话。`figo new` 等命令行子命令照常可用（`--planner pi` 的运行只能由扩展启动，在普通终端里直接跑会被拒绝）。
 
 需求在 2026-11-19 定下：
-- 名字先叫 figo，扩展的命令是 `/paper`；
+- 名字先叫 figo，扩展的命令是 `/figo-paper`；
 - 每个阶段的上下文是新的，但留在同一个窗口里；
 - 插话随时都可以；
 - 用 pi 当前选中的模型；
@@ -34,13 +34,33 @@ figo doctor                               # 逐项自检，缺什么给出修复
 
 | 命令 | 作用 |
 |---|---|
-| `/paper 2401.12345` | 新建任务。参数同 `figo new`：PDF、arXiv 编号、LaTeX 工程、idea（`.md`），后面可以跟 `figo new` 的选项，比如 `--aspect 16:9`、`--no-ask` |
-| `/paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和画图过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、最新渲染图、下一步） |
-| `/ask <问题>` | 旁路提问：用另一个快速模型（Sonnet 5.5）立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它 |
-| `/stop` | 结束任务。素材包保留，之后用上一条命令接着跑 |
+所有命令都以 `/figo-` 开头（2026-11-21 起，原来的 `/paper`、`/ask`、`/stop` 改名），输入 `/figo-` 就能列出全部。
+
+| 命令 | 作用 |
+|---|---|
+| `/figo-paper` | 不带参数时让你选：接着跑一个没完成的素材包，或者输入论文、idea |
+| `/figo-paper 2401.12345` | 新建任务。参数同 `figo new`：PDF、arXiv 编号、LaTeX 工程、idea（`.md`），后面可以跟 `figo new` 的选项，比如 `--aspect 16:9`、`--no-ask` |
+| `/figo-paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和画图过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、最新渲染图、下一步） |
+| `/figo-ask <问题>` | 旁路提问：用另一个快速模型（Sonnet 5.5）立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它 |
+| `/figo-stop` | 停下正在跑的：画图任务、后台命令、脱离 pi 跑的评测批次；同时有几个时让你选。素材包和评测都能接着跑 |
+| `/figo-pack` | 一个素材包：`check`（用门槛重新判）、`decide`（采用或不采用）、`favorite`（收藏图） |
+| `/figo-icons` | 图标：`search`（检索精选库，带编号拼图）、`build`（建全库，后台）、`curate`（按清单生成精选库） |
+| `/figo-memory` | 修复配方：`list`、`extract`、`verify`（后台）、`publish`（[memory.md](memory.md)） |
+| `/figo-batch` | 评测：`run`（脱离 pi 独立运行，退出 pi 也不停）、`report`、`judge`（裁判打分，后台）、`stop` |
+| `/figo-eval` | 单张图和 PaperBanana 原图对比打分（后台） |
+| `/figo-library` | 范例库：`list`、`label`、`analyze`（后台）、`import`、`prune` |
+| `/figo-doctor` | 检查环境 |
 | Enter（agent 工作时） | 插话：等当前这一轮回复和它的工具调用做完，交给下一轮。阶段的提示词要求 agent 先用一两句话回你，再继续任务 |
 | Alt+Enter | 留言：等整个阶段做完再交给 agent |
 | Esc | pi 原本的行为：打断 agent 正在做的事，任务还在。你可以插话，也可以让它继续 |
+
+`/figo-pack` 到 `/figo-doctor` 这些命令（`pi/figo/commands.ts`）：
+
+- **命令从 figo 自己的目录生成**：`figo commands` 列出每组的操作、参数、候选从哪来、级别、是否后台（`figo/cli/catalog.py`，各组的定义和命令行写在一起，在 `figo/cli/groups/`）。扩展启动时读一次，按组注册成 `/figo-<组>`；命令行加了操作，pi 里自动有。
+- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、研究名、记忆、题目……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。`batch run` 的 `--model` 默认是 pi 当前的模型。
+- **级别**：只读的直接执行；花钱、耗时、改数据的先弹确认框，写明后果和完整命令，拒绝就不执行。
+- **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，状态栏显示它日志的最后一行；`batch run` 用独立的进程组脱离 pi 运行，日志在 `evaluations/<研究名>/run.log`，进程号在 `run.pid`，`/figo-stop` 或 `/figo-batch stop` 能停它。
+- **模型也能用**：`figo_command` 工具让聊天里的模型调用同一套命令（比如你说"看看基线跑得怎样"），确认规则一样。画图阶段只开这个阶段自己的工具，不开它。
 
 一次任务里能看到这些：
 - 状态栏：`figo · 素材包 · 阶段 · 花费`；
@@ -59,7 +79,7 @@ Python 仍是流水线的主控，pi 只是它的前端。扩展把 figo 作为�
 
 ```
 pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
-  /paper → 启动子进程            ─────▶   pipeline.run(...)（不改）
+  /figo-paper → 启动子进程            ─────▶   pipeline.run(...)（不改）
   ask → 弹出选择框               ◀─────   BridgeAsker（一种 Asker）
   session → 跑一个 agent 阶段    ◀─────   PiPlanner（一个 planner 后端）
   工具调用 → call_tool            ─────▶   toolkit.execute_tool
@@ -84,9 +104,9 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 | 门槛不过就打回 | `agent_before_settle`：调用 `before_stop`，有意见就作为消息发回并继续 | `Toolkit.before_stop` |
 
 - **阶段什么时候结束**：gate 放行之后，pi 进入 `agent_settled`，并且这次不是用户按 Esc 打断的。按 Esc 打断的那次不算结束，等你插话或者让它继续。
-- **会话和素材包互相记着**：`/paper` 把 pi 会话命名为 `figo · <素材包>`，`/resume` 列表里一眼就能找到；figo 把会话文件的路径记进 `pack.json` 的 `pi_session`，接着跑时按它切回去。
-- **退出 pi 会带走任务**（2026-11-20）：figo 是 pi 的子进程，退出 pi、`/new` 或 `/reload` 都会结束正在跑的任务。重开这个会话（`pi --continue`、`/resume`）不会让任务接着跑，要输入 `/paper packs/<素材包>`。为了不让人和模型误以为任务还在：
-  - 扩展在会话里记一条 `figo-task`（素材包路径和是否在跑）：任务开始时记"在跑"，figo 正常退出时记"停了"。pi 被关掉时写不进去，所以重开会话看到最后一条是"在跑"，就知道任务是被中断的。这时会话开头显示 "Figure task paused" 和接续命令，模型的系统提示也写明 figo 的工具不可用、要用户输入 `/paper`。
+- **会话和素材包互相记着**：`/figo-paper` 把 pi 会话命名为 `figo · <素材包>`，`/resume` 列表里一眼就能找到；figo 把会话文件的路径记进 `pack.json` 的 `pi_session`，接着跑时按它切回去。
+- **退出 pi 会带走任务**（2026-11-20）：figo 是 pi 的子进程，退出 pi、`/new` 或 `/reload` 都会结束正在跑的任务。重开这个会话（`pi --continue`、`/resume`）不会让任务接着跑，要输入 `/figo-paper packs/<素材包>`。为了不让人和模型误以为任务还在：
+  - 扩展在会话里记一条 `figo-task`（素材包路径和是否在跑）：任务开始时记"在跑"，figo 正常退出时记"停了"。pi 被关掉时写不进去，所以重开会话看到最后一条是"在跑"，就知道任务是被中断的。这时会话开头显示 "Figure task paused" 和接续命令，模型的系统提示也写明 figo 的工具不可用、要用户输入 `/figo-paper`。
   - 没有阶段在跑时，pi 自己的 `write`、`edit` 不能写进任何素材包（往上找到有 `pack.json` 的目录就算）。冻结的规格因此不会在任务之外被改动。
   - figo 在某个阶段中途意外退出时，扩展同时中断 agent 当前这一轮，免得它继续调用已经移除的工具。
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。

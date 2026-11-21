@@ -1,0 +1,117 @@
+"""``figo check``, ``decide``, and ``favorite``: one pack's verdict and outcome.
+
+pi shows them as ``/figo-pack <action>``, the pack picked first.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import Any
+
+from figo.cli import args as types
+from figo.cli.catalog import Action, Arg
+from figo.cli.output import fields, show, table
+from figo.pack import Pack
+
+PACK = Arg("pack", "Which pack?", source="pack")
+HELP = {"pack": "one pack: check it with the gate, decide on it, keep a favorite"}
+ACTIONS = (
+    Action("pack", "check", ("check",), "judge the pack's current figure.svg with the gate",
+           (PACK,)),
+    Action("pack", "decide", ("decide",), "accept or reject a figure left for you to decide",
+           (PACK, Arg("choice", "Accept or reject it?", options=("accept", "reject")),
+            Arg("--note", "Why? (for the report)", required=False)),
+           level="confirm", effect="records your decision in the pack and its report; "
+           "accepting copies the figure to the pack's --copy-to"),
+    Action("pack", "favorite", ("favorite",), "keep a pack's image in your style favorites",
+           (PACK, Arg("candidate", "Which candidate? (none: the blueprint, else the figure)",
+                      source="candidate", required=False)),
+           level="confirm", effect="adds the image to preferences/ (style references)"),
+)  # fmt: skip
+
+
+def register(commands: Any) -> None:
+    decide = commands.add_parser("decide", help="accept or reject a delivered figure")
+    decide.add_argument("pack", type=Path)
+    decide.add_argument("choice", choices=("accept", "reject"))
+    decide.add_argument("--note", default="", help="why, for the report")
+    decide.add_argument(
+        "--copy-to",
+        type=types.copy_target,
+        help="where to copy an accepted figure (default: the pack's --copy-to)",
+    )
+    decide.set_defaults(handler=_decide)
+
+    favorite = commands.add_parser(
+        "favorite", help="keep a pack's image in your favorites (style references)"
+    )
+    favorite.add_argument("pack", type=Path)
+    favorite.add_argument(
+        "candidate",
+        nargs="?",
+        help="a blueprint candidate such as c1 (default: the blueprint, else the figure)",
+    )
+    favorite.set_defaults(handler=_favorite)
+
+    check = commands.add_parser(
+        "check", help="judge the pack's current figure.svg with the gate"
+    )
+    check.add_argument("pack", type=Path)
+    check.set_defaults(handler=_check)
+
+
+def _decide(args: argparse.Namespace) -> int:
+    from figo.figure import pipeline
+
+    pack = Pack.open(args.pack)
+    copied = pipeline.decide(pack, args.choice, note=args.note, copy_to=args.copy_to)
+    outcome = {"pack": str(pack.root), "status": pack.status,
+               "copied_to": str(copied) if copied else None, "report": str(pack.report_path)}  # fmt: skip
+    show(fields(outcome), outcome)
+    return 0
+
+
+def _favorite(args: argparse.Namespace) -> int:
+    from figo.figure.style import add_favorite
+
+    kept = add_favorite(Pack.open(args.pack), args.candidate)
+    show(f"Kept as a favorite: {kept}", {"favorite": str(kept)}, images=[kept])
+    return 0
+
+
+def _check(args: argparse.Namespace) -> int:
+    from figo.canvas.render import open_renderer
+    from figo.figure import pipeline
+    from figo.figure.spec import load_spec
+
+    pack = Pack.open(args.pack)
+    if not pack.source_path.is_file():
+        raise FileNotFoundError(f"{pack.root.name} has no figure.svg yet")
+    spec = load_spec(pack.spec_path) if pack.spec_frozen else None
+    with open_renderer() as renderer:
+        # Opening the toolkit records the current source as a revision if it changed.
+        toolkit = pipeline.figure_toolkit(pack, spec, renderer)
+        try:
+            verdict = toolkit.final_verdict()
+        finally:
+            toolkit.close()
+    revision = pack.history.get(verdict.revision)
+    directory = pack.history.directory(revision.index)
+    summary = {
+        "pack": str(pack.root),
+        "revision": revision.index,
+        "browser": revision.summary.get("browser"),
+        **verdict.to_dict(limit=40),
+        "files": [str(directory / name) for name in revision.files],
+    }
+    head = f"**Gate {'passed' if verdict.passed else 'failed'}** on revision {revision.index} of {pack.root.name}"
+    findings = (
+        table(verdict.findings, ["severity", "check", "message"])
+        if verdict.findings
+        else ""
+    )
+    render = directory / "render.png"
+    show("\n\n".join(filter(None, [head, findings])), summary,
+         images=[render] if render.is_file() else [])  # fmt: skip
+    return 0 if verdict.passed else 1

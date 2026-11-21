@@ -9,7 +9,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 | M0 打地基 | 清理旧结构，切换到 Linux 和 Chromium，修好认证 | 单元测试在 Linux 上全部通过；离线演示用 Chromium 渲染出图 | 完成 |
 | M1 核心闭环 | 论文 PDF 或 idea（可附草图）→ 冻结规格 → 快速版（gpt-image-2）→ 画 SVG（三条强制规则）→ 硬门槛 → 导出 → 素材包 | 三篇入门论文遮掉原图各跑一遍；再挑一篇拿原图当草图跑一遍 | 完成 |
 | M2 Dashboard MVP | New Task（PDF、idea、草图）、Live Run、Results（快速版和正式版、采用、导出）、History | 在 dashboard 里发起任务，实时看着它跑完 | 完成（2026-11-20 已删除，改用 pi） |
-| M2.2 终端界面（pi） | 在 pi 里 `/paper` 跑完整流程：澄清问答、蓝本候选显示和挑选、两个 agent 阶段、gate、状态和花费；`pi install ./pi` 安装，`figo doctor` 自检（[pi.md](pi.md)） | 在 pi 里跑一篇论文出图 | 进行中：通道、后端、扩展和测试完成，等真实运行 |
+| M2.2 终端界面（pi） | 在 pi 里 `/figo-paper` 跑完整流程：澄清问答、蓝本候选显示和挑选、两个 agent 阶段、gate、状态和花费；`pi install ./pi` 安装，`figo doctor` 自检（[pi.md](pi.md)） | 在 pi 里跑一篇论文出图 | 进行中：通道、后端、扩展和测试完成，等真实运行 |
 | M2.1 终端澄清 | agent 读完论文或 idea 后，在终端里逐题问清只有你知道的需求，答案进 `brief.json` | 终端里跑一篇论文，回答几道问题后出图 | 完成 |
 | M3 输入 | LaTeX 工程（含 arXiv 编号，暂缓）；从论文里精确裁图、配上图注，嵌进方法图 | 交一个 LaTeX 工程直接出图 | 部分完成：LaTeX 工程输入做完；嵌图和精确裁图没做 |
 | M3.5 蓝本复刻 | 多家生图模型出候选（提示词存成 txt）→ OCR 初筛 → 你挑选或写意见改 → 蓝本 → scene graph（layout.json）→ 从像素测样式、编译出 SVG → agent 精修；新增线条交叉检查；`ph-*` 改名 `ph-*` | 一篇论文从候选挑到蓝本，SVG 和蓝本并排看着基本一致，门槛通过 | 进行中 |
@@ -91,7 +91,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 
 ## M2 Dashboard MVP（完成；2026-11-20 已删除）
 
-> 2026-11-20：Dashboard 和下面的事件流（`.figo/events.jsonl`）、协作式停止（`RunControl`）都已删除；现在用 pi 的 `/paper` 和 `/stop`。以下是当时的记录。
+> 2026-11-20：Dashboard 和下面的事件流（`.figo/events.jsonl`）、协作式停止（`RunControl`）都已删除；现在用 pi 的 `/figo-paper` 和 `/figo-stop`。以下是当时的记录。
 
 - 技术方案照搬 RPent：FastAPI、SSE、原生 JS。运行 `figo dashboard`，服务开始监听后在默认浏览器中打开。
 - **New Task**：PDF 或 idea、草图、宽高、宽高比、图注和风格说明、复制目标、"写完规格先停下"、"是否生成快速版"。表单里没有必答的意图题；需要问的由 M2.1 在终端里问。
@@ -126,7 +126,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **图**：每个 `figure` 记下编号、图注、标签、图片文件和所在章节；按 TeX 的找法（先 PDF 后位图，认 `\graphicspath`）找到文件，渲染成 `extracted/figures/figNN.png`（PDF 渲染到长边约 2400 像素，但分辨率不低于 150 DPI、长边不超过 4000 像素；位图的透明底铺成白底，过大的缩小）。`paper_outline` 列出每张图的图注和文件，agent 用 `view_image` 看。EPS 要 Ghostscript，不渲染，原因记在 `pack.json` 的 `missing` 里。
 - **测评运行**（`--mask`）：不把论文的图文件放进素材包，只留图注，和基准的输入一致。LaTeX 工程本身没有 PDF，不能遮，所以 LaTeX 工程不接受 `--mask` 和 `--sketch-figure`。
 - **作者和单位**：只读两类写法（Springer llncs 和 ECCV 的 `\inst` 加 `\institute`，NeurIPS 一类的 `\And` 分块）；模板里没改的占位作者（"First Author"、"Springer Heidelberg"）整体丢掉；读不了就是空。
-- **输入判断**：存在的路径永远优先，一个叫 `2605.11987` 的文件夹就是文件夹；不是路径又像 arXiv 编号的才去 arXiv。命令行（和 pi 里的 `/paper`）都能交 LaTeX 工程。
+- **输入判断**：存在的路径永远优先，一个叫 `2605.11987` 的文件夹就是文件夹；不是路径又像 arXiv 编号的才去 arXiv。命令行（和 pi 里的 `/figo-paper`）都能交 LaTeX 工程。
 - **三篇入门论文的 LaTeX 源码**（RS-GNN、GL-LFGNN、NoPA）离线跑通：每篇 1–3 秒，全部图渲染出来，作者按规则读出，GL-LFGNN 里被 `\begin{comment}` 包住的占位作者没有被读进来。NoPA 有 9 张图，素材包约 16 MB。
 
 **有代码，但暂缓：arXiv 下载**（`arxiv.py`、`acquire.py`）。能用的部分：编号和链接的识别（带 `v2` 的、旧式 `hep-th/9901001` 的）；取元数据、PDF、源码；两次请求之间隔 3 秒；arXiv 说忙（429、503）时按它给的时间等；按带版本号的编号缓存在 `cache/arxiv/`，同一个版本不再联网（不带版本号的编号每次问一次当前版本，这样新版本出来了能发现）；源码包是不可信输入，解包拒绝绝对路径、`..`、指向外面的链接，并限制文件数和大小；没有源码（只投了 PDF）或源码读不出正文时退回 PDF 的文字，`pack.json` 和报告里写明。问题在网络：这台机器经本地代理上网，代理会随机掐断 TLS 握手。三篇里两篇下载并建好了素材包，第三篇的源码连试 4 次（含重试）都失败。客户端对连接中断重试 3 次，仍失败就报一个说明原因的错，不留残缺的素材包。遇到这种情况，办法是自己下载源码包，把 `.tar.gz` 或解压后的文件夹交给 `figo new`。这一块暂不继续做，也不删。

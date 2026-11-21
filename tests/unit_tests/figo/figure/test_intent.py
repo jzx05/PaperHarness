@@ -223,7 +223,7 @@ def test_a_run_typed_in_a_terminal_is_sent_to_pi(monkeypatch, capsys) -> None:
     with pytest.raises(SystemExit) as exited:
         main(["new", str(TOY_PAPER)])
     assert exited.value.code == 2
-    assert "/paper" in capsys.readouterr().err
+    assert "/figo-paper" in capsys.readouterr().err
 
 
 def test_the_spec_prompt_offers_clarification_only_when_asked(make_pack) -> None:

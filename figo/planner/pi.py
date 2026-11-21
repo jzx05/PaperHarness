@@ -48,7 +48,7 @@ Handler = Callable[[dict[str, Any]], Any]
 
 
 class BridgeClosed(RuntimeError):
-    """pi went away (the user quit or ran ``/stop``) while figo waited on it."""
+    """pi went away (the user quit or ran ``/figo-stop``) while figo waited on it."""
 
 
 class Bridge:

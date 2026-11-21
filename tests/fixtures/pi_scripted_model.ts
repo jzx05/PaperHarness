@@ -4,17 +4,17 @@
 // `faux` whose model `script` plays a short spec phase without a network: it
 // lists the pack, reads a skill through figo, writes a note and has figo
 // confirm it in the same response, tries to write outside the pack, then only
-// answers in text, so the gate decides the end. With FIGO_FAUX_WRITE set, it
-// instead writes that path once (a pack's file, outside any task), then answers.
+// answers in text, so the gate decides the end. With FIGO_FAUX_CALL set (a
+// JSON {name, arguments}), it instead makes that one tool call, then answers.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 
 export default function (pi: ExtensionAPI): void {
 	const faux = createFauxCore({ provider: "faux", models: [{ id: "script", input: ["text", "image"] }] });
-	const target = process.env.FIGO_FAUX_WRITE;
-	const steps = target
-		? [fauxAssistantMessage(fauxToolCall("write", { path: target, content: "{}" }), { stopReason: "toolUse" })]
+	const call = process.env.FIGO_FAUX_CALL && JSON.parse(process.env.FIGO_FAUX_CALL);
+	const steps = call
+		? [fauxAssistantMessage(fauxToolCall(call.name, call.arguments), { stopReason: "toolUse" })]
 		: [
 		fauxAssistantMessage(fauxToolCall("ls", {}), { stopReason: "toolUse" }),
 		fauxAssistantMessage(fauxToolCall("read_skill", { name: "intent" }), { stopReason: "toolUse" }),

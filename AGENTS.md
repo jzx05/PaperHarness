@@ -34,8 +34,9 @@ disagreements with documentation instead of assuming either is correct.
   toolkits, semantic edit operations, prompts and skills, the pipeline from
   pack to delivery, the report, and the model-facing guides and template.
 - `pi/`: the pi extension (TypeScript, loaded by pi without a build):
-  `/paper` runs the pipeline in a pi session with figo as its child process
-  (`figo/planner/pi.py`). See `docs/pi.md`.
+  `/figo-paper` runs the pipeline in a pi session with figo as its child process
+  (`figo/planner/pi.py`); `/figo-<group>` and the chat model's `figo_command`
+  tool run figo's other commands from its catalog. See `docs/pi.md`.
 - `figo/pack.py`: one directory per figure task (inputs, references,
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `figo/sources/`: PDF and idea extraction, masking, sketch crops.
@@ -50,11 +51,15 @@ disagreements with documentation instead of assuming either is correct.
   recipes mined from packs' revisions, replayed by today's checks, published
   by a person, and named beside failing findings (`read_memory`).
 - `figo/session/`: revision history and the agent-session runner (stopping a
-  run is pi's `/stop`; there is no event file or stop flag).
+  run is pi's `/figo-stop`; there is no event file or stop flag).
 - `figo/evaluation/`: run records, and judging figures against
   PaperBanana-Bench originals with the configured judge (`figo eval`).
-- `figo/prompt/`, `cli/`, `utils/`: prompt rendering, entry points,
-  helpers (pinned Hugging Face downloads in `utils/hub.py`).
+- `figo/cli/`: the `figo` command. Each group in `cli/groups/` holds its
+  parsers, handlers (reporting through `cli/output.py`: Markdown, or JSON
+  with `--json`), and the actions pi offers (`cli/catalog.py`: level, effect,
+  argument sources; `figo commands`, `figo choices`).
+- `figo/prompt/`, `utils/`: prompt rendering, helpers (pinned Hugging Face
+  downloads in `utils/hub.py`).
 - `icons/`: the curated icons a run searches (`concepts.json`, the
   hand-picked list; `index.json` and `<set>/<name>.svg`, written by
   `figo icons curate`); the user's own `<set>/<name>.svg` go there too.
@@ -134,7 +139,7 @@ relevant skill when the task calls for it.
 
 | Task (pi: using figo) | Skill |
 | --- | --- |
-| Plan a figure with the user and write a brief for `/paper` | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
+| Plan a figure with the user and write a brief for `/figo-paper` | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
 | Prepare one real run and report its pack | [run-figure](.agents/skills/run-figure/SKILL.md) |
 | Run the dev set or the PaperBanana-Bench regression and report results | [run-devset](.agents/skills/run-devset/SKILL.md) |
 | Find why a run went wrong from its pack | [diagnose-run](.agents/skills/diagnose-run/SKILL.md) |
