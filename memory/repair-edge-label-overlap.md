@@ -2,7 +2,7 @@
 id: repair-edge-label-overlap
 kind: repair
 check: edge_label_overlap
-status: verified
+status: published
 title: Fixing edge_label_overlap
 evidence: 20261121-2302-03004-r026-r027-edge_label_overlap
 ---

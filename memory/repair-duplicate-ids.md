@@ -2,7 +2,7 @@
 id: repair-duplicate-ids
 kind: repair
 check: duplicate_ids
-status: verified
+status: published
 title: Fixing duplicate_ids
 evidence: 20261120-2403-05327-r016-r017-duplicate_ids
 ---

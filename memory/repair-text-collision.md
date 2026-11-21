@@ -2,7 +2,7 @@
 id: repair-text-collision
 kind: repair
 check: text_collision
-status: verified
+status: published
 title: Fixing text_collision
 evidence: 20261121-2302-03004-r030-r031-text_collision, 20261121-2302-03004-r034-r035-text_collision
 ---

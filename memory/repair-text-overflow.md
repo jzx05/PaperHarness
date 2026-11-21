@@ -2,7 +2,7 @@
 id: repair-text-overflow
 kind: repair
 check: text_overflow
-status: verified
+status: published
 title: Fixing text_overflow
 evidence: 20261121-2212-09561-r003-r004-text_overflow
 ---

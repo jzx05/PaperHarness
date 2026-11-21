@@ -2,7 +2,7 @@
 id: repair-group-containment
 kind: repair
 check: group_containment
-status: verified
+status: published
 title: Fixing group_containment
 evidence: 20261121-2212-09561-r004-r005-group_containment
 ---

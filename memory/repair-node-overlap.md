@@ -2,7 +2,7 @@
 id: repair-node-overlap
 kind: repair
 check: node_overlap
-status: verified
+status: published
 title: Fixing node_overlap
 evidence: 20261121-2302-03004-r002-r003-node_overlap
 ---

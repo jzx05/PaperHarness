@@ -2,7 +2,7 @@
 id: repair-edge-crosses-text
 kind: repair
 check: edge_crosses_text
-status: verified
+status: published
 title: Fixing edge_crosses_text
 evidence: 20261121-2212-09561-r003-r004-edge_crosses_text
 ---
