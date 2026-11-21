@@ -238,10 +238,6 @@ class _Compiler:
         pictures = [
             box(i.box) for i in self.layout.illustrations if i.inside == node.id
         ]
-        if style.shape == "none" and pictures:
-            # A component drawn as a picture, without a frame: its arrows
-            # meet the picture's edge, not the empty box around it.
-            self.frames[node.id] = self.scale.box(reduce(BBox.union, pictures))
         element = sub_element(
             parent, "g", id=node.id, ph_role="node", ph_label=self.labels[node.id]
         )
@@ -259,6 +255,12 @@ class _Compiler:
                 self.text, lines, block.cx, block.cy, size, text.color, "middle",
                 bold=text.bold, owner=node.id,
             )  # fmt: skip
+        painted = [*pictures, *([text.block] if lines and text.block else [])]
+        if style.shape == "none" and painted:
+            # A component drawn without a frame: the gate measures it by what
+            # it paints (canvas.svg._frame_of), so its arrows meet its
+            # pictures and text, not the empty box around them.
+            self.frames[node.id] = self.scale.box(reduce(BBox.union, painted))
         self.out.styles[node.id] = {**style.to_dict(), "text": text.to_dict()}
 
     def _extra(self, extra: Any, parent: ET.Element) -> None:

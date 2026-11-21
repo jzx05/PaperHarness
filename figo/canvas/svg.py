@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from functools import reduce
 from typing import TYPE_CHECKING
 
 from figo.canvas.geometry import BBox
@@ -214,6 +215,8 @@ class _Info:
     font_size: float | None = None
     ends: tuple[tuple[float, float], tuple[float, float]] | None = None
     points: tuple[tuple[float, float], ...] | None = None
+    #: For basic shapes, whether they paint a fill or a stroke.
+    paint: bool | None = None
 
 
 def parse_svg(text: str, measured: Mapping[int, Measured]) -> Scene:
@@ -248,6 +251,7 @@ def parse_svg(text: str, measured: Mapping[int, Measured]) -> Scene:
             info.ends = tuple((x - canvas.x, y - canvas.y) for x, y in item.ends)  # type: ignore[assignment]
         if item.points is not None:
             info.points = tuple((x - canvas.x, y - canvas.y) for x, y in item.points)
+        info.paint = item.paint
     scene = Scene(width=canvas.w, height=canvas.h, warnings=warnings)
     _build_objects(scene, infos)
     return scene
@@ -369,6 +373,7 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
                 if (obj := scene.objects.get(object_id)) is not None:
                     obj.texts.append(info.text)
 
+    roles = {obj.id: obj.role for obj in scene.objects.values()}
     own_texts: dict[str, list[str]] = {}
     for run in scene.texts:
         if run.owner:
@@ -378,7 +383,7 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
             # Derive labels from directly owned text only, not from nested objects.
             obj.label = " ".join(own_texts[obj.id])
         if obj.role in (*FRAMED_ROLES, "group", "legend"):
-            obj.frame = _frame_of(obj, infos)
+            obj.frame = _frame_of(obj, infos, roles)
         if obj.role in EDGE_ROLES:
             # The first line-like shape inside the edge, in document order.
             line = next(
@@ -389,29 +394,72 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
                 obj.route = list(line.points or line.ends or ())
 
 
-def _frame_of(obj: SceneObject, infos: list[_Info]) -> BBox | None:
-    """Box of the shape that frames ``obj``, or ``None``.
+def _frame_of(
+    obj: SceneObject, infos: list[_Info], roles: Mapping[str, str]
+) -> BBox | None:
+    """The box the checks measure ``obj`` by: its frame shape's box, or, when
+    that shape paints nothing, the box of what the object does paint.
 
-    In order of preference: the first element marked ``ph-frame`` that the
-    object owns itself, the object's own element when it is a shape, then the
-    first shape without a role that the object directly owns.
+    The frame shape is, in order of preference: the first element marked
+    ``ph-frame`` that the object owns itself, the object's own element when it
+    is a shape, then the first shape without a role that the object directly
+    owns.
 
     A ``ph-frame`` inside a nested object marks that object's frame, never
     its container's: a group whose member has a shadow would otherwise take
     the member's frame as its own, and every other member would stick out.
+
+    An unpainted frame (a component the blueprint draws without a box) is
+    invisible to a reader, so it cannot be what overlap, overflow, and anchor
+    checks judge: resizing it would change their verdicts without changing
+    the figure. Such an object is measured by what it paints instead.
     """
+    frame = _frame_shape(obj, infos)
+    if frame is None or frame.paint is not False:
+        return frame.box if frame is not None else None
+    return _painted_box(obj, infos, roles, frame) or frame.box
+
+
+def _frame_shape(obj: SceneObject, infos: list[_Info]) -> _Info | None:
+    """The element that frames ``obj`` (see :func:`_frame_of`)."""
     for info in infos:
         if (
             info.owner == obj.id
             and info.element.get("ph-frame") is not None
             and info.box
         ):
-            return info.box
+            return info
     own = next((info for info in infos if info.index == obj.element_index), None)
     if own is not None and own.tag in FRAME_TAGS:
-        return own.box
+        return own if own.box is not None else None
     for info in infos:
         if info.owner == obj.id and info.tag in FRAME_TAGS and info.box is not None:
             if info.element.get(ROLE_ATTR) is None:
-                return info.box
+                return info
     return None
+
+
+#: Elements that paint wherever they render: text, pictures, glyphs, and
+#: formulas (an inner ``<svg>``). Shapes paint only if the probe says so.
+_PAINTING_TAGS = {"text", "image", "use", "svg"}
+
+
+def _painted_box(
+    obj: SceneObject, infos: list[_Info], roles: Mapping[str, str], frame: _Info
+) -> BBox | None:
+    """Union of the boxes of everything ``obj`` paints, nested objects
+    included but not edges (an arrow drawn inside a group is not the group);
+    ``None`` if it paints nothing."""
+    boxes = [
+        info.box
+        for info in infos
+        if info is not frame
+        and info.box is not None
+        and obj.id in info.chain
+        and info.index != obj.element_index
+        and not any(roles.get(i) in EDGE_ROLES for i in info.chain)
+        and (info.tag in _PAINTING_TAGS or info.paint)
+    ]
+    if not boxes:
+        return None
+    return reduce(BBox.union, boxes)

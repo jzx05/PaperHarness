@@ -72,8 +72,9 @@ def _memory(args: argparse.Namespace) -> int:
         for root in args.packs:
             result = extract(store, Pack.open(root.resolve()))
             rows.append({"pack": root.name, "added": sum(map(len, result.added.values())),
-                         "memories": list(result.added), "already_stored": result.known})  # fmt: skip
-        show(table(rows, ["pack", "added", "memories", "already_stored"]), rows)
+                         "memories": list(result.added), "already_stored": result.known,
+                         "skipped": result.skipped})  # fmt: skip
+        show(table(rows, ["pack", "added", "memories", "already_stored", "skipped"]), rows)
     elif args.action == "verify":
         from figo.canvas.render import open_renderer
         from figo.memory.verify import verify

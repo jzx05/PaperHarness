@@ -61,6 +61,10 @@ FONTS_READY_JS = "() => document.fonts ? document.fonts.ready.then(() => true) :
 #: * ``pts``: for the same shapes, points along the drawn geometry, about one
 #:   every 4 units and at most 400, ends included; the crossing checks follow
 #:   these. Sampling by length follows curves and arcs as drawn.
+#: * ``paint``: for basic shapes, whether they paint anything: a fill or a
+#:   stroke that is not ``none`` or fully transparent, on an element that is
+#:   not hidden and has no ancestor at opacity 0. Checks measure an object
+#:   with an unpainted frame by what it does paint (``svg._frame_of``).
 SVG_PROBE_JS = """
 () => {
   const svg = document.documentElement;
@@ -71,6 +75,19 @@ SVG_PROBE_JS = """
   };
   const ownText = (node) => Array.from(node.childNodes)
     .some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
+  const SHAPES = new Set(['rect', 'circle', 'ellipse', 'polygon', 'path', 'line', 'polyline']);
+  const clear = (color) => color === 'none' || /^rgba\\(.*,\\s*0\\)$/.test(color);
+  const paints = (el) => {
+    const style = getComputedStyle(el);
+    if (style.visibility !== 'visible') return false;
+    for (let node = el; node && node !== svg.parentNode; node = node.parentElement) {
+      if (parseFloat(getComputedStyle(node).opacity) === 0) return false;
+    }
+    const fill = !clear(style.fill) && parseFloat(style.fillOpacity) > 0;
+    const stroke = !clear(style.stroke) && parseFloat(style.strokeWidth) > 0
+      && parseFloat(style.strokeOpacity) > 0;
+    return fill || stroke;
+  };
   const out = {};
   for (const el of svg.querySelectorAll('[ph-idx]')) {
     const item = {};
@@ -85,6 +102,7 @@ SVG_PROBE_JS = """
       const local = toRoot.multiply(ctm);
       const scale = Math.sqrt(Math.abs(local.a * local.d - local.b * local.c));
       const tag = el.localName;
+      if (SHAPES.has(tag)) item.paint = paints(el);
       if (tag === 'text') {
         const runs = [el, ...el.querySelectorAll('tspan')].filter(ownText);
         const sizes = runs.map((run) => parseFloat(getComputedStyle(run).fontSize));
@@ -124,6 +142,8 @@ class Measured:
     ends: tuple[tuple[float, float], tuple[float, float]] | None = None
     #: Points along a line-like shape, ends included.
     points: tuple[tuple[float, float], ...] | None = None
+    #: For basic shapes, whether they paint a fill or a stroke; else ``None``.
+    paint: bool | None = None
 
     @classmethod
     def from_probe(cls, raw: dict[str, Any]) -> Measured:
@@ -133,6 +153,7 @@ class Measured:
             font_size=raw.get("font"),
             ends=(tuple(ends[0]), tuple(ends[1])) if ends else None,
             points=tuple(tuple(p) for p in raw["pts"]) if raw.get("pts") else None,
+            paint=raw.get("paint"),
         )
 
 

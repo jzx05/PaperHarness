@@ -81,6 +81,10 @@ too, with its `ph-owner`.
   in frames. Multi-line labels: `<tspan x="..." dy="1.2em">` per line.
 - Text must stay inside its node frame and off other text. Shorten or wrap
   labels, or enlarge the frame, rather than letting text spill.
+- A frame that paints nothing (`fill="none"`, no stroke: a component the
+  blueprint draws without a box) is invisible, so the checks measure that
+  object by what it paints: its text, pictures, and painted shapes. Resizing
+  such a frame changes no finding; move or resize what it holds.
 - Do not use `<foreignObject>`; it is not portable to LaTeX/PDF workflows.
 - Draw shapes and text as SVG elements. Pictures cropped from the blueprint
   (`assets/blueprint/illus-*.png`, with `ph-source` naming the region) are fine
