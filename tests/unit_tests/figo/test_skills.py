@@ -70,9 +70,17 @@ def test_the_figure_skills_are_listed_in_their_sessions(
         assert skill.name == skill.path.name and skill.description
         assert skill.phases and set(skill.phases) <= {"spec", "draw"}, skill.name
     assert {s.name for s in phase_skills("spec")} >= {"intent", "image-prompt"}
-    assert "trace-blueprint" in {s.name for s in phase_skills("draw")}
+    assert {"trace-blueprint", "place-icons"} <= {s.name for s in phase_skills("draw")}
     # One mechanism for every backend: the catalog in the prompt, read_skill to load.
     assert "- `trace-blueprint`:" in with_skills("SYSTEM", "draw")
     pack = make_pack()
     assert "read_skill" in SpecToolkit(pack=pack, paper=pack.paper()).tool_names()
     assert "read_skill" in figure_toolkit(GOOD).tool_names()
+
+
+def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
+    from figo.skills import SkillTools
+
+    tools = SkillTools(phase_skills("draw"))
+    concepts = tools.read_skill("place-icons", "references/concepts.md").data["text"]
+    assert "| frozen | frozen, snowflake" in concepts

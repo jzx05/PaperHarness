@@ -50,7 +50,7 @@ where = ["."]
 include = ["figo*"]
 
 [tool.setuptools.package-data]
-"figo.figure" = ["guides/*.md", "templates/*", "skills/*/SKILL.md", "image_system.md", "styles.toml"]
+"figo.figure" = ["guides/*.md", "templates/*", "skills/*/SKILL.md", "skills/*/references/*.md", "image_system.md", "styles.toml"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]

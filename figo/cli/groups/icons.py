@@ -71,7 +71,9 @@ def _icons(args: argparse.Namespace) -> int:
     if args.action == "curate":
         from figo.assets.icon_curate import curate
 
-        done = curate(IconLibrary.catalog().root, IconLibrary.default().root)
+        library = IconLibrary.default()
+        done = curate(IconLibrary.catalog().root, library.root)
+        _write_concepts(library.root)
         show(
             f"Curated {done['icons']} icons for {done['concepts']} concepts into icons/.",
             done,
@@ -96,6 +98,16 @@ def _icons(args: argparse.Namespace) -> int:
             images.append(sheet)
     show(table(rows, ["n", "icon", "concept", "license"]), rows, images=images)
     return 0
+
+
+def _write_concepts(icons: Path) -> None:
+    """Give the draw session's ``place-icons`` skill the concept list it searches by."""
+    from figo.assets.icon_curate import LIST, concept_list
+    from figo.figure.prompts import SKILLS_DIR
+    from figo.utils.io import read_json, write_text_atomic
+
+    out = SKILLS_DIR / "place-icons" / "references" / "concepts.md"
+    write_text_atomic(out, concept_list(read_json(icons / LIST)))
 
 
 def _sheet_path(query: str) -> Path:

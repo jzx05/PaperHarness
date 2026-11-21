@@ -57,3 +57,23 @@ def curate(catalog: Path, out: Path) -> dict[str, Any]:
         shutil.copyfile(catalog / f"{ref}.svg", target)
     write_json_atomic(previous, rows)
     return {"concepts": len(concepts), "icons": len(rows)}
+
+
+def concept_list(concepts: list[dict[str, Any]]) -> str:
+    """The concepts as the draw session's ``place-icons`` skill lists them:
+    each with its search words and its icons, one table."""
+    rows = [
+        f"| {c['concept']} | {', '.join(c['words'])} | {', '.join(c['icons'])} |"
+        for c in concepts
+    ]
+    return "\n".join([
+        "# Icon concepts",
+        "",
+        "Written by `figo icons curate` from `icons/concepts.json`; do not edit.",
+        "Search with a concept's words; its icons are what the sheet shows.",
+        "",
+        "| Concept | Search words | Icons |",
+        "|---|---|---|",
+        *rows,
+        "",
+    ])  # fmt: skip
