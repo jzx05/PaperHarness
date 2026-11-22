@@ -16,11 +16,12 @@ the gate does not have, is skipped.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from figo.canvas.checks import CHECKS
-from figo.memory.store import SECTIONS, Kind, Memory
+from figo.memory.store import Kind, parse_sections, unwritten
 from figo.pack import Pack
 
 #: The inbox, relative to the pack.
@@ -29,33 +30,41 @@ INBOX = Path("notes") / "memory"
 
 @dataclass(frozen=True)
 class Draft:
+    """One well-formed draft, and the record it is for."""
+
     kind: Kind
-    #: The check for a repair; ``None`` for family and task drafts, whose key
-    #: is the pack's layout or paper.
-    check: str | None
-    #: The three sections, as Markdown.
-    body: str
+    key: str
+    #: The three sections agents read.
+    sections: dict[str, str]
+    #: The file's text, kept as written for a person to weigh.
+    text: str
 
 
-def drafts(pack: Pack) -> list[Draft]:
-    """The well-formed drafts in ``pack``'s inbox, sorted by file name."""
+def drafts(pack: Pack, keys: Mapping[Kind, str | None]) -> list[Draft]:
+    """The well-formed drafts in ``pack``'s inbox, sorted by file name;
+    ``keys`` gives the pack's ``family`` and ``task`` keys (``None``: unknown,
+    so that draft is skipped)."""
     folder = pack.root / INBOX
     found = []
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
-        name = path.stem
-        if name in ("family", "task"):
-            kind, check = name, None
-        elif (
-            name.startswith("repair-")
-            and (check := name.removeprefix("repair-").replace("-", "_")) in CHECKS
-        ):
-            kind = "repair"
-        else:
-            continue
-        body = path.read_text(encoding="utf-8")
-        probe = Memory(id="", kind=kind, key="", title="", body=body)  # type: ignore[arg-type]
-        if probe.unwritten():
-            continue
-        sections = "\n\n".join(f"## {s}\n\n{probe.section(s)}" for s in SECTIONS[:3])
-        found.append(Draft(kind, check, sections + "\n"))  # type: ignore[arg-type]
+        kind, key = _record_of(path.stem, keys)
+        text = path.read_text(encoding="utf-8")
+        sections = parse_sections(text)
+        if kind is not None and key is not None and not unwritten(sections):
+            found.append(Draft(kind, key, sections, text))
     return found
+
+
+def _record_of(
+    stem: str, keys: Mapping[Kind, str | None]
+) -> tuple[Kind | None, str | None]:
+    """Which record a draft file is for: ``family``/``task`` by the pack's
+    keys, ``repair-<check>`` by a check the gate has."""
+    if stem in ("family", "task"):
+        return stem, keys.get(stem)  # type: ignore[return-value]
+    check = stem.removeprefix("repair-").replace("-", "_")
+    return (
+        ("repair", check)
+        if stem.startswith("repair-") and check in CHECKS
+        else (None, None)
+    )

@@ -26,9 +26,9 @@ from figo.canvas.render import Renderer
 from figo.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from figo.figure.gate import SPEC_CHECKS, FigureContext
 from figo.figure.spec import load_spec
-from figo.memory.evidence import AFTER, BEFORE, SPEC, load, load_run
+from figo.memory.evidence import AFTER, BEFORE, SPEC, Repair, load
 from figo.memory.lifecycle import drop
-from figo.memory.store import Memory, MemoryStore, Status, level
+from figo.memory.store import Memory, MemoryStore, level
 
 
 @dataclass(frozen=True)
@@ -36,16 +36,43 @@ class Replay:
     """One evidence folder, replayed."""
 
     evidence: str
-    #: Errors of the check found in the source before the repair.
-    before: int
-    #: Errors of the check found in the source after it.
-    after: int
+    #: Errors of the check found in the source before and after the repair;
+    #: ``None`` for a run, which is not replayed (the gate judged it whole
+    #: when it ended).
+    before: int | None = None
+    after: int | None = None
     #: Why the replay could not run, if it could not.
     error: str | None = None
 
     @property
     def holds(self) -> bool:
-        return self.error is None and self.before > 0 and self.after == 0
+        if self.error is not None:
+            return False
+        return self.before is None or (self.before > 0 and self.after == 0)
+
+
+def replay(renderer: Renderer, folder: Path) -> Replay:
+    """Replay an evidence folder: a repair's two snapshots measured, and the
+    check's errors counted in each."""
+    repair = load(folder)
+    if not isinstance(repair, Repair):
+        return Replay(folder.name)
+    if repair.check not in CHECKS:
+        return Replay(folder.name, error=f"no check {repair.check!r} today")
+    try:
+        # Only the spec's own checks read it; a spec written in an older format
+        # then fails this replay alone (pydantic's errors are ValueErrors).
+        spec = (
+            load_spec(folder / SPEC)
+            if repair.check in SPEC_CHECKS and (folder / SPEC).is_file()
+            else None
+        )
+        context = FigureContext(base_dir=folder, spec=spec)
+        before = _errors(renderer, folder / BEFORE, repair.check, context)
+        after = _errors(renderer, folder / AFTER, repair.check, context)
+    except ValueError as exc:
+        return Replay(folder.name, error=str(exc))
+    return Replay(folder.name, before, after)
 
 
 def _errors(renderer: Renderer, svg: Path, check: str, context: CheckContext) -> int:
@@ -61,64 +88,35 @@ def _errors(renderer: Renderer, svg: Path, check: str, context: CheckContext) ->
     return sum(1 for f in report.findings if f.severity == "error")
 
 
-def replay(renderer: Renderer, folder: Path) -> Replay:
-    """Measure an evidence folder's two snapshots and count the check's errors."""
-    repair = load(folder)
-    if repair.check not in CHECKS:
-        return Replay(folder.name, 0, 0, f"no check {repair.check!r} today")
-    try:
-        # Only the spec's own checks read it; a spec written in an older format
-        # then fails this replay alone (pydantic's errors are ValueErrors).
-        spec = (
-            load_spec(folder / SPEC)
-            if repair.check in SPEC_CHECKS and (folder / SPEC).is_file()
-            else None
-        )
-        context = FigureContext(base_dir=folder, spec=spec)
-        before = _errors(renderer, folder / BEFORE, repair.check, context)
-        after = _errors(renderer, folder / AFTER, repair.check, context)
-    except ValueError as exc:
-        return Replay(folder.name, 0, 0, str(exc))
-    return Replay(folder.name, before, after)
-
-
 def verify(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay]:
-    """Set ``memory``'s level from its evidence, replaying a repair's; returns
-    the replays (none for runs)."""
-    if memory.kind != "repair":
-        packs = [load_run(store.evidence_dir / e).pack for e in memory.evidence]
-        _settle(store, memory, level(packs, holds=True))
-        return []
+    """Replay ``memory``'s evidence and count its level again; returns the replays."""
     replays = [replay(renderer, store.evidence_dir / e) for e in memory.evidence]
     packs = [load(store.evidence_dir / e).pack for e in memory.evidence]
-    _settle(store, memory, level(packs, holds=all(r.holds for r in replays)))
-    return replays
-
-
-def _settle(store: MemoryStore, memory: Memory, status: Status) -> None:
+    status = level(packs, holds=all(r.holds for r in replays))
     if memory.status != status:
         memory.status = status
         store.save(memory)
+    return replays
 
 
 def prune(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay]:
-    """Replay a repair's evidence and remove what no longer holds; returns
+    """Replay ``memory``'s evidence and remove what no longer holds; returns
     the removed replays.
 
     A fix that no longer replays was learned under checks that have changed
     since; its key is remembered (``MemoryStore.reject``) so extracting its
-    pack again does not bring it back. The memory's level is then counted from
-    what remains; a memory left with no evidence is deleted.
+    pack again does not bring it back. A memory left with no evidence is
+    deleted; otherwise its level is counted from what remains.
     """
-    replays = verify(store, memory, renderer)
-    failed = [r for r in replays if not r.holds]
+    failed = [r for r in verify(store, memory, renderer) if not r.holds]
     if not failed:
         return []
     store.reject([load(store.evidence_dir / r.evidence).key for r in failed])
     for r in failed:
         drop(store, memory, r.evidence)
-    if not memory.evidence:
+    if memory.evidence:
+        store.save(memory)
+        verify(store, memory, renderer)
+    else:
         store.delete(memory)
-        return failed
-    verify(store, memory, renderer)
     return failed

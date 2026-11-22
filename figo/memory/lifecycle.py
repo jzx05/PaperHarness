@@ -1,193 +1,141 @@
-"""Evidence into records, without a browser: repairs mined from a pack's
-revisions, and passed runs, each added to the record it backs.
+"""Evidence into records, without a browser.
 
-A record's confidence is set by :mod:`.verify`, which replays what it can.
+Every kind of evidence goes through :func:`remember`: find or start the
+record it backs, make room when the record is full, store the evidence, and
+save. :func:`extract` feeds it a pack's repairs, :func:`add_run` a passed run.
+A record's level is then counted by :mod:`.verify`.
 """
 
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from figo.memory.evidence import (
-    DIFF,
-    Repair,
-    changed_lines,
+    Evidence,
     load,
     passed_run,
+    repair_files,
     repairs,
-    snapshot,
-    snapshot_run,
-    step,
+    run_files,
     stored_keys,
+    write,
 )
-from figo.memory.store import TODO, Kind, Memory, MemoryStore, memory_id
+from figo.memory.store import Kind, Memory, MemoryStore, memory_id
 from figo.pack import Pack
 
-#: Example error messages a drafted "Applies when" section quotes.
-EXAMPLES = 3
-#: Most evidence one memory keeps. Each is replayed by every verify and is
-#: about 80 KB in git; ten fixes of one check show its variety, more repeat it.
+#: Most evidence one record keeps. Each repair is replayed by every verify
+#: and is about 80 KB in git; ten show a lesson's variety, more repeat it.
 MAX_EVIDENCE = 10
 #: A step that changed more lines than this is not stored: it fixed several
 #: things at once (often the first pass after a layout), so it cannot show
 #: how to fix one.
 MAX_CHANGED_LINES = 80
+#: Error messages a new repair record's "Applies when" quotes.
+EXAMPLES = 3
 
 
-def _draft(repair: Repair) -> Memory:
-    examples = "\n".join(f"- {m}" for m in repair.messages[:EXAMPLES])
-    body = f"""## Applies when
+def remember(
+    store: MemoryStore, memory: Memory, evidence: Evidence, files: Mapping[str, str]
+) -> str | None:
+    """Store ``evidence`` with ``files`` under ``memory`` and save it; returns
+    the evidence folder's name.
 
-The gate reports `{repair.check}` errors, such as:
-
-{examples}
-
-## Does not apply
-
-{TODO}: cases where this recipe would be wrong.
-
-## Recipe
-
-{TODO}: the fix as steps on the objects the finding names. Rebind to those
-objects; never copy coordinates from the evidence.
-
-## Evidence
-"""
-    return Memory(
-        id=memory_id("repair", repair.check),
-        kind="repair",
-        key=repair.check,
-        title=f"Fixing {repair.check}",
-        body=body,
-    )
+    A full record (:data:`MAX_EVIDENCE`) takes it only in place of its worst
+    evidence, and only if it ranks better (:func:`_rank`); otherwise nothing
+    changes and this returns ``None``.
+    """
+    if len(memory.evidence) >= MAX_EVIDENCE:
+        kept = {name: load(store.evidence_dir / name) for name in memory.evidence}
+        packs = [e.pack for e in kept.values()]
+        worst = max(kept, key=lambda name: _rank(kept[name], packs))
+        if _rank(evidence, [*packs, evidence.pack]) >= _rank(kept[worst], packs):
+            return None
+        drop(store, memory, worst)
+    folder = write(store.evidence_dir, evidence, files)
+    memory.evidence.append(folder.name)
+    store.save(memory)
+    return folder.name
 
 
-def blank(kind: Kind, key: str) -> Memory:
-    """A record about ``key`` whose sections nobody has written yet."""
-    body = "".join(
-        f"## {name}\n\n{TODO}\n\n"
-        for name in ("Applies when", "Does not apply", "Recipe")
-    )
-    return Memory(
-        id=memory_id(kind, key), kind=kind, key=key,
-        title=f"Drawing {key}" if kind == "family" else f"The figure of {key}",
-        body=body + "## Evidence\n",
-    )  # fmt: skip
+def drop(store: MemoryStore, memory: Memory, name: str) -> None:
+    """Remove evidence ``name`` from ``memory`` and its folder from the store
+    (the caller saves ``memory``)."""
+    memory.evidence.remove(name)
+    shutil.rmtree(store.evidence_dir / name, ignore_errors=True)
 
 
-def add_evidence(memory: Memory, name: str, line: str) -> None:
-    """List evidence folder ``name`` on ``memory``, described by ``line``."""
-    memory.evidence.append(name)
-    body = memory.body.rstrip()
-    # The first line under the heading follows a blank line.
-    gap = "\n\n" if body.endswith("## Evidence") else "\n"
-    memory.body = body + gap + f"- `{name}`: {line}\n"
-
-
-def _evidence_line(repair: Repair) -> str:
-    return f"{repair.pack} r{repair.before} → r{repair.after} by `{repair.tool}`"
+def _rank(evidence: Evidence, packs: list[str]) -> tuple[int, int, int]:
+    """Lower is better: first a pack the record has least evidence from
+    (``packs`` counts each once per evidence), so lessons from different runs
+    win; then a smaller change, which shows the lesson more plainly; then the
+    newer, made by today's code."""
+    return packs.count(evidence.pack), evidence.size, -evidence.when
 
 
 @dataclass
 class Extracted:
     """What one extraction added."""
 
-    #: New evidence ids, per memory id.
-    added: dict[str, list[str]]
+    #: New evidence folders, per memory id.
+    added: dict[str, list[str]] = field(default_factory=dict)
     #: Repairs whose evidence was already stored.
-    known: int
-    #: Repairs not stored: too large a step, or no better than a full memory's.
+    known: int = 0
+    #: Repairs not stored: rejected before, too large, or no better than a
+    #: full record's.
     skipped: int = 0
 
 
 def extract(store: MemoryStore, pack: Pack) -> Extracted:
-    """Store the evidence of ``pack``'s repairs, each under its check's memory.
-
-    A check without a memory gets a drafted candidate; a check with one, in
-    any state, gains the evidence, so repeats consolidate into one record.
-    A memory keeps at most :data:`MAX_EVIDENCE`; a new repair then replaces
-    the worst one only if it ranks better (:func:`_rank`).
-    """
-    result = Extracted({}, 0)
-    stored = stored_keys(store.evidence_dir)
-    rejected = store.rejected()
-    for repair in repairs(pack):
-        if repair.key in stored:
+    """Store ``pack``'s repairs, each under its check's record, so repeats
+    consolidate into one record per check."""
+    result = Extracted()
+    stored, rejected = stored_keys(store.evidence_dir), store.rejected()
+    for found in repairs(pack):
+        if found.key in stored:
             result.known += 1
             continue
-        if repair.key in rejected:
+        repair, files = repair_files(pack, found)
+        memory = store.find("repair", repair.check) or Memory.new(
+            "repair", repair.check, applies_when=_applies(repair.check, repair.messages)
+        )
+        name = (
+            remember(store, memory, repair, files)
+            if repair.key not in rejected and repair.size <= MAX_CHANGED_LINES
+            else None
+        )
+        if name is None:
             result.skipped += 1
             continue
-        change = step(pack, repair)
-        if change.size > MAX_CHANGED_LINES:
-            result.skipped += 1
-            continue
-        memory = store.find("repair", repair.check) or _draft(repair)
-        if len(memory.evidence) >= MAX_EVIDENCE:
-            kept = {e: _stored(store, e) for e in memory.evidence}
-            packs = [pack_name for pack_name, _ in kept.values()]
-            worst = max(kept, key=lambda e: _rank(kept[e], packs))
-            if _rank((repair.pack, change.size), [*packs, repair.pack]) >= _rank(
-                kept[worst], packs
-            ):
-                result.skipped += 1
-                continue
-            drop(store, memory, worst)
-        folder = snapshot(pack, repair, change, store.evidence_dir)
         stored.add(repair.key)
-        add_evidence(memory, folder.name, _evidence_line(repair))
-        store.save(memory)
-        result.added.setdefault(memory.id, []).append(folder.name)
+        result.added.setdefault(memory.id, []).append(name)
     return result
 
 
-def add_run(store: MemoryStore, pack: Pack, keys: dict[Kind, str | None]) -> list[str]:
-    """Add ``pack``'s passed draw session as evidence to the record of each
-    ``kind: key`` (``family``: the layout, ``task``: the paper), creating
-    blank records; returns the ids it added to. A run already stored, or a
-    pack whose last draw session did not pass, adds nothing.
-
-    Each record gets its own copy, so dropping evidence from one never takes
-    it from another. A full record drops its oldest run first.
-    """
+def add_run(
+    store: MemoryStore, pack: Pack, keys: Mapping[Kind, str | None]
+) -> list[str]:
+    """Store ``pack``'s passed draw session under the record of each
+    ``kind: key`` (``family``: the layout, ``task``: the paper); returns the
+    ids it was stored under. A run already stored, or a pack whose last draw
+    session did not pass, adds nothing. Each record keeps its own copy, so
+    dropping it from one never takes it from another."""
     run = passed_run(pack)
     if run is None or run.key in stored_keys(store.evidence_dir):
         return []
+    files = run_files(pack, run)
     added = []
     for kind, key in keys.items():
         if key is None:
             continue
-        memory = store.find(kind, key) or blank(kind, key)
-        if len(memory.evidence) >= MAX_EVIDENCE:
-            drop(store, memory, memory.evidence[0])
-        folder = snapshot_run(pack, run, store.evidence_dir)
-        add_evidence(memory, folder.name, f"{run.pack} {run.run_id} ({run.model})")
-        store.save(memory)
-        added.append(memory.id)
+        memory = store.find(kind, key) or Memory.new(kind, key)
+        if remember(store, memory, run, files):
+            added.append(memory_id(kind, key))
     return added
 
 
-def _stored(store: MemoryStore, evidence_id: str) -> tuple[str, int]:
-    """A stored evidence's pack and size (changed lines)."""
-    folder = store.evidence_dir / evidence_id
-    return load(folder).pack, changed_lines((folder / DIFF).read_text(encoding="utf-8"))
-
-
-def _rank(evidence: tuple[str, int], packs: list[str]) -> tuple[int, int]:
-    """Lower is better: first a pack the memory has least evidence from
-    (``packs`` counts each once per evidence, this one included), so fixes from
-    different runs win; then a smaller diff, which shows the fix more plainly."""
-    pack_name, size = evidence
-    return packs.count(pack_name), size
-
-
-def drop(store: MemoryStore, memory: Memory, evidence_id: str) -> None:
-    """Remove one evidence from ``memory`` and its folder from the store."""
-    memory.evidence.remove(evidence_id)
-    memory.body = "".join(
-        line
-        for line in memory.body.splitlines(keepends=True)
-        if not line.startswith(f"- `{evidence_id}`")
-    )
-    shutil.rmtree(store.evidence_dir / evidence_id, ignore_errors=True)
+def _applies(check: str, messages: tuple[str, ...]) -> str:
+    """A new repair record's "Applies when": the check, with examples."""
+    examples = "\n".join(f"- {m}" for m in messages[:EXAMPLES])
+    return f"The gate reports `{check}` errors, such as:\n\n{examples}"

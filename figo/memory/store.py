@@ -10,24 +10,25 @@ finds its own without search:
 - ``task``: how one paper's figure was drawn; keyed by the paper, read by
   runs of the same paper.
 
-A record's front matter names it and its state::
+A record's file::
 
     ---
-    id: repair-edge-anchors
+    id: repair-text-overflow
     kind: repair
-    key: edge_anchors
+    key: text_overflow
     status: probable
-    title: Fixing edge_anchors
+    title: Fixing text_overflow
     evidence: <evidence folder>, <evidence folder>
     ---
 
-The body holds ``## Applies when``, ``## Does not apply``, ``## Recipe``,
-and ``## Evidence``. A section still starting with :data:`TODO` is unwritten,
-and agents never see such a record.
+    ## Applies when
+    ## Does not apply
+    ## Recipe
+    ## Evidence        (written from the evidence list)
 
-The status is a confidence level computed from the evidence (:func:`level`),
-never set by hand: RPent's count, with each evidence first replayed by
-today's checks where it can be (repairs).
+A section still starting with :data:`TODO` is unwritten, and agents never
+see such a record. The status is a confidence level counted from the
+evidence (:func:`level`), never set by hand.
 """
 
 from __future__ import annotations
@@ -52,12 +53,18 @@ READABLE: tuple[Status, ...] = ("probable", "verified")
 #: from this many drawn from at least :data:`VERIFIED_PACKS` packs (RPent:
 #: >=2 cells probable, >=3 cells and >=2 task identities verified).
 PROBABLE_EVIDENCE, VERIFIED_EVIDENCE, VERIFIED_PACKS = 2, 3, 2
-#: The body's sections, in order; agents read the first three.
-SECTIONS = ("Applies when", "Does not apply", "Recipe", "Evidence")
+#: The sections agents read, in order.
+SECTIONS = ("Applies when", "Does not apply", "Recipe")
 #: How a drafted section starts until someone writes it.
 TODO = "TODO"
-#: Subfolders of the memory folder: evidence snapshots, and drafts that
-#: differed from a record's written text (kept for a person to weigh).
+#: A record's title, by kind.
+TITLES: dict[Kind, str] = {
+    "repair": "Fixing {key}",
+    "family": "Drawing {key}",
+    "task": "The figure of {key}",
+}
+#: Subfolders of the memory folder: evidence, and drafts that differed from
+#: a record's written text (kept for a person to weigh).
 EVIDENCE, ARCHIVE = "evidence", "archive"
 #: Keys of evidence pruned for no longer replaying, one per line: extraction
 #: skips them, so a pruned fix does not come back.
@@ -79,6 +86,19 @@ def level(packs: list[str], holds: bool) -> Status:
     return "probable"
 
 
+def parse_sections(text: str) -> dict[str, str]:
+    """The :data:`SECTIONS` in Markdown ``text``, each without its heading;
+    missing ones are empty."""
+    parts = re.split(r"^## +(.+?)\s*$", text, flags=re.M)
+    found = dict(zip(parts[1::2], (p.strip() for p in parts[2::2]), strict=True))
+    return {name: found.get(name, "") for name in SECTIONS}
+
+
+def unwritten(sections: dict[str, str]) -> list[str]:
+    """The sections that are empty or still drafts."""
+    return [n for n in SECTIONS if not sections.get(n) or sections[n].startswith(TODO)]
+
+
 @dataclass
 class Memory:
     """One memory record."""
@@ -91,23 +111,23 @@ class Memory:
     status: Status = "candidate"
     #: Evidence folders under ``memory/evidence/``.
     evidence: list[str] = field(default_factory=list)
-    body: str = ""
+    sections: dict[str, str] = field(
+        default_factory=lambda: dict.fromkeys(SECTIONS, TODO)
+    )
+
+    @classmethod
+    def new(cls, kind: Kind, key: str, **written: str) -> Memory:
+        """A record about ``key``; sections not given (``applies_when="..."``)
+        are drafts."""
+        sections = {n: written.get(n.lower().replace(" ", "_"), TODO) for n in SECTIONS}
+        return cls(memory_id(kind, key), kind, key, TITLES[kind].format(key=key),
+                   sections=sections)  # fmt: skip
 
     def section(self, name: str) -> str:
-        """The text under ``## name``, without the heading; "" if absent."""
-        parts = re.split(r"^## +(.+?)\s*$", self.body, flags=re.M)
-        for heading, text in zip(parts[1::2], parts[2::2], strict=True):
-            if heading == name:
-                return text.strip()
-        return ""
+        return self.sections.get(name, "")
 
     def unwritten(self) -> list[str]:
-        """The sections an agent reads that are still drafts."""
-        return [
-            name
-            for name in SECTIONS[:3]
-            if not self.section(name) or self.section(name).startswith(TODO)
-        ]
+        return unwritten(self.sections)
 
     @property
     def readable(self) -> bool:
@@ -116,14 +136,12 @@ class Memory:
 
     def text(self) -> str:
         fields = {
-            "id": self.id,
-            "kind": self.kind,
-            "key": self.key,
-            "status": self.status,
-            "title": self.title,
-            "evidence": ", ".join(self.evidence),
-        }
-        return frontmatter.join(fields, self.body)
+            "id": self.id, "kind": self.kind, "key": self.key, "status": self.status,
+            "title": self.title, "evidence": ", ".join(self.evidence),
+        }  # fmt: skip
+        body = "".join(f"## {n}\n\n{self.sections[n]}\n\n" for n in SECTIONS)
+        listed = "".join(f"- `{e}`\n" for e in self.evidence)
+        return frontmatter.join(fields, f"{body}## Evidence\n\n{listed}")
 
     @classmethod
     def parse(cls, text: str) -> Memory:
@@ -139,15 +157,16 @@ class Memory:
         kind, status = fields.get("kind", "repair"), fields.get("status", "candidate")
         if kind not in KINDS or status not in STATUSES:
             raise ValueError(f"unknown kind {kind!r} or status {status!r}")
-        evidence = [e.strip() for e in fields.get("evidence", "").split(",")]
         return cls(
             id=fields["id"],
             kind=kind,  # type: ignore[arg-type]
             key=fields["key"],
             title=fields.get("title", ""),
             status=status,  # type: ignore[arg-type]
-            evidence=[e for e in evidence if e],
-            body=body,
+            evidence=[
+                e.strip() for e in fields.get("evidence", "").split(",") if e.strip()
+            ],
+            sections=parse_sections(body),
         )
 
 
@@ -170,8 +189,8 @@ class MemoryStore:
         if not self.root.is_dir():
             return []
         return [
-            Memory.parse(path.read_text(encoding="utf-8"))
-            for path in sorted(self.root.glob("*.md"))
+            Memory.parse(p.read_text(encoding="utf-8"))
+            for p in sorted(self.root.glob("*.md"))
         ]
 
     def get(self, memory_id: str) -> Memory:
@@ -183,10 +202,10 @@ class MemoryStore:
 
     def find(self, kind: Kind, key: str) -> Memory | None:
         """The memory of ``kind`` about ``key``, if one exists."""
-        path = self.path(memory_id(kind, key))
-        return (
-            Memory.parse(path.read_text(encoding="utf-8")) if path.is_file() else None
-        )
+        try:
+            return self.get(memory_id(kind, key))
+        except KeyError:
+            return None
 
     def save(self, memory: Memory) -> Path:
         return write_text_atomic(self.path(memory.id), memory.text())
@@ -206,9 +225,7 @@ class MemoryStore:
     def rejected(self) -> set[str]:
         """Keys of the evidence pruned from this store."""
         path = self.root / REJECTED
-        if not path.is_file():
-            return set()
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
         return {line.strip() for line in lines if line.strip()}
 
     def reject(self, keys: list[str]) -> None:
