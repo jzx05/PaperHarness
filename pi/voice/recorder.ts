@@ -1,4 +1,4 @@
-// Copied from cc-voice (github.com/jzx05/cc-voice) hooks/recorder.ts at 17e4b53; keep the two in step.
+// Copied from cc-voice (github.com/jzx05/cc-voice) hooks/recorder.ts at 85f09f9; keep the two in step.
 // Which recorder to run, and how: the plugin only ever records 16 kHz mono
 // s16le raw PCM to a file, so a stop at any moment leaves a usable file.
 
@@ -24,6 +24,9 @@ export function parecord(source?: string): Recorder {
       '--format=s16le',
       `--rate=${RATE}`,
       '--channels=1',
+      // parecord buffers ~2 s by default and drops what it has not written when
+      // stopped, which cut off the last words; a short latency keeps the file current.
+      '--latency-msec=50',
       ...(source ? [`--device=${source}`] : []),
       file,
     ],
