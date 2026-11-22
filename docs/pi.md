@@ -26,7 +26,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 ```
 
 - `pi install ./pi` 把本地路径记进 `~/.pi/agent/settings.json`。pi 直接从这个目录加载扩展，改完代码在 pi 里输入 `/reload` 就生效。
-- 扩展按自己所在的位置找到仓库：有 `.venv/bin/figo` 就用它，没有就用 PATH 里的 `figo`（比如 conda 环境）。扩展和 Python 来自同一份 checkout，版本不会错开。
+- 扩展按自己所在的位置找到仓库：设了环境变量 `FIGO_BIN` 就用它（Docker 镜像设成 `/opt/venv/bin/figo`，因为挂载进来的仓库可能带着宿主机的 `.venv`，里面的脚本写死了宿主机的 Python 路径）；否则有 `.venv/bin/figo` 就用它，没有就用 PATH 里的 `figo`（比如 conda 环境）。扩展和 Python 来自同一份 checkout，版本不会错开。
 - `figo doctor` 检查这几项：`config.toml`、生图模型、评审模型（它的 key 不能和生图模型相同）、浏览器、pi 的版本（固定为 1.5.2，不一致时报错），以及扩展是否已经注册。
 - **pi 固定在 1.5.2**（2026-11-20）：扩展依赖的事件（`agent_before_settle`、`tool_call` 等）会随 pi 版本变，所以只用测过的版本。`pi/package.json` 的 `devDependencies` 和 `peerDependencies` 都写死 1.5.2，`figo doctor` 按它比对。本机另外两处：`~/.bashrc` 设 `PI_SKIP_VERSION_CHECK=1`，不再提示新版本；`~/.pi/agent/settings.json` 的 `selfUpdateCommand` 换成一条只报错的命令，误敲 `pi update` 也不会升级。要升级时：先在 `pi/` 里装新版本的类型、跑完 `tsc` 和 e2e，再改 pin 和这两处。
 

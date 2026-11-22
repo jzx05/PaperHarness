@@ -1,6 +1,7 @@
 # figo's development environment, at the versions its author runs.
 #
 #   docker build -t figo .
+#   (behind a proxy: docker build --network host --build-arg HTTPS_PROXY=http://host:port -t figo .)
 #   docker run -it --rm -v "$PWD":/work figo            # a shell in the checkout
 #   docker run -it --rm -v "$PWD":/work figo pi         # pi with the figo extension
 #
@@ -24,6 +25,12 @@ FROM python:3.14-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
         texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+# Formulas set in TeX Gyre (its text and math faces, which texlive-xetex
+# lacks), and libatomic for Node (pi, and Playwright's driver). Their own
+# layer, so the large TeX layer above stays cached.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        tex-gyre fonts-texgyre fonts-texgyre-math libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY --from=node /usr/local/bin/node /usr/local/bin/
@@ -37,15 +44,19 @@ RUN cd /opt/pi && npm ci --omit=dev \
 
 # The Python environment lives outside the checkout, so mounting /work over
 # the copy below keeps it; the editable install points at /work either way.
+# FIGO_BIN: the pi extension's figo. A mounted checkout may hold the host's
+# .venv, whose scripts name the host's Python, so the extension must not pick it.
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_LINK_MODE=copy \
+    FIGO_BIN=/opt/venv/bin/figo \
     PATH=/opt/venv/bin:$PATH \
     PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 WORKDIR /work
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --all-extras --no-install-project
+# uv's download cache survives rebuilds, so a changed lock fetches only what changed.
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --all-extras --no-install-project
 COPY . .
-RUN uv sync --frozen --all-extras \
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --all-extras \
     && playwright install --with-deps chromium \
     && pi install /work/pi
 

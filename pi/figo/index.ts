@@ -38,8 +38,12 @@ const INTERJECTIONS =
 	"answer it in a sentence or two first, then go on with the task.";
 const USAGE = "/figo-paper <arXiv ID | PDF | LaTeX project | idea.md | pack folder> [figo new options]";
 
-/** The checkout's own environment first, so the extension and figo come from one commit. */
+/** ``FIGO_BIN`` if set (the Docker image sets its own, since a mounted checkout
+ * brings the host's .venv, whose scripts name the host's Python); else the
+ * checkout's own environment, so the extension and figo come from one commit;
+ * else ``figo`` on PATH. */
 function figoCommand(): string {
+	if (process.env.FIGO_BIN) return process.env.FIGO_BIN;
 	const venv = join(ROOT, ".venv", "bin", "figo");
 	return existsSync(venv) ? venv : "figo";
 }
