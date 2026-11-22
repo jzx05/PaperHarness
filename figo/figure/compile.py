@@ -48,6 +48,7 @@ from figo.figure.measure import (
     hex_color,
     rgb_color,
 )
+from figo.figure.naming import MATCH, place_name, share
 from figo.figure.spec import FigureSpec
 from figo.fonts.files import CAP_EM as TERMES_CAP_EM
 from figo.fonts.files import FONT_FAMILY, font_face_css
@@ -217,11 +218,14 @@ class _Compiler:
         # A title is drawn only where the blueprint shows one: a title box
         # with text in it. An untitled inset or panel stays untitled.
         if title and group.title_box and self._has_text(box(group.title_box)):
+            # The panel's title, not a member: drawn as ``title``, which the
+            # containment check leaves out, since blueprints often write it on
+            # or above the border.
             label = sub_element(
                 self.text,
                 "g",
                 id=f"label-{group.id.removeprefix('group-')}",
-                ph_role="label",
+                ph_role="title",
                 ph_owner=group.id,
             )
             self._text_in(
@@ -245,9 +249,23 @@ class _Compiler:
         self._illustrations(element, node.id)
         label = plain_label(self.labels[node.id])
         found = self._lines_for(style.box, " ".join(node.lines) or label)
+        place = place_name(
+            node.id, style.box, " ".join(node.lines) or label, inside=found,
+            layout=self.layout, ocr=self.ocr, taken=self.written,
+        )  # fmt: skip
+        if not place.inside:
+            # The blueprint names it outside its box: the box stays bare.
+            found = []
+            if place.caption:
+                self.written += [line.box for line in place.caption]
+                self._caption(node, place.caption, node.lines or [label])
         text = self.pixels.text(found, behind=rgb_color(style.fill))
         size = self._font(text, max(self.base, min(placed.h * 0.28, 22.0)))
-        lines = node.lines or _default_lines(label, placed.w, size)
+        lines = (
+            (node.lines or _default_lines(label, placed.w, size))
+            if place.inside
+            else []
+        )
         if lines:
             # Centered on the blueprint's text block, else on the frame.
             block = self.scale.box(text.block) if text.block else placed
@@ -262,6 +280,24 @@ class _Compiler:
             # pictures and text, not the empty box around them.
             self.frames[node.id] = self.scale.box(reduce(BBox.union, painted))
         self.out.styles[node.id] = {**style.to_dict(), "text": text.to_dict()}
+
+    def _caption(self, node: Any, found: list[TextBox], lines: list[str]) -> None:
+        """``lines`` where the blueprint writes them outside ``node``'s box: a
+        label the node owns, so its text need not fit the frame (only a node's
+        own text must) and arrows into the box pass it by."""
+        style = self.pixels.text(found)
+        block = self.scale.box(style.block) if style.block else None
+        if block is None:
+            return
+        element = sub_element(
+            self.text, "g", id=f"label-{node.id.removeprefix('node-')}",
+            ph_role="label", ph_owner=node.id,
+        )  # fmt: skip
+        size = self._font(style, self.base)
+        _text(
+            element, lines, block.cx, block.cy, size, style.color, "middle",
+            bold=style.bold,
+        )  # fmt: skip
 
     def _extra(self, extra: Any, parent: ET.Element) -> None:
         """A box the blueprint draws beyond the spec, with its own text."""
@@ -466,7 +502,7 @@ class _Compiler:
         """
         inside = [line for line in self.ocr if region.covers(line.box.cx, line.box.cy)]
         wanted = set(words(text or ""))
-        found = [line for line in inside if _share(line.text, wanted) > 0.5]
+        found = [line for line in inside if share(line.text, wanted) > MATCH]
         if not found:
             found = [
                 line
@@ -505,11 +541,12 @@ class _Compiler:
 
         The block sits on the OCR lines found there, else on the region: its
         left edge for ``start``, its center for ``middle``; vertically centered.
+        A single line the blueprint writes on several is broken as it does.
         """
-        style = self.pixels.text(
-            self._lines_for(region, " ".join(lines)),
-            behind=rgb_color(behind) if behind else None,
-        )
+        found = self._lines_for(region, " ".join(lines))
+        style = self.pixels.text(found, behind=rgb_color(behind) if behind else None)
+        if len(lines) == 1:
+            lines = _break_like(lines[0], found)
         anchor = self.scale.box(style.block or region)
         x = anchor.x if align == "start" else anchor.cx
         _text(
@@ -630,10 +667,20 @@ def _text(
         span.text = line
 
 
-def _share(line: str, wanted: set[str]) -> float:
-    """The share of an OCR line's words that are in ``wanted``."""
-    found = words(line)
-    return sum(word in wanted for word in found) / len(found) if found else 0.0
+def _break_like(text: str, found: list[TextBox]) -> list[str]:
+    """``text`` broken into lines as the blueprint's OCR ``found`` lines break
+    it: as many words on each line as the OCR read there, top to bottom.
+    One line, or lines whose words do not add up to ``text``'s, leave it whole."""
+    rows = sorted(found, key=lambda line: line.box.cy)
+    counts = [len(row.text.split()) for row in rows]
+    parts = text.split()
+    if len(rows) < 2 or sum(counts) != len(parts):
+        return [text]
+    lines, start = [], 0
+    for count in counts:
+        lines.append(" ".join(parts[start : start + count]))
+        start += count
+    return lines
 
 
 def _default_lines(label: str, width: float, size: float) -> list[str]:
