@@ -107,13 +107,14 @@ disagreements with documentation instead of assuming either is correct.
 - Validate external input at the boundary that owns it; keep internal control
   flow direct; make resource ownership explicit (the CLI owns renderers).
 - Secrets and data: never log, print, or persist API keys or relay tokens.
-  The user's data lives in the checkout but stays out of git: `config.toml`
-  (it holds API keys), the packs, and `devset/` (dev-set papers) are
-  ignored. Never commit them or copy them elsewhere. Evaluation results
-  (`evaluations/`) are committed, so scores stay traceable; they record the
-  judge's model and route, never its key. The exemplar library (`library/`,
-  the reviewed figures and their analyses) is committed too, since
-  2026-11-19; the repository is private.
+  Keys live only in `config.toml` and pi's `~/.pi/agent/models.json`, both
+  outside git (`config.example.toml` and `pi/models.example.json` are the
+  templates). Since 2026-11-22 the private repository carries the data a
+  collaborator needs: the dev set (`devset/`), the exemplar library
+  (`library/`), memory, evaluation results (they record the judge's model
+  and route, never its key), favorites (`preferences/`), the packs
+  `.gitignore` lists, and the locked environment (`uv.lock`, `docker/pi/`,
+  `Dockerfile`). Other packs and `cache/` stay out of git.
 - Write prose about current behavior and real constraints; mark planned
   behavior with its milestone. In Chinese docs, translate meaning into natural
   Chinese and keep identifiers unchanged.
