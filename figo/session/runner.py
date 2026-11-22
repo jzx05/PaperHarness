@@ -21,6 +21,7 @@ from figo.tools.common import FILE_TOOLS
 from figo.tools.toolkit import Toolkit
 from figo.utils.io import write_json_atomic, write_text_atomic
 from figo.utils.logging import get_logger
+from figo.utils.version import code_version
 
 logger = get_logger("runner")
 
@@ -94,6 +95,7 @@ def run_session(
         tool_calls=dict(toolkit.tool_counts),
         planner_stats=result.stats,
         memory=toolkit.memory.snapshot() if toolkit.memory is not None else None,
+        code=code_version(),
     )
     write_run_record(run_dir / "result.json", record)
     if events is not None:
