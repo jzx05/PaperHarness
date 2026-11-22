@@ -25,4 +25,4 @@ The gate reports `duplicate_ids` errors, such as:
 
 ## Evidence
 
-- `duplicate-ids-20261120-140755`: 20261120-2403-05327 r16 → r17 by `edit`
+- `duplicate-ids-20261120-140755`

@@ -26,4 +26,4 @@ The gate reports `edge_crosses_text` errors, such as:
 
 ## Evidence
 
-- `edge-crosses-text-20261121-125238`: 20261121-2212-09561 r3 → r4 by `edit`
+- `edge-crosses-text-20261121-125238`

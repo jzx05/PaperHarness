@@ -26,4 +26,4 @@ The gate reports `group_containment` errors, such as:
 
 ## Evidence
 
-- `group-containment-20261121-125400`: 20261121-2212-09561 r4 → r5 by `edit`
+- `group-containment-20261121-125400`

@@ -22,9 +22,9 @@ from dataclasses import dataclass, field
 from figo.canvas.render import Renderer
 from figo.library.store import Library
 from figo.memory.evidence import passed_run
-from figo.memory.inbox import Draft, drafts
+from figo.memory.inbox import drafts
 from figo.memory.keys import layout_of, paper_of
-from figo.memory.lifecycle import add_run, blank, extract
+from figo.memory.lifecycle import add_run, extract
 from figo.memory.store import Kind, Memory, MemoryStore
 from figo.memory.verify import verify
 from figo.pack import Pack
@@ -51,36 +51,17 @@ def learn(
         "family": layout_of(pack, library),
         "task": paper_of(pack),
     }
-    updated = list(extract(store, pack).added) + add_run(store, pack, keys)
-    for draft in drafts(pack):
-        key = draft.check if draft.kind == "repair" else keys[draft.kind]
-        if key is None:
-            continue
-        memory = store.find(draft.kind, key) or blank(draft.kind, key)
+    updated = [*extract(store, pack).added, *add_run(store, pack, keys)]
+    for draft in drafts(pack, keys):
+        memory = store.find(draft.kind, draft.key) or Memory.new(draft.kind, draft.key)
         if memory.unwritten():
-            _write(memory, draft)
+            memory.sections = draft.sections
             store.save(memory)
             updated.append(memory.id)
-        elif _sections(memory) != draft.body.strip():
-            store.archive(memory.id, draft.body)
+        elif memory.sections != draft.sections:
+            store.archive(memory.id, draft.text)
             learned.archived.append(memory.id)
     learned.updated = sorted(set(updated))
     for memory_id in learned.updated:
         verify(store, store.get(memory_id), renderer)
     return learned
-
-
-def _sections(memory: Memory) -> str:
-    """The three sections agents read, as a draft writes them."""
-    names = ("Applies when", "Does not apply", "Recipe")
-    return "\n\n".join(f"## {n}\n\n{memory.section(n)}" for n in names)
-
-
-def _write(memory: Memory, draft: Draft) -> None:
-    """Give ``memory`` the draft's sections, keeping its evidence list."""
-    evidence = (
-        memory.body[memory.body.find("## Evidence") :]
-        if "## Evidence" in memory.body
-        else "## Evidence\n"
-    )
-    memory.body = draft.body.rstrip() + "\n\n" + evidence

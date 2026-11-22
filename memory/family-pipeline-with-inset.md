@@ -21,5 +21,5 @@ TODO
 
 ## Evidence
 
-- `run-20261121-124233`: 20261121-2212-09561 20261121-124233-draw (commonstack/anthropic/claude-opus-5-5)
-- `run-20261121-141656`: 20261121-2301-09474 20261121-141656-draw (commonstack/anthropic/claude-opus-5-5)
+- `run-20261121-124233`
+- `run-20261121-141656`

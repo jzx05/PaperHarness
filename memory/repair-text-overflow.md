@@ -26,4 +26,4 @@ The gate reports `text_overflow` errors, such as:
 
 ## Evidence
 
-- `text-overflow-20261121-125238`: 20261121-2212-09561 r3 → r4 by `edit`
+- `text-overflow-20261121-125238`

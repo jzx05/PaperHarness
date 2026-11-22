@@ -26,4 +26,4 @@ The gate reports `edge_label_overlap` errors, such as:
 
 ## Evidence
 
-- `edge-label-overlap-20261121-092432`: 20261121-2302-03004 r26 → r27 by `edit`
+- `edge-label-overlap-20261121-092432`

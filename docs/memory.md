@@ -25,17 +25,17 @@ evidence: text-overflow-20261121-125238, ...
 ## Applies when      什么情况下用
 ## Does not apply    什么情况下别用
 ## Recipe            做法：按对象角色写，不写 id 和坐标
-## Evidence          每条证据一行
+## Evidence          证据列表，按 front matter 的 evidence 自动生成
 ```
 
 front matter 只用扁平的 `key: value`，和技能文件共用 `figo/utils/frontmatter.py`。
 
 ## 证据
 
-都在 `memory/evidence/` 下，一条一个文件夹：
+都在 `memory/evidence/` 下，一条一个文件夹，`record.json` 记下种类（`repair`/`run`）、素材包、时间、代码版本和模型，旁边是它的文件：
 
-- **修复**（`repair` 用），`<检查项>-<修好那一版的时间>`：`before.svg`、`after.svg`、`diff.patch`、冻结的 `figure_spec.json`、`repair.json`（素材包、前后 revision、工具、清掉的错误、代码版本、模型）。
-- **运行**（`family`、`task` 用），`run-<开始时间>`：门槛通过的那次绘图会话的工具调用序列 `steps.jsonl`（不含图片）、最终的 `figure.svg` 和 `layout.json`、`run.json`（素材包、会话、代码版本、模型）。每条记录各存一份，删一条不影响别的。
+- **修复**（`repair` 用），`<检查项>-<修好那一版的时间>`：`before.svg`、`after.svg`、`diff.patch`、冻结的 `figure_spec.json`。
+- **运行**（`family`、`task` 用），`run-<开始时间>`：门槛通过的那次绘图会话的工具调用序列 `steps.jsonl`（不含图片）、最终的 `figure.svg` 和 `layout.json`。每条记录各存一份，删一条不影响别的。
 
 **什么算一次修复**（`evidence.py`）：相邻两个测量过的 revision 之间，某个检查的错误全部消失，且这一步不是整体替换（`submit_layout`、`restore_revision`）、错误点名的对象还在、没引入新错误、改动不超过 80 行。
 

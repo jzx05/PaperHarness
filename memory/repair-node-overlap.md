@@ -26,4 +26,4 @@ The gate reports `node_overlap` errors, such as:
 
 ## Evidence
 
-- `node-overlap-20261121-092001`: 20261121-2302-03004 r2 → r3 by `edit`
+- `node-overlap-20261121-092001`

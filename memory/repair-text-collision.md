@@ -27,5 +27,5 @@ The gate reports `text_collision` errors, such as:
 
 ## Evidence
 
-- `text-collision-20261121-092458`: 20261121-2302-03004 r30 → r31 by `edit`
-- `text-collision-20261121-092724`: 20261121-2302-03004 r34 → r35 by `edit`
+- `text-collision-20261121-092458`
+- `text-collision-20261121-092724`

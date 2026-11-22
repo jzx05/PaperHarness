@@ -1,4 +1,5 @@
 {
+  "type": "repair",
   "pack": "20261120-2403-05327",
   "before": 16,
   "after": 17,
@@ -12,5 +13,6 @@
   "tool": "edit",
   "at": "2026-11-20T14:07:55+0800",
   "code": null,
-  "model": "commonstack/anthropic/claude-opus-5-5"
+  "model": "commonstack/anthropic/claude-opus-5-5",
+  "changed": 20
 }

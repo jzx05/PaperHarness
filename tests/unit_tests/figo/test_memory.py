@@ -10,7 +10,7 @@ from figo.memory import lifecycle
 from figo.memory.evidence import load, repairs
 from figo.memory.learn import learn
 from figo.memory.lifecycle import extract
-from figo.memory.store import TODO, Memory, MemoryStore, level
+from figo.memory.store import Memory, MemoryStore, level
 from figo.memory.tools import MemoryTools, memory_section, select
 from figo.memory.verify import prune, verify
 from tests.unit_tests.helpers import GOOD, node, svg_doc
@@ -32,13 +32,6 @@ def _fixed(figure_toolkit, before: str, after: str):
     toolkit.pack.write_source(after)
     toolkit.after_edit(toolkit.pack.source_path)
     return toolkit
-
-
-def _written(memory: Memory) -> Memory:
-    memory.body = memory.body.replace(
-        f"{TODO}: cases where this recipe would be wrong.", "A deliberate gap."
-    ).replace(TODO, "Move the path's end onto the frame the finding names.", 1)
-    return memory
 
 
 def test_a_fixed_error_becomes_evidence_that_replays(
@@ -92,7 +85,7 @@ def test_a_memory_keeps_its_plainest_evidence(
     assert [load(store.evidence_dir / e).pack for e in memory.evidence] == [
         smaller.root.name
     ]
-    assert first.root.name not in memory.body
+    assert first.root.name not in store.path(memory.id).read_text(encoding="utf-8")
     assert len(list(store.evidence_dir.iterdir())) == 1
     larger = _fixed(figure_toolkit, SHORT, _padded(3)).pack
     assert extract(store, larger).skipped == 1
@@ -175,11 +168,12 @@ def test_only_a_passed_run_teaches_and_a_written_record_keeps_its_text(
 
 
 def _record(kind: str, key: str, status: str) -> Memory:
-    body = "## Applies when\n\nA.\n\n## Does not apply\n\nB.\n\n## Recipe\n\nMove the path's end onto the frame.\n"
-    return Memory(
-        id=f"{kind}-{key}", kind=kind, key=key, title=key, status=status,
-        evidence=["e1", "e2"], body=body,
+    memory = Memory.new(
+        kind, key, applies_when="A.", does_not_apply="B.",
+        recipe="Move the path's end onto the frame.",
     )  # fmt: skip
+    memory.id, memory.status, memory.evidence = f"{kind}-{key}", status, ["e1", "e2"]
+    return memory
 
 
 def test_a_run_reads_what_is_confident_and_its_own(figure_toolkit, tmp_path) -> None:
@@ -215,13 +209,12 @@ def test_a_run_reads_what_is_confident_and_its_own(figure_toolkit, tmp_path) -> 
 
 
 def test_a_record_survives_its_file() -> None:
-    memory = Memory(
-        id="repair-x", kind="repair", key="x", title="Fixing x", status="verified",
-        evidence=["a", "b"], body="## Recipe\n\nDo it.\n",
-    )  # fmt: skip
+    memory = Memory.new("repair", "x", recipe="Do it.")
+    memory.status, memory.evidence = "verified", ["a", "b"]
     again = Memory.parse(memory.text())
-    assert again == Memory(**{**vars(memory), "body": "## Recipe\n\nDo it.\n"})
-    assert again.section("Recipe") == "Do it."
+    assert again == memory and again.section("Recipe") == "Do it."
+    assert again.unwritten() == ["Applies when", "Does not apply"]
+    assert "- `a`\n- `b`" in memory.text()  # the evidence section follows the list
     with pytest.raises(ValueError, match="unknown kind"):
         Memory.parse(memory.text().replace("verified", "trusted"))
 
