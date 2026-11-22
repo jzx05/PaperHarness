@@ -4,7 +4,7 @@ kind: repair
 check: node_overlap
 status: published
 title: Fixing node_overlap
-evidence: 20261121-2302-03004-r002-r003-node_overlap
+evidence: node-overlap-20261121-092001
 ---
 
 ## Applies when
@@ -26,4 +26,4 @@ The gate reports `node_overlap` errors, such as:
 
 ## Evidence
 
-- `20261121-2302-03004-r002-r003-node_overlap`: 20261121-2302-03004 r2 → r3 by `edit`
+- `node-overlap-20261121-092001`: 20261121-2302-03004 r2 → r3 by `edit`

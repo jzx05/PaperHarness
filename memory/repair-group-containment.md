@@ -4,7 +4,7 @@ kind: repair
 check: group_containment
 status: published
 title: Fixing group_containment
-evidence: 20261121-2212-09561-r004-r005-group_containment
+evidence: group-containment-20261121-125400
 ---
 
 ## Applies when
@@ -26,4 +26,4 @@ The gate reports `group_containment` errors, such as:
 
 ## Evidence
 
-- `20261121-2212-09561-r004-r005-group_containment`: 20261121-2212-09561 r4 → r5 by `edit`
+- `group-containment-20261121-125400`: 20261121-2212-09561 r4 → r5 by `edit`

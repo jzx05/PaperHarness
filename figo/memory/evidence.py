@@ -50,12 +50,23 @@ class Repair:
     ids: tuple[str, ...]
     #: The tool that made the step (``edit`` for the agent's own file tools).
     tool: str | None
+    #: When the fixed revision was made (ISO 8601, local time with offset).
+    at: str = ""
 
     @property
-    def id(self) -> str:
+    def key(self) -> str:
         """Unique across packs: the pack, the step, and the check."""
         name = re.sub(r"[^A-Za-z0-9_.-]+", "-", self.pack)
         return f"{name}-r{self.before:03d}-r{self.after:03d}-{self.check}"
+
+    @property
+    def name(self) -> str:
+        """The evidence folder's name: the check, then when it was fixed
+        (``text-overflow-20261121-224301``), so a listing groups by memory
+        and sorts by time. Not unique on its own: see :func:`snapshot`."""
+        stamp = re.sub(r"\D", "", self.at[:19])
+        when = f"{stamp[:8]}-{stamp[8:14]}" if len(stamp) >= 14 else "undated"
+        return f"{self.check.replace('_', '-')}-{when}"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -100,8 +111,11 @@ def repairs(pack: Pack) -> list[Repair]:
                 continue
             messages = tuple(dict.fromkeys(item["message"] for item in items))
             found.append(
-                Repair(pack.root.name, old.index, new.index, check, messages, ids, tool)
-            )
+                Repair(
+                    pack.root.name, old.index, new.index, check, messages, ids, tool,
+                    new.created_at,
+                )
+            )  # fmt: skip
     return found
 
 
@@ -144,8 +158,13 @@ def step(pack: Pack, repair: Repair) -> Step:
 
 
 def snapshot(pack: Pack, repair: Repair, change: Step, root: Path) -> Path:
-    """Write ``repair``'s evidence under ``root``; returns its folder."""
-    folder = root / repair.id
+    """Write ``repair``'s evidence under ``root``; returns its folder, named
+    :attr:`Repair.name`, with ``-2``, ``-3``... when another fix of the same
+    check was made in the same second."""
+    folder, n = root / repair.name, 1
+    while folder.exists():
+        n += 1
+        folder = root / f"{repair.name}-{n}"
     write_text_atomic(folder / BEFORE, change.before)
     write_text_atomic(folder / AFTER, change.after)
     write_text_atomic(folder / DIFF, change.diff)
@@ -153,6 +172,15 @@ def snapshot(pack: Pack, repair: Repair, change: Step, root: Path) -> Path:
         write_text_atomic(folder / SPEC, pack.spec_path.read_text(encoding="utf-8"))
     write_json_atomic(folder / RECORD, repair.to_dict())
     return folder
+
+
+def stored_keys(root: Path) -> set[str]:
+    """The :attr:`Repair.key` of every evidence folder under ``root``."""
+    if not root.is_dir():
+        return set()
+    return {
+        load(folder).key for folder in root.iterdir() if (folder / RECORD).is_file()
+    }
 
 
 def load(folder: Path) -> Repair:

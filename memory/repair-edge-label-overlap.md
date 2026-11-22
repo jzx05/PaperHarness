@@ -4,7 +4,7 @@ kind: repair
 check: edge_label_overlap
 status: published
 title: Fixing edge_label_overlap
-evidence: 20261121-2302-03004-r026-r027-edge_label_overlap
+evidence: edge-label-overlap-20261121-092432
 ---
 
 ## Applies when
@@ -26,4 +26,4 @@ The gate reports `edge_label_overlap` errors, such as:
 
 ## Evidence
 
-- `20261121-2302-03004-r026-r027-edge_label_overlap`: 20261121-2302-03004 r26 → r27 by `edit`
+- `edge-label-overlap-20261121-092432`: 20261121-2302-03004 r26 → r27 by `edit`

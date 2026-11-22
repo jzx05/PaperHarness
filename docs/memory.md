@@ -13,7 +13,7 @@ kind: repair
 check: edge_anchors
 status: candidate | verified | published
 title: Fixing edge_anchors
-evidence: <证据 id>, <证据 id>
+evidence: <证据文件夹>, <证据文件夹>
 ---
 
 ## Applies when      什么情况下用（抽取时附上原始错误信息做例子）
@@ -24,7 +24,7 @@ evidence: <证据 id>, <证据 id>
 
 front matter 只用扁平的 `key: value`（合法的 YAML），和技能文件共用 `figo/utils/frontmatter.py`，核心不加 YAML 依赖。
 
-每条证据是 `memory/evidence/<证据 id>/` 下的一个文件夹：`before.svg`、`after.svg`、`diff.patch`、冻结的 `figure_spec.json`，以及 `repair.json`（素材包、前后 revision、工具、清掉的错误信息和对象）。
+每条证据是 `memory/evidence/` 下的一个文件夹，名字是检查项加上修好那一版的时间（`text-overflow-20261121-224301`，同一秒有两条就加 `-2`），按记忆归类、按时间排序：`before.svg`、`after.svg`、`diff.patch`、冻结的 `figure_spec.json`，以及 `repair.json`（素材包、前后 revision、工具、清掉的错误信息和对象）。
 
 ## 生命周期
 
@@ -36,6 +36,7 @@ pi 里用 `/figo-memory <操作>`，命令行是 `figo memory <操作>`。
 | `figo memory verify [id...]` | 在浏览器里重放每条证据：修复前要测出这个检查的错误，修复后要没有 | 全部成立 → `verified`；有一条不成立 → 退回 `candidate`（已发布的也退回，不再给 agent 看） |
 | 人或 pi 写好三节 | `Does not apply` 和 `Recipe` 起草时以 `TODO` 开头 | — |
 | `figo memory publish <id>` | 只收已验证、三节都写好的 | → `published` |
+| `figo memory prune [id...]` | 重放证据，删掉不成立的，并把它的标识（素材包、前后 revision、检查项）记进 `memory/rejected.txt`，以后 `extract` 跳过；证据删光的记忆一起删 | 剩下的都成立：候选 → `verified`，已发布的保持 |
 | `figo memory list` | 每条的状态、证据数、没写的节 | — |
 
 已验证的记忆加了新证据，会退回 `candidate`：新证据还没人重放过。

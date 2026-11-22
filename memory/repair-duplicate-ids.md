@@ -4,7 +4,7 @@ kind: repair
 check: duplicate_ids
 status: published
 title: Fixing duplicate_ids
-evidence: 20261120-2403-05327-r016-r017-duplicate_ids
+evidence: duplicate-ids-20261120-140755
 ---
 
 ## Applies when
@@ -25,4 +25,4 @@ The gate reports `duplicate_ids` errors, such as:
 
 ## Evidence
 
-- `20261120-2403-05327-r016-r017-duplicate_ids`: 20261120-2403-05327 r16 → r17 by `edit`
+- `duplicate-ids-20261120-140755`: 20261120-2403-05327 r16 → r17 by `edit`

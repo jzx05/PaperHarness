@@ -4,7 +4,7 @@ kind: repair
 check: text_collision
 status: published
 title: Fixing text_collision
-evidence: 20261121-2302-03004-r030-r031-text_collision, 20261121-2302-03004-r034-r035-text_collision
+evidence: text-collision-20261121-092458, text-collision-20261121-092724
 ---
 
 ## Applies when
@@ -27,5 +27,5 @@ The gate reports `text_collision` errors, such as:
 
 ## Evidence
 
-- `20261121-2302-03004-r030-r031-text_collision`: 20261121-2302-03004 r30 → r31 by `edit`
-- `20261121-2302-03004-r034-r035-text_collision`: 20261121-2302-03004 r34 → r35 by `edit`
+- `text-collision-20261121-092458`: 20261121-2302-03004 r30 → r31 by `edit`
+- `text-collision-20261121-092724`: 20261121-2302-03004 r34 → r35 by `edit`

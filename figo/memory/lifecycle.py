@@ -18,6 +18,7 @@ from figo.memory.evidence import (
     repairs,
     snapshot,
     step,
+    stored_keys,
 )
 from figo.memory.store import TODO, Memory, MemoryStore
 from figo.pack import Pack
@@ -64,9 +65,9 @@ objects; never copy coordinates from the evidence.
     )
 
 
-def _evidence_line(repair: Repair) -> str:
+def _evidence_line(name: str, repair: Repair) -> str:
     return (
-        f"- `{repair.id}`: {repair.pack} r{repair.before} → r{repair.after} "
+        f"- `{name}`: {repair.pack} r{repair.before} → r{repair.after} "
         f"by `{repair.tool}`"
     )
 
@@ -94,9 +95,14 @@ def extract(store: MemoryStore, pack: Pack) -> Extracted:
     evidence nobody has replayed.
     """
     result = Extracted({}, 0)
+    stored = stored_keys(store.evidence_dir)
+    rejected = store.rejected()
     for repair in repairs(pack):
-        if (store.evidence_dir / repair.id).is_dir():
+        if repair.key in stored:
             result.known += 1
+            continue
+        if repair.key in rejected:
+            result.skipped += 1
             continue
         change = step(pack, repair)
         if change.size > MAX_CHANGED_LINES:
@@ -104,25 +110,26 @@ def extract(store: MemoryStore, pack: Pack) -> Extracted:
             continue
         memory = store.for_check(repair.check) or _draft(repair)
         if len(memory.evidence) >= MAX_EVIDENCE:
-            stored = {e: _stored(store, e) for e in memory.evidence}
-            packs = [pack_name for pack_name, _ in stored.values()]
-            worst = max(stored, key=lambda e: _rank(stored[e], packs))
+            kept = {e: _stored(store, e) for e in memory.evidence}
+            packs = [pack_name for pack_name, _ in kept.values()]
+            worst = max(kept, key=lambda e: _rank(kept[e], packs))
             if _rank((repair.pack, change.size), [*packs, repair.pack]) >= _rank(
-                stored[worst], packs
+                kept[worst], packs
             ):
                 result.skipped += 1
                 continue
-            _drop(store, memory, worst)
-        snapshot(pack, repair, change, store.evidence_dir)
-        memory.evidence.append(repair.id)
+            drop(store, memory, worst)
+        folder = snapshot(pack, repair, change, store.evidence_dir)
+        stored.add(repair.key)
+        memory.evidence.append(folder.name)
         body = memory.body.rstrip()
         # The first line under the heading follows a blank line.
         gap = "\n\n" if body.endswith("## Evidence") else "\n"
-        memory.body = body + gap + _evidence_line(repair) + "\n"
+        memory.body = body + gap + _evidence_line(folder.name, repair) + "\n"
         if memory.status == "verified":
             memory.status = "candidate"
         store.save(memory)
-        result.added.setdefault(memory.id, []).append(repair.id)
+        result.added.setdefault(memory.id, []).append(folder.name)
     return result
 
 
@@ -140,7 +147,7 @@ def _rank(evidence: tuple[str, int], packs: list[str]) -> tuple[int, int]:
     return packs.count(pack_name), size
 
 
-def _drop(store: MemoryStore, memory: Memory, evidence_id: str) -> None:
+def drop(store: MemoryStore, memory: Memory, evidence_id: str) -> None:
     """Remove one evidence from ``memory`` and its folder from the store."""
     memory.evidence.remove(evidence_id)
     memory.body = "".join(

@@ -4,7 +4,7 @@ kind: repair
 check: text_overflow
 status: published
 title: Fixing text_overflow
-evidence: 20261121-2212-09561-r003-r004-text_overflow
+evidence: text-overflow-20261121-125238
 ---
 
 ## Applies when
@@ -26,4 +26,4 @@ The gate reports `text_overflow` errors, such as:
 
 ## Evidence
 
-- `20261121-2212-09561-r003-r004-text_overflow`: 20261121-2212-09561 r3 → r4 by `edit`
+- `text-overflow-20261121-125238`: 20261121-2212-09561 r3 → r4 by `edit`
