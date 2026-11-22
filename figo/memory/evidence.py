@@ -52,6 +52,10 @@ class Repair:
     tool: str | None
     #: When the fixed revision was made (ISO 8601, local time with offset).
     at: str = ""
+    #: The figo commit and the model of the draw session that made the fix,
+    #: so evidence from old code or another model can be told apart.
+    code: str | None = None
+    model: str | None = None
 
     @property
     def key(self) -> str:
@@ -110,10 +114,11 @@ def repairs(pack: Pack) -> list[Repair]:
             if not set(ids) <= present:
                 continue
             messages = tuple(dict.fromkeys(item["message"] for item in items))
+            session = _session_at(pack, new.created_at)
             found.append(
                 Repair(
                     pack.root.name, old.index, new.index, check, messages, ids, tool,
-                    new.created_at,
+                    new.created_at, session.get("code"), session.get("model"),
                 )
             )  # fmt: skip
     return found
@@ -140,6 +145,21 @@ def changed_lines(diff: str) -> int:
         for line in diff.splitlines()
         if line[:1] in "+-" and not line.startswith(("+++", "---"))
     )
+
+
+def _stamp(text: str) -> str:
+    """``YYYYMMDDHHMMSS`` from an ISO time or a run id (``20261121-124233-draw``)."""
+    return re.sub(r"\D", "", text[:19])[:14]
+
+
+def _session_at(pack: Pack, at: str) -> dict[str, Any]:
+    """The draw session that was running at ``at``: the latest one started by
+    then (run ids begin with their local start time); empty if none."""
+    started = [
+        s for s in pack.sessions
+        if s.get("phase") == "draw" and _stamp(s.get("run_id", "")) <= _stamp(at)
+    ]  # fmt: skip
+    return max(started, key=lambda s: s["run_id"], default={})
 
 
 def step(pack: Pack, repair: Repair) -> Step:

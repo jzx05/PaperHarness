@@ -161,3 +161,10 @@ def test_a_record_survives_its_file() -> None:
     assert again.section("Recipe") == "Do it."
     with pytest.raises(ValueError, match="unknown status"):
         Memory.parse(memory.text().replace("verified", "trusted"))
+
+
+def test_the_code_that_ran_is_named_by_its_commit() -> None:
+    from figo.utils.version import code_version
+
+    version = code_version()
+    assert version is None or re.fullmatch(r"[0-9a-f]{12}(\+dirty)?", version)

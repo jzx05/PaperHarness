@@ -44,6 +44,8 @@ class RunRecord:
     #: The published memories the agent could read (``MemoryTools.snapshot``);
     #: ``None`` when it had none.
     memory: dict[str, Any] | None = None
+    #: The figo commit that ran the session (``utils.version.code_version``).
+    code: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

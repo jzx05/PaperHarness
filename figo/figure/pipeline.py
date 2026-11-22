@@ -603,6 +603,7 @@ def _record_session(pack: Pack, record: RunRecord) -> None:
         "gate_passed": verdict.get("passed"),
         "gate_refusals": record.gate_refusals,
         "cost_usd": record.planner_stats.get("total_cost_usd"),
+        "code": record.code,
     }
     pack.update(sessions=[*pack.sessions, summary])
 
