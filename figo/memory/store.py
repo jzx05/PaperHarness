@@ -8,7 +8,7 @@ A record's front matter names it and its state::
     check: edge_anchors
     status: candidate
     title: Edge ends that miss their node's frame
-    evidence: <evidence id>, <evidence id>
+    evidence: <evidence folder>, <evidence folder>
     ---
 
 The body holds four sections, each prose for the agent or the person who
@@ -36,6 +36,9 @@ SECTIONS = ("Applies when", "Does not apply", "Recipe", "Evidence")
 TODO = "TODO"
 #: Subfolder of the memory folder that holds the evidence snapshots.
 EVIDENCE = "evidence"
+#: Keys (``Repair.key``) of evidence pruned for no longer replaying, one per
+#: line: extraction skips them, so a pruned fix does not come back.
+REJECTED = "rejected.txt"
 
 
 @dataclass
@@ -115,6 +118,23 @@ class MemoryStore:
     @property
     def evidence_dir(self) -> Path:
         return self.root / EVIDENCE
+
+    def rejected(self) -> set[str]:
+        """Keys of the evidence pruned from this store."""
+        path = self.root / REJECTED
+        if not path.is_file():
+            return set()
+        return {
+            line.strip()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
+
+    def reject(self, keys: list[str]) -> None:
+        """Remember ``keys`` as pruned (see :data:`REJECTED`)."""
+        known = self.rejected()
+        lines = sorted(known | set(keys))
+        write_text_atomic(self.root / REJECTED, "\n".join(lines) + "\n")
 
     def path(self, memory_id: str) -> Path:
         return self.root / f"{memory_id}.md"

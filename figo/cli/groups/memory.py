@@ -9,7 +9,7 @@ from typing import Any
 from figo.cli.catalog import Action, Arg
 from figo.cli.output import show, table
 
-HELP = {"memory": "repair recipes: list, extract from packs, verify, publish"}
+HELP = {"memory": "repair recipes: list, extract from packs, verify, prune, publish"}
 ACTIONS = (
     Action("memory", "list", ("memory", "list"), "every memory with its status and evidence"),
     Action("memory", "extract", ("memory", "extract"),
@@ -22,6 +22,12 @@ ACTIONS = (
                 required=False),),
            level="confirm", effect="renders every evidence snapshot; a memory whose "
            "evidence no longer holds goes back to candidate", background=True),
+    Action("memory", "prune", ("memory", "prune"),
+           "replay the evidence and remove what no longer holds",
+           (Arg("ids", "Which memories? (none: all)", source="memory", many=True,
+                required=False),),
+           level="confirm", effect="deletes evidence that no longer replays (extract "
+           "skips it from then on) and memories left with none", background=True),
     Action("memory", "publish", ("memory", "publish"),
            "let agents read a verified memory whose recipe is written",
            (Arg("id", "Which memory?", source="verified-memory"),),
@@ -47,6 +53,10 @@ def register(commands: Any) -> None:
         "verify", help="replay the evidence with today's checks (browser)"
     )
     verified.add_argument("ids", nargs="*", help="memories to verify (default: all)")
+    pruned = steps.add_parser(
+        "prune", help="replay the evidence and remove what no longer holds (browser)"
+    )
+    pruned.add_argument("ids", nargs="*", help="memories to prune (default: all)")
     published = steps.add_parser(
         "publish", help="let agents read a verified memory whose recipe is written"
     )
@@ -91,6 +101,19 @@ def _memory(args: argparse.Namespace) -> int:
                              "holds": f"{sum(r.holds for r in replays)}/{len(replays)}",
                              "failed": [r.evidence for r in replays if not r.holds]})  # fmt: skip
         show(table(rows, ["id", "status", "holds", "failed"]), rows)
+    elif args.action == "prune":
+        from figo.canvas.render import open_renderer
+        from figo.memory.verify import prune
+
+        memories = [store.get(i) for i in args.ids] if args.ids else store.all()
+        rows = []
+        with open_renderer() as renderer:
+            for memory in memories:
+                removed = prune(store, memory, renderer)
+                rows.append({"id": memory.id, "status": memory.status if memory.evidence
+                             else "deleted", "evidence": len(memory.evidence),
+                             "removed": [r.evidence for r in removed]})  # fmt: skip
+        show(table(rows, ["id", "status", "evidence", "removed"]), rows)
     else:
         try:
             memory = publish(store, args.id)

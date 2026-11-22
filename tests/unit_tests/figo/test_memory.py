@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from figo.memory import lifecycle
-from figo.memory.evidence import repairs
+from figo.memory.evidence import load, repairs
 from figo.memory.lifecycle import extract, publish
 from figo.memory.store import TODO, Memory, MemoryStore
-from figo.memory.verify import verify
+from figo.memory.verify import prune, verify
 from tests.unit_tests.helpers import GOOD, node, svg_doc
 
 #: GOOD with the edge stopping 40 units short of node-b.
@@ -46,6 +48,8 @@ def test_a_fixed_error_becomes_evidence_that_replays_and_can_be_published(
     assert list(result.added) == ["repair-edge-anchors"]
     memory = store.get("repair-edge-anchors")
     assert memory.status == "candidate" and memory.check == "edge_anchors"
+    # Named for the check, then when it was fixed.
+    assert re.fullmatch(r"edge-anchors-\d{8}-\d{6}", memory.evidence[0])
     assert "ends 40 units away from node-b" in memory.section("Applies when")
     # Extracting again stores nothing twice.
     assert extract(store, toolkit.pack).known == 1
@@ -80,11 +84,11 @@ def test_a_memory_keeps_its_plainest_evidence(
     smaller = _fixed(figure_toolkit, SHORT, GOOD).pack
     assert extract(store, smaller).added
     memory = store.get("repair-edge-anchors")
-    assert [e.split("-r0")[0] for e in memory.evidence] == [smaller.root.name]
+    assert [load(store.evidence_dir / e).pack for e in memory.evidence] == [
+        smaller.root.name
+    ]
     assert first.root.name not in memory.body
-    assert not any(
-        p.name.startswith(first.root.name) for p in store.evidence_dir.iterdir()
-    )
+    assert len(list(store.evidence_dir.iterdir())) == 1
     larger = _fixed(figure_toolkit, SHORT, _padded(3)).pack
     assert extract(store, larger).skipped == 1
     assert store.get("repair-edge-anchors").evidence == memory.evidence
@@ -109,6 +113,20 @@ def test_evidence_that_no_longer_replays_unpublishes_its_memory(
     )
     assert [r.holds for r in verify(store, memory, renderer)] == [False]
     assert store.get(memory.id).status == "candidate"
+
+
+def test_pruned_evidence_stays_out(figure_toolkit, renderer, tmp_path) -> None:
+    store = MemoryStore(tmp_path / "memory")
+    fixed = _fixed(figure_toolkit, SHORT, GOOD).pack
+    extract(store, fixed)
+    memory = store.get("repair-edge-anchors")
+    (store.evidence_dir / memory.evidence[0] / "after.svg").write_text(
+        SHORT, encoding="utf-8"
+    )
+    assert [r.holds for r in prune(store, memory, renderer)] == [False]
+    # Its only evidence gone, the memory is too; extracting again skips the fix.
+    assert store.all() == []
+    assert extract(store, fixed).skipped == 1 and store.all() == []
 
 
 def test_a_published_memory_is_named_beside_its_failing_finding(
