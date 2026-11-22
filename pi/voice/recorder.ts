@@ -1,4 +1,4 @@
-// Copied from cc-voice (github.com/jzx05/cc-voice) hooks/recorder.ts at 85f09f9; keep the two in step.
+// Copied from cc-voice (github.com/jzx05/cc-voice) hooks/recorder.ts at ad11d9c; keep the two in step.
 // Which recorder to run, and how: the plugin only ever records 16 kHz mono
 // s16le raw PCM to a file, so a stop at any moment leaves a usable file.
 
