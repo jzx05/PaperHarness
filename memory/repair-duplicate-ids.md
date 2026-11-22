@@ -1,8 +1,8 @@
 ---
 id: repair-duplicate-ids
 kind: repair
-check: duplicate_ids
-status: published
+key: duplicate_ids
+status: candidate
 title: Fixing duplicate_ids
 evidence: duplicate-ids-20261120-140755
 ---

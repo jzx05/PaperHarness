@@ -100,7 +100,7 @@ def _studies(running: bool = False) -> list[dict[str, str]]:
     return rows
 
 
-def _memories(status: str | None = None) -> list[dict[str, str]]:
+def _memories() -> list[dict[str, str]]:
     from figo.memory.store import MemoryStore
     from figo.utils.config import memory_dir
 
@@ -108,10 +108,9 @@ def _memories(status: str | None = None) -> list[dict[str, str]]:
         {
             "value": m.id,
             "label": m.id,
-            "description": f"{m.status}, {len(m.evidence)} evidence",
+            "description": f"{m.kind}, {m.status}, {len(m.evidence)} evidence",
         }
         for m in MemoryStore(memory_dir()).all()
-        if status is None or m.status == status
     ]
 
 
@@ -150,7 +149,6 @@ SOURCES: dict[str, Callable[[str | None], list[dict[str, str]]]] = {
     "study": lambda _: _studies(),
     "running-study": lambda _: _studies(running=True),
     "memory": lambda _: _memories(),
-    "verified-memory": lambda _: _memories("verified"),
     "item": lambda _: _items(),
     "judge": lambda _: _judges(),
     "candidate": _candidates,

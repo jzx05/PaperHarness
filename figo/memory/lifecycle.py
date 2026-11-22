@@ -1,8 +1,7 @@
-"""The memory lifecycle around the browser-free steps: extract and publish.
+"""Evidence into records, without a browser: repairs mined from a pack's
+revisions, and passed runs, each added to the record it backs.
 
-``candidate`` (drafted from evidence) → ``verified`` (its evidence replays
-with today's checks, :mod:`.verify`) → ``published`` (a recipe is written and
-agents may read it).
+A record's confidence is set by :mod:`.verify`, which replays what it can.
 """
 
 from __future__ import annotations
@@ -15,12 +14,14 @@ from figo.memory.evidence import (
     Repair,
     changed_lines,
     load,
+    passed_run,
     repairs,
     snapshot,
+    snapshot_run,
     step,
     stored_keys,
 )
-from figo.memory.store import TODO, Memory, MemoryStore
+from figo.memory.store import TODO, Kind, Memory, MemoryStore, memory_id
 from figo.pack import Pack
 
 #: Example error messages a drafted "Applies when" section quotes.
@@ -32,10 +33,6 @@ MAX_EVIDENCE = 10
 #: things at once (often the first pass after a layout), so it cannot show
 #: how to fix one.
 MAX_CHANGED_LINES = 80
-
-
-def memory_id(check: str) -> str:
-    return "repair-" + check.replace("_", "-")
 
 
 def _draft(repair: Repair) -> Memory:
@@ -58,18 +55,38 @@ objects; never copy coordinates from the evidence.
 ## Evidence
 """
     return Memory(
-        id=memory_id(repair.check),
-        check=repair.check,
+        id=memory_id("repair", repair.check),
+        kind="repair",
+        key=repair.check,
         title=f"Fixing {repair.check}",
         body=body,
     )
 
 
-def _evidence_line(name: str, repair: Repair) -> str:
-    return (
-        f"- `{name}`: {repair.pack} r{repair.before} → r{repair.after} "
-        f"by `{repair.tool}`"
+def blank(kind: Kind, key: str) -> Memory:
+    """A record about ``key`` whose sections nobody has written yet."""
+    body = "".join(
+        f"## {name}\n\n{TODO}\n\n"
+        for name in ("Applies when", "Does not apply", "Recipe")
     )
+    return Memory(
+        id=memory_id(kind, key), kind=kind, key=key,
+        title=f"Drawing {key}" if kind == "family" else f"The figure of {key}",
+        body=body + "## Evidence\n",
+    )  # fmt: skip
+
+
+def add_evidence(memory: Memory, name: str, line: str) -> None:
+    """List evidence folder ``name`` on ``memory``, described by ``line``."""
+    memory.evidence.append(name)
+    body = memory.body.rstrip()
+    # The first line under the heading follows a blank line.
+    gap = "\n\n" if body.endswith("## Evidence") else "\n"
+    memory.body = body + gap + f"- `{name}`: {line}\n"
+
+
+def _evidence_line(repair: Repair) -> str:
+    return f"{repair.pack} r{repair.before} → r{repair.after} by `{repair.tool}`"
 
 
 @dataclass
@@ -90,9 +107,7 @@ def extract(store: MemoryStore, pack: Pack) -> Extracted:
     A check without a memory gets a drafted candidate; a check with one, in
     any state, gains the evidence, so repeats consolidate into one record.
     A memory keeps at most :data:`MAX_EVIDENCE`; a new repair then replaces
-    the worst one only if it ranks better (:func:`_rank`). New evidence on a
-    verified memory sends it back to ``candidate``: the claim now rests on
-    evidence nobody has replayed.
+    the worst one only if it ranks better (:func:`_rank`).
     """
     result = Extracted({}, 0)
     stored = stored_keys(store.evidence_dir)
@@ -108,7 +123,7 @@ def extract(store: MemoryStore, pack: Pack) -> Extracted:
         if change.size > MAX_CHANGED_LINES:
             result.skipped += 1
             continue
-        memory = store.for_check(repair.check) or _draft(repair)
+        memory = store.find("repair", repair.check) or _draft(repair)
         if len(memory.evidence) >= MAX_EVIDENCE:
             kept = {e: _stored(store, e) for e in memory.evidence}
             packs = [pack_name for pack_name, _ in kept.values()]
@@ -121,16 +136,36 @@ def extract(store: MemoryStore, pack: Pack) -> Extracted:
             drop(store, memory, worst)
         folder = snapshot(pack, repair, change, store.evidence_dir)
         stored.add(repair.key)
-        memory.evidence.append(folder.name)
-        body = memory.body.rstrip()
-        # The first line under the heading follows a blank line.
-        gap = "\n\n" if body.endswith("## Evidence") else "\n"
-        memory.body = body + gap + _evidence_line(folder.name, repair) + "\n"
-        if memory.status == "verified":
-            memory.status = "candidate"
+        add_evidence(memory, folder.name, _evidence_line(repair))
         store.save(memory)
         result.added.setdefault(memory.id, []).append(folder.name)
     return result
+
+
+def add_run(store: MemoryStore, pack: Pack, keys: dict[Kind, str | None]) -> list[str]:
+    """Add ``pack``'s passed draw session as evidence to the record of each
+    ``kind: key`` (``family``: the layout, ``task``: the paper), creating
+    blank records; returns the ids it added to. A run already stored, or a
+    pack whose last draw session did not pass, adds nothing.
+
+    Each record gets its own copy, so dropping evidence from one never takes
+    it from another. A full record drops its oldest run first.
+    """
+    run = passed_run(pack)
+    if run is None or run.key in stored_keys(store.evidence_dir):
+        return []
+    added = []
+    for kind, key in keys.items():
+        if key is None:
+            continue
+        memory = store.find(kind, key) or blank(kind, key)
+        if len(memory.evidence) >= MAX_EVIDENCE:
+            drop(store, memory, memory.evidence[0])
+        folder = snapshot_run(pack, run, store.evidence_dir)
+        add_evidence(memory, folder.name, f"{run.pack} {run.run_id} ({run.model})")
+        store.save(memory)
+        added.append(memory.id)
+    return added
 
 
 def _stored(store: MemoryStore, evidence_id: str) -> tuple[str, int]:
@@ -156,21 +191,3 @@ def drop(store: MemoryStore, memory: Memory, evidence_id: str) -> None:
         if not line.startswith(f"- `{evidence_id}`")
     )
     shutil.rmtree(store.evidence_dir / evidence_id, ignore_errors=True)
-
-
-def publish(store: MemoryStore, memory_id: str) -> Memory:
-    """Let agents read a verified memory whose sections are written.
-
-    Raises:
-        ValueError: If it is not verified, or a section is still a draft.
-    """
-    memory = store.get(memory_id)
-    if memory.status != "verified":
-        raise ValueError(
-            f"{memory_id} is {memory.status}; run `figo memory verify` first"
-        )
-    if unwritten := memory.unwritten():
-        raise ValueError(f"{memory_id}: write {', '.join(unwritten)} first")
-    memory.status = "published"
-    store.save(memory)
-    return memory

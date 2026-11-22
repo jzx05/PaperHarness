@@ -1,0 +1,29 @@
+{"nodes":[
+{"id":"node-input","box":[38,163,350,465],"shape":"rect"},
+{"id":"node-backbone","box":[476,193,319,423]},
+{"id":"node-feature","box":[879,366,206,43],"shape":"rect"},
+{"id":"node-projection","box":[1187,299,181,179],"shape":"rounded","lines":["Projection","layer g"]},
+{"id":"node-normalize","box":[1479,316,141,138],"shape":"circle","lines":["l2 normalization"]},
+{"id":"node-etf","box":[2004,568,396,404],"shape":"circle","lines":["ETF classifier"]},
+{"id":"node-loss","box":[1938,141,550,397],"shape":"rounded","lines":["Dot-regression loss L"]},
+{"id":"node-memory","box":[865,1261,208,181],"shape":"rect","lines":["Memory M(t)"]},
+{"id":"node-prediction","box":[2585,691,132,163],"shape":"rect","lines":["Prediction"]}],
+"groups":[
+{"id":"group-base-session","box":[20,20,2487,642],"title_box":[44,29,521,73]},
+{"id":"group-incremental-sessions","box":[20,730,2487,789],"title_box":[33,735,806,71]}],
+"extras":[
+{"id":"extra-inc-input","box":[40,930,350,450],"shape":"rect","lines":["few-shots"]},
+{"id":"extra-inc-backbone","box":[466,925,319,450],"shape":"rect","lines":["Backbone f"]}],
+"edges":[
+{"source":"node-input","target":"node-backbone","points":[[390,392],[474,392]]},
+{"source":"node-backbone","target":"node-feature","points":[[797,389],[877,389]]},
+{"source":"node-feature","target":"node-projection","points":[[1087,389],[1185,389]]},
+{"source":"node-projection","target":"node-normalize","points":[[1370,385],[1477,385]]},
+{"source":"node-normalize","target":"node-loss","points":[[1622,385],[1936,385]]},
+{"source":"node-etf","target":"node-loss","points":[[2300,590],[2300,540]],"label_box":[2310,541,80,26]},
+{"source":"node-memory","target":"node-projection","points":[[1075,1380],[1277,1380],[1277,480]]},
+{"source":"node-loss","target":"node-projection","points":[[1960,540],[1960,600],[1330,600],[1330,480]],"label_box":[1560,540,200,50]},
+{"source":"node-normalize","target":"node-prediction","points":[[1550,456],[1550,1010],[2650,1010],[2650,856]],"label_box":[1700,1020,250,50]},
+{"source":"node-etf","target":"node-prediction","points":[[2402,770],[2583,770]]}],
+"implied":[],
+"labels":[],"illustrations":[]}

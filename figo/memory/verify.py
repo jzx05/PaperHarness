@@ -10,6 +10,10 @@ one check, with the frozen spec when the evidence kept it. It has no frozen
 layout, so a check that reads one (the blueprint fidelity warnings, the
 structure a layout implies) can fail to reproduce; such evidence does not
 hold, and its memory stays a candidate.
+
+A memory's level (``store.level``) is then counted from its evidence: a
+repair's only if every replay holds; a family or task record's directly,
+since each of its runs was passed by the gate when it ended.
 """
 
 from __future__ import annotations
@@ -22,9 +26,9 @@ from figo.canvas.render import Renderer
 from figo.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from figo.figure.gate import SPEC_CHECKS, FigureContext
 from figo.figure.spec import load_spec
-from figo.memory.evidence import AFTER, BEFORE, SPEC, load
+from figo.memory.evidence import AFTER, BEFORE, SPEC, load, load_run
 from figo.memory.lifecycle import drop
-from figo.memory.store import Memory, MemoryStore
+from figo.memory.store import Memory, MemoryStore, Status, level
 
 
 @dataclass(frozen=True)
@@ -79,42 +83,42 @@ def replay(renderer: Renderer, folder: Path) -> Replay:
 
 
 def verify(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay]:
-    """Replay ``memory``'s evidence; a candidate whose evidence all holds
-    becomes ``verified``, and a memory with any evidence that no longer holds
-    goes back to ``candidate`` (a published one stops reaching agents)."""
+    """Set ``memory``'s level from its evidence, replaying a repair's; returns
+    the replays (none for runs)."""
+    if memory.kind != "repair":
+        packs = [load_run(store.evidence_dir / e).pack for e in memory.evidence]
+        _settle(store, memory, level(packs, holds=True))
+        return []
     replays = [replay(renderer, store.evidence_dir / e) for e in memory.evidence]
-    holds = bool(replays) and all(r.holds for r in replays)
-    if holds and memory.status == "candidate":
-        memory.status = "verified"
-        store.save(memory)
-    elif not holds and memory.status != "candidate":
-        memory.status = "candidate"
-        store.save(memory)
+    packs = [load(store.evidence_dir / e).pack for e in memory.evidence]
+    _settle(store, memory, level(packs, holds=all(r.holds for r in replays)))
     return replays
 
 
+def _settle(store: MemoryStore, memory: Memory, status: Status) -> None:
+    if memory.status != status:
+        memory.status = status
+        store.save(memory)
+
+
 def prune(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay]:
-    """Replay ``memory``'s evidence and remove what no longer holds; returns
+    """Replay a repair's evidence and remove what no longer holds; returns
     the removed replays.
 
     A fix that no longer replays was learned under checks that have changed
     since; its key is remembered (``MemoryStore.reject``) so extracting its
-    pack again does not bring it back. What remains all holds, so the memory
-    keeps its status, a candidate becoming verified; a memory left with no
-    evidence is deleted.
+    pack again does not bring it back. The memory's level is then counted from
+    what remains; a memory left with no evidence is deleted.
     """
-    replays = [replay(renderer, store.evidence_dir / e) for e in memory.evidence]
+    replays = verify(store, memory, renderer)
     failed = [r for r in replays if not r.holds]
     if not failed:
-        verify(store, memory, renderer)
         return []
     store.reject([load(store.evidence_dir / r.evidence).key for r in failed])
     for r in failed:
         drop(store, memory, r.evidence)
     if not memory.evidence:
-        store.path(memory.id).unlink()
+        store.delete(memory)
         return failed
-    if memory.status == "candidate":
-        memory.status = "verified"
-    store.save(memory)
+    verify(store, memory, renderer)
     return failed

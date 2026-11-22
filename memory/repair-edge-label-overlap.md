@@ -1,8 +1,8 @@
 ---
 id: repair-edge-label-overlap
 kind: repair
-check: edge_label_overlap
-status: published
+key: edge_label_overlap
+status: candidate
 title: Fixing edge_label_overlap
 evidence: edge-label-overlap-20261121-092432
 ---

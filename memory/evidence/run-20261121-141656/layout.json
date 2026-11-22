@@ -1,0 +1,42 @@
+{
+ "nodes": [
+  {"id": "node-input-instances", "box": [3, 2, 405, 766], "lines": ["Input instances"]},
+  {"id": "node-regularized-energy", "box": [580, 600, 320, 148], "shape": "none", "lines": ["Regularized", "energy"]},
+  {"id": "node-final-states", "box": [1797, 180, 333, 397], "lines": ["Final instance", "states"]},
+  {"id": "node-mlp", "box": [2163, 333, 142, 105], "lines": ["MLP"]},
+  {"id": "node-predictions", "box": [2400, 200, 345, 440], "shape": "none", "lines": ["Predictions"]},
+  {"id": "node-diffusivity-inference", "box": [880, 966, 423, 414], "lines": ["Diffusivity inference"]},
+  {"id": "node-state-conservation", "box": [1470, 990, 400, 395], "shape": "none", "lines": ["State conservation"]},
+  {"id": "node-state-propagation", "box": [1880, 990, 370, 395], "shape": "none", "lines": ["State propagation"]}
+ ],
+ "groups": [
+  {"id": "group-diffusion", "box": [551, 2, 1052, 766], "title_box": [615, 34, 920, 64]},
+  {"id": "group-prediction", "box": [2375, 2, 373, 766], "title_box": [2430, 30, 260, 63]}
+ ],
+ "extras": [],
+ "edges": [
+  {"source": "node-input-instances", "target": "group-diffusion", "points": [[408, 388], [551, 388]]},
+  {"source": "group-diffusion", "target": "node-final-states", "points": [[1603, 385], [1797, 385]], "label_box": [1612, 255, 150, 115]},
+  {"source": "node-final-states", "target": "node-mlp", "points": [[2130, 385], [2163, 385]]},
+  {"source": "node-mlp", "target": "node-predictions", "points": [[2305, 385], [2400, 385]]},
+  {"source": "node-diffusivity-inference", "target": "node-state-propagation", "points": [[1303, 1080], [1420, 1080], [1420, 970], [2060, 970], [2060, 990]]},
+  {"source": "node-state-propagation", "target": "node-diffusivity-inference", "points": [[2100, 1385], [1600, 1490], [1190, 1382]], "curve": true, "label_box": [1500, 1414, 212, 66]},
+  {"source": "node-regularized-energy", "target": "node-diffusivity-inference", "points": [[715, 745], [715, 1150], [880, 1150]], "label_box": [575, 920, 130, 60]}
+ ],
+ "implied": [
+ ],
+ "labels": [
+  {"id": "label-all-pair", "text": "All-pair weights", "box": [946, 980, 312, 60]},
+  {"id": "label-detail-title", "text": "Diffusivity inference & propagation (per layer)", "box": [950, 879, 1072, 75]}
+ ],
+ "illustrations": [
+  {"id": "illus-input-dots", "box": [45, 190, 330, 420], "inside": "node-input-instances"},
+  {"id": "illus-layer-stack", "box": [670, 118, 900, 520], "inside": "group-diffusion"},
+  {"id": "illus-energy-curve", "box": [890, 560, 680, 160], "inside": "group-diffusion"},
+  {"id": "illus-final-dots", "box": [1830, 215, 280, 330], "inside": "node-final-states"},
+  {"id": "illus-pred-dots", "box": [2410, 210, 330, 350], "inside": "node-predictions"},
+  {"id": "illus-heatmap", "box": [884, 1030, 414, 275], "inside": "node-diffusivity-inference"},
+  {"id": "illus-conservation", "box": [1490, 990, 345, 312], "inside": "node-state-conservation"},
+  {"id": "illus-propagation", "box": [1890, 992, 335, 303], "inside": "node-state-propagation"}
+ ]
+}

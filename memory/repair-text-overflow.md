@@ -1,8 +1,8 @@
 ---
 id: repair-text-overflow
 kind: repair
-check: text_overflow
-status: published
+key: text_overflow
+status: candidate
 title: Fixing text_overflow
 evidence: text-overflow-20261121-125238
 ---

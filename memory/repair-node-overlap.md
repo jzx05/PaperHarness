@@ -1,8 +1,8 @@
 ---
 id: repair-node-overlap
 kind: repair
-check: node_overlap
-status: published
+key: node_overlap
+status: candidate
 title: Fixing node_overlap
 evidence: node-overlap-20261121-092001
 ---

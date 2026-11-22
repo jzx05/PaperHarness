@@ -1,4 +1,4 @@
-"""Memory: repairs mined from revisions, replayed by the checks, read by agents."""
+"""Memory: what passed runs taught, replayed and counted, read by later runs."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ import pytest
 
 from figo.memory import lifecycle
 from figo.memory.evidence import load, repairs
-from figo.memory.lifecycle import extract, publish
-from figo.memory.store import TODO, Memory, MemoryStore
+from figo.memory.learn import learn
+from figo.memory.lifecycle import extract
+from figo.memory.store import TODO, Memory, MemoryStore, level
+from figo.memory.tools import MemoryTools, memory_section, select
 from figo.memory.verify import prune, verify
 from tests.unit_tests.helpers import GOOD, node, svg_doc
 
@@ -39,7 +41,7 @@ def _written(memory: Memory) -> Memory:
     return memory
 
 
-def test_a_fixed_error_becomes_evidence_that_replays_and_can_be_published(
+def test_a_fixed_error_becomes_evidence_that_replays(
     figure_toolkit, renderer, tmp_path
 ) -> None:
     toolkit = _fixed(figure_toolkit, SHORT, GOOD)
@@ -47,7 +49,7 @@ def test_a_fixed_error_becomes_evidence_that_replays_and_can_be_published(
     result = extract(store, toolkit.pack)
     assert list(result.added) == ["repair-edge-anchors"]
     memory = store.get("repair-edge-anchors")
-    assert memory.status == "candidate" and memory.check == "edge_anchors"
+    assert memory.kind == "repair" and memory.key == "edge_anchors"
     # Named for the check, then when it was fixed.
     assert re.fullmatch(r"edge-anchors-\d{8}-\d{6}", memory.evidence[0])
     assert "ends 40 units away from node-b" in memory.section("Applies when")
@@ -56,13 +58,16 @@ def test_a_fixed_error_becomes_evidence_that_replays_and_can_be_published(
     # The environment replays it: the error is found before and gone after.
     replays = verify(store, memory, renderer)
     assert [(r.before, r.after, r.holds) for r in replays] == [(1, 0, True)]
-    assert store.get(memory.id).status == "verified"
-    # A drafted recipe never reaches agents.
-    with pytest.raises(ValueError, match="write Does not apply, Recipe"):
-        publish(store, memory.id)
-    store.save(_written(store.get(memory.id)))
-    assert publish(store, memory.id).status == "published"
-    assert [m.id for m in store.published()] == [memory.id]
+    # One fix is too little to trust, and a drafted recipe is never read.
+    assert store.get(memory.id).status == "candidate" and not memory.readable
+
+
+def test_a_level_counts_evidence_and_the_packs_it_came_from() -> None:
+    assert level(["a"], holds=True) == "candidate"
+    assert level(["a", "a"], holds=True) == "probable"
+    assert level(["a", "a", "a"], holds=True) == "probable"  # one pack only
+    assert level(["a", "a", "b"], holds=True) == "verified"
+    assert level(["a", "b", "c"], holds=False) == "candidate"
 
 
 def _padded(lines: int) -> str:
@@ -99,19 +104,20 @@ def test_an_error_deleted_with_its_object_is_no_repair(figure_toolkit) -> None:
     assert repairs(toolkit.pack) == []
 
 
-def test_evidence_that_no_longer_replays_unpublishes_its_memory(
+def test_evidence_that_no_longer_replays_drops_its_memory_to_candidate(
     figure_toolkit, renderer, tmp_path
 ) -> None:
     store = MemoryStore(tmp_path / "memory")
     extract(store, _fixed(figure_toolkit, SHORT, GOOD).pack)
+    extract(store, _fixed(figure_toolkit, SHORT, GOOD).pack)
     memory = store.get("repair-edge-anchors")
-    memory.status = "published"
-    store.save(memory)
-    # Say the fix had been the broken source all along: the error stays.
+    verify(store, memory, renderer)
+    assert store.get(memory.id).status == "probable"
+    # Say one fix had been the broken source all along: the error stays.
     (store.evidence_dir / memory.evidence[0] / "after.svg").write_text(
         SHORT, encoding="utf-8"
     )
-    assert [r.holds for r in verify(store, memory, renderer)] == [False]
+    assert [r.holds for r in verify(store, memory, renderer)] == [False, True]
     assert store.get(memory.id).status == "candidate"
 
 
@@ -129,37 +135,94 @@ def test_pruned_evidence_stays_out(figure_toolkit, renderer, tmp_path) -> None:
     assert extract(store, fixed).skipped == 1 and store.all() == []
 
 
-def test_a_published_memory_is_named_beside_its_failing_finding(
-    figure_toolkit, tmp_path
-) -> None:
-    plain = figure_toolkit(SHORT)
-    assert "read_memory" not in plain.tool_names()
-    store = MemoryStore(tmp_path / "memory")
-    extract(store, _fixed(figure_toolkit, SHORT, GOOD).pack)
-    memory = _written(store.get("repair-edge-anchors"))
-    memory.status = "published"
+def _passed(pack, run_id: str = "20261122-100000-draw") -> None:
+    """Record a draw session the gate passed on ``pack``."""
+    session = {"phase": "draw", "run_id": run_id, "gate_passed": True, "model": "m"}
+    pack.update(sessions=[*pack.sessions, session])
 
+
+def _draft(pack, name: str, recipe: str) -> None:
+    sections = f"## Applies when\n\nAlways.\n\n## Does not apply\n\nNever.\n\n## Recipe\n\n{recipe}\n"
+    folder = pack.root / "notes" / "memory"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{name}.md").write_text(sections, encoding="utf-8")
+
+
+def test_only_a_passed_run_teaches_and_a_written_record_keeps_its_text(
+    figure_toolkit, renderer, tmp_path
+) -> None:
+    store = MemoryStore(tmp_path / "memory")
+    pack = _fixed(figure_toolkit, SHORT, GOOD).pack
+    _draft(pack, "repair-edge-anchors", "Move the path's end onto the frame.")
+    _draft(pack, "task", "Keep the encoder on the left.")
+    _draft(pack, "repair-no-such-check", "Ignored.")
+    assert learn(store, pack, renderer).updated == []  # the gate has not passed
+    _passed(pack)
+    learned = learn(store, pack, renderer)
+    task = next(m for m in store.all() if m.kind == "task")
+    assert learned.updated == sorted(["repair-edge-anchors", task.id])
+    repair = store.get("repair-edge-anchors")
+    assert repair.section("Recipe") == "Move the path's end onto the frame."
+    assert task.section("Recipe") == "Keep the encoder on the left."
+    assert len(task.evidence) == 1 and not task.unwritten()
+    # The same run again adds nothing; a differing draft is archived, the
+    # written record keeps its text.
+    _draft(pack, "task", "Put the encoder on the right.")
+    again = learn(store, pack, renderer)
+    assert again.archived == [task.id]
+    assert store.get(task.id).section("Recipe") == "Keep the encoder on the left."
+    assert len(store.get(task.id).evidence) == 1 and len(store.pending(task.id)) == 1
+
+
+def _record(kind: str, key: str, status: str) -> Memory:
+    body = "## Applies when\n\nA.\n\n## Does not apply\n\nB.\n\n## Recipe\n\nMove the path's end onto the frame.\n"
+    return Memory(
+        id=f"{kind}-{key}", kind=kind, key=key, title=key, status=status,
+        evidence=["e1", "e2"], body=body,
+    )  # fmt: skip
+
+
+def test_a_run_reads_what_is_confident_and_its_own(figure_toolkit, tmp_path) -> None:
+    store = MemoryStore(tmp_path / "memory")
+    for memory in (
+        _record("repair", "edge_anchors", "probable"),
+        _record("repair", "text_overflow", "candidate"),
+        _record("family", "stacked_rows", "verified"),
+        _record("family", "stage_panels", "verified"),
+        _record("task", "paper-1", "probable"),
+    ):
+        store.save(memory)
+    read = select(store, layout="stacked_rows", paper="paper-2")
+    assert [m.id for m in read] == ["family-stacked_rows", "repair-edge_anchors"]
+
+    plain = figure_toolkit(SHORT)
+    assert "read_memory" not in plain.tool_names() and memory_section(None) == ""
     toolkit = figure_toolkit(SHORT)
-    toolkit.use_memory([memory])
-    hint = "read_memory(id='repair-edge-anchors')"
+    toolkit.use_memory(read)
+    section = memory_section(toolkit.memory)
+    assert "`family-stacked_rows` (verified, 2 evidence)" in section
+    hint = "read_memory(id='repair-edge_anchors')"
     assert hint in toolkit.execute_tool("render", {}).data["memory"][0]
     assert hint in toolkit.before_stop()
     toolkit.pack.write_source(SHORT.replace("Encoder", "Encoder "))
     assert hint in toolkit.after_edit(toolkit.pack.source_path)
-    read = toolkit.execute_tool("read_memory", {"id": memory.id}).data
-    assert read["recipe"].startswith("Move the path's end")
-    assert "Evidence" not in read and read["does_not_apply"] == "A deliberate gap."
+    data = toolkit.execute_tool("read_memory", {"id": "repair-edge_anchors"}).data
+    assert (
+        data["recipe"].startswith("Move the path's end") and data["level"] == "probable"
+    )
+    assert "evidence" not in data
+    assert isinstance(toolkit.memory, MemoryTools)
 
 
 def test_a_record_survives_its_file() -> None:
     memory = Memory(
-        id="repair-x", check="x", title="Fixing x", status="verified",
+        id="repair-x", kind="repair", key="x", title="Fixing x", status="verified",
         evidence=["a", "b"], body="## Recipe\n\nDo it.\n",
     )  # fmt: skip
     again = Memory.parse(memory.text())
     assert again == Memory(**{**vars(memory), "body": "## Recipe\n\nDo it.\n"})
     assert again.section("Recipe") == "Do it."
-    with pytest.raises(ValueError, match="unknown status"):
+    with pytest.raises(ValueError, match="unknown kind"):
         Memory.parse(memory.text().replace("verified", "trusted"))
 
 

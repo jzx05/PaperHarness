@@ -1,8 +1,8 @@
 ---
 id: repair-edge-crosses-text
 kind: repair
-check: edge_crosses_text
-status: published
+key: edge_crosses_text
+status: candidate
 title: Fixing edge_crosses_text
 evidence: edge-crosses-text-20261121-125238
 ---

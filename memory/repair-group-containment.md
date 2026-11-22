@@ -1,8 +1,8 @@
 ---
 id: repair-group-containment
 kind: repair
-check: group_containment
-status: published
+key: group_containment
+status: candidate
 title: Fixing group_containment
 evidence: group-containment-20261121-125400
 ---

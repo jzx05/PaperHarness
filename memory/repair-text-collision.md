@@ -1,8 +1,8 @@
 ---
 id: repair-text-collision
 kind: repair
-check: text_collision
-status: published
+key: text_collision
+status: probable
 title: Fixing text_collision
 evidence: text-collision-20261121-092458, text-collision-20261121-092724
 ---

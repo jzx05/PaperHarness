@@ -48,7 +48,10 @@ from figo.fonts import get_font_set, tex_available
 from figo.fonts.files import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
+from figo.memory.keys import layout_of, paper_of
+from figo.memory.learn import learn
 from figo.memory.store import Memory, MemoryStore
+from figo.memory.tools import memory_section, select
 from figo.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
 from figo.planner.base import Planner, build_planner
 from figo.planner.registry import resolve_planner_class
@@ -97,13 +100,20 @@ class AgentOptions:
     #: blueprint; ``None`` runs without the ``ask_user`` tool and takes the
     #: best-screened candidate. A live object, so not a command-line value.
     asker: Asker | None = field(default=None, compare=False)
-    #: The memory folder the draw session reads published memories from;
-    #: ``None`` is ``<home>/memory``. An evaluation passes a frozen copy.
+    #: The memory folder the draw session reads; ``None`` is the live one,
+    #: ``<home>/memory``, which a passed run also learns into. An evaluation
+    #: passes a frozen copy, read only, so its runs stay comparable.
     memory: Path | None = None
 
-    def memories(self) -> list[Memory]:
-        """The published memories the draw session may read."""
-        return MemoryStore(self.memory or memory_dir()).published()
+    def memories(self, pack: Pack) -> list[Memory]:
+        """The records a draw session on ``pack`` may read (``memory.tools.select``)."""
+        store = MemoryStore(self.memory or memory_dir())
+        return select(store, layout_of(pack), paper_of(pack))
+
+    @property
+    def learns(self) -> bool:
+        """Whether a passed run merges what it taught into memory."""
+        return self.memory is None
 
     def reviewer(self) -> Reviewer | None:
         """The visual reviewer: a fresh session of the same agent, for backends
@@ -349,6 +359,11 @@ def run(
     record = draw(pack, spec, agent, renderer, events=events, images=images)
     _enter("deliver", events)
     deliver(pack, renderer, record)
+    if agent.learns and pack.result and pack.result.get("status") == "passed":
+        learned = learn(MemoryStore(memory_dir()), pack, renderer)
+        logger.info(
+            "memory: %s updated, %s drafts archived", learned.updated, learned.archived
+        )
     _end("deliver", events)
     if events is not None:
         result = pack.result
@@ -559,7 +574,7 @@ def draw(
         events=events,
         reviewer=agent.reviewer(),
         images=images,
-        memory=agent.memories(),
+        memory=agent.memories(pack),
     )
     try:
         width, height = spec.canvas(CANVAS_WIDTH)
@@ -578,7 +593,7 @@ def draw(
             run_dir=run_dir,
             toolkit=toolkit,
             planner=planner,
-            system_prompt=with_skills(system, "draw"),
+            system_prompt=with_skills(system + memory_section(toolkit.memory), "draw"),
             user_message=user,
             events=events,
         )

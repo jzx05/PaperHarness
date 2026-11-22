@@ -137,8 +137,8 @@ def _run_options(parser: Any) -> None:
     parser.add_argument(
         "--memory",
         type=Path,
-        help="read published memories from this folder (default: <home>/memory); "
-        "an evaluation passes a frozen copy",
+        help="read memories from this frozen folder, and learn nothing (an "
+        "evaluation); by default runs read <home>/memory and a passed run learns into it",
     )
     parser.add_argument(
         "--no-ask",

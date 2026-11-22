@@ -1,0 +1,81 @@
+{
+ "nodes": [
+  {"id": "node-noise", "box": [178, 933, 467, 331], "shape": "rect"},
+  {"id": "node-noisy-flow", "box": [973, 933, 470, 331], "shape": "rect"},
+  {"id": "node-denoised-step", "box": [1771, 933, 469, 329], "shape": "rect"},
+  {"id": "node-scene-flow", "box": [2561, 933, 469, 329], "shape": "rect"},
+  {"id": "node-source", "box": [75, 345, 205, 200], "shape": "none"},
+  {"id": "node-target", "box": [75, 552, 205, 193], "shape": "none"},
+  {"id": "node-warp-init", "box": [398, 330, 45, 45], "shape": "circle"},
+  {"id": "node-feature-extraction-init", "box": [765, 198, 192, 514], "shape": "none", "lines": ["Feature", "Extraction"]},
+  {"id": "node-global-correlation-init", "box": [1018, 298, 206, 282], "lines": ["Global", "Correlation"]},
+  {"id": "node-initial-estimate", "box": [1268, 352, 280, 207], "shape": "rect"},
+  {"id": "node-warp-refine", "box": [1643, 330, 45, 45], "shape": "circle"},
+  {"id": "node-feature-extraction-refine", "box": [1930, 198, 192, 514], "shape": "none", "lines": ["Feature", "Extraction"]},
+  {"id": "node-transformer", "box": [2183, 190, 340, 467], "lines": ["Local-Global-Cross", "Transformer"]},
+  {"id": "node-global-correlation-refine", "box": [2572, 298, 205, 282], "lines": ["Global", "Correlation"]},
+  {"id": "node-prediction", "box": [2822, 350, 285, 212], "shape": "rect"},
+  {"id": "node-posterior-step", "box": [1480, 1053, 242, 78]}
+ ],
+ "groups": [
+  {"id": "group-denoising-block", "box": [328, 12, 2820, 742], "title_box": [1373, 22, 436, 71], "zooms": "node-noisy-flow"},
+  {"id": "group-initial-estimation", "box": [348, 100, 1217, 622], "title_box": [784, 111, 343, 49]},
+  {"id": "group-refinement", "box": [1600, 100, 1530, 622], "title_box": [2238, 110, 254, 53]},
+  {"id": "group-reverse-process", "box": [25, 785, 3120, 555], "title_box": [41, 795, 398, 62]}
+ ],
+ "extras": [
+  {"id": "extra-noisy-flow-input", "box": [40, 35, 270, 255], "lines": ["Noisy flow V\u209c"]}
+ ],
+ "edges": [
+  {"source": "node-noise", "target": "node-noisy-flow", "points": [[645, 960], [973, 960]], "label_box": [780, 1065, 65, 45]},
+  {"source": "extra-noisy-flow-input", "target": "node-warp-init", "extra": true, "points": [[285, 195], [345, 195], [345, 352], [398, 352]]},
+  {"source": "node-source", "target": "node-warp-init", "points": [[280, 412], [420, 412], [420, 375]]},
+  {"source": "node-warp-init", "target": "node-feature-extraction-init", "points": [[443, 352], [765, 352]]},
+  {"source": "node-target", "target": "node-feature-extraction-init", "points": [[280, 605], [765, 605]]},
+  {"source": "node-feature-extraction-init", "target": "node-global-correlation-init", "points": [[957, 352], [985, 352], [985, 455], [1018, 455]]},
+  {"source": "node-feature-extraction-init", "target": "node-global-correlation-init", "extra": true, "head": "none", "points": [[957, 605], [985, 605], [985, 455]]},
+  {"source": "node-global-correlation-init", "target": "node-initial-estimate", "points": [[1224, 455], [1268, 455]]},
+  {"source": "node-initial-estimate", "target": "node-warp-refine", "points": [[1548, 455], [1595, 455], [1595, 352], [1643, 352]]},
+  {"source": "node-source", "target": "node-warp-refine", "points": [[280, 380], [318, 380], [318, 188], [1665, 188], [1665, 330]]},
+  {"source": "node-warp-refine", "target": "node-feature-extraction-refine", "points": [[1688, 352], [1930, 352]]},
+  {"source": "node-target", "target": "node-feature-extraction-refine", "points": [[280, 680], [305, 680], [305, 738], [1595, 738], [1595, 605], [1930, 605]]},
+  {"source": "node-feature-extraction-refine", "target": "node-transformer", "points": [[2122, 352], [2150, 352], [2150, 455], [2183, 455]]},
+  {"source": "node-feature-extraction-refine", "target": "node-transformer", "extra": true, "head": "none", "points": [[2122, 605], [2150, 605], [2150, 455]]},
+  {"source": "node-transformer", "target": "node-global-correlation-refine", "points": [[2523, 455], [2572, 455]]},
+  {"source": "node-global-correlation-refine", "target": "node-prediction", "points": [[2777, 455], [2822, 455]]},
+  {"source": "node-prediction", "target": "node-posterior-step", "points": [[2965, 562], [2965, 795], [1601, 795], [1601, 1053]]},
+  {"source": "node-noisy-flow", "target": "node-posterior-step", "head": "none", "points": [[1443, 1092], [1480, 1092]]},
+  {"source": "node-noisy-flow", "target": "node-initial-estimate", "extra": true, "points": [[1208, 933], [1208, 815], [1410, 815], [1410, 559]]},
+  {"source": "node-posterior-step", "target": "node-denoised-step", "points": [[1722, 1094], [1771, 1094]]},
+  {"source": "node-denoised-step", "target": "node-scene-flow", "points": [[2240, 960], [2561, 960]], "label_box": [2368, 1067, 65, 45]}
+ ],
+ "implied": [
+  {"source": "node-noisy-flow", "target": "node-warp-init", "by": "inset"}
+ ],
+ "labels": [
+  {"id": "label-ftheta-a", "text": "f\u03b8", "box": [780, 875, 62, 60]},
+  {"id": "label-ftheta-b", "text": "f\u03b8", "box": [2366, 863, 62, 71]},
+  {"id": "label-caption-noise", "text": "V_T ~ N(0, I)", "box": [267, 1270, 283, 65]},
+  {"id": "label-caption-noisy", "text": "V_t", "box": [1175, 1273, 66, 66]},
+  {"id": "label-caption-denoised", "text": "V_t-1", "box": [1940, 1265, 125, 78]},
+  {"id": "label-caption-scene", "text": "V_0 = V_GT", "box": [2686, 1268, 217, 71]}
+ ],
+ "illustrations": [
+  {"id": "illus-noisy-input", "box": [80, 105, 195, 185], "inside": "extra-noisy-flow-input"},
+  {"id": "illus-source", "box": [78, 345, 200, 125], "inside": "node-source"},
+  {"id": "illus-target", "box": [78, 550, 200, 120], "inside": "node-target"},
+  {"id": "illus-fe-init-top", "box": [825, 288, 68, 148], "inside": "node-feature-extraction-init"},
+  {"id": "illus-fe-init-bottom", "box": [825, 553, 68, 148], "inside": "node-feature-extraction-init"},
+  {"id": "illus-gc-init", "box": [1066, 433, 112, 96], "inside": "node-global-correlation-init"},
+  {"id": "illus-vinit", "box": [1272, 356, 272, 199], "inside": "node-initial-estimate"},
+  {"id": "illus-fe-refine-top", "box": [1993, 288, 68, 148], "inside": "node-feature-extraction-refine"},
+  {"id": "illus-fe-refine-bottom", "box": [1993, 553, 68, 148], "inside": "node-feature-extraction-refine"},
+  {"id": "illus-transformer", "box": [2203, 293, 300, 325], "inside": "node-transformer"},
+  {"id": "illus-gc-refine", "box": [2620, 433, 110, 96], "inside": "node-global-correlation-refine"},
+  {"id": "illus-pred", "box": [2826, 354, 277, 204], "inside": "node-prediction"},
+  {"id": "illus-noise", "box": [182, 937, 459, 323], "inside": "node-noise"},
+  {"id": "illus-noisy", "box": [977, 937, 462, 323], "inside": "node-noisy-flow"},
+  {"id": "illus-denoised", "box": [1775, 937, 461, 321], "inside": "node-denoised-step"},
+  {"id": "illus-scene", "box": [2565, 937, 461, 321], "inside": "node-scene-flow"}
+ ]
+}
