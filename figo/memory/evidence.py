@@ -195,12 +195,92 @@ def snapshot(pack: Pack, repair: Repair, change: Step, root: Path) -> Path:
 
 
 def stored_keys(root: Path) -> set[str]:
-    """The :attr:`Repair.key` of every evidence folder under ``root``."""
+    """The key of every evidence folder under ``root``, repairs and runs."""
     if not root.is_dir():
         return set()
-    return {
-        load(folder).key for folder in root.iterdir() if (folder / RECORD).is_file()
-    }
+    keys = set()
+    for folder in root.iterdir():
+        if (folder / RECORD).is_file():
+            keys.add(load(folder).key)
+        elif (folder / RUN).is_file():
+            keys.add(load_run(folder).key)
+    return keys
+
+
+# ---------------------------------------------------------------------------
+# Runs: the evidence of family and task memories
+# ---------------------------------------------------------------------------
+
+#: A run's record, its tool calls, and the figure and layout it ended with.
+RUN, STEPS, LAYOUT, FIGURE = "run.json", "steps.jsonl", "layout.json", "figure.svg"
+
+
+@dataclass(frozen=True)
+class Run:
+    """A draw session the gate passed: what a family or task memory rests on.
+
+    Nothing to replay here, unlike a repair: the gate already judged the whole
+    figure when the run ended, and that verdict is the evidence.
+    """
+
+    pack: str
+    run_id: str
+    #: When the session started (ISO 8601, local time).
+    at: str
+    code: str | None = None
+    model: str | None = None
+
+    @property
+    def key(self) -> str:
+        return f"{self.pack}-{self.run_id}"
+
+    @property
+    def name(self) -> str:
+        """The evidence folder's name: ``run-20261121-124233``."""
+        return f"run-{self.run_id.removesuffix('-draw')}"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def passed_run(pack: Pack) -> Run | None:
+    """The pack's last draw session, if the gate passed it."""
+    draws = [s for s in pack.sessions if s.get("phase") == "draw"]
+    if not draws or not draws[-1].get("gate_passed"):
+        return None
+    last = draws[-1]
+    stamp = _stamp(last["run_id"])
+    at = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}T{stamp[8:10]}:{stamp[10:12]}:{stamp[12:14]}"
+    return Run(pack.root.name, last["run_id"], at, last.get("code"), last.get("model"))
+
+
+def snapshot_run(pack: Pack, run: Run, root: Path) -> Path:
+    """Write ``run``'s evidence under ``root``: its record, its tool calls
+    (the trace without pictures), and the figure and layout it ended with."""
+    folder, n = root / run.name, 1
+    while folder.exists():
+        n += 1
+        folder = root / f"{run.name}-{n}"
+    trace = pack.runs_dir / run.run_id / "trace.jsonl"
+    steps = []
+    if trace.is_file():
+        for line in trace.read_text(encoding="utf-8").splitlines():
+            call = json.loads(line)
+            steps.append(json.dumps(
+                {k: call.get(k) for k in ("tool", "arguments", "error")},
+                ensure_ascii=False,
+            ))  # fmt: skip
+    write_text_atomic(folder / STEPS, "\n".join(steps) + "\n")
+    write_text_atomic(folder / FIGURE, pack.read_source())
+    if pack.layout_path.is_file():
+        write_text_atomic(folder / LAYOUT, pack.layout_path.read_text(encoding="utf-8"))
+    write_json_atomic(folder / RUN, run.to_dict())
+    return folder
+
+
+def load_run(folder: Path) -> Run:
+    """The run an evidence folder records."""
+    return Run(**json.loads((folder / RUN).read_text(encoding="utf-8")))
 
 
 def load(folder: Path) -> Repair:

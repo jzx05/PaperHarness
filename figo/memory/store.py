@@ -1,20 +1,33 @@
 """Memory records: one Markdown file each, and the folder that holds them.
 
+Three kinds, after RPent's tiers (``docs/memory.md``), each keyed so a run
+finds its own without search:
+
+- ``repair``: how a gate check's error was fixed; keyed by the check, read by
+  every draw session (the global tier).
+- ``family``: how figures of one layout structure were drawn; keyed by the
+  structure (``stacked_rows``...), read by runs of that layout.
+- ``task``: how one paper's figure was drawn; keyed by the paper, read by
+  runs of the same paper.
+
 A record's front matter names it and its state::
 
     ---
     id: repair-edge-anchors
     kind: repair
-    check: edge_anchors
-    status: candidate
-    title: Edge ends that miss their node's frame
+    key: edge_anchors
+    status: probable
+    title: Fixing edge_anchors
     evidence: <evidence folder>, <evidence folder>
     ---
 
-The body holds four sections, each prose for the agent or the person who
-writes it: ``## Applies when``, ``## Does not apply``, ``## Recipe``, and
-``## Evidence``. Extraction drafts them; a section still starting with
-:data:`TODO` has not been written, and such a memory cannot be published.
+The body holds ``## Applies when``, ``## Does not apply``, ``## Recipe``,
+and ``## Evidence``. A section still starting with :data:`TODO` is unwritten,
+and agents never see such a record.
+
+The status is a confidence level computed from the evidence (:func:`level`),
+never set by hand: RPent's count, with each evidence first replayed by
+today's checks where it can be (repairs).
 """
 
 from __future__ import annotations
@@ -26,19 +39,44 @@ from pathlib import Path
 from typing import Literal
 
 from figo.utils import frontmatter
+from figo.utils.clock import now
 from figo.utils.io import write_text_atomic
 
-Status = Literal["candidate", "verified", "published"]
-STATUSES: tuple[Status, ...] = ("candidate", "verified", "published")
-#: The body's sections, in order.
+Kind = Literal["repair", "family", "task"]
+KINDS: tuple[Kind, ...] = ("repair", "family", "task")
+Status = Literal["candidate", "probable", "verified"]
+STATUSES: tuple[Status, ...] = ("candidate", "probable", "verified")
+#: The levels agents read; a candidate rests on too little.
+READABLE: tuple[Status, ...] = ("probable", "verified")
+#: Evidence needed for each level: ``probable`` from this many, ``verified``
+#: from this many drawn from at least :data:`VERIFIED_PACKS` packs (RPent:
+#: >=2 cells probable, >=3 cells and >=2 task identities verified).
+PROBABLE_EVIDENCE, VERIFIED_EVIDENCE, VERIFIED_PACKS = 2, 3, 2
+#: The body's sections, in order; agents read the first three.
 SECTIONS = ("Applies when", "Does not apply", "Recipe", "Evidence")
 #: How a drafted section starts until someone writes it.
 TODO = "TODO"
-#: Subfolder of the memory folder that holds the evidence snapshots.
-EVIDENCE = "evidence"
-#: Keys (``Repair.key``) of evidence pruned for no longer replaying, one per
-#: line: extraction skips them, so a pruned fix does not come back.
+#: Subfolders of the memory folder: evidence snapshots, and drafts that
+#: differed from a record's written text (kept for a person to weigh).
+EVIDENCE, ARCHIVE = "evidence", "archive"
+#: Keys of evidence pruned for no longer replaying, one per line: extraction
+#: skips them, so a pruned fix does not come back.
 REJECTED = "rejected.txt"
+
+
+def memory_id(kind: Kind, key: str) -> str:
+    """``repair-edge-anchors``, ``family-stacked-rows``, ``task-2302-03004-1a2b3c4d``."""
+    return f"{kind}-" + re.sub(r"[^a-z0-9]+", "-", key.lower()).strip("-")
+
+
+def level(packs: list[str], holds: bool) -> Status:
+    """The confidence of a record whose evidence comes from ``packs`` (one
+    entry per evidence) and all of it ``holds``."""
+    if not holds or len(packs) < PROBABLE_EVIDENCE:
+        return "candidate"
+    if len(packs) >= VERIFIED_EVIDENCE and len(set(packs)) >= VERIFIED_PACKS:
+        return "verified"
+    return "probable"
 
 
 @dataclass
@@ -46,13 +84,12 @@ class Memory:
     """One memory record."""
 
     id: str
-    #: The gate check it is about, e.g. ``edge_anchors``.
-    check: str
+    kind: Kind
+    #: What it is about: the check, the layout structure, or the paper.
+    key: str
     title: str
     status: Status = "candidate"
-    #: What it records; ``repair`` (how a check's error was fixed) for now.
-    kind: str = "repair"
-    #: Evidence ids: folders under ``memory/evidence/``.
+    #: Evidence folders under ``memory/evidence/``.
     evidence: list[str] = field(default_factory=list)
     body: str = ""
 
@@ -72,11 +109,16 @@ class Memory:
             if not self.section(name) or self.section(name).startswith(TODO)
         ]
 
+    @property
+    def readable(self) -> bool:
+        """Whether agents may read it: confident enough, and written."""
+        return self.status in READABLE and not self.unwritten()
+
     def text(self) -> str:
         fields = {
             "id": self.id,
             "kind": self.kind,
-            "check": self.check,
+            "key": self.key,
             "status": self.status,
             "title": self.title,
             "evidence": ", ".join(self.evidence),
@@ -88,29 +130,30 @@ class Memory:
         """A record from its file's text.
 
         Raises:
-            ValueError: If the front matter lacks ``id`` or ``check``, or names
-                an unknown status.
+            ValueError: If the front matter lacks ``id`` or ``key``, or names
+                an unknown kind or status.
         """
         fields, body = frontmatter.split(text)
-        if not fields.get("id") or not fields.get("check"):
-            raise ValueError("a memory needs an id and a check in its front matter")
-        status = fields.get("status", "candidate")
-        if status not in STATUSES:
-            raise ValueError(f"unknown status {status!r}; one of {STATUSES}")
+        if not fields.get("id") or not fields.get("key"):
+            raise ValueError("a memory needs an id and a key in its front matter")
+        kind, status = fields.get("kind", "repair"), fields.get("status", "candidate")
+        if kind not in KINDS or status not in STATUSES:
+            raise ValueError(f"unknown kind {kind!r} or status {status!r}")
         evidence = [e.strip() for e in fields.get("evidence", "").split(",")]
         return cls(
             id=fields["id"],
-            check=fields["check"],
+            kind=kind,  # type: ignore[arg-type]
+            key=fields["key"],
             title=fields.get("title", ""),
             status=status,  # type: ignore[arg-type]
-            kind=fields.get("kind", "repair"),
             evidence=[e for e in evidence if e],
             body=body,
         )
 
 
 class MemoryStore:
-    """The memories in one folder: ``<id>.md`` each, evidence in ``evidence/``."""
+    """The memories in one folder: ``<id>.md`` each, evidence in ``evidence/``,
+    archived drafts in ``archive/``."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -118,23 +161,6 @@ class MemoryStore:
     @property
     def evidence_dir(self) -> Path:
         return self.root / EVIDENCE
-
-    def rejected(self) -> set[str]:
-        """Keys of the evidence pruned from this store."""
-        path = self.root / REJECTED
-        if not path.is_file():
-            return set()
-        return {
-            line.strip()
-            for line in path.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        }
-
-    def reject(self, keys: list[str]) -> None:
-        """Remember ``keys`` as pruned (see :data:`REJECTED`)."""
-        known = self.rejected()
-        lines = sorted(known | set(keys))
-        write_text_atomic(self.root / REJECTED, "\n".join(lines) + "\n")
 
     def path(self, memory_id: str) -> Path:
         return self.root / f"{memory_id}.md"
@@ -155,16 +181,40 @@ class MemoryStore:
             raise KeyError(f"no memory {memory_id!r} in {self.root}")
         return Memory.parse(path.read_text(encoding="utf-8"))
 
-    def for_check(self, check: str) -> Memory | None:
-        """The memory about ``check``, if one exists."""
-        return next((m for m in self.all() if m.check == check), None)
+    def find(self, kind: Kind, key: str) -> Memory | None:
+        """The memory of ``kind`` about ``key``, if one exists."""
+        path = self.path(memory_id(kind, key))
+        return (
+            Memory.parse(path.read_text(encoding="utf-8")) if path.is_file() else None
+        )
 
     def save(self, memory: Memory) -> Path:
         return write_text_atomic(self.path(memory.id), memory.text())
 
-    def published(self) -> list[Memory]:
-        """The memories agents may read."""
-        return [m for m in self.all() if m.status == "published"]
+    def delete(self, memory: Memory) -> None:
+        self.path(memory.id).unlink(missing_ok=True)
+
+    def archive(self, memory_id: str, draft: str) -> Path:
+        """Keep a draft that differed from ``memory_id``'s written text."""
+        stamp = re.sub(r"\D", "", now()[:19])
+        return write_text_atomic(self.root / ARCHIVE / f"{memory_id}-{stamp}.md", draft)
+
+    def pending(self, memory_id: str) -> list[Path]:
+        """The archived drafts for ``memory_id`` that wait for a person."""
+        return sorted((self.root / ARCHIVE).glob(f"{memory_id}-*.md"))
+
+    def rejected(self) -> set[str]:
+        """Keys of the evidence pruned from this store."""
+        path = self.root / REJECTED
+        if not path.is_file():
+            return set()
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return {line.strip() for line in lines if line.strip()}
+
+    def reject(self, keys: list[str]) -> None:
+        """Remember ``keys`` as pruned (see :data:`REJECTED`)."""
+        lines = sorted(self.rejected() | set(keys))
+        write_text_atomic(self.root / REJECTED, "\n".join(lines) + "\n")
 
 
 def snapshot(memories: list[Memory]) -> dict[str, object]:
@@ -174,6 +224,6 @@ def snapshot(memories: list[Memory]) -> dict[str, object]:
     for memory in sorted(memories, key=lambda m: m.id):
         digest.update(memory.text().encode("utf-8"))
     return {
-        "published": [m.id for m in memories],
+        "read": [m.id for m in memories],
         "sha256": digest.hexdigest() if memories else None,
     }

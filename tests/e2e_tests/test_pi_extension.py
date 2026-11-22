@@ -319,11 +319,9 @@ def test_figo_commands_run_from_pi_and_ask_before_acting(
         pi.send({"id": "1", "type": "prompt", "message": "/figo-memory list"})
         (listed,) = _notes(pi, "/figo-memory list")
         assert listed["markdown"].startswith("No memories yet")
-        # Publishing asks first; declined, nothing runs.
-        pi.send(
-            {"id": "2", "type": "prompt", "message": "/figo-memory publish repair-x"}
-        )
-        (declined,) = _notes(pi, "/figo-memory publish")
+        # Pruning asks first; declined, nothing runs.
+        pi.send({"id": "2", "type": "prompt", "message": "/figo-memory prune repair-x"})
+        (declined,) = _notes(pi, "/figo-memory prune")
         assert declined["lines"] == ["The user declined."]
     finally:
         pi.close()

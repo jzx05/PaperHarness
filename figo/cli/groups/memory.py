@@ -1,4 +1,4 @@
-"""``figo memory``: extract repair evidence, verify it, publish recipes."""
+"""``figo memory``: what passed runs taught, replayed and counted."""
 
 from __future__ import annotations
 
@@ -9,116 +9,111 @@ from typing import Any
 from figo.cli.catalog import Action, Arg
 from figo.cli.output import show, table
 
-HELP = {"memory": "repair recipes: list, extract from packs, verify, prune, publish"}
+HELP = {"memory": "memory from passed runs: list, learn from packs, verify, prune"}
 ACTIONS = (
-    Action("memory", "list", ("memory", "list"), "every memory with its status and evidence"),
-    Action("memory", "extract", ("memory", "extract"),
-           "store the repairs in packs' revisions as evidence",
-           (Arg("packs", "Which packs? (run with the current code)", source="pack", many=True),),
-           level="confirm", effect="adds evidence folders and candidate memories under memory/"),
+    Action("memory", "list", ("memory", "list"),
+           "every memory with its kind, level, evidence, and drafts waiting"),
+    Action("memory", "learn", ("memory", "learn"),
+           "merge what passed packs teach, as a passed run does when it ends",
+           (Arg("packs", "Which packs? (passed, run with the current code)",
+                source="pack", many=True),),
+           level="confirm", effect="adds evidence and records under memory/, and "
+           "archives drafts that differ from written records", background=True),
     Action("memory", "verify", ("memory", "verify"),
-           "replay the evidence with today's checks",
+           "replay the repairs' evidence and count every memory's level again",
            (Arg("ids", "Which memories? (none: all)", source="memory", many=True,
                 required=False),),
-           level="confirm", effect="renders every evidence snapshot; a memory whose "
-           "evidence no longer holds goes back to candidate", background=True),
+           level="confirm", effect="renders every repair snapshot; levels may drop, "
+           "and a candidate is not read by runs", background=True),
     Action("memory", "prune", ("memory", "prune"),
-           "replay the evidence and remove what no longer holds",
+           "replay the repairs' evidence and remove what no longer holds",
            (Arg("ids", "Which memories? (none: all)", source="memory", many=True,
                 required=False),),
-           level="confirm", effect="deletes evidence that no longer replays (extract "
+           level="confirm", effect="deletes evidence that no longer replays (learn "
            "skips it from then on) and memories left with none", background=True),
-    Action("memory", "publish", ("memory", "publish"),
-           "let agents read a verified memory whose recipe is written",
-           (Arg("id", "Which memory?", source="verified-memory"),),
-           level="confirm", effect="every later draw session can read this recipe"),
 )  # fmt: skip
 
 
 def register(commands: Any) -> None:
     memory = commands.add_parser(
-        "memory",
-        help="verified repair recipes: extract them from packs, verify, publish",
+        "memory", help="memory from passed runs: list, learn, verify, prune"
     )
     memory.add_argument(
         "--dir", type=Path, help="the memory folder (default: <home>/memory)"
     )
     steps = memory.add_subparsers(dest="action", required=True)
-    steps.add_parser("list", help="every memory with its status and evidence")
-    extracted = steps.add_parser(
-        "extract", help="store the repairs in packs' revisions as evidence"
+    steps.add_parser("list", help="every memory with its kind, level, and evidence")
+    learned = steps.add_parser(
+        "learn", help="merge what passed packs teach into memory (browser)"
     )
-    extracted.add_argument("packs", nargs="+", type=Path)
-    verified = steps.add_parser(
-        "verify", help="replay the evidence with today's checks (browser)"
-    )
-    verified.add_argument("ids", nargs="*", help="memories to verify (default: all)")
-    pruned = steps.add_parser(
-        "prune", help="replay the evidence and remove what no longer holds (browser)"
-    )
-    pruned.add_argument("ids", nargs="*", help="memories to prune (default: all)")
-    published = steps.add_parser(
-        "publish", help="let agents read a verified memory whose recipe is written"
-    )
-    published.add_argument("id")
+    learned.add_argument("packs", nargs="+", type=Path)
+    for name, about in (
+        ("verify", "replay the repairs' evidence and count levels again (browser)"),
+        ("prune", "replay the repairs' evidence and remove what no longer holds"),
+    ):
+        step = steps.add_parser(name, help=about)
+        step.add_argument("ids", nargs="*", help="memories (default: all)")
     memory.set_defaults(handler=_memory)
 
 
 def _memory(args: argparse.Namespace) -> int:
-    from figo.memory.lifecycle import extract, publish
     from figo.memory.store import MemoryStore
-    from figo.pack import Pack
     from figo.utils.config import memory_dir
 
     store = MemoryStore((args.dir or memory_dir()).resolve())
     if args.action == "list":
-        rows = [{"id": m.id, "check": m.check, "status": m.status,
-                 "evidence": len(m.evidence), "unwritten": m.unwritten()}
-                for m in store.all()]  # fmt: skip
-        show(table(rows, ["id", "check", "status", "evidence", "unwritten"]) if rows
-             else "No memories yet: `/figo-memory extract` mines a pack.", rows)  # fmt: skip
-    elif args.action == "extract":
-        rows = []
-        for root in args.packs:
-            result = extract(store, Pack.open(root.resolve()))
-            rows.append({"pack": root.name, "added": sum(map(len, result.added.values())),
-                         "memories": list(result.added), "already_stored": result.known,
-                         "skipped": result.skipped})  # fmt: skip
-        show(
-            table(rows, ["pack", "added", "memories", "already_stored", "skipped"]),
-            rows,
-        )
-    elif args.action == "verify":
-        from figo.canvas.render import open_renderer
-        from figo.memory.verify import verify
+        rows = [
+            {"id": m.id, "kind": m.kind, "status": m.status, "read": m.readable,
+             "evidence": len(m.evidence), "unwritten": m.unwritten() or "-",
+             "drafts waiting": len(store.pending(m.id))}
+            for m in store.all()
+        ]  # fmt: skip
+        columns = [
+            "id",
+            "kind",
+            "status",
+            "read",
+            "evidence",
+            "unwritten",
+            "drafts waiting",
+        ]
+        empty = "No memories yet: a passed run, or `/figo-memory learn`, adds them."
+        show(table(rows, columns) if rows else empty, rows)
+        return 0
+    from figo.canvas.render import open_renderer
 
-        memories = [store.get(i) for i in args.ids] if args.ids else store.all()
-        rows = []
-        with open_renderer() as renderer:
-            for memory in memories:
-                replays = verify(store, memory, renderer)
-                rows.append({"id": memory.id, "status": memory.status,
-                             "holds": f"{sum(r.holds for r in replays)}/{len(replays)}",
-                             "failed": [r.evidence for r in replays if not r.holds]})  # fmt: skip
-        show(table(rows, ["id", "status", "holds", "failed"]), rows)
-    elif args.action == "prune":
-        from figo.canvas.render import open_renderer
-        from figo.memory.verify import prune
-
-        memories = [store.get(i) for i in args.ids] if args.ids else store.all()
-        rows = []
-        with open_renderer() as renderer:
-            for memory in memories:
-                removed = prune(store, memory, renderer)
-                rows.append({"id": memory.id, "status": memory.status if memory.evidence
-                             else "deleted", "evidence": len(memory.evidence),
-                             "removed": [r.evidence for r in removed]})  # fmt: skip
-        show(table(rows, ["id", "status", "evidence", "removed"]), rows)
-    else:
-        try:
-            memory = publish(store, args.id)
-        except KeyError as exc:
-            raise ValueError(str(exc).strip("'\"")) from exc
-        show(f"Published {memory.id}: draw sessions can read it now.",
-             {"id": memory.id, "status": memory.status})  # fmt: skip
+    with open_renderer() as renderer:
+        if args.action == "learn":
+            rows = _learn(store, args.packs, renderer)
+            show(table(rows, ["pack", "updated", "archived"]), rows)
+        else:
+            rows = _replay(store, args.ids, renderer, prune=args.action == "prune")
+            show(table(rows, ["id", "status", "evidence", "failed"]), rows)
     return 0
+
+
+def _learn(store: Any, packs: list[Path], renderer: Any) -> list[dict[str, Any]]:
+    from figo.memory.learn import learn
+    from figo.pack import Pack
+
+    rows = []
+    for root in packs:
+        learned = learn(store, Pack.open(root.resolve()), renderer)
+        rows.append({"pack": root.name, "updated": learned.updated or "-",
+                     "archived": learned.archived or "-"})  # fmt: skip
+    return rows
+
+
+def _replay(
+    store: Any, ids: list[str], renderer: Any, *, prune: bool
+) -> list[dict[str, Any]]:
+    from figo.memory import verify
+
+    rows = []
+    for memory in [store.get(i) for i in ids] if ids else store.all():
+        replays = (verify.prune if prune else verify.verify)(store, memory, renderer)
+        failed = [r.evidence for r in replays if not r.holds]
+        rows.append({"id": memory.id, "status": memory.status if memory.evidence
+                     else "deleted", "evidence": len(memory.evidence),
+                     "failed": failed or "-"})  # fmt: skip
+    return rows

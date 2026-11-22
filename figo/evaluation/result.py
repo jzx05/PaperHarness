@@ -41,7 +41,7 @@ class RunRecord:
     tool_calls: dict[str, int] = field(default_factory=dict)
     #: Backend-specific statistics, e.g. turns, token usage, and cost.
     planner_stats: dict[str, Any] = field(default_factory=dict)
-    #: The published memories the agent could read (``MemoryTools.snapshot``);
+    #: The memories the agent could read (``MemoryTools.snapshot``);
     #: ``None`` when it had none.
     memory: dict[str, Any] | None = None
     #: The figo commit that ran the session (``utils.version.code_version``).
