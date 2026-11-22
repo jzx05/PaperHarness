@@ -130,7 +130,7 @@ python examples/scripts/figure_demo/offline_demo.py
 **用 Docker（版本和作者的机器一致）**：Python 3.14、uv 0.13.0、Node 24、pi 1.5.2、TeX Live 2022、`uv.lock` 里的 Python 包。
 
 ```bash
-docker build -t figo .
+docker build -t figo .                     # 约 4.5 GB；在代理后面就加 --network host --build-arg HTTPS_PROXY=http://<代理>
 cp config.example.toml config.toml                       # 填自己的生图模型和裁判的 key
 cp pi/models.example.json ~/figo-pi-models.json           # 填 pi 用的模型 key
 docker run -it --rm -v "$PWD":/work \
