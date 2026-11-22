@@ -16,6 +16,7 @@ base_url = "https://generativelanguage.googleapis.com/v1beta"
 model = "gemini-3-pro-image-preview"
 size = "2K"                               # 1K, 2K, or 4K
 api_key = ""                              # or key_env = "NAME" to read it from the environment
+# enabled = false                         # keep the entry but draw nothing; `figo image use` (pi: /figo-Imager use) switches
 
 # Fallback endpoints, tried in order when a model's own requests fail (HTTP 429,
 # a timeout, a relay down). Name only what differs, usually the relay and its

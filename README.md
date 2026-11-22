@@ -77,6 +77,7 @@ pi 要装 1.5.2（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 | 命令 | 作用 |
 |---|---|
 | `/figo-pack` | 门槛重判、采用、收藏 |
+| `/figo-Imager` | 生图模型：查看、切换 |
 | `/figo-icons` | 图标库 |
 | `/figo-memory` | 执行记忆 |
 | `/figo-batch`、`/figo-eval` | 评测 |

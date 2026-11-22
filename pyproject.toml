@@ -19,7 +19,11 @@ classifiers = [
 # client, the pi bridge, the scripted planner) needs pydantic and httpx. The browser
 # driver, PDF parsing, and LaTeX parsing are extras imported at their use sites;
 # a real run needs `render`, `pdf`, and `blueprint`, and LaTeX or arXiv input needs `latex` (or `all`).
-dependencies = ["pydantic>=2.6", "httpx>=0.27"]
+dependencies = [
+    "pydantic>=2.6",
+    "httpx>=0.27",
+    "tomlkit>=0.15.2",
+]
 
 [project.optional-dependencies]
 render = ["playwright>=1.45"]

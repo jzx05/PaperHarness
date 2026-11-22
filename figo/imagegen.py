@@ -17,8 +17,8 @@ retries and record the outcome either way. Tests pass a mock transport and
 never reach the network.
 
 Settings come from ``config.toml`` (``[image]`` and its ``[[image.models]]``
-tables). A key travels only in a request header and is never logged or
-stored with results.
+tables; an entry with ``enabled = false`` is kept but draws nothing). A key
+travels only in a request header and is never logged or stored with results.
 """
 
 from __future__ import annotations
@@ -198,16 +198,29 @@ class ImageSettings:
         """
         table = (load_config() if config is None else config).get("image", {})
         environ = os.environ if environ is None else environ
-        entries = table.get("models")
-        if not entries:
+        if not table.get("models"):
             raise ValueError(
                 "no image model configured: add an [[image.models]] table to config.toml "
                 "(api, base_url, model, api_key); see docs/design.md §16"
             )
-        models = [_model(entry, index, environ) for index, entry in enumerate(entries)]
-        # A fallback names only what differs from the first model, usually the
-        # relay and its key; the rest (api, model, size, quality) is inherited.
-        inherited = {key: entries[0][key] for key in INHERITED if key in entries[0]}
+        # An entry with ``enabled = false`` stays configured but draws nothing
+        # (``figo image use`` switches between entries).
+        enabled = [
+            (index, entry)
+            for index, entry in enumerate(table["models"])
+            if entry.get("enabled", True)
+        ]
+        if not enabled:
+            raise ValueError(
+                "every [[image.models]] entry has enabled = false; "
+                "choose the ones that draw with `figo image use`"
+            )
+        models = [_model(entry, index, environ) for index, entry in enabled]
+        # A fallback names only what differs from the first drawing model,
+        # usually the relay and its key; the rest (api, model, size, quality)
+        # is inherited.
+        first = enabled[0][1]
+        inherited = {key: first[key] for key in INHERITED if key in first}
         fallbacks = [
             _model({**inherited, **entry}, index, environ, table="image.fallbacks")
             for index, entry in enumerate(table.get("fallbacks") or [])
