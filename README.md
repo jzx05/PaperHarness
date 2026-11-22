@@ -6,8 +6,6 @@
 2. coding agent 在一个能测量、能判定的环境里，把蓝本逐个组件还原成 SVG；
 3. 成败由一道硬门槛判定，agent 自己说"完成"不算数。
 
-架构参照 [Harness VLA](https://arxiv.org/abs/2607.08448)（代码是 [RPent](https://github.com/RLinf/RPent)），吸收了 [ResearchStudio-Reel](https://arxiv.org/abs/2607.04438) 的做法。
-
 <p align="center">
   <img src="docs/assets/example-2212.09561.png" alt="Figo 为论文 2212.09561 画的方法图" width="100%">
 </p>
