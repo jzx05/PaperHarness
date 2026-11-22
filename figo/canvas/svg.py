@@ -448,8 +448,9 @@ def _painted_box(
     obj: SceneObject, infos: list[_Info], roles: Mapping[str, str], frame: _Info
 ) -> BBox | None:
     """Union of the boxes of everything ``obj`` paints, nested objects
-    included but not edges (an arrow drawn inside a group is not the group);
-    ``None`` if it paints nothing."""
+    included but not edges, labels, or titles (an arrow drawn inside a group
+    is not the group; a caption beside a node is not its body); ``None`` if
+    it paints nothing."""
     boxes = [
         info.box
         for info in infos
@@ -457,7 +458,10 @@ def _painted_box(
         and info.box is not None
         and obj.id in info.chain
         and info.index != obj.element_index
-        and not any(roles.get(i) in EDGE_ROLES for i in info.chain)
+        and not any(
+            roles.get(i) in (*EDGE_ROLES, "label", "title")
+            for i in info.chain[info.chain.index(obj.id) + 1 :]
+        )
         and (info.tag in _PAINTING_TAGS or info.paint)
     ]
     if not boxes:

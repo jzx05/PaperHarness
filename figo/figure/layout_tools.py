@@ -25,6 +25,7 @@ from figo.canvas.svg import (
     sub_element,
 )
 from figo.figure.compile import Compiled, compile_layout, write_assets
+from figo.figure.fit import fit_text
 from figo.figure.gate import FigureContext
 from figo.figure.layout import (
     Layout,
@@ -172,13 +173,19 @@ class LayoutTools:
         """The figure ``layout`` compiles to, on the current source's canvas."""
         pack = self._toolkit.pack
         canvas, _ = canvas_box(parse_tree(pack.read_source()))
-        return compile_layout(
+        compiled = compile_layout(
             layout,
             self._toolkit.spec,
             self.pixels,
             load_ocr(pack.blueprint_ocr_path),
             canvas=(round(canvas.w), round(canvas.h)),
         )
+        # The compiler cannot measure Termes; the browser can: fit node text
+        # that came out wider than its frame (figure/fit.py).
+        measured = self._toolkit.measure(compiled.svg, rasterize=False, overlay=False)
+        if measured.scene is not None:
+            compiled.svg = fit_text(compiled.svg, measured.scene)
+        return compiled
 
     def _compiled_errors(self, layout: Layout) -> dict[str, Any]:
         """The gate's errors on the figure ``layout`` would compile to.

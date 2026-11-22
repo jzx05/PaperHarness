@@ -63,6 +63,13 @@ diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文�
 - 裁出来的插画是 `<image id="illus-…" href="assets/blueprint/illus-….png" ph-source="blueprint/blueprint.png#xywh=x,y,w,h">`，`ph-source` 记录它来自蓝本的哪个像素区域。
 - 渐变可以用（`<defs>` 里的 `linearGradient`），解析时跳过 `<defs>`，不影响对象结构。`filter` 和 `pattern` 不行：Chromium 打印时会把它们栅格化，PDF 就不再是矢量的。
 - 关系的标签只在 layout 给了 `label_box`（蓝本上有这个标签）时才编译进去。
+- 节点的名字写在哪，照蓝本来（`figo/figure/naming.py`，2026-11-22）：
+  - 框里的 OCR 文字有它的名字，就写在框里；
+  - layout 的某个 `labels` 在框附近已经写了名字，框里就不再写；
+  - 框外附近的 OCR 文字有它的名字，就写成这个节点自己的标注：`<g ph-role="label" ph-owner="节点">`。标注不算节点的文字，不受"字在框内"的检查，箭头也从它旁边经过。
+- 组的标题写成 `ph-role="title"`，归这个组所有。标题不是组的成员，包含检查不管它，因为蓝本常把标题写在面板边框上或者框外。
+- 编译完由浏览器量一遍（`figo/figure/fit.py`）：节点文字比框宽时，把字号缩小到放得下（最多缩到 60%），再挪回框内。编译器没有 Termes 的字宽数据，只能这样补。
+- 这几条之前，4 个通过门槛的素材包重新编译后一共有 58 个门槛错误；之后是 28 个。剩下的大多要改布线：箭头避开文字、引线避开节点。
 
 ## 图标和生成的图片（M5）
 

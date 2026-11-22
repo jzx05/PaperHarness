@@ -29,9 +29,9 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
 | group | `<g id="group-x" ph-role="group">` | One per spec group: a background frame first, then the members the frozen layout puts in it. |
 | extra | `<g id="extra-x" ph-role="extra">` | A box the blueprint draws that the spec has no component for; its frame first. Checked like a node for overlap, overflow, and crossings. |
 | extra-edge | `<g id="edge-x" ph-role="extra-edge" ph-from=... ph-to=...>` | An arrow or callout the blueprint draws that stands for no spec relation. Checked like an edge for its geometry. |
-| label | `<g id="label-x" ph-role="label">` or `<text id=... ph-role="label">` | Captions, stage names, annotations. |
+| label | `<g id="label-x" ph-role="label">` or `<text id=... ph-role="label">` | Captions, stage names, annotations. A node's name set outside its box is a label the node owns (`ph-owner`); it need not fit the frame. |
 | legend | `ph-role="legend"` | Legend block; its text must fit its frame. |
-| title | `ph-role="title"` | Figure-internal title, if any. |
+| title | `ph-role="title"` | The figure's title, or a group's title (owned by the group); a title may sit on or above its group's border. |
 
 - `ph-label` carries the spec label exactly. The visible text may be
   shorter, split across lines, or absent where an icon or shape says enough.
