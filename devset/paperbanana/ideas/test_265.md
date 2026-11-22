@@ -1,0 +1,81 @@
+# 4 Methodology
+
+## Figure caption (what the figure must convey)
+
+Figure 2: The framework of TrajMamba.
+
+## Method section
+
+# 4 Methodology
+
+Fig. 2 provides the overall framework of TrajMamba, and its pipeline is implemented in the following three steps: 1) Given a trajectory $\tau$ , we introduce a Traj-Mamba Encoder to generate its embedding vector to effectively capture movement patterns. 2) To efficiently perceive travel purposes, we develop Travel Purpose-aware Pre-training to train the Traj-Mamba encoder by aligning the learned embedding with the road and POI views of $\tau$ , which encode the travel purpose through road and POI textual encoders. After this pre-training, we fix the weights of the encoder and regard it as the teacher model for the next step. 3) To effectively reduce redundancy in $\tau$ , we apply the Knowledge Distillation Pre-training. It employs a learnable mask generator to identify key trajectory points in $\tau$ for compression, then aligns the compressed representation from a teacher-initialized Traj-Mamba encoder with the full-trajectory embedding from the teacher model.
+
+# 4.1 Traj-Mamba Encoder
+
+To effectively capture movement patterns, we design the Traj-Mamba Encoder consisting of $L$ stacked Traj-Mamba blocks inspired by the Mamba2 structure [7]. As shown in Fig. 3, each block employs two multi-input selective SSMs, namely GPS-SSM and Road-SSM, to capture long-term spatiotemporal correlations in input trajectories with linear time complexity. This enables the encoder to jointly model GPS and road perspectives and achieve the interaction between them to fuse information.
+
+Figure 2: The framework of TrajMamba.
+
+Given a trajectory $\mathcal { T } = \langle \tau _ { 1 } , \tau _ { 2 } , \dots , \tau _ { n } \rangle$ , we first extract three features from each point for encoding its GPS perspective, including GPS coordinates, the time delta $\Delta t _ { i }$ relative to $t _ { 1 }$ , and the timestamp in minutes. For the road perspective, we extract four features, including the road ID, day-in-week, hour-in-day, and minute-in-hour of each point. We then embed these features to obtain GPS and road latent vector sequences $Z _ { \mathcal { T } } ^ { G } , Z _ { \mathcal { T } } ^ { R } \in \mathbb { R } ^ { n \times \frac { E } { 2 } }$ as the inputs $Z _ { 0 } ^ { G } , Z _ { 0 } ^ { R }$ to the first Traj-Mamba block, where $E$ represents the dimension of trajectory embeddings (see Appendix $_ \mathrm { H }$ for details). To model continuous
+
+Figure 3: Structure of Traj-Mamba blocks.
+
+movement behavior, we also compute the speed, acceleration, and movement angle of each point, which form a high-order movement feature sequence $S _ { \mathcal { T } } \in \mathbb { R } ^ { n \times 3 }$ . Next, to explain the Traj-Mamba block, we use the $i$ -th block as a representative example.
+
+In the GPS-SSM branch, we first transform the input $Z _ { i - 1 } ^ { G }$ through a linear layer, followed by a 1D causal convolution layer with SiLU activation $\sigma$ . This captures local dependencies between continuous features within GPS perspectives to complement the GPS-SSM, producing the input $\pmb { X } _ { i } ^ { G } \in \mathbb { R } ^ { n \times E }$ . We then implement the GPS-SSM selection mechanism by constructing inputdependent parameters. Specifically, we randomly initialize the hidden state mapping matrix $\check { A } \in \mathbb { R } ^ { H }$ as a learnable parameter of the block. We then use the high-order movement behavior feature sequence $S _ { T }$ to calculate the other three parameter matrices $B , C$ , and $\pmb { \Delta }$ as follows:
+
+$$
+B = \mathrm { L i n e a r } ( S _ { \mathcal { T } } ) , C = \mathrm { L i n e a r } ( S _ { \mathcal { T } } ) , \Delta = \sigma _ { \Delta } ( \mathrm { L i n e a r } ( S _ { \mathcal { T } } ) + b _ { \Delta } ) ,
+$$
+
+where Linear represents linear projection, $\sigma _ { \Delta }$ denotes the Softplus activation, and $b _ { \Delta }$ is the bias parameter of $\pmb { \Delta }$ . Here, $B , C \in \mathsf { \bar { R } } ^ { n \times N }$ , $\pmb { \Delta } \in \mathbb { R } ^ { n \times H }$ , where $N$ is the state dimension of GPS-SSM, and $H$ is the number of heads. This parameterization extends the state space of GPS-SSM to incorporate high-order movement behaviors, enabling precise control over how trajectory movement behavior changes affect the selective processing of GPS input embeddings. For simplicity, we denote Eq. 1 as: $B , C , \Delta = \mathrm { P a r a m } ( S _ { T } )$ . After parameterization, we process $\boldsymbol { X } _ { i } ^ { G }$ through GPS-SSM to obtain the output vector $\pmb { Y } _ { i } ^ { G } \in \mathbb { R } ^ { n \times E }$ . A more detailed introduction to SSMs is provided in Appendix A.
+
+The Road-SSM branch follows an analogous process. The input $Z _ { i - 1 } ^ { R }$ is processed through a linear layer with SiLU activation to obtain $\pmb { X } _ { i } ^ { R } \in \mathbb { R } ^ { n \times E }$ . The state space of Road-SSM is extended to trajectory geographical space to capture how changes in trajectory movement details affect road input embeddings selection, implemented as $B ^ { \prime } , C ^ { \prime } , \Delta ^ { \prime } = \operatorname { P a r a m } ( Y _ { i } ^ { G } )$ . The Road-SSM output vector $\pmb { Y } _ { i } ^ { R } \in \mathbb { R } ^ { n \times E }$ is computed using the same methodology as GPS-SSM.
+
+Finally, we obtain the output embeddings $Z _ { i } ^ { G } , Z _ { i } ^ { R }$ of the $i$ -th Traj-Mamba block as follows:
+
+$$
+\begin{array} { r } { \pmb { Z } _ { i } ^ { G } = \mathrm { L i n e a r } ( \mathrm { R M S N o r m } ( \pmb { Y } _ { i } ^ { G } \odot \pmb { X } _ { i } ^ { R } ) ) , \quad \pmb { Z } _ { i } ^ { R } = \mathrm { L i n e a r } ( \pmb { Y } _ { i } ^ { R } ) } \end{array}
+$$
+
+Here, the dot-product gating mechanism with $\boldsymbol { X } _ { i } ^ { R }$ enables the feature selection of $\mathbf { \Delta } _ { Y _ { i } ^ { G } } ^ { G }$ at the road perspective level. $Z _ { i } ^ { G } , Z _ { i } ^ { R }$ maintain the same shape as $Z _ { i - 1 } ^ { G } , Z _ { i - 1 } ^ { R }$ , and subsequently become the inputs to the next block. After obtaining the outputs $Z _ { L } ^ { G } , Z _ { L } ^ { R }$ of the last block, we concatenate them and apply mean pooling to derive the trajectory embedding $z _ { T } \in \mathbb { R } ^ { E }$ as the final output of the Traj-Mamba encoder.
+
+# 4.2 Travel Purpose-aware Pre-training
+
+To extract travel purpose without adding extra computational load to Traj-Mamba encoder, we propose a Travel Purpose-aware Pre-training scheme. As shown in Fig. 2a, this approach first models both road and POI views of a trajectory using two textual encoders to extract travel purpose, then aligns these representations with Traj-Mamba encoder’s output embeddings through contrastive learning.
+
+Road and POI Views. Given a trajectory $\mathcal { T } = \langle \tau _ { 1 } , \tau _ { 2 } , \dots , \tau _ { n } \rangle$ and the road network $\mathcal { G }$ , we first identify the closest POI $p _ { i }$ to each trajectory point $\tau _ { i }$ based on their geographical distance. Next, we obtain the initial textual embeddings $z _ { e _ { i } } , \bar { z _ { p _ { i } } } \in \mathbb { R } ^ { E }$ for each road segment $e _ { i }$ and POI $p _ { i }$ using a shared pre-trained textual embedding module ${ \bf \delta E } _ { \mathrm { t e x t } }$ . To further capture the semantic information of roads and POIs, we consider the local information from neighboring road segments and POIs as well as the global information from the origin $\tau _ { 1 }$ and destination $\tau _ { n }$ of $\tau$ , then aggregate them to update the textual embeddings $z _ { e _ { i } }$ and $z _ { p _ { i } }$ . For each unique POI, we also use an index-fetching embedding layer $E _ { \mathrm { P _ { i d } } }$ to assign it a learnable index embedding. The above process can be expressed as:
+
+$$
+\begin{array} { r l } & { \tilde { z } _ { e _ { i } } = z _ { e _ { i } } + \mathrm { A g g } ^ { \mathrm { R o a d } } ( z _ { e _ { j } } , z _ { e _ { 1 } } , z _ { e _ { n } } | j \in \mathcal { N } _ { i } ) } \\ & { \tilde { z } _ { p _ { i } } = z _ { p _ { i } } + \mathrm { A g g } ^ { \mathrm { P O I } } ( z _ { p _ { j } } , z _ { p _ { 1 } } , z _ { p _ { n } } | j \in \mathcal { N } _ { i } ^ { \prime } ) + E _ { \mathrm { P _ { i d } } } ( p _ { i } ) , } \end{array}
+$$
+
+where ${ \mathrm { A g g } } ^ { \mathrm { R o a d } } ( \cdot ) , { \mathrm { A g g } } ^ { \mathrm { P O I } } ( \cdot )$ are aggregation functions, and $\mathcal { N } _ { i } , \mathcal { N } _ { i } ^ { \prime }$ denote the sets of neighboring nodes for $e _ { i }$ and $p _ { i }$ , respectively. Here we use the residual connection to preserve the raw textual information. More details for road/POI textual embeddings are shown in Appendix I. Finally, the embedding sequences $\langle \tilde { z } _ { e _ { 1 } } , \tilde { z } _ { e _ { 2 } } , \dots , \tilde { z } _ { e _ { n } } \rangle$ and $\langle \tilde { z } _ { p _ { 1 } } , \tilde { z } _ { p _ { 2 } } , \dots , \tilde { z } _ { p _ { n } } \rangle$ are processed through a pair of 2-layer Mamba2 blocks followed by mean pooling, generating the road and POI views $z _ { \mathcal { T } } ^ { \mathrm { R o a d } } , z _ { \mathcal { T } } ^ { \mathrm { P O I } } \in$ $\mathbb { R } ^ { E }$ of $\tau$ .
+
+Contrastive Learning. After representing travel purposes as road and POI views, we align the output embeddings from Traj-Mamba encoder with these two views using contrastive learning. Given a trajectory batch $\mathbb { T } = \{ \mathcal { T } _ { i } \} _ { i = 1 } ^ { \mathtt { B } }$ of size $B$ , we can obtain their embedding vectors from Traj-Mamba encoder as $\{ z _ { T _ { i } } \} _ { i = 1 } ^ { B }$ . Their road and POI views, as described above, are $\{ z _ { T _ { i } } ^ { \mathrm { R o a d } } \} _ { i = 1 } ^ { B }$ d}Bi=1 an d $\{ z _ { T _ { i } } ^ { \mathrm { P O I } } \} _ { i = 1 } ^ { B }$ . For each trajectory Ti, we regard zTi as the anchor, its road and POI views zRoaTi $z _ { T _ { i } } ^ { \mathrm { R o a d } } , z _ { T _ { i } } ^ { \mathrm { P O I } }$ as the positive samples, and $z _ { T _ { j } } ^ { \mathrm { R o a d } } , z _ { T _ { j } } ^ { \mathrm { P O I } }$ iof other trajectories within the batch as the negative samples. Next, we apply the InfoNCE loss [30], denoted by $\mathcal { L } _ { \mathbb { T } } ^ { \mathrm { R o a d } } , \mathcal { L } _ { \mathbb { T } } ^ { \mathrm { P O I } }$ . Note that the temperature parameter $T$ is directly optimized during training as a log-pass is a combination of the two losses, defined as scalar [32]. The overall. $\begin{array} { r } { \mathcal { L } _ { \mathbb { T } } = \frac { 1 } { 2 } ( \mathcal { L } _ { \mathbb { T } } ^ { \mathrm { R o a d } } \dot { + } \mathcal { L } _ { \mathbb { T } } ^ { \mathrm { P O I } } ) } \end{array}$
+
+# 4.3 Knowledge Distillation Pre-training
+
+To further reduce redundancy in trajectories, we employ a Knowledge Distillation Pre-training strategy. As shown in Fig. 2b, we first apply a learnable mask generator for trajectory compression based on the underlying correlations of trajectory features. Next, we designate the travel purpose-aware pre-trained Traj-Mamba encoder as the teacher model and fix its weights, then load these weights to initialize a new encoder to generate embeddings for compressed trajectories. Subsequently, we align the compressed representation with the full-trajectory embedding from the teacher model to ensure the effectiveness of compression.
+
+Mask Generator. Given a trajectory $\mathcal { T } = \langle \tau _ { 1 } , \tau _ { 2 } , \dots , \tau _ { n } \rangle$ , we first filter out explicit redundant points, including all intermediate points during vehicle stops and steady pace points on the same road segment, through preprocessing. Next, we input the preprocessed trajectory $\tilde { \mathcal { T } } ^ { \mathrm { p r e } }$ with length $n ^ { \prime } \leq n$ into the learnable mask generator to remove the implicit redundancy using the derived mask $_ { m }$ . Due to the heavy-tailedness of logical masks [39], we apply a sparse stochastic gate $g ( \cdot )$ with an intrinsic binary-skewed parameter $\boldsymbol { \mu } \in \mathbb { R } ^ { n ^ { \prime } }$ to maintain feature selection sparsity and reduce the variance in the masks. Specifically, for each point $\tau _ { i } ^ { \mathrm { p r e } }$ of $\tilde { \mathcal { T } } ^ { \mathrm { p r e } }$ , the point-specific mask $\mathbf { m } _ { i }$ is calculated by $m _ { i } = g ( \pmb { \mu _ { i } } ) = \operatorname* { m a x } ( 0 , \operatorname* { m i n } ( 1 , \pmb { \mu _ { i } } + \epsilon ) )$ , where $\epsilon \sim \mathcal { N } ( 0 , \bar { \delta } ^ { 2 } )$ is random noise injected into each point during training and removed during testing, with $\delta$ fixed throughout training. Considering the underlying temporal correlations of trajectory features, we extend the SiLU activation by using these correlations as temperature scaling in the Sigmoid function to construct the smooth $\pmb { \mu }$ as follows:
+
+$$
+\pmb { \mu } = \mathrm { M e a n P o o l } ( \hat { \pmb { \mu } } \odot \mathrm { S i g m o i d } ( \mathrm { M a m b a } ( \tilde { \mathcal { T } } ^ { \mathrm { p r e } } ) \hat { \pmb { \mu } } ) ) ,
+$$
+
+where $\hat { \pmb { \mu } }$ is a randomly initialized learnable parameter. A lightweight Mamba block Mamba is used to efficiently capture the correlations of trajectory features. Finally, we filter $\tilde { \mathcal { T } } ^ { \mathrm { p r e } }$ based on $_ { \mathbf { \nabla } } \mathbf { m } _ { \mathbf { \nabla } }$ to obtain the compressed trajectory $\tilde { \tau }$ . Subsequently, we feed $\tilde { \tau }$ into the Traj-Mamba encoder and derive its compressed representation $\tilde { z } _ { T }$ as the trajectory embedding for various downstream tasks.
+
+Pre-training Loss. Given a trajectory batch $\mathbb { T } = \{ \mathcal { T } _ { i } \} _ { i = 1 } ^ { B }$ of size $B$ , we can obtain their compressed embeddings as $\tilde { { \cal Z } } \ = \ \{ \tilde { z } _ { \mathcal { T } _ { i } } \} _ { i = 1 } ^ { B }$ and their full-trajectory embeddings from the teacher model as $Z = \{ z _ { T _ { i } } \} _ { i = 1 } ^ { B }$ . Next, we align these embeddings through two optimization objectives. To maximize the information from $z$ contained in $\tilde { \boldsymbol { Z } }$ , we apply the MEC loss [25] following the infomax principle:
+
+$$
+\mathcal { L } _ { \mathbb { T } } ^ { \mathrm { M E C } } = - \mathrm { t r a c e } ( \frac { B + E } { 2 } \sum _ { k = 1 } ^ { K } \frac { ( - 1 ) ^ { k + 1 } } { k } ( \frac { E } { B \varepsilon ^ { 2 } } Z ^ { \top } \tilde { \mathbf { Z } } ) ) ,
+$$
+
+where $K$ is the order of the Taylor expansion and $\varepsilon$ is the upper bound of the decoding error. This loss maximizes the entropy of embeddings $\tilde { \boldsymbol { z } }$ while satisfying view consistency between $\tilde { \boldsymbol { z } }$ and $z$ (both derived from $\mathbb { T }$ ), enhancing the generalization of the compressed representations across various downstream tasks. Additionally, we optimize the mask using the Gaussian error function (erf) to constrain the length of compressed trajectories, ensuring encoding efficiency. Formally:
+
+$$
+\mathcal { L } _ { \mathbb { T } } ^ { \mathrm { m a s k } } = \mathrm { M e a n } ( \frac { 1 } { 2 } + \frac { 1 } { 2 } \mathrm { e r f } ( \frac { \langle \pmb { \mu } _ { \mathcal { T } _ { 1 } } , \pmb { \mu } _ { \mathcal { T } _ { 2 } } , \cdots , \pmb { \mu } _ { \mathcal { T } _ { B } } \rangle } { \sqrt { 2 } \delta } ) ) ,
+$$
+
+where $\pmb { \mu } _ { \mathcal { T } _ { i } }$ is the mask generator’s parameter for $\mathcal { T } _ { i }$ calculated by Eq. 4. Finally, the overall loss is a balanced combination of these two objectives, denoted as $\begin{array} { r } { \mathcal { L } _ { \mathbb { T } } ^ { \prime } = \frac { 1 } { 2 } ( \mathcal { L } _ { \mathbb { T } } ^ { \mathrm { M E C } } + \mathcal { L } _ { \mathbb { T } } ^ { \mathrm { m a s k } } ) } \end{array}$ .

@@ -1,0 +1,112 @@
+{
+  "phase": "draw",
+  "run_id": "20261121-091220-draw",
+  "planner": "pi",
+  "model": "commonstack/anthropic/claude-sonnet-5-5",
+  "pack": "/home/xin/codes/PaperHarness/packs/20261121-2302-03004",
+  "elapsed_s": 1043.28,
+  "agent_finish": {
+    "status": "success",
+    "summary": "Gate passes with 0 errors and 3 warnings (edge crossing, layout drift, region differences). Review round 3: points 1 and 4 fixed; points 2 and 3 declined with reasons. The incremental row's projection, normalization and loss are crops with no edges of their own."
+  },
+  "agent_error": null,
+  "verdict": {
+    "passed": true,
+    "counts": {
+      "error": 0,
+      "warning": 3,
+      "info": 0
+    },
+    "classes": {
+      "coverage": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 0
+      },
+      "layout": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 3
+      },
+      "size": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 0
+      },
+      "assets": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 0
+      },
+      "export": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    "revision": 36,
+    "findings": [
+      {
+        "check": "edge_crossing",
+        "severity": "warning",
+        "message": "edge-loss-projection and edge-normalize-prediction cross 1 time(s), first at (676, 263).",
+        "ids": [
+          "edge-loss-projection",
+          "edge-normalize-prediction"
+        ]
+      },
+      {
+        "check": "blueprint_fidelity",
+        "severity": "warning",
+        "message": "6 object(s) drifted from the blueprint's layout: node-etf (moved 5% of the width, overlap 0.51), node-projection (moved 3% of the width, overlap 0.48), node-feature (moved 2% of the width, overlap 0.32), node-memory (moved 1% of the width, overlap 0.45), node-normalize (moved 1% of the width, overlap 0.42), node-prediction (moved 0% of the width, overlap 0.22). Fine when it clears a gate error; otherwise move them back.",
+        "ids": [
+          "node-etf",
+          "node-projection",
+          "node-feature",
+          "node-memory",
+          "node-normalize",
+          "node-prediction"
+        ]
+      },
+      {
+        "check": "blueprint_regions",
+        "severity": "warning",
+        "message": "The figure differs from the blueprint in 3 region(s): blueprint [1491, 910, 229, 114]: the figure draws something here that the blueprint does not; blueprint [803, 114, 287, 114]: the blueprint draws something here that the figure lacks; blueprint [860, 796, 229, 114]: the blueprint draws something here that the figure lacks. Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with place_crop, or redraw it."
+      }
+    ]
+  },
+  "gate_refusals": 0,
+  "revisions": {
+    "baseline": 0,
+    "final": 36,
+    "created": 36,
+    "total": 37
+  },
+  "tool_calls": {
+    "read_skill": 1,
+    "read_blueprint": 1,
+    "preview_layout": 2,
+    "submit_layout": 1,
+    "place_crop": 14,
+    "place_formulas": 3,
+    "find_icons": 2,
+    "place_icon": 6,
+    "finish": 4,
+    "answer_review": 3
+  },
+  "planner_stats": {
+    "backend": "pi",
+    "elapsed_s": 1043.3,
+    "turns_used": 28,
+    "total_cost_usd": 2.0302375000000006,
+    "usage": {
+      "input": 58,
+      "output": 74366,
+      "cacheRead": 2655015,
+      "cacheWrite": 408384
+    },
+    "model": "commonstack/anthropic/claude-sonnet-5-5",
+    "session_file": "/home/xin/.pi/agent/sessions/--home-xin-codes-PaperHarness--/2026-11-21T01-07-41-127Z_01a1fba5-0fc6-705c-b7f2-f88d96a0eb2a.jsonl"
+  },
+  "memory": null
+}

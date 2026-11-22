@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 674" width="1200" height="674" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" orient="auto-start-reverse">
+      <path fill="#6f96d0" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-4" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse">
+      <path fill="#a1a25a" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-5" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse">
+      <path fill="#d9706c" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-6" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path fill="#8d8e8f" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-7" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24" orient="auto-start-reverse">
+      <path fill="#9a9a9a" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-8" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse">
+      <path fill="#6c934d" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-9" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse">
+      <path fill="#c4a44a" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-10" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+      <path fill="#7d6a1e" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <linearGradient id="grad-rewrite" gradientUnits="userSpaceOnUse" x1="266" y1="0" x2="364" y2="0">
+      <stop offset="0" stop-color="#e9a3a0" />
+      <stop offset="1" stop-color="#d9605c" />
+    </linearGradient>
+    <linearGradient id="grad-verify" gradientUnits="userSpaceOnUse" x1="848" y1="0" x2="952" y2="0">
+      <stop offset="0" stop-color="#b9d3a6" />
+      <stop offset="1" stop-color="#5e9a45" />
+    </linearGradient>
+    <linearGradient id="grad-final" gradientUnits="userSpaceOnUse" x1="0" y1="501" x2="0" y2="227">
+      <stop offset="0" stop-color="#9fb8a8" />
+      <stop offset="1" stop-color="#c8a23e" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1200" height="674" fill="#ffffff" />
+  <!-- decoration: Step 2 panel frame and its icon -->
+  <g id="deco-step2-panel">
+    <rect x="820.6" y="28.3" width="374.2" height="272.7" rx="16" fill="#ffffff" stroke="#2b3c53" stroke-width="1.7" />
+    <rect x="796" y="14" width="390" height="30" fill="#ffffff" stroke="none" />
+    <image id="illus-backward-icon" href="assets/blueprint/illus-backward-icon.png" x="794.5" y="3.9" width="56.7" height="56.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1822,9,130,128" />
+  </g>
+  <g id="group-backward" ph-role="group">
+    <rect x="24" y="358.4" width="1129" height="305" rx="30" fill="#fdf1cf" stroke="#b8963a" stroke-width="1.2" stroke-dasharray="5 3" />
+    <g id="node-rewrite" ph-role="node" ph-label="Rewritten conclusion">
+      <rect x="52.4" y="377.2" width="214" height="237.6" rx="10" fill="#ffffff" stroke="#1f1f1f" stroke-width="2.5" />
+      <rect x="60" y="483.6" width="198.6" height="58" rx="8" fill="#f2c4c7" stroke="none" />
+    </g>
+    <g id="node-condition-mask" ph-role="node" ph-label="Condition Mask Verification">
+      <rect x="363.7" y="377.2" width="226.7" height="237.6" rx="10" fill="#ffffff" stroke="#1f1f1f" stroke-width="2.5" />
+      <rect x="455" y="456" width="24" height="25" rx="4" fill="#c9ecd2" stroke="#23a455" stroke-width="1.2" />
+    </g>
+    <g id="node-llm-verify" ph-role="node" ph-label="LLM (self-verification)">
+      <rect x="658.5" y="377.2" width="189.2" height="237.6" rx="14" fill="#dcedd2" stroke="#1f1f1f" stroke-width="2.5" />
+      <image id="illus-verify" href="assets/blueprint/illus-verify.png" x="667" y="456" width="172" height="148" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1532,1040,395,340" /></g>
+    <g id="node-score" ph-role="node" ph-label="Verification score">
+      <rect x="952.4" y="377.2" width="142.6" height="237.6" rx="10" fill="#ffffff" stroke="#1f1f1f" stroke-width="2.5" />
+      <image id="illus-score" href="assets/blueprint/illus-score.png" x="958" y="468" width="127" height="102" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2205,1070,292,235" /></g>
+  </g>
+  <g id="group-forward" ph-role="group">
+    <rect x="24" y="4" width="751" height="297" fill="#ffffff" stroke="none" />
+    <rect x="24" y="28.3" width="751" height="272.7" rx="16" fill="#ffffff" stroke="#2b3c53" stroke-width="1.7" />
+    <rect x="56" y="14" width="284" height="30" fill="#ffffff" stroke="none" />
+    <image id="illus-forward-icon" href="assets/blueprint/illus-forward-icon.png" x="3.9" y="3.9" width="52.3" height="52.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=9,9,120,120" />
+    <g id="node-question" ph-role="node" ph-label="Question">
+      <rect x="37.6" y="103.7" width="151.9" height="172.8" rx="12" fill="#dde9f6" stroke="#3d557b" stroke-width="2" />
+      <image id="illus-apples" href="assets/blueprint/illus-apples.png" x="51.5" y="232.6" width="125.6" height="27.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=118,530,288,62" />
+    </g>
+    <g id="node-cot-prompts" ph-role="node" ph-label="CoT prompts">
+      <rect x="204.2" y="72.6" width="110.4" height="83.5" fill="none" stroke="none" />
+      <image id="illus-cot-stack" href="assets/blueprint/illus-cot-stack.png" x="203.2" y="71.5" width="112.5" height="83.4" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=466,163,258,190" />
+    </g>
+    <g id="node-llm-forward" ph-role="node" ph-label="LLM (sampling decoding)">
+      <rect x="335.3" y="65.4" width="119" height="209.7" rx="20" fill="#f9caab" stroke="#44597f" stroke-width="2.1" />
+      <image id="illus-robot-forward" href="assets/blueprint/illus-robot-forward.png" x="363.7" y="197" width="71" height="72" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=834,451,163,165" /><image id="illus-dice" href="assets/blueprint/illus-dice.png" x="410" y="70" width="36" height="36" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=945,160,82,82" /></g>
+    <g id="node-candidates" ph-role="node" ph-label="Candidate answers">
+      <rect x="528.1" y="112" width="232" height="138" fill="none" stroke="none" />
+      <image id="illus-candidates" href="assets/blueprint/illus-candidates.png" x="532.4" y="113.2" width="226.7" height="136" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1221,258,520,310" />
+    </g>
+  </g>
+  <g id="extra-verify-stage" ph-role="extra">
+    <rect x="840.7" y="65.4" width="163" height="210" rx="22" fill="#c5e0b2" stroke="#5a8a3c" stroke-width="2" />
+  </g>
+  <g id="node-final" ph-role="node" ph-label="Final answer">
+    <rect x="1053.9" y="102.5" width="126.9" height="124.3" rx="8" fill="#fffffd" stroke="#c49a1c" stroke-width="3.2" />
+    <circle cx="1116.5" cy="130" r="15" fill="none" stroke="#c49a1c" stroke-width="2.6" />
+    <path d="M 1109 130.5 L 1114.5 136 L 1124.5 124.5" fill="none" stroke="#c49a1c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+    <rect x="1078.5" y="159.6" width="77.5" height="40.4" rx="6" fill="#e8c25a" stroke="#3d557b" stroke-width="1.6" stroke-dasharray="5 3" />
+  </g>
+  <!-- decoration: chevron between stages -->
+  <path id="deco-chevron" d="M 783 142 L 797 142 L 813 171 L 797 200 L 783 200 L 799 171 Z" fill="#c25718" stroke="none" />
+  <g id="callout-backward-2" ph-role="extra-edge" ph-from="extra-verify-stage" ph-to="group-backward">
+    <path d="M 982.4 275.4 L 1112 358.4" fill="none" stroke="#7d6a1e" stroke-width="1.4" stroke-dasharray="7 3 1.5 3" />
+  </g>
+  <g id="edge-question-llm-forward" ph-role="edge" ph-from="node-question" ph-to="node-llm-forward">
+    <path d="M 189.5 181.5 L 335.3 181.5" fill="none" stroke="#8fb0de" stroke-width="5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-cot-prompts-llm-forward" ph-role="edge" ph-from="node-cot-prompts" ph-to="node-llm-forward">
+    <path d="M 252 156 C 252 172 262 179 290 180 L 335.3 180" fill="none" stroke="#6f96d0" stroke-width="4" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-llm-forward-candidates" ph-role="edge" ph-from="node-llm-forward" ph-to="node-candidates">
+    <path d="M 454.3 178.3 L 532.4 178.3" fill="none" stroke="#8fb0de" stroke-width="5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-verify-stage-final" ph-role="extra-edge" ph-from="extra-verify-stage" ph-to="node-final">
+    <path d="M 1003.7 170 L 1053.9 170" fill="none" stroke="#a1a25a" stroke-width="5.5" marker-end="url(#ph-arrow-4)" />
+  </g>
+  <g id="edge-candidates-rewrite" ph-role="edge" ph-from="node-candidates" ph-to="node-rewrite">
+    <path d="M 645.3 250 L 160 377.2" fill="none" stroke="#7d6a1e" stroke-width="1.4" stroke-dasharray="7 3 1.5 3" marker-end="url(#ph-arrow-10)" />
+  </g>
+  <g id="edge-question-condition-mask" ph-role="edge" ph-from="node-question" ph-to="node-condition-mask">
+    <path d="M 112.5 276.5 L 112.5 332.2 L 477 332.2 L 477 377.2" fill="none" stroke="#8d8e8f" stroke-width="1.8" stroke-dasharray="8 4" marker-end="url(#ph-arrow-6)" />
+  </g>
+  <g id="edge-rewrite-condition-mask" ph-role="edge" ph-from="node-rewrite" ph-to="node-condition-mask">
+    <path d="M 266.4 512.3 L 363.7 512.3" fill="none" stroke="url(#grad-rewrite)" stroke-width="5" marker-end="url(#ph-arrow-5)" />
+  </g>
+  <g id="edge-condition-mask-llm-verify" ph-role="edge" ph-from="node-condition-mask" ph-to="node-llm-verify">
+    <path d="M 590.4 505 L 658.5 505" fill="none" stroke="#a9a9a0" stroke-width="7" marker-end="url(#ph-arrow-7)" />
+  </g>
+  <g id="edge-llm-verify-score" ph-role="edge" ph-from="node-llm-verify" ph-to="node-score">
+    <path d="M 847.7 512.3 L 952.4 512.3" fill="none" stroke="url(#grad-verify)" stroke-width="5" marker-end="url(#ph-arrow-8)" />
+  </g>
+  <g id="edge-score-final" ph-role="edge" ph-from="node-score" ph-to="node-final">
+    <path d="M 1095 501 L 1117 501 L 1117 226.8" fill="none" stroke="url(#grad-final)" stroke-width="5" marker-end="url(#ph-arrow-9)" />
+  </g>
+  <g id="layer-text">
+    <g id="label-forward" ph-role="label" ph-owner="group-forward">
+      <text x="62" y="28.9" font-size="24.9" fill="#ae571d" dominant-baseline="middle" font-weight="bold">Step 1: Forward Reasoning</text>
+    </g>
+    <g id="label-step2-title" ph-role="label">
+      <text x="854" y="28.3" font-size="25.5" fill="#ae561c" dominant-baseline="middle" font-weight="bold">Step 2: Backward Verification</text>
+    </g>
+    <g id="label-question-title" ph-role="label">
+      <text x="113.5" y="84" font-size="24.9" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold">Question</text>
+    </g>
+    <g id="label-cot-title" ph-role="label">
+      <text x="259.4" y="58.7" font-size="19.6" fill="#000000" dominant-baseline="middle" text-anchor="middle">CoT prompts</text>
+    </g>
+    <g id="label-candidates-title" ph-role="label">
+      <text x="657.5" y="82.7" font-size="24.2" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold">Candidate answers</text>
+    </g>
+    <g id="label-final-title" ph-role="label">
+      <text x="1117" y="82.5" font-size="24.9" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold">Final answer</text>
+    </g>
+    <text x="45" y="135" font-size="19.5" fill="#000104" dominant-baseline="middle" ph-owner="node-question">
+      <tspan x="45" dy="0">Jackie ...</tspan>
+      <tspan x="45" dy="1.3em">10 apples ...</tspan>
+      <tspan x="45" dy="1.3em">... Adam ...</tspan>
+      <tspan x="45" dy="1.3em">How many more?</tspan>
+    </text>
+    <text x="394.8" y="129" font-size="22" fill="#040000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-llm-forward">
+      <tspan x="394.8" dy="0" font-size="25">LLM</tspan>
+      <tspan x="394.8" dy="1.15em">(sampling</tspan>
+      <tspan x="394.8" dy="1.1em">decoding)</tspan>
+    </text>
+    <text x="922.2" y="155" font-size="26.7" fill="#000100" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="extra-verify-stage">
+      <tspan x="922.2" dy="0">Verification</tspan>
+      <tspan x="922.2" dy="1.2em">stage</tspan>
+    </text>
+    <text x="1117.2" y="180.5" font-size="21" fill="#1f1f1f" dominant-baseline="middle" text-anchor="middle" ph-owner="node-final">A2: 2</text>
+    <text x="159.4" y="405.6" font-size="25" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-rewrite">
+      <tspan x="159.4" dy="0">Rewritten</tspan>
+      <tspan x="159.4" dy="1.2em">conclusion</tspan>
+    </text>
+    <g id="label-rewrite-sentence" ph-role="label" ph-owner="node-rewrite">
+      <text x="66" y="501" font-size="20" fill="#1f1f1f" dominant-baseline="middle">
+        <tspan x="66" dy="0">Jackie has 18 apples</tspan>
+        <tspan x="66" dy="1.3em">more than Adam</tspan>
+      </text>
+    </g>
+    <text x="477" y="405.6" font-size="25" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-condition-mask">
+      <tspan x="477" dy="0">Condition Mask</tspan>
+      <tspan x="477" dy="1.2em">Verification</tspan>
+    </text>
+    <text x="378" y="469" font-size="20" fill="#1f1f1f" dominant-baseline="middle" ph-owner="node-condition-mask">Jackie ...</text>
+    <text x="467" y="469" font-size="20" fill="#23a455" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-condition-mask">X</text>
+    <text x="484" y="469" font-size="20" fill="#1f1f1f" dominant-baseline="middle" ph-owner="node-condition-mask">apples ...</text>
+    <text x="378" y="501" font-size="20" fill="#1f1f1f" dominant-baseline="middle" ph-owner="node-condition-mask">
+      <tspan x="378" dy="0">Adam ... How many</tspan>
+      <tspan x="378" dy="1.3em">more?</tspan>
+    </text>
+    <text x="378" y="565" font-size="20" fill="#1f1f1f" dominant-baseline="middle" ph-owner="node-condition-mask">What is the answer of</text>
+    <text x="378" y="591" font-size="20" fill="#1f1f1f" dominant-baseline="middle" ph-owner="node-condition-mask"><tspan fill="#23a455" font-weight="bold">X</tspan>?</text>
+    <text x="753.1" y="405.6" font-size="25" fill="#000100" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-llm-verify">
+      <tspan x="753.1" dy="0">LLM</tspan>
+      <tspan x="753.1" dy="1.2em" font-size="21">(self-verification)</tspan>
+    </text>
+    <text x="1023.7" y="405.6" font-size="23" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-score">
+      <tspan x="1023.7" dy="0">Verification</tspan>
+      <tspan x="1023.7" dy="1.25em">score</tspan>
+    </text>
+    <text x="493" y="137" font-size="19" fill="#010100" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-llm-forward-candidates">
+      <tspan x="493" dy="0">sampled</tspan>
+      <tspan x="493" dy="1.1em">answers</tspan>
+    </text>
+    <text x="315" y="469" font-size="19" fill="#050100" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-rewrite-condition-mask">
+      <tspan x="315" dy="0">new</tspan>
+      <tspan x="315" dy="1.1em">condition</tspan>
+    </text>
+    <text x="200" y="317" font-size="18" fill="#1f1f1f" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-question-condition-mask">mask condition</text>
+    <text x="900" y="469" font-size="17" fill="#040100" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-llm-verify-score">
+      <tspan x="900" dy="0">re-predicted</tspan>
+      <tspan x="900" dy="1.2em">value</tspan>
+    </text>
+    <text x="1154" y="318" font-size="19" fill="#010101" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-score-final">
+      <tspan x="1154" dy="0">highest</tspan>
+      <tspan x="1154" dy="1.1em">score</tspan>
+    </text>
+  </g>
+</svg>

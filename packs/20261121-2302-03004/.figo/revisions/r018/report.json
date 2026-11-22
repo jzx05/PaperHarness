@@ -1,0 +1,145 @@
+{
+  "passed": false,
+  "counts": {
+    "error": 7,
+    "warning": 3,
+    "info": 0
+  },
+  "classes": {
+    "coverage": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "layout": {
+      "passed": false,
+      "errors": 7,
+      "warnings": 3
+    },
+    "size": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "assets": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "checks": [
+    "canvas_defined",
+    "duplicate_ids",
+    "semantic_ids",
+    "unknown_roles",
+    "annotation_coverage",
+    "edge_references",
+    "edge_anchors",
+    "node_overlap",
+    "text_overflow",
+    "text_collision",
+    "group_containment",
+    "canvas_bounds",
+    "edge_crosses_node",
+    "edge_crosses_text",
+    "edge_label_overlap",
+    "edge_crossing",
+    "edge_group_reentry",
+    "edge_crosses_image",
+    "text_over_image",
+    "image_order",
+    "missing_assets",
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions"
+  ],
+  "findings": [
+    {
+      "check": "text_overflow",
+      "severity": "error",
+      "message": "Text 'Backbone' extends outside its node frame by 3 units.",
+      "ids": [
+        "node-backbone"
+      ]
+    },
+    {
+      "check": "text_overflow",
+      "severity": "error",
+      "message": "Text 'Projection' extends outside its node frame by 6 units.",
+      "ids": [
+        "node-projection"
+      ]
+    },
+    {
+      "check": "text_overflow",
+      "severity": "error",
+      "message": "Text 'normalization' extends outside its node frame by 12 units.",
+      "ids": [
+        "node-normalize"
+      ]
+    },
+    {
+      "check": "text_overflow",
+      "severity": "error",
+      "message": "Text 'ETF' extends outside its node frame by 6 units.",
+      "ids": [
+        "node-etf"
+      ]
+    },
+    {
+      "check": "group_containment",
+      "severity": "error",
+      "message": "label-base-session sticks out of group group-base-session by 8 units.",
+      "ids": [
+        "label-base-session",
+        "group-base-session"
+      ]
+    },
+    {
+      "check": "edge_crosses_text",
+      "severity": "error",
+      "message": "edge-memory-projection crosses the text 'Model Transfer'.",
+      "ids": [
+        "edge-memory-projection",
+        "group-incremental-sessions"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 'fixed target' of edge-etf-loss covers node-prediction.",
+      "ids": [
+        "edge-etf-loss",
+        "node-prediction"
+      ]
+    },
+    {
+      "check": "edge_crossing",
+      "severity": "warning",
+      "message": "edge-loss-projection and edge-normalize-prediction cross 1 time(s), first at (676, 263).",
+      "ids": [
+        "edge-loss-projection",
+        "edge-normalize-prediction"
+      ]
+    },
+    {
+      "check": "blueprint_fidelity",
+      "severity": "warning",
+      "message": "6 object(s) drifted from the blueprint's layout: node-etf (moved 5% of the width, overlap 0.51), node-projection (moved 3% of the width, overlap 0.48), node-feature (moved 2% of the width, overlap 0.32), node-memory (moved 1% of the width, overlap 0.45), node-normalize (moved 1% of the width, overlap 0.47), node-prediction (moved 0% of the width, overlap 0.22). Fine when it clears a gate error; otherwise move them back.",
+      "ids": [
+        "node-etf",
+        "node-projection",
+        "node-feature",
+        "node-memory",
+        "node-normalize",
+        "node-prediction"
+      ]
+    },
+    {
+      "check": "blueprint_regions",
+      "severity": "warning",
+      "message": "The figure differs from the blueprint in 3 region(s): blueprint [1204, 910, 516, 455]: the blueprint draws something here that the figure lacks; blueprint [803, 114, 287, 114]: the blueprint draws something here that the figure lacks; blueprint [1491, 910, 229, 114]: the figure draws something here that the blueprint does not. Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with place_crop, or redraw it."
+    }
+  ]
+}

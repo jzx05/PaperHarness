@@ -1,0 +1,1 @@
+{"type": "session", "data": {"turns_used": 18, "total_cost_usd": 0.8713886, "usage": {"input": 38, "output": 17909, "cacheRead": 639483, "cacheWrite": 77032}, "model": "commonstack/anthropic/claude-opus-5-5", "session_file": "/home/xin/.pi/agent/sessions/--home-xin-codes-PaperHarness--/2026-11-20T05-34-27-884Z_01a1f772-f22b-70cd-9f96-ae4773cf3531.jsonl"}}

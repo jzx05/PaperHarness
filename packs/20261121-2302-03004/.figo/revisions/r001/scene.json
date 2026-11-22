@@ -1,0 +1,903 @@
+{
+  "canvas": [
+    1200.0,
+    674.0
+  ],
+  "objects": [
+    {
+      "id": "group-incremental-sessions",
+      "role": "group",
+      "tag": "g",
+      "texts": [
+        "Incremental sessions",
+        "ETF classifier",
+        "Memory M(t)",
+        "few-shots",
+        "Backbone f"
+      ],
+      "bbox": [
+        9.4,
+        249.3,
+        1083.5,
+        417.4
+      ],
+      "frame": [
+        9.4,
+        321.0,
+        1083.5,
+        345.7
+      ]
+    },
+    {
+      "id": "node-etf",
+      "role": "node",
+      "tag": "g",
+      "label": "ETF classifier $\\hat{W}_{\\rm ETF}$",
+      "texts": [
+        "ETF classifier"
+      ],
+      "bbox": [
+        873.9,
+        249.3,
+        172.6,
+        177.2
+      ],
+      "frame": [
+        873.9,
+        249.3,
+        172.6,
+        177.2
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "node-memory",
+      "role": "node",
+      "tag": "g",
+      "label": "Memory $\\mathcal{M}^{(t)}$",
+      "texts": [
+        "Memory M(t)"
+      ],
+      "bbox": [
+        377.9,
+        553.6,
+        89.7,
+        78.9
+      ],
+      "frame": [
+        377.9,
+        553.6,
+        89.7,
+        78.9
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "extra-inc-input",
+      "role": "extra",
+      "tag": "g",
+      "label": "few-shots",
+      "texts": [
+        "few-shots"
+      ],
+      "bbox": [
+        19.8,
+        412.2,
+        149.2,
+        192.5
+      ],
+      "frame": [
+        19.8,
+        412.2,
+        147.5,
+        192.3
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "extra-inc-backbone",
+      "role": "extra",
+      "tag": "g",
+      "label": "Backbone f",
+      "texts": [
+        "Backbone f"
+      ],
+      "bbox": [
+        205.0,
+        402.9,
+        135.4,
+        198.2
+      ],
+      "frame": [
+        205.0,
+        402.9,
+        135.4,
+        198.2
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "group-base-session",
+      "role": "group",
+      "tag": "g",
+      "texts": [
+        "Base session",
+        "Input",
+        "Backbone",
+        "Feature",
+        "Projection / layer g",
+        "l2 normalization",
+        "Dot-regression loss L"
+      ],
+      "bbox": [
+        9.5,
+        9.5,
+        1083.4,
+        281.5
+      ],
+      "frame": [
+        9.5,
+        9.5,
+        1083.4,
+        281.5
+      ]
+    },
+    {
+      "id": "node-input",
+      "role": "node",
+      "tag": "g",
+      "label": "Input $x_i$",
+      "texts": [
+        "Input"
+      ],
+      "bbox": [
+        18.7,
+        75.0,
+        148.4,
+        198.1
+      ],
+      "frame": [
+        18.7,
+        75.0,
+        148.4,
+        198.1
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-backbone",
+      "role": "node",
+      "tag": "g",
+      "label": "Backbone $f$",
+      "texts": [
+        "Backbone"
+      ],
+      "bbox": [
+        208.9,
+        86.9,
+        141.7,
+        185.6
+      ],
+      "frame": [
+        208.9,
+        86.9,
+        141.7,
+        185.6
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-feature",
+      "role": "node",
+      "tag": "g",
+      "label": "Feature $h_i$",
+      "texts": [
+        "Feature"
+      ],
+      "bbox": [
+        384.2,
+        162.0,
+        93.6,
+        17.9
+      ],
+      "frame": [
+        384.2,
+        162.0,
+        93.6,
+        17.9
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-projection",
+      "role": "node",
+      "tag": "g",
+      "label": "Projection layer $g$",
+      "texts": [
+        "Projection / layer g"
+      ],
+      "bbox": [
+        517.4,
+        131.4,
+        79.7,
+        82.9
+      ],
+      "frame": [
+        517.4,
+        131.4,
+        79.7,
+        82.9
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-normalize",
+      "role": "node",
+      "tag": "g",
+      "label": "$\\ell_2$ normalization",
+      "texts": [
+        "l2 normalization"
+      ],
+      "bbox": [
+        646.8,
+        140.5,
+        57.8,
+        57.4
+      ],
+      "frame": [
+        646.8,
+        140.5,
+        57.8,
+        57.4
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-loss",
+      "role": "node",
+      "tag": "g",
+      "label": "Dot-regression loss $\\mathcal{L}$",
+      "texts": [
+        "Dot-regression loss L"
+      ],
+      "bbox": [
+        843.3,
+        60.6,
+        245.1,
+        181.2
+      ],
+      "frame": [
+        843.3,
+        60.6,
+        245.1,
+        181.2
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-prediction",
+      "role": "node",
+      "tag": "g",
+      "label": "Prediction: argmax inner product",
+      "texts": [
+        "Prediction"
+      ],
+      "bbox": [
+        1128.5,
+        304.5,
+        54.1,
+        70.7
+      ],
+      "frame": [
+        1128.5,
+        304.5,
+        54.1,
+        70.7
+      ]
+    },
+    {
+      "id": "edge-input-backbone",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        167.1,
+        172.0,
+        39.9,
+        0.0
+      ],
+      "edge_from": "node-input",
+      "edge_to": "node-backbone",
+      "endpoints": [
+        [
+          167.1,
+          172.0
+        ],
+        [
+          207.0,
+          172.0
+        ]
+      ],
+      "route": [
+        [
+          167.1,
+          172.0
+        ],
+        [
+          207.0,
+          172.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-backbone-feature",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        347.3,
+        170.7,
+        36.9,
+        0.0
+      ],
+      "edge_from": "node-backbone",
+      "edge_to": "node-feature",
+      "endpoints": [
+        [
+          347.3,
+          170.7
+        ],
+        [
+          384.2,
+          170.7
+        ]
+      ],
+      "route": [
+        [
+          347.3,
+          170.7
+        ],
+        [
+          384.2,
+          170.7
+        ]
+      ]
+    },
+    {
+      "id": "edge-feature-projection",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        477.9,
+        170.7,
+        39.5,
+        0.0
+      ],
+      "edge_from": "node-feature",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          477.9,
+          170.7
+        ],
+        [
+          517.4,
+          170.7
+        ]
+      ],
+      "route": [
+        [
+          477.9,
+          170.7
+        ],
+        [
+          517.4,
+          170.7
+        ]
+      ]
+    },
+    {
+      "id": "edge-projection-normalize",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        597.1,
+        168.9,
+        49.6,
+        0.0
+      ],
+      "edge_from": "node-projection",
+      "edge_to": "node-normalize",
+      "endpoints": [
+        [
+          597.1,
+          168.9
+        ],
+        [
+          646.7,
+          168.9
+        ]
+      ],
+      "route": [
+        [
+          597.1,
+          168.9
+        ],
+        [
+          646.7,
+          168.9
+        ]
+      ]
+    },
+    {
+      "id": "edge-normalize-loss",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        704.6,
+        168.9,
+        138.7,
+        0.0
+      ],
+      "edge_from": "node-normalize",
+      "edge_to": "node-loss",
+      "endpoints": [
+        [
+          704.6,
+          168.9
+        ],
+        [
+          843.3,
+          168.9
+        ]
+      ],
+      "route": [
+        [
+          704.6,
+          168.9
+        ],
+        [
+          843.3,
+          168.9
+        ]
+      ]
+    },
+    {
+      "id": "edge-etf-loss",
+      "role": "edge",
+      "tag": "g",
+      "label": "fixed target",
+      "texts": [
+        "fixed target"
+      ],
+      "bbox": [
+        1002.9,
+        241.8,
+        0.0,
+        7.4
+      ],
+      "edge_from": "node-etf",
+      "edge_to": "node-loss",
+      "endpoints": [
+        [
+          1002.9,
+          249.2
+        ],
+        [
+          1002.9,
+          241.8
+        ]
+      ],
+      "route": [
+        [
+          1002.9,
+          249.2
+        ],
+        [
+          1002.9,
+          241.8
+        ]
+      ]
+    },
+    {
+      "id": "edge-memory-projection",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        467.6,
+        214.3,
+        89.2,
+        391.2
+      ],
+      "edge_from": "node-memory",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          467.6,
+          605.5
+        ],
+        [
+          556.8,
+          214.3
+        ]
+      ],
+      "route": [
+        [
+          467.6,
+          605.5
+        ],
+        [
+          554.9,
+          605.5
+        ],
+        [
+          556.8,
+          603.4
+        ],
+        [
+          556.8,
+          214.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-loss-projection",
+      "role": "edge",
+      "tag": "g",
+      "label": "update",
+      "texts": [
+        "update"
+      ],
+      "bbox": [
+        579.9,
+        214.3,
+        274.8,
+        49.0
+      ],
+      "edge_from": "node-loss",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          854.7,
+          241.8
+        ],
+        [
+          579.9,
+          214.3
+        ]
+      ],
+      "route": [
+        [
+          854.7,
+          241.8
+        ],
+        [
+          854.7,
+          261.6
+        ],
+        [
+          852.4,
+          263.3
+        ],
+        [
+          582.5,
+          263.3
+        ],
+        [
+          579.9,
+          261.9
+        ],
+        [
+          579.9,
+          214.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-normalize-prediction",
+      "role": "edge",
+      "tag": "g",
+      "label": "evaluation",
+      "texts": [
+        "evaluation"
+      ],
+      "bbox": [
+        675.9,
+        197.8,
+        479.6,
+        245.4
+      ],
+      "edge_from": "node-normalize",
+      "edge_to": "node-prediction",
+      "endpoints": [
+        [
+          675.9,
+          197.8
+        ],
+        [
+          1155.5,
+          375.2
+        ]
+      ],
+      "route": [
+        [
+          675.9,
+          197.8
+        ],
+        [
+          675.9,
+          440.9
+        ],
+        [
+          677.6,
+          443.2
+        ],
+        [
+          1155.5,
+          442.9
+        ],
+        [
+          1155.5,
+          375.2
+        ]
+      ]
+    },
+    {
+      "id": "edge-etf-prediction",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        1046.5,
+        337.9,
+        82.0,
+        0.0
+      ],
+      "edge_from": "node-etf",
+      "edge_to": "node-prediction",
+      "endpoints": [
+        [
+          1046.5,
+          337.9
+        ],
+        [
+          1128.5,
+          337.9
+        ]
+      ],
+      "route": [
+        [
+          1046.5,
+          337.9
+        ],
+        [
+          1128.5,
+          337.9
+        ]
+      ]
+    },
+    {
+      "id": "layer-text",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        14.5,
+        1.6,
+        1183.0,
+        602.4
+      ]
+    },
+    {
+      "id": "label-incremental-sessions",
+      "role": "label",
+      "tag": "g",
+      "label": "Incremental sessions",
+      "texts": [
+        "Incremental sessions"
+      ],
+      "bbox": [
+        14.5,
+        309.6,
+        288.0,
+        47.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "label-base-session",
+      "role": "label",
+      "tag": "g",
+      "label": "Base session",
+      "texts": [
+        "Base session"
+      ],
+      "bbox": [
+        19.4,
+        1.6,
+        161.0,
+        44.0
+      ],
+      "parent": "group-base-session"
+    }
+  ],
+  "text_runs": 16,
+  "texts": [
+    {
+      "text": "Incremental sessions",
+      "bbox": [
+        14.5,
+        309.6,
+        288.0,
+        47.0
+      ],
+      "font_size": 31.9,
+      "owner": "label-incremental-sessions"
+    },
+    {
+      "text": "Base session",
+      "bbox": [
+        19.4,
+        1.6,
+        161.0,
+        44.0
+      ],
+      "font_size": 30.4,
+      "owner": "label-base-session"
+    },
+    {
+      "text": "Input",
+      "bbox": [
+        40.2,
+        236.7,
+        69.0,
+        43.0
+      ],
+      "font_size": 29.1,
+      "owner": "node-input"
+    },
+    {
+      "text": "Backbone",
+      "bbox": [
+        230.1,
+        159.1,
+        93.0,
+        29.0
+      ],
+      "font_size": 22,
+      "owner": "node-backbone"
+    },
+    {
+      "text": "Feature",
+      "bbox": [
+        408.0,
+        158.3,
+        46.0,
+        20.0
+      ],
+      "font_size": 15,
+      "owner": "node-feature"
+    },
+    {
+      "text": "Projection / layer g",
+      "bbox": [
+        505.3,
+        141.7,
+        104.0,
+        55.4
+      ],
+      "font_size": 22,
+      "owner": "node-projection"
+    },
+    {
+      "text": "l2 normalization",
+      "bbox": [
+        620.7,
+        155.8,
+        111.0,
+        22.0
+      ],
+      "font_size": 16.1,
+      "owner": "node-normalize"
+    },
+    {
+      "text": "ETF classifier",
+      "bbox": [
+        896.7,
+        319.9,
+        127.0,
+        29.0
+      ],
+      "font_size": 22,
+      "owner": "node-etf"
+    },
+    {
+      "text": "Dot-regression loss L",
+      "bbox": [
+        840.4,
+        60.7,
+        225.0,
+        34.0
+      ],
+      "font_size": 25.9,
+      "owner": "node-loss"
+    },
+    {
+      "text": "Memory M(t)",
+      "bbox": [
+        359.2,
+        575.0,
+        126.0,
+        29.0
+      ],
+      "font_size": 22,
+      "owner": "node-memory"
+    },
+    {
+      "text": "Prediction",
+      "bbox": [
+        1113.5,
+        323.4,
+        84.0,
+        27.0
+      ],
+      "font_size": 19.8,
+      "owner": "node-prediction"
+    },
+    {
+      "text": "few-shots",
+      "bbox": [
+        50.0,
+        490.4,
+        87.0,
+        29.0
+      ],
+      "font_size": 22,
+      "owner": "extra-inc-input"
+    },
+    {
+      "text": "Backbone f",
+      "bbox": [
+        219.2,
+        484.0,
+        107.0,
+        29.0
+      ],
+      "font_size": 22,
+      "owner": "extra-inc-backbone"
+    },
+    {
+      "text": "fixed target",
+      "bbox": [
+        988.7,
+        230.5,
+        72.0,
+        20.0
+      ],
+      "font_size": 15,
+      "owner": "edge-etf-loss"
+    },
+    {
+      "text": "update",
+      "bbox": [
+        702.3,
+        235.3,
+        42.0,
+        20.0
+      ],
+      "font_size": 15,
+      "owner": "edge-loss-projection"
+    },
+    {
+      "text": "evaluation",
+      "bbox": [
+        763.3,
+        445.9,
+        65.0,
+        20.0
+      ],
+      "font_size": 15,
+      "owner": "edge-normalize-prediction"
+    }
+  ],
+  "duplicate_ids": [],
+  "unnamed_semantic": [],
+  "assets": [],
+  "warnings": []
+}

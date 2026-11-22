@@ -1,0 +1,315 @@
+{
+  "figo": "0.0.1",
+  "created_at": "2026-11-21T13:57:31+0800",
+  "inputs": {
+    "kind": "idea",
+    "source": "/data/paperharness/devset/figurebench/ideas/2301.09474.md",
+    "sha256": "cd11dd3cab38a408c97a4b247a69f54178d2c9904c23673233f05a258fe1b2fc",
+    "mask": null,
+    "sketch": null
+  },
+  "options": {
+    "width_cm": 17.5,
+    "aspect_ratio": null,
+    "style": "",
+    "copy_to": null,
+    "font": "tex-gyre-termes",
+    "style_preset": null
+  },
+  "spec": {
+    "sha256": "4effb0da6fb63f3de15cd4bfb5a9475f21b567080fb11f76a385df3221b92932",
+    "by": "agent",
+    "frozen_at": "2026-11-21T14:10:06+0800"
+  },
+  "blueprint": {
+    "candidates": [
+      {
+        "name": "c1",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 0,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "paperbanana-ref/ref_181",
+        "image": "blueprint/candidates/c1.png",
+        "prompt": "blueprint/candidates/c1.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T14:13:31+0800",
+        "screening": {
+          "score": 0.9,
+          "labels": 10,
+          "found": [
+            "node-input-instances",
+            "node-diffusivity-inference",
+            "node-state-conservation",
+            "node-state-propagation",
+            "node-regularized-energy",
+            "node-final-states",
+            "node-mlp",
+            "node-predictions",
+            "group-diffusion"
+          ],
+          "partial": [],
+          "missing": [
+            "group-prediction"
+          ],
+          "crowded": [
+            [
+              "N×N",
+              "Diffusivity inference"
+            ]
+          ],
+          "text_lines": 19
+        }
+      },
+      {
+        "name": "c2",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 1,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "figurebench-dev/2403.05026",
+        "image": "blueprint/candidates/c2.png",
+        "prompt": "blueprint/candidates/c2.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T14:14:22+0800",
+        "screening": {
+          "score": 1.0,
+          "labels": 10,
+          "found": [
+            "node-input-instances",
+            "node-diffusivity-inference",
+            "node-state-conservation",
+            "node-state-propagation",
+            "node-regularized-energy",
+            "node-final-states",
+            "node-mlp",
+            "node-predictions",
+            "group-diffusion",
+            "group-prediction"
+          ],
+          "partial": [],
+          "missing": [],
+          "crowded": [],
+          "text_lines": 28
+        }
+      },
+      {
+        "name": "c3",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 2,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "paperbanana-ref/ref_21",
+        "image": "blueprint/candidates/c3.png",
+        "prompt": "blueprint/candidates/c3.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T14:13:11+0800",
+        "screening": {
+          "score": 1.0,
+          "labels": 10,
+          "found": [
+            "node-input-instances",
+            "node-diffusivity-inference",
+            "node-state-conservation",
+            "node-state-propagation",
+            "node-regularized-energy",
+            "node-final-states",
+            "node-mlp",
+            "node-predictions",
+            "group-diffusion",
+            "group-prediction"
+          ],
+          "partial": [],
+          "missing": [],
+          "crowded": [
+            [
+              "Diffusivity",
+              "inference"
+            ],
+            [
+              "Input",
+              "instances"
+            ]
+          ],
+          "text_lines": 26
+        }
+      },
+      {
+        "name": "c4",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 3,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "paperbanana-ref/ref_13",
+        "image": "blueprint/candidates/c4.png",
+        "prompt": "blueprint/candidates/c4.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T14:13:08+0800",
+        "screening": {
+          "score": 1.0,
+          "labels": 10,
+          "found": [
+            "node-input-instances",
+            "node-diffusivity-inference",
+            "node-state-conservation",
+            "node-state-propagation",
+            "node-regularized-energy",
+            "node-final-states",
+            "node-mlp",
+            "node-predictions",
+            "group-diffusion",
+            "group-prediction"
+          ],
+          "partial": [],
+          "missing": [],
+          "crowded": [],
+          "text_lines": 18
+        }
+      }
+    ],
+    "chosen": "c1",
+    "rounds": [
+      {
+        "question": "q-blueprint-1",
+        "options": [
+          "c2",
+          "c3",
+          "c4",
+          "c1"
+        ],
+        "chose": "c1"
+      }
+    ],
+    "chosen_by": "user"
+  },
+  "layout": {
+    "sha256": "0f4a16267bfbe943c8cae205a79c9b1e42da842c3fd609b558f8b42689f35dc8",
+    "frozen_at": "2026-11-21T14:22:30+0800"
+  },
+  "sessions": [
+    {
+      "phase": "spec",
+      "run_id": "20261121-135731-spec",
+      "planner": "pi",
+      "model": "commonstack/anthropic/claude-opus-5-5",
+      "elapsed_s": 790.47,
+      "agent": "success",
+      "agent_error": null,
+      "gate_passed": true,
+      "gate_refusals": 0,
+      "cost_usd": 0.6579684000000001
+    },
+    {
+      "phase": "draw",
+      "run_id": "20261121-141656-draw",
+      "planner": "pi",
+      "model": "commonstack/anthropic/claude-opus-5-5",
+      "elapsed_s": 768.45,
+      "agent": "success",
+      "agent_error": null,
+      "gate_passed": true,
+      "gate_refusals": 0,
+      "cost_usd": 0.9896132000000001
+    }
+  ],
+  "result": {
+    "status": "passed",
+    "revision": 4,
+    "verdict": {
+      "passed": true,
+      "counts": {
+        "error": 0,
+        "warning": 1,
+        "info": 0
+      },
+      "classes": {
+        "coverage": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        },
+        "layout": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 1
+        },
+        "size": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        },
+        "assets": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        },
+        "export": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        }
+      },
+      "revision": 4,
+      "findings": [
+        {
+          "check": "blueprint_regions",
+          "severity": "warning",
+          "message": "The figure differs from the blueprint in 1 region(s): blueprint [573, 853, 172, 341]: the figure draws something here that the blueprint does not. Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with place_crop, or redraw it."
+        }
+      ]
+    },
+    "agent_finish": {
+      "status": "success",
+      "summary": "figure.svg (1200 x 674) is done and passes the gate: no errors, one region warning left. It follows the blueprint: the input panel, the blue \"Energy-constrained diffusion (× K layers)\" group holding the layer stack and the energy curve, final states, MLP, and a peach Prediction group. Below sits a green per-layer panel holding diffusivity inference, state conservation and state propagation, with a curved \"next layer\" feedback arrow. Dot scatters, the heatmap, the self-loops, the dense graph and the layer cards are crops of the blueprint.\n\nWhere it departs from the blueprint, to fit the spec and the checks:\n- **\"guides\" arrow:** the blueprint's straight orange arrow from the heatmap to the conservation dots is gone. The spec gives \"guides\" to the Regularized energy → Diffusivity inference relation, so that arrow is new: orange, running from the energy label down to the heatmap box.\n- **Diffusivity inference → State propagation:** this arrow now passes over the top of the conservation dots, since a straight line would cut through them.\n- **Green panel:** it is a plain background shape with a text title, not a tagged object, because the spec has no component or group for it.\n- **Final instance states:** an invisible outer frame takes in the title above the box, so the title counts as inside its node.\n- **Predictions:** the peach panel is the \"Prediction\" group. The \"Predictions\" node label now sits below the coloured clusters, so both words appear in the panel.\n\nThe remaining warning is for the area left of the green panel, where the new \"guides\" arrow and its label sit and the blueprint has nothing. One small leftover: the start of the blueprint's old orange arrow still shows at the right edge of the heatmap crop."
+    },
+    "agent_error": null,
+    "gate_refusals": 0,
+    "exports": [
+      "exports/figure.pdf",
+      "exports/figure.png"
+    ],
+    "copied_to": null,
+    "delivered_at": "2026-11-21T14:29:46+0800"
+  },
+  "decision": null,
+  "pi_session": "/home/xin/.pi/agent/sessions/--home-xin-codes-PaperHarness--/2026-11-21T04-30-09-698Z_01a1fc5e-6f21-705c-b7f2-f88e630518da.jsonl",
+  "summary": {
+    "rounds": 1,
+    "sha256": "0bb383e4e69117c290454c7ab8c0c510375b461eb1350e7bda272ebe326541fc",
+    "confirmed": true,
+    "by": "user",
+    "correction": null
+  },
+  "review": {
+    "rounds": [
+      {
+        "revision": 4,
+        "points": [],
+        "notes": [
+          "The arrow from Diffusivity inference to State propagation is drawn in the same orange as the Regularized energy 'guides' arrow, so it reads as part of the energy guidance; draw it in the dark navy used for the other flow arrows.",
+          "The diffusivity→propagation arrow starts from a faded stub beside the heatmap and then runs up and over State conservation; start it cleanly at the All-pair weights box edge and route it more directly, so it does not skip past the conservation step without explanation.",
+          "Final instance states is the only stage without a titled frame, and its title floats above the box; give it a frame like the neighbouring panels, or align its title with the other panel titles.",
+          "The Prediction group title and the inner 'Predictions' label say the same thing; drop the inner label or rename the group.",
+          "The 'after K layers' label is cramped into the short gap between the diffusion group and Final instance states; widen that gap or shorten the label so it sits clearly on its arrow."
+        ],
+        "answers": []
+      }
+    ]
+  }
+}

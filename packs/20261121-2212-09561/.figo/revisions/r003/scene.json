@@ -1,0 +1,1269 @@
+{
+  "canvas": [
+    1200.0,
+    674.0
+  ],
+  "objects": [
+    {
+      "id": "deco-step2-panel",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        794.5,
+        3.9,
+        400.3,
+        297.1
+      ]
+    },
+    {
+      "id": "illus-backward-icon",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        794.5,
+        3.9,
+        56.7,
+        56.2
+      ],
+      "source": "blueprint/blueprint.png#xywh=1822,9,130,128"
+    },
+    {
+      "id": "group-backward",
+      "role": "group",
+      "tag": "g",
+      "texts": [
+        "Rewritten / conclusion",
+        "Jackie has 18 apples / more than Adam",
+        "Condition Mask / Verification",
+        "Jackie ...",
+        "X",
+        "apples ...",
+        "Adam ... How many / more?",
+        "What is the answer of"
+      ],
+      "bbox": [
+        24.0,
+        358.4,
+        1129.0,
+        305.0
+      ],
+      "frame": [
+        24.0,
+        358.4,
+        1129.0,
+        305.0
+      ]
+    },
+    {
+      "id": "node-rewrite",
+      "role": "node",
+      "tag": "g",
+      "label": "Rewritten conclusion",
+      "texts": [
+        "Rewritten / conclusion",
+        "Jackie has 18 apples / more than Adam"
+      ],
+      "bbox": [
+        52.4,
+        377.2,
+        214.0,
+        237.6
+      ],
+      "frame": [
+        52.4,
+        377.2,
+        214.0,
+        237.6
+      ],
+      "parent": "group-backward"
+    },
+    {
+      "id": "node-condition-mask",
+      "role": "node",
+      "tag": "g",
+      "label": "Condition Mask Verification",
+      "texts": [
+        "Condition Mask / Verification",
+        "Jackie ...",
+        "X",
+        "apples ...",
+        "Adam ... How many / more?",
+        "What is the answer of",
+        "X?"
+      ],
+      "bbox": [
+        363.7,
+        377.2,
+        226.7,
+        237.6
+      ],
+      "frame": [
+        363.7,
+        377.2,
+        226.7,
+        237.6
+      ],
+      "parent": "group-backward"
+    },
+    {
+      "id": "node-llm-verify",
+      "role": "node",
+      "tag": "g",
+      "label": "LLM (self-verification)",
+      "texts": [
+        "LLM / (self-verification)"
+      ],
+      "bbox": [
+        658.5,
+        377.2,
+        189.2,
+        237.6
+      ],
+      "frame": [
+        658.5,
+        377.2,
+        189.2,
+        237.6
+      ],
+      "parent": "group-backward"
+    },
+    {
+      "id": "illus-verify",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        660.9,
+        456.4,
+        184.9,
+        151.4
+      ],
+      "parent": "node-llm-verify",
+      "source": "blueprint/blueprint.png#xywh=1513,1040,427,345"
+    },
+    {
+      "id": "node-score",
+      "role": "node",
+      "tag": "g",
+      "label": "Verification score",
+      "texts": [
+        "Verification / score"
+      ],
+      "bbox": [
+        951.0,
+        377.2,
+        146.1,
+        237.6
+      ],
+      "frame": [
+        952.4,
+        377.2,
+        142.6,
+        237.6
+      ],
+      "parent": "group-backward"
+    },
+    {
+      "id": "illus-score",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        951.0,
+        467.8,
+        146.1,
+        105.3
+      ],
+      "parent": "node-score",
+      "source": "blueprint/blueprint.png#xywh=2181,1066,335,240"
+    },
+    {
+      "id": "group-forward",
+      "role": "group",
+      "tag": "g",
+      "texts": [
+        "Step 1: Forward Reasoning",
+        "Jackie ... / 10 apples ... / ... Adam ... / How many more?",
+        "LLM / (sampling / decoding)"
+      ],
+      "bbox": [
+        3.9,
+        3.9,
+        771.1,
+        297.1
+      ],
+      "frame": [
+        24.0,
+        12.0,
+        751.0,
+        289.0
+      ]
+    },
+    {
+      "id": "illus-forward-icon",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        3.9,
+        3.9,
+        52.3,
+        52.7
+      ],
+      "parent": "group-forward",
+      "source": "blueprint/blueprint.png#xywh=9,9,120,120"
+    },
+    {
+      "id": "node-question",
+      "role": "node",
+      "tag": "g",
+      "label": "Question",
+      "texts": [
+        "Jackie ... / 10 apples ... / ... Adam ... / How many more?"
+      ],
+      "bbox": [
+        37.6,
+        103.7,
+        151.9,
+        172.8
+      ],
+      "frame": [
+        37.6,
+        103.7,
+        151.9,
+        172.8
+      ],
+      "parent": "group-forward"
+    },
+    {
+      "id": "illus-apples",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        51.5,
+        232.6,
+        125.6,
+        27.2
+      ],
+      "parent": "node-question",
+      "source": "blueprint/blueprint.png#xywh=118,530,288,62"
+    },
+    {
+      "id": "node-cot-prompts",
+      "role": "node",
+      "tag": "g",
+      "label": "CoT prompts",
+      "bbox": [
+        203.2,
+        71.5,
+        112.5,
+        84.6
+      ],
+      "frame": [
+        204.2,
+        72.6,
+        110.4,
+        83.5
+      ],
+      "parent": "group-forward"
+    },
+    {
+      "id": "illus-cot-stack",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        203.2,
+        71.5,
+        112.5,
+        83.4
+      ],
+      "parent": "node-cot-prompts",
+      "source": "blueprint/blueprint.png#xywh=466,163,258,190"
+    },
+    {
+      "id": "node-llm-forward",
+      "role": "node",
+      "tag": "g",
+      "label": "LLM (sampling decoding)",
+      "texts": [
+        "LLM / (sampling / decoding)"
+      ],
+      "bbox": [
+        335.3,
+        65.4,
+        119.0,
+        209.7
+      ],
+      "frame": [
+        335.3,
+        65.4,
+        119.0,
+        209.7
+      ],
+      "parent": "group-forward"
+    },
+    {
+      "id": "illus-dice",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        409.0,
+        69.0,
+        40.0,
+        40.6
+      ],
+      "parent": "node-llm-forward",
+      "source": "blueprint/blueprint.png#xywh=943,146,102,103"
+    },
+    {
+      "id": "illus-robot-forward",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        363.7,
+        195.0,
+        68.0,
+        75.0
+      ],
+      "parent": "node-llm-forward",
+      "source": "blueprint/blueprint.png#xywh=834,451,163,179"
+    },
+    {
+      "id": "node-candidates",
+      "role": "node",
+      "tag": "g",
+      "label": "Candidate answers",
+      "bbox": [
+        528.1,
+        112.0,
+        232.0,
+        138.0
+      ],
+      "frame": [
+        528.1,
+        112.0,
+        232.0,
+        138.0
+      ],
+      "parent": "group-forward"
+    },
+    {
+      "id": "illus-candidates",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        532.4,
+        113.2,
+        226.7,
+        136.0
+      ],
+      "parent": "node-candidates",
+      "source": "blueprint/blueprint.png#xywh=1221,258,520,310"
+    },
+    {
+      "id": "extra-verify-stage",
+      "role": "extra",
+      "tag": "g",
+      "label": "Verification / stage",
+      "texts": [
+        "Verification / stage"
+      ],
+      "bbox": [
+        840.7,
+        65.4,
+        163.0,
+        210.0
+      ],
+      "frame": [
+        840.7,
+        65.4,
+        163.0,
+        210.0
+      ]
+    },
+    {
+      "id": "node-final",
+      "role": "node",
+      "tag": "g",
+      "label": "Final answer",
+      "texts": [
+        "A2: 2"
+      ],
+      "bbox": [
+        1053.9,
+        102.5,
+        126.9,
+        124.3
+      ],
+      "frame": [
+        1053.9,
+        102.5,
+        126.9,
+        124.3
+      ]
+    },
+    {
+      "id": "deco-chevron",
+      "role": "element",
+      "tag": "path",
+      "bbox": [
+        783.0,
+        142.0,
+        30.0,
+        58.0
+      ],
+      "attrs": {
+        "fill": "#c25718",
+        "stroke": "none"
+      }
+    },
+    {
+      "id": "callout-backward-2",
+      "role": "extra-edge",
+      "tag": "g",
+      "bbox": [
+        982.4,
+        275.4,
+        129.6,
+        83.0
+      ],
+      "edge_from": "extra-verify-stage",
+      "edge_to": "group-backward",
+      "endpoints": [
+        [
+          982.4,
+          275.4
+        ],
+        [
+          1112.0,
+          358.4
+        ]
+      ],
+      "route": [
+        [
+          982.4,
+          275.4
+        ],
+        [
+          1112.0,
+          358.4
+        ]
+      ]
+    },
+    {
+      "id": "edge-question-llm-forward",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        189.5,
+        181.5,
+        145.8,
+        0.0
+      ],
+      "edge_from": "node-question",
+      "edge_to": "node-llm-forward",
+      "endpoints": [
+        [
+          189.5,
+          181.5
+        ],
+        [
+          335.3,
+          181.5
+        ]
+      ],
+      "route": [
+        [
+          189.5,
+          181.5
+        ],
+        [
+          335.3,
+          181.5
+        ]
+      ]
+    },
+    {
+      "id": "edge-cot-prompts-llm-forward",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        252.0,
+        156.0,
+        83.3,
+        24.0
+      ],
+      "edge_from": "node-cot-prompts",
+      "edge_to": "node-llm-forward",
+      "endpoints": [
+        [
+          252.0,
+          156.0
+        ],
+        [
+          335.3,
+          180.0
+        ]
+      ],
+      "route": [
+        [
+          252.0,
+          156.0
+        ],
+        [
+          253.0,
+          163.6
+        ],
+        [
+          256.6,
+          170.3
+        ],
+        [
+          262.8,
+          174.9
+        ],
+        [
+          270.0,
+          177.5
+        ],
+        [
+          289.1,
+          180.0
+        ],
+        [
+          335.3,
+          180.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-llm-forward-candidates",
+      "role": "edge",
+      "tag": "g",
+      "label": "sampled / answers",
+      "texts": [
+        "sampled / answers"
+      ],
+      "bbox": [
+        454.3,
+        178.3,
+        78.1,
+        0.0
+      ],
+      "edge_from": "node-llm-forward",
+      "edge_to": "node-candidates",
+      "endpoints": [
+        [
+          454.3,
+          178.3
+        ],
+        [
+          532.4,
+          178.3
+        ]
+      ],
+      "route": [
+        [
+          454.3,
+          178.3
+        ],
+        [
+          532.4,
+          178.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-verify-stage-final",
+      "role": "extra-edge",
+      "tag": "g",
+      "bbox": [
+        1003.7,
+        170.0,
+        50.2,
+        0.0
+      ],
+      "edge_from": "extra-verify-stage",
+      "edge_to": "node-final",
+      "endpoints": [
+        [
+          1003.7,
+          170.0
+        ],
+        [
+          1053.9,
+          170.0
+        ]
+      ],
+      "route": [
+        [
+          1003.7,
+          170.0
+        ],
+        [
+          1053.9,
+          170.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-candidates-rewrite",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        160.0,
+        250.0,
+        485.3,
+        127.2
+      ],
+      "edge_from": "node-candidates",
+      "edge_to": "node-rewrite",
+      "endpoints": [
+        [
+          645.3,
+          250.0
+        ],
+        [
+          160.0,
+          377.2
+        ]
+      ],
+      "route": [
+        [
+          645.3,
+          250.0
+        ],
+        [
+          160.0,
+          377.2
+        ]
+      ]
+    },
+    {
+      "id": "edge-question-condition-mask",
+      "role": "edge",
+      "tag": "g",
+      "label": "mask condition",
+      "texts": [
+        "mask condition"
+      ],
+      "bbox": [
+        112.5,
+        276.5,
+        364.5,
+        100.7
+      ],
+      "edge_from": "node-question",
+      "edge_to": "node-condition-mask",
+      "endpoints": [
+        [
+          112.5,
+          276.5
+        ],
+        [
+          477.0,
+          377.2
+        ]
+      ],
+      "route": [
+        [
+          112.5,
+          276.5
+        ],
+        [
+          112.5,
+          332.2
+        ],
+        [
+          474.3,
+          332.2
+        ],
+        [
+          477.0,
+          333.5
+        ],
+        [
+          477.0,
+          377.2
+        ]
+      ]
+    },
+    {
+      "id": "edge-rewrite-condition-mask",
+      "role": "edge",
+      "tag": "g",
+      "label": "new / condition",
+      "texts": [
+        "new / condition"
+      ],
+      "bbox": [
+        266.4,
+        512.3,
+        97.3,
+        0.0
+      ],
+      "edge_from": "node-rewrite",
+      "edge_to": "node-condition-mask",
+      "endpoints": [
+        [
+          266.4,
+          512.3
+        ],
+        [
+          363.7,
+          512.3
+        ]
+      ],
+      "route": [
+        [
+          266.4,
+          512.3
+        ],
+        [
+          363.7,
+          512.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-condition-mask-llm-verify",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        590.4,
+        505.0,
+        68.1,
+        0.0
+      ],
+      "edge_from": "node-condition-mask",
+      "edge_to": "node-llm-verify",
+      "endpoints": [
+        [
+          590.4,
+          505.0
+        ],
+        [
+          658.5,
+          505.0
+        ]
+      ],
+      "route": [
+        [
+          590.4,
+          505.0
+        ],
+        [
+          658.5,
+          505.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-llm-verify-score",
+      "role": "edge",
+      "tag": "g",
+      "label": "re-predicted / value",
+      "texts": [
+        "re-predicted / value"
+      ],
+      "bbox": [
+        847.7,
+        512.3,
+        104.7,
+        0.0
+      ],
+      "edge_from": "node-llm-verify",
+      "edge_to": "node-score",
+      "endpoints": [
+        [
+          847.7,
+          512.3
+        ],
+        [
+          952.4,
+          512.3
+        ]
+      ],
+      "route": [
+        [
+          847.7,
+          512.3
+        ],
+        [
+          952.4,
+          512.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-score-final",
+      "role": "edge",
+      "tag": "g",
+      "label": "highest / score",
+      "texts": [
+        "highest / score"
+      ],
+      "bbox": [
+        1095.0,
+        226.8,
+        22.0,
+        274.2
+      ],
+      "edge_from": "node-score",
+      "edge_to": "node-final",
+      "endpoints": [
+        [
+          1095.0,
+          501.0
+        ],
+        [
+          1117.0,
+          226.8
+        ]
+      ],
+      "route": [
+        [
+          1095.0,
+          501.0
+        ],
+        [
+          1114.7,
+          501.0
+        ],
+        [
+          1117.0,
+          499.3
+        ],
+        [
+          1117.0,
+          226.8
+        ]
+      ]
+    },
+    {
+      "id": "layer-text",
+      "role": "element",
+      "tag": "g",
+      "texts": [
+        "Step 2: Backward Verification",
+        "Question",
+        "CoT prompts",
+        "Candidate answers",
+        "Final answer"
+      ],
+      "bbox": [
+        38.0,
+        5.2,
+        1153.0,
+        597.4
+      ]
+    },
+    {
+      "id": "label-forward",
+      "role": "label",
+      "tag": "g",
+      "label": "Step 1: Forward Reasoning",
+      "texts": [
+        "Step 1: Forward Reasoning"
+      ],
+      "bbox": [
+        38.0,
+        6.6,
+        295.0,
+        36.0
+      ],
+      "parent": "group-forward"
+    },
+    {
+      "id": "label-step2-title",
+      "role": "label",
+      "tag": "g",
+      "label": "Step 2: Backward Verification",
+      "texts": [
+        "Step 2: Backward Verification"
+      ],
+      "bbox": [
+        854.0,
+        5.2,
+        337.0,
+        38.0
+      ]
+    },
+    {
+      "id": "label-question-title",
+      "role": "label",
+      "tag": "g",
+      "label": "Question",
+      "texts": [
+        "Question"
+      ],
+      "bbox": [
+        64.0,
+        61.7,
+        99.0,
+        36.0
+      ]
+    },
+    {
+      "id": "label-cot-title",
+      "role": "label",
+      "tag": "g",
+      "label": "CoT prompts",
+      "texts": [
+        "CoT prompts"
+      ],
+      "bbox": [
+        208.4,
+        42.1,
+        102.0,
+        27.0
+      ]
+    },
+    {
+      "id": "label-candidates-title",
+      "role": "label",
+      "tag": "g",
+      "label": "Candidate answers",
+      "texts": [
+        "Candidate answers"
+      ],
+      "bbox": [
+        555.0,
+        61.3,
+        205.0,
+        35.0
+      ]
+    },
+    {
+      "id": "label-final-title",
+      "role": "label",
+      "tag": "g",
+      "label": "Final answer",
+      "texts": [
+        "Final answer"
+      ],
+      "bbox": [
+        1047.0,
+        60.2,
+        140.0,
+        36.0
+      ]
+    },
+    {
+      "id": "label-rewrite-sentence",
+      "role": "label",
+      "tag": "g",
+      "label": "Jackie has 18 apples / more than Adam",
+      "texts": [
+        "Jackie has 18 apples / more than Adam"
+      ],
+      "bbox": [
+        66.0,
+        484.5,
+        171.0,
+        53.0
+      ],
+      "parent": "node-rewrite"
+    }
+  ],
+  "text_runs": 26,
+  "texts": [
+    {
+      "text": "Step 1: Forward Reasoning",
+      "bbox": [
+        38.0,
+        6.6,
+        295.0,
+        36.0
+      ],
+      "font_size": 24.9,
+      "owner": "label-forward"
+    },
+    {
+      "text": "Step 2: Backward Verification",
+      "bbox": [
+        854.0,
+        5.2,
+        337.0,
+        38.0
+      ],
+      "font_size": 25.5,
+      "owner": "label-step2-title"
+    },
+    {
+      "text": "Question",
+      "bbox": [
+        64.0,
+        61.7,
+        99.0,
+        36.0
+      ],
+      "font_size": 24.9,
+      "owner": "label-question-title"
+    },
+    {
+      "text": "CoT prompts",
+      "bbox": [
+        208.4,
+        42.1,
+        102.0,
+        27.0
+      ],
+      "font_size": 19.6,
+      "owner": "label-cot-title"
+    },
+    {
+      "text": "Candidate answers",
+      "bbox": [
+        555.0,
+        61.3,
+        205.0,
+        35.0
+      ],
+      "font_size": 24.2,
+      "owner": "label-candidates-title"
+    },
+    {
+      "text": "Final answer",
+      "bbox": [
+        1047.0,
+        60.2,
+        140.0,
+        36.0
+      ],
+      "font_size": 24.9,
+      "owner": "label-final-title"
+    },
+    {
+      "text": "Jackie ... / 10 apples ... / ... Adam ... / How many more?",
+      "bbox": [
+        46.4,
+        117.7,
+        154.0,
+        104.9
+      ],
+      "font_size": 21,
+      "owner": "node-question"
+    },
+    {
+      "text": "LLM / (sampling / decoding)",
+      "bbox": [
+        342.8,
+        106.8,
+        104.0,
+        84.8
+      ],
+      "font_size": 22,
+      "owner": "node-llm-forward"
+    },
+    {
+      "text": "Verification / stage",
+      "bbox": [
+        849.7,
+        131.2,
+        145.0,
+        71.0
+      ],
+      "font_size": 26.7,
+      "owner": "extra-verify-stage"
+    },
+    {
+      "text": "A2: 2",
+      "bbox": [
+        1093.2,
+        163.2,
+        48.0,
+        28.0
+      ],
+      "font_size": 21,
+      "owner": "node-final"
+    },
+    {
+      "text": "Rewritten / conclusion",
+      "bbox": [
+        100.9,
+        383.4,
+        117.0,
+        67.0
+      ],
+      "font_size": 25,
+      "owner": "node-rewrite"
+    },
+    {
+      "text": "Jackie has 18 apples / more than Adam",
+      "bbox": [
+        66.0,
+        484.5,
+        171.0,
+        53.0
+      ],
+      "font_size": 20,
+      "owner": "label-rewrite-sentence"
+    },
+    {
+      "text": "Condition Mask / Verification",
+      "bbox": [
+        385.5,
+        383.4,
+        183.0,
+        67.0
+      ],
+      "font_size": 25,
+      "owner": "node-condition-mask"
+    },
+    {
+      "text": "Jackie ...",
+      "bbox": [
+        378.0,
+        452.5,
+        69.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "node-condition-mask"
+    },
+    {
+      "text": "X",
+      "bbox": [
+        459.5,
+        451.6,
+        15.0,
+        29.0
+      ],
+      "font_size": 20,
+      "owner": "node-condition-mask"
+    },
+    {
+      "text": "apples ...",
+      "bbox": [
+        484.0,
+        452.5,
+        70.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "node-condition-mask"
+    },
+    {
+      "text": "Adam ... How many / more?",
+      "bbox": [
+        378.0,
+        484.5,
+        164.0,
+        53.0
+      ],
+      "font_size": 20,
+      "owner": "node-condition-mask"
+    },
+    {
+      "text": "What is the answer of",
+      "bbox": [
+        378.0,
+        548.5,
+        176.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "node-condition-mask"
+    },
+    {
+      "text": "X?",
+      "bbox": [
+        378.0,
+        573.6,
+        24.0,
+        29.0
+      ],
+      "font_size": 20,
+      "owner": "node-condition-mask"
+    },
+    {
+      "text": "LLM / (self-verification)",
+      "bbox": [
+        673.6,
+        383.4,
+        159.0,
+        59.3
+      ],
+      "font_size": 21,
+      "owner": "node-llm-verify"
+    },
+    {
+      "text": "Verification / score",
+      "bbox": [
+        961.2,
+        384.9,
+        125.0,
+        62.8
+      ],
+      "font_size": 23,
+      "owner": "node-score"
+    },
+    {
+      "text": "sampled / answers",
+      "bbox": [
+        458.0,
+        121.3,
+        70.0,
+        45.9
+      ],
+      "font_size": 19,
+      "owner": "edge-llm-forward-candidates"
+    },
+    {
+      "text": "new / condition",
+      "bbox": [
+        277.0,
+        453.3,
+        76.0,
+        45.9
+      ],
+      "font_size": 19,
+      "owner": "edge-rewrite-condition-mask"
+    },
+    {
+      "text": "mask condition",
+      "bbox": [
+        144.0,
+        302.0,
+        113.0,
+        24.0
+      ],
+      "font_size": 18,
+      "owner": "edge-question-condition-mask"
+    },
+    {
+      "text": "re-predicted / value",
+      "bbox": [
+        855.0,
+        454.8,
+        89.0,
+        43.4
+      ],
+      "font_size": 17,
+      "owner": "edge-llm-verify-score"
+    },
+    {
+      "text": "highest / score",
+      "bbox": [
+        1123.0,
+        302.3,
+        61.0,
+        45.9
+      ],
+      "font_size": 19,
+      "owner": "edge-score-final"
+    }
+  ],
+  "duplicate_ids": [],
+  "unnamed_semantic": [],
+  "assets": [
+    "assets/blueprint/illus-backward-icon.png",
+    "assets/blueprint/illus-verify.png",
+    "assets/blueprint/illus-score.png",
+    "assets/blueprint/illus-forward-icon.png",
+    "assets/blueprint/illus-apples.png",
+    "assets/blueprint/illus-cot-stack.png",
+    "assets/blueprint/illus-dice.png",
+    "assets/blueprint/illus-robot-forward.png",
+    "assets/blueprint/illus-candidates.png"
+  ],
+  "warnings": []
+}

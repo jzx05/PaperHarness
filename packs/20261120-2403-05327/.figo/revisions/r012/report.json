@@ -1,0 +1,111 @@
+{
+  "passed": true,
+  "counts": {
+    "error": 0,
+    "warning": 6,
+    "info": 0
+  },
+  "classes": {
+    "coverage": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "layout": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 6
+    },
+    "size": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "assets": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "checks": [
+    "canvas_defined",
+    "duplicate_ids",
+    "semantic_ids",
+    "unknown_roles",
+    "annotation_coverage",
+    "edge_references",
+    "edge_anchors",
+    "node_overlap",
+    "text_overflow",
+    "text_collision",
+    "group_containment",
+    "canvas_bounds",
+    "edge_crosses_node",
+    "edge_crosses_text",
+    "edge_label_overlap",
+    "edge_crossing",
+    "edge_group_reentry",
+    "edge_crosses_image",
+    "text_over_image",
+    "image_order",
+    "missing_assets",
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions"
+  ],
+  "findings": [
+    {
+      "check": "edge_anchors",
+      "severity": "warning",
+      "message": "edge-noisy-flow-input-warp-init ends 9 units inside node-warp-init; the arrowhead may be hidden.",
+      "ids": [
+        "edge-noisy-flow-input-warp-init"
+      ]
+    },
+    {
+      "check": "edge_anchors",
+      "severity": "warning",
+      "message": "edge-warp-init-feature-extraction-init starts 9 units inside node-warp-init; the arrowhead may be hidden.",
+      "ids": [
+        "edge-warp-init-feature-extraction-init"
+      ]
+    },
+    {
+      "check": "edge_anchors",
+      "severity": "warning",
+      "message": "edge-initial-estimate-warp-refine ends 9 units inside node-warp-refine; the arrowhead may be hidden.",
+      "ids": [
+        "edge-initial-estimate-warp-refine"
+      ]
+    },
+    {
+      "check": "edge_anchors",
+      "severity": "warning",
+      "message": "edge-warp-refine-feature-extraction-refine starts 9 units inside node-warp-refine; the arrowhead may be hidden.",
+      "ids": [
+        "edge-warp-refine-feature-extraction-refine"
+      ]
+    },
+    {
+      "check": "edge_crossing",
+      "severity": "warning",
+      "message": "edge-target-feature-extraction-refine and edge-noisy-flow-initial-estimate cross 1 time(s), first at (534, 280).",
+      "ids": [
+        "edge-target-feature-extraction-refine",
+        "edge-noisy-flow-initial-estimate"
+      ]
+    },
+    {
+      "check": "blueprint_fidelity",
+      "severity": "warning",
+      "message": "4 object(s) drifted from the blueprint's layout: node-prediction (moved 2% of the width, overlap 0.67), node-initial-estimate (moved 2% of the width, overlap 0.67), node-warp-init (moved 1% of the width, overlap 0.17), node-warp-refine (moved 1% of the width, overlap 0.20). Fine when it clears a gate error; otherwise move them back.",
+      "ids": [
+        "node-prediction",
+        "node-initial-estimate",
+        "node-warp-init",
+        "node-warp-refine"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 515" width="1200" height="515" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path fill="#111111" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="515" fill="#ffffff" />
+  <line id="deco-separator" x1="4" y1="291.7" x2="1196" y2="291.7" stroke="#222222" stroke-width="1.2" stroke-dasharray="7 4" />
+  <g id="group-denoising-block" ph-role="group">
+    <rect x="124.2" y="4.5" width="1068.2" height="281.1" rx="9" fill="#efefef" stroke="#e2e2e2" stroke-width="1" />
+    <g id="group-initial-estimation" ph-role="group">
+      <rect x="131.8" y="37.9" width="461" height="235.6" rx="8" fill="#bac7d7" stroke="none" />
+      <g id="node-warp-init" ph-role="node" ph-label="Warp">
+        <path ph-frame="true" d="M 150.1 133.3 A 9 9 0 1 1 168.1 133.3 A 9 9 0 1 1 150.1 133.3 Z M 139 104 L 179 104 L 179 125 L 139 125 Z" fill="none" stroke="none" />
+        <circle cx="159.1" cy="133.3" r="9" fill="#ffffff" stroke="#111111" stroke-width="1.5" />
+        <path d="M 150.1 133.3 L 168.1 133.3 M 159.1 124.3 L 159.1 142.3" stroke="#111111" stroke-width="1.5" fill="none" />
+      </g>
+      <g id="node-feature-extraction-init" ph-role="node" ph-label="Feature Extraction">
+        <rect x="289.8" y="75" width="72.7" height="194.7" fill="none" stroke="none" />
+        <rect x="289.8" y="75" width="72.7" height="94" rx="6" fill="#86c2c5" stroke="#4f9ea3" stroke-width="1.5" />
+        <rect x="289.8" y="175" width="72.7" height="94.7" rx="6" fill="#86c2c5" stroke="#4f9ea3" stroke-width="1.5" />
+        <image id="illus-fe-init-top" href="assets/blueprint/illus-fe-init-top.png" x="313.3" y="111" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=825,288,68,150" /><image id="illus-fe-init-bottom" href="assets/blueprint/illus-fe-init-bottom.png" x="313.3" y="211" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=825,553,68,150" /></g>
+      <g id="node-global-correlation-init" ph-role="node" ph-label="Global Correlation">
+        <rect x="385.6" y="112.9" width="78" height="106.8" rx="7" fill="#a8ddcb" stroke="#7ec4ae" stroke-width="1.5" />
+        <image id="illus-gc-init" href="assets/blueprint/illus-gc-init.png" x="403.8" y="164" width="42.4" height="36.4" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1066,433,112,96" />
+      </g>
+      <g id="node-initial-estimate" ph-role="node" ph-label="$\hat{\mathbf{V}}_\mathrm{init}$">
+        <rect x="480.3" y="100" width="106.1" height="111.7" fill="none" stroke="none" />
+        <image id="illus-vinit" href="assets/blueprint/illus-vinit.png" x="479.5" y="132.2" width="108.3" height="81.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1266,349,286,214" />
+        <rect x="480.3" y="133.3" width="106.1" height="78.4" fill="none" stroke="#111111" stroke-width="1.5" />
+      </g>
+    <image id="illus-warped-init" href="assets/blueprint/illus-warped-init.png" x="193" y="75" width="76" height="54" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=497,272,220,156" /></g>
+    <g id="group-refinement" ph-role="group">
+      <rect x="606.1" y="37.9" width="579.5" height="235.6" rx="8" fill="#cecac9" stroke="none" />
+      <g id="node-warp-refine" ph-role="node" ph-label="Warp">
+        <path ph-frame="true" d="M 621.7 133.3 A 9 9 0 1 1 639.7 133.3 A 9 9 0 1 1 621.7 133.3 Z M 611 141 L 651 141 L 651 161 L 611 161 Z" fill="none" stroke="none" />
+        <circle cx="630.7" cy="133.3" r="9" fill="#ffffff" stroke="#111111" stroke-width="1.5" />
+        <path d="M 621.7 133.3 L 639.7 133.3 M 630.7 124.3 L 630.7 142.3" stroke="#111111" stroke-width="1.5" fill="none" />
+      </g>
+      <g id="node-feature-extraction-refine" ph-role="node" ph-label="Feature Extraction">
+        <rect x="731.1" y="75" width="72.7" height="194.7" fill="none" stroke="none" />
+        <rect x="731.1" y="75" width="72.7" height="94" rx="6" fill="#d5bfdc" stroke="#a07ab0" stroke-width="1.5" />
+        <rect x="731.1" y="175" width="72.7" height="94.7" rx="6" fill="#d5bfdc" stroke="#a07ab0" stroke-width="1.5" />
+        <image id="illus-fe-refine-top" href="assets/blueprint/illus-fe-refine-top.png" x="754.6" y="111" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1993,288,68,150" /><image id="illus-fe-refine-bottom" href="assets/blueprint/illus-fe-refine-bottom.png" x="754.6" y="211" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1993,553,68,150" /></g>
+      <g id="node-transformer" ph-role="node" ph-label="Local-Global-Cross Transformer">
+        <rect x="826.9" y="72" width="128.8" height="176.9" rx="8" fill="#f3b5a5" stroke="#e2836b" stroke-width="1.5" />
+        <image id="illus-transformer" href="assets/blueprint/illus-transformer.png" x="830" y="111" width="122.6" height="123.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2185,293,335,325" />
+      </g>
+      <g id="node-global-correlation-refine" ph-role="node" ph-label="Global Correlation">
+        <rect x="974.2" y="112.9" width="77.7" height="106.8" rx="7" fill="#a8ddcb" stroke="#7ec4ae" stroke-width="1.5" />
+        <image id="illus-gc-refine" href="assets/blueprint/illus-gc-refine.png" x="992.4" y="164" width="41.7" height="36.4" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2620,433,110,96" />
+      </g>
+      <g id="node-prediction" ph-role="node" ph-label="$\hat{\mathbf{V}}_\mathrm{pred}$">
+        <rect x="1069" y="98" width="108" height="115" fill="none" stroke="none" />
+        <image id="illus-pred" href="assets/blueprint/illus-pred.png" x="1068.2" y="131.4" width="114.8" height="82.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2820,347,303,217" />
+        <rect x="1069" y="132.6" width="108" height="80.3" fill="none" stroke="#2e62c9" stroke-width="2.2" />
+      </g>
+    </g>
+  </g>
+  <g id="group-reverse-process" ph-role="group">
+    <rect x="9.5" y="297.3" width="1181.8" height="210.2" fill="#ffffff" stroke="none" />
+    <g id="node-noise" ph-role="node" ph-label="Gaussian noise $\mathbf{V}_T$">
+      <rect x="67.4" y="326.5" width="176.9" height="152.3" fill="none" stroke="none" />
+      <image id="illus-noise" href="assets/blueprint/illus-noise.png" x="65.5" y="352.3" width="180.3" height="128" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=173,930,476,338" />
+      <rect x="67.4" y="353.4" width="176.9" height="125.4" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-noisy-flow" ph-role="node" ph-label="Noisy flow $\mathbf{V}_t$">
+      <rect x="368.6" y="326.5" width="178" height="152.3" fill="none" stroke="none" />
+      <image id="illus-noisy" href="assets/blueprint/illus-noisy.png" x="367.4" y="352.7" width="180.3" height="127.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=970,931,476,337" />
+      <rect x="368.6" y="353.4" width="178" height="125.4" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-denoised-step" ph-role="node" ph-label="$\mathbf{V}_{t-1}$">
+      <rect x="670.8" y="326.5" width="177.7" height="151.5" fill="none" stroke="none" />
+      <image id="illus-denoised" href="assets/blueprint/illus-denoised.png" x="669.3" y="352.7" width="180.3" height="127.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1767,931,476,337" />
+      <rect x="670.8" y="353.4" width="177.7" height="124.6" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-scene-flow" ph-role="node" ph-label="Scene flow $\mathbf{V}_0$">
+      <rect x="970.1" y="326.5" width="177.7" height="151.5" fill="none" stroke="none" />
+      <image id="illus-scene" href="assets/blueprint/illus-scene.png" x="969" y="352.7" width="179.9" height="127.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2558,931,475,337" />
+      <rect x="970.1" y="353.4" width="177.7" height="124.6" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-posterior-step" ph-role="node" ph-label="Update $\tilde{\mu}_t$">
+      <rect x="560.6" y="398.9" width="91.7" height="29.5" rx="5" fill="#f3f4f3" stroke="#666666" stroke-width="1" />
+    </g>
+  </g>
+  <g id="node-source" ph-role="node" ph-label="$\mathbf{P}_\mathrm{source}$">
+    <rect x="28" y="129" width="79" height="77" fill="none" stroke="none" />
+    <image id="illus-source" href="assets/blueprint/illus-source.png" x="29.5" y="130.7" width="75.8" height="47.3" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=78,345,200,125" />
+  </g>
+  <g id="node-target" ph-role="node" ph-label="$\mathbf{P}_\mathrm{target}$">
+    <rect x="28" y="207" width="79" height="76" fill="none" stroke="none" />
+    <image id="illus-target" href="assets/blueprint/illus-target.png" x="29.5" y="208.3" width="75.8" height="45.5" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=78,550,200,120" />
+  </g>
+  <g id="extra-noisy-flow-input" ph-role="extra">
+    <rect x="12" y="12" width="105.5" height="99" fill="none" stroke="none" />
+    <image id="illus-noisy-input" href="assets/blueprint/illus-noisy-input.png" x="30.3" y="39.8" width="73.9" height="70.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=80,105,195,185" />
+  </g>
+  <g id="edge-noisy-flow-input-warp-init" ph-role="extra-edge" ph-from="extra-noisy-flow-input" ph-to="node-warp-init">
+    <path d="M 117.5 73.9 L 130.7 73.9 L 130.7 133.3 L 150.1 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-source-warp-init" ph-role="edge" ph-from="node-source" ph-to="node-warp-init">
+    <path d="M 107 156.1 L 159.1 156.1 L 159.1 142.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-warp-init-feature-extraction-init" ph-role="edge" ph-from="node-warp-init" ph-to="node-feature-extraction-init">
+    <path d="M 168.1 133.3 L 289.8 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-target-feature-extraction-init" ph-role="edge" ph-from="node-target" ph-to="node-feature-extraction-init">
+    <path d="M 107 229.2 L 289.8 229.2" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-init-global-correlation-init" ph-role="edge" ph-from="node-feature-extraction-init" ph-to="node-global-correlation-init">
+    <path d="M 362.5 133.3 L 373.1 133.3 L 373.1 172.3 L 385.6 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-init-global-correlation-init-6" ph-role="extra-edge" ph-from="node-feature-extraction-init" ph-to="node-global-correlation-init">
+    <path d="M 362.5 229.2 L 373.1 229.2 L 373.1 172.3 L 385.6 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
+  </g>
+  <g id="edge-global-correlation-init-initial-estimate" ph-role="edge" ph-from="node-global-correlation-init" ph-to="node-initial-estimate">
+    <path d="M 463.6 172.3 L 480.3 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-initial-estimate-warp-refine" ph-role="edge" ph-from="node-initial-estimate" ph-to="node-warp-refine">
+    <path d="M 586.4 172.3 L 604.2 172.3 L 604.2 133.3 L 621.7 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-source-warp-refine" ph-role="edge" ph-from="node-source" ph-to="node-warp-refine">
+    <path d="M 107 144 L 121 144 L 121 69 L 630.7 69 L 630.7 124.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-warp-refine-feature-extraction-refine" ph-role="edge" ph-from="node-warp-refine" ph-to="node-feature-extraction-refine">
+    <path d="M 639.7 133.3 L 731.1 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-target-feature-extraction-refine" ph-role="edge" ph-from="node-target" ph-to="node-feature-extraction-refine">
+    <path d="M 107 257.6 L 116 257.6 L 116 279.5 L 604.2 279.5 L 604.2 229.2 L 731.1 229.2" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-refine-transformer" ph-role="edge" ph-from="node-feature-extraction-refine" ph-to="node-transformer">
+    <path d="M 803.8 133.3 L 814.4 133.3 L 814.4 172.3 L 826.9 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-refine-transformer-13" ph-role="extra-edge" ph-from="node-feature-extraction-refine" ph-to="node-transformer">
+    <path d="M 803.8 229.2 L 814.4 229.2 L 814.4 172.3 L 826.9 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
+  </g>
+  <g id="edge-transformer-global-correlation-refine" ph-role="edge" ph-from="node-transformer" ph-to="node-global-correlation-refine">
+    <path d="M 955.7 172.3 L 974.2 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-global-correlation-refine-prediction" ph-role="edge" ph-from="node-global-correlation-refine" ph-to="node-prediction">
+    <path d="M 1051.9 172.3 L 1069 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-prediction-posterior-step" ph-role="edge" ph-from="node-prediction" ph-to="node-posterior-step">
+    <path d="M 1123.1 212.9 L 1123.1 301.1 L 606.4 301.1 L 606.4 398.9" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-noisy-flow-posterior-step" ph-role="edge" ph-from="node-noisy-flow" ph-to="node-posterior-step">
+    <path d="M 546.6 413.6 L 560.6 413.6" fill="none" stroke="#111111" stroke-width="1.5" />
+  </g>
+  <g id="edge-noisy-flow-initial-estimate" ph-role="extra-edge" ph-from="node-noisy-flow" ph-to="node-initial-estimate">
+    <path d="M 457.6 326.5 L 457.6 301.1 L 534.1 301.1 L 534.1 211.7" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-posterior-step-denoised-step" ph-role="edge" ph-from="node-posterior-step" ph-to="node-denoised-step">
+    <path d="M 652.3 413.6 L 670.8 413.6" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-noise-noisy-flow" ph-role="edge" ph-from="node-noise" ph-to="node-noisy-flow">
+    <path d="M 244.3 363.6 L 368.6 363.6" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-denoised-step-scene-flow" ph-role="edge" ph-from="node-denoised-step" ph-to="node-scene-flow">
+    <path d="M 848.5 363.6 L 970.1 363.6" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="layer-text">
+    <g id="label-denoising-block" ph-role="label" ph-owner="group-denoising-block">
+      <text x="603" y="20" font-size="19" fill="#000000" dominant-baseline="middle" text-anchor="middle">Denoising block <tspan font-style="italic">f</tspan><tspan font-style="italic" font-size="13" dy="4">θ</tspan></text>
+    </g>
+    <g id="label-initial-estimation" ph-role="label" ph-owner="group-initial-estimation">
+      <text x="361.8" y="51.5" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle">Initial estimation</text>
+    </g>
+    <g id="label-refinement" ph-role="label" ph-owner="group-refinement">
+      <text x="896" y="51.5" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle">Refinement</text>
+    </g>
+    <g id="label-reverse-process" ph-role="label" ph-owner="group-reverse-process">
+      <text x="15.7" y="314" font-size="18" fill="#000000" dominant-baseline="middle">Reverse process</text>
+    </g>
+    <text x="64.8" y="25.5" font-size="16" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="extra-noisy-flow-input">Noisy flow <tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="11" dy="4">t</tspan></text>
+    <text x="159.1" y="116.5" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-warp-init">Warp</text>
+    <text x="630.7" y="151" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-warp-refine">Warp</text>
+    <text x="326.1" y="87" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
+    <text x="326.1" y="187" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
+    <text x="424.6" y="130" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-global-correlation-init"><tspan x="424.6" dy="0">Global</tspan><tspan x="424.6" dy="16">Correlation</tspan></text>
+    <text x="767.5" y="87" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
+    <text x="767.5" y="187" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
+    <text x="891.3" y="84" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-transformer"><tspan x="891.3" dy="0">Local-Global-Cross</tspan><tspan x="891.3" dy="15">Transformer</tspan></text>
+    <text x="1013" y="130" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-global-correlation-refine"><tspan x="1013" dy="0">Global</tspan><tspan x="1013" dy="16">Correlation</tspan></text>
+    <text x="146" y="339.5" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-noise">Gaussian noise</text>
+    <text x="448" y="339.5" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-noisy-flow">Noisy flow</text>
+    <text x="1049" y="339.5" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-scene-flow">Scene flow</text>
+    <text x="597" y="414" font-size="16" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-posterior-step">Update</text>
+    <text x="306.5" y="410" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-noise-noisy-flow">…</text>
+    <text x="909.3" y="410" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-denoised-step-scene-flow">…</text>
+    <g id="label-ftheta-a" ph-role="label">
+      <text x="306.5" y="343" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">f</tspan><tspan font-style="italic" font-size="12" dy="4">θ</tspan></text>
+    </g>
+    <g id="label-ftheta-b" ph-role="label">
+      <text x="909.3" y="343" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">f</tspan><tspan font-style="italic" font-size="12" dy="4">θ</tspan></text>
+    </g>
+    <g id="label-caption-noise" ph-role="label">
+      <text x="155.9" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">T</tspan><tspan dy="-4"> ∼ </tspan><tspan font-style="italic">𝒩</tspan><tspan>(0, </tspan><tspan font-weight="bold">I</tspan><tspan>)</tspan></text>
+    </g>
+    <g id="label-caption-noisy" ph-role="label">
+      <text x="457.6" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">t</tspan></text>
+    </g>
+    <g id="label-caption-denoised" ph-role="label">
+      <text x="759.6" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">t−1</tspan></text>
+    </g>
+    <g id="label-caption-scene" ph-role="label">
+      <text x="1059" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-size="12" dy="4">0</tspan><tspan dy="-4"> = </tspan><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">GT</tspan></text>
+    </g>
+  </g>
+</svg>

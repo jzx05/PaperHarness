@@ -1,0 +1,255 @@
+{
+  "name": "c4",
+  "model": "gemini-3-pro-image-preview",
+  "api": "gemini",
+  "fallback": null,
+  "direction": 3,
+  "parent": null,
+  "feedback": null,
+  "style": "default",
+  "exemplar": "paperbanana-ref/ref_13",
+  "image": "blueprint/candidates/c4.png",
+  "prompt": "blueprint/candidates/c4.txt",
+  "error": null,
+  "attempts": 1,
+  "created_at": "2026-11-21T14:13:08+0800",
+  "screening": {
+    "score": 1.0,
+    "labels": 10,
+    "found": [
+      "node-input-instances",
+      "node-diffusivity-inference",
+      "node-state-conservation",
+      "node-state-propagation",
+      "node-regularized-energy",
+      "node-final-states",
+      "node-mlp",
+      "node-predictions",
+      "group-diffusion",
+      "group-prediction"
+    ],
+    "partial": [],
+    "missing": [],
+    "crowded": [],
+    "text_lines": 18
+  },
+  "provenance": {
+    "api": "gemini",
+    "model": "gemini-3-pro-image-preview",
+    "prompt": "Stacked-rows layout: two full-width rounded bands, one above the other, each read left to right on a 16:9 canvas, with no math anywhere and very few words. Message: a whole dataset diffuses layer by layer with all-pair exchange (top band) while the regularized energy falls under each layer (bottom band).\n\nTop band, pale periwinkle, titled 'Energy-constrained diffusion (× K layers)'. At the left end is an offset point-cloud card stack 'Input instances': about 15 dots, a few in class colours and most in grey, with no edges between them. Then come three layer columns joined by short wide grey-blue block arrows, each showing the same dots with dense thin grey all-pair links and clusters tightening from column to column. The first column is opened up as three stacked parts: 'Diffusivity inference' (a small all-pair weight heatmap computed from distances between dots, with a tiny ruler glyph), 'State conservation' (a self-loop on each dot), and 'State propagation' (all-pair links, thicker for larger weights). A small curved arrow labelled 'next layer' runs from propagation back to diffusivity inference. The band ends with an arrow labelled 'after K layers' to a shadowed card 'Final instance states' with well-separated clusters. That card feeds a small block 'MLP', then 'Predictions', where every dot is coloured by its class; MLP and Predictions sit in a sub-frame titled 'Prediction'.\n\nBottom band, warm beige, titled 'Regularized energy': a warm orange curve descending left to right, with one marker under each layer column and each marker lower than the last. Thin vertical lines connect each layer column to its marker. One thin orange arrow labelled 'guides' rises from the curve into 'Diffusivity inference'.\n\nPalette: periwinkle and slate blue for diffusion, beige for the energy band, class colours on dots, rust/orange as the single strong accent on the energy curve; soft shadows on the cards. Leave out equations, symbols, and any input graph.\n\nThe attached figure is a style reference for this layout, from another paper. Borrow from it:\n\n- Make two full-width rounded bands with no outlines: a pale periwinkle top band with the diffusion layers carrying the dataset from left to right, and a warm beige bottom band with the regularized energy curve falling under each layer\n- Draw the input dataset and final states as offset point-cloud cards with soft drop shadows at the band's two ends\n- Use wide short grey-blue block arrows between the layers in the top band\n- Drop thin vertical lines from each layer to its point on the energy curve so the reader sees energy falling layer by layer\n- Keep rust/orange as the single strong accent, used on the energy curve\n\nTake only its composition and drawing style; draw this figure's own content, and never copy the reference's modules, labels, or text.",
+    "system": true,
+    "input_images": [],
+    "references": [
+      "exemplar-4.png"
+    ],
+    "endpoint": "generateContent",
+    "aspect_ratio": "16:9",
+    "image_size": "2K",
+    "usage": {
+      "promptTokenCount": 1574,
+      "candidatesTokenCount": 1637,
+      "totalTokenCount": 3592,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1316
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1120
+        }
+      ],
+      "thoughtsTokenCount": 381,
+      "serviceTier": "standard"
+    },
+    "elapsed_s": 146.5
+  },
+  "ocr": [
+    {
+      "text": "Energy-constrained diffusion (× K layers)",
+      "box": [
+        843.4,
+        45.3,
+        1065.3,
+        75.4
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "Diffusivity inference",
+      "box": [
+        638.1,
+        186.5,
+        373.1,
+        53.5
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Final instance",
+      "box": [
+        1955.8,
+        333.3,
+        266.3,
+        49.4
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "Input instances",
+      "box": [
+        105.4,
+        351.1,
+        289.9,
+        50.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Prediction",
+      "box": [
+        2366.4,
+        375.8,
+        221.9,
+        53.5
+      ],
+      "score": 0.985
+    },
+    {
+      "text": "states",
+      "box": [
+        2026.5,
+        386.7,
+        123.5,
+        43.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "next",
+      "box": [
+        1063.9,
+        456.7,
+        95.7,
+        45.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Predictions",
+      "box": [
+        2448.2,
+        458.1,
+        217.8,
+        46.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State conservation",
+      "box": [
+        649.2,
+        466.3,
+        350.9,
+        45.3
+      ],
+      "score": 0.973
+    },
+    {
+      "text": "after K",
+      "box": [
+        1799.1,
+        489.6,
+        138.7,
+        52.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "layer",
+      "box": [
+        1055.6,
+        500.6,
+        111.0,
+        60.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "layers",
+      "box": [
+        1803.2,
+        540.3,
+        127.6,
+        54.9
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "MLP",
+      "box": [
+        2290.1,
+        615.8,
+        99.9,
+        50.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State propagation",
+      "box": [
+        654.7,
+        768.0,
+        338.5,
+        53.5
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "next",
+      "box": [
+        932.1,
+        912.0,
+        95.7,
+        45.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "layer",
+      "box": [
+        923.8,
+        953.1,
+        111.0,
+        61.7
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "guides",
+      "box": [
+        830.9,
+        1153.4,
+        140.1,
+        59.0
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Regularized energy",
+      "box": [
+        58.3,
+        1419.4,
+        579.8,
+        97.4
+      ],
+      "score": 1.0
+    }
+  ]
+}

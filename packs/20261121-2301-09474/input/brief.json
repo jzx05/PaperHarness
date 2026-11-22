@@ -1,0 +1,30 @@
+{
+  "finished": false,
+  "finished_by": null,
+  "answers": [
+    {
+      "id": "q-focus",
+      "answer": "The whole dataset diffusing layer by layer with all-pair links, and the energy falling as the layers go on (balanced, like the caption)",
+      "option": 0,
+      "accepted_default": false
+    },
+    {
+      "id": "q-graph",
+      "answer": "Leave it out; the figure shows no input graph",
+      "option": 0,
+      "accepted_default": false
+    },
+    {
+      "id": "q-math",
+      "answer": "No math at all, words only",
+      "option": 2,
+      "accepted_default": false
+    },
+    {
+      "id": "q-aspect",
+      "answer": "16:9 (1.78)",
+      "option": 1,
+      "accepted_default": false
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "passed": false,
+  "counts": {
+    "error": 5,
+    "warning": 3,
+    "info": 0
+  },
+  "classes": {
+    "coverage": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "layout": {
+      "passed": false,
+      "errors": 5,
+      "warnings": 3
+    },
+    "size": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "assets": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "checks": [
+    "canvas_defined",
+    "duplicate_ids",
+    "semantic_ids",
+    "unknown_roles",
+    "annotation_coverage",
+    "edge_references",
+    "edge_anchors",
+    "node_overlap",
+    "text_overflow",
+    "text_collision",
+    "group_containment",
+    "canvas_bounds",
+    "edge_crosses_node",
+    "edge_crosses_text",
+    "edge_label_overlap",
+    "edge_crossing",
+    "edge_group_reentry",
+    "edge_crosses_image",
+    "text_over_image",
+    "image_order",
+    "missing_assets",
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions"
+  ],
+  "findings": [
+    {
+      "check": "node_overlap",
+      "severity": "error",
+      "message": "node-state-conservation and node-state-propagation overlap (3% of the smaller one).",
+      "ids": [
+        "node-state-conservation",
+        "node-state-propagation"
+      ]
+    },
+    {
+      "check": "text_overflow",
+      "severity": "error",
+      "message": "Text 'Diffusivity inference' extends outside its node frame by 5 units.",
+      "ids": [
+        "node-diffusivity-inference"
+      ]
+    },
+    {
+      "check": "text_overflow",
+      "severity": "error",
+      "message": "Text 'State propagation' extends outside its node frame by 3 units.",
+      "ids": [
+        "node-state-propagation"
+      ]
+    },
+    {
+      "check": "edge_crosses_text",
+      "severity": "error",
+      "message": "edge-state-propagation-diffusivity-inference crosses the text 'State propagation'.",
+      "ids": [
+        "edge-state-propagation-diffusivity-inference",
+        "node-state-propagation"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 'after K layers' of edge-diffusion-final-states covers node-final-states.",
+      "ids": [
+        "edge-diffusion-final-states",
+        "node-final-states"
+      ]
+    },
+    {
+      "check": "edge_anchors",
+      "severity": "warning",
+      "message": "edge-state-propagation-diffusivity-inference starts 45 units inside node-state-propagation; the arrowhead may be hidden.",
+      "ids": [
+        "edge-state-propagation-diffusivity-inference"
+      ]
+    },
+    {
+      "check": "text_over_image",
+      "severity": "warning",
+      "message": "The text 'All-pair weights' lies on the picture illus-heatmap.",
+      "ids": [
+        "label-all-pair",
+        "illus-heatmap"
+      ]
+    },
+    {
+      "check": "blueprint_regions",
+      "severity": "warning",
+      "message": "The figure differs from the blueprint in 3 region(s): blueprint [803, 1422, 573, 114]: the blueprint draws something here that the figure lacks; blueprint [1777, 1422, 516, 114]: the blueprint draws something here that the figure lacks; blueprint [1777, 0, 344, 114]: the blueprint draws something here that the figure lacks. Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with place_crop, or redraw it."
+    }
+  ]
+}

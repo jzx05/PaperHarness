@@ -1,0 +1,333 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 515" width="1200" height="515" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path fill="#111111" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="515" fill="#ffffff" />
+  <line id="deco-separator" x1="4" y1="291.7" x2="1196" y2="291.7" stroke="#222222" stroke-width="1.2" stroke-dasharray="7 4" />
+  <g id="group-denoising-block" ph-role="group">
+    <rect x="124.2" y="4.5" width="1068.2" height="281.1" rx="9" fill="#efefef" stroke="#e2e2e2" stroke-width="1" />
+    <g id="group-initial-estimation" ph-role="group">
+      <rect x="131.8" y="37.9" width="461" height="235.6" rx="8" fill="#bac7d7" stroke="none" />
+      <g id="node-warp-init" ph-role="node" ph-label="Warp">
+        <path ph-frame="true" d="M 150.1 133.3 A 9 9 0 1 1 168.1 133.3 A 9 9 0 1 1 150.1 133.3 Z M 139 104 L 179 104 L 179 125 L 139 125 Z" fill="none" stroke="none" />
+        <circle cx="159.1" cy="133.3" r="9" fill="#ffffff" stroke="#111111" stroke-width="1.5" />
+        <path d="M 150.1 133.3 L 168.1 133.3 M 159.1 124.3 L 159.1 142.3" stroke="#111111" stroke-width="1.5" fill="none" />
+      </g>
+      <g id="node-feature-extraction-init" ph-role="node" ph-label="Feature Extraction">
+        <rect x="289.8" y="75" width="72.7" height="194.7" fill="none" stroke="none" />
+        <rect x="289.8" y="75" width="72.7" height="94" rx="6" fill="#86c2c5" stroke="#4f9ea3" stroke-width="1.5" />
+        <rect x="289.8" y="175" width="72.7" height="94.7" rx="6" fill="#86c2c5" stroke="#4f9ea3" stroke-width="1.5" />
+        <image id="illus-fe-init-top" href="assets/blueprint/illus-fe-init-top.png" x="313.3" y="111" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=825,288,68,150" /><image id="illus-fe-init-bottom" href="assets/blueprint/illus-fe-init-bottom.png" x="313.3" y="211" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=825,553,68,150" /></g>
+      <g id="node-global-correlation-init" ph-role="node" ph-label="Global Correlation">
+        <rect x="385.6" y="112.9" width="78" height="106.8" rx="7" fill="#a8ddcb" stroke="#7ec4ae" stroke-width="1.5" />
+        <image id="illus-gc-init" href="assets/blueprint/illus-gc-init.png" x="403.8" y="164" width="42.4" height="36.4" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1066,433,112,96" />
+      </g>
+      <g id="node-initial-estimate" ph-role="node" ph-label="$\hat{\mathbf{V}}_\mathrm{init}$">
+        <rect x="480.3" y="100" width="106.1" height="111.7" fill="none" stroke="none" />
+        <image id="illus-vinit" href="assets/blueprint/illus-vinit.png" x="479.5" y="132.2" width="108.3" height="81.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1266,349,286,214" />
+        <rect x="480.3" y="133.3" width="106.1" height="78.4" fill="none" stroke="#111111" stroke-width="1.5" />
+      </g>
+    <image id="illus-warped-init" href="assets/blueprint/illus-warped-init.png" x="193" y="75" width="76" height="54" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=497,272,220,156" /></g>
+    <g id="group-refinement" ph-role="group">
+      <rect x="606.1" y="37.9" width="579.5" height="235.6" rx="8" fill="#cecac9" stroke="none" />
+      <g id="node-warp-refine" ph-role="node" ph-label="Warp">
+        <path ph-frame="true" d="M 621.7 133.3 A 9 9 0 1 1 639.7 133.3 A 9 9 0 1 1 621.7 133.3 Z M 611 141 L 651 141 L 651 161 L 611 161 Z" fill="none" stroke="none" />
+        <circle cx="630.7" cy="133.3" r="9" fill="#ffffff" stroke="#111111" stroke-width="1.5" />
+        <path d="M 621.7 133.3 L 639.7 133.3 M 630.7 124.3 L 630.7 142.3" stroke="#111111" stroke-width="1.5" fill="none" />
+      </g>
+      <g id="node-feature-extraction-refine" ph-role="node" ph-label="Feature Extraction">
+        <rect x="731.1" y="75" width="72.7" height="194.7" fill="none" stroke="none" />
+        <rect x="731.1" y="75" width="72.7" height="94" rx="6" fill="#d5bfdc" stroke="#a07ab0" stroke-width="1.5" />
+        <rect x="731.1" y="175" width="72.7" height="94.7" rx="6" fill="#d5bfdc" stroke="#a07ab0" stroke-width="1.5" />
+        <image id="illus-fe-refine-top" href="assets/blueprint/illus-fe-refine-top.png" x="754.6" y="111" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1993,288,68,150" /><image id="illus-fe-refine-bottom" href="assets/blueprint/illus-fe-refine-bottom.png" x="754.6" y="211" width="25.8" height="56.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1993,553,68,150" /></g>
+      <g id="node-transformer" ph-role="node" ph-label="Local-Global-Cross Transformer">
+        <rect x="826.9" y="72" width="128.8" height="176.9" rx="8" fill="#f3b5a5" stroke="#e2836b" stroke-width="1.5" />
+        <image id="illus-transformer" href="assets/blueprint/illus-transformer.png" x="830" y="111" width="122.6" height="123.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2185,293,335,325" />
+      </g>
+      <g id="node-global-correlation-refine" ph-role="node" ph-label="Global Correlation">
+        <rect x="974.2" y="112.9" width="77.7" height="106.8" rx="7" fill="#a8ddcb" stroke="#7ec4ae" stroke-width="1.5" />
+        <image id="illus-gc-refine" href="assets/blueprint/illus-gc-refine.png" x="992.4" y="164" width="41.7" height="36.4" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2620,433,110,96" />
+      </g>
+      <g id="node-prediction" ph-role="node" ph-label="$\hat{\mathbf{V}}_\mathrm{pred}$">
+        <rect x="1069" y="98" width="108" height="115" fill="none" stroke="none" />
+        <image id="illus-pred" href="assets/blueprint/illus-pred.png" x="1068.2" y="131.4" width="114.8" height="82.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2820,347,303,217" />
+        <rect x="1069" y="132.6" width="108" height="80.3" fill="none" stroke="#2e62c9" stroke-width="2.2" />
+      </g>
+    <image id="illus-warped-refine" href="assets/blueprint/illus-warped-refine.png" x="656" y="75" width="56" height="54" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1722,272,162,156" /></g>
+  </g>
+  <g id="group-reverse-process" ph-role="group">
+    <rect x="9.5" y="297.3" width="1181.8" height="210.2" fill="#ffffff" stroke="none" />
+    <g id="node-noise" ph-role="node" ph-label="Gaussian noise $\mathbf{V}_T$">
+      <rect x="67.4" y="326.5" width="176.9" height="152.3" fill="none" stroke="none" />
+      <image id="illus-noise" href="assets/blueprint/illus-noise.png" x="65.5" y="352.3" width="180.3" height="128" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=173,930,476,338" />
+      <rect x="67.4" y="353.4" width="176.9" height="125.4" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-noisy-flow" ph-role="node" ph-label="Noisy flow $\mathbf{V}_t$">
+      <rect x="368.6" y="326.5" width="178" height="152.3" fill="none" stroke="none" />
+      <image id="illus-noisy" href="assets/blueprint/illus-noisy.png" x="367.4" y="352.7" width="180.3" height="127.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=970,931,476,337" />
+      <rect x="368.6" y="353.4" width="178" height="125.4" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-denoised-step" ph-role="node" ph-label="$\mathbf{V}_{t-1}$">
+      <rect x="670.8" y="326.5" width="177.7" height="151.5" fill="none" stroke="none" />
+      <image id="illus-denoised" href="assets/blueprint/illus-denoised.png" x="669.3" y="352.7" width="180.3" height="127.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1767,931,476,337" />
+      <rect x="670.8" y="353.4" width="177.7" height="124.6" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-scene-flow" ph-role="node" ph-label="Scene flow $\mathbf{V}_0$">
+      <rect x="970.1" y="326.5" width="177.7" height="151.5" fill="none" stroke="none" />
+      <image id="illus-scene" href="assets/blueprint/illus-scene.png" x="969" y="352.7" width="179.9" height="127.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2558,931,475,337" />
+      <rect x="970.1" y="353.4" width="177.7" height="124.6" fill="none" stroke="#111111" stroke-width="1.6" />
+    </g>
+    <g id="node-posterior-step" ph-role="node" ph-label="Update $\tilde{\mu}_t$">
+      <rect x="560.6" y="398.9" width="91.7" height="29.5" rx="5" fill="#f3f4f3" stroke="#666666" stroke-width="1" />
+    </g>
+  </g>
+  <g id="node-source" ph-role="node" ph-label="$\mathbf{P}_\mathrm{source}$">
+    <rect x="28" y="129" width="79" height="77" fill="none" stroke="none" />
+    <image id="illus-source" href="assets/blueprint/illus-source.png" x="29.5" y="130.7" width="75.8" height="47.3" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=78,345,200,125" />
+  </g>
+  <g id="node-target" ph-role="node" ph-label="$\mathbf{P}_\mathrm{target}$">
+    <rect x="28" y="207" width="79" height="76" fill="none" stroke="none" />
+    <image id="illus-target" href="assets/blueprint/illus-target.png" x="29.5" y="208.3" width="75.8" height="45.5" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=78,550,200,120" />
+  </g>
+  <g id="extra-noisy-flow-input" ph-role="extra">
+    <rect x="12" y="12" width="105.5" height="99" fill="none" stroke="none" />
+    <image id="illus-noisy-input" href="assets/blueprint/illus-noisy-input.png" x="30.3" y="39.8" width="73.9" height="70.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=80,105,195,185" />
+  </g>
+  <g id="edge-noisy-flow-input-warp-init" ph-role="extra-edge" ph-from="extra-noisy-flow-input" ph-to="node-warp-init">
+    <path d="M 117.5 73.9 L 130.7 73.9 L 130.7 133.3 L 150.1 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-source-warp-init" ph-role="edge" ph-from="node-source" ph-to="node-warp-init">
+    <path d="M 107 156.1 L 159.1 156.1 L 159.1 142.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-warp-init-feature-extraction-init" ph-role="edge" ph-from="node-warp-init" ph-to="node-feature-extraction-init">
+    <path d="M 168.1 133.3 L 289.8 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-target-feature-extraction-init" ph-role="edge" ph-from="node-target" ph-to="node-feature-extraction-init">
+    <path d="M 107 229.2 L 289.8 229.2" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-init-global-correlation-init" ph-role="edge" ph-from="node-feature-extraction-init" ph-to="node-global-correlation-init">
+    <path d="M 362.5 133.3 L 373.1 133.3 L 373.1 172.3 L 385.6 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-init-global-correlation-init-6" ph-role="extra-edge" ph-from="node-feature-extraction-init" ph-to="node-global-correlation-init">
+    <path d="M 362.5 229.2 L 373.1 229.2 L 373.1 172.3 L 385.6 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
+  </g>
+  <g id="edge-global-correlation-init-initial-estimate" ph-role="edge" ph-from="node-global-correlation-init" ph-to="node-initial-estimate">
+    <path d="M 463.6 172.3 L 480.3 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-initial-estimate-warp-refine" ph-role="edge" ph-from="node-initial-estimate" ph-to="node-warp-refine">
+    <path d="M 586.4 172.3 L 604.2 172.3 L 604.2 133.3 L 621.7 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-source-warp-refine" ph-role="edge" ph-from="node-source" ph-to="node-warp-refine">
+    <path d="M 107 144 L 121 144 L 121 69 L 630.7 69 L 630.7 124.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-warp-refine-feature-extraction-refine" ph-role="edge" ph-from="node-warp-refine" ph-to="node-feature-extraction-refine">
+    <path d="M 639.7 133.3 L 731.1 133.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-target-feature-extraction-refine" ph-role="edge" ph-from="node-target" ph-to="node-feature-extraction-refine">
+    <path d="M 107 257.6 L 116 257.6 L 116 279.5 L 604.2 279.5 L 604.2 229.2 L 731.1 229.2" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-refine-transformer" ph-role="edge" ph-from="node-feature-extraction-refine" ph-to="node-transformer">
+    <path d="M 803.8 133.3 L 814.4 133.3 L 814.4 172.3 L 826.9 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-feature-extraction-refine-transformer-13" ph-role="extra-edge" ph-from="node-feature-extraction-refine" ph-to="node-transformer">
+    <path d="M 803.8 229.2 L 814.4 229.2 L 814.4 172.3 L 826.9 172.3" fill="none" stroke="#111111" stroke-width="1.5" />
+  </g>
+  <g id="edge-transformer-global-correlation-refine" ph-role="edge" ph-from="node-transformer" ph-to="node-global-correlation-refine">
+    <path d="M 955.7 172.3 L 974.2 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-global-correlation-refine-prediction" ph-role="edge" ph-from="node-global-correlation-refine" ph-to="node-prediction">
+    <path d="M 1051.9 172.3 L 1069 172.3" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-prediction-posterior-step" ph-role="edge" ph-from="node-prediction" ph-to="node-posterior-step">
+    <path d="M 1123.1 212.9 L 1123.1 301.1 L 606.4 301.1 L 606.4 398.9" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-noisy-flow-posterior-step" ph-role="edge" ph-from="node-noisy-flow" ph-to="node-posterior-step">
+    <path d="M 546.6 413.6 L 560.6 413.6" fill="none" stroke="#111111" stroke-width="1.5" />
+  </g>
+  <g id="edge-noisy-flow-initial-estimate" ph-role="extra-edge" ph-from="node-noisy-flow" ph-to="node-initial-estimate">
+    <path d="M 457.6 326.5 L 457.6 301.1 L 534.1 301.1 L 534.1 211.7" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-posterior-step-denoised-step" ph-role="edge" ph-from="node-posterior-step" ph-to="node-denoised-step">
+    <path d="M 652.3 413.6 L 670.8 413.6" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-noise-noisy-flow" ph-role="edge" ph-from="node-noise" ph-to="node-noisy-flow">
+    <path d="M 244.3 363.6 L 368.6 363.6" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-denoised-step-scene-flow" ph-role="edge" ph-from="node-denoised-step" ph-to="node-scene-flow">
+    <path d="M 848.5 363.6 L 970.1 363.6" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="layer-text">
+    <g id="label-denoising-block" ph-role="label" ph-owner="group-denoising-block">
+      <text x="603" y="20" font-size="19" fill="#000000" dominant-baseline="middle" text-anchor="middle">Denoising block <tspan font-style="italic">f</tspan><tspan font-style="italic" font-size="13" dy="4">θ</tspan></text>
+    </g>
+    <g id="label-initial-estimation" ph-role="label" ph-owner="group-initial-estimation">
+      <text x="361.8" y="51.5" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle">Initial estimation</text>
+    </g>
+    <g id="label-refinement" ph-role="label" ph-owner="group-refinement">
+      <text x="896" y="51.5" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle">Refinement</text>
+    </g>
+    <g id="label-reverse-process" ph-role="label" ph-owner="group-reverse-process">
+      <text x="15.7" y="314" font-size="18" fill="#000000" dominant-baseline="middle">Reverse process</text>
+    </g>
+    <text x="64.8" y="25.5" font-size="16" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="extra-noisy-flow-input">Noisy flow <tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="11" dy="4">t</tspan></text>
+    <text x="159.1" y="116.5" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-warp-init">Warp</text>
+    <text x="630.7" y="151" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-warp-refine">Warp</text>
+    <text x="326.1" y="87" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
+    <text x="326.1" y="187" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-init"><tspan x="326.1" dy="0">Feature</tspan><tspan x="326.1" dy="15">Extraction</tspan></text>
+    <text x="424.6" y="130" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-global-correlation-init"><tspan x="424.6" dy="0">Global</tspan><tspan x="424.6" dy="16">Correlation</tspan></text>
+    <text x="767.5" y="87" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
+    <text x="767.5" y="187" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-feature-extraction-refine"><tspan x="767.5" dy="0">Feature</tspan><tspan x="767.5" dy="15">Extraction</tspan></text>
+    <text x="891.3" y="84" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-transformer"><tspan x="891.3" dy="0">Local-Global-Cross</tspan><tspan x="891.3" dy="15">Transformer</tspan></text>
+    <text x="1013" y="130" font-size="14" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-global-correlation-refine"><tspan x="1013" dy="0">Global</tspan><tspan x="1013" dy="16">Correlation</tspan></text>
+    <text x="141" y="339.5" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-noise">Gaussian noise</text>
+    <text x="443" y="339.5" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-noisy-flow">Noisy flow</text>
+    <text x="1044" y="339.5" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-scene-flow">Scene flow</text>
+    <text x="593" y="414" font-size="16" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-posterior-step">Update</text>
+    <text x="306.5" y="410" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-noise-noisy-flow">…</text>
+    <text x="909.3" y="410" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-denoised-step-scene-flow">…</text>
+    <g id="label-ftheta-a" ph-role="label">
+      <text x="306.5" y="343" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">f</tspan><tspan font-style="italic" font-size="12" dy="4">θ</tspan></text>
+    </g>
+    <g id="label-ftheta-b" ph-role="label">
+      <text x="909.3" y="343" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">f</tspan><tspan font-style="italic" font-size="12" dy="4">θ</tspan></text>
+    </g>
+    <g id="label-caption-noise" ph-role="label">
+      <text x="155.9" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">T</tspan><tspan dy="-4"> ~ </tspan><tspan font-style="italic">N</tspan><tspan>(0, </tspan><tspan font-weight="bold">I</tspan><tspan>)</tspan></text>
+    </g>
+    <g id="label-caption-noisy" ph-role="label">
+      <text x="457.6" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">t</tspan></text>
+    </g>
+    <g id="label-caption-denoised" ph-role="label">
+      <text x="759.6" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">t−1</tspan></text>
+    </g>
+    <g id="label-caption-scene" ph-role="label">
+      <text x="1059" y="493" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle"><tspan font-style="italic">V</tspan><tspan font-size="12" dy="4">0</tspan><tspan dy="-4"> = </tspan><tspan font-style="italic">V</tspan><tspan font-style="italic" font-size="12" dy="4">GT</tspan></text>
+    </g>
+  <svg x="199" y="331" width="21.076" height="15.209" viewBox="-72 -72 12.3979 8.94668" overflow="visible" ph-formula="\mathbf{V}_T" ph-owner="node-noise">
+<defs>
+<path id="ph-fe16d6266fc0998b1-g1-1455" d="M5.204877-4.814143H.892054L.552926-3.678801L.700373-3.649312C1.127969-4.445526 1.386001-4.570856 2.631928-4.556111L1.459725-.663511C1.334395-.272777 1.135342-.154819 .604533-.117958V0H2.956311V-.117958L2.646673-.140075C2.314917-.162192 2.226449-.228543 2.226449-.457086C2.226449-.545554 2.241194-.619277 2.322289-.884682L3.450259-4.556111H3.8926C4.475015-4.556111 4.74042-4.371802 4.74042-3.958951C4.74042-3.86311 4.725675-3.752525 4.71093-3.627195L4.851005-3.61245L5.204877-4.814143Z" />
+<path id="ph-fe16d6266fc0998b1-g0-112" d="M6.983811-6.485679V-6.734745H4.861768V-6.485679C5.569116-6.435866 5.718555-6.366127 5.718555-6.047323C5.718555-5.88792 5.688667-5.768369 5.519303-5.339975L4.254047-2.062267L2.879203-5.389788C2.689913-5.838107 2.650062-5.957659 2.650062-6.107098C2.650062-6.336239 2.799502-6.445828 3.178082-6.465753C3.227895-6.465753 3.35741-6.475716 3.506849-6.485679V-6.734745H.159402V-6.485679C.657534-6.41594 .747198-6.336239 .996264-5.788294L3.5467 .179328H3.815691L6.087173-5.668742C6.326276-6.286426 6.465753-6.41594 6.983811-6.485679Z" />
+</defs>
+<g id="ph-fe16d6266fc0998b1-page1">
+<use x="-72.000004" y="-65.265265" xlink:href="#ph-fe16d6266fc0998b1-g0-112" />
+<use x="-64.806977" y="-63.05333" xlink:href="#ph-fe16d6266fc0998b1-g1-1455" />
+</g>
+</svg><svg x="487" y="331" width="16.439" height="15.347" viewBox="-72 -72 9.67014 9.02778" overflow="visible" ph-formula="\mathbf{V}_t" ph-owner="node-noisy-flow">
+<defs>
+<path id="ph-fea106ae9f0bf0d4f-g1-1457" d="M2.477109-3.155365H1.828342L2.049513-3.914717L1.997906-4.025302H1.968417C1.938927-4.025302 1.91681-4.003185 1.872576-3.958951C1.562938-3.590333 1.054246-3.206971 .796214-3.147992C.589788-3.089014 .538181-3.04478 .538181-2.963684C.538181-2.963684 .538181-2.941567 .545554-2.91945H1.142714L.508692-.737235C.427596-.493947 .37599-.265405 .37599-.191681C.37599-.036862 .545554 .081096 .766724 .081096C1.135342 .081096 1.400746-.12533 1.91681-.810958L1.806225-.862565C1.415491-.398107 1.282788-.280149 1.150086-.280149C1.046873-.280149 .987895-.368617 1.039501-.464458L1.754619-2.91945H2.432875L2.477109-3.155365Z" />
+<path id="ph-fea106ae9f0bf0d4f-g0-112" d="M6.983811-6.485679V-6.734745H4.861768V-6.485679C5.569116-6.435866 5.718555-6.366127 5.718555-6.047323C5.718555-5.88792 5.688667-5.768369 5.519303-5.339975L4.254047-2.062267L2.879203-5.389788C2.689913-5.838107 2.650062-5.957659 2.650062-6.107098C2.650062-6.336239 2.799502-6.445828 3.178082-6.465753C3.227895-6.465753 3.35741-6.475716 3.506849-6.485679V-6.734745H.159402V-6.485679C.657534-6.41594 .747198-6.336239 .996264-5.788294L3.5467 .179328H3.815691L6.087173-5.668742C6.326276-6.286426 6.465753-6.41594 6.983811-6.485679Z" />
+</defs>
+<g id="ph-fea106ae9f0bf0d4f-page1">
+<use x="-72.000004" y="-65.265265" xlink:href="#ph-fea106ae9f0bf0d4f-g0-112" />
+<use x="-64.806977" y="-63.05333" xlink:href="#ph-fea106ae9f0bf0d4f-g1-1457" />
+</g>
+</svg><svg x="747" y="331" width="30.614" height="15.347" viewBox="-72 -72 18.0083 9.02778" overflow="visible" ph-formula="\mathbf{V}_{t-1}" ph-owner="node-denoised-step">
+<defs>
+<path id="ph-fedbaedc8604065a4-g1-1119" d="M3.26595 0V-.110585C2.631928-.117958 2.499226-.191681 2.499226-.545554V-4.968962L2.432875-4.983707L.97315-4.312823V-4.20961C1.06899-4.246472 1.157459-4.275962 1.19432-4.290706C1.341767-4.342313 1.47447-4.371802 1.555565-4.371802C1.725129-4.371802 1.798853-4.261217 1.798853-4.025302V-.685628C1.798853-.442341 1.739874-.272777 1.607172-.206426C1.481842-.140075 1.371257-.117958 1.032129-.110585V0H3.26595Z" />
+<path id="ph-fedbaedc8604065a4-g1-1457" d="M2.477109-3.155365H1.828342L2.049513-3.914717L1.997906-4.025302H1.968417C1.938927-4.025302 1.91681-4.003185 1.872576-3.958951C1.562938-3.590333 1.054246-3.206971 .796214-3.147992C.589788-3.089014 .538181-3.04478 .538181-2.963684C.538181-2.963684 .538181-2.941567 .545554-2.91945H1.142714L.508692-.737235C.427596-.493947 .37599-.265405 .37599-.191681C.37599-.036862 .545554 .081096 .766724 .081096C1.135342 .081096 1.400746-.12533 1.91681-.810958L1.806225-.862565C1.415491-.398107 1.282788-.280149 1.150086-.280149C1.046873-.280149 .987895-.368617 1.039501-.464458L1.754619-2.91945H2.432875L2.477109-3.155365Z" />
+<path id="ph-fedbaedc8604065a4-g1-3683" d="M4.275962-1.651406V-2.034768H.589788V-1.651406H4.275962Z" />
+<path id="ph-fedbaedc8604065a4-g0-112" d="M6.983811-6.485679V-6.734745H4.861768V-6.485679C5.569116-6.435866 5.718555-6.366127 5.718555-6.047323C5.718555-5.88792 5.688667-5.768369 5.519303-5.339975L4.254047-2.062267L2.879203-5.389788C2.689913-5.838107 2.650062-5.957659 2.650062-6.107098C2.650062-6.336239 2.799502-6.445828 3.178082-6.465753C3.227895-6.465753 3.35741-6.475716 3.506849-6.485679V-6.734745H.159402V-6.485679C.657534-6.41594 .747198-6.336239 .996264-5.788294L3.5467 .179328H3.815691L6.087173-5.668742C6.326276-6.286426 6.465753-6.41594 6.983811-6.485679Z" />
+</defs>
+<g id="ph-fedbaedc8604065a4-page1">
+<use x="-72.000004" y="-65.265265" xlink:href="#ph-fedbaedc8604065a4-g0-112" />
+<use x="-64.806977" y="-63.05333" xlink:href="#ph-fedbaedc8604065a4-g1-1457" />
+<use x="-62.123437" y="-63.05333" xlink:href="#ph-fedbaedc8604065a4-g1-3683" />
+<use x="-57.257681" y="-63.05333" xlink:href="#ph-fedbaedc8604065a4-g1-1119" />
+</g>
+</svg><svg x="1088" y="331" width="18.921" height="15.385" viewBox="-72 -72 11.1299 9.04989" overflow="visible" ph-formula="\mathbf{V}_0" ph-owner="node-scene-flow">
+<defs>
+<path id="ph-feb189cf06ae03b11-g1-1377" d="M3.936834-2.432875C3.936834-3.944206 3.199599-4.983707 2.130608-4.983707C1.688268-4.983707 1.34914-4.858377 1.046873-4.600345C.575043-4.187493 .265405-3.339673 .265405-2.477109C.265405-1.673523 .538181-.810958 .914171-.398107C1.216437-.073723 1.629289 .103213 2.101119 .103213C2.513971 .103213 2.860471-.022117 3.155365-.280149C3.627195-.685628 3.936834-1.540821 3.936834-2.432875ZM3.155365-2.41813C3.155365-.877309 2.801492-.088468 2.101119-.088468S1.046873-.877309 1.046873-2.410758C1.046873-3.973695 1.415491-4.792026 2.108491-4.792026C2.79412-4.792026 3.155365-3.958951 3.155365-2.41813Z" />
+<path id="ph-feb189cf06ae03b11-g0-112" d="M6.983811-6.485679V-6.734745H4.861768V-6.485679C5.569116-6.435866 5.718555-6.366127 5.718555-6.047323C5.718555-5.88792 5.688667-5.768369 5.519303-5.339975L4.254047-2.062267L2.879203-5.389788C2.689913-5.838107 2.650062-5.957659 2.650062-6.107098C2.650062-6.336239 2.799502-6.445828 3.178082-6.465753C3.227895-6.465753 3.35741-6.475716 3.506849-6.485679V-6.734745H.159402V-6.485679C.657534-6.41594 .747198-6.336239 .996264-5.788294L3.5467 .179328H3.815691L6.087173-5.668742C6.326276-6.286426 6.465753-6.41594 6.983811-6.485679Z" />
+</defs>
+<g id="ph-feb189cf06ae03b11-page1">
+<use x="-72.000004" y="-65.265265" xlink:href="#ph-feb189cf06ae03b11-g0-112" />
+<use x="-64.806977" y="-63.05333" xlink:href="#ph-feb189cf06ae03b11-g1-1377" />
+</g>
+</svg><svg x="43" y="182" width="42.809" height="15.335" viewBox="-72 -72 25.1816 9.0204" overflow="visible" ph-formula="\mathbf{P}_\mathrm{source}" ph-owner="node-source">
+<defs>
+<path id="ph-fa1eb7b7cf801362b-g0-44" d="M3.037407-1.083735L2.934194-1.150086C2.580322-.634022 2.314917-.457086 1.894693-.457086C1.216437-.457086 .751979-1.046873 .751979-1.894693C.751979-2.661417 1.157459-3.177482 1.754619-3.177482C2.020023-3.177482 2.115864-3.096386 2.189587-2.823609L2.233821-2.661417C2.2928-2.447619 2.425502-2.322289 2.587694-2.322289C2.779375-2.322289 2.934194-2.462364 2.934194-2.631928C2.934194-3.04478 2.41813-3.39128 1.798853-3.39128C1.452352-3.39128 1.09848-3.258578 .803586-3.01529C.405479-2.683535 .184309-2.174843 .184309-1.562938C.184309-.611905 .766724 .073723 1.585055 .073723C1.902066 .073723 2.182215-.029489 2.432875-.235915C2.654045-.412851 2.801492-.62665 3.037407-1.083735Z" />
+<path id="ph-fa1eb7b7cf801362b-g0-51" d="M3.125875-1.157459L3.007918-1.209065C2.654045-.648767 2.337034-.434969 1.865204-.434969C1.459725-.434969 1.150086-.62665 .936288-1.024756C.788841-1.312278 .729862-1.57031 .715118-2.04214H2.985801C2.926822-2.521343 2.853099-2.735141 2.66879-2.971056C2.447619-3.236461 2.108491-3.39128 1.725129-3.39128C.810958-3.39128 .184309-2.654045 .184309-1.577682C.184309-.560298 .715118 .073723 1.562938 .073723C2.270683 .073723 2.816237-.361245 3.125875-1.157459ZM2.233821-2.278055H.729862C.810958-2.860471 1.061618-3.125875 1.511331-3.125875S2.137981-2.91945 2.233821-2.278055Z" />
+<path id="ph-fa1eb7b7cf801362b-g0-82" d="M3.465003-1.725129C3.465003-2.690907 2.786747-3.39128 1.843087-3.39128C.884682-3.39128 .213798-2.683535 .213798-1.666151C.213798-.670884 .899426 .073723 1.828342 .073723S3.465003-.707745 3.465003-1.725129ZM2.801492-1.467097C2.801492-.634022 2.469736-.132702 1.91681-.132702C1.629289-.132702 1.356512-.309639 1.201693-.604533C.995267-.987895 .877309-1.503959 .877309-2.027396C.877309-2.727769 1.22381-3.184854 1.747246-3.184854C2.366524-3.184854 2.801492-2.477109 2.801492-1.467097Z" />
+<path id="ph-fa1eb7b7cf801362b-g0-97" d="M2.469736-3.000545C2.469736-3.243833 2.314917-3.39128 2.064257-3.39128C1.754619-3.39128 1.540821-3.221716 1.179576-2.698279V-3.376535L1.142714-3.39128C.751979-3.229088 .486575-3.133248 .051606-2.993173V-2.875216C.154819-2.897333 .22117-2.904705 .309639-2.904705C.493947-2.904705 .560298-2.786747 .560298-2.462364V-.619277C.560298-.25066 .508692-.199053 .036862-.110585V0H1.806225V-.110585C1.304906-.132702 1.179576-.243287 1.179576-.663511V-2.322289C1.179576-2.558205 1.496587-2.926822 1.69564-2.926822C1.739874-2.926822 1.806225-2.88996 1.887321-2.816237C2.005279-2.713024 2.086374-2.66879 2.182215-2.66879C2.359151-2.66879 2.469736-2.79412 2.469736-3.000545Z" />
+<path id="ph-fa1eb7b7cf801362b-g0-99" d="M2.565577-.869937C2.565577-1.238554 2.396013-1.481842 1.9463-1.747246L1.150086-2.219077C.94366-2.337034 .833075-2.521343 .833075-2.720396C.833075-3.022663 1.061618-3.221716 1.400746-3.221716C1.82097-3.221716 2.04214-2.978428 2.211704-2.314917H2.322289L2.2928-3.317556H2.211704L2.19696-3.302812C2.130608-3.251205 2.123236-3.243833 2.093747-3.243833C2.049513-3.243833 1.975789-3.258578 1.894693-3.295439C1.739874-3.354418 1.57031-3.383908 1.393374-3.383908C.788841-3.383908 .37599-3.01529 .37599-2.477109C.37599-2.064257 .611905-1.776736 1.238554-1.415491L1.666151-1.172203C1.924183-1.024756 2.049513-.84782 2.049513-.619277C2.049513-.294894 1.813598-.088468 1.437608-.088468C.928916-.088468 .670884-.368617 .50132-1.120597H.383362V.029489H.479203C.530809-.044234 .560298-.058979 .648767-.058979C.729862-.058979 .810958-.044234 .987895 0C1.19432 .044234 1.378629 .073723 1.533448 .073723C2.093747 .073723 2.565577-.353873 2.565577-.869937Z" />
+<path id="ph-fa1eb7b7cf801362b-g0-110" d="M3.531354-.265405V-.368617H3.494493C3.155365-.368617 3.074269-.449713 3.074269-.788841V-3.317556H1.909438V-3.192227C2.366524-3.170109 2.454992-3.096386 2.454992-2.727769V-.995267C2.454992-.796214 2.41813-.685628 2.329662-.619277C2.123236-.442341 1.894693-.353873 1.666151-.353873C1.378629-.353873 1.142714-.604533 1.142714-.914171V-3.317556H.066351V-3.214344C.420224-3.192227 .523437-3.081641 .523437-2.742513V-.884682C.523437-.302266 .877309 .073723 1.415491 .073723C1.688268 .073723 1.975789-.044234 2.174843-.243287L2.491853-.560298V.051606L2.521343 .066351C2.88996-.081096 3.155365-.162192 3.531354-.265405Z" />
+<path id="ph-fa1eb7b7cf801362b-g1-84" d="M5.977584-4.921544C5.977584-6.07721 5.031133-6.734745 3.367372-6.734745H.159402V-6.485679C.856787-6.425903 .996264-6.266501 .996264-5.569116V-1.165629C.996264-.547945 .86675-.348692 .398506-.288917C.368618-.288917 .268991-.268991 .159402-.249066V0H3.486924V-.249066C2.699875-.348692 2.610212-.438356 2.610212-1.165629V-3.01868C3.955168-3.028643 4.293898-3.058531 4.732254-3.237858C5.539228-3.5467 5.977584-4.154421 5.977584-4.921544ZM4.26401-4.871731C4.26401-4.244085 4.144458-3.865504 3.88543-3.636364C3.646326-3.437111 3.317559-3.367372 2.610212-3.367372V-6.03736C2.610212-6.266501 2.779577-6.386052 3.108344-6.386052C3.935243-6.386052 4.26401-5.947696 4.26401-4.871731Z" />
+</defs>
+<g id="ph-fa1eb7b7cf801362b-page1">
+<use x="-72.000004" y="-65.265265" xlink:href="#ph-fa1eb7b7cf801362b-g1-84" />
+<use x="-65.912831" y="-63.05333" xlink:href="#ph-fa1eb7b7cf801362b-g0-99" />
+<use x="-63.044984" y="-63.05333" xlink:href="#ph-fa1eb7b7cf801362b-g0-82" />
+<use x="-59.35881" y="-63.05333" xlink:href="#ph-fa1eb7b7cf801362b-g0-110" />
+<use x="-55.672636" y="-63.05333" xlink:href="#ph-fa1eb7b7cf801362b-g0-97" />
+<use x="-53.21764" y="-63.05333" xlink:href="#ph-fa1eb7b7cf801362b-g0-44" />
+<use x="-49.944316" y="-63.05333" xlink:href="#ph-fa1eb7b7cf801362b-g0-51" />
+</g>
+</svg><svg x="45" y="259" width="38.898" height="17.942" viewBox="-72 -72 22.8814 10.5539" overflow="visible" ph-formula="\mathbf{P}_\mathrm{target}" ph-owner="node-target">
+<defs>
+<path id="ph-f240efba8b28e201c-g0-29" d="M3.258578-.294894V-.486575C3.133248-.383362 3.04478-.3465 2.934194-.3465C2.76463-.3465 2.713024-.449713 2.713024-.774096V-2.211704C2.713024-2.587694 2.676162-2.79412 2.572949-2.963684C2.41813-3.243833 2.101119-3.39128 1.651406-3.39128C1.275416-3.39128 .921543-3.288067 .715118-3.118503C.530809-2.963684 .412851-2.749886 .412851-2.565577C.412851-2.396013 .552926-2.248566 .729862-2.248566S1.061618-2.396013 1.061618-2.558205C1.061618-2.587694 1.054246-2.624556 1.046873-2.676162C1.032129-2.742513 1.024756-2.801492 1.024756-2.853099C1.024756-3.052152 1.260671-3.214344 1.555565-3.214344C1.91681-3.214344 2.115864-3.000545 2.115864-2.602439V-2.152725C.980522-1.69564 .855192-1.636661 .538181-1.356512C.37599-1.209065 .272777-.958405 .272777-.715118C.272777-.25066 .589788 .073723 1.046873 .073723C1.371257 .073723 1.673523-.081096 2.123236-.464458C2.160098-.073723 2.2928 .073723 2.595066 .073723C2.845726 .073723 3.000545-.014745 3.258578-.294894ZM2.115864-.906799C2.115864-.678256 2.079002-.611905 1.924183-.516064C1.747246-.412851 1.540821-.353873 1.386001-.353873C1.127969-.353873 .921543-.604533 .921543-.921543V-.951033C.921543-1.386001 1.22381-1.651406 2.115864-1.975789V-.906799Z" />
+<path id="ph-f240efba8b28e201c-g0-51" d="M3.125875-1.157459L3.007918-1.209065C2.654045-.648767 2.337034-.434969 1.865204-.434969C1.459725-.434969 1.150086-.62665 .936288-1.024756C.788841-1.312278 .729862-1.57031 .715118-2.04214H2.985801C2.926822-2.521343 2.853099-2.735141 2.66879-2.971056C2.447619-3.236461 2.108491-3.39128 1.725129-3.39128C.810958-3.39128 .184309-2.654045 .184309-1.577682C.184309-.560298 .715118 .073723 1.562938 .073723C2.270683 .073723 2.816237-.361245 3.125875-1.157459ZM2.233821-2.278055H.729862C.810958-2.860471 1.061618-3.125875 1.511331-3.125875S2.137981-2.91945 2.233821-2.278055Z" />
+<path id="ph-f240efba8b28e201c-g0-60" d="M3.465003-2.860471V-3.147992H2.897333C2.749886-3.147992 2.6393-3.170109 2.491853-3.221716L2.329662-3.280695C2.130608-3.354418 1.931555-3.39128 1.739874-3.39128C1.054246-3.39128 .508692-2.860471 .508692-2.189587C.508692-1.725129 .707745-1.44498 1.19432-1.201693L.877309-.906799C.634022-.693001 .538181-.545554 .538181-.398107C.538181-.243287 .62665-.154819 .928916-.007372C.405479 .37599 .206426 .619277 .206426 .892054C.206426 1.282788 .781469 1.607172 1.481842 1.607172C2.034768 1.607172 2.609811 1.415491 2.993173 1.105852C3.273322 .877309 3.398652 .641394 3.398652 .361245C3.398652-.095841 3.052152-.405479 2.506598-.427596L1.555565-.47183C1.164831-.486575 .980522-.552926 .980522-.670884C.980522-.818331 1.22381-1.076363 1.422863-1.135342C1.489214-1.127969 1.540821-1.120597 1.562938-1.120597C1.703012-1.105852 1.798853-1.09848 1.843087-1.09848C2.115864-1.09848 2.410758-1.209065 2.6393-1.408118C2.882588-1.614544 2.993173-1.872576 2.993173-2.241194C2.993173-2.454992 2.956311-2.624556 2.853099-2.860471H3.465003ZM3.192227 .47183C3.192227 .899426 2.631928 1.186948 1.798853 1.186948C1.150086 1.186948 .72249 .97315 .72249 .648767C.72249 .479203 .774096 .383362 1.083735 .014745C1.327023 .066351 1.91681 .110585 2.278055 .110585C2.948939 .110585 3.192227 .206426 3.192227 .47183ZM2.425502-1.953672C2.425502-1.540821 2.211704-1.282788 1.872576-1.282788C1.430235-1.282788 1.120597-1.761991 1.120597-2.469736V-2.491853C1.120597-2.926822 1.327023-3.184854 1.666151-3.184854C1.894693-3.184854 2.086374-3.059524 2.204332-2.838354C2.337034-2.580322 2.425502-2.241194 2.425502-1.953672Z" />
+<path id="ph-f240efba8b28e201c-g0-97" d="M2.469736-3.000545C2.469736-3.243833 2.314917-3.39128 2.064257-3.39128C1.754619-3.39128 1.540821-3.221716 1.179576-2.698279V-3.376535L1.142714-3.39128C.751979-3.229088 .486575-3.133248 .051606-2.993173V-2.875216C.154819-2.897333 .22117-2.904705 .309639-2.904705C.493947-2.904705 .560298-2.786747 .560298-2.462364V-.619277C.560298-.25066 .508692-.199053 .036862-.110585V0H1.806225V-.110585C1.304906-.132702 1.179576-.243287 1.179576-.663511V-2.322289C1.179576-2.558205 1.496587-2.926822 1.69564-2.926822C1.739874-2.926822 1.806225-2.88996 1.887321-2.816237C2.005279-2.713024 2.086374-2.66879 2.182215-2.66879C2.359151-2.66879 2.469736-2.79412 2.469736-3.000545Z" />
+<path id="ph-f240efba8b28e201c-g0-106" d="M2.056885-.486575L1.961044-.567671C1.798853-.37599 1.680895-.309639 1.518704-.309639C1.245927-.309639 1.135342-.50132 1.135342-.97315V-3.081641H1.879949V-3.317556H1.135342V-4.172749C1.135342-4.246472 1.120597-4.268589 1.083735-4.268589C1.039501-4.194866 .987895-4.128515 .936288-4.062164C.663511-3.656684 .412851-3.383908 .22117-3.273322C.140075-3.221716 .095841-3.177482 .095841-3.133248C.095841-3.111131 .103213-3.096386 .12533-3.081641H.516064V-.862565C.516064-.243287 .737235 .073723 1.164831 .073723C1.533448 .073723 1.813598-.103213 2.056885-.486575Z" />
+<path id="ph-f240efba8b28e201c-g1-84" d="M5.977584-4.921544C5.977584-6.07721 5.031133-6.734745 3.367372-6.734745H.159402V-6.485679C.856787-6.425903 .996264-6.266501 .996264-5.569116V-1.165629C.996264-.547945 .86675-.348692 .398506-.288917C.368618-.288917 .268991-.268991 .159402-.249066V0H3.486924V-.249066C2.699875-.348692 2.610212-.438356 2.610212-1.165629V-3.01868C3.955168-3.028643 4.293898-3.058531 4.732254-3.237858C5.539228-3.5467 5.977584-4.154421 5.977584-4.921544ZM4.26401-4.871731C4.26401-4.244085 4.144458-3.865504 3.88543-3.636364C3.646326-3.437111 3.317559-3.367372 2.610212-3.367372V-6.03736C2.610212-6.266501 2.779577-6.386052 3.108344-6.386052C3.935243-6.386052 4.26401-5.947696 4.26401-4.871731Z" />
+</defs>
+<g id="ph-f240efba8b28e201c-page1">
+<use x="-72.000004" y="-65.265265" xlink:href="#ph-f240efba8b28e201c-g1-84" />
+<use x="-65.912831" y="-63.05333" xlink:href="#ph-f240efba8b28e201c-g0-106" />
+<use x="-63.863311" y="-63.05333" xlink:href="#ph-f240efba8b28e201c-g0-29" />
+<use x="-60.589987" y="-63.05333" xlink:href="#ph-f240efba8b28e201c-g0-97" />
+<use x="-58.134991" y="-63.05333" xlink:href="#ph-f240efba8b28e201c-g0-60" />
+<use x="-54.448817" y="-63.05333" xlink:href="#ph-f240efba8b28e201c-g0-51" />
+<use x="-51.175493" y="-63.05333" xlink:href="#ph-f240efba8b28e201c-g0-106" />
+</g>
+</svg><svg x="520" y="104" width="30.663" height="20.092" viewBox="-72 -72 17.0351 11.1624" overflow="visible" ph-formula="\hat{\mathbf{V}}_\mathrm{init}" ph-owner="node-initial-estimate">
+<defs>
+<path id="ph-f6d3d2de0b577dddb-g0-67" d="M1.865204 0V-.110585C1.378629-.147447 1.31965-.22117 1.31965-.751979V-3.369163L1.290161-3.39128L.147447-2.985801V-2.875216L.206426-2.882588C.294894-2.897333 .390734-2.904705 .457086-2.904705C.634022-2.904705 .700373-2.786747 .700373-2.462364V-.751979C.700373-.22117 .62665-.140075 .117958-.110585V0H1.865204ZM1.386001-4.349685C1.386001-4.556111 1.22381-4.725675 1.010012-4.725675C.803586-4.725675 .634022-4.556111 .634022-4.349685C.634022-4.135887 .803586-3.973695 1.010012-3.973695C1.22381-3.973695 1.386001-4.135887 1.386001-4.349685Z" />
+<path id="ph-f6d3d2de0b577dddb-g0-78" d="M3.575589 0V-.110585C3.214344-.147447 3.125875-.235915 3.125875-.59716V-2.285428C3.125875-2.978428 2.801492-3.39128 2.255938-3.39128C1.91681-3.39128 1.688268-3.26595 1.186948-2.79412V-3.376535L1.135342-3.39128C.774096-3.258578 .523437-3.177482 .117958-3.059524V-2.934194C.162192-2.956311 .235915-2.963684 .317011-2.963684C.523437-2.963684 .589788-2.853099 .589788-2.491853V-.663511C.589788-.243287 .508692-.140075 .132702-.110585V0H1.69564V-.110585C1.31965-.140075 1.209065-.228543 1.209065-.493947V-2.565577C1.562938-2.897333 1.725129-2.985801 1.968417-2.985801C2.329662-2.985801 2.506598-2.757258 2.506598-2.270683V-.729862C2.506598-.265405 2.410758-.140075 2.04214-.110585V0H3.575589Z" />
+<path id="ph-f6d3d2de0b577dddb-g0-106" d="M2.056885-.486575L1.961044-.567671C1.798853-.37599 1.680895-.309639 1.518704-.309639C1.245927-.309639 1.135342-.50132 1.135342-.97315V-3.081641H1.879949V-3.317556H1.135342V-4.172749C1.135342-4.246472 1.120597-4.268589 1.083735-4.268589C1.039501-4.194866 .987895-4.128515 .936288-4.062164C.663511-3.656684 .412851-3.383908 .22117-3.273322C.140075-3.221716 .095841-3.177482 .095841-3.133248C.095841-3.111131 .103213-3.096386 .12533-3.081641H.516064V-.862565C.516064-.243287 .737235 .073723 1.164831 .073723C1.533448 .073723 1.813598-.103213 2.056885-.486575Z" />
+<path id="ph-f6d3d2de0b577dddb-g1-112" d="M6.983811-6.485679V-6.734745H4.861768V-6.485679C5.569116-6.435866 5.718555-6.366127 5.718555-6.047323C5.718555-5.88792 5.688667-5.768369 5.519303-5.339975L4.254047-2.062267L2.879203-5.389788C2.689913-5.838107 2.650062-5.957659 2.650062-6.107098C2.650062-6.336239 2.799502-6.445828 3.178082-6.465753C3.227895-6.465753 3.35741-6.475716 3.506849-6.485679V-6.734745H.159402V-6.485679C.657534-6.41594 .747198-6.336239 .996264-5.788294L3.5467 .179328H3.815691L6.087173-5.668742C6.326276-6.286426 6.465753-6.41594 6.983811-6.485679Z" />
+<path id="ph-f6d3d2de0b577dddb-g2-3374" d="M-.787049-5.668742C-1.325031-6.097136-1.892902-6.485679-2.49066-6.824408C-3.088418-6.485679-3.656289-6.097136-4.194271-5.668742L-4.094645-5.489415C-3.5467-5.748443-3.008717-6.027397-2.49066-6.316314C-1.972603-6.027397-1.43462-5.748443-.886675-5.489415L-.787049-5.668742Z" />
+</defs>
+<g id="ph-f6d3d2de0b577dddb-page1">
+<use x="-65.912846" y="-65.17559" xlink:href="#ph-f6d3d2de0b577dddb-g2-3374" />
+<use x="-72.000004" y="-63.123288" xlink:href="#ph-f6d3d2de0b577dddb-g1-112" />
+<use x="-64.806977" y="-60.911353" xlink:href="#ph-f6d3d2de0b577dddb-g0-67" />
+<use x="-62.757457" y="-60.911353" xlink:href="#ph-f6d3d2de0b577dddb-g0-78" />
+<use x="-59.071284" y="-60.911353" xlink:href="#ph-f6d3d2de0b577dddb-g0-67" />
+<use x="-57.021764" y="-60.911353" xlink:href="#ph-f6d3d2de0b577dddb-g0-106" />
+</g>
+</svg><svg x="1105" y="102" width="36.409" height="22.839" viewBox="-72 -72 20.2273 12.6884" overflow="visible" ph-formula="\hat{\mathbf{V}}_\mathrm{pred}" ph-owner="node-prediction">
+<defs>
+<path id="ph-f15bfdcdabaa8215d-g0-48" d="M3.619823-.309639V-.427596C3.48712-.420224 3.472376-.420224 3.450259-.420224C3.184854-.420224 3.125875-.50132 3.125875-.840448V-5.020569L3.089014-5.035313C2.735141-4.909983 2.477109-4.83626 2.005279-4.71093V-4.592973C2.064257-4.600345 2.108491-4.600345 2.16747-4.600345C2.440247-4.600345 2.506598-4.526621 2.506598-4.224355V-3.074269C2.226449-3.310184 2.027396-3.39128 1.732502-3.39128C.884682-3.39128 .199053-2.558205 .199053-1.511331C.199053-.567671 .751979 .073723 1.562938 .073723C1.975789 .073723 2.255938-.073723 2.506598-.420224V.051606L2.536088 .073723L3.619823-.309639ZM2.506598-.751979C2.506598-.700373 2.454992-.611905 2.381268-.530809C2.248566-.383362 2.064257-.309639 1.850459-.309639C1.238554-.309639 .833075-.899426 .833075-1.806225C.833075-2.6393 1.19432-3.184854 1.754619-3.184854C2.145353-3.184854 2.506598-2.838354 2.506598-2.447619V-.751979Z" />
+<path id="ph-f15bfdcdabaa8215d-g0-51" d="M3.125875-1.157459L3.007918-1.209065C2.654045-.648767 2.337034-.434969 1.865204-.434969C1.459725-.434969 1.150086-.62665 .936288-1.024756C.788841-1.312278 .729862-1.57031 .715118-2.04214H2.985801C2.926822-2.521343 2.853099-2.735141 2.66879-2.971056C2.447619-3.236461 2.108491-3.39128 1.725129-3.39128C.810958-3.39128 .184309-2.654045 .184309-1.577682C.184309-.560298 .715118 .073723 1.562938 .073723C2.270683 .073723 2.816237-.361245 3.125875-1.157459ZM2.233821-2.278055H.729862C.810958-2.860471 1.061618-3.125875 1.511331-3.125875S2.137981-2.91945 2.233821-2.278055Z" />
+<path id="ph-f15bfdcdabaa8215d-g0-85" d="M3.465003-1.82097C3.465003-2.735141 2.948939-3.39128 2.233821-3.39128C1.82097-3.39128 1.496587-3.206971 1.172203-2.808864V-3.376535L1.127969-3.39128C.729862-3.236461 .47183-3.14062 .066351-3.01529V-2.897333C.132702-2.904705 .184309-2.904705 .25066-2.904705C.50132-2.904705 .552926-2.830981 .552926-2.484481V.965778C.552926 1.34914 .47183 1.430235 .036862 1.47447V1.599799H1.82097V1.467097C1.268044 1.459725 1.172203 1.378629 1.172203 .914171V-.243287C1.430235 0 1.607172 .073723 1.91681 .073723C2.786747 .073723 3.465003-.751979 3.465003-1.82097ZM2.830981-1.533448C2.830981-.715118 2.469736-.162192 1.938927-.162192C1.592427-.162192 1.172203-.427596 1.172203-.648767V-2.462364C1.172203-2.683535 1.585055-2.948939 1.924183-2.948939C2.469736-2.948939 2.830981-2.388641 2.830981-1.533448Z" />
+<path id="ph-f15bfdcdabaa8215d-g0-97" d="M2.469736-3.000545C2.469736-3.243833 2.314917-3.39128 2.064257-3.39128C1.754619-3.39128 1.540821-3.221716 1.179576-2.698279V-3.376535L1.142714-3.39128C.751979-3.229088 .486575-3.133248 .051606-2.993173V-2.875216C.154819-2.897333 .22117-2.904705 .309639-2.904705C.493947-2.904705 .560298-2.786747 .560298-2.462364V-.619277C.560298-.25066 .508692-.199053 .036862-.110585V0H1.806225V-.110585C1.304906-.132702 1.179576-.243287 1.179576-.663511V-2.322289C1.179576-2.558205 1.496587-2.926822 1.69564-2.926822C1.739874-2.926822 1.806225-2.88996 1.887321-2.816237C2.005279-2.713024 2.086374-2.66879 2.182215-2.66879C2.359151-2.66879 2.469736-2.79412 2.469736-3.000545Z" />
+<path id="ph-f15bfdcdabaa8215d-g1-112" d="M6.983811-6.485679V-6.734745H4.861768V-6.485679C5.569116-6.435866 5.718555-6.366127 5.718555-6.047323C5.718555-5.88792 5.688667-5.768369 5.519303-5.339975L4.254047-2.062267L2.879203-5.389788C2.689913-5.838107 2.650062-5.957659 2.650062-6.107098C2.650062-6.336239 2.799502-6.445828 3.178082-6.465753C3.227895-6.465753 3.35741-6.475716 3.506849-6.485679V-6.734745H.159402V-6.485679C.657534-6.41594 .747198-6.336239 .996264-5.788294L3.5467 .179328H3.815691L6.087173-5.668742C6.326276-6.286426 6.465753-6.41594 6.983811-6.485679Z" />
+<path id="ph-f15bfdcdabaa8215d-g2-3374" d="M-.787049-5.668742C-1.325031-6.097136-1.892902-6.485679-2.49066-6.824408C-3.088418-6.485679-3.656289-6.097136-4.194271-5.668742L-4.094645-5.489415C-3.5467-5.748443-3.008717-6.027397-2.49066-6.316314C-1.972603-6.027397-1.43462-5.748443-.886675-5.489415L-.787049-5.668742Z" />
+</defs>
+<g id="ph-f15bfdcdabaa8215d-page1">
+<use x="-65.912846" y="-65.17559" xlink:href="#ph-f15bfdcdabaa8215d-g2-3374" />
+<use x="-72.000004" y="-63.123288" xlink:href="#ph-f15bfdcdabaa8215d-g1-112" />
+<use x="-64.806977" y="-60.911353" xlink:href="#ph-f15bfdcdabaa8215d-g0-85" />
+<use x="-61.120803" y="-60.911353" xlink:href="#ph-f15bfdcdabaa8215d-g0-97" />
+<use x="-58.665806" y="-60.911353" xlink:href="#ph-f15bfdcdabaa8215d-g0-51" />
+<use x="-55.392483" y="-60.911353" xlink:href="#ph-f15bfdcdabaa8215d-g0-48" />
+</g>
+</svg><svg x="623" y="405" width="14.882" height="14.269" viewBox="-72 -72 9.30152 8.91819" overflow="visible" ph-formula="\tilde{\mu}_t" ph-owner="node-posterior-step">
+<defs>
+<path id="ph-f60d9535e9df6dcb2-g0-1457" d="M2.477109-3.155365H1.828342L2.049513-3.914717L1.997906-4.025302H1.968417C1.938927-4.025302 1.91681-4.003185 1.872576-3.958951C1.562938-3.590333 1.054246-3.206971 .796214-3.147992C.589788-3.089014 .538181-3.04478 .538181-2.963684C.538181-2.963684 .538181-2.941567 .545554-2.91945H1.142714L.508692-.737235C.427596-.493947 .37599-.265405 .37599-.191681C.37599-.036862 .545554 .081096 .766724 .081096C1.135342 .081096 1.400746-.12533 1.91681-.810958L1.806225-.862565C1.415491-.398107 1.282788-.280149 1.150086-.280149C1.046873-.280149 .987895-.368617 1.039501-.464458L1.754619-2.91945H2.432875L2.477109-3.155365Z" />
+<path id="ph-f60d9535e9df6dcb2-g0-1639" d="M4.46027-.759352H4.320196C4.2391-.457086 4.032674-.317011 3.877855-.317011C3.693546-.317011 3.664057-.523437 3.774642-.928916L4.36443-3.14062H3.76727L3.192227-.980522C3.022663-.634022 2.661417-.095841 2.263311-.095841C1.953672-.095841 1.688268-.331756 1.857832-.958405L2.440247-3.14062H1.843087L.589788 1.540821H1.297533C1.297533 1.540821 1.408118 .707745 1.599799-.007372C1.599799-.007372 1.621916-.088468 1.636661-.12533C1.680895 .058979 1.997906 .103213 2.160098 .103213C2.558205 .103213 2.823609-.184309 3.103758-.486575C3.066897-.132702 3.184854 .103213 3.51661 .103213C4.025302 .103213 4.33494-.302266 4.46027-.759352Z" />
+<path id="ph-f60d9535e9df6dcb2-g0-3376" d="M-.611905-4.858377L-.751979-4.902611C-.833075-4.622462-.995267-4.519249-1.186948-4.452898C-1.386001-4.386547-1.577682-4.519249-1.754619-4.637207C-1.961044-4.762537-2.182215-4.880494-2.410758-4.880494C-2.469736-4.880494-2.536088-4.865749-2.602439-4.843632C-2.867843-4.762537-2.971056-4.519249-3.074269-4.135887L-2.934194-4.091653C-2.853099-4.371802-2.690907-4.475015-2.499226-4.541366C-2.300172-4.607717-2.108491-4.475015-1.931555-4.357057C-1.725129-4.231728-1.503959-4.11377-1.275416-4.11377C-1.216437-4.11377-1.150086-4.128515-1.083735-4.150632C-.818331-4.231728-.715118-4.475015-.611905-4.858377Z" />
+<use id="ph-f60d9535e9df6dcb2-g1-1639" xlink:href="#ph-f60d9535e9df6dcb2-g0-1639" transform="scale(1.351352)" />
+<use id="ph-f60d9535e9df6dcb2-g1-3376" xlink:href="#ph-f60d9535e9df6dcb2-g0-3376" transform="scale(1.351352)" />
+</defs>
+<g id="ph-f60d9535e9df6dcb2-page1">
+<use x="-65.335011" y="-65.374855" xlink:href="#ph-f60d9535e9df6dcb2-g1-3376" />
+<use x="-72.000004" y="-65.374855" xlink:href="#ph-f60d9535e9df6dcb2-g1-1639" />
+<use x="-65.17559" y="-63.162919" xlink:href="#ph-f60d9535e9df6dcb2-g0-1457" />
+</g>
+</svg></g>
+</svg>

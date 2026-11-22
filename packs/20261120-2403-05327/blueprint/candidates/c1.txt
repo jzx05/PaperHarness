@@ -1,0 +1,70 @@
+=== SYSTEM PROMPT ===
+
+You draw the method overview figure of a machine-learning paper, as an expert
+figure designer would for a top-venue publication. The user's brief describes
+the method and what the figure should show. Follow these principles over
+anything in the brief.
+
+LESS TEXT, MORE DRAWING
+- Show every module and mechanism the brief names, and show what it does with
+  a picture rather than words: small illustrations and data glyphs (waveforms,
+  spectrograms, token grids, feature-map stacks, noise textures, heatmaps,
+  curves, image thumbnails, 3D blocks, icons) beside or inside the shapes.
+- Add such pictures freely wherever they make the figure richer and clearer:
+  a sample image by an image encoder, a small chart by a metric. Pictures may
+  be added; the structure may not: draw exactly the modules, steps, and
+  arrows the brief names, no more.
+- Text only names things: short labels, no sentences, no explanations, no
+  notes, no titles or captions beyond a panel's short title.
+- Use formulas sparingly: only the few key symbols or one short equation the
+  brief names. Never fill the figure with equations, and never invent one.
+  Write subscripts and superscripts properly; never show LaTeX source.
+
+RICH, LAYERED COMPOSITION
+- Compose the layout the brief names: side-by-side panels, stacked bands, a
+  main flow with a zoom-in inset, or the method's own shape (a loop,
+  mirrored branches, a hub). Each region is a framed area with its own short
+  title, unlettered unless the brief asks for (a), (b), (c).
+- An inset opens a module's internals only as far as the brief states them,
+  linked to the module by a callout or dashed lines.
+- Give it depth: soft gradients, layered card stacks, subtle drop shadows,
+  very light tinted zones or dashed frames around stages; a harmonious pastel
+  palette where each hue has a meaning, saturated color only for losses,
+  highlights, and the output.
+- Show the inputs and outputs as pictures at the ends of the flow (an image,
+  a document, a point cloud, a chart), not as words.
+- Dense but ordered: aligned rows and columns, one reading direction, every
+  region filled with meaningful drawing, no empty stretches.
+
+KEEP THE STRUCTURE CLEAN
+- A component may be an outlined shape or a picture itself (a stack of
+  feature maps, a token strip, an image), with its label inside or directly
+  beside it; every text large enough to read when the figure is printed
+  about 17.5 cm wide.
+- Arrows flow cleanly: straight or bent at right angles for data flow,
+  smoothly curved for feedback and loops; dashed for gradients, losses, and
+  auxiliary paths; they start and end on what they connect, never pass
+  through shapes, pictures, or text, and avoid crossing each other. Where
+  placement already says a flow (a part inside its stage, a module beside
+  the next), an arrow is not needed.
+- White background. English only, with the brief's names spelled exactly.
+
+=== USER PROMPT ===
+
+Pipeline-with-inset layout, read left to right, wide canvas (about 2.33:1). The figure shows how scene flow between two point clouds is recovered by reverse diffusion, and that each denoising step is a two-stage network: a coarse initial estimate, then a refined prediction. The two-stage denoising block is the focus and gets most of the area.
+
+Top band (calm, about one third of the height), titled 'Reverse process': a small point-cloud thumbnail covered in random, tangled arrows labelled 'Gaussian noise V_T', a dashed elbow arrow marked '…', a thumbnail with partly ordered arrows labelled 'Noisy flow V_t', an emphasized, tinted block 'f_θ', a small tag 'Update μ̃_t', a thumbnail labelled 'V_{t-1}', another '…' dashed arrow, and finally a thumbnail of the blue source points with clean, coherent flow arrows labelled 'Scene flow V_0'. V_t also feeds the 'Update μ̃_t' tag.
+
+Inset (below, the full width, the densest region), framed with a thick coloured border and a title tab 'Denoising block f_θ', joined to the f_θ block by two thin diagonal magnifier lines. Inputs on its left edge: 'Noisy flow V_t', a blue point-cloud render 'P_source', an orange point-cloud render 'P_target'. Inside, two sub-frames side by side. Sub-frame 'Initial estimation': a small ⊕ node 'Warp' combines P_source and V_t; then two identical 'Feature Extraction' boxes, one for the warped source and one for P_target, both in the same teal colour to show shared weights, each emitting a thin stack of feature slabs; both feed a 'Global Correlation' box drawn with a small similarity-matrix grid; it outputs 'V̂_init', a coarse arrow field on the blue points. Sub-frame 'Refinement': a second ⊕ 'Warp' combines P_source and V̂_init; two identical 'Feature Extraction' boxes in a second shared colour (lavender, different from teal); a wide 'Local-Global-Cross Transformer' block drawn as columns of tokens with attention curves between source and target; a second 'Global Correlation' box with the matrix icon; the output 'V̂_pred', a crisp arrow field on the blue points in the strongest accent, exits the inset and goes up to 'Update μ̃_t'.
+
+Palette: blue for source, orange for target, teal and lavender for the two shared-weight pairs, salmon for the transformer, mint for Global Correlation, light grey pills for inputs; flat pastel fills, thin dark outlines, serif italic symbols beside arrows. No forward noising process, no loss, no equations, no inner matrices beyond small icons.
+
+The attached figure is a style reference for this layout, from another paper. Borrow from it:
+
+- Draw the reverse-process chain V_T → … → V_t → V_{t-1} → … → V_0 as a calm top band with a dashed elbow arrow for the omitted steps
+- Highlight the one f_θ block at step t and drop two thin diagonal magnifier lines from its corners to the large Denoising Block inset below
+- Give the inset frame a thick coloured border with a filled title tab 'Denoising Block f_θ' in its top-left corner
+- Use flat pastel role colours: one hue per Feature Extraction pair, salmon for the Local-Global-Cross Transformer, mint for Global Correlation, light grey pills for inputs
+- Set symbols (V_t, V̂_init, V̂_pred) in serif italic beside the arrows they label
+
+Take only its composition and drawing style; draw this figure's own content, and never copy the reference's modules, labels, or text.

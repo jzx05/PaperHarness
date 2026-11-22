@@ -1,0 +1,764 @@
+{
+  "canvas": [
+    1200.0,
+    674.0
+  ],
+  "objects": [
+    {
+      "id": "group-base-session",
+      "role": "group",
+      "tag": "g",
+      "bbox": [
+        9.0,
+        9.0,
+        1084.0,
+        281.0
+      ],
+      "frame": [
+        9.0,
+        9.0,
+        1084.0,
+        281.0
+      ]
+    },
+    {
+      "id": "node-input",
+      "role": "node",
+      "tag": "g",
+      "label": "Input $x_i$",
+      "bbox": [
+        16.6,
+        71.0,
+        152.6,
+        203.0
+      ],
+      "frame": [
+        16.6,
+        71.0,
+        152.6,
+        203.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-input",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        16.6,
+        71.0,
+        152.6,
+        202.8
+      ],
+      "parent": "node-input",
+      "source": "blueprint/blueprint.png#xywh=38,163,350,465"
+    },
+    {
+      "id": "node-backbone",
+      "role": "node",
+      "tag": "g",
+      "label": "Backbone $f$",
+      "bbox": [
+        207.5,
+        61.5,
+        139.1,
+        207.1
+      ],
+      "frame": [
+        207.5,
+        61.5,
+        139.0,
+        207.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-backbone-stack",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        227.0,
+        124.0,
+        100.0,
+        96.0
+      ],
+      "parent": "node-backbone",
+      "source": "blueprint/blueprint.png#xywh=521,284,230,220"
+    },
+    {
+      "id": "node-feature",
+      "role": "node",
+      "tag": "g",
+      "label": "Feature $h_i$",
+      "bbox": [
+        383.6,
+        123.0,
+        89.8,
+        55.6
+      ],
+      "frame": [
+        383.6,
+        123.0,
+        89.8,
+        55.6
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-projection",
+      "role": "node",
+      "tag": "g",
+      "label": "Projection layer $g$",
+      "bbox": [
+        514.0,
+        60.0,
+        86.0,
+        150.0
+      ],
+      "frame": [
+        514.0,
+        60.0,
+        86.0,
+        150.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-network",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        527.0,
+        137.0,
+        61.0,
+        64.0
+      ],
+      "parent": "node-projection",
+      "source": "blueprint/blueprint.png#xywh=1209,315,141,146"
+    },
+    {
+      "id": "node-normalize",
+      "role": "node",
+      "tag": "g",
+      "label": "$\\ell_2$ normalization",
+      "bbox": [
+        631.0,
+        138.0,
+        90.0,
+        88.0
+      ],
+      "frame": [
+        631.0,
+        138.0,
+        90.0,
+        88.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-sphere",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        645.0,
+        138.0,
+        61.0,
+        60.0
+      ],
+      "parent": "node-normalize",
+      "source": "blueprint/blueprint.png#xywh=1479,316,141,138"
+    },
+    {
+      "id": "node-loss",
+      "role": "node",
+      "tag": "g",
+      "label": "Dot-regression loss $\\mathcal{L}$",
+      "bbox": [
+        845.0,
+        61.5,
+        240.0,
+        173.0
+      ],
+      "frame": [
+        845.0,
+        61.5,
+        240.0,
+        173.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-loss-arrows",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        885.0,
+        94.0,
+        198.0,
+        139.0
+      ],
+      "parent": "node-loss",
+      "source": "blueprint/blueprint.png#xywh=2030,215,455,318"
+    },
+    {
+      "id": "group-incremental-sessions",
+      "role": "group",
+      "tag": "g",
+      "bbox": [
+        9.0,
+        248.0,
+        1084.0,
+        418.0
+      ],
+      "frame": [
+        9.0,
+        292.0,
+        1084.0,
+        374.0
+      ]
+    },
+    {
+      "id": "node-etf",
+      "role": "node",
+      "tag": "g",
+      "label": "ETF classifier $\\hat{W}_{\\rm ETF}$",
+      "bbox": [
+        772.0,
+        248.0,
+        275.0,
+        176.0
+      ],
+      "frame": [
+        772.0,
+        295.0,
+        275.0,
+        129.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "illus-etf-sphere",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        874.0,
+        248.0,
+        173.0,
+        176.0
+      ],
+      "parent": "node-etf",
+      "source": "blueprint/blueprint.png#xywh=2004,568,396,404"
+    },
+    {
+      "id": "node-memory",
+      "role": "node",
+      "tag": "g",
+      "label": "Memory $\\mathcal{M}^{(t)}$",
+      "bbox": [
+        358.0,
+        550.0,
+        147.0,
+        110.0
+      ],
+      "frame": [
+        358.0,
+        550.0,
+        147.0,
+        110.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "extra-inc-input",
+      "role": "extra",
+      "tag": "g",
+      "bbox": [
+        16.6,
+        373.0,
+        152.6,
+        231.0
+      ],
+      "frame": [
+        16.6,
+        373.0,
+        152.6,
+        231.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "extra-inc-backbone",
+      "role": "extra",
+      "tag": "g",
+      "bbox": [
+        203.0,
+        371.0,
+        148.0,
+        231.0
+      ],
+      "frame": [
+        203.0,
+        371.0,
+        148.0,
+        231.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "extra-inc-loss",
+      "role": "extra",
+      "tag": "g",
+      "bbox": [
+        864.0,
+        441.0,
+        214.0,
+        164.0
+      ],
+      "frame": [
+        864.0,
+        441.0,
+        214.0,
+        164.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "node-prediction",
+      "role": "node",
+      "tag": "g",
+      "label": "Prediction: argmax inner product",
+      "bbox": [
+        1107.0,
+        235.5,
+        92.5,
+        198.0
+      ],
+      "frame": [
+        1107.0,
+        235.5,
+        92.5,
+        198.0
+      ]
+    },
+    {
+      "id": "edge-input-backbone",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        169.2,
+        171.0,
+        38.3,
+        0.0
+      ],
+      "edge_from": "node-input",
+      "edge_to": "node-backbone",
+      "endpoints": [
+        [
+          169.2,
+          171.0
+        ],
+        [
+          207.5,
+          171.0
+        ]
+      ],
+      "route": [
+        [
+          169.2,
+          171.0
+        ],
+        [
+          207.5,
+          171.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-backbone-feature",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        346.6,
+        169.0,
+        37.0,
+        0.0
+      ],
+      "edge_from": "node-backbone",
+      "edge_to": "node-feature",
+      "endpoints": [
+        [
+          346.6,
+          169.0
+        ],
+        [
+          383.6,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          346.6,
+          169.0
+        ],
+        [
+          383.6,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-feature-projection",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        473.4,
+        169.0,
+        40.6,
+        0.0
+      ],
+      "edge_from": "node-feature",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          473.4,
+          169.0
+        ],
+        [
+          514.0,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          473.4,
+          169.0
+        ],
+        [
+          514.0,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-projection-normalize",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        600.0,
+        169.0,
+        31.0,
+        0.0
+      ],
+      "edge_from": "node-projection",
+      "edge_to": "node-normalize",
+      "endpoints": [
+        [
+          600.0,
+          169.0
+        ],
+        [
+          631.0,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          600.0,
+          169.0
+        ],
+        [
+          631.0,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-normalize-loss",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        721.0,
+        169.0,
+        124.0,
+        0.0
+      ],
+      "edge_from": "node-normalize",
+      "edge_to": "node-loss",
+      "endpoints": [
+        [
+          721.0,
+          169.0
+        ],
+        [
+          845.0,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          721.0,
+          169.0
+        ],
+        [
+          845.0,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-etf-loss",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        1047.0,
+        236.0,
+        22.0,
+        86.0
+      ],
+      "edge_from": "node-etf",
+      "edge_to": "node-loss",
+      "endpoints": [
+        [
+          1047.0,
+          322.0
+        ],
+        [
+          1069.0,
+          236.0
+        ]
+      ],
+      "route": [
+        [
+          1047.0,
+          322.0
+        ],
+        [
+          1067.0,
+          322.0
+        ],
+        [
+          1069.0,
+          320.0
+        ],
+        [
+          1069.0,
+          236.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-memory-projection",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        505.0,
+        195.0,
+        9.0,
+        390.0
+      ],
+      "edge_from": "node-memory",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          505.0,
+          585.0
+        ],
+        [
+          514.0,
+          195.0
+        ]
+      ],
+      "route": [
+        [
+          505.0,
+          585.0
+        ],
+        [
+          508.0,
+          584.0
+        ],
+        [
+          508.0,
+          197.0
+        ],
+        [
+          510.0,
+          195.0
+        ],
+        [
+          514.0,
+          195.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-loss-projection",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        580.0,
+        211.0,
+        280.0,
+        52.0
+      ],
+      "edge_from": "node-loss",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          860.0,
+          235.0
+        ],
+        [
+          580.0,
+          211.0
+        ]
+      ],
+      "route": [
+        [
+          860.0,
+          235.0
+        ],
+        [
+          860.0,
+          263.0
+        ],
+        [
+          580.0,
+          263.0
+        ],
+        [
+          580.0,
+          211.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-normalize-prediction",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        676.0,
+        227.0,
+        430.0,
+        209.0
+      ],
+      "edge_from": "node-normalize",
+      "edge_to": "node-prediction",
+      "endpoints": [
+        [
+          676.0,
+          227.0
+        ],
+        [
+          1106.0,
+          380.0
+        ]
+      ],
+      "route": [
+        [
+          676.0,
+          227.0
+        ],
+        [
+          676.0,
+          434.7
+        ],
+        [
+          678.7,
+          436.0
+        ],
+        [
+          1090.0,
+          435.9
+        ],
+        [
+          1090.0,
+          380.0
+        ],
+        [
+          1106.0,
+          380.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-etf-prediction",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        1047.0,
+        340.0,
+        59.0,
+        0.0
+      ],
+      "edge_from": "node-etf",
+      "edge_to": "node-prediction",
+      "endpoints": [
+        [
+          1047.0,
+          340.0
+        ],
+        [
+          1106.0,
+          340.0
+        ]
+      ],
+      "route": [
+        [
+          1047.0,
+          340.0
+        ],
+        [
+          1106.0,
+          340.0
+        ]
+      ]
+    },
+    {
+      "id": "deco-flow",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        343.0,
+        160.0,
+        735.0,
+        351.0
+      ]
+    },
+    {
+      "id": "extra-legend",
+      "role": "extra",
+      "tag": "g",
+      "bbox": [
+        694.0,
+        4.0,
+        495.0,
+        41.0
+      ],
+      "frame": [
+        694.0,
+        4.0,
+        495.0,
+        41.0
+      ]
+    },
+    {
+      "id": "layer-text",
+      "role": "element",
+      "tag": "g"
+    }
+  ],
+  "text_runs": 0,
+  "texts": [],
+  "duplicate_ids": [],
+  "unnamed_semantic": [],
+  "assets": [
+    "assets/blueprint/illus-input.png",
+    "assets/blueprint/illus-backbone-stack.png",
+    "assets/blueprint/illus-network.png",
+    "assets/blueprint/illus-sphere.png",
+    "assets/blueprint/illus-loss-arrows.png",
+    "assets/blueprint/illus-etf-sphere.png"
+  ],
+  "warnings": []
+}

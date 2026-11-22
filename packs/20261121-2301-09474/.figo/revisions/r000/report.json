@@ -1,0 +1,207 @@
+{
+  "passed": false,
+  "counts": {
+    "error": 17,
+    "warning": 1,
+    "info": 0
+  },
+  "classes": {
+    "coverage": {
+      "passed": false,
+      "errors": 17,
+      "warnings": 0
+    },
+    "layout": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 1
+    },
+    "size": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "assets": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "checks": [
+    "canvas_defined",
+    "duplicate_ids",
+    "semantic_ids",
+    "unknown_roles",
+    "annotation_coverage",
+    "edge_references",
+    "edge_anchors",
+    "node_overlap",
+    "text_overflow",
+    "text_collision",
+    "group_containment",
+    "canvas_bounds",
+    "edge_crosses_node",
+    "edge_crosses_text",
+    "edge_label_overlap",
+    "edge_crossing",
+    "edge_group_reentry",
+    "edge_crosses_image",
+    "text_over_image",
+    "image_order",
+    "missing_assets",
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions"
+  ],
+  "findings": [
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-input-instances ('Input instances') is missing: draw <g id=\"node-input-instances\" ph-role=\"node\" ph-label=\"Input instances\">.",
+      "ids": [
+        "node-input-instances"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-diffusivity-inference ('Diffusivity inference') is missing: draw <g id=\"node-diffusivity-inference\" ph-role=\"node\" ph-label=\"Diffusivity inference\">.",
+      "ids": [
+        "node-diffusivity-inference"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-state-conservation ('State conservation') is missing: draw <g id=\"node-state-conservation\" ph-role=\"node\" ph-label=\"State conservation\">.",
+      "ids": [
+        "node-state-conservation"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-state-propagation ('State propagation') is missing: draw <g id=\"node-state-propagation\" ph-role=\"node\" ph-label=\"State propagation\">.",
+      "ids": [
+        "node-state-propagation"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-regularized-energy ('Regularized energy') is missing: draw <g id=\"node-regularized-energy\" ph-role=\"node\" ph-label=\"Regularized energy\">.",
+      "ids": [
+        "node-regularized-energy"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-final-states ('Final instance states') is missing: draw <g id=\"node-final-states\" ph-role=\"node\" ph-label=\"Final instance states\">.",
+      "ids": [
+        "node-final-states"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-mlp ('MLP') is missing: draw <g id=\"node-mlp\" ph-role=\"node\" ph-label=\"MLP\">.",
+      "ids": [
+        "node-mlp"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-predictions ('Predictions') is missing: draw <g id=\"node-predictions\" ph-role=\"node\" ph-label=\"Predictions\">.",
+      "ids": [
+        "node-predictions"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-diffusion ('Energy-constrained diffusion (× K layers)') is missing: draw <g id=\"group-diffusion\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-diffusion"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-prediction ('Prediction') is missing: draw <g id=\"group-prediction\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-prediction"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-input-instances -> group-diffusion has no edge with ph-from=\"node-input-instances\" ph-to=\"group-diffusion\".",
+      "ids": [
+        "node-input-instances",
+        "group-diffusion"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-diffusivity-inference -> node-state-propagation has no edge with ph-from=\"node-diffusivity-inference\" ph-to=\"node-state-propagation\".",
+      "ids": [
+        "node-diffusivity-inference",
+        "node-state-propagation"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-state-propagation -> node-diffusivity-inference ('next layer') has no edge with ph-from=\"node-state-propagation\" ph-to=\"node-diffusivity-inference\".",
+      "ids": [
+        "node-state-propagation",
+        "node-diffusivity-inference"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-regularized-energy -> node-diffusivity-inference ('guides') has no edge with ph-from=\"node-regularized-energy\" ph-to=\"node-diffusivity-inference\".",
+      "ids": [
+        "node-regularized-energy",
+        "node-diffusivity-inference"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation group-diffusion -> node-final-states ('after K layers') has no edge with ph-from=\"group-diffusion\" ph-to=\"node-final-states\".",
+      "ids": [
+        "group-diffusion",
+        "node-final-states"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-final-states -> node-mlp has no edge with ph-from=\"node-final-states\" ph-to=\"node-mlp\".",
+      "ids": [
+        "node-final-states",
+        "node-mlp"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-mlp -> node-predictions has no edge with ph-from=\"node-mlp\" ph-to=\"node-predictions\".",
+      "ids": [
+        "node-mlp",
+        "node-predictions"
+      ]
+    },
+    {
+      "check": "annotation_coverage",
+      "severity": "warning",
+      "message": "No ph-role annotations found; structural checks and diffs are limited."
+    }
+  ]
+}

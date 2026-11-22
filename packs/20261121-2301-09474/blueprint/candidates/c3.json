@@ -1,0 +1,344 @@
+{
+  "name": "c3",
+  "model": "gemini-3-pro-image-preview",
+  "api": "gemini",
+  "fallback": null,
+  "direction": 2,
+  "parent": null,
+  "feedback": null,
+  "style": "default",
+  "exemplar": "paperbanana-ref/ref_21",
+  "image": "blueprint/candidates/c3.png",
+  "prompt": "blueprint/candidates/c3.txt",
+  "error": null,
+  "attempts": 1,
+  "created_at": "2026-11-21T14:13:11+0800",
+  "screening": {
+    "score": 1.0,
+    "labels": 10,
+    "found": [
+      "node-input-instances",
+      "node-diffusivity-inference",
+      "node-state-conservation",
+      "node-state-propagation",
+      "node-regularized-energy",
+      "node-final-states",
+      "node-mlp",
+      "node-predictions",
+      "group-diffusion",
+      "group-prediction"
+    ],
+    "partial": [],
+    "missing": [],
+    "crowded": [
+      [
+        "Diffusivity",
+        "inference"
+      ],
+      [
+        "Input",
+        "instances"
+      ]
+    ],
+    "text_lines": 26
+  },
+  "provenance": {
+    "api": "gemini",
+    "model": "gemini-3-pro-image-preview",
+    "prompt": "Method-shaped layout: a closed loop on a 16:9 canvas, with no math anywhere and very few words. Message: the same layer runs K times over the whole dataset, with all instances exchanging features while a regularized energy falls each time round; the result feeds a predictor.\n\nAt the centre is a large dotted rounded frame with a bold title tab, 'Energy-constrained diffusion (× K layers)'. Inside it, left to right with no inner arrows, first comes 'Diffusivity inference': a small all-pair weight heatmap computed from distances between dots, with a tiny ruler glyph. Next is 'State conservation': dots, each with a self-loop. Last is 'State propagation': dense thin grey links between every pair of dots, thicker for larger weights. A thick curved medium-blue ribbon arrow labelled 'next layer' leaves the right side of the frame, arcs over the top, and re-enters at 'Diffusivity inference', closing the loop. Beside the loop sits a small warm orange descending curve labelled 'Regularized energy', with a staircase of markers, one per pass, each lower than the last. A thin orange arrow labelled 'guides' runs from it into 'Diffusivity inference'.\n\nFrom outside the loop on the left, 'Input instances' enters: a card with a scatter of dots, a few in class colours and most in grey, with no edges between them. On the right, an arrow labelled 'after K layers' leaves the loop to a card 'Final instance states' with tight clusters. That card feeds a small block 'MLP', then 'Predictions', where every dot is coloured by its class; MLP and Predictions are grouped under a small title 'Prediction'.\n\nPalette: pale periwinkle and blue for the loop, light-cyan dots with soft drop shadows, class colours on labeled and predicted dots, warm orange only for the energy. Navy outlines. Leave out equations, symbols, and any input graph.\n\nThe attached figure is a style reference for this layout, from another paper. Borrow from it:\n\n- Draw one diffusion layer as a large dotted rounded frame whose parts read left to right without inner arrows: diffusivity inference, then state conservation and state propagation\n- Close the layer-to-layer loop with one thick curved medium-blue ribbon arrow running from the updated states back to diffusivity inference, labelled 'next layer'\n- Draw the weights as a slim steel-blue bar chart or heatmap, and instance states as small rounded chips or dots with soft drop shadows\n- Put a bold title tab on the frame, and let the input enter the loop and the predictions leave it outside the frame\n\nTake only its composition and drawing style; draw this figure's own content, and never copy the reference's modules, labels, or text.",
+    "system": true,
+    "input_images": [],
+    "references": [
+      "exemplar-3.png"
+    ],
+    "endpoint": "generateContent",
+    "aspect_ratio": "16:9",
+    "image_size": "2K",
+    "usage": {
+      "promptTokenCount": 1532,
+      "candidatesTokenCount": 1641,
+      "totalTokenCount": 3599,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1274
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1120
+        }
+      ],
+      "thoughtsTokenCount": 426,
+      "serviceTier": "standard"
+    },
+    "elapsed_s": 149.6
+  },
+  "ocr": [
+    {
+      "text": "Energy-constrained diffusion (× K layers)",
+      "box": [
+        449.4,
+        185.1,
+        1000.1,
+        75.4
+      ],
+      "score": 0.996
+    },
+    {
+      "text": "Regularized energy",
+      "box": [
+        1943.3,
+        293.5,
+        424.5,
+        63.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "next layer",
+      "box": [
+        998.7,
+        368.9,
+        260.8,
+        69.9
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "guides",
+      "box": [
+        1312.2,
+        489.6,
+        165.1,
+        69.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Diffusivity",
+      "box": [
+        585.4,
+        547.2,
+        269.1,
+        74.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State",
+      "box": [
+        1445.4,
+        547.2,
+        156.7,
+        71.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State",
+      "box": [
+        1052.8,
+        551.3,
+        149.8,
+        64.5
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "inference",
+      "box": [
+        592.3,
+        610.3,
+        255.2,
+        67.2
+      ],
+      "score": 0.995
+    },
+    {
+      "text": "conservation",
+      "box": [
+        955.7,
+        615.8,
+        342.6,
+        59.0
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "propagation",
+      "box": [
+        1363.5,
+        614.4,
+        320.4,
+        68.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Prediction",
+      "box": [
+        2424.6,
+        639.1,
+        259.4,
+        60.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "MLP",
+      "box": [
+        2261.0,
+        862.6,
+        116.5,
+        64.5
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "after K",
+      "box": [
+        1713.1,
+        950.4,
+        166.5,
+        61.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "layers",
+      "box": [
+        1714.5,
+        1003.9,
+        156.7,
+        71.3
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "Input",
+      "box": [
+        115.1,
+        1098.5,
+        155.4,
+        78.2
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Final",
+      "box": [
+        2023.8,
+        1098.5,
+        144.3,
+        69.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Predictions",
+      "box": [
+        2402.5,
+        1099.9,
+        305.2,
+        67.2
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Diffusivity",
+      "box": [
+        590.9,
+        1117.7,
+        270.5,
+        74.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State",
+      "box": [
+        1048.6,
+        1120.5,
+        152.6,
+        67.2
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State",
+      "box": [
+        1448.1,
+        1121.8,
+        151.2,
+        64.5
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "instances",
+      "box": [
+        63.8,
+        1164.3,
+        258.0,
+        63.1
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "instance",
+      "box": [
+        1979.4,
+        1165.7,
+        231.6,
+        61.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "inference",
+      "box": [
+        597.8,
+        1182.2,
+        255.2,
+        64.5
+      ],
+      "score": 0.998
+    },
+    {
+      "text": "conservation",
+      "box": [
+        952.9,
+        1186.3,
+        344.0,
+        59.0
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "propagation",
+      "box": [
+        1362.1,
+        1184.9,
+        321.8,
+        68.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "states",
+      "box": [
+        2005.7,
+        1227.4,
+        176.2,
+        61.7
+      ],
+      "score": 1.0
+    }
+  ]
+}

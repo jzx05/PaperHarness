@@ -1,0 +1,242 @@
+{
+  "passed": false,
+  "counts": {
+    "error": 21,
+    "warning": 1,
+    "info": 0
+  },
+  "classes": {
+    "coverage": {
+      "passed": false,
+      "errors": 21,
+      "warnings": 0
+    },
+    "layout": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 1
+    },
+    "size": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "assets": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "checks": [
+    "canvas_defined",
+    "duplicate_ids",
+    "semantic_ids",
+    "unknown_roles",
+    "annotation_coverage",
+    "edge_references",
+    "edge_anchors",
+    "node_overlap",
+    "text_overflow",
+    "text_collision",
+    "group_containment",
+    "canvas_bounds",
+    "edge_crosses_node",
+    "edge_crosses_text",
+    "edge_label_overlap",
+    "edge_crossing",
+    "edge_group_reentry",
+    "edge_crosses_image",
+    "text_over_image",
+    "image_order",
+    "missing_assets",
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions"
+  ],
+  "findings": [
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-input ('Input $x_i$') is missing: draw <g id=\"node-input\" ph-role=\"node\" ph-label=\"Input $x_i$\">.",
+      "ids": [
+        "node-input"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-backbone ('Backbone $f$') is missing: draw <g id=\"node-backbone\" ph-role=\"node\" ph-label=\"Backbone $f$\">.",
+      "ids": [
+        "node-backbone"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-feature ('Feature $h_i$') is missing: draw <g id=\"node-feature\" ph-role=\"node\" ph-label=\"Feature $h_i$\">.",
+      "ids": [
+        "node-feature"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-projection ('Projection layer $g$') is missing: draw <g id=\"node-projection\" ph-role=\"node\" ph-label=\"Projection layer $g$\">.",
+      "ids": [
+        "node-projection"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-normalize ('$\\\\ell_2$ normalization') is missing: draw <g id=\"node-normalize\" ph-role=\"node\" ph-label=\"$\\ell_2$ normalization\">.",
+      "ids": [
+        "node-normalize"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-etf ('ETF classifier $\\\\hat{W}_{\\\\rm ETF}$') is missing: draw <g id=\"node-etf\" ph-role=\"node\" ph-label=\"ETF classifier $\\hat{W}_{\\rm ETF}$\">.",
+      "ids": [
+        "node-etf"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-loss ('Dot-regression loss $\\\\mathcal{L}$') is missing: draw <g id=\"node-loss\" ph-role=\"node\" ph-label=\"Dot-regression loss $\\mathcal{L}$\">.",
+      "ids": [
+        "node-loss"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-memory ('Memory $\\\\mathcal{M}^{(t)}$') is missing: draw <g id=\"node-memory\" ph-role=\"node\" ph-label=\"Memory $\\mathcal{M}^{(t)}$\">.",
+      "ids": [
+        "node-memory"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-prediction ('Prediction: argmax inner product') is missing: draw <g id=\"node-prediction\" ph-role=\"node\" ph-label=\"Prediction: argmax inner product\">.",
+      "ids": [
+        "node-prediction"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-base-session ('Base session $t=0$') is missing: draw <g id=\"group-base-session\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-base-session"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-incremental-sessions ('Incremental sessions $1\\\\le t\\\\le T$') is missing: draw <g id=\"group-incremental-sessions\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-incremental-sessions"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-input -> node-backbone has no edge with ph-from=\"node-input\" ph-to=\"node-backbone\".",
+      "ids": [
+        "node-input",
+        "node-backbone"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-backbone -> node-feature has no edge with ph-from=\"node-backbone\" ph-to=\"node-feature\".",
+      "ids": [
+        "node-backbone",
+        "node-feature"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-feature -> node-projection has no edge with ph-from=\"node-feature\" ph-to=\"node-projection\".",
+      "ids": [
+        "node-feature",
+        "node-projection"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-projection -> node-normalize has no edge with ph-from=\"node-projection\" ph-to=\"node-normalize\".",
+      "ids": [
+        "node-projection",
+        "node-normalize"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-normalize -> node-loss has no edge with ph-from=\"node-normalize\" ph-to=\"node-loss\".",
+      "ids": [
+        "node-normalize",
+        "node-loss"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-etf -> node-loss ('fixed target') has no edge with ph-from=\"node-etf\" ph-to=\"node-loss\".",
+      "ids": [
+        "node-etf",
+        "node-loss"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-memory -> node-projection ('old-class features') has no edge with ph-from=\"node-memory\" ph-to=\"node-projection\".",
+      "ids": [
+        "node-memory",
+        "node-projection"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-loss -> node-projection ('update') has no edge with ph-from=\"node-loss\" ph-to=\"node-projection\".",
+      "ids": [
+        "node-loss",
+        "node-projection"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-normalize -> node-prediction ('evaluation') has no edge with ph-from=\"node-normalize\" ph-to=\"node-prediction\".",
+      "ids": [
+        "node-normalize",
+        "node-prediction"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-etf -> node-prediction has no edge with ph-from=\"node-etf\" ph-to=\"node-prediction\".",
+      "ids": [
+        "node-etf",
+        "node-prediction"
+      ]
+    },
+    {
+      "check": "annotation_coverage",
+      "severity": "warning",
+      "message": "No ph-role annotations found; structural checks and diffs are limited."
+    }
+  ]
+}

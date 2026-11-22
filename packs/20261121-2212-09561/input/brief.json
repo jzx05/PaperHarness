@@ -1,0 +1,30 @@
+{
+  "finished": false,
+  "finished_by": null,
+  "answers": [
+    {
+      "id": "q-aspect",
+      "answer": "16:9 (1.78)",
+      "option": 1,
+      "accepted_default": false
+    },
+    {
+      "id": "q-verify-mode",
+      "answer": "CMV only, as the worked example (TFV left to caption)",
+      "option": 0,
+      "accepted_default": false
+    },
+    {
+      "id": "q-example",
+      "answer": "Yes, the concrete example throughout, with short snippets",
+      "option": 0,
+      "accepted_default": false
+    },
+    {
+      "id": "q-math",
+      "answer": "No math at all, words only",
+      "option": 1,
+      "accepted_default": false
+    }
+  ]
+}

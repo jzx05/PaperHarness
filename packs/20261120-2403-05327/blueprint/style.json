@@ -1,0 +1,1043 @@
+{
+  "group-denoising-block": {
+    "box": [
+      328.0,
+      12.0,
+      2820.0,
+      755.0
+    ],
+    "shape": "traced",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#efefef",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null
+  },
+  "group-reverse-process": {
+    "box": [
+      25.0,
+      785.0,
+      3120.0,
+      555.0
+    ],
+    "shape": "rounded",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fffffe",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 92.2,
+    "dash": null
+  },
+  "group-refinement": {
+    "box": [
+      1591.0,
+      100.0,
+      1532.0,
+      628.0
+    ],
+    "shape": "traced",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#cecac9",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null
+  },
+  "group-initial-estimation": {
+    "box": [
+      348.0,
+      100.0,
+      1217.0,
+      628.0
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#bac7d7",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null
+  },
+  "node-noise": {
+    "box": [
+      176.7,
+      933.7,
+      468.5,
+      330.5
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fefefe",
+    "stroke": "#020202",
+    "stroke_width": 5.49,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-noisy-flow": {
+    "box": [
+      973.7,
+      934.7,
+      468.5,
+      329.5
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fffffe",
+    "stroke": "#010101",
+    "stroke_width": 5.5,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-denoised-step": {
+    "box": [
+      1770.6,
+      933.6,
+      468.8,
+      330.8
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fffffe",
+    "stroke": "#010101",
+    "stroke_width": 5.2,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-scene-flow": {
+    "box": [
+      2561.7,
+      934.7,
+      467.7,
+      329.7
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fffffe",
+    "stroke": "#010101",
+    "stroke_width": 5.35,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-source": {
+    "box": [
+      76.3,
+      361.3,
+      202.3,
+      195.3
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fefffe",
+    "stroke": "#040404",
+    "stroke_width": 2.68,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 44.7,
+      "bold": false,
+      "color": "#020202",
+      "block": [
+        87.8,
+        460.4,
+        175.6,
+        88.8
+      ],
+      "lines": [
+        "Psource"
+      ]
+    }
+  },
+  "node-target": {
+    "box": [
+      75.0,
+      554.0,
+      205.0,
+      191.0
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fffefe",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 46.4,
+      "bold": false,
+      "color": "#000000",
+      "block": [
+        92.6,
+        660.7,
+        166.1,
+        79.2
+      ],
+      "lines": [
+        "Ptarget"
+      ]
+    }
+  },
+  "node-warp-init": {
+    "box": [
+      386.0,
+      318.0,
+      70.0,
+      70.0
+    ],
+    "shape": "circle",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#becad7",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-feature-extraction-init": {
+    "box": [
+      757.2,
+      190.2,
+      208.6,
+      530.6
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#88c0c6",
+    "stroke": "#bac8d7",
+    "stroke_width": 8.43,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 39.2,
+      "bold": false,
+      "color": "#000709",
+      "block": [
+        771.2,
+        193.8,
+        177.2,
+        357.1
+      ],
+      "lines": [
+        "Feature",
+        "Extraction",
+        "Feature",
+        "Extraction"
+      ]
+    }
+  },
+  "node-global-correlation-init": {
+    "box": [
+      1006.0,
+      286.0,
+      231.0,
+      307.0
+    ],
+    "shape": "traced",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#a8ddcb",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 39.1,
+      "bold": false,
+      "color": "#000801",
+      "block": [
+        1025.1,
+        323.1,
+        191.6,
+        90.4
+      ],
+      "lines": [
+        "Global",
+        "Correlation"
+      ]
+    }
+  },
+  "node-initial-estimate": {
+    "box": [
+      1260.8,
+      344.8,
+      295.3,
+      222.3
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fefefe",
+    "stroke": "#bac6d6",
+    "stroke_width": 9.69,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-warp-refine": {
+    "box": [
+      1631.0,
+      318.0,
+      70.0,
+      70.0
+    ],
+    "shape": "circle",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#cfcdcc",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-feature-extraction-refine": {
+    "box": [
+      1918.0,
+      186.0,
+      217.0,
+      539.0
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#cbb3d2",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 42.8,
+      "bold": false,
+      "color": "#050008",
+      "block": [
+        1936.9,
+        193.8,
+        178.8,
+        357.1
+      ],
+      "lines": [
+        "Feature",
+        "Extraction",
+        "Feature",
+        "Extraction"
+      ]
+    }
+  },
+  "node-transformer": {
+    "box": [
+      2174.5,
+      181.5,
+      358.0,
+      485.0
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#f1b8a8",
+    "stroke": "#cecac9",
+    "stroke_width": 6.97,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 39.9,
+      "bold": false,
+      "color": "#110000",
+      "block": [
+        2190.8,
+        200.3,
+        324.1,
+        87.2
+      ],
+      "lines": [
+        "Local-Global-Cross",
+        "Transformer"
+      ]
+    }
+  },
+  "node-global-correlation-refine": {
+    "box": [
+      2560.0,
+      286.0,
+      230.0,
+      307.0
+    ],
+    "shape": "traced",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#a9ddcb",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 39.1,
+      "bold": false,
+      "color": "#000701",
+      "block": [
+        2577.2,
+        323.1,
+        193.2,
+        93.7
+      ],
+      "lines": [
+        "Global",
+        "Correlation"
+      ]
+    }
+  },
+  "node-prediction": {
+    "box": [
+      2815.1,
+      343.1,
+      299.8,
+      226.8
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fefefe",
+    "stroke": "#cdcaca",
+    "stroke_width": 10.25,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-posterior-step": {
+    "box": [
+      1480.0,
+      1054.0,
+      243.1,
+      78.1
+    ],
+    "shape": "rounded",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#f3f4f3",
+    "stroke": "#000000",
+    "stroke_width": 1.9,
+    "radius": 12.7,
+    "dash": null,
+    "text": {
+      "size": 56.1,
+      "bold": false,
+      "color": "#000000",
+      "block": [
+        1489.8,
+        1062.9,
+        225.1,
+        66.2
+      ],
+      "lines": [
+        "Update μt"
+      ]
+    }
+  },
+  "extra-noisy-flow-input": {
+    "box": [
+      40.0,
+      35.0,
+      270.0,
+      255.0
+    ],
+    "shape": "rounded",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fefefe",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 58.0,
+    "dash": null,
+    "text": {
+      "size": 45.8,
+      "bold": false,
+      "color": "#000000",
+      "block": [
+        43.1,
+        37.2,
+        266.7,
+        63.0
+      ],
+      "lines": [
+        "Noisy flow Vt"
+      ]
+    }
+  },
+  "edge-noise-noisy-flow": {
+    "line": null,
+    "points": [
+      [
+        244.4,
+        367.9
+      ],
+      [
+        368.8,
+        367.9
+      ]
+    ]
+  },
+  "edge-noisy-flow-input-warp-init": {
+    "line": {
+      "color": "#010204",
+      "width": 4.89,
+      "dash": null
+    },
+    "points": [
+      [
+        117.4,
+        74.7
+      ],
+      [
+        130.7,
+        74.7
+      ],
+      [
+        130.7,
+        134.9
+      ],
+      [
+        146.2,
+        134.9
+      ]
+    ]
+  },
+  "edge-source-warp-init": {
+    "line": {
+      "color": "#000104",
+      "width": 6.42,
+      "dash": null
+    },
+    "points": [
+      [
+        105.3,
+        157.9
+      ],
+      [
+        159.1,
+        157.9
+      ],
+      [
+        159.1,
+        148.7
+      ]
+    ]
+  },
+  "edge-warp-init-feature-extraction-init": {
+    "line": {
+      "color": "#191a20",
+      "width": 2.19,
+      "dash": null
+    },
+    "points": [
+      [
+        172.7,
+        134.9
+      ],
+      [
+        312.5,
+        134.9
+      ]
+    ]
+  },
+  "edge-target-feature-extraction-init": {
+    "line": {
+      "color": "#bcc7d5",
+      "width": 7.41,
+      "dash": null
+    },
+    "points": [
+      [
+        105.3,
+        231.8
+      ],
+      [
+        312.5,
+        231.8
+      ]
+    ]
+  },
+  "edge-feature-extraction-init-global-correlation-init": {
+    "line": {
+      "color": "#000104",
+      "width": 6.34,
+      "dash": null
+    },
+    "points": [
+      [
+        338.3,
+        134.9
+      ],
+      [
+        373.1,
+        134.9
+      ],
+      [
+        373.1,
+        174.3
+      ],
+      [
+        381.1,
+        174.3
+      ]
+    ]
+  },
+  "edge-feature-extraction-init-global-correlation-init-6": {
+    "line": {
+      "color": "#bac6d5",
+      "width": 7.24,
+      "dash": null
+    },
+    "points": [
+      [
+        338.3,
+        231.8
+      ],
+      [
+        373.1,
+        231.8
+      ],
+      [
+        381.1,
+        174.3
+      ]
+    ]
+  },
+  "edge-global-correlation-init-initial-estimate": {
+    "line": {
+      "color": "#020206",
+      "width": 6.17,
+      "dash": null
+    },
+    "points": [
+      [
+        468.6,
+        174.3
+      ],
+      [
+        477.6,
+        174.3
+      ]
+    ]
+  },
+  "edge-initial-estimate-warp-refine": {
+    "line": {
+      "color": "#010101",
+      "width": 4.57,
+      "dash": null
+    },
+    "points": [
+      [
+        589.5,
+        174.3
+      ],
+      [
+        604.2,
+        174.3
+      ],
+      [
+        604.2,
+        134.9
+      ],
+      [
+        617.8,
+        134.9
+      ]
+    ]
+  },
+  "edge-source-warp-refine": {
+    "line": {
+      "color": "#cecac8",
+      "width": 9.42,
+      "dash": null
+    },
+    "points": [
+      [
+        105.3,
+        145.6
+      ],
+      [
+        120.5,
+        145.6
+      ],
+      [
+        120.5,
+        72.0
+      ],
+      [
+        630.7,
+        72.0
+      ],
+      [
+        630.7,
+        121.9
+      ]
+    ]
+  },
+  "edge-warp-refine-feature-extraction-refine": {
+    "line": {
+      "color": "#5179b5",
+      "width": 11.61,
+      "dash": null
+    },
+    "points": [
+      [
+        644.3,
+        134.9
+      ],
+      [
+        754.9,
+        134.9
+      ]
+    ]
+  },
+  "edge-target-feature-extraction-refine": {
+    "line": {
+      "color": "#000101",
+      "width": 3.36,
+      "dash": null
+    },
+    "points": [
+      [
+        105.3,
+        256.7
+      ],
+      [
+        115.5,
+        260.6
+      ],
+      [
+        115.5,
+        282.8
+      ],
+      [
+        604.2,
+        282.8
+      ],
+      [
+        604.2,
+        231.8
+      ],
+      [
+        754.9,
+        231.8
+      ]
+    ]
+  },
+  "edge-feature-extraction-refine-transformer": {
+    "line": {
+      "color": "#010101",
+      "width": 6.17,
+      "dash": null
+    },
+    "points": [
+      [
+        780.7,
+        134.9
+      ],
+      [
+        814.4,
+        134.9
+      ],
+      [
+        814.4,
+        174.3
+      ],
+      [
+        823.7,
+        174.3
+      ]
+    ]
+  },
+  "edge-feature-extraction-refine-transformer-13": {
+    "line": {
+      "color": "#030303",
+      "width": 6.17,
+      "dash": null
+    },
+    "points": [
+      [
+        780.7,
+        231.8
+      ],
+      [
+        814.4,
+        231.8
+      ],
+      [
+        823.7,
+        174.3
+      ]
+    ]
+  },
+  "edge-transformer-global-correlation-refine": {
+    "line": {
+      "color": "#030303",
+      "width": 5.98,
+      "dash": null
+    },
+    "points": [
+      [
+        959.3,
+        174.3
+      ],
+      [
+        969.7,
+        174.3
+      ]
+    ]
+  },
+  "edge-global-correlation-refine-prediction": {
+    "line": {
+      "color": "#000000",
+      "width": 6.03,
+      "dash": null
+    },
+    "points": [
+      [
+        1056.8,
+        174.3
+      ],
+      [
+        1066.3,
+        174.3
+      ]
+    ]
+  },
+  "edge-prediction-posterior-step": {
+    "line": {
+      "color": "#010101",
+      "width": 5.06,
+      "dash": null
+    },
+    "points": [
+      [
+        1123.1,
+        218.4
+      ],
+      [
+        1123.1,
+        304.6
+      ],
+      [
+        606.4,
+        304.6
+      ],
+      [
+        606.4,
+        403.9
+      ]
+    ]
+  },
+  "edge-noisy-flow-posterior-step": {
+    "line": {
+      "color": "#010101",
+      "width": 4.96,
+      "dash": null
+    },
+    "points": [
+      [
+        546.3,
+        418.4
+      ],
+      [
+        560.6,
+        418.4
+      ]
+    ]
+  },
+  "edge-noisy-flow-initial-estimate": {
+    "line": {
+      "color": "#010203",
+      "width": 5.05,
+      "dash": null
+    },
+    "points": [
+      [
+        457.6,
+        358.2
+      ],
+      [
+        457.6,
+        312.3
+      ],
+      [
+        534.1,
+        312.3
+      ],
+      [
+        534.1,
+        217.3
+      ]
+    ]
+  },
+  "edge-posterior-step-denoised-step": {
+    "line": {
+      "color": "#010100",
+      "width": 5.08,
+      "dash": null
+    },
+    "points": [
+      [
+        652.7,
+        419.2
+      ],
+      [
+        670.7,
+        419.2
+      ]
+    ]
+  },
+  "edge-denoised-step-scene-flow": {
+    "line": null,
+    "points": [
+      [
+        848.3,
+        367.9
+      ],
+      [
+        970.3,
+        367.9
+      ]
+    ]
+  },
+  "label-ftheta-a": {
+    "size": null,
+    "bold": false,
+    "color": "#1f1f1f",
+    "block": null,
+    "lines": []
+  },
+  "label-ftheta-b": {
+    "size": 59.5,
+    "bold": false,
+    "color": "#000000",
+    "block": [
+      2366.4,
+      862.6,
+      62.3,
+      71.1
+    ],
+    "lines": [
+      "fθ"
+    ]
+  },
+  "label-caption-noise": {
+    "size": 51.8,
+    "bold": false,
+    "color": "#000000",
+    "block": [
+      266.7,
+      1269.7,
+      282.6,
+      64.6
+    ],
+    "lines": [
+      "VT ~ N(0, I)"
+    ]
+  },
+  "label-caption-noisy": {
+    "size": 49.7,
+    "bold": false,
+    "color": "#000000",
+    "block": [
+      1175.2,
+      1272.9,
+      65.5,
+      66.2
+    ],
+    "lines": [
+      "Vt"
+    ]
+  },
+  "label-caption-denoised": {
+    "size": 74.1,
+    "bold": false,
+    "color": "#000101",
+    "block": [
+      1940.1,
+      1264.8,
+      124.5,
+      77.5
+    ],
+    "lines": [
+      "Vt-1"
+    ]
+  },
+  "label-caption-scene": {
+    "size": 46.4,
+    "bold": false,
+    "color": "#000000",
+    "block": [
+      2685.8,
+      1268.1,
+      217.2,
+      71.1
+    ],
+    "lines": [
+      "V0 = VGT"
+    ]
+  }
+}

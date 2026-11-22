@@ -1,0 +1,424 @@
+{
+  "group-diffusion": {
+    "box": [
+      550.8,
+      3.8,
+      1051.5,
+      765.5
+    ],
+    "shape": "rounded",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#dbe9f7",
+    "stroke": "#192c64",
+    "stroke_width": 3.5,
+    "radius": 8.5,
+    "dash": null
+  },
+  "group-prediction": {
+    "box": [
+      2373.8,
+      3.8,
+      372.4,
+      765.4
+    ],
+    "shape": "rounded",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fcf4df",
+    "stroke": "#1b274b",
+    "stroke_width": 3.62,
+    "radius": 8.4,
+    "dash": null
+  },
+  "node-input-instances": {
+    "box": [
+      5.8,
+      3.8,
+      403.3,
+      765.3
+    ],
+    "shape": "rounded",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#f6f7f8",
+    "stroke": "#182448",
+    "stroke_width": 3.68,
+    "radius": 8.4,
+    "dash": null,
+    "text": {
+      "size": 52.9,
+      "bold": false,
+      "color": "#000000",
+      "block": [
+        29.1,
+        35.7,
+        356.5,
+        60.3
+      ],
+      "lines": [
+        "Input instances"
+      ]
+    }
+  },
+  "node-regularized-energy": {
+    "box": [
+      580.0,
+      600.0,
+      320.0,
+      148.0
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#dce9f7",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 47.8,
+      "bold": false,
+      "color": "#c07d54",
+      "block": [
+        593.7,
+        617.1,
+        244.1,
+        119.3
+      ],
+      "lines": [
+        "Regularized",
+        "energy"
+      ]
+    }
+  },
+  "node-final-states": {
+    "box": [
+      1796.8,
+      179.8,
+      333.4,
+      396.4
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#d6e3f4",
+    "stroke": "#1b2950",
+    "stroke_width": 3.62,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-mlp": {
+    "box": [
+      2165.3,
+      336.3,
+      137.3,
+      99.3
+    ],
+    "shape": "rounded",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fefeff",
+    "stroke": "#192b61",
+    "stroke_width": 8.66,
+    "radius": 12.7,
+    "dash": null,
+    "text": {
+      "size": 51.7,
+      "bold": false,
+      "color": "#000000",
+      "block": [
+        2176.4,
+        356.6,
+        112.4,
+        61.7
+      ],
+      "lines": [
+        "MLP"
+      ]
+    }
+  },
+  "node-predictions": {
+    "box": [
+      2400.0,
+      200.0,
+      348.0,
+      440.0
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#fcf4df",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": null,
+      "bold": false,
+      "color": "#1f1f1f",
+      "block": null,
+      "lines": []
+    }
+  },
+  "node-diffusivity-inference": {
+    "box": [
+      868.0,
+      965.0,
+      445.0,
+      428.0
+    ],
+    "shape": "rect",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#eef7ed",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 52.1,
+      "bold": false,
+      "color": "#000200",
+      "block": [
+        889.1,
+        1308.3,
+        402.3,
+        63.1
+      ],
+      "lines": [
+        "Diffusivity inference"
+      ]
+    }
+  },
+  "node-state-conservation": {
+    "box": [
+      1459.0,
+      985.0,
+      420.0,
+      413.0
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#e1efde",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 49.4,
+      "bold": false,
+      "color": "#000200",
+      "block": [
+        1475.9,
+        1309.7,
+        398.1,
+        57.6
+      ],
+      "lines": [
+        "State conservation"
+      ]
+    }
+  },
+  "node-state-propagation": {
+    "box": [
+      1869.0,
+      985.5,
+      394.0,
+      412.5
+    ],
+    "shape": "none",
+    "gradient": null,
+    "shadow": null,
+    "fill": "#e1eede",
+    "stroke": null,
+    "stroke_width": 0.0,
+    "radius": 0.0,
+    "dash": null,
+    "text": {
+      "size": 49.4,
+      "bold": false,
+      "color": "#000200",
+      "block": [
+        1876.7,
+        1311.1,
+        363.4,
+        59.0
+      ],
+      "lines": [
+        "State propagation"
+      ]
+    }
+  },
+  "edge-input-instances-diffusion": {
+    "line": {
+      "color": "#192c65",
+      "width": 11.58,
+      "dash": null
+    },
+    "points": [
+      [
+        178.4,
+        170.3
+      ],
+      [
+        240.2,
+        170.3
+      ]
+    ]
+  },
+  "edge-diffusion-final-states": {
+    "line": {
+      "color": "#192b61",
+      "width": 12.8,
+      "dash": null
+    },
+    "points": [
+      [
+        698.7,
+        168.9
+      ],
+      [
+        783.5,
+        168.9
+      ]
+    ]
+  },
+  "edge-final-states-mlp": {
+    "line": {
+      "color": "#1c2e66",
+      "width": 12.83,
+      "dash": null
+    },
+    "points": [
+      [
+        928.9,
+        168.9
+      ],
+      [
+        944.2,
+        168.9
+      ]
+    ]
+  },
+  "edge-mlp-predictions": {
+    "line": {
+      "color": "#182c65",
+      "width": 12.86,
+      "dash": null
+    },
+    "points": [
+      [
+        1004.1,
+        168.9
+      ],
+      [
+        1050.9,
+        168.9
+      ]
+    ]
+  },
+  "edge-diffusivity-inference-state-propagation": {
+    "line": {
+      "color": "#dfeddc",
+      "width": 0.98,
+      "dash": null
+    },
+    "points": [
+      [
+        572.5,
+        473.9
+      ],
+      [
+        619.2,
+        473.9
+      ],
+      [
+        619.2,
+        425.6
+      ],
+      [
+        898.3,
+        425.6
+      ],
+      [
+        898.3,
+        435.3
+      ]
+    ]
+  },
+  "edge-state-propagation-diffusivity-inference": {
+    "line": {
+      "color": "#dfeedd",
+      "width": 7.31,
+      "dash": null
+    },
+    "points": [
+      [
+        915.7,
+        568.2
+      ],
+      [
+        697.7,
+        653.8
+      ],
+      [
+        537.1,
+        611.3
+      ]
+    ]
+  },
+  "edge-regularized-energy-diffusivity-inference": {
+    "line": null,
+    "points": [
+      [
+        311.8,
+        328.2
+      ],
+      [
+        311.8,
+        504.6
+      ],
+      [
+        378.5,
+        504.6
+      ]
+    ]
+  },
+  "label-all-pair": {
+    "size": 51.4,
+    "bold": false,
+    "color": "#000200",
+    "block": [
+      946.0,
+      980.6,
+      312.1,
+      60.3
+    ],
+    "lines": [
+      "All-pair weights"
+    ]
+  },
+  "label-detail-title": {
+    "size": 59.4,
+    "bold": false,
+    "color": "#000100",
+    "block": [
+      950.2,
+      879.1,
+      1072.2,
+      75.4
+    ],
+    "lines": [
+      "Diffusivity inference & propagation (per layer)"
+    ]
+  }
+}

@@ -1,0 +1,440 @@
+{
+  "figo": "0.0.1",
+  "created_at": "2026-11-21T12:31:14+0800",
+  "inputs": {
+    "kind": "idea",
+    "source": "/data/paperharness/devset/figurebench/ideas/2212.09561.md",
+    "sha256": "f5607578a67135e88d733a1606c4d177395797fb087df734e96b606e8a0dadc6",
+    "mask": null,
+    "sketch": null
+  },
+  "options": {
+    "width_cm": 17.5,
+    "aspect_ratio": null,
+    "style": "",
+    "copy_to": null,
+    "font": "tex-gyre-termes",
+    "style_preset": null
+  },
+  "spec": {
+    "sha256": "4637a9d4199ec3d0677a8f0867dd620fd8ffa5ab68bc621fc1b00f34dd7fd746",
+    "by": "agent",
+    "frozen_at": "2026-11-21T12:36:57+0800"
+  },
+  "blueprint": {
+    "candidates": [
+      {
+        "name": "c1",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 0,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "paperbanana-ref/ref_232",
+        "image": "blueprint/candidates/c1.png",
+        "prompt": "blueprint/candidates/c1.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T12:41:55+0800",
+        "screening": {
+          "score": 1.0,
+          "labels": 11,
+          "found": [
+            "node-question",
+            "node-cot-prompts",
+            "node-llm-forward",
+            "node-candidates",
+            "node-rewrite",
+            "node-condition-mask",
+            "node-llm-verify",
+            "node-score",
+            "node-final",
+            "group-forward",
+            "group-backward"
+          ],
+          "partial": [],
+          "missing": [],
+          "crowded": [
+            [
+              "(sampling",
+              "decoding)"
+            ]
+          ],
+          "text_lines": 61
+        }
+      },
+      {
+        "name": "c2",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 1,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "paperbanana-ref/ref_218",
+        "image": "blueprint/candidates/c2.png",
+        "prompt": "blueprint/candidates/c2.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T12:40:31+0800",
+        "screening": {
+          "score": 1.0,
+          "labels": 11,
+          "found": [
+            "node-question",
+            "node-cot-prompts",
+            "node-llm-forward",
+            "node-candidates",
+            "node-rewrite",
+            "node-condition-mask",
+            "node-llm-verify",
+            "node-score",
+            "node-final",
+            "group-forward",
+            "group-backward"
+          ],
+          "partial": [],
+          "missing": [],
+          "crowded": [
+            [
+              "Reasoning ...",
+              "10 apples ..."
+            ],
+            [
+              "10 apples ...",
+              "Adam ... 10"
+            ],
+            [
+              "Adam ... 10",
+              "apples ....??"
+            ],
+            [
+              "(sampling",
+              "decoding)"
+            ]
+          ],
+          "text_lines": 54
+        }
+      },
+      {
+        "name": "c3",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 2,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "paperbanana-ref/ref_69",
+        "image": "blueprint/candidates/c3.png",
+        "prompt": "blueprint/candidates/c3.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T12:41:45+0800",
+        "screening": {
+          "score": 1.0,
+          "labels": 11,
+          "found": [
+            "node-question",
+            "node-cot-prompts",
+            "node-llm-forward",
+            "node-candidates",
+            "node-rewrite",
+            "node-condition-mask",
+            "node-llm-verify",
+            "node-score",
+            "node-final",
+            "group-forward",
+            "group-backward"
+          ],
+          "partial": [],
+          "missing": [],
+          "crowded": [
+            [
+              "Q: ..",
+              "A: ..."
+            ],
+            [
+              "Q: ...",
+              "A: ..."
+            ],
+            [
+              "Jackie ...10 apples",
+              "Adam"
+            ],
+            [
+              "Jackie ...10 apples",
+              "... How many"
+            ],
+            [
+              "Adam",
+              "... How many"
+            ],
+            [
+              "0000 A1: 1",
+              "三0000"
+            ],
+            [
+              "Jackie .. Xapples ...",
+              "Adam .. How many"
+            ],
+            [
+              "三0000",
+              "OA2: 4"
+            ]
+          ],
+          "text_lines": 48
+        }
+      },
+      {
+        "name": "c4",
+        "model": "gemini-3-pro-image-preview",
+        "api": "gemini",
+        "fallback": null,
+        "direction": 3,
+        "parent": null,
+        "feedback": null,
+        "style": "default",
+        "exemplar": "paperbanana-ref/ref_21",
+        "image": "blueprint/candidates/c4.png",
+        "prompt": "blueprint/candidates/c4.txt",
+        "error": null,
+        "attempts": 1,
+        "created_at": "2026-11-21T12:39:27+0800",
+        "screening": {
+          "score": 1.0,
+          "labels": 11,
+          "found": [
+            "node-question",
+            "node-cot-prompts",
+            "node-llm-forward",
+            "node-candidates",
+            "node-rewrite",
+            "node-condition-mask",
+            "node-llm-verify",
+            "node-score",
+            "node-final",
+            "group-forward",
+            "group-backward"
+          ],
+          "partial": [],
+          "missing": [],
+          "crowded": [
+            [
+              "(sampling",
+              "decoding)"
+            ]
+          ],
+          "text_lines": 46
+        }
+      }
+    ],
+    "chosen": "c2",
+    "rounds": [
+      {
+        "question": "q-blueprint-1",
+        "options": [
+          "c1",
+          "c2",
+          "c3",
+          "c4"
+        ],
+        "chose": "c2"
+      }
+    ],
+    "chosen_by": "user"
+  },
+  "layout": {
+    "sha256": "601df273fb07b449ed9907e9d8dc9381d47ab5219bbed41900d648fc33710cd5",
+    "frozen_at": "2026-11-21T12:47:04+0800"
+  },
+  "sessions": [
+    {
+      "phase": "spec",
+      "run_id": "20261121-123114-spec",
+      "planner": "pi",
+      "model": "commonstack/anthropic/claude-opus-5-5",
+      "elapsed_s": 414.38,
+      "agent": "success",
+      "agent_error": null,
+      "gate_passed": true,
+      "gate_refusals": 0,
+      "cost_usd": 0.9051260000000001
+    },
+    {
+      "phase": "draw",
+      "run_id": "20261121-124233-draw",
+      "planner": "pi",
+      "model": "commonstack/anthropic/claude-opus-5-5",
+      "elapsed_s": 1579.22,
+      "agent": "success",
+      "agent_error": null,
+      "gate_passed": true,
+      "gate_refusals": 0,
+      "cost_usd": 2.0439244000000003
+    }
+  ],
+  "result": {
+    "status": "passed",
+    "revision": 14,
+    "verdict": {
+      "passed": true,
+      "counts": {
+        "error": 0,
+        "warning": 2,
+        "info": 0
+      },
+      "classes": {
+        "coverage": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        },
+        "layout": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 2
+        },
+        "size": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        },
+        "assets": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        },
+        "export": {
+          "passed": true,
+          "errors": 0,
+          "warnings": 0
+        }
+      },
+      "revision": 14,
+      "findings": [
+        {
+          "check": "edge_crossing",
+          "severity": "warning",
+          "message": "edge-candidates-rewrite and edge-question-condition-mask cross 1 time(s), first at (477, 346).",
+          "ids": [
+            "edge-candidates-rewrite",
+            "edge-question-condition-mask"
+          ]
+        },
+        {
+          "check": "blueprint_regions",
+          "severity": "warning",
+          "message": "The figure differs from the blueprint in 3 region(s): blueprint [803, 171, 57, 171]: the colors here differ from the blueprint's; blueprint [401, 1422, 172, 57]: the colors here differ from the blueprint's; blueprint [2236, 1422, 172, 57]: the colors here differ from the blueprint's. Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with place_crop, or redraw it."
+        }
+      ]
+    },
+    "agent_finish": {
+      "status": "success",
+      "summary": "figure.svg (1200 x 674) is finished and passes the gate. Two warnings remain, and I answered all three review rounds.\n\n**Layout.**\n- **Step 1 (top left):** Question, CoT prompts, LLM (sampling decoding) and Candidate answers.\n- **Step 2 panel (top right):** the Verification stage box and the Final answer box.\n- **Yellow inset (bottom):** opens up the Verification stage. It holds Rewritten conclusion → Condition Mask Verification → LLM (self-verification) → Verification score, and the score box feeds Final answer through the \"highest score\" arrow.\n- **Arrows:** all 9 spec relations are drawn, with their labels.\n\n**Fixed after review:**\n- **Same LLM look:** both LLM blocks are sky-blue so they read as one model (the blueprint has one orange and one green).\n- **Candidate answers → Rewritten conclusion:** a short arrow that runs down, left through the gap between the bands, then into Rewritten conclusion.\n- **Caption on the inset:** the yellow inset carries a Step 2 caption.\n- **Score tallies:** the Verification score box is drawn in vector, with one bar for A1 and exactly four for A2.\n\n**Declined twice:** the reviewer asked to drop the Verification stage box and the top Step 2 frame. I kept them because the blueprint you chose draws them, with the bottom panel as the zoomed-in view of that stage.\n\n**Where it departs from the blueprint, and why:**\n- **Step 2 group and title:** the gate allows only the two spec groups, so the spec's Step 2 group is the bottom inset. The top-right frame, the orange chevron and the brain icon are plain decoration.\n- **Redrawn vs. cropped:** the masked question card (the '10' is now a green-highlighted 'X' slot), the Final answer box and the score box are drawn as shapes and text. The other illustrations are blueprint crops.\n- **Captions dropped:** the blueprint's captions under the inset boxes repeat the box titles, so I left them out.\n\n**Remaining issues:**\n- **Crossing warning:** the rerouted arrow crosses the dashed \"mask condition\" arrow once.\n- **Region warning:** the gate flags colour differences in two strips along the bottom of the inset, where the captions were, and in a small area of the top-left panel near the forward LLM block.\n- **Green patch:** the verifier picture keeps its green background inside the sky-blue box."
+    },
+    "agent_error": null,
+    "gate_refusals": 0,
+    "exports": [
+      "exports/figure.pdf",
+      "exports/figure.png"
+    ],
+    "copied_to": null,
+    "delivered_at": "2026-11-21T13:08:54+0800"
+  },
+  "decision": null,
+  "pi_session": "/home/xin/.pi/agent/sessions/--home-xin-codes-PaperHarness--/2026-11-21T04-30-09-698Z_01a1fc5e-6f21-705c-b7f2-f88e630518da.jsonl",
+  "summary": {
+    "rounds": 1,
+    "sha256": "d026fad47adb4875223d778e355c6140d2d9c94735f923ba8ca6ad681c3eb989",
+    "confirmed": true,
+    "by": "user",
+    "correction": null
+  },
+  "review": {
+    "rounds": [
+      {
+        "revision": 10,
+        "points": [
+          "The forward LLM block is orange while the self-verification LLM block is green, so they read as two different models; give both the same sky-blue model style to show they are one model.",
+          "The faint dash-dot line into 'Rewritten conclusion' starts at the A2 '2' card, yet the rewritten sentence uses A1's '18'; draw it as a clear flow arrow from the candidate answers (or from A1) into the rewrite step.",
+          "The yellow lower panel with the actual verification steps has no title, and Step 2 instead holds a 'Verification stage' box that is not in the spec; label the yellow panel as Step 2: Backward Verification, or link it to Step 2 explicitly."
+        ],
+        "notes": [
+          "The candidates-to-rewrite and verification-stage-to-panel connectors cut diagonally right-to-left across the figure; reroute them so the reading direction stays clean.",
+          "The 'LLM (self-verification)' block lacks the repeat glyph for repeated sampling that the spec asks for; add a small repeat icon like the dice on the forward LLM."
+        ],
+        "answers": [
+          {
+            "point": 1,
+            "action": "fixed",
+            "reason": "Both LLM blocks now share the same sky-blue fill and blue-grey outline."
+          },
+          {
+            "point": 2,
+            "action": "fixed",
+            "reason": "The candidates → rewrite link is now a solid, thicker arrow with a larger head. It starts from the middle of the Candidate answers bottom edge, not under the A2 card."
+          },
+          {
+            "point": 3,
+            "action": "fixed",
+            "reason": "Added a bold orange caption inside the yellow panel: 'Step 2: Backward Verification (inside the Verification stage)'. The callout lines already tie the panel to the Verification stage box, which the blueprint draws."
+          }
+        ]
+      },
+      {
+        "revision": 11,
+        "points": [
+          "The 'Verification stage' block and its top-right 'Step 2: Backward Verification' frame are not in the spec, and they duplicate the bottom Step 2 panel; drop the placeholder block and keep a single Step 2 group whose verification score feeds the final answer.",
+          "The candidates → Rewritten conclusion arrow is a long diagonal running right-to-left across the figure, which breaks the left-to-right reading; reroute it as a short, clear path, for example straight down and then into the left edge of the bottom row."
+        ],
+        "notes": [
+          "The LLM (self-verification) block lacks the small repeat glyph the spec asks for to show repeated sampling; add one, matching the dice glyph on the forward LLM.",
+          "The olive-green Verification stage block and arrows clash with the blue, salmon and gold palette used everywhere else; once the block is removed, keep the arrow colors consistent with the rest of the figure.",
+          "The Rewritten conclusion card holds mostly empty space below its small pink sentence, while the Condition Mask card is dense; narrow or rebalance the card widths in the bottom row.",
+          "The dash-dot leader from the Verification stage down to the bottom panel, and the bottom panel's '(inside the Verification stage)' caption, are clutter that only exist because of the duplicate stage; remove them."
+        ],
+        "answers": [
+          {
+            "point": 1,
+            "action": "declined",
+            "reason": "The blueprint the user chose draws exactly this: a 'Verification stage' block in a top-right Step 2 panel, zoomed into the bottom panel by callout lines. The bottom panel is the spec's Step 2 group and its Verification score already feeds Final answer. The panel now carries a caption tying it to the stage."
+          },
+          {
+            "point": 2,
+            "action": "fixed",
+            "reason": "Rerouted as a short orthogonal path: straight down from Candidate answers, left along the gap between the bands, then down into the top of Rewritten conclusion."
+          }
+        ]
+      },
+      {
+        "revision": 12,
+        "points": [
+          "The top-right 'Verification stage' block and its chevron/olive arrow to 'Final answer' form a second path that bypasses the detailed bottom panel, and 'Step 2' is labelled twice; drop the abstract block (or make it a plain header) so the only route to 'Final answer' is Rewritten conclusion → Condition Mask → LLM → Verification score.",
+          "In 'Verification score', A2 is labelled 4 but its tally shows two crossed groups (about 8–10 strokes); draw exactly four tally bars to match the score."
+        ],
+        "notes": [
+          "The 'Condition Mask Verification' card does not show the appended new condition 'Jackie has 18 apples more than Adam'; add that sentence, highlighted in the same rose color, so the 'new condition' arrow visibly lands in the card.",
+          "The 'LLM (self-verification)' block lacks the small repeat glyph that the spec calls for to indicate repeated sampling, though the forward LLM block has its dice; add a matching repeat icon.",
+          "The flow arrows use five unrelated colors (blue, olive, salmon-red, gray, green gradient); use one neutral color for main-flow arrows and keep color only for the A1/A2 encoding.",
+          "The bottom panel caption 'Step 2: Backward Verification (inside the Verification stage)' is wordy and sits at the panel's bottom edge; shorten it and move it to the top-left, matching the other group titles."
+        ],
+        "answers": [
+          {
+            "point": 1,
+            "action": "declined",
+            "reason": "The blueprint the user chose draws this structure: a top-right Step 2 panel with a 'Verification stage' block and an arrow to Final answer, zoomed into the bottom panel by a callout line. The bottom panel is captioned as the inside of that stage, and Verification score feeds Final answer, so the stage block stands for the detailed path rather than bypassing it."
+          },
+          {
+            "point": 2,
+            "action": "fixed",
+            "reason": "Replaced the cropped tally picture with vector content: A1 has one orange bar and A2 has exactly four green bars."
+          }
+        ]
+      }
+    ]
+  }
+}

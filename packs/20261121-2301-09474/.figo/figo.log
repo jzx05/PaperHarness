@@ -1,0 +1,11 @@
+13:57:31 INFO [figo.runner] spec session: pi starting (10 tools)
+14:10:42 INFO [figo.runner] spec session ended after 790 s: gate passed, agent success
+14:10:42 INFO [figo.blueprint] drawing 4 candidate(s)
+14:13:08 INFO [figo.imagegen] gemini-3-pro-image-preview image 16:9 in 146 s
+14:13:11 INFO [figo.imagegen] gemini-3-pro-image-preview image 16:9 in 150 s
+14:13:31 INFO [figo.imagegen] gemini-3-pro-image-preview image 16:9 in 170 s
+14:14:22 INFO [figo.imagegen] gemini-3-pro-image-preview image 16:9 in 221 s
+14:16:56 INFO [figo.blueprint] blueprint: c1 (user)
+14:16:57 INFO [figo.runner] draw session: pi starting (19 tools)
+14:29:46 INFO [figo.runner] draw session ended after 768 s: gate passed, agent success
+14:29:46 INFO [figo.pipeline] kept the images of 3 of 5 revisions (4 MB freed)

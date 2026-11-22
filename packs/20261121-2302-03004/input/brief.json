@@ -1,0 +1,18 @@
+{
+  "finished": false,
+  "finished_by": null,
+  "answers": [
+    {
+      "id": "q-aspect",
+      "answer": "1.78 (16:9)",
+      "option": 0,
+      "accepted_default": false
+    },
+    {
+      "id": "q-focus",
+      "answer": "Fixed ETF classifier as pre-assigned target, shared across sessions",
+      "option": 0,
+      "accepted_default": false
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+13:34:34 INFO [figo.runner] spec session: pi starting (10 tools)
+13:40:42 INFO [figo.runner] spec session ended after 368 s: gate passed, agent success
+13:40:42 INFO [figo.blueprint] drawing 4 candidate(s)
+13:41:10 WARNING [figo.blueprint] c1 attempt 1 (https://runapi.host/v1beta) failed: HTTP 403: {"error":{"code":403,"message":"用户额度不足, 剩余额度: ＄-0.042584 (request id: 20261120134049108839493uKTeKgsg)","param":"","type":"upstream_error"}}
+13:41:11 WARNING [figo.blueprint] c4 attempt 1 (https://runapi.host/v1beta) failed: HTTP 403: {"error":{"code":403,"message":"用户额度不足, 剩余额度: ＄-0.042584 (request id: 202611201340493833356961PhqoWTx)","param":"","type":"upstream_error"}}
+13:43:00 INFO [figo.imagegen] gemini-3-pro-image-preview image 21:9 in 138 s
+13:43:30 INFO [figo.imagegen] gemini-3-pro-image-preview image 21:9 in 139 s
+13:44:05 INFO [figo.imagegen] gemini-3-pro-image-preview image 21:9 in 203 s
+13:44:38 INFO [figo.imagegen] gemini-3-pro-image-preview image 21:9 in 209 s
+13:45:23 INFO [figo.blueprint] blueprint: c3 (user)
+13:45:25 INFO [figo.runner] draw session: pi starting (19 tools)
+15:42:40 INFO [figo.runner] draw session ended after 2018 s: gate passed, agent success
+15:42:40 INFO [figo.pipeline] kept the images of 5 of 20 revisions (43 MB freed)

@@ -1,0 +1,905 @@
+{
+  "canvas": [
+    1200.0,
+    674.0
+  ],
+  "objects": [
+    {
+      "id": "group-diffusion",
+      "role": "group",
+      "tag": "g",
+      "texts": [
+        "Energy-constrained diffusion (× K layers)",
+        "Regularized / energy"
+      ],
+      "bbox": [
+        240.2,
+        1.6,
+        458.5,
+        335.9
+      ],
+      "frame": [
+        240.2,
+        1.6,
+        458.5,
+        335.9
+      ]
+    },
+    {
+      "id": "illus-layer-stack",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        292.2,
+        51.8,
+        392.4,
+        228.2
+      ],
+      "parent": "group-diffusion",
+      "source": "blueprint/blueprint.png#xywh=670,118,900,520"
+    },
+    {
+      "id": "illus-energy-curve",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        388.1,
+        245.7,
+        296.5,
+        70.2
+      ],
+      "parent": "group-diffusion",
+      "source": "blueprint/blueprint.png#xywh=890,560,680,160"
+    },
+    {
+      "id": "node-regularized-energy",
+      "role": "node",
+      "tag": "g",
+      "label": "Regularized energy",
+      "texts": [
+        "Regularized / energy"
+      ],
+      "bbox": [
+        252.9,
+        263.3,
+        139.5,
+        64.9
+      ],
+      "frame": [
+        252.9,
+        263.3,
+        139.5,
+        64.9
+      ],
+      "parent": "group-diffusion"
+    },
+    {
+      "id": "group-prediction",
+      "role": "group",
+      "tag": "g",
+      "texts": [
+        "Prediction",
+        "Predictions"
+      ],
+      "bbox": [
+        1035.1,
+        1.7,
+        163.1,
+        335.8
+      ],
+      "frame": [
+        1035.1,
+        1.7,
+        162.4,
+        335.8
+      ]
+    },
+    {
+      "id": "node-predictions",
+      "role": "node",
+      "tag": "g",
+      "label": "Predictions",
+      "texts": [
+        "Predictions"
+      ],
+      "bbox": [
+        1046.5,
+        87.8,
+        151.7,
+        193.1
+      ],
+      "frame": [
+        1046.5,
+        87.8,
+        151.7,
+        193.1
+      ],
+      "parent": "group-prediction"
+    },
+    {
+      "id": "illus-pred-dots",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        1050.9,
+        92.1,
+        143.9,
+        153.6
+      ],
+      "parent": "node-predictions",
+      "source": "blueprint/blueprint.png#xywh=2410,210,330,350"
+    },
+    {
+      "id": "node-input-instances",
+      "role": "node",
+      "tag": "g",
+      "label": "Input instances",
+      "texts": [
+        "Input instances"
+      ],
+      "bbox": [
+        2.5,
+        1.7,
+        175.9,
+        335.8
+      ],
+      "frame": [
+        2.5,
+        1.7,
+        175.9,
+        335.8
+      ]
+    },
+    {
+      "id": "illus-input-dots",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        19.6,
+        83.4,
+        143.9,
+        184.3
+      ],
+      "parent": "node-input-instances",
+      "source": "blueprint/blueprint.png#xywh=45,190,330,420"
+    },
+    {
+      "id": "node-final-states",
+      "role": "node",
+      "tag": "g",
+      "label": "Final instance states",
+      "texts": [
+        "Final instance / states"
+      ],
+      "bbox": [
+        783.5,
+        78.9,
+        145.4,
+        173.9
+      ],
+      "frame": [
+        783.5,
+        78.9,
+        145.4,
+        173.9
+      ]
+    },
+    {
+      "id": "illus-final-dots",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        798.0,
+        94.3,
+        129.9,
+        144.8
+      ],
+      "parent": "node-final-states",
+      "source": "blueprint/blueprint.png#xywh=1830,215,298,330"
+    },
+    {
+      "id": "node-mlp",
+      "role": "node",
+      "tag": "g",
+      "label": "MLP",
+      "texts": [
+        "MLP"
+      ],
+      "bbox": [
+        944.2,
+        147.6,
+        59.9,
+        43.6
+      ],
+      "frame": [
+        944.2,
+        147.6,
+        59.9,
+        43.6
+      ]
+    },
+    {
+      "id": "node-diffusivity-inference",
+      "role": "node",
+      "tag": "g",
+      "label": "Diffusivity inference",
+      "texts": [
+        "Diffusivity inference"
+      ],
+      "bbox": [
+        378.5,
+        423.4,
+        194.0,
+        187.8
+      ],
+      "frame": [
+        378.5,
+        423.4,
+        194.0,
+        187.8
+      ]
+    },
+    {
+      "id": "illus-heatmap",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        382.8,
+        444.1,
+        186.2,
+        128.6
+      ],
+      "parent": "node-diffusivity-inference",
+      "source": "blueprint/blueprint.png#xywh=878,1012,427,293"
+    },
+    {
+      "id": "node-state-conservation",
+      "role": "node",
+      "tag": "g",
+      "label": "State conservation",
+      "texts": [
+        "State conservation"
+      ],
+      "bbox": [
+        636.2,
+        432.2,
+        183.1,
+        181.2
+      ],
+      "frame": [
+        636.2,
+        432.2,
+        183.1,
+        181.2
+      ]
+    },
+    {
+      "id": "illus-conservation",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        649.7,
+        434.4,
+        150.4,
+        136.9
+      ],
+      "parent": "node-state-conservation",
+      "source": "blueprint/blueprint.png#xywh=1490,990,345,312"
+    },
+    {
+      "id": "node-state-propagation",
+      "role": "node",
+      "tag": "g",
+      "label": "State propagation",
+      "texts": [
+        "State propagation"
+      ],
+      "bbox": [
+        815.0,
+        432.4,
+        171.8,
+        181.0
+      ],
+      "frame": [
+        815.0,
+        432.4,
+        171.8,
+        181.0
+      ]
+    },
+    {
+      "id": "illus-propagation",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        824.1,
+        435.3,
+        146.1,
+        133.0
+      ],
+      "parent": "node-state-propagation",
+      "source": "blueprint/blueprint.png#xywh=1890,992,335,303"
+    },
+    {
+      "id": "edge-input-instances-diffusion",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        178.4,
+        170.3,
+        61.8,
+        0.0
+      ],
+      "edge_from": "node-input-instances",
+      "edge_to": "group-diffusion",
+      "endpoints": [
+        [
+          178.4,
+          170.3
+        ],
+        [
+          240.2,
+          170.3
+        ]
+      ],
+      "route": [
+        [
+          178.4,
+          170.3
+        ],
+        [
+          240.2,
+          170.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-diffusion-final-states",
+      "role": "edge",
+      "tag": "g",
+      "label": "after K layers",
+      "texts": [
+        "after K layers"
+      ],
+      "bbox": [
+        698.7,
+        168.9,
+        84.8,
+        0.0
+      ],
+      "edge_from": "group-diffusion",
+      "edge_to": "node-final-states",
+      "endpoints": [
+        [
+          698.7,
+          168.9
+        ],
+        [
+          783.5,
+          168.9
+        ]
+      ],
+      "route": [
+        [
+          698.7,
+          168.9
+        ],
+        [
+          783.5,
+          168.9
+        ]
+      ]
+    },
+    {
+      "id": "edge-final-states-mlp",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        928.9,
+        168.9,
+        15.3,
+        0.0
+      ],
+      "edge_from": "node-final-states",
+      "edge_to": "node-mlp",
+      "endpoints": [
+        [
+          928.9,
+          168.9
+        ],
+        [
+          944.2,
+          168.9
+        ]
+      ],
+      "route": [
+        [
+          928.9,
+          168.9
+        ],
+        [
+          944.2,
+          168.9
+        ]
+      ]
+    },
+    {
+      "id": "edge-mlp-predictions",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        1004.1,
+        168.9,
+        46.8,
+        0.0
+      ],
+      "edge_from": "node-mlp",
+      "edge_to": "node-predictions",
+      "endpoints": [
+        [
+          1004.1,
+          168.9
+        ],
+        [
+          1050.9,
+          168.9
+        ]
+      ],
+      "route": [
+        [
+          1004.1,
+          168.9
+        ],
+        [
+          1050.9,
+          168.9
+        ]
+      ]
+    },
+    {
+      "id": "edge-diffusivity-inference-state-propagation",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        572.5,
+        425.6,
+        325.8,
+        48.3
+      ],
+      "edge_from": "node-diffusivity-inference",
+      "edge_to": "node-state-propagation",
+      "endpoints": [
+        [
+          572.5,
+          473.9
+        ],
+        [
+          898.3,
+          435.3
+        ]
+      ],
+      "route": [
+        [
+          572.5,
+          473.9
+        ],
+        [
+          616.5,
+          473.9
+        ],
+        [
+          619.2,
+          472.6
+        ],
+        [
+          619.2,
+          428.6
+        ],
+        [
+          620.2,
+          425.6
+        ],
+        [
+          896.0,
+          425.6
+        ],
+        [
+          898.3,
+          427.3
+        ],
+        [
+          898.3,
+          435.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-state-propagation-diffusivity-inference",
+      "role": "edge",
+      "tag": "g",
+      "label": "next layer",
+      "texts": [
+        "next layer"
+      ],
+      "bbox": [
+        537.1,
+        568.2,
+        378.6,
+        86.4
+      ],
+      "edge_from": "node-state-propagation",
+      "edge_to": "node-diffusivity-inference",
+      "endpoints": [
+        [
+          915.7,
+          568.2
+        ],
+        [
+          537.1,
+          611.3
+        ]
+      ],
+      "route": [
+        [
+          915.7,
+          568.2
+        ],
+        [
+          821.5,
+          611.5
+        ],
+        [
+          773.7,
+          631.8
+        ],
+        [
+          751.3,
+          640.1
+        ],
+        [
+          728.5,
+          647.3
+        ],
+        [
+          713.0,
+          651.2
+        ],
+        [
+          697.3,
+          653.8
+        ],
+        [
+          685.4,
+          654.6
+        ],
+        [
+          669.4,
+          654.0
+        ],
+        [
+          653.6,
+          651.9
+        ],
+        [
+          634.2,
+          647.6
+        ],
+        [
+          600.0,
+          636.5
+        ],
+        [
+          552.1,
+          616.6
+        ],
+        [
+          537.1,
+          611.3
+        ]
+      ]
+    },
+    {
+      "id": "edge-regularized-energy-diffusivity-inference",
+      "role": "edge",
+      "tag": "g",
+      "label": "guides",
+      "texts": [
+        "guides"
+      ],
+      "bbox": [
+        311.8,
+        328.2,
+        66.7,
+        176.4
+      ],
+      "edge_from": "node-regularized-energy",
+      "edge_to": "node-diffusivity-inference",
+      "endpoints": [
+        [
+          311.8,
+          328.2
+        ],
+        [
+          378.5,
+          504.6
+        ]
+      ],
+      "route": [
+        [
+          311.8,
+          328.2
+        ],
+        [
+          311.8,
+          503.6
+        ],
+        [
+          314.7,
+          504.6
+        ],
+        [
+          378.5,
+          504.6
+        ]
+      ]
+    },
+    {
+      "id": "layer-text",
+      "role": "element",
+      "tag": "g",
+      "texts": [
+        "All-pair weights",
+        "Diffusivity inference & propagation (per layer)"
+      ],
+      "bbox": [
+        12.9,
+        5.0,
+        1162.5,
+        643.9
+      ]
+    },
+    {
+      "id": "label-diffusion",
+      "role": "label",
+      "tag": "g",
+      "label": "Energy-constrained diffusion (× K layers)",
+      "texts": [
+        "Energy-constrained diffusion (× K layers)"
+      ],
+      "bbox": [
+        268.6,
+        7.6,
+        430.0,
+        34.0
+      ],
+      "parent": "group-diffusion"
+    },
+    {
+      "id": "label-prediction",
+      "role": "label",
+      "tag": "g",
+      "label": "Prediction",
+      "texts": [
+        "Prediction"
+      ],
+      "bbox": [
+        1059.7,
+        5.0,
+        110.0,
+        35.0
+      ],
+      "parent": "group-prediction"
+    },
+    {
+      "id": "label-all-pair",
+      "role": "label",
+      "tag": "g",
+      "label": "All-pair weights",
+      "texts": [
+        "All-pair weights"
+      ],
+      "bbox": [
+        412.5,
+        423.0,
+        162.0,
+        33.0
+      ]
+    },
+    {
+      "id": "label-detail-title",
+      "role": "label",
+      "tag": "g",
+      "label": "Diffusivity inference & propagation (per layer)",
+      "texts": [
+        "Diffusivity inference & propagation (per layer)"
+      ],
+      "bbox": [
+        414.3,
+        378.6,
+        528.0,
+        38.0
+      ]
+    }
+  ],
+  "text_runs": 15,
+  "texts": [
+    {
+      "text": "Energy-constrained diffusion (× K layers)",
+      "bbox": [
+        268.6,
+        7.6,
+        430.0,
+        34.0
+      ],
+      "font_size": 25.5,
+      "owner": "label-diffusion"
+    },
+    {
+      "text": "Prediction",
+      "bbox": [
+        1059.7,
+        5.0,
+        110.0,
+        35.0
+      ],
+      "font_size": 26.3,
+      "owner": "label-prediction"
+    },
+    {
+      "text": "Input instances",
+      "bbox": [
+        12.9,
+        8.5,
+        155.0,
+        33.0
+      ],
+      "font_size": 25,
+      "owner": "node-input-instances"
+    },
+    {
+      "text": "Regularized / energy",
+      "bbox": [
+        252.6,
+        264.5,
+        119.0,
+        57.1
+      ],
+      "font_size": 22.6,
+      "owner": "node-regularized-energy"
+    },
+    {
+      "text": "Final instance / states",
+      "bbox": [
+        788.2,
+        134.7,
+        136.0,
+        55.4
+      ],
+      "font_size": 22,
+      "owner": "node-final-states"
+    },
+    {
+      "text": "MLP",
+      "bbox": [
+        949.0,
+        149.5,
+        49.0,
+        33.0
+      ],
+      "font_size": 24.4,
+      "owner": "node-mlp"
+    },
+    {
+      "text": "Predictions",
+      "bbox": [
+        1069.4,
+        166.3,
+        106.0,
+        29.0
+      ],
+      "font_size": 22,
+      "owner": "node-predictions"
+    },
+    {
+      "text": "Diffusivity inference",
+      "bbox": [
+        373.9,
+        567.4,
+        203.0,
+        33.0
+      ],
+      "font_size": 24.6,
+      "owner": "node-diffusivity-inference"
+    },
+    {
+      "text": "State conservation",
+      "bbox": [
+        641.4,
+        567.6,
+        178.0,
+        32.0
+      ],
+      "font_size": 23.4,
+      "owner": "node-state-conservation"
+    },
+    {
+      "text": "State propagation",
+      "bbox": [
+        812.1,
+        568.6,
+        171.0,
+        32.0
+      ],
+      "font_size": 23.4,
+      "owner": "node-state-propagation"
+    },
+    {
+      "text": "after K layers",
+      "bbox": [
+        670.2,
+        116.7,
+        136.0,
+        33.0
+      ],
+      "font_size": 24.4,
+      "owner": "edge-diffusion-final-states"
+    },
+    {
+      "text": "next layer",
+      "bbox": [
+        647.4,
+        612.9,
+        106.0,
+        36.0
+      ],
+      "font_size": 26.7,
+      "owner": "edge-state-propagation-diffusivity-inference"
+    },
+    {
+      "text": "guides",
+      "bbox": [
+        258.1,
+        404.3,
+        42.0,
+        20.0
+      ],
+      "font_size": 15,
+      "owner": "edge-regularized-energy-diffusivity-inference"
+    },
+    {
+      "text": "All-pair weights",
+      "bbox": [
+        412.5,
+        423.0,
+        162.0,
+        33.0
+      ],
+      "font_size": 24.3,
+      "owner": "label-all-pair"
+    },
+    {
+      "text": "Diffusivity inference & propagation (per layer)",
+      "bbox": [
+        414.3,
+        378.6,
+        528.0,
+        38.0
+      ],
+      "font_size": 28.1,
+      "owner": "label-detail-title"
+    }
+  ],
+  "duplicate_ids": [],
+  "unnamed_semantic": [],
+  "assets": [
+    "assets/blueprint/illus-layer-stack.png",
+    "assets/blueprint/illus-energy-curve.png",
+    "assets/blueprint/illus-pred-dots.png",
+    "assets/blueprint/illus-input-dots.png",
+    "assets/blueprint/illus-final-dots.png",
+    "assets/blueprint/illus-heatmap.png",
+    "assets/blueprint/illus-conservation.png",
+    "assets/blueprint/illus-propagation.png"
+  ],
+  "warnings": []
+}

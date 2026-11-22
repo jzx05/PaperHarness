@@ -1,0 +1,57 @@
+{
+  "phase": "spec",
+  "run_id": "20261120-133434-spec",
+  "planner": "pi",
+  "model": null,
+  "pack": "/home/xin/codes/PaperHarness/packs/20261120-2403-05327-r2",
+  "elapsed_s": 367.98,
+  "agent_finish": {
+    "status": "success",
+    "summary": "figure_spec.json frozen: reverse diffusion process for scene flow plus the detailed two-stage denoising block f_θ (Warp → shared Feature Extraction → Global Correlation → V̂_init; Warp → second shared Feature Extraction → Local-Global-Cross Transformer → Global Correlation → V̂_pred → Update μ̃_t). 16 components, 18 relations, 4 groups, aspect 2.33. Four image prompts (pipeline-inset, stage panels, stacked rows, mirrored branches), each with a kept exemplar. Per user: reverse process only (no forward process/loss), focus on the two-stage design, Global Correlation kept as a labelled box."
+  },
+  "agent_error": null,
+  "verdict": {
+    "passed": true,
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 0
+    },
+    "classes": {},
+    "revision": null,
+    "findings": []
+  },
+  "gate_refusals": 0,
+  "revisions": {
+    "baseline": null,
+    "final": null,
+    "created": 0,
+    "total": 0
+  },
+  "tool_calls": {
+    "paper_outline": 1,
+    "read_skill": 8,
+    "read_paper": 2,
+    "ask_user": 3,
+    "confirm_brief": 1,
+    "find_exemplars": 4,
+    "view_exemplar": 4,
+    "use_exemplars": 1,
+    "submit_spec": 1,
+    "finish": 1
+  },
+  "planner_stats": {
+    "backend": "pi",
+    "elapsed_s": 368.0,
+    "turns_used": 18,
+    "total_cost_usd": 0.8713886,
+    "usage": {
+      "input": 38,
+      "output": 17909,
+      "cacheRead": 639483,
+      "cacheWrite": 77032
+    },
+    "model": "commonstack/anthropic/claude-opus-5-5",
+    "session_file": "/home/xin/.pi/agent/sessions/--home-xin-codes-PaperHarness--/2026-11-20T05-34-27-884Z_01a1f772-f22b-70cd-9f96-ae4773cf3531.jsonl"
+  }
+}

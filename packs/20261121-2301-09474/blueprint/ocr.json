@@ -1,0 +1,195 @@
+{
+  "blueprint": "c1",
+  "lines": [
+    {
+      "text": "Input instances",
+      "box": [
+        29.1,
+        35.7,
+        356.5,
+        60.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Energy-constrained diffusion (× K layers)",
+      "box": [
+        615.9,
+        34.3,
+        918.3,
+        63.1
+      ],
+      "score": 0.997
+    },
+    {
+      "text": "Predictions",
+      "box": [
+        2430.2,
+        30.2,
+        259.4,
+        63.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Final instance",
+      "box": [
+        1803.2,
+        38.4,
+        319.0,
+        61.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "states",
+      "box": [
+        1889.2,
+        102.9,
+        148.4,
+        57.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "after K",
+      "box": [
+        1618.7,
+        255.1,
+        148.4,
+        59.0
+      ],
+      "score": 0.994
+    },
+    {
+      "text": "layers",
+      "box": [
+        1621.5,
+        305.8,
+        137.3,
+        64.5
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "MLP",
+      "box": [
+        2176.4,
+        356.6,
+        112.4,
+        61.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Regularized",
+      "box": [
+        593.7,
+        617.1,
+        244.1,
+        61.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "energy",
+      "box": [
+        639.5,
+        670.6,
+        151.2,
+        65.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Diffusivity inference & propagation (per layer)",
+      "box": [
+        950.2,
+        879.1,
+        1072.2,
+        75.4
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "All-pair weights",
+      "box": [
+        946.0,
+        980.6,
+        312.1,
+        60.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "guides",
+      "box": [
+        1315.0,
+        1067.0,
+        152.6,
+        71.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "N×N",
+      "box": [
+        886.4,
+        1124.6,
+        102.6,
+        50.7
+      ],
+      "score": 0.992
+    },
+    {
+      "text": "N×N",
+      "box": [
+        1052.8,
+        1265.8,
+        101.3,
+        50.7
+      ],
+      "score": 0.993
+    },
+    {
+      "text": "Diffusivity inference",
+      "box": [
+        889.1,
+        1308.3,
+        402.3,
+        63.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State conservation",
+      "box": [
+        1475.9,
+        1309.7,
+        398.1,
+        57.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "State propagation",
+      "box": [
+        1876.7,
+        1311.1,
+        363.4,
+        59.0
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "next layer",
+      "box": [
+        1500.8,
+        1413.9,
+        210.8,
+        65.8
+      ],
+      "score": 0.989
+    }
+  ]
+}

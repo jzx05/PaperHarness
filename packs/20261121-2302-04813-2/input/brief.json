@@ -1,0 +1,12 @@
+{
+  "finished": false,
+  "finished_by": null,
+  "answers": [
+    {
+      "id": "q-aspect",
+      "answer": "1.78 (16:9)",
+      "option": 0,
+      "accepted_default": false
+    }
+  ]
+}

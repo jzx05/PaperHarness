@@ -1,0 +1,39 @@
+{
+"title":"Proxy metrics for finding promising combinations of explanations",
+"reading_direction":"left-to-right",
+"aspect_ratio":1.78,
+"components":[
+{"id":"node-combinations","label":"Candidate combinations $C=\\{e_i\\}_{i=1:K}$","kind":"input","ref":"s3","note":"stack of explanation cards (q, e, a); huge space"},
+{"id":"node-silver-set","label":"Unlabeled set $V$","kind":"data","ref":"s3","note":"unlabeled questions"},
+{"id":"node-exemplars","label":"Few-shot exemplars $T$","kind":"data","ref":"s3","note":"labeled cards"},
+{"id":"node-osacc","label":"One-shot Silver Accuracy $\\mathcal{S}_{\\mathrm{OSAcc}}$","kind":"operation","ref":"s3","note":"blue; check marks and bars"},
+{"id":"node-osppl","label":"One-shot Log Likelihood $\\mathcal{S}_{\\mathrm{OSPPL}}$","kind":"operation","ref":"s3","note":"orange; no dev set needed"},
+{"id":"node-top-acc","label":"Top combinations by accuracy","kind":"data","ref":"s3"},
+{"id":"node-top-ppl","label":"Top combinations by likelihood","kind":"data","ref":"s3"},
+{"id":"node-ensemble","label":"Ensemble (union)","kind":"operation","ref":"s3","note":"union symbol"},
+{"id":"node-objective","label":"Evaluate with objective $\\mathcal{O}$","kind":"operation","ref":"s3","note":"only tens of candidates, dev set"},
+{"id":"node-best","label":"Best combination","kind":"output","ref":"s3","note":"green star"}
+],
+"relations":[
+{"source":"node-combinations","target":"node-osacc","ref":"s3"},
+{"source":"node-combinations","target":"node-osppl","ref":"s3"},
+{"source":"node-silver-set","target":"node-osacc","ref":"s3"},
+{"source":"node-exemplars","target":"node-osppl","ref":"s3"},
+{"source":"node-osacc","target":"node-top-acc","ref":"s3"},
+{"source":"node-osppl","target":"node-top-ppl","ref":"s3"},
+{"source":"node-top-acc","target":"node-ensemble","ref":"s3"},
+{"source":"node-top-ppl","target":"node-ensemble","ref":"s3"},
+{"source":"node-ensemble","target":"node-objective","ref":"s3"},
+{"source":"node-objective","target":"node-best","ref":"s3"}
+],
+"groups":[
+{"id":"group-proxy-metrics","label":"Two proxy metrics","ref":"s3"}
+],
+"sketch":"",
+"sketch_differences":[],
+"image_prompts":[
+"A 16:9 method figure reading left to right. At left a stack of explanation cards labeled 'Candidate combinations C' and two small data cards 'Unlabeled set V' and 'Few-shot exemplars T'. In the middle a rounded frame 'Two proxy metrics' holds two parallel lanes: a blue lane 'One-shot Silver Accuracy S_OSAcc' with check-mark bars fed by V, and an orange lane 'One-shot Log Likelihood S_OSPPL' fed by T. Each lane ends in a small ranked bar-chart 'Top combinations'. Both merge into a union node 'Ensemble (union)', then 'Evaluate with objective O' (only tens of candidates), then a green star card 'Best combination'. Pastel fills, thin arrows, little text.",
+"A stacked-rows 16:9 figure with two full-width bands. Top band (blue): candidate combination cards plus unlabeled set V flow through 'One-shot Silver Accuracy S_OSAcc' to a ranked bar chart 'Top combinations'. Bottom band (orange): same cards plus exemplars T flow through 'One-shot Log Likelihood S_OSPPL' to a ranked bar chart. At right both bands feed a union circle 'Ensemble (union)', then 'Evaluate with objective O', then green 'Best combination'. Pastel bands, thin arrows, minimal text.",
+"A pipeline-with-inset 16:9 figure: main flow 'Candidate combinations C' → 'Two proxy metrics' → 'Ensemble (union)' → 'Evaluate with objective O' → 'Best combination' (green star). Below, a zoomed-in inset enlarges the proxy metrics: a few one-shot cards (q_i, e_i, a_i) each scoring on unlabeled set V (check marks, S_OSAcc, blue) or exemplars T (log-likelihood bars, S_OSPPL, orange), summed over combination members. Pastel fills, thin arrows, little text.",
+"A mirrored-branch 16:9 figure: candidate combinations C in the center-left split into an upper blue branch (V → 'One-shot Silver Accuracy S_OSAcc' → 'Top combinations by accuracy') and a lower orange branch (T → 'One-shot Log Likelihood S_OSPPL' → 'Top combinations by likelihood'). The two branches converge at a union node 'Ensemble (union)' at right, followed by 'Evaluate with objective O' and a green star 'Best combination'. Funnel shapes show a huge space narrowing to tens of candidates. Pastel fills, thin arrows, little text."
+]}

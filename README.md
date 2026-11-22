@@ -115,13 +115,37 @@ python examples/scripts/figure_demo/offline_demo.py
 | `/figo-paper <素材包>` | 从停下的地方接着跑：写完规格停下的，或者中途被打断的 |
 | `/figo-pack check\|decide\|favorite` | 一个素材包：手改 `figure.svg` 后用门槛重判；对"待你判定"的图采用或不采用；收藏 |
 | `/figo-icons search\|build\|curate` | 图标：检索精选库（带拼图）、建全库、生成精选库 |
-| `/figo-memory list\|extract\|verify\|publish` | 修复配方（[docs/memory.md](docs/memory.md)） |
+| `/figo-memory list\|learn\|verify\|prune` | 执行记忆：修复、版式、论文三层，通过的运行自动合并（[docs/memory.md](docs/memory.md)） |
 | `/figo-batch run\|report\|judge\|stop`、`/figo-eval` | 评测：批量跑 PaperBanana-Bench、汇总、裁判打分 |
 | `/figo-library`、`/figo-doctor` | 范例库；检查环境 |
 
 花钱、耗时或改数据的命令会先弹框确认。聊天里也可以直接让 pi 做（它通过 `figo_command` 工具调用同一套命令）。终端里的 `figo` 命令行照常可用，开发和调试时用。
 
 启动一次运行之前，规格会话会先问清只有你知道的需求（图要强调什么、宽高比等），在 pi 的对话框里回答：选推荐答案、选其他选项或自己打字。`--no-ask` 一律取推荐答案，报告里注明未参与澄清；`--planner scripted` 的离线回放不问任何人。停止一次运行用 pi 的 `/figo-stop`，之后 `/figo-paper packs/<素材包>` 接着跑。
+
+## 给协作者
+
+仓库是私有的，代码之外这些也一起提交了，拉下来就能用：开发集论文（`devset/`）、范例库（`library/`）、执行记忆（`memory/`）、评测结果（`evaluations/`）、几个真实运行的素材包（`packs/` 里 `.gitignore` 列出的 7 个），以及锁定版本的依赖（`uv.lock`、`docker/pi/` 里 pi 的锁文件）。**密钥不在仓库里**：`config.toml` 和 pi 的 `models.json` 要自己填。
+
+**用 Docker（版本和作者的机器一致）**：Python 3.14、uv 0.13.0、Node 24、pi 1.5.2、TeX Live 2022、`uv.lock` 里的 Python 包。
+
+```bash
+docker build -t figo .
+cp config.example.toml config.toml                       # 填自己的生图模型和裁判的 key
+cp pi/models.example.json ~/figo-pi-models.json           # 填 pi 用的模型 key
+docker run -it --rm -v "$PWD":/work \
+  -v ~/figo-pi-models.json:/root/.pi/agent/models.json figo
+# 容器里：
+figo doctor                                  # 逐项自检
+pytest tests/unit_tests -q                   # 离线测试
+pi                                           # 进 pi，输入 /figo-paper <论文>
+```
+
+仓库挂载在容器的 `/work`，figo 以可编辑模式装在那里，在宿主机上改代码立即生效。镜像只装代码和环境，数据都来自挂载的仓库，所以一定要带 `-v "$PWD":/work`。
+
+**不用 Docker**：按上面"现在能跑的"装，Python 依赖用 `uv sync --all-extras` 按 `uv.lock` 装成一样的版本；pi 固定 1.5.2（`figo doctor` 会检查）。
+
+开发约定见 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [CLAUDE.md](CLAUDE.md)；`devset/` 原来在 `/data/paperharness/devset`，那里现在是指回仓库的软链接，旧素材包里记的路径照样能用。
 
 ## 目录
 

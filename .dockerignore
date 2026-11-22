@@ -1,0 +1,15 @@
+# The image holds the code and its environment; the data comes with the
+# checkout mounted at /work (see Dockerfile).
+.git
+.venv
+**/__pycache__
+**/node_modules
+.ruff_cache
+.pytest_cache
+cache
+packs
+devset
+library
+memory
+evaluations
+config.toml

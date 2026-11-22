@@ -14,20 +14,25 @@ dist/
 /runs/
 /workspaces/
 
-# The user's data lives in the checkout but never in git (docs/design.md §16):
-# the packs, downloads, the dev-set papers, and config.toml, which holds API keys.
-# Evaluation results (evaluations/) and the exemplar library (library/) are
-# committed: scores and reviewed figures, never keys.
-/packs/
+# Shared with collaborators since 2026-11-22 (the repository is private): the
+# dev set (devset/), favorites (preferences/), the exemplar library, memory,
+# evaluation results, and the packs listed below, which memory's evidence and
+# the compiler's regression come from. Never in git: config.toml (API keys),
+# downloads (cache/), and other packs.
+/packs/*
+!/packs/20261120-2403-05327/
+!/packs/20261121-2212-09561/
+!/packs/20261121-2301-09474/
+!/packs/20261121-2302-03004/
+!/packs/20261121-2302-04813/
+!/packs/20261121-2302-04813-2/
+!/packs/20261121-2302-04813-3/
 /cache/
-/devset
-/preferences/
 /config.toml
 # A running bench batch's process id and log, beside its committed record.
 /evaluations/*/run.pid
 /evaluations/*/run.log
 
-uv.lock
 .claude/settings.local.json
 
 # The pi extension's type-checking dependencies (npm install in pi/).

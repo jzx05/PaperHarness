@@ -1,0 +1,435 @@
+{
+  "name": "c4",
+  "model": "gemini-3-pro-image-preview",
+  "api": "gemini",
+  "fallback": null,
+  "direction": 3,
+  "parent": null,
+  "feedback": null,
+  "style": "default",
+  "exemplar": "figurebench-dev/2403.19474",
+  "image": "blueprint/candidates/c4.png",
+  "prompt": "blueprint/candidates/c4.txt",
+  "error": null,
+  "attempts": 2,
+  "created_at": "2026-11-20T13:43:30+0800",
+  "screening": {
+    "score": 0.95,
+    "labels": 20,
+    "found": [
+      "node-noise",
+      "node-noisy-flow",
+      "node-denoised-step",
+      "node-scene-flow",
+      "node-source",
+      "node-target",
+      "node-warp-init",
+      "node-feature-extraction-init",
+      "node-global-correlation-init",
+      "node-initial-estimate",
+      "node-warp-refine",
+      "node-feature-extraction-refine",
+      "node-transformer",
+      "node-global-correlation-refine",
+      "node-prediction",
+      "node-posterior-step",
+      "group-reverse-process",
+      "group-denoising-block",
+      "group-refinement"
+    ],
+    "partial": [],
+    "missing": [
+      "group-initial-estimation"
+    ],
+    "crowded": [
+      [
+        "Gaussian noise",
+        "VT"
+      ],
+      [
+        "Psource",
+        "1"
+      ]
+    ],
+    "text_lines": 34
+  },
+  "provenance": {
+    "api": "gemini",
+    "model": "gemini-3-pro-image-preview",
+    "prompt": "Method-shaped layout with mirrored branches, read left to right, wide canvas (about 2.33:1). The figure shows how scene flow between two point clouds is recovered by reverse diffusion, and that each denoising step is a two-stage network: a coarse initial estimate, then a refined prediction. The denoising block 'Denoising block f_θ' fills most of the canvas; a slim strip along the top shows the reverse process.\n\nTop strip 'Reverse process': small thumbnails 'Gaussian noise V_T' (tangled random arrows) → '…' → 'Noisy flow V_t' → 'Update μ̃_t' tag → 'V_{t-1}' → '…' → 'Scene flow V_0' (clean coherent arrows on the blue points). V_t drops down into the block and V̂_pred rises back to 'Update μ̃_t'.\n\nThe block: a source branch on top and a target branch below, mirrored. At the left, a large dense blue point-cloud render 'P_source' (top) and a large orange render 'P_target' (bottom). Section 'Initial estimation': in the source branch a ⊕ node 'Warp' combines P_source with V_t; then two identical 'Feature Extraction' cards facing each other across the centre line, top for the warped source and bottom for P_target, both in the same teal colour for shared weights, each emitting a bar of small 3D feature cubes; the branches merge on the centre line into 'Global Correlation' (small similarity-matrix icon), giving 'V̂_init', a coarse arrow field on the blue points. Section 'Refinement': a second ⊕ 'Warp' in the source branch combines P_source with V̂_init; again two mirrored 'Feature Extraction' cards, now both lavender (a second shared pair, different weights); the branches meet in a 'Local-Global-Cross Transformer' straddling the centre line, drawn with attention curves between the two branches; then 'Global Correlation' on the centre line; output 'V̂_pred', the blue source points with crisp arrows reaching toward orange target points, in the strongest accent.\n\nPalette: blue source branch, orange target branch, teal and lavender shared-weight pairs, pale rounded cards with thick dashed borders, short fat amber block arrows with a thin dark outline for the main flow. No forward process, no loss, no equations.\n\nThe attached figure is a style reference for this layout, from another paper. Borrow from it:\n\n- Draw P_source and P_target as large dense point-cloud renders without frames, source in blue and target in orange\n- Mirror the two branches: source branch above, target branch below, each Feature Extraction pair drawn as two identical cards facing each other, with the merging modules (Global Correlation, Local-Global-Cross Transformer) on the centre line\n- Draw modules as pastel rounded cards with thick long-dashed borders; features as bars of small 3D cubes\n- Use short fat amber block arrows with a thin dark outline for the main flow, placed in the gaps between elements\n- Draw the final scene flow V̂_pred as the source point cloud with small coloured arrows pointing toward the target\n\nTake only its composition and drawing style; draw this figure's own content, and never copy the reference's modules, labels, or text.",
+    "system": true,
+    "input_images": [],
+    "references": [
+      "exemplar-4.png"
+    ],
+    "endpoint": "generateContent",
+    "aspect_ratio": "21:9",
+    "image_size": "2K",
+    "usage": {
+      "promptTokenCount": 1668,
+      "candidatesTokenCount": 1978,
+      "totalTokenCount": 4201,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1410
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1120
+        }
+      ],
+      "thoughtsTokenCount": 555,
+      "serviceTier": "standard"
+    },
+    "elapsed_s": 138.8
+  },
+  "ocr": [
+    {
+      "text": "Vt",
+      "box": [
+        1719.7,
+        64.6,
+        68.7,
+        74.3
+      ],
+      "score": 0.994
+    },
+    {
+      "text": "Reverse",
+      "box": [
+        71.9,
+        80.8,
+        215.6,
+        59.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "process",
+      "box": [
+        78.2,
+        155.1,
+        204.4,
+        54.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Update μt",
+      "box": [
+        1633.5,
+        169.6,
+        237.9,
+        75.9
+      ],
+      "score": 0.968
+    },
+    {
+      "text": "Gaussian noise",
+      "box": [
+        431.1,
+        200.3,
+        298.6,
+        53.3
+      ],
+      "score": 0.975
+    },
+    {
+      "text": "Noisy flow Vt",
+      "box": [
+        1250.3,
+        200.3,
+        253.9,
+        58.2
+      ],
+      "score": 0.994
+    },
+    {
+      "text": "Vt-1",
+      "box": [
+        2082.2,
+        197.1,
+        107.0,
+        75.9
+      ],
+      "score": 0.985
+    },
+    {
+      "text": "Scene flow V0",
+      "box": [
+        2818.3,
+        198.7,
+        263.5,
+        59.8
+      ],
+      "score": 0.972
+    },
+    {
+      "text": "VT",
+      "box": [
+        710.6,
+        211.6,
+        49.5,
+        38.8
+      ],
+      "score": 0.994
+    },
+    {
+      "text": "Refinement",
+      "box": [
+        2609.1,
+        408.7,
+        233.1,
+        48.5
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Warp",
+      "box": [
+        522.1,
+        470.1,
+        124.5,
+        67.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Warp",
+      "box": [
+        1750.1,
+        470.1,
+        124.5,
+        67.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Feature",
+      "box": [
+        768.0,
+        520.2,
+        162.9,
+        54.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Feature",
+      "box": [
+        1981.6,
+        523.4,
+        161.3,
+        50.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Extraction",
+      "box": [
+        745.7,
+        571.8,
+        207.6,
+        53.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Vinit",
+      "box": [
+        1438.7,
+        573.5,
+        148.5,
+        108.2
+      ],
+      "score": 0.981
+    },
+    {
+      "text": "Extraction",
+      "box": [
+        1951.3,
+        575.1,
+        229.9,
+        50.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Psource",
+      "box": [
+        115.0,
+        675.2,
+        207.6,
+        109.8
+      ],
+      "score": 0.988
+    },
+    {
+      "text": "1",
+      "box": [
+        186.8,
+        757.6,
+        70.3,
+        138.9
+      ],
+      "score": 0.906
+    },
+    {
+      "text": "Local-Global-",
+      "box": [
+        2230.7,
+        767.3,
+        222.0,
+        43.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Global",
+      "box": [
+        1226.3,
+        807.7,
+        113.4,
+        46.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Cross",
+      "box": [
+        2288.2,
+        809.3,
+        107.0,
+        45.2
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Global",
+      "box": [
+        2566.0,
+        807.7,
+        115.0,
+        46.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Transformer",
+      "box": [
+        2235.5,
+        849.7,
+        212.4,
+        48.5
+      ],
+      "score": 0.971
+    },
+    {
+      "text": "Correlation",
+      "box": [
+        2527.7,
+        849.7,
+        188.4,
+        46.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Correlation",
+      "box": [
+        1189.6,
+        852.9,
+        188.4,
+        43.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Vinit",
+      "box": [
+        1509.0,
+        932.1,
+        150.1,
+        113.1
+      ],
+      "score": 0.93
+    },
+    {
+      "text": "pred",
+      "box": [
+        2871.0,
+        972.5,
+        166.1,
+        106.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Feature",
+      "box": [
+        768.0,
+        999.9,
+        164.5,
+        54.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Feature",
+      "box": [
+        1980.0,
+        999.9,
+        164.5,
+        54.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Extraction",
+      "box": [
+        747.3,
+        1053.2,
+        207.6,
+        50.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Extraction",
+      "box": [
+        1954.5,
+        1054.8,
+        215.6,
+        50.1
+      ],
+      "score": 0.999
+    },
+    {
+      "text": "Ptarget",
+      "box": [
+        119.8,
+        1239.0,
+        199.6,
+        93.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Denoising block fe",
+      "box": [
+        1352.5,
+        1251.9,
+        458.3,
+        74.3
+      ],
+      "score": 0.981
+    }
+  ]
+}

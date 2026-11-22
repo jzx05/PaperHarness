@@ -1,0 +1,382 @@
+{
+  "name": "c1",
+  "model": "gemini-3-pro-image-preview",
+  "api": "gemini",
+  "fallback": null,
+  "direction": 0,
+  "parent": null,
+  "feedback": null,
+  "style": "default",
+  "exemplar": "paperbanana-ref/ref_104",
+  "image": "blueprint/candidates/c1.png",
+  "prompt": "blueprint/candidates/c1.txt",
+  "error": null,
+  "attempts": 1,
+  "created_at": "2026-11-21T09:11:45+0800",
+  "screening": {
+    "score": 0.727,
+    "labels": 11,
+    "found": [
+      "node-backbone",
+      "node-projection",
+      "node-normalize",
+      "node-etf",
+      "node-loss",
+      "node-memory",
+      "group-base-session",
+      "group-incremental-sessions"
+    ],
+    "partial": [],
+    "missing": [
+      "node-input",
+      "node-feature",
+      "node-prediction"
+    ],
+    "crowded": [
+      [
+        "classifier",
+        "WETF"
+      ]
+    ],
+    "text_lines": 30
+  },
+  "provenance": {
+    "api": "gemini",
+    "model": "gemini-3-pro-image-preview",
+    "prompt": "A wide 16:9 method figure in stacked rows. Top band 'Base session t=0': image thumbnails (x_i) → feature-map-stack 'Backbone f' (flame, trainable) → coloured bar 'h_i' → small MLP 'Projection layer g' (flame) → unit-sphere 'ℓ2 normalization' → 'μ̂_i' bar → 'Dot-regression loss ℒ' box. Bottom band 'Incremental sessions 1≤t≤T': few-shot thumbnails → same backbone f with snowflake (frozen) → h_i → g (flame) → normalize → loss; plus a small cylinder 'Memory ℳ(t)' of old-class mean features feeding directly into g. Between the bands, at the right, a large golden glowing sphere with a simplex of equally spaced prototype arrows labelled 'ETF classifier Ŵ_ETF' with a lock icon, feeding a fixed-target arrow into both loss boxes; a small pull arrow in the loss shows feature μ̂_i drawn toward its prototype. Small 'argmax ⟨μ̂, w_k⟩' prediction card at far right. Legend chips: flame trainable, snowflake frozen. Blue for trainable, ice-grey for frozen, gold for the ETF. Pale dashed band frames, little text.\n\nThe attached figure is a style reference for this layout, from another paper. Borrow from it:\n\n- two full-width dashed-frame bands, base session above incremental session\n- legend chip for trainable (flame) versus frozen (snowflake) modules\n- a bold coloured arrow linking the bands to show what carries over\n- trapezoid backbone blocks with small image thumbnails as input\n\nTake only its composition and drawing style; draw this figure's own content, and never copy the reference's modules, labels, or text.",
+    "system": true,
+    "input_images": [],
+    "references": [
+      "exemplar-1.png"
+    ],
+    "endpoint": "generateContent",
+    "aspect_ratio": "16:9",
+    "image_size": "2K",
+    "usage": {
+      "promptTokenCount": 1341,
+      "candidatesTokenCount": 1904,
+      "totalTokenCount": 3780,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1083
+        },
+        {
+          "modality": "IMAGE",
+          "tokenCount": 258
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "IMAGE",
+          "tokenCount": 1120
+        }
+      ],
+      "thoughtsTokenCount": 535,
+      "serviceTier": "standard"
+    },
+    "elapsed_s": 63.2
+  },
+  "ocr": [
+    {
+      "text": "Frozen (ice-grey)",
+      "box": [
+        2104.2,
+        19.2,
+        395.3,
+        75.4
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Trainable (blue)",
+      "box": [
+        1660.4,
+        20.6,
+        360.6,
+        72.7
+      ],
+      "score": 0.991
+    },
+    {
+      "text": "ETF",
+      "box": [
+        2599.4,
+        21.9,
+        116.5,
+        65.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Base session t = 0",
+      "box": [
+        44.4,
+        28.8,
+        521.5,
+        72.7
+      ],
+      "score": 0.993
+    },
+    {
+      "text": "Backbone",
+      "box": [
+        516.0,
+        141.3,
+        246.9,
+        65.8
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Projection",
+      "box": [
+        1148.5,
+        146.7,
+        253.8,
+        69.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Dot-regression loss L",
+      "box": [
+        1940.5,
+        149.5,
+        489.6,
+        74.1
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "layer g",
+      "box": [
+        1177.6,
+        207.1,
+        244.1,
+        83.7
+      ],
+      "score": 0.99
+    },
+    {
+      "text": "hi",
+      "box": [
+        939.1,
+        283.9,
+        86.0,
+        85.0
+      ],
+      "score": 0.995
+    },
+    {
+      "text": "ûi",
+      "box": [
+        1786.6,
+        285.3,
+        69.4,
+        78.2
+      ],
+      "score": 0.68
+    },
+    {
+      "text": "l2 normalization",
+      "box": [
+        1380.2,
+        458.1,
+        342.6,
+        59.0
+      ],
+      "score": 0.982
+    },
+    {
+      "text": "argmax",
+      "box": [
+        2546.7,
+        545.8,
+        202.5,
+        64.5
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "xi",
+      "box": [
+        135.9,
+        567.8,
+        70.7,
+        63.1
+      ],
+      "score": 0.928
+    },
+    {
+      "text": "(û,wk>",
+      "box": [
+        2550.9,
+        603.4,
+        197.0,
+        82.3
+      ],
+      "score": 0.742
+    },
+    {
+      "text": "Model Transfer",
+      "box": [
+        864.2,
+        673.4,
+        389.8,
+        57.6
+      ],
+      "score": 0.993
+    },
+    {
+      "text": "ETF",
+      "box": [
+        1824.0,
+        673.4,
+        116.5,
+        60.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Incremental sessions 1≤t≤T",
+      "box": [
+        33.3,
+        735.1,
+        805.9,
+        71.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "classifier",
+      "box": [
+        1771.3,
+        739.2,
+        223.3,
+        61.7
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "WETF",
+      "box": [
+        1786.6,
+        781.7,
+        191.4,
+        127.5
+      ],
+      "score": 0.903
+    },
+    {
+      "text": "few-shots",
+      "box": [
+        104.0,
+        859.9,
+        237.2,
+        60.3
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Backbone f",
+      "box": [
+        510.5,
+        857.1,
+        338.5,
+        78.2
+      ],
+      "score": 0.994
+    },
+    {
+      "text": "Output",
+      "box": [
+        2566.1,
+        865.4,
+        170.6,
+        68.6
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Projection",
+      "box": [
+        1148.5,
+        918.9,
+        253.8,
+        69.9
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "class",
+      "box": [
+        2589.7,
+        931.2,
+        123.5,
+        59.0
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "layer g",
+      "box": [
+        1180.4,
+        984.7,
+        206.7,
+        76.8
+      ],
+      "score": 0.98
+    },
+    {
+      "text": "hi",
+      "box": [
+        928.0,
+        1050.5,
+        80.5,
+        80.9
+      ],
+      "score": 0.996
+    },
+    {
+      "text": "ρi",
+      "box": [
+        1785.2,
+        1049.1,
+        70.7,
+        78.2
+      ],
+      "score": 0.657
+    },
+    {
+      "text": "l2 normalization",
+      "box": [
+        1382.9,
+        1217.8,
+        349.5,
+        68.6
+      ],
+      "score": 0.976
+    },
+    {
+      "text": "Dot-regression loss L",
+      "box": [
+        1987.7,
+        1315.2,
+        475.8,
+        59.0
+      ],
+      "score": 1.0
+    },
+    {
+      "text": "Memory M(t)",
+      "box": [
+        807.3,
+        1442.7,
+        350.9,
+        69.9
+      ],
+      "score": 1.0
+    }
+  ]
+}

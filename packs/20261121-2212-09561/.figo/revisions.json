@@ -1,0 +1,539 @@
+{
+  "revisions": [
+    {
+      "index": 0,
+      "action": "baseline",
+      "source_name": "figure.svg",
+      "source_sha256": "e10fadbd72ff44ac6a0284fa55dbbb1c206343d8fdab5863eda8ab2f98d3ede7",
+      "created_at": "2026-11-21T12:42:34+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json",
+        "render.png",
+        "overlay.png",
+        "compare.png"
+      ],
+      "summary": {
+        "passed": false,
+        "counts": {
+          "error": 20,
+          "warning": 1,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": null
+    },
+    {
+      "index": 1,
+      "action": "submit_layout",
+      "source_name": "figure.svg",
+      "source_sha256": "cee2ed5e638f7e483594f1c814b6d8df58c8dca0fcdfd6c98de7330822b85a1f",
+      "created_at": "2026-11-21T12:47:05+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json",
+        "render.png",
+        "overlay.png",
+        "compare.png"
+      ],
+      "summary": {
+        "passed": false,
+        "counts": {
+          "error": 18,
+          "warning": 8,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "submit_layout",
+        "arguments": {}
+      }
+    },
+    {
+      "index": 2,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "c1a44acdb45ac9d9ec4ee062567a5038aed70ab0f7c5285700c9b49bc7392429",
+      "created_at": "2026-11-21T12:50:25+0800",
+      "files": [
+        "figure.svg"
+      ],
+      "summary": {
+        "passed": false,
+        "counts": null,
+        "error": "XML parse error: no element found: line 218, column 0",
+        "error_kind": "parse",
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    },
+    {
+      "index": 3,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "766038271768da19fda6fb755e0626c00088f25cfb212f116601b3a7a04fa9cd",
+      "created_at": "2026-11-21T12:51:02+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": false,
+        "counts": {
+          "error": 3,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    },
+    {
+      "index": 4,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "5eeb1cbbe095637e90d67d56a28acf17252193cfde64c87eeec91c63fcccebad",
+      "created_at": "2026-11-21T12:52:38+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": false,
+        "counts": {
+          "error": 1,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    },
+    {
+      "index": 5,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "ef27d489029d201268a24859b98efeae4f525d73b353e425ba8e5a5109a070f8",
+      "created_at": "2026-11-21T12:54:00+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    },
+    {
+      "index": 6,
+      "action": "place_crop",
+      "source_name": "figure.svg",
+      "source_sha256": "1ccf83ae1323bba612f3ff1c38159bc15e5c809aa86afe186b121df3640313bf",
+      "created_at": "2026-11-21T12:54:40+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "place_crop",
+        "arguments": {
+          "id": "illus-robot-forward",
+          "region": [
+            834,
+            451,
+            163,
+            165
+          ],
+          "into": "node-llm-forward",
+          "x": 363.7,
+          "y": 197,
+          "width": 71,
+          "height": 72,
+          "clear_background": true
+        }
+      }
+    },
+    {
+      "index": 7,
+      "action": "place_crop",
+      "source_name": "figure.svg",
+      "source_sha256": "4dbfc66ff1799cb348c492e14928c6d10e3cb91e489cbbab319b51f4d7619e1e",
+      "created_at": "2026-11-21T12:54:41+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "place_crop",
+        "arguments": {
+          "id": "illus-dice",
+          "region": [
+            945,
+            160,
+            82,
+            82
+          ],
+          "into": "node-llm-forward",
+          "x": 410,
+          "y": 70,
+          "width": 36,
+          "height": 36,
+          "clear_background": true
+        }
+      }
+    },
+    {
+      "index": 8,
+      "action": "place_crop",
+      "source_name": "figure.svg",
+      "source_sha256": "4a55233ecbea71f4dc2f1b1472a0084a8836839b1562be7eeff959f650c2292a",
+      "created_at": "2026-11-21T12:54:43+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "place_crop",
+        "arguments": {
+          "id": "illus-score",
+          "region": [
+            2205,
+            1070,
+            292,
+            235
+          ],
+          "into": "node-score",
+          "x": 958,
+          "y": 468,
+          "width": 127,
+          "height": 102
+        }
+      }
+    },
+    {
+      "index": 9,
+      "action": "place_crop",
+      "source_name": "figure.svg",
+      "source_sha256": "1dac6c96ef62f0d2bdad181e53db7f889966664e93acf7499fe98147e9a90466",
+      "created_at": "2026-11-21T12:54:45+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "place_crop",
+        "arguments": {
+          "id": "illus-verify",
+          "region": [
+            1532,
+            1040,
+            395,
+            340
+          ],
+          "into": "node-llm-verify",
+          "x": 667,
+          "y": 456,
+          "width": 172,
+          "height": 148
+        }
+      }
+    },
+    {
+      "index": 10,
+      "action": "place_crop",
+      "source_name": "figure.svg",
+      "source_sha256": "88542d2065fa968e6eaf41415e6e9447b7a3f396b110d95e8d71b1451b195b6f",
+      "created_at": "2026-11-21T12:54:47+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json",
+        "render.png",
+        "overlay.png",
+        "compare.png",
+        "print.pdf",
+        "export.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "place_crop",
+        "arguments": {
+          "id": "illus-mask-apples",
+          "region": [
+            1011,
+            1178,
+            128,
+            64
+          ],
+          "into": "node-condition-mask",
+          "x": 434,
+          "y": 514,
+          "width": 50,
+          "height": 25,
+          "clear_background": true
+        }
+      }
+    },
+    {
+      "index": 11,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "a2129beb343e9be7a957c86b395d9c7c9dd2dfe30fbe5d18e565bb977908eae7",
+      "created_at": "2026-11-21T12:56:38+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json",
+        "render.png",
+        "overlay.png",
+        "compare.png",
+        "print.pdf",
+        "export.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    },
+    {
+      "index": 12,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "3cdf87d18ef7cccbb7b4216b661b9a2eed84dbe9cc4c983e570b41adb77763f4",
+      "created_at": "2026-11-21T12:59:16+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json",
+        "render.png",
+        "overlay.png",
+        "compare.png",
+        "print.pdf",
+        "export.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    },
+    {
+      "index": 13,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "8ac45da0bd4787f711c84769f9786de86d2148477b04561e71077d50f3d45808",
+      "created_at": "2026-11-21T13:03:22+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    },
+    {
+      "index": 14,
+      "action": "edit",
+      "source_name": "figure.svg",
+      "source_sha256": "d7136769c38b05fc0185fdff2874e601609aca52e2c3b6fa63f9fd704991a0a7",
+      "created_at": "2026-11-21T13:05:51+0800",
+      "files": [
+        "figure.svg",
+        "scene.json",
+        "report.json",
+        "render.png",
+        "overlay.png",
+        "compare.png",
+        "print.pdf",
+        "export.json"
+      ],
+      "summary": {
+        "passed": true,
+        "counts": {
+          "error": 0,
+          "warning": 2,
+          "info": 0
+        },
+        "error": null,
+        "error_kind": null,
+        "browser": {
+          "name": "chromium",
+          "version": "159.0.8154.6"
+        }
+      },
+      "command": {
+        "tool": "edit",
+        "path": "/home/xin/codes/PaperHarness/packs/20261121-2212-09561/figure.svg"
+      }
+    }
+  ]
+}

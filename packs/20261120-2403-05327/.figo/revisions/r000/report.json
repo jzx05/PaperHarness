@@ -1,0 +1,386 @@
+{
+  "passed": false,
+  "counts": {
+    "error": 38,
+    "warning": 1,
+    "info": 0
+  },
+  "classes": {
+    "coverage": {
+      "passed": false,
+      "errors": 38,
+      "warnings": 0
+    },
+    "layout": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 1
+    },
+    "size": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "assets": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "checks": [
+    "canvas_defined",
+    "duplicate_ids",
+    "semantic_ids",
+    "unknown_roles",
+    "annotation_coverage",
+    "edge_references",
+    "edge_anchors",
+    "node_overlap",
+    "text_overflow",
+    "text_collision",
+    "group_containment",
+    "canvas_bounds",
+    "edge_crosses_node",
+    "edge_crosses_text",
+    "edge_label_overlap",
+    "edge_crossing",
+    "edge_group_reentry",
+    "edge_crosses_image",
+    "text_over_image",
+    "image_order",
+    "missing_assets",
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions"
+  ],
+  "findings": [
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-noise ('Gaussian noise $\\\\mathbf{V}_T$') is missing: draw <g id=\"node-noise\" ph-role=\"node\" ph-label=\"Gaussian noise $\\mathbf{V}_T$\">.",
+      "ids": [
+        "node-noise"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-noisy-flow ('Noisy flow $\\\\mathbf{V}_t$') is missing: draw <g id=\"node-noisy-flow\" ph-role=\"node\" ph-label=\"Noisy flow $\\mathbf{V}_t$\">.",
+      "ids": [
+        "node-noisy-flow"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-denoised-step ('$\\\\mathbf{V}_{t-1}$') is missing: draw <g id=\"node-denoised-step\" ph-role=\"node\" ph-label=\"$\\mathbf{V}_{t-1}$\">.",
+      "ids": [
+        "node-denoised-step"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-scene-flow ('Scene flow $\\\\mathbf{V}_0$') is missing: draw <g id=\"node-scene-flow\" ph-role=\"node\" ph-label=\"Scene flow $\\mathbf{V}_0$\">.",
+      "ids": [
+        "node-scene-flow"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-source ('$\\\\mathbf{P}_\\\\mathrm{source}$') is missing: draw <g id=\"node-source\" ph-role=\"node\" ph-label=\"$\\mathbf{P}_\\mathrm{source}$\">.",
+      "ids": [
+        "node-source"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-target ('$\\\\mathbf{P}_\\\\mathrm{target}$') is missing: draw <g id=\"node-target\" ph-role=\"node\" ph-label=\"$\\mathbf{P}_\\mathrm{target}$\">.",
+      "ids": [
+        "node-target"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-warp-init ('Warp') is missing: draw <g id=\"node-warp-init\" ph-role=\"node\" ph-label=\"Warp\">.",
+      "ids": [
+        "node-warp-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-feature-extraction-init ('Feature Extraction') is missing: draw <g id=\"node-feature-extraction-init\" ph-role=\"node\" ph-label=\"Feature Extraction\">.",
+      "ids": [
+        "node-feature-extraction-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-global-correlation-init ('Global Correlation') is missing: draw <g id=\"node-global-correlation-init\" ph-role=\"node\" ph-label=\"Global Correlation\">.",
+      "ids": [
+        "node-global-correlation-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-initial-estimate ('$\\\\hat{\\\\mathbf{V}}_\\\\mathrm{init}$') is missing: draw <g id=\"node-initial-estimate\" ph-role=\"node\" ph-label=\"$\\hat{\\mathbf{V}}_\\mathrm{init}$\">.",
+      "ids": [
+        "node-initial-estimate"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-warp-refine ('Warp') is missing: draw <g id=\"node-warp-refine\" ph-role=\"node\" ph-label=\"Warp\">.",
+      "ids": [
+        "node-warp-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-feature-extraction-refine ('Feature Extraction') is missing: draw <g id=\"node-feature-extraction-refine\" ph-role=\"node\" ph-label=\"Feature Extraction\">.",
+      "ids": [
+        "node-feature-extraction-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-transformer ('Local-Global-Cross Transformer') is missing: draw <g id=\"node-transformer\" ph-role=\"node\" ph-label=\"Local-Global-Cross Transformer\">.",
+      "ids": [
+        "node-transformer"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-global-correlation-refine ('Global Correlation') is missing: draw <g id=\"node-global-correlation-refine\" ph-role=\"node\" ph-label=\"Global Correlation\">.",
+      "ids": [
+        "node-global-correlation-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-prediction ('$\\\\hat{\\\\mathbf{V}}_\\\\mathrm{pred}$') is missing: draw <g id=\"node-prediction\" ph-role=\"node\" ph-label=\"$\\hat{\\mathbf{V}}_\\mathrm{pred}$\">.",
+      "ids": [
+        "node-prediction"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec component node-posterior-step ('Update $\\\\tilde{\\\\mu}_t$') is missing: draw <g id=\"node-posterior-step\" ph-role=\"node\" ph-label=\"Update $\\tilde{\\mu}_t$\">.",
+      "ids": [
+        "node-posterior-step"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-reverse-process ('Reverse process') is missing: draw <g id=\"group-reverse-process\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-reverse-process"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-denoising-block ('Denoising block $f_\\\\theta$') is missing: draw <g id=\"group-denoising-block\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-denoising-block"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-initial-estimation ('Initial estimation') is missing: draw <g id=\"group-initial-estimation\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-initial-estimation"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec group group-refinement ('Refinement') is missing: draw <g id=\"group-refinement\" ph-role=\"group\"> around its members.",
+      "ids": [
+        "group-refinement"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-noise -> node-noisy-flow ('…') has no edge with ph-from=\"node-noise\" ph-to=\"node-noisy-flow\".",
+      "ids": [
+        "node-noise",
+        "node-noisy-flow"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-noisy-flow -> node-warp-init has no edge with ph-from=\"node-noisy-flow\" ph-to=\"node-warp-init\".",
+      "ids": [
+        "node-noisy-flow",
+        "node-warp-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-source -> node-warp-init has no edge with ph-from=\"node-source\" ph-to=\"node-warp-init\".",
+      "ids": [
+        "node-source",
+        "node-warp-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-warp-init -> node-feature-extraction-init has no edge with ph-from=\"node-warp-init\" ph-to=\"node-feature-extraction-init\".",
+      "ids": [
+        "node-warp-init",
+        "node-feature-extraction-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-target -> node-feature-extraction-init has no edge with ph-from=\"node-target\" ph-to=\"node-feature-extraction-init\".",
+      "ids": [
+        "node-target",
+        "node-feature-extraction-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-feature-extraction-init -> node-global-correlation-init has no edge with ph-from=\"node-feature-extraction-init\" ph-to=\"node-global-correlation-init\".",
+      "ids": [
+        "node-feature-extraction-init",
+        "node-global-correlation-init"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-global-correlation-init -> node-initial-estimate has no edge with ph-from=\"node-global-correlation-init\" ph-to=\"node-initial-estimate\".",
+      "ids": [
+        "node-global-correlation-init",
+        "node-initial-estimate"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-initial-estimate -> node-warp-refine has no edge with ph-from=\"node-initial-estimate\" ph-to=\"node-warp-refine\".",
+      "ids": [
+        "node-initial-estimate",
+        "node-warp-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-source -> node-warp-refine has no edge with ph-from=\"node-source\" ph-to=\"node-warp-refine\".",
+      "ids": [
+        "node-source",
+        "node-warp-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-warp-refine -> node-feature-extraction-refine has no edge with ph-from=\"node-warp-refine\" ph-to=\"node-feature-extraction-refine\".",
+      "ids": [
+        "node-warp-refine",
+        "node-feature-extraction-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-target -> node-feature-extraction-refine has no edge with ph-from=\"node-target\" ph-to=\"node-feature-extraction-refine\".",
+      "ids": [
+        "node-target",
+        "node-feature-extraction-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-feature-extraction-refine -> node-transformer has no edge with ph-from=\"node-feature-extraction-refine\" ph-to=\"node-transformer\".",
+      "ids": [
+        "node-feature-extraction-refine",
+        "node-transformer"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-transformer -> node-global-correlation-refine has no edge with ph-from=\"node-transformer\" ph-to=\"node-global-correlation-refine\".",
+      "ids": [
+        "node-transformer",
+        "node-global-correlation-refine"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-global-correlation-refine -> node-prediction has no edge with ph-from=\"node-global-correlation-refine\" ph-to=\"node-prediction\".",
+      "ids": [
+        "node-global-correlation-refine",
+        "node-prediction"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-prediction -> node-posterior-step has no edge with ph-from=\"node-prediction\" ph-to=\"node-posterior-step\".",
+      "ids": [
+        "node-prediction",
+        "node-posterior-step"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-noisy-flow -> node-posterior-step has no edge with ph-from=\"node-noisy-flow\" ph-to=\"node-posterior-step\".",
+      "ids": [
+        "node-noisy-flow",
+        "node-posterior-step"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-posterior-step -> node-denoised-step has no edge with ph-from=\"node-posterior-step\" ph-to=\"node-denoised-step\".",
+      "ids": [
+        "node-posterior-step",
+        "node-denoised-step"
+      ]
+    },
+    {
+      "check": "spec_coverage",
+      "severity": "error",
+      "message": "Spec relation node-denoised-step -> node-scene-flow ('…') has no edge with ph-from=\"node-denoised-step\" ph-to=\"node-scene-flow\".",
+      "ids": [
+        "node-denoised-step",
+        "node-scene-flow"
+      ]
+    },
+    {
+      "check": "annotation_coverage",
+      "severity": "warning",
+      "message": "No ph-role annotations found; structural checks and diffs are limited."
+    }
+  ]
+}

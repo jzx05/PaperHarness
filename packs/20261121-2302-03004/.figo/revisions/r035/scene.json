@@ -1,0 +1,1486 @@
+{
+  "canvas": [
+    1200.0,
+    674.0
+  ],
+  "objects": [
+    {
+      "id": "group-base-session",
+      "role": "group",
+      "tag": "g",
+      "texts": [
+        "Base session t = 0",
+        "Input",
+        "Backbone",
+        "Feature",
+        "Projection",
+        "layer",
+        "normalization",
+        "Dot-regression loss"
+      ],
+      "bbox": [
+        9.0,
+        2.0,
+        1084.0,
+        288.0
+      ],
+      "frame": [
+        9.0,
+        2.0,
+        1084.0,
+        288.0
+      ]
+    },
+    {
+      "id": "node-input",
+      "role": "node",
+      "tag": "g",
+      "label": "Input $x_i$",
+      "texts": [
+        "Input"
+      ],
+      "bbox": [
+        16.6,
+        71.0,
+        152.6,
+        203.0
+      ],
+      "frame": [
+        16.6,
+        71.0,
+        152.6,
+        203.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-input",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        16.6,
+        71.0,
+        152.6,
+        202.8
+      ],
+      "parent": "node-input",
+      "source": "blueprint/blueprint.png#xywh=38,163,350,465"
+    },
+    {
+      "id": "node-backbone",
+      "role": "node",
+      "tag": "g",
+      "label": "Backbone $f$",
+      "texts": [
+        "Backbone"
+      ],
+      "bbox": [
+        207.5,
+        61.0,
+        139.1,
+        207.6
+      ],
+      "frame": [
+        207.5,
+        61.5,
+        139.0,
+        207.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-backbone-stack",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        227.0,
+        124.0,
+        100.0,
+        96.0
+      ],
+      "parent": "node-backbone",
+      "source": "blueprint/blueprint.png#xywh=521,284,230,220"
+    },
+    {
+      "id": "icon-flame-backbone",
+      "role": "element",
+      "tag": "svg",
+      "parent": "node-backbone",
+      "source": "icon:tabler/flame",
+      "attrs": {
+        "fill": "none",
+        "stroke": "#c0281c",
+        "stroke-width": "2"
+      }
+    },
+    {
+      "id": "node-feature",
+      "role": "node",
+      "tag": "g",
+      "label": "Feature $h_i$",
+      "texts": [
+        "Feature"
+      ],
+      "bbox": [
+        383.6,
+        123.0,
+        89.8,
+        55.6
+      ],
+      "frame": [
+        383.6,
+        123.0,
+        89.8,
+        55.6
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "node-projection",
+      "role": "node",
+      "tag": "g",
+      "label": "Projection layer $g$",
+      "texts": [
+        "Projection",
+        "layer"
+      ],
+      "bbox": [
+        514.0,
+        60.0,
+        86.0,
+        150.0
+      ],
+      "frame": [
+        514.0,
+        60.0,
+        86.0,
+        150.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-network",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        527.0,
+        137.0,
+        61.0,
+        64.0
+      ],
+      "parent": "node-projection",
+      "source": "blueprint/blueprint.png#xywh=1209,315,141,146"
+    },
+    {
+      "id": "icon-flame-projection",
+      "role": "element",
+      "tag": "svg",
+      "parent": "node-projection",
+      "source": "icon:tabler/flame",
+      "attrs": {
+        "fill": "none",
+        "stroke": "#c0281c",
+        "stroke-width": "2"
+      }
+    },
+    {
+      "id": "node-normalize",
+      "role": "node",
+      "tag": "g",
+      "label": "$\\ell_2$ normalization",
+      "texts": [
+        "normalization"
+      ],
+      "bbox": [
+        626.0,
+        138.0,
+        100.0,
+        88.0
+      ],
+      "frame": [
+        626.0,
+        138.0,
+        100.0,
+        88.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-sphere",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        645.0,
+        138.0,
+        61.0,
+        60.0
+      ],
+      "parent": "node-normalize",
+      "source": "blueprint/blueprint.png#xywh=1479,316,141,138"
+    },
+    {
+      "id": "node-loss",
+      "role": "node",
+      "tag": "g",
+      "label": "Dot-regression loss $\\mathcal{L}$",
+      "texts": [
+        "Dot-regression loss"
+      ],
+      "bbox": [
+        845.0,
+        61.5,
+        240.0,
+        173.0
+      ],
+      "frame": [
+        845.0,
+        61.5,
+        240.0,
+        173.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "illus-loss-arrows",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        885.0,
+        94.0,
+        198.0,
+        139.0
+      ],
+      "parent": "node-loss",
+      "source": "blueprint/blueprint.png#xywh=2030,215,455,318"
+    },
+    {
+      "id": "icon-flame-loss",
+      "role": "element",
+      "tag": "svg",
+      "parent": "node-loss",
+      "source": "icon:tabler/flame",
+      "attrs": {
+        "fill": "none",
+        "stroke": "#c0281c",
+        "stroke-width": "2"
+      }
+    },
+    {
+      "id": "group-incremental-sessions",
+      "role": "group",
+      "tag": "g",
+      "label": "Model Transfer",
+      "texts": [
+        "Incremental sessions 1≤t≤T",
+        "ETF",
+        "classifier",
+        "Memory",
+        "few-shots",
+        "Backbone f",
+        "Dot-regression loss L",
+        "Model Transfer"
+      ],
+      "bbox": [
+        9.0,
+        248.0,
+        1084.0,
+        418.0
+      ],
+      "frame": [
+        9.0,
+        292.0,
+        1084.0,
+        374.0
+      ]
+    },
+    {
+      "id": "node-etf",
+      "role": "node",
+      "tag": "g",
+      "label": "ETF classifier $\\hat{W}_{\\rm ETF}$",
+      "texts": [
+        "ETF",
+        "classifier"
+      ],
+      "bbox": [
+        772.0,
+        248.0,
+        275.0,
+        176.0
+      ],
+      "frame": [
+        772.0,
+        295.0,
+        275.0,
+        129.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "illus-etf-sphere",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        874.0,
+        248.0,
+        173.0,
+        176.0
+      ],
+      "parent": "node-etf",
+      "source": "blueprint/blueprint.png#xywh=2004,568,396,404"
+    },
+    {
+      "id": "node-memory",
+      "role": "node",
+      "tag": "g",
+      "label": "Memory $\\mathcal{M}^{(t)}$",
+      "texts": [
+        "Memory"
+      ],
+      "bbox": [
+        358.0,
+        550.0,
+        147.0,
+        110.0
+      ],
+      "frame": [
+        358.0,
+        550.0,
+        147.0,
+        110.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "illus-cylinder",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        377.0,
+        550.0,
+        91.0,
+        79.0
+      ],
+      "parent": "node-memory",
+      "source": "blueprint/blueprint.png#xywh=865,1261,208,181"
+    },
+    {
+      "id": "extra-inc-input",
+      "role": "extra",
+      "tag": "g",
+      "label": "few-shots",
+      "texts": [
+        "few-shots"
+      ],
+      "bbox": [
+        16.6,
+        373.0,
+        152.6,
+        231.0
+      ],
+      "frame": [
+        16.6,
+        373.0,
+        152.6,
+        231.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "illus-inc-input",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        16.6,
+        408.0,
+        152.6,
+        196.0
+      ],
+      "parent": "extra-inc-input",
+      "source": "blueprint/blueprint.png#xywh=38,935,350,450"
+    },
+    {
+      "id": "extra-inc-backbone",
+      "role": "extra",
+      "tag": "g",
+      "label": "Backbone f",
+      "texts": [
+        "Backbone f"
+      ],
+      "bbox": [
+        203.0,
+        371.0,
+        148.0,
+        231.0
+      ],
+      "frame": [
+        203.0,
+        371.0,
+        148.0,
+        231.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "illus-inc-backbone",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        205.0,
+        403.0,
+        142.0,
+        196.0
+      ],
+      "parent": "extra-inc-backbone",
+      "source": "blueprint/blueprint.png#xywh=470,925,325,450"
+    },
+    {
+      "id": "icon-snow-backbone",
+      "role": "element",
+      "tag": "svg",
+      "parent": "extra-inc-backbone",
+      "source": "icon:tabler/snowflake",
+      "attrs": {
+        "fill": "none",
+        "stroke": "#5b8fd0",
+        "stroke-width": "2"
+      }
+    },
+    {
+      "id": "extra-inc-loss",
+      "role": "extra",
+      "tag": "g",
+      "label": "Dot-regression loss L",
+      "texts": [
+        "Dot-regression loss L"
+      ],
+      "bbox": [
+        864.0,
+        441.0,
+        214.0,
+        164.0
+      ],
+      "frame": [
+        864.0,
+        441.0,
+        214.0,
+        164.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "illus-inc-loss",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        868.0,
+        445.0,
+        205.0,
+        131.0
+      ],
+      "parent": "extra-inc-loss",
+      "source": "blueprint/blueprint.png#xywh=1990,1020,470,300"
+    },
+    {
+      "id": "node-prediction",
+      "role": "node",
+      "tag": "g",
+      "label": "Prediction: argmax inner product",
+      "texts": [
+        "Prediction:",
+        "argmax",
+        "⟨μ,w⟩",
+        "Output",
+        "class"
+      ],
+      "bbox": [
+        1107.0,
+        235.5,
+        92.5,
+        198.0
+      ],
+      "frame": [
+        1107.0,
+        235.5,
+        92.5,
+        198.0
+      ]
+    },
+    {
+      "id": "illus-output",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        1127.0,
+        301.0,
+        57.5,
+        71.0
+      ],
+      "parent": "node-prediction",
+      "source": "blueprint/blueprint.png#xywh=2585,691,132,163"
+    },
+    {
+      "id": "edge-input-backbone",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        169.2,
+        171.0,
+        38.3,
+        0.0
+      ],
+      "edge_from": "node-input",
+      "edge_to": "node-backbone",
+      "endpoints": [
+        [
+          169.2,
+          171.0
+        ],
+        [
+          207.5,
+          171.0
+        ]
+      ],
+      "route": [
+        [
+          169.2,
+          171.0
+        ],
+        [
+          207.5,
+          171.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-backbone-feature",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        346.6,
+        169.0,
+        37.0,
+        0.0
+      ],
+      "edge_from": "node-backbone",
+      "edge_to": "node-feature",
+      "endpoints": [
+        [
+          346.6,
+          169.0
+        ],
+        [
+          383.6,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          346.6,
+          169.0
+        ],
+        [
+          383.6,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-feature-projection",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        473.4,
+        169.0,
+        40.6,
+        0.0
+      ],
+      "edge_from": "node-feature",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          473.4,
+          169.0
+        ],
+        [
+          514.0,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          473.4,
+          169.0
+        ],
+        [
+          514.0,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-projection-normalize",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        600.0,
+        169.0,
+        26.0,
+        0.0
+      ],
+      "edge_from": "node-projection",
+      "edge_to": "node-normalize",
+      "endpoints": [
+        [
+          600.0,
+          169.0
+        ],
+        [
+          626.0,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          600.0,
+          169.0
+        ],
+        [
+          626.0,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-normalize-loss",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        726.0,
+        169.0,
+        119.0,
+        0.0
+      ],
+      "edge_from": "node-normalize",
+      "edge_to": "node-loss",
+      "endpoints": [
+        [
+          726.0,
+          169.0
+        ],
+        [
+          845.0,
+          169.0
+        ]
+      ],
+      "route": [
+        [
+          726.0,
+          169.0
+        ],
+        [
+          845.0,
+          169.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-etf-loss",
+      "role": "edge",
+      "tag": "g",
+      "label": "fixed target",
+      "texts": [
+        "fixed",
+        "target"
+      ],
+      "bbox": [
+        1047.0,
+        236.0,
+        22.0,
+        86.0
+      ],
+      "edge_from": "node-etf",
+      "edge_to": "node-loss",
+      "endpoints": [
+        [
+          1047.0,
+          322.0
+        ],
+        [
+          1069.0,
+          236.0
+        ]
+      ],
+      "route": [
+        [
+          1047.0,
+          322.0
+        ],
+        [
+          1067.0,
+          322.0
+        ],
+        [
+          1069.0,
+          320.0
+        ],
+        [
+          1069.0,
+          236.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-memory-projection",
+      "role": "edge",
+      "tag": "g",
+      "label": "old-class features",
+      "texts": [
+        "old-class features"
+      ],
+      "bbox": [
+        505.0,
+        195.0,
+        9.0,
+        390.0
+      ],
+      "edge_from": "node-memory",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          505.0,
+          585.0
+        ],
+        [
+          514.0,
+          195.0
+        ]
+      ],
+      "route": [
+        [
+          505.0,
+          585.0
+        ],
+        [
+          508.0,
+          584.0
+        ],
+        [
+          508.0,
+          197.0
+        ],
+        [
+          510.0,
+          195.0
+        ],
+        [
+          514.0,
+          195.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-loss-projection",
+      "role": "edge",
+      "tag": "g",
+      "label": "update",
+      "texts": [
+        "update"
+      ],
+      "bbox": [
+        580.0,
+        211.0,
+        280.0,
+        52.0
+      ],
+      "edge_from": "node-loss",
+      "edge_to": "node-projection",
+      "endpoints": [
+        [
+          860.0,
+          235.0
+        ],
+        [
+          580.0,
+          211.0
+        ]
+      ],
+      "route": [
+        [
+          860.0,
+          235.0
+        ],
+        [
+          860.0,
+          263.0
+        ],
+        [
+          580.0,
+          263.0
+        ],
+        [
+          580.0,
+          211.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-normalize-prediction",
+      "role": "edge",
+      "tag": "g",
+      "label": "evaluation",
+      "texts": [
+        "evaluation"
+      ],
+      "bbox": [
+        676.0,
+        227.0,
+        430.0,
+        209.0
+      ],
+      "edge_from": "node-normalize",
+      "edge_to": "node-prediction",
+      "endpoints": [
+        [
+          676.0,
+          227.0
+        ],
+        [
+          1106.0,
+          380.0
+        ]
+      ],
+      "route": [
+        [
+          676.0,
+          227.0
+        ],
+        [
+          676.0,
+          434.7
+        ],
+        [
+          678.7,
+          436.0
+        ],
+        [
+          1090.0,
+          435.9
+        ],
+        [
+          1090.0,
+          380.0
+        ],
+        [
+          1106.0,
+          380.0
+        ]
+      ]
+    },
+    {
+      "id": "edge-etf-prediction",
+      "role": "edge",
+      "tag": "g",
+      "bbox": [
+        1047.0,
+        340.0,
+        59.0,
+        0.0
+      ],
+      "edge_from": "node-etf",
+      "edge_to": "node-prediction",
+      "endpoints": [
+        [
+          1047.0,
+          340.0
+        ],
+        [
+          1106.0,
+          340.0
+        ]
+      ],
+      "route": [
+        [
+          1047.0,
+          340.0
+        ],
+        [
+          1106.0,
+          340.0
+        ]
+      ]
+    },
+    {
+      "id": "deco-flow",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        343.0,
+        160.0,
+        735.0,
+        383.0
+      ]
+    },
+    {
+      "id": "illus-inc-projection",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        518.0,
+        465.0,
+        78.0,
+        78.0
+      ],
+      "source": "blueprint/blueprint.png#xywh=1188,1066,179,177"
+    },
+    {
+      "id": "illus-inc-sphere",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        647.0,
+        471.0,
+        61.0,
+        61.0
+      ],
+      "source": "blueprint/blueprint.png#xywh=1483,1080,141,141"
+    },
+    {
+      "id": "icon-flame-transfer",
+      "role": "element",
+      "tag": "svg",
+      "source": "icon:tabler/flame",
+      "attrs": {
+        "fill": "none",
+        "stroke": "#c0281c",
+        "stroke-width": "2"
+      }
+    },
+    {
+      "id": "icon-flame-inc-projection",
+      "role": "element",
+      "tag": "svg",
+      "source": "icon:tabler/flame",
+      "attrs": {
+        "fill": "none",
+        "stroke": "#c0281c",
+        "stroke-width": "2"
+      }
+    },
+    {
+      "id": "extra-legend",
+      "role": "extra",
+      "tag": "g",
+      "bbox": [
+        694.0,
+        4.0,
+        495.0,
+        41.0
+      ],
+      "frame": [
+        694.0,
+        4.0,
+        495.0,
+        41.0
+      ]
+    },
+    {
+      "id": "illus-legend",
+      "role": "element",
+      "tag": "image",
+      "bbox": [
+        694.0,
+        4.0,
+        495.0,
+        40.0
+      ],
+      "parent": "extra-legend",
+      "source": "blueprint/blueprint.png#xywh=1587,9,1138,92"
+    },
+    {
+      "id": "layer-text",
+      "role": "element",
+      "tag": "g",
+      "texts": [
+        "μ / i",
+        "μ / i",
+        "h / i"
+      ],
+      "bbox": [
+        14.0,
+        0.9,
+        1172.0,
+        653.6
+      ]
+    },
+    {
+      "id": "label-base-session",
+      "role": "label",
+      "tag": "g",
+      "label": "Base session t = 0",
+      "texts": [
+        "Base session t = 0"
+      ],
+      "bbox": [
+        19.0,
+        0.9,
+        223.0,
+        44.0
+      ],
+      "parent": "group-base-session"
+    },
+    {
+      "id": "label-incremental-sessions",
+      "role": "label",
+      "tag": "g",
+      "label": "Incremental sessions 1≤t≤T",
+      "texts": [
+        "Incremental sessions 1≤t≤T"
+      ],
+      "bbox": [
+        14.0,
+        308.9,
+        359.0,
+        44.0
+      ],
+      "parent": "group-incremental-sessions"
+    },
+    {
+      "id": "ph-fd81065726b972c31-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        294.0,
+        62.0,
+        11.4,
+        17.6
+      ],
+      "parent": "node-backbone"
+    },
+    {
+      "id": "ph-ffe705f89c5bf59ed-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        433.4,
+        122.0,
+        15.6,
+        20.0
+      ],
+      "parent": "node-feature"
+    },
+    {
+      "id": "ph-f71d3c46f3a08908a-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        560.2,
+        96.0,
+        8.7,
+        12.2
+      ],
+      "parent": "node-projection"
+    },
+    {
+      "id": "ph-f53037533f9f43d96-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        629.5,
+        208.0,
+        10.2,
+        11.6
+      ],
+      "parent": "node-normalize"
+    },
+    {
+      "id": "ph-fc02ac783ddfb1542-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        1021.6,
+        69.0,
+        15.7,
+        14.0
+      ],
+      "parent": "node-loss"
+    },
+    {
+      "id": "ph-f07857a56b0f4fea9-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        800.4,
+        348.0,
+        41.3,
+        21.7
+      ],
+      "parent": "node-etf"
+    },
+    {
+      "id": "ph-f70d6b5c2bf3807db-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        427.6,
+        636.0,
+        39.0,
+        16.8
+      ],
+      "parent": "node-memory"
+    },
+    {
+      "id": "ph-f2c145b75e488257c-page1",
+      "role": "element",
+      "tag": "g",
+      "bbox": [
+        60.0,
+        255.0,
+        11.2,
+        10.7
+      ],
+      "parent": "node-input"
+    }
+  ],
+  "text_runs": 29,
+  "texts": [
+    {
+      "text": "Base session t = 0",
+      "bbox": [
+        19.0,
+        0.9,
+        223.0,
+        44.0
+      ],
+      "font_size": 30,
+      "owner": "label-base-session"
+    },
+    {
+      "text": "Incremental sessions 1≤t≤T",
+      "bbox": [
+        14.0,
+        308.9,
+        359.0,
+        44.0
+      ],
+      "font_size": 30,
+      "owner": "label-incremental-sessions"
+    },
+    {
+      "text": "Input",
+      "bbox": [
+        22.0,
+        248.5,
+        37.0,
+        22.0
+      ],
+      "font_size": 15,
+      "owner": "node-input"
+    },
+    {
+      "text": "Backbone",
+      "bbox": [
+        212.0,
+        60.5,
+        81.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "node-backbone"
+    },
+    {
+      "text": "Feature",
+      "bbox": [
+        389.0,
+        131.9,
+        41.0,
+        18.0
+      ],
+      "font_size": 13,
+      "owner": "node-feature"
+    },
+    {
+      "text": "Projection",
+      "bbox": [
+        516.5,
+        60.3,
+        81.0,
+        25.0
+      ],
+      "font_size": 19,
+      "owner": "node-projection"
+    },
+    {
+      "text": "layer",
+      "bbox": [
+        523.0,
+        88.3,
+        39.0,
+        25.0
+      ],
+      "font_size": 19,
+      "owner": "node-projection"
+    },
+    {
+      "text": "normalization",
+      "bbox": [
+        642.0,
+        202.9,
+        72.0,
+        18.0
+      ],
+      "font_size": 13,
+      "owner": "node-normalize"
+    },
+    {
+      "text": "Dot-regression loss",
+      "bbox": [
+        852.0,
+        64.5,
+        162.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "node-loss"
+    },
+    {
+      "text": "ETF",
+      "bbox": [
+        801.5,
+        293.7,
+        39.0,
+        28.0
+      ],
+      "font_size": 21,
+      "owner": "node-etf"
+    },
+    {
+      "text": "classifier",
+      "bbox": [
+        782.5,
+        318.7,
+        77.0,
+        28.0
+      ],
+      "font_size": 21,
+      "owner": "node-etf"
+    },
+    {
+      "text": "Memory",
+      "bbox": [
+        358.0,
+        627.5,
+        70.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "node-memory"
+    },
+    {
+      "text": "Prediction:",
+      "bbox": [
+        1123.0,
+        236.8,
+        63.0,
+        17.0
+      ],
+      "font_size": 12,
+      "owner": "node-prediction"
+    },
+    {
+      "text": "argmax",
+      "bbox": [
+        1130.5,
+        252.6,
+        49.0,
+        21.0
+      ],
+      "font_size": 16,
+      "owner": "node-prediction"
+    },
+    {
+      "text": "⟨μ,w⟩",
+      "bbox": [
+        1136.0,
+        272.4,
+        38.0,
+        20.0
+      ],
+      "font_size": 15,
+      "owner": "node-prediction"
+    },
+    {
+      "text": "Output",
+      "bbox": [
+        1130.0,
+        376.0,
+        50.0,
+        24.0
+      ],
+      "font_size": 18,
+      "owner": "node-prediction"
+    },
+    {
+      "text": "class",
+      "bbox": [
+        1137.5,
+        397.0,
+        35.0,
+        24.0
+      ],
+      "font_size": 18,
+      "owner": "node-prediction"
+    },
+    {
+      "text": "few-shots",
+      "bbox": [
+        60.0,
+        372.5,
+        76.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "extra-inc-input"
+    },
+    {
+      "text": "Backbone f",
+      "bbox": [
+        228.0,
+        371.1,
+        112.0,
+        33.0
+      ],
+      "font_size": 22,
+      "owner": "extra-inc-backbone"
+    },
+    {
+      "text": "Dot-regression loss L",
+      "bbox": [
+        881.5,
+        568.5,
+        180.0,
+        27.0
+      ],
+      "font_size": 20,
+      "owner": "extra-inc-loss"
+    },
+    {
+      "text": "fixed",
+      "bbox": [
+        1068.0,
+        238.2,
+        31.0,
+        19.0
+      ],
+      "font_size": 14,
+      "owner": "edge-etf-loss"
+    },
+    {
+      "text": "target",
+      "bbox": [
+        1067.0,
+        255.2,
+        34.0,
+        19.0
+      ],
+      "font_size": 14,
+      "owner": "edge-etf-loss"
+    },
+    {
+      "text": "μ / i",
+      "bbox": [
+        780.0,
+        124.6,
+        19.0,
+        29.0
+      ],
+      "font_size": 13,
+      "owner": null
+    },
+    {
+      "text": "μ / i",
+      "bbox": [
+        780.0,
+        457.6,
+        19.0,
+        29.0
+      ],
+      "font_size": 13,
+      "owner": null
+    },
+    {
+      "text": "h / i",
+      "bbox": [
+        413.0,
+        458.6,
+        16.0,
+        29.0
+      ],
+      "font_size": 13,
+      "owner": null
+    },
+    {
+      "text": "update",
+      "bbox": [
+        698.5,
+        241.4,
+        42.0,
+        20.0
+      ],
+      "font_size": 15,
+      "owner": "edge-loss-projection"
+    },
+    {
+      "text": "evaluation",
+      "bbox": [
+        700.0,
+        436.5,
+        70.0,
+        22.0
+      ],
+      "font_size": 15,
+      "owner": "edge-normalize-prediction"
+    },
+    {
+      "text": "old-class features",
+      "bbox": [
+        402.0,
+        428.2,
+        102.0,
+        19.0
+      ],
+      "font_size": 14,
+      "owner": "edge-memory-projection"
+    },
+    {
+      "text": "Model Transfer",
+      "bbox": [
+        374.0,
+        291.2,
+        126.0,
+        26.0
+      ],
+      "font_size": 18,
+      "owner": "group-incremental-sessions"
+    }
+  ],
+  "duplicate_ids": [],
+  "unnamed_semantic": [],
+  "assets": [
+    "assets/blueprint/illus-input.png",
+    "assets/blueprint/illus-backbone-stack.png",
+    "assets/blueprint/illus-network.png",
+    "assets/blueprint/illus-sphere.png",
+    "assets/blueprint/illus-loss-arrows.png",
+    "assets/blueprint/illus-etf-sphere.png",
+    "assets/blueprint/illus-cylinder.png",
+    "assets/blueprint/illus-inc-input.png",
+    "assets/blueprint/illus-inc-backbone.png",
+    "assets/blueprint/illus-inc-loss.png",
+    "assets/blueprint/illus-output.png",
+    "assets/blueprint/illus-inc-projection.png",
+    "assets/blueprint/illus-inc-sphere.png",
+    "assets/blueprint/illus-legend.png"
+  ],
+  "warnings": []
+}

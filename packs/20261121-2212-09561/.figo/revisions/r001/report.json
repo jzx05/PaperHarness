@@ -1,0 +1,283 @@
+{
+  "passed": false,
+  "counts": {
+    "error": 18,
+    "warning": 8,
+    "info": 0
+  },
+  "classes": {
+    "coverage": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "layout": {
+      "passed": false,
+      "errors": 18,
+      "warnings": 8
+    },
+    "size": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "assets": {
+      "passed": true,
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "checks": [
+    "canvas_defined",
+    "duplicate_ids",
+    "semantic_ids",
+    "unknown_roles",
+    "annotation_coverage",
+    "edge_references",
+    "edge_anchors",
+    "node_overlap",
+    "text_overflow",
+    "text_collision",
+    "group_containment",
+    "canvas_bounds",
+    "edge_crosses_node",
+    "edge_crosses_text",
+    "edge_label_overlap",
+    "edge_crossing",
+    "edge_group_reentry",
+    "edge_crosses_image",
+    "text_over_image",
+    "image_order",
+    "missing_assets",
+    "spec_coverage",
+    "aspect_ratio",
+    "blueprint_fidelity",
+    "blueprint_regions"
+  ],
+  "findings": [
+    {
+      "check": "edge_anchors",
+      "severity": "error",
+      "message": "edge-candidates-verify-stage starts 74 units away from node-candidates.",
+      "ids": [
+        "edge-candidates-verify-stage"
+      ]
+    },
+    {
+      "check": "text_overflow",
+      "severity": "error",
+      "message": "Text 'Jackie ... / 10 apples ... / ... Adam ..' extends outside its node frame by 15 units.",
+      "ids": [
+        "node-question"
+      ]
+    },
+    {
+      "check": "group_containment",
+      "severity": "error",
+      "message": "label-forward sticks out of group group-forward by 6 units.",
+      "ids": [
+        "label-forward",
+        "group-forward"
+      ]
+    },
+    {
+      "check": "canvas_bounds",
+      "severity": "error",
+      "message": "Text extends beyond the canvas: ['highest score']"
+    },
+    {
+      "check": "edge_crosses_node",
+      "severity": "error",
+      "message": "callout-backward-2 passes through node-score for 230 units; route it around the frame.",
+      "ids": [
+        "callout-backward-2",
+        "node-score"
+      ]
+    },
+    {
+      "check": "edge_crosses_text",
+      "severity": "error",
+      "message": "edge-question-llm-forward crosses the text 'Jackie ... / 10 apples ... / .'.",
+      "ids": [
+        "edge-question-llm-forward",
+        "node-question"
+      ]
+    },
+    {
+      "check": "edge_crosses_text",
+      "severity": "error",
+      "message": "callout-backward-2 crosses the text 'Verification / score'.",
+      "ids": [
+        "callout-backward-2",
+        "node-score"
+      ]
+    },
+    {
+      "check": "edge_crosses_text",
+      "severity": "error",
+      "message": "callout-backward-1 crosses the text 'Verification / stage'.",
+      "ids": [
+        "callout-backward-1",
+        "extra-verify-stage"
+      ]
+    },
+    {
+      "check": "edge_crosses_text",
+      "severity": "error",
+      "message": "edge-candidates-verify-stage crosses the text 'Verification / stage'.",
+      "ids": [
+        "edge-candidates-verify-stage",
+        "extra-verify-stage"
+      ]
+    },
+    {
+      "check": "edge_crosses_text",
+      "severity": "error",
+      "message": "edge-rewrite-condition-mask crosses the text 'Jackie has 18 apples more than'.",
+      "ids": [
+        "edge-rewrite-condition-mask",
+        "label-rewrite-sentence"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 'sampled answers' of edge-llm-forward-candidates covers node-llm-forward.",
+      "ids": [
+        "edge-llm-forward-candidates",
+        "node-llm-forward"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 'sampled answers' of edge-llm-forward-candidates covers node-candidates.",
+      "ids": [
+        "edge-llm-forward-candidates",
+        "node-candidates"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 'new condition' of edge-rewrite-condition-mask covers node-rewrite.",
+      "ids": [
+        "edge-rewrite-condition-mask",
+        "node-rewrite"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 'new condition' of edge-rewrite-condition-mask covers node-condition-mask.",
+      "ids": [
+        "edge-rewrite-condition-mask",
+        "node-condition-mask"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 're-predicted value' of edge-llm-verify-score lies on callout-backward-2.",
+      "ids": [
+        "edge-llm-verify-score",
+        "callout-backward-2"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 're-predicted value' of edge-llm-verify-score covers node-llm-verify.",
+      "ids": [
+        "edge-llm-verify-score",
+        "node-llm-verify"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 're-predicted value' of edge-llm-verify-score covers node-score.",
+      "ids": [
+        "edge-llm-verify-score",
+        "node-score"
+      ]
+    },
+    {
+      "check": "edge_label_overlap",
+      "severity": "error",
+      "message": "The label 'highest score' of edge-score-final lies on callout-backward-1.",
+      "ids": [
+        "edge-score-final",
+        "callout-backward-1"
+      ]
+    },
+    {
+      "check": "edge_crossing",
+      "severity": "warning",
+      "message": "callout-backward-1 and edge-score-final cross 1 time(s), first at (1117, 325).",
+      "ids": [
+        "callout-backward-1",
+        "edge-score-final"
+      ]
+    },
+    {
+      "check": "edge_crossing",
+      "severity": "warning",
+      "message": "edge-question-condition-mask and edge-candidates-rewrite cross 1 time(s), first at (326, 332).",
+      "ids": [
+        "edge-question-condition-mask",
+        "edge-candidates-rewrite"
+      ]
+    },
+    {
+      "check": "edge_crossing",
+      "severity": "warning",
+      "message": "edge-score-final and edge-verify-stage-backward cross 1 time(s), first at (1117, 352).",
+      "ids": [
+        "edge-score-final",
+        "edge-verify-stage-backward"
+      ]
+    },
+    {
+      "check": "text_over_image",
+      "severity": "warning",
+      "message": "The text 'sampled answers' lies on the picture illus-candidates.",
+      "ids": [
+        "edge-llm-forward-candidates",
+        "illus-candidates"
+      ]
+    },
+    {
+      "check": "text_over_image",
+      "severity": "warning",
+      "message": "The text 're-predicted value' lies on the picture illus-verify.",
+      "ids": [
+        "edge-llm-verify-score",
+        "illus-verify"
+      ]
+    },
+    {
+      "check": "text_over_image",
+      "severity": "warning",
+      "message": "The text 're-predicted value' lies on the picture illus-score.",
+      "ids": [
+        "edge-llm-verify-score",
+        "illus-score"
+      ]
+    },
+    {
+      "check": "text_over_image",
+      "severity": "warning",
+      "message": "The text 'Jackie has 18 apples more than' lies on the picture illus-mask-card.",
+      "ids": [
+        "label-rewrite-sentence",
+        "illus-mask-card"
+      ]
+    },
+    {
+      "check": "blueprint_regions",
+      "severity": "warning",
+      "message": "The figure differs from the blueprint in 3 region(s): blueprint [0, 796, 2523, 740]: the blueprint draws something here that the figure lacks; blueprint [2637, 910, 57, 455]: the blueprint draws something here that the figure lacks; blueprint [1376, 796, 229, 114]: the blueprint draws something here that the figure lacks. Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with place_crop, or redraw it."
+    }
+  ]
+}
