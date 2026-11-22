@@ -131,6 +131,20 @@ def _judges() -> list[dict[str, str]]:
     ]
 
 
+def _image_models() -> list[dict[str, str]]:
+    from figo.cli.groups.image import entries
+
+    return [
+        {
+            "value": e["value"],
+            "label": e["model"],
+            "description": f"{e['api']} · {e['base_url']} · {e['size'] or '2K'}"
+            + (" · draws" if e["draws"] == "yes" else ""),
+        }
+        for e in entries()
+    ]
+
+
 def _candidates(pack: str | None) -> list[dict[str, str]]:
     if not pack or not (Path(pack) / "pack.json").is_file():
         return []
@@ -151,6 +165,7 @@ SOURCES: dict[str, Callable[[str | None], list[dict[str, str]]]] = {
     "memory": lambda _: _memories(),
     "item": lambda _: _items(),
     "judge": lambda _: _judges(),
+    "image-model": lambda _: _image_models(),
     "candidate": _candidates,
 }
 

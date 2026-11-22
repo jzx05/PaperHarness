@@ -357,3 +357,28 @@ def test_a_fallback_names_only_its_relay_and_inherits_the_rest() -> None:
     assert settings.candidates == 1  # a fallback draws no candidate of its own
     with pytest.raises(ValueError, match=r"\[\[image.fallbacks\]\] #1: no key"):
         ImageSettings.from_config(table, environ={})
+
+
+def test_a_disabled_model_stays_configured_but_draws_nothing() -> None:
+    models = [
+        {"base_url": "https://g/v1beta", "model": "a", "api_key": "k1"},
+        {"api": "openai", "base_url": "https://o/v1", "model": "b", "api_key": "k2"},
+    ]
+    table = {
+        "image": {
+            "models": models,
+            "fallbacks": [{"base_url": "https://r", "api_key": "k3"}],
+        }
+    }
+    models[0]["enabled"] = False
+    settings = ImageSettings.from_config(table, environ={})
+    assert [m.model for m in settings.models] == ["b"]
+    # A fallback inherits from the first model that draws.
+    assert settings.fallbacks[0].api == "openai" and settings.fallbacks[0].model == "b"
+    # An error names the entry by its place in the file.
+    del models[1]["api_key"]
+    with pytest.raises(ValueError, match=r"\[\[image.models\]\] #2: no key"):
+        ImageSettings.from_config(table, environ={})
+    models[1]["enabled"] = False
+    with pytest.raises(ValueError, match="enabled = false"):
+        ImageSettings.from_config(table, environ={})

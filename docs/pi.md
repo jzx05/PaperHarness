@@ -44,6 +44,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-ask <问题>` | 旁路提问：用另一个快速模型（Sonnet 5.5）立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它 |
 | `/figo-stop` | 停下正在跑的：画图任务、后台命令、脱离 pi 跑的评测批次；同时有几个时让你选。素材包和评测都能接着跑 |
 | `/figo-pack` | 一个素材包：`check`（用门槛重新判）、`decide`（采用或不采用）、`favorite`（收藏图） |
+| `/figo-Imager` | 生图模型：`show`（`config.toml` 里配了哪些、哪些在画、配置能不能用，不显示 key）、`use`（选哪些模型画蓝本候选，其余写 `enabled = false`，先问你） |
 | `/figo-icons` | 图标：`search`（检索精选库，带编号拼图）、`build`（建全库，后台）、`curate`（按清单生成精选库） |
 | `/figo-memory` | 修复配方：`list`、`extract`、`verify`（后台）、`publish`（[memory.md](memory.md)） |
 | `/figo-batch` | 评测：`run`（脱离 pi 独立运行，退出 pi 也不停）、`report`、`judge`（裁判打分，后台）、`stop` |

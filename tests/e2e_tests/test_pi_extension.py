@@ -323,6 +323,14 @@ def test_figo_commands_run_from_pi_and_ask_before_acting(
         pi.send({"id": "2", "type": "prompt", "message": "/figo-memory prune repair-x"})
         (declined,) = _notes(pi, "/figo-memory prune")
         assert declined["lines"] == ["The user declined."]
+        # The image models: listed with their keys hidden; switching asks first.
+        pi.send({"id": "3", "type": "prompt", "message": "/figo-Imager show"})
+        (models,) = _notes(pi, "/figo-Imager show")
+        assert "| 1 | test-image |" in models["markdown"]
+        assert "sk-test" not in models["markdown"]
+        pi.send({"id": "4", "type": "prompt", "message": "/figo-Imager use 1"})
+        (declined,) = _notes(pi, "/figo-Imager use")
+        assert declined["lines"] == ["The user declined."]
     finally:
         pi.close()
 
