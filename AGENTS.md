@@ -36,7 +36,9 @@ disagreements with documentation instead of assuming either is correct.
 - `pi/`: the pi extension (TypeScript, loaded by pi without a build):
   `/figo-paper` runs the pipeline in a pi session with figo as its child process
   (`figo/planner/pi.py`); `/figo-<group>` and the chat model's `figo_command`
-  tool run figo's other commands from its catalog. See `docs/pi.md`.
+  tool run figo's other commands from its catalog. `pi/voice/` is a second,
+  unrelated extension in the same package: pi-voice dictation (`alt+w`,
+  `/dictate`), ported from cc-voice. See `docs/pi.md`.
 - `figo/pack.py`: one directory per figure task (inputs, references,
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `figo/sources/`: PDF and idea extraction, masking, sketch crops.

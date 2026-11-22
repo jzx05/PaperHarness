@@ -1,14 +1,15 @@
 {
   "name": "figo",
   "private": true,
-  "description": "figo in pi: /paper draws an editable method figure for a paper",
+  "description": "figo in pi: /figo-paper draws an editable method figure for a paper; pi-voice dictates into the editor",
   "type": "module",
   "keywords": ["pi-package"],
   "pi": {
-    "extensions": ["./figo/index.ts"]
+    "extensions": ["./figo/index.ts", "./voice/index.ts"]
   },
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test voice/tests/*.test.ts"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.2",

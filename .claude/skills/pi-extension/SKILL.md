@@ -22,6 +22,7 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
 | `/figo-<group>` commands, pickers, confirmations, the `figo_command` tool | `pi/figo/commands.ts` ↔ `figo/cli/catalog.py`, `figo/cli/groups/` |
 | The catalog read from `figo commands`, choices from `figo choices` | `pi/figo/catalog.ts` |
 | Running one figo command (front, background, detached) | `pi/figo/jobs.ts` ↔ `figo/cli/output.py` (`--json`) |
+| pi-voice dictation (`alt+w`, `/dictate`), unrelated to figo; `audio`/`recorder`/`text` are copies of cc-voice's, keep them in step | `pi/voice/` |
 
 ## Rules that must hold
 
@@ -52,11 +53,13 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
 - **One task, one pi session**, named `figo · <pack>`; `pack.json`'s
   `pi_session` points back to it.
 - Product text in the UI is English; keep dialogs short and put long text in
-  the transcript.
+  the transcript. Exception: pi-voice speaks Chinese when its `language` is
+  `auto` or `zh`, as cc-voice does.
 
 ## Validate
 
-1. `cd pi && npm run check` (tsc, no build; pi loads the `.ts` directly).
+1. `cd pi && npm run check` (tsc, no build; pi loads the `.ts` directly), and
+   `npm test` for pi-voice's unit tests.
 2. `pytest tests/unit_tests/figo/planner/test_pi.py` (a thread plays the
    extension over a pipe pair).
 3. `pytest tests/e2e_tests/test_pi_extension.py`: real pi in RPC mode, the

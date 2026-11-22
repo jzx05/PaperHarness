@@ -114,11 +114,23 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
 - **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入状态栏。评审只有 pi 提供。
 
+## 语音听写（pi-voice）
+
+`pi/voice/` 是同一个 pi 包里的第二个扩展，和 figo 无关：说话，识别出的文字插进 pi 的输入框光标处，不会自动发送，你检查、修改后自己按 Enter。它是 Claude Code 插件 [cc-voice](https://github.com/jzx05/cc-voice) 的移植，`audio.ts`、`recorder.ts`、`text.ts` 原样复制过来，`service.ts`、`i18n.ts` 有改动（文件头写明来源 commit），改其中一边时记得同步另一边。
+
+- **用法**：按 `alt+w` 开始录音，再按一次停止并转写；`/dictate` 效果相同。录音时输入框上方显示时长和提示，`/dictate cancel` 丢弃这段录音，`/dictate retry` 重新转写上一段，`/dictate test` 录 3 秒并报告录音设备、音量和识别结果，`/dictate config` 显示当前配置和 key 的来源。到 `max_seconds` 自动停止。
+- **配置**：`~/.pi/agent/pi-voice.json`（设了 `PI_CODING_AGENT_DIR` 时在那个目录下），字段都可以省略，名字和默认值与 cc-voice 的插件选项相同：`shortcut`（默认 `alt+w`）、`asr_base_url`、`asr_model`、`language`、`hotwords`（字符串或数组）、`device`、`max_seconds`、`fix_enabled`、`fix_base_url`、`fix_model`、`fix_extra_body`。改完 `/reload` 生效。
+- **key**：识别服务的 key 依次取 `PI_VOICE_API_KEY`、`CC_VOICE_API_KEY`、JSON 里的 `asr_api_key`；修正步骤的 key 依次取 `PI_VOICE_FIX_API_KEY`、`CC_VOICE_FIX_API_KEY`、`CC_TRANSLATE_API_KEY`、`fix_api_key`。建议只用环境变量，不把 key 写进文件。
+- **依赖**：Linux 上的 `parecord`（pulseaudio-utils，PipeWire 也能用）或 `arecord`（alsa-utils）。容器里没有录音设备，按键只会提示找不到录音程序。
+- **和 cc-voice 的差别**：pi 的扩展跑在 Node 里，WAV 直接写文件，用 `fetch` 上传，不再经过 `base64` 和 curl；快捷键由扩展自己注册，所以没有 `/dictate setup`。pi 不告诉扩展光标在哪，所以"两个拉丁词之间补空格"按光标在末尾判断；结果超过 10 行或 1000 字时，pi 会把它折叠成一个粘贴标记。
+- **界面语言**：`language` 为 `auto` 或 `zh…` 时提示用中文，否则用英文。这是对"产品文字用英文"的例外，因为这是个人用的听写工具。
+
 ## 测试
 
 - `tests/unit_tests/figo/planner/test_pi.py`：用一个线程在一对管道上扮演扩展，检查请求和通知、断开后的失败、提问的答复，以及一个阶段里的工具调用、`guard`、`after_edit` 和 `before_stop`。
 - `tests/e2e_tests/test_pi_extension.py`：真实的 pi（RPC 模式）、真实的扩展、figo 子进程。模型是 `tests/fixtures/pi_scripted_model.ts` 里按脚本回复的假模型，不联网，也不花钱。检查四件事：figo 的工具能用；越出素材包的写入被拦下；gate 决定阶段什么时候结束；运行记录写对了。本机没装 pi 时自动跳过。
 - `pi/` 里运行 `npm install && npm run check` 做 TypeScript 类型检查。`node_modules` 不进 git。
+- `pi/` 里运行 `npm test`：pi-voice 的单元测试（`node:test`，不联网），覆盖音频处理、录音设备选择、两个网络请求和配置解析。快捷键和真实录音要在 pi 里手动验证。
 
 ## 下一步
 
