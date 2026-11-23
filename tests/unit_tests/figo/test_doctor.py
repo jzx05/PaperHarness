@@ -41,7 +41,7 @@ def test_without_a_judge_only_eval_is_affected(isolated_home: Path) -> None:
     assert doctor._judge().level == "warn"
 
 
-@pytest.mark.parametrize(("version", "level"), [("1.5.2", "ok"), ("1.6.0", "fail")])
+@pytest.mark.parametrize(("version", "level"), [("1.6.0", "ok"), ("1.5.2", "fail")])
 def test_pi_must_be_the_pinned_version(
     monkeypatch: pytest.MonkeyPatch, version: str, level: str
 ) -> None:
@@ -55,4 +55,4 @@ def test_pi_must_be_the_pinned_version(
     )
     check = doctor._pi()
     assert check.level == level
-    assert "1.5.2" in check.detail
+    assert "1.6.0" in check.detail
