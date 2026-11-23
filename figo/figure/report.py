@@ -45,6 +45,7 @@ def render_report(pack: Pack) -> str:
         else None,
         _overview(pack, result),
         _verdict(pack, result),
+        _drawio(result),
         _blueprint(pack),
         _style(pack),
         _assets(pack),
@@ -55,6 +56,17 @@ def render_report(pack: Pack) -> str:
         _sessions(pack),
     ]
     return "\n\n".join(part for part in parts if part) + "\n"
+
+
+def _drawio(result: dict) -> str | None:
+    """Where the draw.io export looks unlike the figure; nothing when alike."""
+    warnings = result.get("drawio_warnings") or []
+    if not warnings:
+        return None
+    lines = ["## The draw.io export", "",
+             "Drawn by draw.io's viewer and compared with the figure "
+             "(`docs/drawio.md`); open `exports/figure.drawio` to look:", ""]  # fmt: skip
+    return "\n".join(lines + [f"- {w}" for w in warnings])
 
 
 def _spec(pack: Pack) -> FigureSpec | None:

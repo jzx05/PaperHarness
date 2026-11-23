@@ -32,8 +32,11 @@ from pathlib import Path
 from typing import Any
 
 from figo.canvas.render import Renderer
+from figo.canvas.svg import annotate_indices, canvas_box, parse_tree
 from figo.evaluation.result import RunRecord
 from figo.figure.blueprint import choose_blueprint, make_candidates
+from figo.figure.drawio import to_drawio
+from figo.figure.drawio_check import check as check_drawio
 from figo.figure.exemplars import styles_missing
 from figo.figure.intent import Asker
 from figo.figure.prompts import (
@@ -692,7 +695,7 @@ def _record_session(pack: Pack, record: RunRecord) -> None:
 def deliver(pack: Pack, renderer: Renderer, record: RunRecord) -> None:
     """Export the judged revision, record the result, write the report, and copy if passed."""
     verdict = record.verdict or {"passed": False, "revision": None}
-    exports = export_figure(pack, renderer, verdict["revision"])
+    exports, drawio_warnings = export_figure(pack, renderer, verdict["revision"])
     passed = bool(verdict["passed"])
     result: dict[str, Any] = {
         "status": "passed" if passed else "needs_decision",
@@ -702,6 +705,7 @@ def deliver(pack: Pack, renderer: Renderer, record: RunRecord) -> None:
         "agent_error": record.agent_error,
         "gate_refusals": record.gate_refusals,
         "exports": exports,
+        "drawio_warnings": drawio_warnings,
         "copied_to": None,
         "delivered_at": now(),
     }
@@ -741,19 +745,23 @@ def slim_revisions(pack: Pack, delivered: int | None) -> None:
                 len(keep), len(revisions), freed / 1e6)  # fmt: skip
 
 
-def export_figure(pack: Pack, renderer: Renderer, revision: int | None) -> list[str]:
-    """Write ``exports/figure.pdf`` (the gate's print) and ``exports/figure.png`` (a 2x render).
+def export_figure(
+    pack: Pack, renderer: Renderer, revision: int | None
+) -> tuple[list[str], list[str]]:
+    """Write ``exports/figure.pdf`` (the gate's print), ``exports/figure.png``
+    (a 2x render), and ``exports/figure.drawio`` (``docs/drawio.md``).
 
     Returns:
-        The pack-relative paths written; a source that could not be measured
-        has no exports.
+        The pack-relative paths written, and where the draw.io export looks
+        unlike the figure (warnings). A source that could not be measured has
+        no exports.
     """
     if revision is None:
-        return []
+        return [], []
     history = pack.history
     stored = history.get(revision)
     if "scene.json" not in stored.files:
-        return []
+        return [], []
     pack.exports_dir.mkdir(parents=True, exist_ok=True)
     written = []
     if "print.pdf" in stored.files:
@@ -762,11 +770,26 @@ def export_figure(pack: Pack, renderer: Renderer, revision: int | None) -> list[
     source = history.read_bytes(revision, stored.source_name).decode(
         "utf-8", errors="replace"
     )
-    output = renderer.render_svg(source, base_dir=pack.root, scale=EXPORT_SCALE)
+    # One render gives the picture and the measurements the draw.io export
+    # takes its geometry from.
+    output = renderer.render_svg(
+        annotate_indices(source), base_dir=pack.root, scale=EXPORT_SCALE
+    )
     if output.png is not None:
         write_bytes_atomic(pack.figure_png_path, output.png)
         written.append(pack.relative(pack.figure_png_path))
-    return written
+    if not output.measured:
+        return written, []
+    drawio = to_drawio(source, output.measured, pack.root)
+    write_text_atomic(pack.figure_drawio_path, drawio)
+    written.append(pack.relative(pack.figure_drawio_path))
+    canvas, _ = canvas_box(parse_tree(source))
+    warnings = (
+        check_drawio(renderer, drawio, output.png, (canvas.w, canvas.h))
+        if output.png is not None
+        else []
+    )
+    return written, warnings
 
 
 def copy_into_project(pack: Pack, target: Path) -> Path:

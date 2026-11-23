@@ -1,6 +1,6 @@
 # Figo
 
-**给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF）或一个讲清楚的 idea，得到一张**可编辑的 SVG 方法图**，并导出 PDF 和 PNG：
+**给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF）或一个讲清楚的 idea，得到一张**可编辑的 SVG 方法图**，并导出 PDF、PNG 和 draw.io 文件：
 
 1. 生图模型先画几张整图候选，你挑一张作蓝本；
 2. coding agent 在一个能测量、能判定的环境里，把蓝本逐个组件还原成 SVG；
@@ -15,7 +15,7 @@
 
 | | |
 |---|---|
-| **能用** | 在 pi 里跑完整流程：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → agent 还原 SVG → 5 类硬门槛 → 导出 SVG/PDF/PNG。已经用真实论文跑通 4 篇（`packs/` 里那 4 个通过的素材包） |
+| **能用** | 在 pi 里跑完整流程：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → agent 还原 SVG → 5 类硬门槛 → 导出 SVG/PDF/PNG/draw.io（[docs/drawio.md](docs/drawio.md)）。已经用真实论文跑通 4 篇（`packs/` 里那 4 个通过的素材包） |
 | **刚做好、等真实运行验证** | 编译器照蓝本放节点名、浏览器量字宽（刚编译完的门槛错误从 58 降到 28）；照 RPent 的三层执行记忆，通过的运行自动合并（[docs/memory.md](docs/memory.md)）；精选图标库和 `place-icons` 技能 |
 | **还没做** | PPTX 导出（M7）、修订和变体（M6）、基线批量评测（M8）、有无记忆的对比（M9） |
 
@@ -151,6 +151,8 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
 | [docs/pi.md](docs/pi.md) | pi 扩展：安装、命令、协议 |
 | [docs/memory.md](docs/memory.md) | 执行记忆 |
+| [docs/retrieval.md](docs/retrieval.md) | 范例检索：目标、评测、配色匹配 |
+| [docs/drawio.md](docs/drawio.md) | draw.io 导出和检查 |
 | [docs/skills.md](docs/skills.md) | agent 读的技能 |
 | [docs/agents.md](docs/agents.md)、[docs/fonts.md](docs/fonts.md) | agent 后端；字体 |
 

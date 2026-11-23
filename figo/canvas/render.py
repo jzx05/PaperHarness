@@ -346,6 +346,53 @@ class Renderer:
         }
         return RenderOutput(png=png, measured=measured)
 
+    def screenshot_page(
+        self,
+        html: str,
+        *,
+        base_dir: Path,
+        width: int,
+        height: int,
+        ready: str,
+        origin: str = "[0, 0]",
+        timeout_ms: int = 30_000,
+    ) -> bytes | None:
+        """Load an HTML page and, once the JavaScript expression ``ready`` is
+        true, screenshot ``width`` x ``height`` CSS px of it from the point the
+        expression ``origin`` gives (``[x, y]``, page coordinates); ``None`` if
+        the page fails or never gets ready.
+
+        Args:
+            base_dir: Where the page is written, so its relative links resolve.
+        """
+        return self._call(
+            self._screenshot_page, html, base_dir, (width, height), ready, origin,
+            timeout_ms,
+        )  # fmt: skip
+
+    def _screenshot_page(
+        self, html: str, base_dir: Path, size: tuple[int, int], ready: str,
+        origin: str, timeout_ms: int,
+    ) -> bytes | None:  # fmt: skip
+        self._ensure_browser()
+        temporary = base_dir / f".ph-page-{uuid.uuid4().hex}.html"
+        temporary.write_text(html, encoding="utf-8")
+        width, height = size
+        page = self._browser.new_page(viewport={"width": width, "height": height})
+        try:
+            page.goto(temporary.as_uri())
+            page.wait_for_function(ready, timeout=timeout_ms)
+            page.evaluate(FONTS_READY_JS)
+            x, y = page.evaluate(origin)
+            # full_page: the origin may push the clip past the viewport.
+            clip = {"x": x, "y": y, "width": width, "height": height}
+            return page.screenshot(clip=clip, full_page=True)
+        except Exception:
+            return None
+        finally:
+            page.close()
+            temporary.unlink(missing_ok=True)
+
     def print_pdf(self, path: Path) -> PdfOutput:
         """Print an SVG file to a one-page PDF of its canvas size.
 

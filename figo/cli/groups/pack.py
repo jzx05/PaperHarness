@@ -1,4 +1,4 @@
-"""``figo check``, ``decide``, and ``favorite``: one pack's verdict and outcome.
+"""``figo check``, ``decide``, ``export``, and ``favorite``: one pack's verdict and outcome.
 
 pi shows them as ``/figo-pack <action>``, the pack picked first.
 """
@@ -15,7 +15,9 @@ from figo.cli.output import fields, show, table
 from figo.pack import Pack
 
 PACK = Arg("pack", "Which pack?", source="pack")
-HELP = {"pack": "one pack: check it with the gate, decide on it, keep a favorite"}
+HELP = {
+    "pack": "one pack: check it with the gate, decide on it, export it, keep a favorite"
+}
 ACTIONS = (
     Action("pack", "check", ("check",), "judge the pack's current figure.svg with the gate",
            (PACK,)),
@@ -24,6 +26,8 @@ ACTIONS = (
             Arg("--note", "Why? (for the report)", required=False)),
            level="confirm", effect="records your decision in the pack and its report; "
            "accepting copies the figure to the pack's --copy-to"),
+    Action("pack", "export", ("export",),
+           "write the delivered figure's PDF, PNG, and draw.io files again", (PACK,)),
     Action("pack", "favorite", ("favorite",), "keep a pack's image in your style favorites",
            (PACK, Arg("candidate", "Which candidate? (none: the blueprint, else the figure)",
                       source="candidate", required=False)),
@@ -54,6 +58,14 @@ def register(commands: Any) -> None:
     )
     favorite.set_defaults(handler=_favorite)
 
+    export = commands.add_parser(
+        "export",
+        help="write the delivered figure's exports again (PDF, PNG, draw.io), e.g. "
+        "for a pack delivered before an export existed",
+    )
+    export.add_argument("pack", type=Path)
+    export.set_defaults(handler=_export)
+
     check = commands.add_parser(
         "check", help="judge the pack's current figure.svg with the gate"
     )
@@ -77,6 +89,27 @@ def _favorite(args: argparse.Namespace) -> int:
 
     kept = add_favorite(Pack.open(args.pack), args.candidate)
     show(f"Kept as a favorite: {kept}", {"favorite": str(kept)}, images=[kept])
+    return 0
+
+
+def _export(args: argparse.Namespace) -> int:
+    from figo.canvas.render import open_renderer
+    from figo.figure.pipeline import export_figure
+    from figo.figure.report import write_report
+
+    pack = Pack.open(args.pack)
+    revision = pack.result.get("revision")
+    if revision is None:
+        raise ValueError(f"{pack.root.name} has no delivered figure to export")
+    with open_renderer() as renderer:
+        written, warnings = export_figure(pack, renderer, revision)
+    pack.update(result={**pack.result, "exports": written, "drawio_warnings": warnings})
+    write_report(pack)
+    summary = {"pack": str(pack.root), "revision": revision, "exports": written,
+               "drawio_warnings": warnings}  # fmt: skip
+    lines = [f"Exported revision {revision} of {pack.root.name}: {', '.join(written)}"]
+    lines += [f"- draw.io: {w}" for w in warnings]
+    show("\n".join(lines), summary)
     return 0
 
 

@@ -257,6 +257,13 @@ def parse_svg(text: str, measured: Mapping[int, Measured]) -> Scene:
     return scene
 
 
+def owners(root: ET.Element) -> dict[int, tuple[ET.Element, str | None]]:
+    """Every rendered element by index (``ph-idx``), with the object that owns
+    it: the nearest ancestor with a role and an id, or the object its
+    ``ph-owner`` names. The same rule :func:`parse_svg` builds the scene by."""
+    return {info.index: (info.element, info.owner) for info in _collect(root)}
+
+
 def _collect(root: ET.Element) -> list[_Info]:
     """Walk the rendered tree in document order and describe every element."""
     indices = {id(element): i for i, element in enumerate(iter_elements(root))}

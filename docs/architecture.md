@@ -62,7 +62,7 @@
    - agent 用自己的文件工具改 `figure.svg`，或者调用语义编辑工具。
    - 每次改动之后，PostToolUse hook 调用 `capture()`：解析、渲染、测量、检查，记一个版本，再把没过的检查项和"蓝本 | 渲染"并排图反馈给 agent。
    - agent 调用 `finish` 或想结束这一轮时，计算硬门槛：没过就打回，最多三次；第三次之后放行。
-5. **交付。** 对最终版本再算一次门槛，导出 `exports/figure.pdf`（就是门槛检查过的那份打印件）和 `exports/figure.png`，写 `report.md` 和 `pack.json` 的 `result`。门槛通过就复制进论文工程；没通过就标"待你判定"，用 `figo decide` 记下采用或不采用，采用后再复制。
+5. **交付。** 对最终版本再算一次门槛，导出 `exports/figure.pdf`（就是门槛检查过的那份打印件）、`exports/figure.png` 和 `exports/figure.drawio`（[drawio.md](drawio.md)，用 draw.io 的查看器对比检查，差异写进报告），写 `report.md` 和 `pack.json` 的 `result`。门槛通过就复制进论文工程；没通过就标"待你判定"，用 `figo decide` 记下采用或不采用，采用后再复制。
 
 ## 素材包布局
 
@@ -77,7 +77,7 @@ packs/<YYYYMMDD>-<slug>/
 ├── figure.svg                唯一源码
 ├── assets/                   SVG 引用的图片；blueprint/ 下是从蓝本裁出的插画
 ├── notes/                    agent 自己的笔记
-├── exports/                  figure.pdf、figure.png
+├── exports/                  figure.pdf、figure.png、figure.drawio
 ├── report.md                 最终报告：三栏判定、5 类门槛、规格、草图差异、蓝本和候选、各次会话
 ├── pack.json                 元数据：输入、选项、规格哈希、候选和蓝本、layout 哈希、各次会话、结果、你的判定
 └── .figo/            harness 专用，agent 只读
