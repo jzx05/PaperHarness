@@ -76,9 +76,6 @@ image prompts are written from:
   feature-map stack, an icon), so words stay few; palette and what each hue
   means; depth.
 - **Constraints**: what must or must not be shown or implied.
-- **Related figures** (when you kept exemplars): each one's id and what it
-  lends, so the user can drop or swap one; on a correction, call
-  `use_exemplars` again.
 
 Distill, do not transcribe: a long input is a wish list, and the summary keeps
 what the figure needs to be understood. Where an answer overrides the input,

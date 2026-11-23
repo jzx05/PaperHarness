@@ -18,7 +18,8 @@ from figo.pack import Pack
 
 def layout_of(pack: Pack, library: Library | None = None) -> str | None:
     """The layout structure of the pack's blueprint (``stacked_rows``...):
-    the structure of the exemplar its direction was drawn after; ``None``
+    the structure its direction's set of exemplars records (a pack made before
+    2026-11-23 names one exemplar, whose structure the library holds); ``None``
     before a blueprint is chosen or when that exemplar is unknown."""
     blueprint = pack.meta.get("blueprint") or {}
     chosen = next(
@@ -35,11 +36,13 @@ def layout_of(pack: Pack, library: Library | None = None) -> str | None:
     # Candidates count directions from 0, the exemplar record from 1.
     direction = chosen["direction"] + 1
     kept = json.loads(record.read_text(encoding="utf-8"))
-    exemplar = next((e["id"] for e in kept if e.get("direction") == direction), None)
-    if exemplar is None:
+    entry = next((e for e in kept if e.get("direction") == direction), None)
+    if entry is None:
         return None
+    if "structure" in entry:
+        return entry["structure"] or None
     try:
-        return (library or Library.default()).get(exemplar).structure or None
+        return (library or Library.default()).get(entry["id"]).structure or None
     except KeyError:
         return None
 

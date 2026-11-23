@@ -59,14 +59,12 @@ draw. The user's own style wins over it.
 The spec names the parts; how the drawing groups them is decided later, from
 the chosen blueprint, so the same summary serves every layout.
 
-## With exemplars
+## Exemplars come later
 
-Each direction may carry one exemplar, a well drawn figure from another
-paper in the same layout; the `read-exemplar` skill says how to pick and
-read it. Its borrow list is appended to that direction's prompt with the
-picture, so the prompt itself stays about this figure: write the borrowed
-look into the components' descriptions where it fits, and never mention the
-exemplar's content.
+After the spec is frozen, a style session picks a set of other papers'
+figures for each direction and appends the style they share to that
+direction's prompt. So the prompt stays about this figure and its layout:
+never mention another paper's figure.
 
 ## With style references
 

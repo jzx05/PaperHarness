@@ -68,8 +68,11 @@ def test_the_figure_skills_are_listed_in_their_sessions(
     # Each skill names itself, says what it is for, and belongs to a session.
     for skill in every:
         assert skill.name == skill.path.name and skill.description
-        assert skill.phases and set(skill.phases) <= {"spec", "draw"}, skill.name
+        assert skill.phases and set(skill.phases) <= {"spec", "style", "draw"}, (
+            skill.name
+        )
     assert {s.name for s in phase_skills("spec")} >= {"intent", "image-prompt"}
+    assert [s.name for s in phase_skills("style")] == ["induce-style", "read-exemplar"]
     assert {"trace-blueprint", "place-icons"} <= {s.name for s in phase_skills("draw")}
     # One mechanism for every backend: the catalog in the prompt, read_skill to load.
     assert "- `trace-blueprint`:" in with_skills("SYSTEM", "draw")

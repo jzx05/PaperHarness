@@ -257,14 +257,29 @@ def _style(pack: Pack) -> str | None:
         # Recorded for comparing runs with and without the library, and so a
         # benchmark report can say which figures the model saw.
         analysis = pack.exemplars_analysis_path.relative_to(pack.root).as_posix()
-        lines.append(
-            f"Exemplars, one per direction (analysis in [{analysis}]({analysis})):"
-        )
-        lines += [
-            f"- Direction {c['direction']}: ![{c['id']}](exemplars/{c['image']}) "
-            f"`{c['id']}` ({c['paper']})"
-            for c in read_json(pack.exemplars_path)
-        ]
+        records = read_json(pack.exemplars_path)
+        if all("ids" in c for c in records):
+            lines.append(
+                "Exemplars, a set per direction whose shared style the requests "
+                f"carry (contracts in [{analysis}]({analysis})):"
+            )
+            lines += [
+                f"- Direction {c['direction']} (`{c['structure']}`): "
+                + ", ".join(f"`{i}`" for i in c["ids"])
+                + "; shown: "
+                + (" ".join(f"![{n}](exemplars/{n})" for n in c["representatives"]))
+                for c in records
+            ]
+        else:
+            # A pack made before 2026-11-23: one exemplar per direction.
+            lines.append(
+                f"Exemplars, one per direction (analysis in [{analysis}]({analysis})):"
+            )
+            lines += [
+                f"- Direction {c['direction']}: ![{c['id']}](exemplars/{c['image']}) "
+                f"`{c['id']}` ({c['paper']})"
+                for c in records
+            ]
     return "\n".join(lines)
 
 

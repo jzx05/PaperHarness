@@ -30,8 +30,9 @@ disagreements with documentation instead of assuming either is correct.
   diffs, overlays.
 - `figo/figure/`: the method-figure task: spec, the blueprint
   (candidates, layout, pixel measurement, compile), style inputs (references,
-  favorites, built-in styles), the visual review, gate, the spec and figure
-  toolkits, semantic edit operations, prompts and skills, the pipeline from
+  favorites, built-in styles), each direction's exemplar set and its shared
+  style, the visual review, gate, the spec, style, and figure toolkits,
+  semantic edit operations, prompts and skills, the pipeline from
   pack to delivery, the report, and the model-facing guides and template.
 - `pi/`: the pi extension (TypeScript, loaded by pi without a build):
   `/figo-paper` runs the pipeline in a pi session with figo as its child process
@@ -74,7 +75,7 @@ disagreements with documentation instead of assuming either is correct.
 - `tests/unit_tests/` and `tests/e2e_tests/` (offline; both use the browser);
   see [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,
-  roadmap. Docs are written in Chinese.
+  retrieval, roadmap. Docs are written in Chinese.
 - `reference/reel/`: ResearchStudio-Reel's `paper2assets` and
   `paper2poster`, kept as a reference implementation only; the harness never
   calls them. Ruff skips this directory. Agent skills live in
@@ -160,7 +161,7 @@ relevant skill when the task calls for it.
 
 The product's own agent sessions follow the skills in
 `figo/figure/skills/`: process skills (`intent`, `image-prompt`,
-`read-exemplar`, `trace-blueprint`), layout skills (`layout-*`), and domain styles
+`induce-style`, `read-exemplar`, `trace-blueprint`), layout skills (`layout-*`), and domain styles
 (`style-*`); `metadata.phases` in each front matter names the sessions that
 list it. Their prompts state the task, the tools, and the rules the harness
 checks; the skills hold how to work, and each rule is written once. Every

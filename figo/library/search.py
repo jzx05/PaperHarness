@@ -4,8 +4,10 @@ Text first, then the labels. BM25 scores each exemplar's caption and method
 text against the query (the new figure's summary); exemplars of the asked
 topic come first, and only when there are too few does the search widen to
 the whole library; a matching structure adds a bonus, since a figure's
-composition is what an exemplar mostly lends. The ranking is a shortlist:
-an agent looks at the pictures (:func:`contact_sheet`) and picks.
+composition is what an exemplar mostly lends. With palettes the user likes
+(:mod:`figo.library.look`), that text ranking is fused with a second one, by
+how close each figure's palette is to the nearest liked one. The ranking is
+a shortlist: an agent looks at the pictures (:func:`contact_sheet`) and picks.
 
 BM25 needs no model and no network; a vector search can replace
 :func:`search` behind the same signature.
@@ -19,6 +21,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 
+from figo.library.look import Palette, nearest
 from figo.library.store import Exemplar, Library
 
 #: BM25 parameters: term saturation and length normalization (the usual values).
@@ -27,6 +30,13 @@ K1, B = 1.5, 0.75
 STRUCTURE_BONUS = 0.5
 #: Fewest exemplars of the asked topic before the search widens to all.
 MIN_IN_TOPIC = 6
+#: Rank offset of reciprocal-rank fusion: the usual 60, so a ranking's first
+#: places outweigh its tail without drowning the other ranking.
+RRF = 60
+#: The palette ranking's weight against the text's 1. At 0.5 the shortlist
+#: keeps most of its structure and topic (structure 0.944 -> 0.903, topic
+#: 0.46 -> 0.41) while the liked colors move up (``docs/retrieval.md``).
+LIKED_WEIGHT = 0.5
 #: Words too common in method text to tell figures apart.
 STOP = set(
     "the a an of and or to in on for with by from is are we our this that as at be "
@@ -51,6 +61,7 @@ def search(
     topic: str | None = None,
     structure: str | None = None,
     exclude_papers: Iterable[str] = (),
+    liked: Sequence[Palette] = (),
     limit: int = 12,
 ) -> list[Exemplar]:
     """The ``limit`` exemplars that best fit ``query``.
@@ -60,6 +71,8 @@ def search(
         structure: Rank exemplars with this structure higher.
         exclude_papers: Titles whose figures must not come back: the paper
             being drawn, so a benchmark run never sees its own answer.
+        liked: Palettes of the pictures the user likes; figures colored like
+            one of them move up.
     """
     pool = search_pool(library, exclude_papers=exclude_papers)
     if topic:
@@ -83,7 +96,21 @@ def search(
             )
         ),
     )
-    return [exemplar for exemplar, _ in ranked[:limit]]
+    text = [exemplar for exemplar, _ in ranked]
+    return _with_liked(text, liked)[:limit] if liked else text[:limit]
+
+
+def _with_liked(text: list[Exemplar], liked: Sequence[Palette]) -> list[Exemplar]:
+    """``text`` fused by rank with the order of palette closeness to ``liked``.
+    A figure whose palette is not read yet (``figo library index``) comes last
+    in that order."""
+    colors = sorted(
+        text, key=lambda e: nearest(e.palette, liked) if e.palette else float("inf")
+    )
+    places = {e.id: 1 / (RRF + n) for n, e in enumerate(text)}
+    for n, e in enumerate(colors):
+        places[e.id] += LIKED_WEIGHT / (RRF + n)
+    return sorted(text, key=lambda e: -places[e.id])
 
 
 def contact_sheet(

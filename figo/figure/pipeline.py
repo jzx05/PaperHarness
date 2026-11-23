@@ -7,7 +7,9 @@ a run stopped (``docs/design.md`` §5):
    Evaluation runs mask the paper's own method figure first.
 2. :func:`write_spec`: the first agent session writes the spec, which is
    frozen once accepted. A spec the user gives or edits is validated and
-   frozen instead (:func:`adopt_user_spec`).
+   frozen instead (:func:`adopt_user_spec`). :func:`write_style` then
+   chooses each direction's set of library figures and the style it shares
+   (:mod:`figo.figure.exemplars`), when the library holds reviewed figures.
 3. :func:`make_blueprint`: every configured image model draws every layout
    direction of the spec (with the sketch as input image, if any); OCR
    screens the candidates, and the user picks one or asks for edits
@@ -32,10 +34,12 @@ from typing import Any
 from figo.canvas.render import Renderer
 from figo.evaluation.result import RunRecord
 from figo.figure.blueprint import choose_blueprint, make_candidates
+from figo.figure.exemplars import styles_missing
 from figo.figure.intent import Asker
 from figo.figure.prompts import (
     draw_prompts,
     spec_prompts,
+    style_prompts,
     with_skills,
 )
 from figo.figure.report import write_report
@@ -43,6 +47,7 @@ from figo.figure.review import ConsultReviewer, Reviewer
 from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.spec_toolkit import SpecToolkit
 from figo.figure.style import add_reference, parse_reference, preset
+from figo.figure.style_toolkit import StyleToolkit
 from figo.figure.toolkit import GUIDES_DIR, FigureToolkit
 from figo.fonts import get_font_set, tex_available
 from figo.fonts.files import FONT_FAMILY, font_face_css, install_fonts
@@ -317,13 +322,15 @@ def run(
     *,
     renderer: Renderer,
     stop_after_spec: bool = False,
+    stop_after_style: bool = False,
     events: Emit | None = None,
     images: ImageSettings | None = None,
 ) -> str:
     """Take a pack from where it stands to delivery, and return its status.
 
     The run stops early at ``new`` when the spec session ends without a frozen
-    spec, and at ``spec_ready`` with ``stop_after_spec``.
+    spec, and at ``spec_ready`` with ``stop_after_spec``, when the style
+    session ends without every direction's set, or with ``stop_after_style``.
 
     Args:
         images: The image models; read from ``config.toml`` when omitted.
@@ -352,6 +359,15 @@ def run(
         return pack.status
     spec = load_spec(pack.spec_path)
     _end("spec", events)
+    if pack.chosen is None:
+        if _needs_style(pack, images.directions):
+            _enter("style", events)
+            write_style(pack, spec, agent, images, events=events)
+            if styles_missing(pack, images.directions):
+                return pack.status
+            _end("style", events)
+        if stop_after_style:
+            return pack.status
     if pack.chosen is None:
         _enter("blueprint", events)
         make_blueprint(pack, spec, images, agent.asker, events=events)
@@ -393,6 +409,10 @@ def progress(pack: Pack) -> dict[str, Any]:
         upcoming = "nothing: the figure was delivered"
     elif not pack.spec_frozen:
         upcoming = "the spec session"
+    elif pack.chosen is None and _needs_style(
+        pack, ImageSettings.from_config().directions
+    ):
+        upcoming = "the style session"
     elif pack.chosen is None:
         upcoming = "the blueprint candidates"
     else:
@@ -453,7 +473,6 @@ def write_spec(
         paper=paper,
         asker=agent.asker,
         images=images,
-        library=Library.default(),
         trace_path=run_dir / "trace.jsonl",
         events=events,
     )
@@ -464,7 +483,6 @@ def write_spec(
             may_ask=agent.asker is not None,
             formulas=tex_available(),
             images=images,
-            exemplars="find_exemplars" in toolkit.tool_names(),
         )
         planner = agent.planner_for(pack, run_dir, "spec")
         record = run_session(
@@ -475,6 +493,49 @@ def write_spec(
             toolkit=toolkit,
             planner=planner,
             system_prompt=with_skills(system, "spec"),
+            user_message=user,
+            events=events,
+        )
+    finally:
+        toolkit.close()
+    _record_session(pack, record)
+    return record
+
+
+def _needs_style(pack: Pack, directions: int) -> bool:
+    """Whether the style session has work: a direction without its set, and
+    reviewed figures in the library to choose from."""
+    return bool(styles_missing(pack, directions)) and bool(Library.default().usable())
+
+
+def write_style(
+    pack: Pack,
+    spec: FigureSpec,
+    agent: AgentOptions,
+    images: ImageSettings,
+    *,
+    events: Emit | None = None,
+) -> RunRecord:
+    """The style session: each direction's set of library figures and the style it shares."""
+    run_dir = pack.new_run_dir("style")
+    toolkit = StyleToolkit(
+        pack=pack,
+        library=Library.default(),
+        own_paper=pack.paper().title,
+        directions=images.directions,
+        trace_path=run_dir / "trace.jsonl",
+        events=events,
+    )
+    try:
+        system, user = style_prompts(pack, spec, directions=images.directions)
+        record = run_session(
+            phase="style",
+            workdir=pack.root,
+            history=pack.history,
+            run_dir=run_dir,
+            toolkit=toolkit,
+            planner=agent.planner_for(pack, run_dir, "style"),
+            system_prompt=with_skills(system, "style"),
             user_message=user,
             events=events,
         )

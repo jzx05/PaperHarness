@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from figo.figure.exemplars import SET_SIZE
 from figo.figure.intent import MAX_QUESTIONS, load_brief, load_questions
 from figo.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
 from figo.figure.style import references_of
@@ -212,12 +213,11 @@ def spec_prompts(
     may_ask: bool = False,
     formulas: bool = True,
     images: ImageSettings | None = None,
-    exemplars: bool = False,
 ) -> tuple[str, str]:
     """Prompts of the spec session; with ``may_ask``, it clarifies before writing.
 
-    ``may_ask`` and ``exemplars`` mirror whether the toolkit registered
-    ``ask_user`` and ``find_exemplars``: prompts name only tools the session has. ``formulas`` says whether this machine can
+    ``may_ask`` mirrors whether the toolkit registered ``ask_user``: prompts
+    name only tools the session has. ``formulas`` says whether this machine can
     typeset them; without it the session is not told to write any. ``images``
     sets how many image prompts to write and the ratios the canvas may take.
     """
@@ -371,12 +371,6 @@ def spec_prompts(
                 "`confirm_brief`."
                 if may_ask
                 else None,
-                "Choose each direction's layout. For each, find an exemplar in that layout "
-                "(`find_exemplars`, `view_exemplar`), then keep one per direction with its "
-                "analysis and borrow list (`use_exemplars`), as the `read-exemplar` skill "
-                "says. `submit_spec` refuses the spec until every direction has one."
-                if exemplars
-                else None,
                 "Crop the sketch with `use_paper_figure`."
                 if sketch.get("kind") == "paper_figure"
                 else None,
@@ -396,6 +390,62 @@ def spec_prompts(
         "Begin": "Read the inputs, then write and submit the spec."
         if not may_ask
         else "Read the inputs, settle what only the user knows, then write and submit the spec.",
+    }
+    return format_prompt(system, variables=variables), format_prompt(
+        user, variables=variables
+    )
+
+
+def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str, str]:
+    """Prompts of the style session, after the spec is frozen: one set of
+    library figures per direction, and the style it shares."""
+    prompts = "\n\n".join(
+        f"{number}. {prompt}"
+        for number, prompt in enumerate(spec.image_prompts[:directions], 1)
+    )
+    variables = {"pack": pack.root, "title": spec.title, "prompts": prompts,
+                 "directions": directions, "low": SET_SIZE[0], "high": SET_SIZE[1]}  # fmt: skip
+    system = {
+        "Role": """
+            You are a scientific-figure designer. The spec of a method figure is frozen;
+            image models will draw it once per layout direction. For each direction you
+            choose a set of other papers' figures in that layout, and write down the
+            style they share, which the image model then follows.
+        """,
+        "Pack": [
+            "Working directory: `{{pack}}`. `figure_spec.json` is frozen: read it, never "
+            "change it.",
+        ],
+        "Workflow": Numbered(
+            [
+                "Read each direction's image prompt below and name its layout (a "
+                "structure of `find_exemplars`).",
+                "For each direction, search with `find_exemplars` and that structure, "
+                "and keep a set of {{low}} to {{high}} figures of it: compare them with "
+                "`compare_exemplars`, open one with `view_exemplar` where the sheet is "
+                "too small.",
+                "Write the style the set shares and keep every direction's set with "
+                "`induce_style`, as the `induce-style` skill says. Fix every problem "
+                "it reports and call it again.",
+                "Once every direction has its set, call `finish`.",
+            ]
+        ),
+        "Rules": [
+            "The contract is about the look and how richly each component is drawn. "
+            "The spec alone says which components, arrows, and groups exist and the "
+            "image prompt where they go: never write a number of modules or panels, "
+            "or a component the spec lacks.",
+            "A trait is shared when at least half the set shows it; name the figures "
+            "that do. Leave out what only one or two show.",
+        ],
+        "Output discipline": DISCIPLINE,
+    }
+    user = {
+        "Task": [
+            "Figure: {{title}}",
+            "The {{directions}} image prompt(s), numbered by direction:\n\n{{prompts}}",
+        ],
+        "Begin": "Choose each direction's set, then keep the styles with `induce_style`.",
     }
     return format_prompt(system, variables=variables), format_prompt(
         user, variables=variables

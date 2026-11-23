@@ -1,4 +1,4 @@
-"""``figo library``: fill, label, read, list, and prune the exemplar library."""
+"""``figo library``: fill, label, read, list, prune, and measure the exemplar library."""
 
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from figo.cli.output import show, table
 
 SOURCES = ("paperbanana-ref", "figurebench-dev")
 JUDGE = Arg("--model", "Which judge reads?", source="judge", required=False)
-HELP = {"library": "the exemplar library: list, label, analyze, import, prune"}
+HELP = {
+    "library": "the exemplar library: list, label, analyze, index, import, prune, eval"
+}
 ACTIONS = (
     Action("library", "list", ("library", "list"),
            "count the figures by source, topic, structure, and review"),
@@ -25,11 +27,15 @@ ACTIONS = (
            "read how each kept figure is drawn, once, with the judge",
            (JUDGE,), level="confirm",
            effect="one judge question per figure not yet read (paid)", background=True),
+    Action("library", "index", ("library", "index"),
+           "read the palette of each kept figure, once, from its pixels"),
     Action("library", "import", ("library", "import"), "add a source's figures",
            (Arg("source", "Which source?", options=SOURCES),
             Arg("--images", "figurebench-dev: its downloaded image folder", required=False)),
            level="confirm", effect="downloads the source and adds its figures, unreviewed",
            background=True),
+    Action("library", "eval", ("library", "eval"),
+           "measure the search: structure and topic precision, and your labels"),
     Action("library", "prune", ("library", "prune"),
            "delete a source's figures that were not kept",
            (Arg("source", "Which source?", options=SOURCES),),
@@ -81,6 +87,15 @@ def register(commands: Any) -> None:
     analyzed.add_argument(
         "--model", help="a judge in [[eval.judges]] (default: the first)"
     )
+    actions.add_parser(
+        "eval",
+        help="measure the search (docs/retrieval.md): take your answers, write "
+        "sheets for what is unlabeled, and report each retriever",
+    )
+    indexed = actions.add_parser(
+        "index", help="read the palette of each kept figure, once, from its pixels"
+    )
+    indexed.add_argument("--redo", action="store_true", help="read every figure again")
     pruned = actions.add_parser(
         "prune",
         help="delete a source's figures that were not kept (dropped or unreviewed)",
@@ -140,6 +155,28 @@ def _library(args: argparse.Namespace) -> int:
             added = import_paperbanana_ref(library)
         show(f"Imported {added} figures into {library.root}; review them before use.",
              {"imported": added, "library": str(library.root)})  # fmt: skip
+    elif args.action == "index":
+        from figo.library.look import index
+
+        done = index(library, redo=args.redo)
+        show(f"Read the palette of {done} figures.", {"indexed": done})
+    elif args.action == "eval":
+        from figo.library import evaluate
+
+        root = evaluate.folder()
+        labeled = evaluate.ingest(root)
+        waiting = evaluate.write_sheets(library, root)
+        rows = evaluate.report(library, root)
+        note = (
+            f"{waiting} figures await your label: see {root / 'answers.md'}."
+            if waiting
+            else "Every result is labeled."
+        )
+        columns = ["retriever", "structure", "topic", "usable", "unlabeled"]
+        show(
+            f"Labeled {labeled} figures. {note}\n\n{table(rows, columns)}",
+            {"labeled": labeled, "waiting": waiting, "retrievers": rows},
+        )
     elif args.action == "label":
         from figo.library.sources import label
 

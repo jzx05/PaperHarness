@@ -62,3 +62,15 @@ def image_size(path: Path) -> tuple[int, int]:
 
     with Image.open(path) as image:
         return image.size
+
+
+def jpeg(png: bytes, quality: int = 85) -> bytes:
+    """A PNG as JPEG, for a model to read: a PNG of ten figures can pass 1 MB,
+    the limit of one agent message."""
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.open(io.BytesIO(png)).convert("RGB").save(
+        buffer, format="JPEG", quality=quality
+    )
+    return buffer.getvalue()

@@ -163,13 +163,15 @@ class Pack:
     @property
     def exemplars_dir(self) -> Path:
         """The library figures chosen for the image requests, copied as sent:
-        ``exemplar-<direction>.png``, :attr:`exemplars_path`, and
+        ``set-<direction>-<n>.png`` (``exemplar-<direction>.png`` in packs made
+        before 2026-11-23), :attr:`exemplars_path`, and
         :attr:`exemplars_analysis_path`."""
         return self.root / "exemplars"
 
     @property
     def exemplars_path(self) -> Path:
-        """Each direction's exemplar: id, paper, caption, image, borrow list."""
+        """Each direction's set: ids, structure, images, representatives, and
+        contract (before 2026-11-23, one exemplar: id, image, borrow list)."""
         return self.exemplars_dir / "exemplars.json"
 
     @property

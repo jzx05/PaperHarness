@@ -26,7 +26,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from figo.figure.exemplars import ExemplarTools
 from figo.figure.intent import (
     Answer,
     Asker,
@@ -45,7 +44,6 @@ from figo.fonts import (
     tex_available,
 )
 from figo.imagegen import ImageSettings, same_ratio
-from figo.library.store import Library
 from figo.pack import Pack
 from figo.session.history import sha256
 from figo.skills import SkillTools
@@ -65,7 +63,6 @@ class SpecToolkit(Toolkit):
         paper: Paper,
         asker: Asker | None = None,
         images: ImageSettings | None = None,
-        library: Library | None = None,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
     ) -> None:
@@ -86,16 +83,6 @@ class SpecToolkit(Toolkit):
         self._brief: Brief | None = None
         self.add_tools(iter_tools(PaperTools(paper)))
         self.add_tools(iter_tools(SkillTools(phase_skills("spec"))))
-        # Exemplars only when the library holds reviewed ones, so the prompt names the
-        # tools exactly when they work.
-        #: The exemplar tools when the library holds reviewed figures; their
-        #: choice is required before the spec is accepted.
-        self.exemplars: ExemplarTools | None = None
-        if library is not None and library.usable():
-            self.exemplars = ExemplarTools(
-                pack, library, own_paper=paper.title, directions=self.images.directions
-            )
-            self.add_tools(iter_tools(self.exemplars))
         self.add_tool(self.submit_spec)
         if self.sketch_hint is not None:
             self.add_tool(self.use_paper_figure)
@@ -127,8 +114,6 @@ class SpecToolkit(Toolkit):
         ]
         problems += self._aspect_question_problems()
         problems += self._summary_problems()
-        if self.exemplars is not None:
-            problems += self.exemplars.problems()
         if len(spec.image_prompts) != self.images.directions:
             problems.append(
                 f"image_prompts has {len(spec.image_prompts)} prompt(s); write exactly "
