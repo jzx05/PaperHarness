@@ -32,7 +32,8 @@ disagreements with documentation instead of assuming either is correct.
   (candidates, layout, pixel measurement, compile), style inputs (references,
   favorites, built-in styles), each direction's exemplar set and its shared
   style, the visual review, gate, the spec, style, and figure toolkits,
-  semantic edit operations, prompts and skills, the pipeline from
+  semantic edit operations, the draw.io export and its check against the
+  figure (`docs/drawio.md`), prompts and skills, the pipeline from
   pack to delivery, the report, and the model-facing guides and template.
 - `pi/`: the pi extension (TypeScript, loaded by pi without a build):
   `/figo-paper` runs the pipeline in a pi session with figo as its child process

@@ -11,7 +11,7 @@ Layout (``docs/architecture.md``)::
       figure.svg        the editable source of truth
       assets/           images the SVG references
       notes/            the agent's own notes and plans
-      exports/          figure.pdf, figure.png
+      exports/          figure.pdf, figure.png, figure.drawio
       report.md         the final report
       pack.json         metadata: inputs, options, spec hash, stage results, the decision
       .figo/    harness-owned: revisions/, runs/<stamp>-<phase>/, figo.log
@@ -46,7 +46,7 @@ LAYOUT_NAME = "layout.json"
 #: change them afterwards, and the hash recorded there proves it did not.
 FROZEN = {"spec": SPEC_NAME, "layout": LAYOUT_NAME}
 #: Formats ``--copy-to`` and ``decide --copy-to`` deliver, by the target's suffix.
-DELIVERABLES = (".pdf", ".png", ".svg")
+DELIVERABLES = (".pdf", ".png", ".svg", ".drawio")
 
 
 @dataclass(frozen=True)
@@ -191,12 +191,18 @@ class Pack:
     def figure_png_path(self) -> Path:
         return self.exports_dir / "figure.png"
 
+    @property
+    def figure_drawio_path(self) -> Path:
+        """The figure as a draw.io diagram (:mod:`figo.figure.drawio`)."""
+        return self.exports_dir / "figure.drawio"
+
     def deliverable(self, suffix: str) -> Path | None:
         """The delivered file of a format (:data:`DELIVERABLES`), or ``None``."""
         return {
             ".pdf": self.figure_pdf_path,
             ".png": self.figure_png_path,
             ".svg": self.source_path,
+            ".drawio": self.figure_drawio_path,
         }.get(suffix.lower())
 
     def relative(self, path: Path) -> str:

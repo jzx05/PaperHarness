@@ -60,6 +60,11 @@ def test_a_figure_goes_from_idea_to_delivery(
     assert (root / "exports" / "figure.pdf").is_file() and (
         root / "exports" / "figure.png"
     ).is_file()
+    # The draw.io export, with its nodes and the connectors that join them.
+    drawio = (root / "exports" / "figure.drawio").read_text(encoding="utf-8")
+    assert 'id="node-critic"' in drawio and 'edge="1"' in drawio
+    assert "exports/figure.drawio" in pack.meta["result"]["exports"]
+    assert isinstance(pack.meta["result"]["drawio_warnings"], list)
     report = pack.report_path.read_text(encoding="utf-8")
     assert "**Passed.**" in report and "| Coverage | pass |" in report
     run_ids = [session["run_id"] for session in pack.meta["sessions"]]
