@@ -44,13 +44,23 @@
 git clone git@github.com:jzx05/PaperHarness.git && cd PaperHarness
 docker build -t figo .            # 在代理后面：加 --network host --build-arg HTTPS_PROXY=http://<代理>
 cp config.example.toml config.toml                 # 填生图模型和裁判的 key
-cp pi/models.example.json ~/figo-pi-models.json    # 填 pi 用的模型 key
+mkdir -p ~/.pi/agent/sessions
+cp -n pi/models.example.json ~/.pi/agent/models.json   # pi 用的模型；apiKey 写成 "$COMMONSTACK_API_KEY" 即从环境变量读
+export COMMONSTACK_API_KEY=<你的 key>              # 建议写进 ~/.bashrc
+docker run --rm -v "$PWD":/work figo figo doctor   # 逐项自检，缺什么会给出修复命令
+
+# 进入 pi，输入 /figo-paper <论文> 开始
 docker run -it --rm -v "$PWD":/work \
-  -v ~/figo-pi-models.json:/root/.pi/agent/models.json figo
-figo doctor                       # 容器里：逐项自检，缺什么会给出修复命令
+  -v "$HOME/.pi/agent/models.json":/root/.pi/agent/models.json \
+  -v "$HOME/.pi/agent/sessions":/root/.pi/agent/sessions \
+  -e COMMONSTACK_API_KEY -e PI_IMAGE_PROTOCOL \
+  figo pi
 ```
 
-仓库挂载在容器的 `/work`，在宿主机上改代码立即生效。数据都来自挂载的仓库，所以一定要带 `-v "$PWD":/work`。
+- 仓库挂载在容器的 `/work`，在宿主机上改代码立即生效。数据都来自挂载的仓库，所以一定要带 `-v "$PWD":/work`。命令末尾不写 `pi` 就进容器的 shell。
+- 先建好 `~/.pi/agent/models.json` 再运行：挂载的文件不存在时，Docker 会在宿主机上建一个同名的空目录（属主 root），pi 读不到模型。
+- 挂载 `sessions`，pi 的会话留在宿主机上，容器退出后还在，`/figo-paper packs/<素材包>` 能切回原会话。
+- `-e` 把宿主机的环境变量传进容器：`COMMONSTACK_API_KEY` 是 `models.json` 引用的 key（换了中转就换成对应的变量名）；`PI_IMAGE_PROTOCOL=iterm2` 让 VS Code 终端显示图片（还要在 VS Code 设置里打开 `terminal.integrated.enableImages`），不用可以去掉。
 
 **不用 Docker**：Linux，Python ≥ 3.12。
 
