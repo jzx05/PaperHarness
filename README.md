@@ -38,7 +38,7 @@
 
 ## 快速开始
 
-**Docker（推荐，版本和作者的机器完全一致）**：Python 3.14、uv 0.13.0、Node 24、pi 1.5.2、TeX Live 2022，Python 包由 `uv.lock` 锁定。镜像约 4.5 GB。
+**Docker（推荐，版本和作者的机器完全一致）**：Python 3.14、uv 0.13.0、Node 24、pi 1.6.0、TeX Live 2022，Python 包由 `uv.lock` 锁定。镜像约 4.5 GB。
 
 ```bash
 git clone git@github.com:jzx05/PaperHarness.git && cd PaperHarness
@@ -71,7 +71,7 @@ sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation font
 cp config.example.toml config.toml && .venv/bin/figo doctor
 ```
 
-pi 要装 1.5.2（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.md)）。
+pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.md)）。
 
 ## 画一张图
 

@@ -17,7 +17,7 @@ from figo.evaluation import batch
 FAKE_PI = r"""
 import json, sys
 if "--version" in sys.argv:
-    print("1.5.2"); sys.exit()
+    print("1.6.0"); sys.exit()
 prompt = json.loads(sys.stdin.readline())
 out = lambda value: (sys.stdout.write(json.dumps(value) + "\n"), sys.stdout.flush())
 out({"type": "extension_ui_request", "id": "q", "method": "select", "title": "?", "options": ["a"]})
@@ -108,7 +108,7 @@ def test_a_study_keeps_its_conditions_and_no_keys(
 ) -> None:
     study = batch.Study("s2")
     conditions = batch.conditions("prov/model", "medium")
-    assert conditions["pi"] == "1.5.2"
+    assert conditions["pi"] == "1.6.0"
     assert "sk-" not in json.dumps(conditions) and "key" not in json.dumps(conditions)
     study.start(conditions)
     study.start(conditions)  # the same conditions go on
