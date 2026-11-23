@@ -25,7 +25,7 @@ from figo.library.search import contact_sheet
 from figo.library.store import Exemplar, Library
 from figo.library.taxonomy import STRUCTURES, TOPICS
 from figo.utils.hub import Pinned, hub_file
-from figo.utils.images import scale_png
+from figo.utils.images import jpeg, scale_png
 from figo.utils.logging import get_logger
 
 logger = get_logger("library")
@@ -196,7 +196,7 @@ def label(library: Library, consult: Consult, *, relabel: bool = False) -> int:
         # One numbered sheet rather than a file per figure: the model reads one
         # image instead of choosing among ten files (given ten, it answered
         # from the captions alone).
-        sheet = _jpeg(contact_sheet(library, batch, columns=2, first=0))
+        sheet = jpeg(contact_sheet(library, batch, columns=2, first=0))
         try:
             answer = consult(_label_prompt(batch), {"figures.jpg": sheet})
         except Exception as exc:  # one failed batch must not cost the others
@@ -265,7 +265,7 @@ def analyze(
         )
         try:
             answer = consult(
-                _analysis_prompt(instructions), {"figure.jpg": _jpeg(image)}
+                _analysis_prompt(instructions), {"figure.jpg": jpeg(image)}
             )
         except Exception as exc:  # one failed figure must not cost the others
             logger.warning("analyzing %s failed: %s", exemplar.id, exc)
@@ -286,16 +286,6 @@ def _analysis_prompt(instructions: str) -> str:
         "parts only as far as needed to place them. Answer with the analysis only.\n\n"
         f"{instructions.strip()}"
     )
-
-
-def _jpeg(png: bytes) -> bytes:
-    """A sheet as JPEG: a PNG of ten figures can pass 1 MB, the agent SDK's
-    limit for one message."""
-    from PIL import Image
-
-    buffer = io.BytesIO()
-    Image.open(io.BytesIO(png)).convert("RGB").save(buffer, format="JPEG", quality=85)
-    return buffer.getvalue()
 
 
 def _parse_labels(answer: str) -> dict[int, dict]:

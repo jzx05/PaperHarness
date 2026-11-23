@@ -108,6 +108,12 @@ class StyleInputs:
     #: The run's one-line style note (``--style``).
     note: str = ""
 
+    @property
+    def own(self) -> bool:
+        """Whether the user's own style comes with the request: their images
+        (``--ref`` or favorites), ``preferences.md``, or ``--style``."""
+        return bool(self.images or self.preferences or self.note)
+
     def lines(self) -> list[str]:
         """The paragraphs the user prompt ends with."""
         lines = [REFERENCE_PROMPT] if self.images else []

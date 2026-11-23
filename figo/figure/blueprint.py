@@ -10,7 +10,9 @@ draws every direction (``docs/design.md`` §10); each candidate is kept as
   model, size, the user prompt, time, usage, error), and the OCR lines.
 
 Screening reads each candidate's text with OCR and compares it with the
-spec's labels; it annotates, it never discards. The user picks one, or writes
+spec's labels, and lists the text lines no spec text accounts for
+(``extra``: a module the image model made up, or a caption); it annotates,
+it never discards. The user picks one, or writes
 feedback that an image edit applies to one candidate, which adds a new
 candidate (``c1-e1``, ``c1-e2``, ...) to choose from. The chosen image is
 copied to ``blueprint/blueprint.png`` and its text lines to
@@ -31,7 +33,7 @@ from typing import Any
 
 import httpx
 
-from figo.figure.exemplars import ExemplarInput, exemplar_inputs
+from figo.figure.exemplars import SET_PRECEDENCE, ExemplarInput, exemplar_inputs
 from figo.figure.intent import Answer, Asker, Brief, Question
 from figo.figure.spec import FigureSpec
 from figo.figure.style import StyleInputs, style_inputs
@@ -73,6 +75,8 @@ ATTEMPTS = 2
 #: Two OCR lines whose boxes share more than this fraction of the smaller one
 #: are reported as crowded.
 CROWDED_OVERLAP = 0.15
+#: Letters an OCR line needs before it can count as extra text.
+MIN_EXTRA_LETTERS = 3
 
 #: A live event channel, as the pipeline's: ``emit(type, data)``.
 Emit = Callable[[str, Any], None]
@@ -110,6 +114,8 @@ def compose_prompt(
     parts.append(direction.strip())
     parts += style.lines() if style is not None else []
     parts += exemplar.lines if exemplar is not None else ()
+    if exemplar is not None and exemplar.lines and style is not None and style.own:
+        parts.append(SET_PRECEDENCE)
     return "\n\n".join(parts)
 
 
@@ -131,6 +137,11 @@ def screen(lines: Sequence[TextBox], spec: FigureSpec) -> dict[str, Any]:
     line), and ``missing`` otherwise. Formulas are not compared (see
     :func:`figo.ocr.words`). ``score`` is the found share, partial
     labels counting half.
+
+    An OCR line is ``extra`` when fewer than half its words occur in any
+    spec text (labels, group titles, edge labels, the title): text the
+    blueprint carries that the spec does not, which the draw session would
+    have to drop.
     """
     seen: dict[str, int] = {}
     for line in lines:
@@ -157,6 +168,20 @@ def screen(lines: Sequence[TextBox], spec: FigureSpec) -> dict[str, Any]:
         for second in lines[i + 1 :]:
             if first.box.overlap_ratio(second.box) > CROWDED_OVERLAP:
                 crowded.append([first.text, second.text])
+    known = {
+        word
+        for text in [spec.title, *(label for _, label in labels),
+                     *(r.label for r in spec.relations)]
+        for word in words(text)
+    }  # fmt: skip
+    extra = []
+    for line in lines:
+        said = words(line.text)
+        # Lines of one or two letters are OCR reading a glyph or an arrowhead.
+        if sum(len(w) for w in said if not w.isdigit()) < MIN_EXTRA_LETTERS:
+            continue
+        if sum(1 for w in said if w in known) < len(said) / 2:
+            extra.append(line.text)
     total = len(labels) or 1
     return {
         "score": round((len(found) + 0.5 * len(partial)) / total, 3),
@@ -165,6 +190,8 @@ def screen(lines: Sequence[TextBox], spec: FigureSpec) -> dict[str, Any]:
         "partial": partial,
         "missing": missing,
         "crowded": crowded[:10],
+        "extra": extra[:10],
+        "extra_lines": len(extra),
         "text_lines": len(lines),
     }
 
@@ -188,6 +215,8 @@ def screening_line(candidate: dict[str, Any]) -> str:
         text += f", missing {', '.join(screening['missing'][:4])}"
     if screening["crowded"]:
         text += f", {len(screening['crowded'])} crowded text pair(s)"
+    if screening.get("extra_lines"):
+        text += f", {screening['extra_lines']} line(s) not in the spec"
     return text
 
 
@@ -486,14 +515,21 @@ SCORE_TIE = 0.05
 
 
 def _ranked(candidates: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Drawn candidates, best screening first; near ties go to the earlier
-    direction, then the drawing order."""
+    """Drawn candidates, best screening first; near ties go to the one with
+    fewer lines the spec does not name, then the earlier direction, then the
+    drawing order."""
     drawn = [c for c in candidates if c["image"]]
     best = max(((c.get("screening") or {}).get("score", 0) for c in drawn), default=0)
 
-    def key(candidate: dict[str, Any]) -> tuple[bool, int, float]:
-        score = (candidate.get("screening") or {}).get("score", 0)
-        return (best - score > SCORE_TIE, candidate.get("direction") or 0, -score)
+    def key(candidate: dict[str, Any]) -> tuple[bool, int, int, float]:
+        screening = candidate.get("screening") or {}
+        score = screening.get("score", 0)
+        return (
+            best - score > SCORE_TIE,
+            screening.get("extra_lines", 0),
+            candidate.get("direction") or 0,
+            -score,
+        )
 
     return sorted(drawn, key=key)
 

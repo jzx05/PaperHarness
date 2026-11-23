@@ -1,0 +1,272 @@
+"""Exemplar sets: a shared style, kept by a style session after the spec."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from figo.canvas.geometry import BBox
+from figo.cli.main import main
+from figo.figure.blueprint import make_candidates, screen
+from figo.figure.exemplars import Induction, StyleTools
+from figo.figure.spec import FigureSpec, load_spec
+from figo.figure.style_toolkit import StyleToolkit
+from figo.imagegen import ImageSettings
+from figo.library.store import Exemplar, Library
+from figo.ocr import TextBox
+from figo.pack import Pack
+from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER
+
+DEMO_SPEC = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
+PNG = (DEMO_DIR / "blueprint.png").read_bytes()
+PANELS = [f"a/panels-{n}" for n in range(1, 7)]
+SECRET = "a caption only the library knows"
+
+
+def _library(root: Path) -> Library:
+    """Six stage-panel figures and one of another structure."""
+    library = Library(root)
+    for exemplar_id in PANELS:
+        library.add(
+            Exemplar(exemplar_id, f"Paper {exemplar_id}", f"{SECRET} {exemplar_id}",
+                     structure="stage_panels", review="keep",
+                     analysis="Pale stage cards with soft shadows."),
+            PNG,
+        )  # fmt: skip
+    library.add(
+        Exemplar("a/loop", "Paper loop", "an agent loop", structure="method_shaped",
+                 review="keep"),
+        PNG,
+    )  # fmt: skip
+    library.save()
+    return library
+
+
+def _trait(what: str, evidence: list[str]) -> dict[str, Any]:
+    return {"what": what, "evidence": evidence}
+
+
+def _induction(direction: int = 1, **changes: Any) -> dict[str, Any]:
+    """A set whose every trait three of the six figures show."""
+    half = PANELS[:3]
+    contract = {
+        "palette": [
+            {"hex": "#dbe8f7", "role": "stage fills", "evidence": half},
+            {"hex": "#f6c26b", "role": "the loss tags", "evidence": half},
+            {"hex": "#333333", "role": "outlines and text", "evidence": PANELS},
+        ],
+        "vocabulary": [
+            _trait("inputs as fanned photo thumbnails", half),
+            _trait("modules as pale rounded cards", PANELS),
+            _trait("features as stacked feature maps", half),
+        ],
+        "richness": [_trait("every card holds a small glyph of its output", half)],
+        "finish": [_trait("soft drop shadows under the cards", half)],
+        "lines_and_text": [_trait("thin dark arrows, labels of two words", half)],
+        "borrow": [
+            "draw the planner as a pale card",
+            "fan the inputs",
+            "orange losses",
+        ],
+        **changes.pop("contract", {}),
+    }
+    return {"direction": direction, "ids": PANELS, "contract": contract,
+            "representatives": PANELS[:2], **changes}  # fmt: skip
+
+
+def _settings(directions: int = 1) -> ImageSettings:
+    return ImageSettings.from_config(
+        {"image": {"directions": directions,
+                   "models": [{"base_url": "https://x/v1", "model": "m", "api_key": "k"}]}},
+        environ={},
+    )  # fmt: skip
+
+
+def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) -> None:
+    pack = make_pack(DEMO_SPEC)
+    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=1)
+    compared = tools.compare_exemplars(PANELS)
+    assert compared.images and len(compared.data["exemplars"]) == 6
+    assert tools.compare_exemplars(["a/nope"]).is_error
+
+    def refusal(**changes: Any) -> str:
+        result = tools.induce_style([Induction(**_induction(**changes))])
+        assert result.is_error
+        return result.data["error"]["message"]
+
+    lonely = {"finish": [_trait("a thick black frame", PANELS[:2])]}
+    assert "shown by 2 of 6 figures; a shared trait needs 3" in refusal(contract=lonely)
+    assert "evidence ['a/loop'] is not in the set" in refusal(
+        contract={"finish": [_trait("soft shadows", [*PANELS[:3], "a/loop"])]}
+    )
+    assert "mixes structures" in refusal(ids=[*PANELS[:5], "a/loop"])
+    assert "representatives must be 2 figures of the set" in refusal(
+        representatives=[PANELS[0], "a/loop"]
+    )
+    assert "representatives must be 2" in refusal(representatives=[PANELS[0]] * 2)
+    assert "not in the library" in refusal(ids=[*PANELS[:5], "a/nope"])
+    with pytest.raises(ValueError):  # too few to share anything
+        Induction(**_induction(ids=PANELS[:3]))
+    with pytest.raises(ValueError):  # a count of modules is not a hex color
+        Induction(**_induction(contract={"palette": [{"hex": "3 panels", "role": "x",
+                                                      "evidence": PANELS}] * 3}))  # fmt: skip
+    # Nothing refused was kept.
+    assert not pack.exemplars_path.exists()
+
+
+def test_the_set_and_its_contract_are_kept_in_the_pack(make_pack, tmp_path) -> None:
+    pack = make_pack(DEMO_SPEC)
+    library = _library(tmp_path)
+    toolkit = StyleToolkit(pack=pack, library=library, own_paper="", directions=1)
+    assert not toolkit.verdict().passed
+    assert "direction(s) 1 have no style" in toolkit.verdict().findings[0]["message"]
+    result = toolkit.execute_tool("induce_style", {"sets": [_induction()]})
+    assert not result.is_error, result.data
+    assert toolkit.verdict().passed
+    # The session writes nothing but this copy, and never the frozen spec.
+    assert toolkit.execute_tool(
+        "write_text_file", {"path": "figure_spec.json", "content": "{}"}
+    ).is_error
+    (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
+    assert record["ids"] == PANELS
+    assert record["structure"] == "stage_panels"
+    assert record["representatives"] == ["set-1-1.png", "set-1-2.png"]
+    assert sorted(p.name for p in pack.exemplars_dir.glob("set-*.png")) == [
+        f"set-1-{n}.png" for n in range(1, 7)
+    ]
+    analysis = pack.exemplars_analysis_path.read_text(encoding="utf-8")
+    assert "#dbe8f7: stage fills" in analysis and "Pale stage cards" in analysis
+    # The pack keeps what is sent, so it shows it even once the library changes.
+    library.image_path(PANELS[0]).unlink()
+    assert (pack.exemplars_dir / "set-1-1.png").read_bytes() == PNG
+
+
+def test_each_direction_sends_its_own_contract_and_representatives(
+    make_pack, tmp_path, fake_image_model
+) -> None:
+    spec = {**DEMO_SPEC, "image_prompts": [
+        *DEMO_SPEC["image_prompts"],
+        "Stage panels: the same content in three side-by-side framed panels.",
+    ]}  # fmt: skip
+    pack = make_pack(spec)
+    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=2)
+    second = _induction(
+        2, representatives=PANELS[4:], contract={"borrow": ["x", "y", "z"]}
+    )
+    assert not tools.induce_style(
+        [Induction(**_induction()), Induction(**second)]
+    ).is_error
+    records = make_candidates(pack, load_spec(pack.spec_path), _settings(2))
+    calls = sorted(fake_image_model, key=lambda c: "Stage panels:" in c["prompt"])
+    assert [n for n, _ in calls[0]["references"]] == ["set-1-1.png", "set-1-2.png"]
+    assert [n for n, _ in calls[1]["references"]] == ["set-2-5.png", "set-2-6.png"]
+    prompt = calls[0]["prompt"]
+    assert (
+        "shared by 6 method figures" in prompt and "two of them are attached" in prompt
+    )
+    assert "- #dbe8f7: stage fills" in prompt
+    assert "- draw the planner as a pale card" in prompt
+    assert "- draw the planner as a pale card" not in calls[1]["prompt"]
+    assert "no more, and never copy" in prompt
+    # The figures' own text and the evidence stay out of the request.
+    assert SECRET not in prompt and "a/panels" not in prompt
+    # Without the user's own style, nothing overrides the shared one.
+    assert "follow the user's" not in prompt
+    assert {r["exemplar"] for r in records} == {",".join(PANELS)}
+
+
+@pytest.mark.parametrize("own", ["reference", "preferences", "note"])
+def test_the_users_own_style_wins_over_the_shared_one(
+    make_pack, tmp_path, fake_image_model, isolated_home, own
+) -> None:
+    pack = make_pack(DEMO_SPEC, style="thick outlines" if own == "note" else "")
+    if own == "reference":
+        pack.references_dir.mkdir(exist_ok=True)
+        (pack.references_dir / "ref-1.png").write_bytes(PNG)
+    if own == "preferences":
+        (isolated_home / "preferences").mkdir(exist_ok=True)
+        (isolated_home / "preferences" / "preferences.md").write_text(
+            "Serif labels; thick dark outlines.", encoding="utf-8"
+        )
+    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=1)
+    tools.induce_style([Induction(**_induction())])
+    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    (call,) = fake_image_model
+    assert "follow the user's" in call["prompt"]
+    assert [n for n, _ in call["references"]][-2:] == ["set-1-1.png", "set-1-2.png"]
+
+
+def test_screening_counts_text_the_spec_does_not_name() -> None:
+    spec = FigureSpec.model_validate(DEMO_SPEC)
+    label = spec.components[0].label
+
+    texts = [label, "Memory Retriever", "x", "42", spec.title]
+    lines = [TextBox(t, BBox(0, 40 * n, 10, 10), 1.0) for n, t in enumerate(texts)]
+    found = screen(lines, spec)
+    assert found["extra"] == ["Memory Retriever"] and found["extra_lines"] == 1
+
+
+def test_a_run_keeps_its_style_between_spec_and_drawing(
+    tmp_path: Path, capsys, isolated_home: Path
+) -> None:
+    _library(isolated_home / "library")
+    demo = json.loads((DEMO_DIR / "script.json").read_text(encoding="utf-8"))
+    for steps in (demo["spec"], demo["draw"]):
+        for step in steps:
+            if "content_file" in step.get("args", {}):
+                step["args"]["content_file"] = str(
+                    DEMO_DIR / step["args"]["content_file"]
+                )
+    style = [
+        {"tool": "find_exemplars", "args": {"query": "stage cards", "structure": "stage_panels"}},
+        {"tool": "induce_style", "args": {"sets": [_induction()]}},
+        {"tool": "finish", "args": {"status": "success", "summary": "styles kept"}},
+    ]  # fmt: skip
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps({**demo, "style": style}), encoding="utf-8")
+    root = tmp_path / "pack"
+    status = main(["--log-level", "WARNING", "--json", "new", str(TOY_PAPER),
+                   "--pack", str(root),
+                   "--stop-after-style", "--planner", "scripted", "--script", str(script)])  # fmt: skip
+    out = json.loads(capsys.readouterr().out)["data"]
+    assert status == 0 and out["status"] == "spec_ready"
+    pack = Pack.open(root)
+    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "style"]
+    # The spec session chose no exemplar: the style session did.
+    spec_run = pack.runs_dir / pack.meta["sessions"][0]["run_id"]
+    assert "find_exemplars" not in (spec_run / "system_prompt.md").read_text(
+        encoding="utf-8"
+    )
+    style_run = pack.runs_dir / pack.meta["sessions"][1]["run_id"]
+    prompt = (style_run / "system_prompt.md").read_text(encoding="utf-8")
+    assert "`induce-style`" in prompt and "{{" not in prompt
+    (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
+    assert record["ids"] == PANELS
+    # A resumed run goes on to the drawing without a second style session.
+    status = main(["--log-level", "WARNING", "--json", "resume", str(root),
+                   "--planner", "scripted", "--script", str(script)])  # fmt: skip
+    capsys.readouterr()
+    pack = Pack.open(root)
+    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "style", "draw"]
+    assert status == 0 and pack.result["status"] == "passed"
+    # Memory files the run under the set's structure, and the report names the set.
+    from figo.memory.keys import layout_of
+
+    assert layout_of(pack) == "stage_panels"
+    report = pack.report_path.read_text(encoding="utf-8")
+    assert "a set per direction" in report and "`a/panels-6`" in report
+
+
+def test_without_reviewed_figures_there_is_no_style_session(
+    tmp_path: Path, capsys
+) -> None:
+    root = tmp_path / "pack"
+    script = DEMO_DIR / "script.json"
+    status = main(["--log-level", "WARNING", "--json", "new", str(TOY_PAPER),
+                   "--pack", str(root), "--planner", "scripted", "--script", str(script)])  # fmt: skip
+    capsys.readouterr()
+    pack = Pack.open(root)
+    assert status == 0 and [s["phase"] for s in pack.sessions] == ["spec", "draw"]

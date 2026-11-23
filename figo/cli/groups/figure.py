@@ -121,6 +121,11 @@ def _run_options(parser: Any) -> None:
         help="stop once the spec is frozen, to review it",
     )
     parser.add_argument(
+        "--stop-after-style",
+        action="store_true",
+        help="stop once every layout direction has its set of exemplars and style",
+    )
+    parser.add_argument(
         "--planner",
         choices=list(PLANNERS),
         default="pi",
@@ -242,6 +247,7 @@ def _run(
             agent,
             renderer=renderer,
             stop_after_spec=args.stop_after_spec,
+            stop_after_style=args.stop_after_style,
             images=images,
             events=bridge.event if bridge else None,
         )

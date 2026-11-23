@@ -5,15 +5,11 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-from typing import Any
 
 import httpx
 import pytest
 
-from figo.figure.blueprint import make_candidates
-from figo.figure.exemplars import ExemplarTools
-from figo.figure.spec import load_spec
-from figo.imagegen import ImageSettings
+from figo.figure.exemplars import StyleTools
 from figo.library import sources
 from figo.library.search import search
 from figo.library.store import Exemplar, Library
@@ -98,83 +94,13 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
     assert sources.label(library, consult) == 0  # labeled ones are skipped
 
 
-ANALYSIS = "Three pale stage panels left to right, each a rounded card. " * 5
-
-
-def _choice(direction: int, exemplar_id: str, *borrow: str) -> dict[str, Any]:
-    return {"direction": direction, "id": exemplar_id, "analysis": ANALYSIS,
-            "borrow": list(borrow) or ["pale cards", "soft shadows", "thumbnails"]}  # fmt: skip
-
-
-def test_each_direction_carries_only_its_own_exemplar(
-    make_pack, tmp_path, fake_image_model
-) -> None:
-    from figo.figure.exemplars import Choice
-
-    library = _library(tmp_path)
-    spec = {
-        **DEMO_SPEC,
-        "image_prompts": [
-            *DEMO_SPEC["image_prompts"],
-            "Stage panels: the same content in three side-by-side framed panels.",
-        ],
-    }
-    pack = make_pack(spec)
-    tools = ExemplarTools(pack, library, own_paper="Paper a/agent", directions=2)
-    found = tools.find_exemplars("detection pipeline")
-    assert found.images and "a/agent" not in json.dumps(found.data)
-    assert tools.view_exemplar("a/segmenter").images
-    assert tools.view_exemplar("a/nope").is_error
-    # One per direction, inside the configured directions, with an analysis.
-    assert tools.use_exemplars(
-        [Choice(**_choice(1, "a/detector")), Choice(**_choice(1, "a/segmenter"))]
-    ).is_error
-    assert tools.use_exemplars([Choice(**_choice(3, "a/detector"))]).is_error
-    with pytest.raises(ValueError):
-        Choice(**{**_choice(1, "a/detector"), "analysis": "too short"})
-    kept = tools.use_exemplars([
-        Choice(**_choice(1, "a/detector", "draw stages as pale cards", "soft shadows", "photo inputs")),
-        Choice(**_choice(2, "a/segmenter")),
-    ])  # fmt: skip
-    assert not kept.is_error
-    assert "Direction 2: `a/segmenter`" in pack.exemplars_analysis_path.read_text(
-        encoding="utf-8"
-    )
-    # The pack keeps what is sent, so it shows it even once the library changes.
-    library.image_path("a/detector").unlink()
-
-    settings = ImageSettings.from_config(
-        {"image": {"directions": 2, "models": [{"base_url": "https://x/v1", "model": "m", "api_key": "k"}]}},
-        environ={},
-    )  # fmt: skip
-    records = make_candidates(pack, load_spec(pack.spec_path), settings)
-    calls = sorted(fake_image_model, key=lambda c: "Stage panels:" in c["prompt"])
-    assert [n for n, _ in calls[0]["references"]] == ["exemplar-1.png"]
-    assert [n for n, _ in calls[1]["references"]] == ["exemplar-2.png"]
-    assert "- draw stages as pale cards" in calls[0]["prompt"]
-    assert "never copy" in calls[0]["prompt"]
-    # The exemplar's own text never reaches the image model.
-    assert "region proposal network" not in calls[0]["prompt"]
-    assert {r["exemplar"] for r in records} == {"a/detector", "a/segmenter"}
-
-
-def test_without_a_library_the_spec_session_has_no_exemplar_tools(make_pack) -> None:
-    from figo.figure.spec_toolkit import SpecToolkit
-
-    pack = make_pack()
-    toolkit = SpecToolkit(
-        pack=pack, paper=pack.paper(), library=Library(pack.root / "none")
-    )
-    assert "find_exemplars" not in toolkit.tool_names()
-
-
 pytest.importorskip("pyarrow")
 
 
 def test_the_search_tool_publishes_its_choices(make_pack, tmp_path) -> None:
     from figo.tools.base import iter_tools
 
-    tools = ExemplarTools(make_pack(), _library(tmp_path), own_paper="", directions=1)
+    tools = StyleTools(make_pack(), _library(tmp_path), own_paper="", directions=1)
     schema = next(
         t for t in iter_tools(tools) if t.name == "find_exemplars"
     ).input_schema
@@ -196,14 +122,6 @@ def test_only_figures_a_person_kept_are_used(make_pack, tmp_path) -> None:
     again.add(Exemplar("a/agent", "Paper a/agent", "new caption"), PNG)
     assert again.get("a/agent").review == "drop"
     assert again.get("a/agent").structure == "method_shaped"
-    # With nothing kept, the spec session offers no exemplar tools.
-    from figo.figure.spec_toolkit import SpecToolkit
-
-    unreviewed = Library(tmp_path / "fresh")
-    unreviewed.add(Exemplar("c/x", "Paper C", "x"), PNG)
-    pack = make_pack()
-    names = SpecToolkit(pack=pack, paper=pack.paper(), library=unreviewed).tool_names()
-    assert "find_exemplars" not in names
 
 
 def test_figurebench_dev_reads_caption_and_text_from_the_latex(
@@ -293,48 +211,3 @@ def test_kept_figures_are_analyzed_once_and_the_analysis_is_searched(tmp_path) -
     # A query may ask for the look: the analysis is matched.
     reread.get("a/diffusion").analysis = "Stages as glossy teal cylinders."
     assert search(reread, "glossy teal cylinders", limit=1)[0].id == "a/diffusion"
-
-
-def test_the_spec_is_refused_until_every_direction_has_a_searched_exemplar(
-    make_pack, tmp_path
-) -> None:
-    from figo.figure.spec_toolkit import SpecToolkit
-    from tests.unit_tests.helpers import spec_data
-
-    pack = make_pack()
-    settings = ImageSettings.from_config(
-        {"image": {"directions": 2, "models": [{"base_url": "https://x/v1", "model": "m", "api_key": "k"}]}},
-        environ={},
-    )  # fmt: skip
-    toolkit = SpecToolkit(
-        pack=pack, paper=pack.paper(), library=_library(tmp_path), images=settings
-    )
-    prompts = [
-        "Inset: the pipeline left to right, with its key module enlarged below.",
-        "Stage panels: the same content in three side-by-side framed panels.",
-    ]
-    toolkit.execute_tool(
-        "write_text_file",
-        {
-            "path": "figure_spec.json",
-            "content": json.dumps(
-                spec_data(image_prompts=prompts, aspect_ratio=21 / 9)
-            ),
-        },
-    )
-
-    def refusal() -> str:
-        result = toolkit.execute_tool("submit_spec", {}).data
-        return result.get("error", {}).get("message", "")
-
-    # Skipping the step (the 2026-11-20 run) is refused: nothing was searched.
-    assert "no exemplar was searched" in refusal()
-    toolkit.execute_tool("find_exemplars", {"query": "detection pipeline"})
-    toolkit.execute_tool("use_exemplars", {"choices": [_choice(1, "a/detector")]})
-    assert "direction(s) 2 have no exemplar" in refusal()
-    # One figure may serve both directions.
-    toolkit.execute_tool(
-        "use_exemplars",
-        {"choices": [_choice(1, "a/detector"), _choice(2, "a/detector")]},
-    )
-    assert toolkit.execute_tool("submit_spec", {}).data.get("frozen") is True
