@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from figo.canvas.svg import annotate_indices
-from figo.figure import drawio_check
+from figo.figure import drawio_check, drawio_engine
 from figo.figure.drawio import to_drawio
 from tests.unit_tests.helpers import DEMO_DIR
 
@@ -104,8 +104,9 @@ def test_texts_are_editable_and_pictures_embedded(drawio: ET.Element) -> None:
     assert all(
         _style(t)["html"] == "0" and "\n" not in t.get("value") for t in texts.values()
     )
-    # An edge's label stays where the figure draws it.
+    # An edge's label is written free, marked for draw.io to hang on its edge.
     assert texts["latent"].get("parent") == "1"
+    assert _style(texts["latent"])["figoEdge"] == "edge-encoder-decoder"
     crop = _style(cells["illus-crop"])["image"]
     assert crop.startswith("data:image/svg+xml,")
     assert "data:image/png;base64," in base64.b64decode(crop.split(",", 1)[1]).decode()
@@ -140,17 +141,17 @@ def test_an_unmeasured_figure_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_viewer_in_the_checkout_is_the_pinned_one(tmp_path: Path) -> None:
-    script = drawio_check.viewer_script()
+    script = drawio_engine.viewer_script()
     assert b'EditorUi.VERSION="32.7.5"' in script.read_bytes()
     # A changed copy is refused, not used.
     changed = tmp_path / "viewer.js"
     changed.write_bytes(script.read_bytes() + b";")
-    viewer = drawio_check.Viewer("32.7.5", changed, drawio_check.VIEWER.sha256)
+    viewer = drawio_engine.Viewer("32.7.5", changed, drawio_engine.VIEWER.sha256)
     with pytest.raises(ValueError, match="SHA-256 differs"):
-        drawio_check.viewer_script(viewer)
+        drawio_engine.viewer_script(viewer)
     with pytest.raises(ValueError, match="missing"):
-        drawio_check.viewer_script(
-            drawio_check.Viewer("32.7.5", tmp_path / "no.js", "")
+        drawio_engine.viewer_script(
+            drawio_engine.Viewer("32.7.5", tmp_path / "no.js", "")
         )
 
 
@@ -171,3 +172,25 @@ def test_drawios_viewer_draws_it_like_the_figure(renderer, tmp_path: Path) -> No
     found = drawio_check.check(renderer, broken, output.png, (400, 200))
     # Where the decoder was, the group's fill shows instead of the node's blue.
     assert any(f.startswith("canvas [14") for f in found), found
+
+
+def test_drawio_hangs_an_edge_label_on_its_edge_where_it_sits(
+    renderer, tmp_path: Path
+) -> None:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "crop.png").write_bytes(PNG)
+    output = renderer.render_svg(annotate_indices(FIGURE), base_dir=tmp_path, scale=2.0)
+    free = to_drawio(FIGURE, output.measured, tmp_path)
+    hung = drawio_engine.attach_labels(renderer, free)
+    label = next(
+        c for c in ET.fromstring(hung).iter("mxCell") if c.get("value") == "latent"
+    )
+    # On its edge, at a place along it and an offset draw.io computed.
+    assert label.get("parent") == "edge-encoder-decoder"
+    assert "figoEdge" not in label.get("style")
+    geometry = label.find("mxGeometry")
+    assert geometry.get("relative") == "1" and geometry.find("mxPoint") is not None
+    # draw.io draws it where the figure does.
+    assert drawio_check.check(renderer, hung, output.png, (400, 200)) == []
+    # Without labels to hang, the file is left as it is.
+    assert drawio_engine.attach_labels(renderer, "<mxfile/>") == "<mxfile/>"

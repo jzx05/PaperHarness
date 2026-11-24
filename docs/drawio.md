@@ -1,6 +1,6 @@
 # draw.io 导出
 
-每次交付时，除了 PDF 和 PNG，还会写出 `exports/figure.drawio`：在 draw.io（diagrams.net，网页版或桌面版）里打开，每个对象都能单独改。代码在 `figo/figure/drawio.py`（生成 draw.io 元素）、`figo/figure/drawio_style.py`（把 SVG 的样式翻译成 draw.io 的样式）和 `figo/figure/drawio_check.py`（检查）。已经交付的旧素材包可以用 `figo export <素材包>`（pi 里是 `/figo-pack export`）补导出。
+每次交付时，除了 PDF 和 PNG，还会写出 `exports/figure.drawio`：在 draw.io（diagrams.net，网页版或桌面版）里打开，每个对象都能单独改。代码在 `figo/figure/drawio.py`（生成 draw.io 元素）、`figo/figure/drawio_style.py`（把 SVG 的样式翻译成 draw.io 的样式）、`figo/figure/drawio_engine.py` 和 `drawio_engine.js`（在浏览器里运行 draw.io 自己的引擎）、`figo/figure/drawio_check.py`（检查）。已经交付的旧素材包可以用 `figo export <素材包>`（pi 里是 `/figo-pack export`）补导出。
 
 ## 目标
 
@@ -11,6 +11,7 @@
 | 分组、节点、extra、图例、标注、标题 | 一个形状，嵌套关系保留：拖动分组，成员跟着走 |
 | 节点的主形状（矩形、圆角矩形、椭圆、直边多边形，占对象框一半以上） | 这个形状自己的样式（填充、描边、线宽、虚线、圆角、渐变），在 draw.io 里能直接改色改线；多边形写成 draw.io 的 stencil |
 | 边 | 连接线，两端粘在它连接的节点上：拖动节点，箭头跟着走；拐点、颜色、线宽、虚线、箭头都照 SVG |
+| 边的标签 | 挂在边上，跟着边走；位置由 draw.io 自己的引擎算（见下） |
 | 文字 | 每行一个文字元素，放在归属对象里，位置是浏览器实测的框；字体写 Times New Roman（和 Termes 字宽相同，各系统都有）；下标、上标用 Unicode 字符 |
 | 有 id 的图片（蓝本裁图、图标） | 各自一张图片，放在归属对象里，可以单独挪动 |
 | 排好的公式 | draw.io 自己的公式：写成 `\(LaTeX\)`（取自 `ph-formula`），打开文件时由 draw.io 用 MathJax 排版，在 draw.io 里能直接改；字号按公式框的高度换算（排好的公式框高约为字号的 0.9 倍）。文件始终打开公式开关（`math="1"`），figo 没有相关选项 |
@@ -25,7 +26,7 @@
 
 ## 取舍
 
-- **边的标签是普通文字，不挂在边上。** draw.io 计算边的路径和我们略有不同（离开节点的位置等），挂在边上的标签会偏离原位几十个单位。现在位置和原图完全一致，代价是在 draw.io 里拖动边之后，标签要自己挪。
+- **边的标签用 draw.io 自己的引擎挂上去**（2026-11-24）：draw.io 计算边的路径和我们略有不同，自己算标签挂在边上的位置会偏几十个单位。所以导出时先把标签写在原位，再在浏览器里加载 draw.io 的引擎（仓库里的查看器自带），用它自己的 `getRelativePoint`（就是在 draw.io 里拖动标签时用的算法）算出标签在边上的位置，再按 draw.io 实际画出来的位置补上偏移。结果和原图位置一致，而且在 draw.io 里拖动节点或边时标签会跟着走（用 draw.io 引擎移动节点验证过）。引擎跑不了（查看器缺失或版本不对）时，标签留在原位，不挂在边上。
 - **不写多行文字，也不写 HTML 标签。** draw.io 的查看器只要遇到多行标签或带 HTML 的标签（哪怕只是 `a<br>b`、`μ<sub>i</sub>`），后面的图片就全部不画，而且不报错（2026-11-24 用最小例子复现）。所以每行文字单独一个元素，这和 SVG 本身的画法一致；下标、上标改用 Unicode 字符（`hᵢ`、`x²`），没有对应字符的字母按原样写。
 - **一行里混用正体和斜体时，只能取整行的样式**（比如标题里的斜体 *t* 会变成正体）。
 - **公式用 draw.io 自己的排版**（2026-11-24 定，原来是嵌入 XeLaTeX 排好的图片）：在 draw.io 里能改公式，代价是 MathJax 的字形和图里 XeLaTeX 排的略有不同。

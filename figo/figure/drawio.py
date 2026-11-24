@@ -9,9 +9,9 @@ draw.io cell that keeps its meaning:
   so dragging a group drags its members.
 * an **edge** is a connector glued to the cells it joins: drag a box and its
   arrows follow. Its waypoints, color, width, dashes, and arrowheads come
-  from the SVG. Its label is a text where the figure draws it: draw.io
-  routes an edge a little differently, so a label riding on it would land
-  off its place.
+  from the SVG. Its label is written free, where the figure draws it, and
+  marked ``figoEdge``: :func:`figo.figure.drawio_engine.attach_labels` then
+  hangs it on the edge with draw.io's own geometry, so it travels along.
 * a **text** is an editable text cell per line inside its owner, at the
   browser's measured box, in Times New Roman (metric-compatible with the
   figure's Termes, and installed wherever draw.io runs). Sub- and
@@ -55,6 +55,7 @@ from figo.canvas.svg import (
     parse_svg,
     parse_tree,
 )
+from figo.figure.drawio_engine import EDGE_KEY
 from figo.figure.drawio_style import (
     FONT,
     PICTURE_TAGS,
@@ -230,12 +231,16 @@ class _Builder:
             height = run.bbox.h / len(rows)
             for n, line in enumerate(rows):
                 box = BBox(run.bbox.x, run.bbox.y + n * height, run.bbox.w, height)
-                # An edge's label stays where the figure draws it: draw.io
-                # routes an edge a little differently, so a label riding on it
-                # would land up to tens of units off.
                 parent = owner.id if owner is not None and not owner.edge else "1"
                 cell_id = f"text-{run.element_index}" + (f"-{n + 1}" if n else "")
-                self.cells.append(_Cell(cell_id, parent, style, box, line,
+                # An edge's label is free here, at its box; the marker lets
+                # draw.io's engine hang it on its edge (drawio_engine).
+                mark = (
+                    f"{EDGE_KEY}={owner.id};"
+                    if owner is not None and owner.edge
+                    else ""
+                )
+                self.cells.append(_Cell(cell_id, parent, style + mark, box, line,
                                         order=run.element_index + n / 100))  # fmt: skip
 
     def _pictures(self, placed: Mapping[str, _Cell]) -> None:
