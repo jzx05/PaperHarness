@@ -89,7 +89,7 @@ def _changed_fields(
             fields.append(name)
     if before.attrs != after.attrs:
         fields.append("style")
-    if _moved(before.frame or before.bbox, after.frame or after.bbox, tolerance):
+    if _moved(before.shape, after.shape, tolerance):
         fields.append("geometry")
     return fields
 

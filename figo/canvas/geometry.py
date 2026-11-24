@@ -45,6 +45,12 @@ class BBox:
         x, y, w, h = (float(v) for v in values)
         return cls(x, y, w, h)
 
+    @classmethod
+    def from_points(cls, points: Iterable[tuple[float, float]]) -> BBox:
+        """The smallest box around ``points`` (at least one)."""
+        xs, ys = zip(*points, strict=True)
+        return cls(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+
     def union(self, other: BBox | None) -> BBox:
         """Return the smallest box containing both boxes."""
         if other is None:

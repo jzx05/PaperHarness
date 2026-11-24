@@ -85,11 +85,10 @@ def read_text(png: bytes, *, min_score: float = 0.5) -> list[TextBox]:
     for quad, text, score in zip(boxes, result.txts, result.scores, strict=True):
         if float(score) < min_score or not str(text).strip():
             continue
-        xs, ys = [float(p[0]) for p in quad], [float(p[1]) for p in quad]
         found.append(
             TextBox(
                 str(text).strip(),
-                BBox(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)),
+                BBox.from_points((float(p[0]), float(p[1])) for p in quad),
                 float(score),
             )
         )

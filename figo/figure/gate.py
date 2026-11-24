@@ -194,7 +194,7 @@ def _implied_problem(
     boxes = {
         obj.id: shape
         for obj in scene.objects.values()
-        if (shape := obj.frame or obj.bbox) is not None
+        if (shape := obj.shape) is not None
     }
     parents = {
         obj.id: group
@@ -274,7 +274,7 @@ def _blueprint_fidelity(scene: Scene, context: CheckContext) -> Iterable[Finding
     shapes = {
         object_id: shape
         for object_id in targets
-        if (obj := scene.objects.get(object_id)) and (shape := obj.frame or obj.bbox)
+        if (obj := scene.objects.get(object_id)) and (shape := obj.shape)
     }
     drift = []
     for object_id, shape in shapes.items():

@@ -52,7 +52,7 @@ def overlay_svg(svg_text: str, scene: Scene) -> str:
                 add(
                     "circle", cx=x + canvas.x, cy=y + canvas.y, r=stroke * 3, fill=color
                 )
-        box = obj.frame or obj.bbox
+        box = obj.shape
         if box is None:
             continue
         x, y = box.x + canvas.x, box.y + canvas.y

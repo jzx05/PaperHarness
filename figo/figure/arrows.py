@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
 from figo.canvas.geometry import BBox
-from figo.canvas.svg import sub_element
+from figo.canvas.svg import sub_element, svg_number
 
 Point = tuple[float, float]
 
@@ -62,7 +62,7 @@ class Markers:
             self._made[key] = name
             marker = sub_element(
                 self._defs, "marker", id=name, viewBox="0 0 10 10", refX=10, refY=5,
-                markerUnits="userSpaceOnUse", markerWidth=_n(size), markerHeight=_n(size),
+                markerUnits="userSpaceOnUse", markerWidth=svg_number(size), markerHeight=svg_number(size),
                 orient="auto-start-reverse",
             )  # fmt: skip
             paint = {"fill": color, **HEADS[head]}
@@ -87,10 +87,12 @@ def draw(parent: ET.Element, arrow: Arrow, markers: Markers) -> ET.Element:
         "d": path_data(arrow.points, curve=arrow.curve),
         "fill": "none",
         "stroke": arrow.color,
-        "stroke_width": _n(arrow.width),
+        "stroke_width": svg_number(arrow.width),
     }
     if arrow.dash:
-        paint["stroke_dasharray"] = f"{_n(arrow.dash[0])} {_n(arrow.dash[1])}"
+        paint["stroke_dasharray"] = (
+            f"{svg_number(arrow.dash[0])} {svg_number(arrow.dash[1])}"
+        )
     if arrow.head != "none":
         head = markers.ref(arrow.color, arrow.width, arrow.head)
         paint["marker_end"] = head
@@ -102,9 +104,11 @@ def draw(parent: ET.Element, arrow: Arrow, markers: Markers) -> ET.Element:
 def path_data(points: list[Point], *, curve: bool = False) -> str:
     """Path data through ``points``: straight segments, or with ``curve`` a
     smooth curve through every point (Catmull-Rom, as cubic Béziers)."""
-    start = f"M {_n(points[0][0])} {_n(points[0][1])}"
+    start = f"M {svg_number(points[0][0])} {svg_number(points[0][1])}"
     if not curve or len(points) < 3:
-        return start + "".join(f" L {_n(x)} {_n(y)}" for x, y in points[1:])
+        return start + "".join(
+            f" L {svg_number(x)} {svg_number(y)}" for x, y in points[1:]
+        )
     # Each piece runs from p1 to p2; its handles follow the tangent through
     # the neighbors p0 and p3 (the ends repeat themselves as neighbors).
     padded = [points[0], *points, points[-1]]
@@ -112,7 +116,10 @@ def path_data(points: list[Point], *, curve: bool = False) -> str:
     for p0, p1, p2, p3 in zip(padded, padded[1:], padded[2:], padded[3:], strict=False):
         c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
         c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-        pieces.append(" C " + " ".join(f"{_n(x)} {_n(y)}" for x, y in (c1, c2, p2)))
+        pieces.append(
+            " C "
+            + " ".join(f"{svg_number(x)} {svg_number(y)}" for x, y in (c1, c2, p2))
+        )
     return start + "".join(pieces)
 
 
@@ -184,8 +191,3 @@ def _entry(frame: BBox, start: Point, end: Point) -> Point | None:
     if low > high or low == math.inf:
         return None
     return start[0] + dx * low, start[1] + dy * low
-
-
-def _n(value: float) -> str:
-    """A coordinate with at most one decimal."""
-    return f"{round(value, 1):g}"
