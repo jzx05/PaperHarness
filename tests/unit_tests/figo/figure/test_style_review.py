@@ -21,6 +21,7 @@ from figo.figure.style import (
     add_reference,
     builtin_styles,
     preferences_dir,
+    preferences_text,
     style_inputs,
 )
 from figo.imagegen import ImageSettings
@@ -261,3 +262,45 @@ def test_a_reviewer_is_a_fresh_session_of_backends_that_offer_one() -> None:
     assert "render.png" in asked["prompt"]
     assert isinstance(AgentOptions().reviewer(), ConsultReviewer)
     assert AgentOptions(planner="scripted").reviewer() is None
+
+
+def test_liked_pictures_are_summarized_once_into_preferences(
+    isolated_home: Path,
+) -> None:
+    from figo.figure.liked import refresh_liked_summary
+
+    liked = isolated_home / "preferences" / "liked"
+    liked.mkdir(parents=True)
+    (liked / "a.png").write_bytes(make_png(40, 30, (200, 220, 240)))
+    asked: list[dict] = []
+
+    def consult(prompt: str, files) -> str:
+        asked.append(dict(files))
+        return "Pale fills.\n  Thick outlines."
+
+    assert refresh_liked_summary(consult) is True
+    assert refresh_liked_summary(consult) is False  # unchanged: nothing asked again
+    assert len(asked) == 1
+    assert preferences_text() == "Pale fills. Thick outlines."
+
+    (liked / "b.png").write_bytes(make_png(40, 30, (240, 200, 200)))
+    assert refresh_liked_summary(consult) is True
+    assert len(asked[1]) == 2
+
+
+def test_a_failing_or_missing_consultant_leaves_preferences_alone(
+    isolated_home: Path,
+) -> None:
+    from figo.figure.liked import refresh_liked_summary
+
+    liked = isolated_home / "preferences" / "liked"
+    liked.mkdir(parents=True)
+    (liked / "a.png").write_bytes(make_png(40, 30, (200, 220, 240)))
+    (isolated_home / "preferences" / "preferences.md").write_text("old", "utf-8")
+
+    def broken(prompt: str, files) -> str:
+        raise RuntimeError("no model")
+
+    assert refresh_liked_summary(broken) is False
+    assert refresh_liked_summary(None) is False
+    assert preferences_text() == "old"
