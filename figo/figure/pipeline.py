@@ -17,8 +17,9 @@ a run stopped (``docs/design.md`` §5):
    be drawn.
 4. :func:`draw`: the second agent session turns the blueprint into a layout,
    which compiles into the first ``figure.svg``, and refines it under the gate.
-5. :func:`deliver` writes the exports, the report, and the result; a figure
-   that passed is copied into the paper project. Otherwise the user decides
+5. :func:`deliver` writes the exports (:mod:`figo.figure.export`), the
+   report, and the result; a figure that passed is copied into the paper
+   project. Otherwise the user decides
    (:func:`decide`).
 """
 
@@ -32,12 +33,10 @@ from pathlib import Path
 from typing import Any
 
 from figo.canvas.render import Renderer
-from figo.canvas.svg import annotate_indices, canvas_box, parse_tree
 from figo.evaluation.result import RunRecord
 from figo.figure.blueprint import choose_blueprint, make_candidates
-from figo.figure.drawio import to_drawio
-from figo.figure.drawio_check import check as check_drawio
 from figo.figure.exemplars import styles_missing
+from figo.figure.export import copy_into_project, export_figure
 from figo.figure.intent import Asker
 from figo.figure.prompts import (
     draw_prompts,
@@ -60,7 +59,7 @@ from figo.memory.keys import layout_of, paper_of
 from figo.memory.learn import learn
 from figo.memory.store import Memory, MemoryStore
 from figo.memory.tools import memory_section, select
-from figo.pack import DELIVERABLES, FigureOptions, Pack, new_pack_dir
+from figo.pack import FigureOptions, Pack, new_pack_dir
 from figo.planner.base import Planner, build_planner
 from figo.planner.registry import resolve_planner_class
 from figo.session.runner import run_session
@@ -88,8 +87,6 @@ TEMPLATE = Path(__file__).resolve().parent / "templates" / "blank.svg"
 #: Only proportions matter (the figure is scaled to its printed width), so
 #: any width works; 1200 gives the agent room for detail.
 CANVAS_WIDTH = 1200
-#: Device pixels per canvas unit of ``exports/figure.png``.
-EXPORT_SCALE = 2.0
 
 
 #: A live event channel: ``emit(type, data, **fields)``; under pi, the bridge's.
@@ -743,75 +740,6 @@ def slim_revisions(pack: Pack, delivered: int | None) -> None:
     freed = history.prune(REVISION_IMAGES, keep=keep)
     logger.info("kept the images of %d of %d revisions (%.0f MB freed)",
                 len(keep), len(revisions), freed / 1e6)  # fmt: skip
-
-
-def export_figure(
-    pack: Pack, renderer: Renderer, revision: int | None
-) -> tuple[list[str], list[str]]:
-    """Write ``exports/figure.pdf`` (the gate's print), ``exports/figure.png``
-    (a 2x render), and ``exports/figure.drawio`` (``docs/drawio.md``).
-
-    Returns:
-        The pack-relative paths written, and where the draw.io export looks
-        unlike the figure (warnings). A source that could not be measured has
-        no exports.
-    """
-    if revision is None:
-        return [], []
-    history = pack.history
-    stored = history.get(revision)
-    if "scene.json" not in stored.files:
-        return [], []
-    pack.exports_dir.mkdir(parents=True, exist_ok=True)
-    written = []
-    if "print.pdf" in stored.files:
-        shutil.copyfile(history.path(revision, "print.pdf"), pack.figure_pdf_path)
-        written.append(pack.relative(pack.figure_pdf_path))
-    source = history.read_bytes(revision, stored.source_name).decode(
-        "utf-8", errors="replace"
-    )
-    # One render gives the picture and the measurements the draw.io export
-    # takes its geometry from.
-    output = renderer.render_svg(
-        annotate_indices(source), base_dir=pack.root, scale=EXPORT_SCALE
-    )
-    if output.png is not None:
-        write_bytes_atomic(pack.figure_png_path, output.png)
-        written.append(pack.relative(pack.figure_png_path))
-    if not output.measured:
-        return written, []
-    drawio = to_drawio(source, output.measured, pack.root)
-    write_text_atomic(pack.figure_drawio_path, drawio)
-    written.append(pack.relative(pack.figure_drawio_path))
-    canvas, _ = canvas_box(parse_tree(source))
-    warnings = (
-        check_drawio(renderer, drawio, output.png, (canvas.w, canvas.h))
-        if output.png is not None
-        else []
-    )
-    return written, warnings
-
-
-def copy_into_project(pack: Pack, target: Path) -> Path:
-    """Copy the delivered figure to ``target``; its suffix picks the file.
-
-    Raises:
-        ValueError: If the suffix is not one of :data:`~figo.pack.DELIVERABLES`.
-        FileNotFoundError: If that file was not exported.
-    """
-    source = pack.deliverable(target.suffix)
-    if source is None:
-        raise ValueError(
-            f"the copy target must end in {', '.join(DELIVERABLES)}: {target}"
-        )
-    if not source.is_file():
-        raise FileNotFoundError(
-            f"{source.name} was not exported, so it cannot be copied"
-        )
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
-    logger.info("copied %s to %s", source.name, target)
-    return target.resolve()
 
 
 def decide(
