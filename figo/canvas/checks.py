@@ -61,15 +61,17 @@ class Finding:
         return data
 
 
+#: Allowed slack in canvas units for containment and anchoring.
+TOLERANCE = 2.0
+#: Overlap, as a fraction of the smaller box's area, above which two nodes
+#: (or a text and a picture) count as overlapping.
+OVERLAP_RATIO = 0.02
+
+
 @dataclass
 class CheckContext:
     """Task options that parameterize checks."""
 
-    #: Allowed slack in canvas units for containment and anchoring.
-    tolerance: float = 2.0
-    #: Overlap, as a fraction of the smaller box's area, above which two nodes
-    #: count as overlapping.
-    overlap_ratio: float = 0.02
     #: Directory that relative asset references resolve against.
     base_dir: Path | None = None
 
@@ -287,7 +289,7 @@ def _node_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             box_a, box_b = first.shape, second.shape
             assert box_a is not None and box_b is not None
             ratio = box_a.overlap_ratio(box_b)
-            if ratio > context.overlap_ratio:
+            if ratio > OVERLAP_RATIO:
                 yield Finding(
                     "node_overlap",
                     "error",
@@ -309,7 +311,7 @@ def _text_overflow(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             or not run.bbox
         ):
             continue
-        if not owner.frame.contains(run.bbox, context.tolerance):
+        if not owner.frame.contains(run.bbox, TOLERANCE):
             yield Finding(
                 "text_overflow",
                 "error",
@@ -351,7 +353,7 @@ def _text_collision(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 def _edge_anchors(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     # Allowed gap: twice the containment slack, or 0.6% of the canvas's longer
     # side when that is larger, so the slack grows with the canvas.
-    tolerance = max(context.tolerance * 2, 0.006 * max(scene.width, scene.height))
+    tolerance = max(TOLERANCE * 2, 0.006 * max(scene.width, scene.height))
     for edge in scene.by_role(*EDGE_ROLES):
         source, target = (
             scene.objects.get(edge.edge_from or ""),
@@ -410,7 +412,7 @@ def _group_containment(scene: Scene, context: CheckContext) -> Iterable[Finding]
         shape = obj.shape
         if group is None or group.role != "group" or not group.frame or shape is None:
             continue
-        if not group.frame.contains(shape, context.tolerance):
+        if not group.frame.contains(shape, TOLERANCE):
             yield Finding(
                 "group_containment",
                 "error",
@@ -428,7 +430,7 @@ def _canvas_bounds(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     outside = [
         obj.id
         for obj in scene.semantic()
-        if obj.bbox is not None and not canvas.contains(obj.bbox, context.tolerance)
+        if obj.bbox is not None and not canvas.contains(obj.bbox, TOLERANCE)
     ]
     if outside:
         yield Finding(
@@ -442,7 +444,7 @@ def _canvas_bounds(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     clipped = [
         run.text[:30]
         for run in scene.texts
-        if run.bbox and not canvas.contains(run.bbox, context.tolerance)
+        if run.bbox and not canvas.contains(run.bbox, TOLERANCE)
     ]
     if clipped:
         yield Finding(
@@ -502,7 +504,7 @@ def _edge_crosses_node(scene: Scene, context: CheckContext) -> Iterable[Finding]
         for node, shape in nodes:
             if node.id in allowed:
                 continue
-            inside = route.inside(shape.inset(context.tolerance))
+            inside = route.inside(shape.inset(TOLERANCE))
             if inside > CROSS_SLACK:
                 yield Finding(
                     "edge_crosses_node",
@@ -553,7 +555,7 @@ def _edge_label_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding
                     (owner.id, route.edge.id),
                 )
         for node, shape in nodes:
-            if run.bbox.overlap_ratio(shape) > context.overlap_ratio:
+            if run.bbox.overlap_ratio(shape) > OVERLAP_RATIO:
                 yield Finding(
                     "edge_label_overlap",
                     "error",
@@ -566,7 +568,7 @@ def _edge_label_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding
 def _edge_crossing(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     # Simplified to their corners, routes compare segment by segment cheaply.
     edges = [(r.edge, simplify(r.points, 0.5)) for r in _routes(scene)]
-    near = max(context.tolerance * 3, 6.0)
+    near = max(TOLERANCE * 3, 6.0)
     for i, (first, route_a) in enumerate(edges):
         for second, route_b in edges[i + 1 :]:
             ends = [route_a[0], route_a[-1], route_b[0], route_b[-1]]
@@ -629,7 +631,7 @@ def _edge_crosses_image(scene: Scene, context: CheckContext) -> Iterable[Finding
         for picture, shape in pictures:
             if {edge.edge_from, edge.edge_to} & set(scene.ancestors(picture.id)):
                 continue  # the picture of an end: the arrow may reach into it
-            inside = route.inside(shape.inset(context.tolerance))
+            inside = route.inside(shape.inset(TOLERANCE))
             if inside > CROSS_SLACK:
                 yield Finding(
                     "edge_crosses_image",
