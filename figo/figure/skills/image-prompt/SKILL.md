@@ -8,11 +8,14 @@ metadata:
 # Image prompt: distill the content, then ask for a rich drawing
 
 The image model draws the blueprint the figure is reproduced from. Every
-request carries a fixed system prompt that asks for a richly drawn method
-figure in the layout the prompt names: illustrations and data glyphs, framed
-regions with short titles, depth, a pastel palette, and little text. Your
-image prompt is the user prompt beside it: what this figure is about, its
-layout, and what each part looks like.
+request carries fixed rules (draw the parts the prompt names, little text,
+clean structure) and a look that the style layer supplies: the user's
+images and preferences, or a style shared by figures of the layout. Your
+image prompt is the user prompt beside them: what this figure is about, its
+layout, and what each part is drawn as. Palette, depth, finish, and line
+style are not yours to describe: the style layer owns them, and a look you
+invent contradicts it. Carry a look only when the user asked for one, in
+their words.
 
 ## Distill
 
@@ -36,14 +39,25 @@ in the input is a wish list: keep the ones the figure needs to be understood.
 The confirmed summary (`notes/brief.md`) is your source, not the input's
 wording; where an answer changed something, write only the new version.
 
-## Describe the look
+## Describe the drawing
 
-Less text, more drawing. For each component, say what is drawn, not only its
-name: a waveform for audio, a token grid for a sequence, a stack of feature
-maps, a noise texture for a noisy latent, a heatmap, a curve, a thumbnail
-image, a 3D block for a network, an icon. Then the composition and reading
-direction, the palette and what each hue means, depth (soft gradients, card
-stacks, light shadows), and what should feel pale or secondary.
+Less text, more drawing, and enough detail that the image model has little
+to guess: 250 to 350 words. The detail goes into how the existing parts are
+drawn, never into more parts, labels, or formulas. Write short paragraphs in
+this order:
+
+1. **The whole**: aspect ratio, layout, reading direction, what the eye
+   meets first.
+2. **Each region in turn** (the main flow, an inset, a bottom strip): for
+   each component its label as the spec names it, what is drawn (a waveform
+   for audio, a token grid for a sequence, a stack of feature maps, a noise
+   texture for a noisy latent, a heatmap, a curve, a thumbnail image, a 3D
+   block for a network, an icon), how large it is next to its neighbors, and
+   where it sits.
+3. **The connections**: which part flows into which, what each labelled
+   arrow says, and which paths are dashed (gradients, losses, auxiliary).
+4. **What is secondary**: the parts that should read as supporting, not as
+   the method.
 
 ## Layouts and domain style
 

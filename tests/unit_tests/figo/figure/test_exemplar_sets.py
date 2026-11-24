@@ -66,11 +66,6 @@ def _induction(direction: int = 1, **changes: Any) -> dict[str, Any]:
         "richness": [_trait("every card holds a small glyph of its output", half)],
         "finish": [_trait("soft drop shadows under the cards", half)],
         "lines_and_text": [_trait("thin dark arrows, labels of two words", half)],
-        "borrow": [
-            "draw the planner as a pale card",
-            "fan the inputs",
-            "orange losses",
-        ],
         **changes.pop("contract", {}),
     }
     return {"direction": direction, "ids": PANELS, "contract": contract,
@@ -172,9 +167,7 @@ def test_each_direction_sends_its_own_contract_and_representatives(
     ]}  # fmt: skip
     pack = make_pack(spec)
     tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=2)
-    second = _induction(
-        2, representatives=PANELS[4:], contract={"borrow": ["x", "y", "z"]}
-    )
+    second = _induction(2, representatives=PANELS[4:])
     assert not tools.induce_style(
         [Induction(**_induction()), Induction(**second)]
     ).is_error
@@ -187,13 +180,12 @@ def test_each_direction_sends_its_own_contract_and_representatives(
         "shared by 6 method figures" in prompt and "two of them are attached" in prompt
     )
     assert "- #dbe8f7: stage fills" in prompt
-    assert "- draw the planner as a pale card" in prompt
-    assert "- draw the planner as a pale card" not in calls[1]["prompt"]
+    assert "For this figure" not in prompt  # the prompt says what is drawn
     assert "no more, and never copy" in prompt
     # The figures' own text and the evidence stay out of the request.
     assert SECRET not in prompt and "a/panels" not in prompt
     # Without the user's own style, nothing overrides the shared one.
-    assert "follow the user's" not in prompt
+    assert "Where looks differ" not in prompt
     assert {r["exemplar"] for r in records} == {",".join(PANELS)}
 
 
@@ -214,7 +206,8 @@ def test_the_users_own_style_wins_over_the_shared_one(
     tools.induce_style([Induction(**_induction())])
     make_candidates(pack, load_spec(pack.spec_path), _settings())
     (call,) = fake_image_model
-    assert "follow the user's" in call["prompt"]
+    assert "Where looks differ, follow this order" in call["prompt"]
+    assert call["prompt"].rstrip().endswith("the rules you were given.")
     assert [n for n, _ in call["references"]][-2:] == ["set-1-1.png", "set-1-2.png"]
 
 
@@ -289,3 +282,78 @@ def test_without_reviewed_figures_there_is_no_style_session(
     capsys.readouterr()
     pack = Pack.open(root)
     assert status == 0 and [s["phase"] for s in pack.sessions] == ["spec", "draw"]
+
+
+def test_the_default_look_comes_only_when_no_style_does(
+    make_pack, tmp_path, fake_image_model
+) -> None:
+    # No contract, preferences, references, or note: the default look applies.
+    make_candidates(make_pack(DEMO_SPEC), load_spec(make_pack(DEMO_SPEC).spec_path),
+                    _settings())  # fmt: skip
+    assert "DEFAULT LOOK" in fake_image_model[0]["system"]
+    # A shared style decides the look alone.
+    pack = make_pack(DEMO_SPEC)
+    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    assert "DEFAULT LOOK" not in fake_image_model[1]["system"]
+    assert "COMPOSITION" in fake_image_model[1]["system"]
+
+
+def test_a_representative_is_scaled_before_it_goes_to_the_image_model(
+    make_pack, tmp_path, fake_image_model
+) -> None:
+    from figo.figure.exemplars import REPRESENTATIVE_SIDE
+    from figo.utils.images import open_rgb
+    from tests.unit_tests.helpers import make_png
+
+    pack = make_pack(DEMO_SPEC)
+    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    (pack.exemplars_dir / "set-1-1.png").write_bytes(
+        make_png(4000, 1000, (200, 220, 240))
+    )
+    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    sent = dict(fake_image_model[0]["references"])
+    assert max(open_rgb(sent["set-1-1.png"]).size) == REPRESENTATIVE_SIDE
+    # The pack keeps the original.
+    assert open_rgb((pack.exemplars_dir / "set-1-1.png").read_bytes()).width == 4000
+
+
+def test_the_style_session_sees_the_users_preferences(
+    make_pack, isolated_home: Path
+) -> None:
+    from figo.figure.prompts import style_prompts
+
+    pack = make_pack(DEMO_SPEC)
+    spec = load_spec(pack.spec_path)
+    assert "Standing preferences" not in style_prompts(pack, spec, directions=1)[1]
+    (isolated_home / "preferences").mkdir(exist_ok=True)
+    (isolated_home / "preferences" / "preferences.md").write_text(
+        "<!-- liked: ab12 -->\nFlat pastel boxes.", encoding="utf-8"
+    )
+    user = style_prompts(pack, spec, directions=1)[1]
+    assert "Standing preferences of the user: Flat pastel boxes." in user
+    assert "liked:" not in user
+
+
+def test_a_redraw_sends_the_representatives_its_prompt_names(
+    make_pack, tmp_path, fake_image_model
+) -> None:
+    from figo.figure.blueprint import choose_blueprint
+    from tests.unit_tests.helpers import Replies
+
+    pack = make_pack(DEMO_SPEC)
+    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    spec = load_spec(pack.spec_path)
+    make_candidates(pack, spec, _settings())
+    # One candidate: option 1 is "draw again", then the user takes the first.
+    choose_blueprint(pack, spec, _settings(), Replies(1, 0))
+    first, redraw = fake_image_model
+    assert "two of them are attached" in redraw["prompt"]
+    assert redraw["references"] == first["references"]
+    assert [n for n, _ in redraw["references"]] == ["set-1-1.png", "set-1-2.png"]

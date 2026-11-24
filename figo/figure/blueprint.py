@@ -33,7 +33,7 @@ from typing import Any
 
 import httpx
 
-from figo.figure.exemplars import SET_PRECEDENCE, ExemplarInput, exemplar_inputs
+from figo.figure.exemplars import PRECEDENCE, ExemplarInput, exemplar_inputs
 from figo.figure.intent import Answer, Asker, Brief, Question
 from figo.figure.spec import FigureSpec
 from figo.figure.style import StyleInputs, style_inputs
@@ -56,10 +56,24 @@ logger = get_logger("blueprint")
 #: to reproduce it. The user prompt (the spec's image prompt) says what this
 #: figure shows.
 SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "image_system.md"
+#: The look a figure gets when no style comes with the request: depth, palette,
+#: density. With any style (the user's images, preferences or note, a preset,
+#: or a shared style) the look is the style's alone, so these lines stay out.
+DEFAULT_LOOK_PATH = Path(__file__).resolve().parent / "image_look.md"
 
 
-def system_prompt() -> str:
-    return SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()
+def system_prompt(*, styled: bool) -> str:
+    """The rules of every request, then the default look unless a style speaks."""
+    rules = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()
+    if styled:
+        return rules
+    return f"{rules}\n\n{DEFAULT_LOOK_PATH.read_text(encoding='utf-8').strip()}"
+
+
+def is_styled(style: StyleInputs, exemplar: ExemplarInput) -> bool:
+    """Whether any style comes with the request, so the look is not the default."""
+    return bool(style.images or style.preferences or style.note or style.preset
+                or exemplar.lines)  # fmt: skip
 
 
 #: Prompt of an edit; the user's words go in as they are.
@@ -115,7 +129,7 @@ def compose_prompt(
     parts += style.lines() if style is not None else []
     parts += exemplar.lines if exemplar is not None else ()
     if exemplar is not None and exemplar.lines and style is not None and style.own:
-        parts.append(SET_PRECEDENCE)
+        parts.append(PRECEDENCE)
     return "\n\n".join(parts)
 
 
@@ -238,6 +252,7 @@ def _draw(
     generate: Generate,
     transport: httpx.BaseTransport | None,
     extra: dict[str, Any],
+    styled: bool,
     events: Emit | None = None,
 ) -> dict[str, Any]:
     """Draw and screen one candidate, writing its three files; the record goes into ``pack.json``.
@@ -252,7 +267,7 @@ def _draw(
     directory.mkdir(parents=True, exist_ok=True)
     # The prompt is written before the request, so it is on disk even when
     # the request fails or the run is interrupted.
-    system = system_prompt()
+    system = system_prompt(styled=styled)
     write_text_atomic(directory / f"{name}.txt", prompt_record(system, prompt))
     # Every try in order: each endpoint ATTEMPTS times, the model's own first.
     tries = [
@@ -364,6 +379,7 @@ def make_candidates(
                 spec=spec,
                 generate=generate,
                 transport=transport,
+                styled=is_styled(style, exemplars.for_prompt(direction)),
                 extra={
                     "direction": direction,
                     "parent": None,
@@ -402,6 +418,7 @@ def _edit(
         prompt=compose_prompt(EDIT_TEMPLATE.format(feedback=feedback.strip())),
         images=[_image_of(pack, parent)],
         references=(),  # the parent already has the look
+        styled=True,  # so no default look comes on top of it
         extra={"parent": parent["name"], "feedback": feedback.strip()},
         **request,
     )
@@ -416,6 +433,8 @@ def _redraw(
 ) -> dict[str, Any]:
     """Draw a candidate again from its own prompt and inputs; a new candidate."""
     source = _candidate(pack, parent["parent"]) if parent.get("parent") else None
+    style = style_inputs(pack)
+    exemplar = exemplar_inputs(pack).for_prompt(parent.get("direction") or 0)
     return _derive(
         pack,
         spec,
@@ -426,8 +445,10 @@ def _redraw(
         # client adds for its API.
         prompt=_candidate_file(pack, parent["name"])["provenance"]["prompt"],
         images=[_image_of(pack, source)] if source else _sketch(pack),
-        # An edit already has its parent's look; a first drawing had references.
-        references=() if source else style_inputs(pack).images,
+        # An edit already has its parent's look; a first drawing had the style
+        # references and its direction's representatives, which its prompt names.
+        references=() if source else [*style.images, *exemplar.images],
+        styled=bool(source) or is_styled(style, exemplar),
         extra={
             "parent": parent.get("parent"),
             "feedback": parent.get("feedback"),
@@ -450,6 +471,7 @@ def _derive(
     generate: Generate,
     transport: httpx.BaseTransport | None,
     references: Sequence[tuple[str, bytes]],
+    styled: bool,
 ) -> dict[str, Any]:
     """Draw a candidate made from ``parent`` with the parent's model, and add it."""
     model = next(
@@ -466,6 +488,7 @@ def _derive(
         spec=spec,
         generate=generate,
         transport=transport,
+        styled=styled,
         extra={"direction": parent.get("direction"), **extra},
     )
     blueprint = pack.blueprint

@@ -17,7 +17,7 @@ from typing import Any
 from figo.figure.exemplars import SET_SIZE
 from figo.figure.intent import MAX_QUESTIONS, load_brief, load_questions
 from figo.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
-from figo.figure.style import references_of
+from figo.figure.style import preferences_text, references_of
 from figo.imagegen import ImageSettings, parse_ratio
 from figo.pack import Pack
 from figo.prompt.utils import Numbered, format_prompt
@@ -337,8 +337,10 @@ def spec_prompts(
             if with_sketch
             else None,
             "Image prompts are in English, written as the `image-prompt` skill says. The "
-            "image model also gets a fixed system prompt that asks for a richly drawn "
-            "figure: illustrations, panels, insets, and depth, with little text."
+            "image model also gets fixed rules (what to draw, little text, clean "
+            "structure) and a look from the style layer, so do not describe palette, "
+            "depth, or finish yourself: say what each part is drawn as, where it sits, "
+            "and how it connects."
             + (
                 " Write math in them as plain Unicode symbols (ŷ, z_t, ℒ, x²), never as "
                 "LaTeX, which the image model cannot typeset. Every formula of the spec's "
@@ -403,6 +405,7 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
         f"{number}. {prompt}"
         for number, prompt in enumerate(spec.image_prompts[:directions], 1)
     )
+    preferences = preferences_text()
     variables = {"pack": pack.root, "title": spec.title, "prompts": prompts,
                  "directions": directions, "low": SET_SIZE[0], "high": SET_SIZE[1]}  # fmt: skip
     system = {
@@ -437,6 +440,9 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
             "or a component the spec lacks.",
             "A trait is shared when at least half the set shows it; name the figures "
             "that do. Leave out what only one or two show.",
+            "The user's standing preferences, when given below, say what they like: "
+            "the contract agrees with them and adds only what this set shows beyond "
+            "them.",
         ],
         "Output discipline": DISCIPLINE,
     }
@@ -444,6 +450,7 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
         "Task": [
             "Figure: {{title}}",
             "The {{directions}} image prompt(s), numbered by direction:\n\n{{prompts}}",
+            f"Standing preferences of the user: {preferences}" if preferences else None,
         ],
         "Begin": "Choose each direction's set, then keep the styles with `induce_style`.",
     }

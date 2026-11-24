@@ -72,9 +72,10 @@ image prompts are written from:
   caption, formulas included.
 - **Composition**: reading direction, one panel per stage, the key module's
   zoom-in inset, aspect ratio.
-- **Look**: what each component is drawn as (a waveform, a token grid, a
-  feature-map stack, an icon), so words stay few; palette and what each hue
-  means; depth.
+- **Drawing**: what each component is drawn as (a waveform, a token grid, a
+  feature-map stack, an icon), so words stay few. A palette, depth, or line
+  style only if the user asked for one, in their words; the style layer owns
+  the look.
 - **Constraints**: what must or must not be shown or implied.
 
 Distill, do not transcribe: a long input is a wish list, and the summary keeps
