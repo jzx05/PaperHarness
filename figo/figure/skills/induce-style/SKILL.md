@@ -53,16 +53,15 @@ A trait goes in only if at least half the set shows it (three of six).
 common hue or finish, the set is too mixed. Swap the outliers out rather
 than weakening the traits.
 
-## Representatives
+## The contract's reach
 
-**representatives** is a field of the set, beside `contract` (not inside
-it): the two figures that show the shared style best *together*, different
-from each other, and neither an outlier. The contract never names a
-reference's modules, labels, or method, nor this figure's components: the
-image prompt says what is drawn, the contract only how.
+The contract never names a reference's modules, labels, or method, nor this
+figure's components: the image prompt says what is drawn, the contract only
+how. You do not pick a picture for the image model: the user picks one
+figure of the set afterwards, or none.
 
 ## Done
 
 Every direction is kept in one `induce_style` call. Each direction has a set
-of one structure, a contract whose every trait cites at least half of the
-set, and two representatives beside it.
+of one structure and a contract whose every trait cites at least half of the
+set.

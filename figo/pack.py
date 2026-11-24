@@ -170,8 +170,8 @@ class Pack:
 
     @property
     def exemplars_path(self) -> Path:
-        """Each direction's set: ids, structure, images, representatives, and
-        contract (before 2026-11-23, one exemplar: id, image, borrow list)."""
+        """Each direction's set: ids, structure, images, contract, and
+        ``reference`` (the picture the user picked, or null; absent until asked) (before 2026-11-23, one exemplar: id, image, borrow list)."""
         return self.exemplars_dir / "exemplars.json"
 
     @property

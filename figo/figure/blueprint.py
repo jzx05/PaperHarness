@@ -446,7 +446,7 @@ def _redraw(
         prompt=_candidate_file(pack, parent["name"])["provenance"]["prompt"],
         images=[_image_of(pack, source)] if source else _sketch(pack),
         # An edit already has its parent's look; a first drawing had the style
-        # references and its direction's representatives, which its prompt names.
+        # references and its direction's reference picture, if the user took one.
         references=() if source else [*style.images, *exemplar.images],
         styled=bool(source) or is_styled(style, exemplar),
         extra={

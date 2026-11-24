@@ -13,7 +13,7 @@
 | 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/image_system.md`、`figo/figure/image_look.md` |
 | 用户提示 | 方向提示、风格输入、契约、护栏、优先级（见下） | `compose_prompt` |
 | 输入图 | 草图，或编辑时的父候选；本例无 | `_sketch(pack)` |
-| 参考图 | 风格参考（`--ref` 或收藏，本例无）加这个方向的两张代表图，代表图长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
+| 参考图 | 风格参考（`--ref` 或收藏，本例无）加用户从这个方向的 6 张里选的 1 张参考图（可以不选），长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
 
 Gemini 的请求体（`_gemini`）：`systemInstruction` 放系统提示；`contents` 里一条 `user` 消息，`parts` 依次是用户提示文字、输入图、参考图（PNG，`inline_data`）；`generationConfig` 指定只出图、`aspectRatio` 和 `imageSize`。
 
@@ -79,7 +79,7 @@ A 16:9 method-overview figure in a pipeline-with-inset layout, reading left to r
 
 Standing preferences of the user: Use a clean white background with a restrained pastel palette of pale blues, greens, yellows, oranges, pinks, and grays. Draw modules as simple filled boxes, often grouped into softly tinted or dashed zones, and represent data with small grids, tokens, charts, thumbnails, or stacked shapes. Show operations through connecting paths between modules, with occasional simple symbols or compact labels. Keep the look mostly flat and diagrammatic, using layered or slightly dimensional shapes and subtle shadows sparingly; leave clear white gaps between groups while keeping the overall layout fairly compact.
 
-The style below is shared by 6 method figures of this layout from top-venue papers; two of them are attached. Draw this figure in it.
+The style below is shared by 6 method figures of this layout from top-venue papers; one of them is attached. Draw this figure in it.
 
 Palette:
 - #dbe8f7: backbone/encoder fills
@@ -109,14 +109,14 @@ Where looks differ, follow this order: the user's reference images, then the use
 
 ## 参考图
 
-用户提示里说 "two of them are attached"：这个方向的两张代表图，排在用户提示之后。pack 里的 `exemplars/` 保存原图，送去生图时才缩小。
+用户提示里说 "one of them is attached"：用户选的那 1 张，排在用户提示之后；选了“不选”时这句话没有 “one of them is attached”，也不发图。pack 里的 `exemplars/` 保存原图，送去生图时才缩小。
 
 | 文件 | 库里的图 | 原始尺寸 | 发送尺寸 |
 | --- | --- | --- | --- |
 | `set-1-1.png` | `figurebench-dev/2405.14252` | 1867×1282 | 1600×1099 |
 | `set-1-3.png` | `figurebench-dev/2406.06039` | 9057×3371 | 1600×596 |
 
-（下面两张是文档里的缩小版，长边 1600 px。）
+（下面两张是这个例子当时的两张代表图，文档里的缩小版；现在每个方向只发用户选的 1 张。）
 
 ![set-1-1](assets/image-input/set-1-1.png)
 
@@ -142,7 +142,7 @@ Where looks differ, follow this order: the user's reference images, then the use
 | 方向提示自带风格词 | `image-prompt` 和 `intent` 技能、spec 会话提示词都改成只描述画法，不描述外观 |
 | 互相矛盾（渐变阴影与扁平、"没有空白"与留白） | 渐变、阴影、深度、"画满"移到默认外观；风格会话看得到偏好，契约与它一致 |
 | 优先级不清 | `PRECEDENCE` 一句话给出顺序；系统提示开头收窄为"这些规则高于 brief 和任何风格，风格只决定怎么画，不决定画什么" |
-| 参考图原图直传 | 代表图缩到长边 1600 px（`REPRESENTATIVE_SIDE`），pack 里仍存原图 |
+| 参考图原图直传 | 参考图缩到长边 1600 px（`REFERENCE_SIDE`）；2026-11-24 起每个方向由用户选 1 张或不选，pack 里仍存原图 |
 | 约束总量大 | 方向提示加详细了，但外观只剩一处出处，系统提示约 2650 字符，用户提示约 3500 字符 |
 
 生图效果有没有好转，要等新的真实运行确认。

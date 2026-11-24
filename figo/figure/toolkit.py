@@ -98,7 +98,7 @@ class FigureToolkit(Toolkit):
         renderer: Renderer,
         spec: FigureSpec | None,
         paper: Paper | None,
-        render_scale: float = 1.0,
+        render_scale: float = 2.0,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
         reviewer: Reviewer | None = None,
@@ -126,7 +126,8 @@ class FigureToolkit(Toolkit):
         self.check_context = FigureContext(base_dir=pack.root, spec=spec)
         #: The blueprint scaled for comparisons (:meth:`_compare_blueprint`).
         self._blueprint_view: bytes | None = None
-        #: Device pixels per CSS px of stored renders.
+        #: Device pixels per CSS px of stored renders: 2, so the preview the user and
+        #: the agent look at shows thin lines and small text as the export will.
         self.render_scale = render_scale
         tools = CanvasTools(self)
         self.add_tools(
