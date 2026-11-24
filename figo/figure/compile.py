@@ -41,7 +41,6 @@ from figo.figure.colors import hex_color, rgb_color
 from figo.figure.layers import TEXT_LAYER
 from figo.figure.layout import Layout, Scale, box, shown, structure
 from figo.figure.measure import (
-    CAP_EM,
     FrameStyle,
     LineStyle,
     Pixels,
@@ -49,6 +48,7 @@ from figo.figure.measure import (
 )
 from figo.figure.naming import MATCH, place_name, share
 from figo.figure.spec import FigureSpec
+from figo.figure.text_metrics import CAP_EM
 from figo.fonts.files import CAP_EM as TERMES_CAP_EM
 from figo.fonts.files import FONT_FAMILY, font_face_css
 from figo.ocr import FORMULA, TextBox, words
