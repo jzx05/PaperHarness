@@ -25,6 +25,13 @@ api_key = ""                              # or key_env = "NAME" to read it from 
 # base_url = "https://another-relay.example/v1beta"
 # api_key = ""
 
+# The gpt-image models of /figo-edit (docs/edit.md): only the regions of the
+# plan you confirm are pasted back. `figo editer use` (pi: /figo-Editer use) switches.
+#[[edit.models]]
+#base_url = "https://api.openai.com/v1"
+#model = "gpt-image-2"
+#api_key = "..."
+
 [font]
 # The font set for formulas; tex-gyre-termes matches the figure's text face.
 set = "tex-gyre-termes"

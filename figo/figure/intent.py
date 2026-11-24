@@ -69,6 +69,12 @@ class Question(BaseModel):
     #: paths, for front ends that can show them. Set by the harness, so the
     #: schema leaves it out.
     images: SkipJsonSchema[list[str]] = Field(default_factory=list)
+    #: What answers the question takes. ``any``: an option, typed text, or
+    #: ``done`` (the spec's questions); ``options_or_text``: an option or
+    #: typed text; ``options``: an option only; ``text``: typed at once in an
+    #: input box, empty taking the recommendation. Set by the harness (the
+    #: edit's questions), so the schema leaves it out.
+    reply: SkipJsonSchema[Literal["any", "options_or_text", "options", "text"]] = "any"
 
     @model_validator(mode="after")
     def _recommended_is_an_option(self) -> Question:

@@ -1,0 +1,146 @@
+"""The gate of one edited image, held to its confirmed plan (``docs/edit.md``).
+
+Three rule checks, then the judge:
+
+- **shift**: the model did not move the image; at most :data:`MAX_SHIFT`
+  pixels either way, measured outside the regions.
+- **outside**: no pixel outside the regions changed (pasting back makes it
+  so; this confirms it).
+- **text**, per change: the texts it keeps are still in its region, the texts
+  it writes are there, and no other line of the region is lost unless the
+  change's edit names it.
+- **judge**: a fresh session of pi's model sees before and after with the
+  regions marked and says, change by change, whether it was done.
+
+The judge is the one check a model makes: whether an edit "did what was
+planned" has no rule. It runs only when the rules pass, so it can never
+excuse a rule's failure. Every finding names the change and the amount.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from figo.ocr import TextBox, words
+from figo.planner.base import Consult
+
+if TYPE_CHECKING:
+    from figo.edit.plan import Change, Plan
+
+#: Pixels the edited image may lie moved against the original.
+MAX_SHIFT = 2.0
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One reason an edited image is not offered as passing."""
+
+    check: str
+    message: str
+
+
+def shift_findings(dx: float, dy: float) -> list[Finding]:
+    if max(abs(dx), abs(dy)) <= MAX_SHIFT:
+        return []
+    # Rounded first, and + 0.0 turns a -0.0 into 0.0, so the sign means something.
+    dx, dy = round(dx, 1) + 0.0, round(dy, 1) + 0.0
+    return [
+        Finding(
+            "shift",
+            f"the image model moved the figure by ({dx:+.1f}, {dy:+.1f}) px; "
+            f"at most {MAX_SHIFT:g} px is allowed",
+        )
+    ]
+
+
+def outside_findings(changed: int) -> list[Finding]:
+    if not changed:
+        return []
+    return [Finding("outside", f"{changed} pixel(s) outside the regions changed")]
+
+
+def text_findings(
+    change: Change, before: Sequence[TextBox], after: Sequence[TextBox]
+) -> list[Finding]:
+    """What one change lost or failed to write, from its region's text before and after."""
+    found = {w for line in after for w in words(line.text)}
+    named = set(words(change.edit)) | {w for t in change.new_text for w in words(t)}
+    findings = []
+    lost = [t for t in change.keep if not set(words(t)) <= found]
+    for line in before:
+        own = set(words(line.text))
+        # A line the edit names may change; any other line must survive.
+        if own and not own & named and not own <= found and line.text not in lost:
+            lost.append(line.text)
+    findings += [Finding("text", f"{change.id}: the text '{t}' is gone") for t in lost]
+    findings += [
+        Finding("text", f"{change.id}: the text '{t}' was not written")
+        for t in change.new_text
+        if words(t) and not set(words(t)) <= found
+    ]
+    return findings
+
+
+JUDGE_PROMPT = """\
+You check one edit of a figure. `before.png` is the figure before the edit,
+`after.png` after it; the red boxes, numbered, mark the only regions the edit
+could change. The edit was planned change by change:
+
+{changes}
+
+For each change, was it done inside its box, keeping what it should keep
+there (text, shapes, arrows, the figure's style)? Answer with one JSON object
+and nothing else, e.g.
+{{"changes": [{{"id": "c1", "done": true, "problem": ""}},
+             {{"id": "c2", "done": false, "problem": "The flame icon is outside the Encoder box."}}]}}
+Each problem is one sentence that names the element and what is wrong.
+"""
+
+
+def judge(consult: Consult, plan: Plan, before: bytes, after: bytes) -> list[Finding]:
+    """The judge's findings on one edit, one per change not done.
+
+    ``before`` and ``after`` are PNGs with the regions marked and numbered.
+
+    Raises:
+        ValueError: If the answer holds no verdict.
+    """
+    listed = "\n".join(f"{c.id}. {c.target}: {c.edit}" for c in plan.changes)
+    answer = consult(
+        JUDGE_PROMPT.format(changes=listed), {"before.png": before, "after.png": after}
+    )
+    verdicts = parse_verdicts(answer)
+    findings = []
+    for change in plan.changes:
+        done, problem = verdicts.get(change.id, (False, "the judge did not answer it"))
+        if not done:
+            findings.append(Finding("judge", f"{change.id}: {problem or 'not done'}"))
+    return findings
+
+
+def parse_verdicts(text: str) -> dict[str, tuple[bool, str]]:
+    """``{id: (done, problem)}`` from the judge's answer: its last JSON object
+    with a ``changes`` list.
+
+    Raises:
+        ValueError: If the answer holds no such object.
+    """
+    decoder = json.JSONDecoder()
+    for start in reversed([i for i, char in enumerate(text) if char == "{"]):
+        try:
+            value, _ = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict) and isinstance(value.get("changes"), list):
+            return {
+                str(item.get("id")): (
+                    item.get("done") is True,
+                    str(item.get("problem") or "").strip(),
+                )
+                for item in value["changes"]
+                if isinstance(item, dict)
+            }
+    raise ValueError(f"the judge's answer holds no verdict: {text[:200]!r}")

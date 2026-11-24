@@ -1,0 +1,68 @@
+"""``figo editer``: the edit models in ``config.toml``; ``figo edit`` outside pi."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from figo.cli.catalog import choices
+from figo.cli.main import main
+
+CONFIG = """\
+[[image.models]]
+api = "gemini"
+base_url = "https://g.example/v1beta"
+model = "gemini-image"
+api_key = "sk-secret-image"
+
+# gpt-image for edits
+[[edit.models]]
+base_url = "https://o.example/v1"
+model = "gpt-image-a"
+api_key = "sk-secret-a"
+
+[[edit.models]]
+base_url = "https://p.example/v1"
+model = "gpt-image-b"
+api_key = "sk-secret-b"
+enabled = false
+"""
+
+
+@pytest.fixture
+def config(isolated_home):
+    path = isolated_home / "config.toml"
+    path.write_text(CONFIG, encoding="utf-8")
+    return path
+
+
+def test_editer_lists_and_switches_the_edit_models_without_keys(config, capsys) -> None:
+    assert main(["--json", "editer", "show"]) == 0
+    out = capsys.readouterr().out
+    assert "sk-secret" not in out
+    data = json.loads(out)["data"]
+    assert [(m["model"], m["api"], m["edits"]) for m in data["models"]] == [
+        ("gpt-image-a", "openai", "yes"), ("gpt-image-b", "openai", "no"),
+    ]  # fmt: skip
+    assert data["settings"] == "ok"
+    assert [c["value"] for c in choices("edit-model")] == ["gpt-image-a", "gpt-image-b"]
+
+    assert main(["editer", "use", "gpt-image-b"]) == 0
+    text = config.read_text(encoding="utf-8")
+    # Only the edit models moved; the comment and the image model stay.
+    assert "# gpt-image for edits" in text and text.count("enabled = false") == 1
+    assert main(["--json", "image", "show"]) == 0
+    capsys.readouterr()
+    assert main(["--json", "editer", "show"]) == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert [m["edits"] for m in data["models"]] == ["no", "yes"]
+
+
+def test_edit_runs_only_in_pi(config, tmp_path, capsys) -> None:
+    image = tmp_path / "figure.png"
+    image.write_bytes(b"")
+    with pytest.raises(SystemExit) as exit:
+        main(["edit", str(image)])
+    assert exit.value.code == 2
+    assert "/figo-edit" in capsys.readouterr().err

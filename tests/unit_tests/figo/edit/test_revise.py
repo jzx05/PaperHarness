@@ -1,0 +1,372 @@
+"""The revise stage of ``figo edit``: pixels, checks, the plan, one round, the session.
+
+The image model is a mock transport that answers with the figure whose middle
+box it recolored (or, for a careless model, moved as a whole); pi's model,
+the plan session, and the user are fakes that answer by the question.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+from typing import Any
+
+import httpx
+import pytest
+from PIL import Image, ImageDraw
+
+from figo.canvas.geometry import BBox
+from figo.edit import checks, pixels, revise, session
+from figo.edit.pack import EditPack, RoundRecord
+from figo.edit.plan import Change, Plan
+from figo.edit.settings import EditSettings
+from figo.figure.intent import Answer
+from figo.imagegen import OPENAI_MAX_PIXELS, OPENAI_MIN_PIXELS, ImageModel
+from figo.ocr import TextBox
+from figo.utils.images import encode_png, open_rgb
+
+ORANGE, BLUE = (240, 160, 80), (150, 190, 240)
+#: The middle box of the figure, and the region an edit of it gets.
+BOX = BBox(308, 108, 184, 184)
+MODEL = ImageModel(api="openai", model="gpt-image-test", base_url="https://img.example/v1",
+                   api_key="sk-secret")  # fmt: skip
+PLAN = Plan(
+    request="make the middle box light blue",
+    summary="The middle box becomes light blue (#96BEF0).",
+    style="flat pastel rounded boxes, no outlines",
+    changes=[Change(id="c1", target="middle box", region=BOX.to_list(),
+                    edit="Fill it light blue (#96BEF0).", keep=[])],
+)  # fmt: skip
+
+
+def figure() -> Image.Image:
+    """Three boxes on white, the middle one orange."""
+    image = Image.new("RGB", (800, 400), "white")
+    draw = ImageDraw.Draw(image)
+    for x, color in ((80, (120, 160, 230)), (320, ORANGE), (560, (120, 200, 140))):
+        draw.rounded_rectangle((x, 120, x + 160, 280), radius=16, fill=color)
+    return image
+
+
+def model(
+    answer: Any, requests: list[httpx.Request] | None = None
+) -> httpx.MockTransport:
+    """gpt-image that answers every edit with ``answer(figure)`` on the canvas."""
+    original = figure()
+    canvas = pixels.canvas_for(*original.size)
+    png = encode_png(pixels.on_canvas(answer(original), canvas))
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if requests is not None:
+            requests.append(request)
+        return httpx.Response(
+            200, json={"data": [{"b64_json": base64.b64encode(png).decode()}]}
+        )
+
+    return httpx.MockTransport(handle)
+
+
+def recolored(image: Image.Image) -> Image.Image:
+    """The edit asked for, repainted a shade off white like gpt-image does,
+    plus a mark outside the region, which pasting must drop."""
+    copy = Image.eval(image, lambda v: max(0, v - 3))
+    draw = ImageDraw.Draw(copy)
+    draw.rounded_rectangle((320, 120, 480, 280), radius=16, fill=BLUE)
+    draw.rectangle((0, 0, 40, 40), fill=(0, 0, 0))
+    return copy
+
+
+def moved(image: Image.Image) -> Image.Image:
+    """A careless model: the figure redrawn 8 px to the right."""
+    copy = Image.new("RGB", image.size, "white")
+    copy.paste(recolored(image), (8, 0))
+    return copy
+
+
+class Consult:
+    """pi's model as the judge: every change done, or ``problem`` for each."""
+
+    def __init__(self, problem: str = "") -> None:
+        self.problem = problem
+        self.prompts: list[str] = []
+
+    def __call__(self, prompt: str, files: dict[str, bytes]) -> str:
+        assert set(files) == {"before.png", "after.png"}
+        self.prompts.append(prompt)
+        return json.dumps({"changes": [
+            {"id": "c1", "done": not self.problem, "problem": self.problem}
+        ]})  # fmt: skip
+
+
+class Asker:
+    """The user: answers each question by its id (without the ``q-`` and any
+    number) from ``replies``, an option index or typed text, in order."""
+
+    def __init__(self, **replies: list[int | str]) -> None:
+        self.replies = replies
+        self.questions: list[Any] = []
+
+    def ask(self, question, *, accepted):
+        self.questions.append(question)
+        key = question.id.removeprefix("q-").rstrip("-0123456789")
+        reply = self.replies[key].pop(0)
+        if isinstance(reply, int):
+            return Answer(question.id, question.options[reply], option=reply)
+        return Answer(question.id, reply)
+
+
+class Planner:
+    """The plan session: returns ``plans`` in turn (``None``: cancelled), noting each request."""
+
+    def __init__(self, *plans: Plan | None) -> None:
+        self.plans = list(plans)
+        self.requests: list[tuple[str, list[str]]] = []
+
+    def __call__(self, folder, request, history):
+        self.requests.append((request, list(history)))
+        return self.plans.pop(0)
+
+
+@pytest.fixture(autouse=True)
+def no_ocr(monkeypatch):
+    """The figure has no text; the text check has its own tests."""
+    monkeypatch.setattr(revise, "read_text", lambda png: [])
+
+
+@pytest.fixture
+def pack(tmp_path) -> EditPack:
+    path = tmp_path / "figure.png"
+    path.write_bytes(encode_png(figure()))
+    return EditPack.create(path, tmp_path / "packs")
+
+
+# -- pixels -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("size", [(800, 400), (4000, 3000), (3000, 500), (120, 90)])
+def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
+    canvas = pixels.canvas_for(*size)
+    assert canvas.width % 16 == 0 and canvas.height % 16 == 0
+    assert OPENAI_MIN_PIXELS <= canvas.width * canvas.height <= OPENAI_MAX_PIXELS
+    assert max(canvas.width, canvas.height) <= 3 * min(canvas.width, canvas.height)
+    # The original fits without stretching: one scale for both sides.
+    assert canvas.content[0] <= canvas.width and canvas.content[1] <= canvas.height
+    assert abs(canvas.content[0] / canvas.content[1] - size[0] / size[1]) < 0.02
+
+
+def test_pasting_back_keeps_the_outside_and_matches_the_tint() -> None:
+    original = figure()
+    pasted = pixels.paste(original, recolored(original), [BOX])
+    assert pixels.changed_outside(original, pasted, [BOX]) == 0
+    assert pasted.getpixel((400, 200)) == (
+        153,
+        193,
+        243,
+    )  # the edit, lifted by the 3 levels the repaint lost
+    assert pasted.getpixel((10, 10)) == (255, 255, 255)  # the mark outside is gone
+    # Inside the region, the repainted white is back to the figure's white: no seam.
+    assert pasted.getpixel((312, 112)) == (255, 255, 255)
+
+
+def test_a_moved_figure_is_measured() -> None:
+    original = figure()
+    dx, dy = pixels.shift(original, moved(original), [BOX])
+    assert abs(dx - 8) < 1 and abs(dy) < 1
+    assert max(map(abs, pixels.shift(original, recolored(original), [BOX]))) < 1
+
+
+# -- checks -------------------------------------------------------------------
+
+
+def line(text: str) -> TextBox:
+    return TextBox(text, BBox(0, 0, 10, 10), 0.9)
+
+
+def test_the_text_check_holds_each_change_to_its_plan() -> None:
+    change = Change(id="c2", target="encoder", region=[0, 0, 10, 10],
+                    edit="Rename 'Encoder' to 'ViT Encoder'.",
+                    new_text=["ViT Encoder"], keep=["Decoder"])  # fmt: skip
+    before = [line("Encoder"), line("Decoder"), line("x_t")]
+    assert (
+        checks.text_findings(
+            change, before, [line("ViT Encoder"), line("Decoder"), line("x_t")]
+        )
+        == []
+    )
+    found = [f.message for f in checks.text_findings(change, before, [line("Encoder")])]
+    assert found == [
+        "c2: the text 'Decoder' is gone", "c2: the text 'x_t' is gone",
+        "c2: the text 'ViT Encoder' was not written",
+    ]  # fmt: skip
+
+
+def test_the_judge_answers_change_by_change() -> None:
+    two = PLAN.model_copy(
+        update={
+            "changes": [*PLAN.changes, PLAN.changes[0].model_copy(update={"id": "c2"})]
+        }
+    )
+
+    def judge(answer: str) -> list[str]:
+        return [f.message for f in checks.judge(lambda p, f: answer, two, b"", b"")]
+
+    done = {"id": "c1", "done": True, "problem": ""}
+    assert judge(json.dumps({"changes": [done, {**done, "id": "c2"}]})) == []
+    assert judge(
+        "so: "
+        + json.dumps(
+            {"changes": [done, {"id": "c2", "done": False, "problem": "Still orange."}]}
+        )
+    ) == ["c2: Still orange."]
+    assert judge(json.dumps({"changes": [done]})) == ["c2: the judge did not answer it"]
+    with pytest.raises(ValueError, match="no verdict"):
+        judge("looks fine")
+
+
+# -- one round ------------------------------------------------------------------
+
+
+def test_the_prompt_comes_from_the_plan() -> None:
+    assert "style: flat boxes. Whatever" in revise.compose_prompt(
+        PLAN.model_copy(update={"style": "flat boxes。"})
+    )
+    plan = PLAN.model_copy(
+        update={"changes": [PLAN.changes[0].model_copy(update={"keep": ["Encoder"]})]}
+    )
+    prompt = revise.compose_prompt(plan)
+    assert "1. middle box: Fill it light blue (#96BEF0)." in prompt
+    assert "The figure's style: flat pastel rounded boxes, no outlines" in prompt
+    assert "Keep these texts exactly as written: 'Encoder'" in prompt
+
+
+def test_a_round_keeps_what_it_sent_and_its_attempt(tmp_path) -> None:
+    requests: list[httpx.Request] = []
+    edit = revise.draw(figure(), PLAN, [MODEL], Consult(), tmp_path,
+                       transport=model(recolored, requests))  # fmt: skip
+    assert edit.passed and edit.attempts == 1 and edit.image == tmp_path / "1.png"
+    assert open_rgb(edit.image.read_bytes()).getpixel((400, 200)) == (153, 193, 243)
+    # What the attempt sent is on disk; the request carried no mask and the canvas size.
+    sent = tmp_path / "request"
+    assert (sent / "prompt.txt").read_text(encoding="utf-8") == revise.compose_prompt(
+        PLAN
+    )
+    # 800 x 400 is scaled to 1152 x 576 for the API, so the canvas is kept too.
+    assert (sent / "canvas.png").is_file() and not (sent / "mask.png").exists()
+    assert len(requests) == 1
+    body = requests[0].content
+    assert b'name="mask"' not in body and b"1152x576" in body
+    (attempt,) = RoundRecord(tmp_path).data["attempts"]
+    assert attempt["image"] == "1.png" and attempt["raw"] == "1-raw.png"
+    assert attempt["model"] == "gpt-image-test" and attempt["findings"] == []
+    assert "sk-secret" not in (tmp_path / "round.json").read_text(encoding="utf-8")
+
+
+def test_a_failing_edit_is_redrawn_from_the_same_plan_and_every_try_kept(
+    tmp_path,
+) -> None:
+    consult = Consult()
+    edit = revise.draw(
+        figure(), PLAN, [MODEL], consult, tmp_path, transport=model(moved)
+    )
+    tries = 1 + revise.RETRIES
+    assert not edit.passed and edit.attempts == tries
+    for n in range(1, tries + 1):
+        assert (tmp_path / f"{n}.png").is_file() and (
+            tmp_path / f"{n}-raw.png"
+        ).is_file()
+    assert edit.findings[0].check == "shift"
+    assert len(RoundRecord(tmp_path).data["attempts"]) == tries
+    # The rules failed, so the judge was never asked.
+    assert consult.prompts == []
+
+
+def test_the_judge_fails_an_edit_the_rules_pass(tmp_path) -> None:
+    edit = revise.draw(figure(), PLAN, [MODEL], Consult("Still orange."), tmp_path,
+                       transport=model(recolored))  # fmt: skip
+    assert [f.message for f in edit.findings] == ["c1: Still orange."]
+
+
+# -- the session ------------------------------------------------------------------
+
+
+def test_a_planned_edit_is_kept_as_a_version(pack) -> None:
+    asker = Asker(edit=["make the middle box light blue", ""], keep=[0])
+    planner = Planner(PLAN)
+    events: list[tuple[str, Any]] = []
+    kept = session.run(pack, EditSettings([MODEL]), Consult(), asker, planner,
+                       events=lambda kind, data: events.append((kind, data)),
+                       transport=model(recolored))  # fmt: skip
+    assert kept == 1 and planner.requests == [("make the middle box light blue", [])]
+    version = pack.versions[-1]
+    assert version["summary"] == PLAN.summary and version["edit"] == "rounds/1/1.png"
+    assert pack.rounds == [{"folder": "rounds/1", "status": "kept",
+                            "request": "make the middle box light blue"}]  # fmt: skip
+    keep = asker.questions[1]
+    assert keep.question == f"Keep this edit? {pack.root / 'rounds' / '1' / '1.png'}"
+    assert keep.options == [session.KEEP, session.DISCARD] and keep.reply == "options"
+    kinds = [kind for kind, _ in events]
+    assert kinds[:2] == ["stage", "drawing"] and kinds.count("candidate") == 1
+    assert events[1][1] == {"total": 1, "what": "edit", "models": ["gpt-image-test"]}
+    assert ("result", {"status": "version 1", "exports": ["versions/v1.png"]}) in events
+
+
+def test_the_next_plan_sees_the_kept_edits_and_undo_goes_back(pack) -> None:
+    asker = Asker(edit=["make it blue", "now bigger", "undo", "undo", ""], keep=[0, 0])
+    planner = Planner(PLAN, PLAN)
+    kept = session.run(pack, EditSettings([MODEL]), Consult(), asker, planner,
+                       transport=model(recolored))  # fmt: skip
+    assert planner.requests[1] == ("now bigger", [PLAN.summary])
+    assert kept == 0 and len(pack.versions) == 1
+    assert [q.reply for q in asker.questions if q.id == "q-edit"] == ["text"] * 5
+
+
+def test_a_cancelled_plan_draws_nothing(pack) -> None:
+    asker = Asker(edit=["make it blue", ""])
+    session.run(pack, EditSettings([MODEL]), Consult(), asker, Planner(None),
+                transport=model(recolored))  # fmt: skip
+    assert pack.rounds[0]["status"] == "cancelled" and len(pack.versions) == 1
+    assert not (pack.root / "rounds" / "1" / "request").exists()
+
+
+def test_a_failed_edit_can_be_planned_again_with_what_went_wrong(pack) -> None:
+    # Round 1 fails every check; the user has it planned again, then corrects round 2.
+    asker = Asker(edit=["make it blue", ""], keep=[2, "make the box wider"])
+    planner = Planner(PLAN, PLAN, None)
+    session.run(
+        pack, EditSettings([MODEL]), Consult(), asker, planner, transport=model(moved)
+    )
+    first = asker.questions[1]
+    assert first.options == [session.KEEP_ANYWAY, session.DISCARD, session.REPLAN]
+    assert first.why.startswith(
+        "It failed the checks: the image model moved the figure"
+    )
+    assert first.recommended == 1 and first.reply == "options_or_text"
+    replanned, corrected = planner.requests[1][0], planner.requests[2][0]
+    assert replanned.startswith("make it blue\n\nThe last try, planned as: ")
+    assert "- the image model moved the figure by (+8.0, +0.0) px" in replanned
+    assert corrected.endswith("Correction after the last try: make the box wider")
+    assert [r["status"] for r in pack.rounds] == ["failed", "failed", "cancelled"]
+
+
+# -- settings and pack ------------------------------------------------------------------
+
+
+def test_only_gpt_image_edits() -> None:
+    entry = {"base_url": "https://x/v1", "model": "gpt-image-2", "api_key": "k"}
+    assert (
+        EditSettings.from_config({"edit": {"models": [entry]}}).models[0].api
+        == "openai"
+    )
+    with pytest.raises(ValueError, match="only gpt-image"):
+        EditSettings.from_config({"edit": {"models": [{**entry, "api": "gemini"}]}})
+    with pytest.raises(ValueError, match=r"no edit model configured"):
+        EditSettings.from_config({})
+    with pytest.raises(ValueError, match="figo editer use"):
+        EditSettings.from_config({"edit": {"models": [{**entry, "enabled": False}]}})
+
+
+def test_the_pack_numbers_rounds_and_keeps_undone_files(pack) -> None:
+    assert pack.root.name.endswith("-edit-figure") and pack.current.name == "v0.png"
+    assert pack.new_round().name == "1" and pack.new_round().name == "2"
+    path = pack.add_version(b"png", summary="x")
+    assert pack.undo() and path.is_file() and not pack.undo()

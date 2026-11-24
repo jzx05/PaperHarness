@@ -131,6 +131,20 @@ def _judges() -> list[dict[str, str]]:
     ]
 
 
+def _edit_models() -> list[dict[str, str]]:
+    from figo.cli.groups.image import entries
+
+    return [
+        {
+            "value": e["value"],
+            "label": e["model"],
+            "description": f"{e['api']} · {e['base_url']}"
+            + (" · edits" if e["draws"] == "yes" else ""),
+        }
+        for e in entries(table="edit")
+    ]
+
+
 def _image_models() -> list[dict[str, str]]:
     from figo.cli.groups.image import entries
 
@@ -166,6 +180,7 @@ SOURCES: dict[str, Callable[[str | None], list[dict[str, str]]]] = {
     "item": lambda _: _items(),
     "judge": lambda _: _judges(),
     "image-model": lambda _: _image_models(),
+    "edit-model": lambda _: _edit_models(),
     "candidate": _candidates,
 }
 
