@@ -42,7 +42,9 @@ wording; where an answer changed something, write only the new version.
 ## Describe the drawing
 
 Less text, more drawing, and enough detail that the image model has little
-to guess: 250 to 350 words. The detail goes into how the existing parts are
+to guess: about 20 to 30 words per component, so a figure of five parts
+needs far less than one of fifteen, and never more than 350 words in all.
+The detail goes into how the existing parts are
 drawn, never into more parts, labels, or formulas. Write short paragraphs in
 this order:
 
