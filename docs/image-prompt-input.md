@@ -127,7 +127,7 @@ Where looks differ, follow this order: the user's reference images, then the use
 按顺序（`compose_prompt`）：
 
 1. **草图重画句**：只有 `input/sketch.png` 时才有。
-2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`）。新规则下只写内容、版式、每个组件的画法、相对大小、位置、连接，每个组件约 20 到 30 词、上限 350 词，不写配色、深度、线条（用户自己要求的除外）。写法见 `image-prompt` 技能。
+2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`）。新规则下只写内容、版式、每个组件的画法、相对大小、位置、连接，每个组件约 20 到 30 词、上限 500 词，不写配色、深度、线条（用户自己要求的除外）。写法见 `image-prompt` 技能。
 3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、`preferences.md`（`Standing preferences of the user: ...`，由 liked 图汇总，见 `figo/figure/liked.py`）、`--style` 备注。
 4. **共享风格契约**：`The style below is shared by N method figures ...` 开头，随后是调色板、画法词汇、丰富度、质感、线条和文字，最后是护栏 "Take only the style ..."（`SET_GUARD`）。来自 `exemplars.json`；风格会话写契约时看得到 `preferences.md`，契约与它一致。
 5. **优先级一句话**（`PRECEDENCE`，仅有用户自己的风格时才加）：外观冲突时，用户的参考图，其次用户的偏好和备注，其次共享风格；任何风格都不改变图有哪些模块、箭头和标签，也不改变给出的规则。
