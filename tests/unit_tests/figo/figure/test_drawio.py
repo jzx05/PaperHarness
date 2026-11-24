@@ -109,8 +109,14 @@ def test_texts_are_editable_and_pictures_embedded(drawio: ET.Element) -> None:
     crop = _style(cells["illus-crop"])["image"]
     assert crop.startswith("data:image/svg+xml,")
     assert "data:image/png;base64," in base64.b64decode(crop.split(",", 1)[1]).decode()
-    formulas = [c for c in cells.values() if c.get("id").startswith("formula-")]
-    assert len(formulas) == 1 and formulas[0].get("parent") == "node-encoder"
+    # A formula is draw.io's own math, editable there, at the size it was set at.
+    (formula,) = [c for c in cells.values() if c.get("id").startswith("formula-")]
+    assert (
+        formula.get("value") == "\\(x_t\\)" and formula.get("parent") == "node-encoder"
+    )
+    assert _style(formula)["html"] == "1"
+    assert float(_style(formula)["fontSize"]) == pytest.approx(12 / 0.9, abs=0.01)
+    assert drawio.find(".//mxGraphModel").get("math") == "1"
 
 
 def test_the_page_and_the_stacking_follow_the_figure(drawio: ET.Element) -> None:
