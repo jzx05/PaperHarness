@@ -17,9 +17,11 @@ draw.io cell that keeps its meaning:
   figure's Termes, and installed wherever draw.io runs). Sub- and
   superscripts become Unicode's where it has them. Labels are never several
   lines or HTML: either makes draw.io's viewer drop the pictures after them.
-* an element with an id that paints a picture (a blueprint crop, an icon, a
-  typeset formula) is a picture of its own inside its owner, so it can be
-  moved on its own.
+* an element with an id that paints a picture (a blueprint crop, an icon) is
+  a picture of its own inside its owner, so it can be moved on its own.
+* a **formula** is its LaTeX (``ph-formula``) in draw.io's own math, at the
+  size it was typeset at, so it can be edited there; draw.io typesets it
+  with MathJax, whose glyphs differ a little from the figure's XeLaTeX.
 
 Whatever else an object paints (an anonymous decoration, a shape draw.io
 cannot draw) is gathered into one SVG picture inside that object, so the
@@ -76,6 +78,8 @@ _POLYGON_PATH = re.compile(
     r"^\s*M[\d\s.,eE+-]+(?:L[\d\s.,eE+-]+)+Z?\s*$", re.IGNORECASE
 )
 _NUMBER = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
+#: A typeset formula's height as a share of its font size.
+TYPESET_HEIGHT = 0.9
 #: SVG's ``text-anchor`` as draw.io's ``align``.
 ALIGN = {"start": "left", "middle": "center", "end": "right"}
 
@@ -250,19 +254,43 @@ class _Builder:
                                         order=run.element_index + n / 100))  # fmt: skip
 
     def _pictures(self, placed: Mapping[str, _Cell]) -> None:
-        """Each named picture (a crop, an icon) and each typeset formula as a
-        cell of its own."""
+        """Each named picture (a crop, an icon) as a cell of its own, and each
+        typeset formula as draw.io math."""
         for i, (element, owner) in self.owned.items():
             if i in self.done or i not in self.boxes or self._nested(element):
                 continue
-            named = element.get("id") or element.get("ph-formula") is not None
-            if local_name(element.tag) not in PICTURE_TAGS or not named:
+            latex = element.get("ph-formula")
+            if local_name(element.tag) not in PICTURE_TAGS or not (
+                element.get("id") or latex is not None
+            ):
                 continue
             box = self.boxes[i]
             if box.w <= 0 or box.h <= 0:
                 continue
             parent = placed.get(owner or "")
-            self._picture(element.get("id") or f"formula-{i}", parent, [element], box)
+            if latex is not None:
+                self._formula(latex, element, i, parent, box)
+            else:
+                self._picture(element.get("id") or f"pic-{i}", parent, [element], box)
+
+    def _formula(
+        self, latex: str, element: ET.Element, index: int, parent: _Cell | None,
+        box: BBox,
+    ) -> None:  # fmt: skip
+        """A formula as draw.io math, at the size it was typeset at."""
+        self._mark(element)
+        # A typeset formula's box spans its glyphs' height and depth, about
+        # 0.9 of the size it was set at (an "f": 17.6 units tall at size 20).
+        size = box.h / TYPESET_HEIGHT
+        color = self._paint(element, "fill") or "#000000"
+        style = (
+            "text;html=1;whiteSpace=nowrap;spacing=0;align=center;verticalAlign=middle;"
+            f"fontFamily={FONT};fontSize={_round(size)};fontColor={color};"
+        )
+        # An HTML label: its value is markup, so the LaTeX is escaped once.
+        value = html.escape(f"\\({latex}\\)", quote=False)
+        self.cells.append(_Cell(f"formula-{index}", parent.id if parent else "1",
+                                style, box, value, order=index))  # fmt: skip
 
     def _leftovers(self, placed: Mapping[str, _Cell]) -> None:
         """Whatever an object paints that no cell drew, as pictures inside it:
@@ -491,7 +519,8 @@ class _Builder:
             '<diagram id="figo" name="Figure">',
             f'<mxGraphModel dx="{_round(width)}" dy="{_round(height)}" grid="0" '
             f'guides="1" page="1" pageScale="1" pageWidth="{_round(width)}" '
-            f'pageHeight="{_round(height)}" background="{self.background}" math="0">',
+            # Math on: formulas are draw.io's own, typeset when opened.
+            f'pageHeight="{_round(height)}" background="{self.background}" math="1">',
             "<root>",
             '<mxCell id="0"/>',
             '<mxCell id="1" parent="0"/>',

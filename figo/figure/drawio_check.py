@@ -17,8 +17,11 @@ from __future__ import annotations
 
 import hashlib
 import html
+import io
 import json
+import re
 import tempfile
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -114,6 +117,10 @@ def check(
 ) -> list[str]:
     """Warnings where the export looks unlike the figure; empty if alike.
 
+    Formulas are left out of the comparison: draw.io typesets them with
+    MathJax, which its viewer loads from diagrams.net, so the check draws
+    them empty and masks them in the figure.
+
     Args:
         figure_png: The figure's render, at any scale.
         size: The canvas, in units (= the export's px).
@@ -122,15 +129,68 @@ def check(
         script = viewer_script()
     except ValueError as exc:
         return [f"The draw.io export was not checked: {exc}"]
-    picture = render(renderer, drawio, size, script)
+    # Without its value a formula draws nothing, and nothing loads MathJax.
+    offline = re.sub(r'(<mxCell id="formula-\d+" value=")[^"]*"', r'\1"', drawio)
+    picture = render(renderer, offline, size, script)
     if picture is None:
         return [
             "The draw.io export was not checked: its viewer did not finish drawing it."
         ]
+    formulas = _formula_boxes(drawio)
     return [
         f"canvas {[round(v) for v in d.canvas.to_list()]}: {MEANINGS[d.kind]}"
-        for d in differences(figure_png, picture, size)
+        for d in differences(_masked(figure_png, formulas, size), picture, size)
     ]
+
+
+def _formula_boxes(drawio: str) -> list[tuple[float, float, float, float]]:
+    """The canvas boxes of the export's formulas (``x, y, w, h``)."""
+    cells = {c.get("id"): c for c in ET.fromstring(drawio).iter("mxCell")}
+
+    def corner(cell_id: str | None) -> tuple[float, float]:
+        """A vertex's top-left corner on the canvas: its parents' plus its own."""
+        cell = cells.get(cell_id or "")
+        geometry = cell.find("mxGeometry") if cell is not None else None
+        if geometry is None or cell.get("vertex") != "1":
+            return 0.0, 0.0
+        x, y = corner(cell.get("parent"))
+        return x + float(geometry.get("x", 0)), y + float(geometry.get("y", 0))
+
+    boxes = []
+    for cell_id, cell in cells.items():
+        geometry = cell.find("mxGeometry")
+        if cell_id and cell_id.startswith("formula-") and geometry is not None:
+            x, y = corner(cell_id)
+            boxes.append(
+                (
+                    x,
+                    y,
+                    float(geometry.get("width", 0)),
+                    float(geometry.get("height", 0)),
+                )
+            )
+    return boxes
+
+
+def _masked(
+    png: bytes,
+    boxes: list[tuple[float, float, float, float]],
+    size: tuple[float, float],
+) -> bytes:
+    """``png`` with ``boxes`` (canvas units, padded a little) painted white."""
+    if not boxes:
+        return png
+    from PIL import Image, ImageDraw
+
+    picture = Image.open(io.BytesIO(png)).convert("RGB")
+    sx, sy = picture.width / size[0], picture.height / size[1]
+    pen = ImageDraw.Draw(picture)
+    for x, y, w, h in boxes:
+        pen.rectangle([(x - 3) * sx, (y - 3) * sy, (x + w + 3) * sx, (y + h + 3) * sy],
+                      fill="white")  # fmt: skip
+    buffer = io.BytesIO()
+    picture.save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def _digest(data: bytes) -> str:
