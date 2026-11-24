@@ -355,22 +355,24 @@ class Renderer:
         height: int,
         ready: str,
         origin: str = "[0, 0]",
+        measure: str = "null",
         timeout_ms: int = 30_000,
-    ) -> bytes | None:
+    ) -> tuple[bytes, Any] | None:
         """Load an HTML page and, once the JavaScript expression ``ready`` is
         true, screenshot ``width`` x ``height`` CSS px of it from the point the
-        expression ``origin`` gives (``[x, y]``, page coordinates); ``None`` if
-        the page fails or never gets ready.
+        expression ``origin`` gives (``[x, y]``, page coordinates), with the
+        JSON value of the expression ``measure`` taken on the same page;
+        ``None`` if the page fails or never gets ready.
 
         Args:
             base_dir: Where the page is written, so its relative links resolve.
         """
 
-        def shoot(page: Any) -> bytes:
+        def shoot(page: Any) -> tuple[bytes, Any]:
             x, y = page.evaluate(origin)
             # full_page: the origin may push the clip past the viewport.
             clip = {"x": x, "y": y, "width": width, "height": height}
-            return page.screenshot(clip=clip, full_page=True)
+            return page.screenshot(clip=clip, full_page=True), page.evaluate(measure)
 
         return self._call(
             self._on_page, html, base_dir, (width, height), ready, timeout_ms, shoot

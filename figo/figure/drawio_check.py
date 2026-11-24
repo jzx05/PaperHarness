@@ -3,23 +3,19 @@
 The export is drawn by draw.io's own viewer (``viewer-static.min.js``, the
 script diagrams.net embeds diagrams with; :mod:`figo.figure.drawio_engine`)
 in the same Chromium that renders the figure, and the two pictures are
-compared region by region (:func:`figo.figure.regions.differences`): what the figure draws and the
-export lacks, what the export adds, and where the colors differ. The
+compared region by region (:func:`figo.figure.regions.differences`): what
+the figure draws and the export lacks, what the export adds, and where the
+colors differ; each typeset formula must also land where the figure's is. The
 findings are warnings for the report; the gate judges the SVG alone.
 """
 
 from __future__ import annotations
 
-import html
-import io
-import json
-import re
-import tempfile
-import xml.etree.ElementTree as ET
-from pathlib import Path
+import math
 
+from figo.canvas.geometry import BBox
 from figo.canvas.render import Renderer
-from figo.figure.drawio_engine import page
+from figo.figure.drawio_engine import formula_boxes, render
 from figo.figure.regions import differences
 
 #: What each kind of region means here (the figure is the reference).
@@ -30,54 +26,10 @@ MEANINGS = {
 }
 
 
-#: The color of the mark the check puts at the canvas origin.
-MARK = "#fe01fe"
-
-
-def render(renderer: Renderer, drawio: str, size: tuple[float, float]) -> bytes | None:
-    """The export as draw.io's viewer draws it, cropped to the canvas;
-    ``None`` if the viewer never finished.
-
-    Raises:
-        ValueError: If the viewer is not the pinned one.
-
-    The viewer draws a diagram from the top-left corner of all it paints,
-    which a title's text may push above or left of the canvas. So this copy
-    carries a one-unit mark at the canvas origin, and the screenshot starts
-    where the mark lands.
-    """
-    mark = (
-        f'<mxCell id="figo-origin" style="fillColor={MARK};strokeColor=none;" '
-        'vertex="1" parent="1"><mxGeometry width="1" height="1" as="geometry"/></mxCell>'
-    )
-    # After the default layer: written `parent="0"/>` or, re-serialized, `parent="0" />`.
-    drawio = re.sub(
-        r'(<mxCell id="1" parent="0"\s*/>)',
-        lambda m: m.group(1) + mark,
-        drawio,
-        count=1,
-    )
-    pictures = drawio.count("shape=image;")
-    config = {"xml": drawio, "toolbar": "", "nav": False, "resize": False,
-              "lightbox": False, "border": 0}  # fmt: skip
-    diagram = f"<div class='mxgraph' data-mxgraph=\"{html.escape(json.dumps(config))}\"></div>"
-    # Ready once the diagram is drawn with every picture in it.
-    ready = (
-        "(() => { const svg = document.querySelector('.mxgraph svg');"
-        f" return !!svg && svg.querySelectorAll('image').length >= {pictures}; }})()"
-    )
-    origin = (
-        f"(() => {{ const r = document.querySelector('.mxgraph svg [fill=\"{MARK}\"]')"
-        ".getBoundingClientRect(); return [r.x + scrollX, r.y + scrollY]; })()"
-    )
-    # The page links the viewer by its absolute URL, so it is written apart
-    # from the checkout.
-    html_page = page(diagram)  # raises if the viewer is not the pinned one
-    with tempfile.TemporaryDirectory() as scratch:
-        return renderer.screenshot_page(
-            html_page, base_dir=Path(scratch), width=round(size[0]),
-            height=round(size[1]), ready=ready, origin=origin,
-        )  # fmt: skip
+#: How far a typeset formula may stray from the figure's: its center by this
+#: share of the figure formula's height, its height by this share of itself.
+#: MathJax and XeLaTeX set the same formula a little differently.
+FORMULA_SLACK = 0.5
 
 
 def check(
@@ -85,76 +37,42 @@ def check(
 ) -> list[str]:
     """Warnings where the export looks unlike the figure; empty if alike.
 
-    Formulas are left out of the comparison: draw.io typesets them with
-    MathJax, which its viewer loads from diagrams.net, so the check draws
-    them empty and masks them in the figure.
+    The pictures are compared region by region, which is too blunt for a
+    formula; so each formula draw.io's MathJax typesets must also land about
+    where, and as large as, the figure's (its cell's box).
 
     Args:
         figure_png: The figure's render, at any scale.
         size: The canvas, in units (= the export's px).
     """
-    # Without its value a formula draws nothing, and nothing loads MathJax.
-    offline = re.sub(r'(<mxCell id="formula-\d+" value=")[^"]*"', r'\1"', drawio)
     try:
-        picture = render(renderer, offline, size)
+        drawn = render(renderer, drawio, size)
     except ValueError as exc:
         return [f"The draw.io export was not checked: {exc}"]
-    if picture is None:
+    if drawn is None:
         return [
             "The draw.io export was not checked: its viewer did not finish drawing it."
         ]
-    formulas = _formula_boxes(drawio)
-    return [
+    picture, typeset = drawn
+    found = [
         f"canvas {[round(v) for v in d.canvas.to_list()]}: {MEANINGS[d.kind]}"
-        for d in differences(_masked(figure_png, formulas, size), picture, size)
+        for d in differences(figure_png, picture, size)
     ]
-
-
-def _formula_boxes(drawio: str) -> list[tuple[float, float, float, float]]:
-    """The canvas boxes of the export's formulas (``x, y, w, h``)."""
-    cells = {c.get("id"): c for c in ET.fromstring(drawio).iter("mxCell")}
-
-    def corner(cell_id: str | None) -> tuple[float, float]:
-        """A vertex's top-left corner on the canvas: its parents' plus its own."""
-        cell = cells.get(cell_id or "")
-        geometry = cell.find("mxGeometry") if cell is not None else None
-        if geometry is None or cell.get("vertex") != "1":
-            return 0.0, 0.0
-        x, y = corner(cell.get("parent"))
-        return x + float(geometry.get("x", 0)), y + float(geometry.get("y", 0))
-
-    boxes = []
-    for cell_id, cell in cells.items():
-        geometry = cell.find("mxGeometry")
-        if cell_id and cell_id.startswith("formula-") and geometry is not None:
-            x, y = corner(cell_id)
-            boxes.append(
-                (
-                    x,
-                    y,
-                    float(geometry.get("width", 0)),
-                    float(geometry.get("height", 0)),
-                )
+    # Each formula against the typeset box nearest it: the viewer puts
+    # formulas in the page in no order of the cells'.
+    formulas = formula_boxes(drawio)
+    boxes = [BBox(*got) for got in typeset]
+    for want in formulas:
+        box = min(boxes, default=None,
+                  key=lambda b: math.dist((b.cx, b.cy), (want.cx, want.cy)))  # fmt: skip
+        if box is None:
+            found.append(f"canvas {[round(v) for v in want.to_list()]}: draw.io did "
+                         "not typeset the formula here")  # fmt: skip
+            continue
+        off = math.dist((box.cx, box.cy), (want.cx, want.cy))
+        if off > FORMULA_SLACK * want.h or abs(box.h - want.h) > FORMULA_SLACK * want.h:
+            found.append(
+                f"canvas {[round(v) for v in want.to_list()]}: draw.io typesets the "
+                f"formula here {round(off)} units off and {box.h / want.h:.1f}x as tall"
             )
-    return boxes
-
-
-def _masked(
-    png: bytes,
-    boxes: list[tuple[float, float, float, float]],
-    size: tuple[float, float],
-) -> bytes:
-    """``png`` with ``boxes`` (canvas units, padded a little) painted white."""
-    if not boxes:
-        return png
-    from PIL import Image, ImageDraw
-
-    picture = Image.open(io.BytesIO(png)).convert("RGB")
-    sx, sy = picture.width / size[0], picture.height / size[1]
-    pen = ImageDraw.Draw(picture)
-    for x, y, w, h in boxes:
-        pen.rectangle([(x - 3) * sx, (y - 3) * sy, (x + w + 3) * sx, (y + h + 3) * sy],
-                      fill="white")  # fmt: skip
-    buffer = io.BytesIO()
-    picture.save(buffer, format="PNG")
-    return buffer.getvalue()
+    return found

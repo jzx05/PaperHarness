@@ -143,6 +143,9 @@ def test_an_unmeasured_figure_is_refused(tmp_path: Path) -> None:
 def test_the_viewer_in_the_checkout_is_the_pinned_one(tmp_path: Path) -> None:
     script = drawio_engine.viewer_script()
     assert b'EditorUi.VERSION="32.7.5"' in script.read_bytes()
+    # MathJax is pinned beside it, and the page points the viewer at it.
+    assert drawio_engine.viewer_script(drawio_engine.MATHJAX).parent == script.parent
+    assert f'DRAW_MATH_URL = "{script.parent.as_uri()}"' in drawio_engine.page()
     # A changed copy is refused, not used.
     changed = tmp_path / "viewer.js"
     changed.write_bytes(script.read_bytes() + b";")
@@ -194,3 +197,28 @@ def test_drawio_hangs_an_edge_label_on_its_edge_where_it_sits(
     assert drawio_check.check(renderer, hung, output.png, (400, 200)) == []
     # Without labels to hang, the file is left as it is.
     assert drawio_engine.attach_labels(renderer, "<mxfile/>") == "<mxfile/>"
+
+
+def test_formulas_are_sized_by_drawios_mathjax_and_checked(
+    renderer, tmp_path: Path
+) -> None:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "crop.png").write_bytes(PNG)
+    output = renderer.render_svg(annotate_indices(FIGURE), base_dir=tmp_path, scale=2.0)
+    xml = to_drawio(FIGURE, output.measured, tmp_path)
+    fitted = drawio_engine.fit_formulas(renderer, xml, (400, 200))
+    # MathJax, offline from the checkout, typesets the formula as tall as the figure's.
+    (want,) = drawio_engine.formula_boxes(fitted)
+    _, typeset = drawio_engine.render(renderer, fitted, (400, 200))
+    assert len(typeset) == 1 and typeset[0][3] == pytest.approx(want.h, rel=0.1)
+    # (The pictures differ where it is: this figure's "formula" is a stroke,
+    # not glyphs; real ones are typeset, see docs/drawio.md.)
+    found = drawio_check.check(renderer, fitted, output.png, (400, 200))
+    assert not [f for f in found if "formula" in f]
+    # A formula typeset far too large is found, though the picture compares alike.
+    large = re.sub(r'(id="formula-[^>]*fontSize=)([\d.]+)',
+                   lambda m: f"{m.group(1)}{float(m.group(2)) * 2.5}", fitted)  # fmt: skip
+    assert any(
+        "formula" in f
+        for f in drawio_check.check(renderer, large, output.png, (400, 200))
+    )

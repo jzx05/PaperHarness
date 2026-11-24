@@ -16,6 +16,18 @@ the same version.
 | SHA-256 | `e6223a15cdd7df2012b618102456360747844c6c7e8f2c7be692bb4b4eea541f` (pinned in `drawio_engine.py`) |
 | License | Apache License 2.0 (`LICENSE`), © JGraph Ltd; components it bundles keep the notices inside the file |
 
-To move to a newer viewer: download it from the source above, replace the
-file, put its version and SHA-256 here and in `VIEWER` in `drawio_engine.py`,
+`drawio-mathjax.min.js` is draw.io's build of MathJax, which the viewer
+typesets formulas with; figo points the viewer at it (`DRAW_MATH_URL`), so
+formulas are typeset offline too.
+
+| | |
+|---|---|
+| Version | MathJax 4.1.3, with its fonts |
+| Source | https://viewer.diagrams.net/math4/es5/drawio-mathjax.min.js, fetched 2026-11-24 |
+| SHA-256 | `335bd61e5213d844d17e28bffa605ab22c7a7189526d07832687f3b93d9c0569` (pinned as `MATHJAX` in `drawio_engine.py`) |
+| License | Apache License 2.0 (`LICENSE`), © The MathJax Consortium |
+
+To move to a newer viewer or MathJax: download it from its source above,
+replace the file, put its version and SHA-256 here and in `VIEWER` or
+`MATHJAX` in `drawio_engine.py`,
 then export a passed pack (`figo export <pack>`) and look at it.

@@ -15,7 +15,7 @@ from figo.canvas.render import Renderer
 from figo.canvas.svg import annotate_indices, canvas_box, parse_tree
 from figo.figure.drawio import to_drawio
 from figo.figure.drawio_check import check as check_drawio
-from figo.figure.drawio_engine import attach_labels
+from figo.figure.drawio_engine import attach_labels, fit_formulas
 from figo.pack import DELIVERABLES, Pack
 from figo.utils.io import write_bytes_atomic, write_text_atomic
 from figo.utils.logging import get_logger
@@ -61,12 +61,16 @@ def export_figure(
         written.append(pack.relative(pack.figure_png_path))
     if not output.measured:
         return written, []
-    drawio = attach_labels(renderer, to_drawio(source, output.measured, pack.root))
+    canvas, _ = canvas_box(parse_tree(source))
+    size = (canvas.w, canvas.h)
+    drawio = to_drawio(source, output.measured, pack.root)
+    # draw.io's engine places what only draw.io knows: labels on its edges,
+    # formulas at its MathJax's size.
+    drawio = fit_formulas(renderer, attach_labels(renderer, drawio), size)
     write_text_atomic(pack.figure_drawio_path, drawio)
     written.append(pack.relative(pack.figure_drawio_path))
-    canvas, _ = canvas_box(parse_tree(source))
     warnings = (
-        check_drawio(renderer, drawio, output.png, (canvas.w, canvas.h))
+        check_drawio(renderer, drawio, output.png, size)
         if output.png is not None
         else []
     )
