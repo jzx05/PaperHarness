@@ -1,0 +1,74 @@
+{
+ "nodes": [
+  {"id": "node-source-views", "box": [62, 188, 350, 578], "shape": "none", "lines": ["Source views"]},
+  {"id": "node-shared-cnn", "box": [505, 220, 245, 355], "shape": "none", "lines": ["Shared CNN"]},
+  {"id": "node-features", "box": [810, 200, 340, 465], "shape": "none", "lines": ["Source-view", "features"]},
+  {"id": "node-ray-projection", "box": [62, 935, 445, 385], "shape": "none", "lines": ["Ray projection"]},
+  {"id": "node-cross-view-attention", "box": [548, 850, 372, 618], "shape": "none", "lines": ["Cross-view attention"]},
+  {"id": "node-enhanced-features", "box": [945, 1015, 268, 372], "shape": "none", "lines": ["Enhanced", "features"]},
+  {"id": "node-pixel-sample", "box": [1398, 292, 259, 358], "shape": "none", "lines": ["Sampled", "pixel"]},
+  {"id": "node-positive-sample", "box": [1688, 292, 312, 300], "shape": "none", "lines": ["Positive sample"]},
+  {"id": "node-negative-samples", "box": [1615, 655, 385, 300], "shape": "none", "lines": ["Negative samples"]},
+  {"id": "node-distance-weights", "box": [1370, 1015, 620, 130], "shape": "none", "lines": ["Distance", "weights"]},
+  {"id": "node-contrastive-loss", "box": [1485, 1200, 395, 260], "shape": "none", "lines": ["Contrastive loss"]},
+  {"id": "node-rendering", "box": [2085, 445, 575, 343], "shape": "none", "lines": ["Rendering"]},
+  {"id": "node-rendered-color", "box": [2118, 833, 200, 238], "shape": "none", "lines": ["Rendered", "color"]},
+  {"id": "node-color-loss", "box": [2287, 1092, 245, 88]},
+  {"id": "node-total-loss", "box": [2287, 1236, 245, 222], "shape": "none", "lines": ["Total loss"]}
+ ],
+ "groups": [
+  {"id": "group-feature-extraction", "box": [42, 92, 1212, 1405], "title_box": [195, 48, 855, 92]},
+  {"id": "group-geocontrast", "box": [1293, 92, 714, 1405], "title_box": [1390, 48, 520, 92]},
+  {"id": "group-rendering", "box": [2045, 92, 665, 1405], "title_box": [2085, 48, 555, 92]}
+ ],
+ "extras": [
+  {"id": "extra-render-features", "box": [2175, 200, 440, 235], "shape": "none", "lines": ["Enhanced", "features"]},
+  {"id": "extra-gt-pixel", "box": [2460, 793, 250, 245], "shape": "none", "lines": ["Ground-truth", "pixel"]}
+ ],
+ "edges": [
+  {"source": "node-source-views", "target": "node-shared-cnn", "points": [[412, 400], [505, 400]]},
+  {"source": "node-shared-cnn", "target": "node-features", "points": [[750, 428], [810, 428]]},
+  {"source": "node-features", "target": "node-cross-view-attention", "points": [[1150, 430], [1215, 520], [1150, 760], [825, 850]], "curve": true},
+  {"source": "node-ray-projection", "target": "node-cross-view-attention", "points": [[507, 1150], [548, 1150]]},
+  {"source": "node-ray-projection", "target": "node-features", "extra": true, "points": [[215, 975], [810, 640]]},
+  {"source": "node-cross-view-attention", "target": "node-enhanced-features", "points": [[920, 1150], [945, 1150]]},
+  {"source": "node-enhanced-features", "target": "group-geocontrast", "points": [[1213, 1170], [1255, 1100], [1300, 500], [1420, 415]], "curve": true, "label_box": [1298, 268, 95, 148]},
+  {"source": "node-pixel-sample", "target": "node-positive-sample", "points": [[1657, 405], [1688, 410]], "label_box": [1706, 600, 272, 46]},
+  {"source": "node-pixel-sample", "target": "node-negative-samples", "points": [[1600, 650], [1640, 680]], "label_box": [1678, 966, 280, 46]},
+  {"source": "node-negative-samples", "target": "node-distance-weights", "points": [[1985, 955], [1985, 1015]]},
+  {"source": "node-positive-sample", "target": "node-distance-weights", "points": [[2000, 500], [2020, 500], [2020, 1080], [1990, 1080]]},
+  {"source": "node-positive-sample", "target": "node-contrastive-loss", "points": [[2000, 440], [2033, 440], [2033, 1230], [1880, 1230]], "label_box": [1890, 1170, 85, 50]},
+  {"source": "node-negative-samples", "target": "node-contrastive-loss", "points": [[1615, 900], [1350, 900], [1350, 1300], [1485, 1300]], "label_box": [1375, 1180, 100, 50]},
+  {"source": "node-distance-weights", "target": "node-contrastive-loss", "points": [[1680, 1145], [1680, 1200]]},
+  {"source": "node-enhanced-features", "target": "node-rendering", "points": [[1213, 1340], [1270, 1340], [1270, 1478], [2068, 1478], [2068, 700], [2085, 700]]},
+  {"source": "node-positive-sample", "target": "extra-render-features", "extra": true, "points": [[1955, 410], [2050, 410], [2100, 320], [2175, 300]], "curve": true},
+  {"source": "extra-render-features", "target": "node-rendering", "extra": true, "points": [[2318, 435], [2318, 445]]},
+  {"source": "node-rendering", "target": "node-rendered-color", "points": [[2295, 788], [2262, 833]]},
+  {"source": "node-rendered-color", "target": "node-color-loss", "points": [[2215, 1071], [2215, 1137], [2287, 1137]]},
+  {"source": "extra-gt-pixel", "target": "node-color-loss", "extra": true, "points": [[2585, 1038], [2585, 1137], [2532, 1137]]},
+  {"source": "node-contrastive-loss", "target": "node-total-loss", "points": [[1880, 1272], [2287, 1272]]},
+  {"source": "node-color-loss", "target": "node-total-loss", "points": [[2408, 1180], [2408, 1236]]}
+ ],
+ "implied": [],
+ "labels": [
+  {"id": "label-geo-header", "text": "Enhanced features", "box": [1502, 171, 362, 50]},
+  {"id": "label-view-i", "text": "View i", "box": [1470, 232, 134, 52]},
+  {"id": "label-view-j", "text": "View j", "box": [1764, 229, 135, 60]},
+  {"id": "label-lower-features", "text": "Source-view features", "box": [270, 1367, 238, 96]}
+ ],
+ "illustrations": [
+  {"id": "illus-source-photos", "box": [65, 190, 345, 500], "inside": "node-source-views"},
+  {"id": "illus-cnn", "box": [515, 285, 225, 285], "inside": "node-shared-cnn"},
+  {"id": "illus-feature-stack", "box": [815, 318, 330, 345], "inside": "node-features"},
+  {"id": "illus-projection", "box": [62, 935, 440, 385], "inside": "node-ray-projection"},
+  {"id": "illus-attention", "box": [550, 852, 345, 575], "inside": "node-cross-view-attention"},
+  {"id": "illus-enhanced", "box": [948, 1020, 260, 255], "inside": "node-enhanced-features"},
+  {"id": "illus-view-i", "box": [1425, 293, 230, 230], "inside": "node-pixel-sample"},
+  {"id": "illus-view-j", "box": [1718, 293, 230, 230], "inside": "node-positive-sample"},
+  {"id": "illus-cloud", "box": [1615, 655, 380, 250], "inside": "node-negative-samples"},
+  {"id": "illus-render-stack", "box": [2178, 202, 230, 230], "inside": "extra-render-features"},
+  {"id": "illus-render-cloud", "box": [2090, 520, 570, 265], "inside": "node-rendering"},
+  {"id": "illus-rendered", "box": [2155, 835, 122, 122], "inside": "node-rendered-color"},
+  {"id": "illus-gt", "box": [2525, 795, 122, 122], "inside": "extra-gt-pixel"}
+ ]
+}

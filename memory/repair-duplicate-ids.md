@@ -2,9 +2,9 @@
 id: repair-duplicate-ids
 kind: repair
 key: duplicate_ids
-status: candidate
+status: probable
 title: Fixing duplicate_ids
-evidence: duplicate-ids-20261120-140755
+evidence: duplicate-ids-20261120-140755, duplicate-ids-20261124-122420
 ---
 
 ## Applies when
@@ -26,3 +26,4 @@ The gate reports `duplicate_ids` errors, such as:
 ## Evidence
 
 - `duplicate-ids-20261120-140755`
+- `duplicate-ids-20261124-122420`

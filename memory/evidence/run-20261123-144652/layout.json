@@ -1,0 +1,55 @@
+{
+ "nodes": [
+  {"id": "node-source-views", "box": [20, 100, 420, 410], "shape": "none", "lines": ["Source views"]},
+  {"id": "node-shared-cnn", "box": [515, 190, 225, 278], "lines": ["Shared", "CNN"]},
+  {"id": "node-features", "box": [810, 100, 255, 375], "shape": "none", "lines": ["Features"]},
+  {"id": "node-cross-view-attention", "box": [1095, 95, 457, 432], "shape": "none", "lines": ["Cross-view attention"]},
+  {"id": "node-enhanced-features", "box": [1585, 45, 245, 425], "shape": "none", "lines": ["Enhanced", "features"]},
+  {"id": "node-ray-transformer", "box": [1968, 112, 262, 333], "lines": ["Ray", "transformer"]},
+  {"id": "node-rendered-color", "box": [2455, 188, 265, 400], "shape": "none", "lines": ["Rendered", "color"]},
+  {"id": "node-color-loss", "box": [2490, 22, 205, 100]},
+  {"id": "node-pixel-p", "box": [318, 758, 497, 560], "shape": "none", "lines": ["Pixel"]},
+  {"id": "node-positive", "box": [2158, 795, 427, 545], "shape": "none", "lines": ["Positive"]},
+  {"id": "node-negatives", "box": [1478, 1030, 676, 212], "shape": "none", "lines": ["Weighted negatives"]},
+  {"id": "node-contrast-loss", "box": [1240, 1408, 275, 100]}
+ ],
+ "groups": [
+  {"id": "group-feature-extraction", "box": [0, 0, 1870, 610], "title_box": [37, 15, 870, 70]},
+  {"id": "group-rendering", "box": [1955, 15, 433, 453], "title_box": [2032, 30, 250, 70]},
+  {"id": "group-geocontrast", "box": [6, 678, 2738, 850], "title_box": [1208, 702, 369, 69], "zooms": "extra-geocontrast"}
+ ],
+ "extras": [
+  {"id": "extra-geocontrast", "box": [1955, 503, 433, 110], "lines": ["GeoContrast"]}
+ ],
+ "edges": [
+  {"source": "node-source-views", "target": "node-shared-cnn", "points": [[440, 330], [515, 330]]},
+  {"source": "node-shared-cnn", "target": "node-features", "points": [[740, 330], [810, 330]]},
+  {"source": "node-features", "target": "node-cross-view-attention", "points": [[1065, 330], [1095, 330]]},
+  {"source": "node-cross-view-attention", "target": "node-enhanced-features", "points": [[1552, 318], [1585, 318]]},
+  {"source": "node-enhanced-features", "target": "node-ray-transformer", "points": [[1830, 318], [1968, 318]]},
+  {"source": "node-enhanced-features", "target": "group-geocontrast", "points": [[1830, 318], [1905, 318], [1905, 678]], "label_box": [25, 692, 300, 62]},
+  {"source": "node-ray-transformer", "target": "node-rendered-color", "points": [[2230, 290], [2455, 290]], "label_box": [2235, 322, 150, 105]},
+  {"source": "node-rendered-color", "target": "node-color-loss", "points": [[2588, 188], [2588, 122]]},
+  {"source": "node-pixel-p", "target": "node-positive", "points": [[815, 900], [1150, 885], [1500, 900], [1800, 925], [2158, 1000]], "curve": true, "label_box": [1556, 800, 450, 62]},
+  {"source": "node-pixel-p", "target": "node-negatives", "points": [[815, 1022], [1478, 1052]]},
+  {"source": "node-positive", "target": "node-contrast-loss", "points": [[2158, 1178], [2100, 1400], [1515, 1462]], "curve": true},
+  {"source": "node-negatives", "target": "node-contrast-loss", "points": [[1500, 1242], [1492, 1330], [1480, 1408]], "curve": true}
+ ],
+ "implied": [],
+ "labels": [
+  {"id": "label-view-i", "text": "view i", "box": [295, 1284, 175, 63]},
+  {"id": "label-view-j", "text": "view j", "box": [2460, 1303, 180, 82]},
+  {"id": "label-3d-ray", "text": "3D ray", "box": [885, 1078, 183, 64]},
+  {"id": "label-surface", "text": "3D scene surface", "box": [1072, 1255, 391, 51]},
+  {"id": "label-pull", "text": "pull", "box": [1860, 1330, 111, 74]},
+  {"id": "label-push", "text": "push", "box": [1530, 1320, 135, 74]}
+ ],
+ "illustrations": [
+  {"id": "illus-source-views", "box": [20, 180, 420, 330], "inside": "node-source-views"},
+  {"id": "illus-features", "box": [815, 180, 225, 293], "inside": "node-features"},
+  {"id": "illus-cross-view", "box": [1118, 175, 404, 350], "inside": "node-cross-view-attention"},
+  {"id": "illus-enhanced", "box": [1595, 172, 225, 295], "inside": "node-enhanced-features"},
+  {"id": "illus-ray-transformer", "box": [1975, 185, 238, 258], "inside": "node-ray-transformer"},
+  {"id": "illus-rendered", "box": [2460, 190, 158, 247], "inside": "node-rendered-color"}
+ ]
+}

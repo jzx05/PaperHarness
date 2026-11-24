@@ -1,0 +1,43 @@
+{
+ "nodes": [
+  {"id": "node-absolute-similarity", "box": [250, 70, 1065, 350], "shape": "none", "lines": ["Absolute similarity"]},
+  {"id": "node-relative-similarity", "box": [2012, 40, 1020, 402], "shape": "none", "lines": ["Relative similarity", "(hop      > hop >n)"]},
+  {"id": "node-hop-rings", "box": [60, 660, 702, 643], "lines": ["Anchor node with", "hop-1 \u2026 hop-k rings"]},
+  {"id": "node-collective-similarity", "box": [908, 628, 654, 675], "lines": ["Collective similarity"]},
+  {"id": "node-relgcl-pair", "box": [1721, 628, 805, 312], "lines": ["RelGCL-PAIR: hop n vs. hop n+m"]},
+  {"id": "node-relgcl-list", "box": [1721, 973, 807, 330], "lines": ["RelGCL-LIST: hop n vs. all later hops"]},
+  {"id": "node-threshold", "box": [2668, 710, 67, 318], "shape": "rect", "lines": ["Threshold"]},
+  {"id": "node-loss-pair", "box": [2913, 720, 200, 138], "lines": []},
+  {"id": "node-loss-list", "box": [2913, 1072, 200, 139], "lines": []}
+ ],
+ "groups": [
+  {"id": "group-comparison", "box": [6, 2, 3152, 455], "title_box": [6, 2, 856, 100]},
+  {"id": "group-relgcl", "box": [6, 555, 3154, 785], "title_box": [6, 555, 294, 82]}
+ ],
+ "extras": [],
+ "edges": [
+  {"source": "group-comparison", "target": "group-relgcl", "points": [[1584, 458], [1584, 555]], "label_box": [1619, 473, 235, 62]},
+  {"source": "node-absolute-similarity", "target": "node-relative-similarity", "head": "none", "points": [[1315, 310], [2012, 310]], "label_box": [1510, 207, 141, 84]},
+  {"source": "node-relgcl-pair", "target": "node-loss-pair", "points": [[2526, 680], [2548, 680], [2548, 612], [3013, 612], [3013, 720]]},
+  {"source": "node-hop-rings", "target": "node-collective-similarity", "points": [[762, 965], [908, 965]]},
+  {"source": "node-collective-similarity", "target": "node-relgcl-pair", "points": [[1562, 965], [1638, 965], [1638, 787], [1721, 787]]},
+  {"source": "node-collective-similarity", "target": "node-relgcl-list", "points": [[1562, 965], [1638, 965], [1638, 1140], [1721, 1140]]},
+  {"source": "node-relgcl-pair", "target": "node-threshold", "extra": true, "points": [[2526, 787], [2668, 787]]},
+  {"source": "node-threshold", "target": "node-loss-pair", "points": [[2735, 787], [2913, 787]], "label_box": [2777, 711, 104, 70]},
+  {"source": "node-relgcl-list", "target": "node-loss-list", "points": [[2528, 1140], [2913, 1140]]},
+  {"source": "node-threshold", "target": "node-loss-list", "points": [[2700, 1028], [2700, 1140], [2913, 1140]], "label_box": [2777, 1071, 96, 62]}
+ ],
+ "implied": [
+ ],
+ "labels": [
+  {"id": "label-clip-in", "text": "clip", "box": [2524, 717, 95, 62]}
+ ],
+ "illustrations": [
+  {"id": "illus-absolute-graph", "box": [912, 72, 400, 345], "inside": "node-absolute-similarity"},
+  {"id": "illus-relative-rings", "box": [2015, 42, 402, 398], "inside": "node-relative-similarity"},
+  {"id": "illus-hop-rings", "box": [120, 685, 585, 480], "inside": "node-hop-rings"},
+  {"id": "illus-collective", "box": [930, 722, 612, 412], "inside": "node-collective-similarity"},
+  {"id": "illus-pair", "box": [1765, 712, 750, 220], "inside": "node-relgcl-pair"},
+  {"id": "illus-list", "box": [1765, 1058, 700, 222], "inside": "node-relgcl-list"}
+ ]
+}

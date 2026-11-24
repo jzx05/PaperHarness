@@ -1,0 +1,263 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 674" width="1200" height="674" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path fill="#111111" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-small" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path fill="#111111" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <linearGradient id="pill-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6aa1ec" /><stop offset="1" stop-color="#4a82dc" /></linearGradient>
+    <linearGradient id="pill-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b57ae3" /><stop offset="1" stop-color="#9a5ad3" /></linearGradient>
+    <linearGradient id="pill-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3cb8b0" /><stop offset="1" stop-color="#20a097" /></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1200" height="674" fill="#ffffff" />
+  <g id="group-feature-extraction" ph-role="group">
+    <rect x="18.3" y="40.1" width="532.5" height="612.6" rx="14" fill="#ebf3fe" stroke="#9ea4ad" stroke-width="1.2" ph-frame="true" />
+    <g id="node-source-views" ph-role="node" ph-label="Source views">
+      <rect x="27.8" y="82" width="151.1" height="253.3" fill="none" stroke="none" />
+      <image id="illus-source-photos" href="assets/blueprint/illus-source-photos.png" x="28.3" y="83.4" width="150.4" height="225.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=65,190,345,513" />
+    </g>
+    <g id="node-shared-cnn" ph-role="node" ph-label="Shared CNN">
+      <rect x="215" y="96.5" width="112.5" height="155.8" fill="none" stroke="none" />
+      <image id="illus-cnn" href="assets/blueprint/illus-cnn.png" x="224.6" y="125.1" width="102" height="125.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=515,285,234,285" />
+    </g>
+    <g id="node-features" ph-role="node" ph-label="Source-view features">
+      <rect x="355.4" y="87.8" width="148.3" height="206.7" fill="none" stroke="none" />
+      <image id="illus-feature-stack" href="assets/blueprint/illus-feature-stack.png" x="355.4" y="139.5" width="146.1" height="153.6" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=815,318,335,350" />
+    </g>
+    <g id="node-ray-projection" ph-role="node" ph-label="Ray projection">
+      <rect x="19.2" y="410.3" width="201.9" height="171.1" fill="none" stroke="none" />
+      <image id="illus-projection" href="assets/blueprint/illus-projection.png" x="19.2" y="410.3" width="199.7" height="171.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=44,935,458,390" />
+    </g>
+    <g id="node-cross-view-attention" ph-role="node" ph-label="Cross-view attention">
+      <rect x="239.8" y="373.9" width="164.8" height="267" fill="none" stroke="none" />
+      <image id="illus-attention" href="assets/blueprint/illus-attention.png" x="239.8" y="373.9" width="164.8" height="246.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=545,852,378,566" /></g>
+    <g id="node-enhanced-features" ph-role="node" ph-label="Enhanced features">
+      <rect x="413.4" y="447.6" width="116.9" height="161" fill="none" stroke="none" />
+      <image id="illus-enhanced" href="assets/blueprint/illus-enhanced.png" x="413.4" y="447.6" width="116.4" height="115" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=948,1020,267,262" />
+    </g>
+  </g>
+  <g id="group-geocontrast" ph-role="group">
+    <rect x="563.8" y="40.1" width="311.3" height="612.6" rx="14" fill="#f5ebfd" stroke="#9ea4ad" stroke-width="1.2" ph-frame="true" />
+    <g id="node-pixel-sample" ph-role="node" ph-label="Sampled pixel">
+      <rect x="609.6" y="127.3" width="112.9" height="156.1" fill="none" stroke="none" />
+      <image id="illus-view-i" href="assets/blueprint/illus-view-i.png" x="621.4" y="128.6" width="102.5" height="104" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1425,293,235,237" />
+    </g>
+    <g id="node-positive-sample" ph-role="node" ph-label="Positive sample">
+      <rect x="736" y="127.3" width="136" height="130.8" fill="none" stroke="none" />
+      <image id="illus-view-j" href="assets/blueprint/illus-view-j.png" x="749.1" y="128.6" width="102.9" height="104" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1718,293,236,237" />
+    </g>
+    <g id="node-negative-samples" ph-role="node" ph-label="Negative samples">
+      <rect x="704.2" y="285.6" width="167.9" height="130.8" fill="none" stroke="none" />
+      <image id="illus-cloud" href="assets/blueprint/illus-cloud.png" x="704.2" y="287.4" width="172.2" height="109.7" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1615,655,395,250" />
+    </g>
+    <g id="node-distance-weights" ph-role="node" ph-label="Distance weights">
+      <rect x="597.4" y="440.5" width="232" height="58.5" fill="none" stroke="none" />
+    <g id="distance-bars">
+      <path d="M 681 442 L 681 497 L 828 497" fill="none" stroke="#111111" stroke-width="1.2" />
+      <rect x="686" y="447" width="14" height="50" fill="#22c55e" stroke="#1f2937" stroke-width="0.8" />
+      <rect x="706" y="487" width="14" height="10" fill="#ef6a4c" stroke="#1f2937" stroke-width="0.8" />
+      <rect x="726" y="480" width="14" height="17" fill="#ef6a4c" stroke="#1f2937" stroke-width="0.8" />
+      <rect x="746" y="473" width="14" height="24" fill="#ef6a4c" stroke="#1f2937" stroke-width="0.8" />
+      <rect x="766" y="466" width="14" height="31" fill="#ef6a4c" stroke="#1f2937" stroke-width="0.8" />
+      <rect x="786" y="459" width="14" height="38" fill="#ef6a4c" stroke="#1f2937" stroke-width="0.8" />
+      <rect x="806" y="453" width="14" height="44" fill="#ef6a4c" stroke="#1f2937" stroke-width="0.8" />
+    </g></g>
+    <g id="node-contrastive-loss" ph-role="node" ph-label="Contrastive loss">
+      <rect x="648.4" y="524.1" width="170" height="61" rx="10" fill="#fde4d4" stroke="#f19a7e" stroke-width="1.5" ph-frame="true" />
+      <path d="M 668 548 L 686 548" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow-small)" />
+      <circle cx="695" cy="548" r="7" fill="#22c55e" stroke="#1f2937" stroke-width="1" />
+      <circle cx="793" cy="541" r="7" fill="#ef5a3c" stroke="#1f2937" stroke-width="1" />
+      <path d="M 783 537 L 767 531" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow-small)" />
+      <path d="M 756 556 L 776 548" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow-small)" />
+      <path d="M 764 567 L 784 559" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow-small)" />
+      <rect x="650.4" y="601.6" width="170" height="35.8" rx="9" fill="#e9b4a8" />
+      <rect x="648.4" y="599.6" width="170" height="35.8" rx="9" fill="#f98a75" />
+    </g>
+  </g>
+  <g id="group-rendering" ph-role="group">
+    <rect x="891.7" y="40.1" width="290" height="612.6" rx="14" fill="#e3f6f5" stroke="#9ea4ad" stroke-width="1.2" ph-frame="true" />
+    <g id="node-rendering" ph-role="node" ph-label="Rendering">
+      <rect x="909.2" y="195.3" width="250.7" height="149.6" fill="none" stroke="none" />
+      <image id="illus-render-cloud" href="assets/blueprint/illus-render-cloud.png" x="911.3" y="228.2" width="248.5" height="116.3" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2090,520,570,265" />
+      <path d="M 1010.8 195.3 C 1012 232, 1035 252, 1066 260" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+    </g>
+    <g id="node-rendered-color" ph-role="node" ph-label="Rendered color">
+      <rect x="924.8" y="366.4" width="84.8" height="100.6" fill="none" stroke="none" />
+      <image id="illus-rendered" href="assets/blueprint/illus-rendered.png" x="939.7" y="366.4" width="58" height="59.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2155,835,133,135" />
+    </g>
+    <g id="node-color-loss" ph-role="node" ph-label="Color loss">
+      <rect x="997.2" y="476.1" width="106.8" height="38.4" rx="9" fill="#f98a75" stroke="none" ph-frame="true" />
+    </g>
+    <g id="node-total-loss" ph-role="node" ph-label="Total loss">
+      <circle cx="1050.6" cy="554.6" r="14.4" fill="#ffffff" stroke="#111111" stroke-width="1.6" ph-frame="true" />
+      <path d="M 1042 554.6 L 1059.2 554.6 M 1050.6 546 L 1050.6 563.2" fill="none" stroke="#111111" stroke-width="1.8" />
+      <path d="M 1050.6 569 L 1050.6 597" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+      <rect x="999.2" y="600.2" width="106.8" height="37.1" rx="9" fill="#e9b4a8" />
+      <rect x="997.2" y="598.2" width="106.8" height="37.1" rx="9" fill="#f98a75" />
+    </g>
+    <g id="extra-render-features" ph-role="extra">
+      <rect x="949.3" y="87.8" width="190.9" height="105.7" fill="none" stroke="none" />
+      <image id="illus-render-stack" href="assets/blueprint/illus-render-stack.png" x="949.3" y="88.6" width="102" height="104.9" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2177,202,234,239" />
+    </g>
+    <g id="extra-gt-pixel" ph-role="extra">
+      <rect x="1072.7" y="348.4" width="114.2" height="104.1" fill="none" stroke="none" />
+      <image id="illus-gt" href="assets/blueprint/illus-gt.png" x="1100.6" y="348.4" width="58" height="58.4" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2524,794,133,133" />
+    </g>
+  </g>
+  <g id="title-pills">
+    <rect x="87" y="23" width="372.8" height="38" rx="19" fill="#8fa3bd" />
+    <rect x="85" y="20.9" width="372.8" height="38" rx="19" fill="url(#pill-blue)" />
+    <rect x="608" y="23" width="226.7" height="38" rx="19" fill="#a99bb8" />
+    <rect x="606" y="20.9" width="226.7" height="38" rx="19" fill="url(#pill-purple)" />
+    <rect x="911" y="23" width="242" height="38" rx="19" fill="#8fb3b0" />
+    <rect x="909" y="20.9" width="242" height="38" rx="19" fill="url(#pill-teal)" />
+  </g>
+  <g id="edge-source-views-shared-cnn" ph-role="edge" ph-from="node-source-views" ph-to="node-shared-cnn">
+    <path d="M 178.9 175.5 L 222 175.5" fill="none" stroke="#3f5fbf" stroke-width="1.4" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-shared-cnn-features" ph-role="edge" ph-from="node-shared-cnn" ph-to="node-features">
+    <path d="M 327.5 187.8 L 355.4 187.8" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-features-cross-view-attention" ph-role="edge" ph-from="node-features" ph-to="node-cross-view-attention">
+    <path d="M 503.7 190 C 512 196, 529.4 203.5, 529.8 228.2 C 530.2 252.8, 530.3 309.2, 501.5 333.5 C 472.6 357.8, 380.7 367.1, 356.6 373.9" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-ray-projection-cross-view-attention" ph-role="edge" ph-from="node-ray-projection" ph-to="node-cross-view-attention">
+    <path d="M 205 581.4 L 205 594 L 239.8 594" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-ray-projection-features" ph-role="extra-edge" ph-from="node-ray-projection" ph-to="node-features">
+    <path d="M 124.7 410.3 L 355.4 279.6" fill="none" stroke="#111111" stroke-width="1.6" stroke-dasharray="2 3" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-cross-view-attention-enhanced-features" ph-role="edge" ph-from="node-cross-view-attention" ph-to="node-enhanced-features">
+    <path d="M 404.6 504.6 L 413.4 504.6" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-enhanced-features-geocontrast" ph-role="edge" ph-from="node-enhanced-features" ph-to="group-geocontrast">
+    <path d="M 530.3 515 C 552 490, 545 240, 563.8 190" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-pixel-sample-positive-sample" ph-role="edge" ph-from="node-pixel-sample" ph-to="node-positive-sample">
+    <path d="M 722.5 177.6 L 746.5 181.4" fill="none" stroke="#111111" stroke-width="1.4" stroke-dasharray="2 2" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-pixel-sample-negative-samples" ph-role="edge" ph-from="node-pixel-sample" ph-to="node-negative-samples">
+    <path d="M 695 283.4 L 707 296" fill="none" stroke="#111111" stroke-width="1.4" stroke-dasharray="2 2" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-negative-samples-distance-weights" ph-role="edge" ph-from="node-negative-samples" ph-to="node-distance-weights">
+    <path d="M 712 416.4 L 712 440.5" fill="none" stroke="#111111" stroke-width="1.4" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-positive-sample-distance-weights" ph-role="edge" ph-from="node-positive-sample" ph-to="node-distance-weights">
+    <path d="M 862 225 L 880.8 225 L 880.8 470 L 829.4 470" fill="none" stroke="#111111" stroke-width="1.2" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-positive-sample-contrastive-loss" ph-role="edge" ph-from="node-positive-sample" ph-to="node-contrastive-loss">
+    <path d="M 862 200 L 886.5 200 L 886.5 536.5 L 818.4 536.5" fill="none" stroke="#16a34a" stroke-width="1.2" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-negative-samples-contrastive-loss" ph-role="edge" ph-from="node-negative-samples" ph-to="node-contrastive-loss">
+    <path d="M 704.2 394 L 588.7 394 L 588.7 560 L 648.4 560" fill="none" stroke="#dc4a2c" stroke-width="1.2" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-distance-weights-contrastive-loss" ph-role="edge" ph-from="node-distance-weights" ph-to="node-contrastive-loss">
+    <path d="M 732.5 499 L 732.5 524.1" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-enhanced-features-rendering" ph-role="edge" ph-from="node-enhanced-features" ph-to="node-rendering">
+    <path d="M 530.3 588 L 553.8 588 L 553.8 646 L 1190 646 L 1190 300 L 1159.9 300" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-render-features-rendering" ph-role="extra-edge" ph-from="extra-render-features" ph-to="node-rendering">
+    <path d="M 1010.8 193.5 L 1010.8 195.3" fill="none" stroke="#111111" stroke-width="1.6" />
+  </g>
+  <g id="edge-rendering-rendered-color" ph-role="edge" ph-from="node-rendering" ph-to="node-rendered-color">
+    <path d="M 1001.7 344.9 L 985.7 366.4" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-rendered-color-color-loss" ph-role="edge" ph-from="node-rendered-color" ph-to="node-color-loss">
+    <path d="M 965.8 467 L 965.8 495.3 L 997.2 495.3" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-gt-pixel-color-loss" ph-role="extra-edge" ph-from="extra-gt-pixel" ph-to="node-color-loss">
+    <path d="M 1127.2 452.5 L 1127.2 495.3 L 1104 495.3" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-contrastive-loss-total-loss" ph-role="edge" ph-from="node-contrastive-loss" ph-to="node-total-loss">
+    <path d="M 818.4 554.6 L 1036.2 554.6" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-color-loss-total-loss" ph-role="edge" ph-from="node-color-loss" ph-to="node-total-loss">
+    <path d="M 1050.6 514.5 L 1050.6 540.2" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="layer-text">
+    <g id="label-feature-extraction" ph-role="title" ph-owner="group-feature-extraction">
+      <text x="271.4" y="41" font-size="20" fill="#ffffff" dominant-baseline="middle" text-anchor="middle" font-weight="bold">Geometry Aware Feature Extraction</text>
+    </g>
+    <g id="label-geocontrast" ph-role="title" ph-owner="group-geocontrast">
+      <text x="719.3" y="41" font-size="20" fill="#ffffff" dominant-baseline="middle" text-anchor="middle" font-weight="bold">GeoContrast</text>
+    </g>
+    <g id="label-rendering" ph-role="title" ph-owner="group-rendering">
+      <text x="1030" y="41" font-size="20" fill="#ffffff" dominant-baseline="middle" text-anchor="middle" font-weight="bold">Rendering and Training</text>
+    </g>
+    <text x="111" y="323" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-source-views">Source views</text>
+    <text x="273.4" y="108.9" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-shared-cnn">Shared CNN</text>
+    <text x="413.1" y="100" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-features">
+      <tspan x="413.1" dy="0">Source-view</tspan>
+      <tspan x="413.1" dy="1.15em">features</tspan>
+    </text>
+    <g id="label-ray-projection" ph-role="label" ph-owner="node-ray-projection">
+      <text x="300" y="256" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle">
+        <tspan x="300" dy="0">Ray</tspan>
+        <tspan x="300" dy="1.1em">projection</tspan>
+      </text>
+    </g>
+    <text x="313.6" y="632" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-cross-view-attention">Cross-view attention</text>
+    <text x="471.5" y="574" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-enhanced-features">
+      <tspan x="471.5" dy="0">Enhanced</tspan>
+      <tspan x="471.5" dy="1.15em">features</tspan>
+    </text>
+    <text x="650.2" y="246" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-pixel-sample">
+      <tspan x="650.2" dy="0">Sampled</tspan>
+      <tspan x="650.2" dy="1.15em">pixel</tspan>
+    </text>
+    <text x="804" y="243" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-positive-sample">Positive sample</text>
+    <text x="793" y="404" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-negative-samples">Negative samples</text>
+    <text x="638.8" y="460" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-distance-weights">
+      <tspan x="638.8" dy="0">Distance</tspan>
+      <tspan x="638.8" dy="1.15em">weights</tspan>
+    </text>
+    <g id="label-contrastive-loss" ph-role="label" ph-owner="node-contrastive-loss">
+      <text x="733.4" y="618" font-size="19" fill="#1a0a06" dominant-baseline="middle" text-anchor="middle" font-weight="bold">Contrastive loss</text>
+    </g>
+    <text x="953.2" y="211.8" font-size="19" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-rendering">Rendering</text>
+    <text x="966.8" y="436" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="node-rendered-color">
+      <tspan x="966.8" dy="0">Rendered</tspan>
+      <tspan x="966.8" dy="1.15em">color</tspan>
+    </text>
+    <text x="1050.6" y="495.8" font-size="19" fill="#1a0a06" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-color-loss">Color loss</text>
+    <g id="label-total-loss" ph-role="label" ph-owner="node-total-loss">
+      <text x="1050.6" y="617.2" font-size="19" fill="#1a0a06" dominant-baseline="middle" text-anchor="middle" font-weight="bold">Total loss</text>
+    </g>
+    <text x="1095.7" y="127" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="extra-render-features">
+      <tspan x="1095.7" dy="0">Enhanced</tspan>
+      <tspan x="1095.7" dy="1.15em">features</tspan>
+    </text>
+    <text x="1127.7" y="420" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="extra-gt-pixel">
+      <tspan x="1127.7" dy="0">Ground-truth</tspan>
+      <tspan x="1127.7" dy="1.15em">pixel</tspan>
+    </text>
+    <text x="588.5" y="108" font-size="16" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-enhanced-features-geocontrast">
+      <tspan x="588.5" dy="0">each</tspan>
+      <tspan x="588.5" dy="1.1em">view</tspan>
+      <tspan x="588.5" dy="1.1em">pair</tspan>
+    </text>
+    <text x="804" y="267" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-pixel-sample-positive-sample">(surface point)</text>
+    <text x="793" y="428" font-size="17" fill="#111111" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-pixel-sample-negative-samples">(points on ray)</text>
+    <text x="851" y="526" font-size="16" fill="#15803d" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-positive-sample-contrastive-loss">pull</text>
+    <text x="616" y="548" font-size="16" fill="#c2410c" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-negative-samples-contrastive-loss">push</text>
+    <g id="label-geo-header" ph-role="label">
+      <text x="733.4" y="84" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle">Enhanced features</text>
+    </g>
+    <g id="label-view-i" ph-role="label">
+      <text x="670" y="113" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle">View <tspan font-style="italic">i</tspan></text>
+    </g>
+    <g id="label-view-j" ph-role="label">
+      <text x="798" y="113" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle">View <tspan font-style="italic">j</tspan></text>
+    </g>
+    <text x="200" y="591" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="end" ph-owner="edge-ray-projection-cross-view-attention">projected points</text>
+    <g id="label-lower-features" ph-role="label">
+      <text x="169.6" y="615" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle">
+        <tspan x="169.6" dy="0">Source-view</tspan>
+        <tspan x="169.6" dy="1.15em">features</tspan>
+      </text>
+    </g>
+  </g>
+</svg>

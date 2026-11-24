@@ -1,0 +1,20 @@
+{
+  "type": "repair",
+  "pack": "20261124-puhao",
+  "at": "2026-11-24T16:14:43+0800",
+  "code": "cf540b9aa69f",
+  "model": "commonstack/anthropic/claude-opus-5-5",
+  "before": 2,
+  "after": 3,
+  "check": "text_overflow",
+  "messages": [
+    "Text 'Frozen / CLIP image / encoder' extends outside its node frame by 4 units.",
+    "Text 'Native' extends outside its node frame by 3 units."
+  ],
+  "ids": [
+    "node-clip-image-encoder",
+    "node-seg-readout"
+  ],
+  "tool": "edit",
+  "changed": 26
+}

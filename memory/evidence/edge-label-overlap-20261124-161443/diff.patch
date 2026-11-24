@@ -1,0 +1,77 @@
+--- r002/figure.svg
++++ r003/figure.svg
+@@ -16,7 +16,7 @@
+   </defs>
+   <rect x="0" y="0" width="1200" height="674" fill="#ffffff" />
+   <g id="decor-panels">
+-    <rect x="0" y="0" width="113" height="266" rx="10" fill="#efefef" transform="scale(1.72 1)" />
++    <rect x="0" y="0" width="194" height="458" rx="10" fill="#efefef" />
+     <rect x="0" y="467" width="194" height="207" rx="10" fill="#efefef" />
+     <rect x="207" y="0" width="993" height="280" rx="12" fill="#ebebeb" />
+     <rect x="213" y="467" width="655" height="207" rx="12" fill="#efefef" />
+@@ -106,16 +106,16 @@
+     <path d="M 324 391.9 L 346.7 391.9 L 346.7 204 L 368.6 204" fill="none" stroke="#e07a62" stroke-width="2.4" marker-end="url(#ph-arrow-4)" />
+   </g>
+   <g id="edge-clip-image-encoder-residual-coverage" ph-role="edge" ph-from="node-clip-image-encoder" ph-to="node-residual-coverage">
+-    <path d="M 261.6 109 L 261.6 78 L 535.5 78" fill="none" stroke="#1a1f34" stroke-width="2" marker-end="url(#ph-arrow)" />
++    <path d="M 261.6 109.5 L 261.6 78 L 535.5 78" fill="none" stroke="#1a1f34" stroke-width="2" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-query-priority-greedy-selection" ph-role="edge" ph-from="node-query-priority" ph-to="node-greedy-selection">
+-    <path d="M 436 235 L 436 274.5 L 896 274.5 L 896 237" fill="none" stroke="#e07a62" stroke-width="2.2" marker-end="url(#ph-arrow-4)" />
++    <path d="M 436 235 L 436 276.5 L 896 276.5 L 896 237" fill="none" stroke="#e07a62" stroke-width="2.2" marker-end="url(#ph-arrow-4)" />
+   </g>
+   <g id="edge-residual-coverage-greedy-selection" ph-role="edge" ph-from="node-residual-coverage" ph-to="node-greedy-selection">
+     <path d="M 706.4 180 L 743.5 180" fill="none" stroke="#1a1f34" stroke-width="2.4" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-greedy-selection-residual-coverage" ph-role="edge" ph-from="node-greedy-selection" ph-to="node-residual-coverage">
+-    <path d="M 762 237 C 754 280, 628 280, 620 237" fill="none" stroke="#1a1f34" stroke-width="2" marker-end="url(#ph-arrow)" />
++    <path d="M 762 237 C 754 283, 628 283, 620 237" fill="none" stroke="#1a1f34" stroke-width="2" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-input-image-native-embeddings" ph-role="edge" ph-from="node-input-image" ph-to="node-native-embeddings">
+     <path d="M 186.6 166.7 L 199.7 166.7 L 199.7 282.5 L 1002.9 282.5 L 1002.9 192.4" fill="none" stroke="#1a1f34" stroke-width="2" marker-end="url(#ph-arrow)" />
+@@ -130,7 +130,7 @@
+     <path d="M 184 427.8 L 213.7 427.8 L 213.7 451.5 L 340 451.5 L 340 405.9 L 375.9 405.9" fill="none" stroke="#1a1f34" stroke-width="2" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-llm-prefix-skipped-layers" ph-role="edge" ph-from="node-llm-prefix" ph-to="node-skipped-layers">
+-    <path d="M 631.8 392.7 L 646.4 392.7" fill="none" stroke="#a0a0aa" stroke-width="1.5" stroke-dasharray="2 2" marker-end="url(#ph-arrow-12)" />
++    <path d="M 631.8 392.7 L 645.3 392.7" fill="none" stroke="#a0a0aa" stroke-width="1.5" stroke-dasharray="2 2" marker-end="url(#ph-arrow-12)" />
+   </g>
+   <g id="edge-llm-prefix-seg-readout" ph-role="edge" ph-from="node-llm-prefix" ph-to="node-seg-readout">
+     <path d="M 619 416 L 619 424 L 852.5 424 L 852.5 392.7 L 876.3 392.7" fill="none" stroke="#020303" stroke-width="3.2" marker-end="url(#ph-arrow-13)" />
+@@ -160,10 +160,10 @@
+     <text x="144" y="83" font-size="23" fill="#000000" dominant-baseline="middle" text-anchor="end" ph-owner="node-input-image">Input image</text>
+     <text x="97" y="315" font-size="23" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-referring-expression">Referring</text>
+     <text x="142" y="341" font-size="23" fill="#000000" dominant-baseline="middle" text-anchor="end" ph-owner="node-referring-expression">expression</text>
+-    <text x="272" y="143.5" font-size="19" fill="#00010a" dominant-baseline="middle" text-anchor="middle" ph-owner="node-clip-image-encoder">
+-      <tspan x="272" dy="0">Frozen</tspan>
+-      <tspan x="272" dy="1.2em">CLIP image</tspan>
+-      <tspan x="272" dy="1.2em">encoder</tspan>
++    <text x="274" y="146" font-size="17.5" fill="#00010a" dominant-baseline="middle" text-anchor="middle" ph-owner="node-clip-image-encoder">
++      <tspan x="274" dy="0">Frozen</tspan>
++      <tspan x="274" dy="1.2em">CLIP image</tspan>
++      <tspan x="274" dy="1.2em">encoder</tspan>
+     </text>
+     <text x="272" y="361" font-size="19.5" fill="#0c0000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-clip-text-encoder">
+       <tspan x="272" dy="0">Frozen</tspan>
+@@ -182,9 +182,9 @@
+     </text>
+     <text x="503.2" y="350.6" font-size="22" fill="#000005" dominant-baseline="middle" text-anchor="middle" ph-owner="node-llm-prefix">LLM layers 1–20</text>
+     <text x="737" y="350.6" font-size="22" fill="#b4b3ba" dominant-baseline="middle" text-anchor="middle" ph-owner="node-skipped-layers">Skipped layers 21–32</text>
+-    <text x="941.6" y="370" font-size="18.5" fill="#000005" dominant-baseline="middle" text-anchor="middle" ph-owner="node-seg-readout">Native</text>
+-    <text x="941.6" y="391" font-size="18.5" fill="#000005" dominant-baseline="middle" text-anchor="middle" ph-owner="node-seg-readout">segmentation</text>
+-    <text x="950" y="412" font-size="18.5" fill="#000005" dominant-baseline="middle" text-anchor="end" ph-owner="node-seg-readout">readout</text>
++    <text x="941.6" y="373" font-size="17" fill="#000005" dominant-baseline="middle" text-anchor="middle" ph-owner="node-seg-readout">Native</text>
++    <text x="941.6" y="392" font-size="17" fill="#000005" dominant-baseline="middle" text-anchor="middle" ph-owner="node-seg-readout">segmentation</text>
++    <text x="950" y="411" font-size="17" fill="#000005" dominant-baseline="middle" text-anchor="end" ph-owner="node-seg-readout">readout</text>
+     <text x="1120" y="379" font-size="22" fill="#000005" dominant-baseline="middle" text-anchor="middle" ph-owner="node-seg-prompt">Segmentation</text>
+     <text x="1112" y="404" font-size="22" fill="#000005" dominant-baseline="middle" text-anchor="end" ph-owner="node-seg-prompt">prompt</text>
+     <text x="510" y="534" font-size="22" fill="#10131c" dominant-baseline="middle" text-anchor="middle" ph-owner="node-dense-encoder">Dense image</text>
+@@ -199,7 +199,7 @@
+       <tspan x="1102" dy="1.2em">segmentation mask</tspan>
+     </text>
+     <text x="97.1" y="495.6" font-size="23" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="extra-dup-input">Input image</text>
+-    <text x="690" y="253" font-size="21" fill="#000104" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-greedy-selection-residual-coverage">update S</text>
++    <text x="691" y="254" font-size="20" fill="#000104" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-greedy-selection-residual-coverage">update S</text>
+     <text x="941" y="314" font-size="20" fill="#000005" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-llm-prefix-seg-readout">Fixed early exit</text>
+     <text x="926" y="338" font-size="20" fill="#000005" dominant-baseline="middle" text-anchor="end" ph-owner="edge-llm-prefix-seg-readout">L20/32:</text>
+     <text x="279.7" y="557.6" font-size="23" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-input-image-dense-encoder">full image</text>

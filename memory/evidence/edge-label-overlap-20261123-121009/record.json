@@ -1,0 +1,19 @@
+{
+  "type": "repair",
+  "pack": "20261123-2303-11052-3",
+  "at": "2026-11-23T12:10:09+0800",
+  "code": "cb7cb26b49df",
+  "model": "commonstack/anthropic/claude-opus-5-5",
+  "before": 8,
+  "after": 9,
+  "check": "edge_label_overlap",
+  "messages": [
+    "The label 'projected points' of edge-ray-projection-cross-view-attention covers node-ray-projection."
+  ],
+  "ids": [
+    "edge-ray-projection-cross-view-attention",
+    "node-ray-projection"
+  ],
+  "tool": "edit",
+  "changed": 6
+}

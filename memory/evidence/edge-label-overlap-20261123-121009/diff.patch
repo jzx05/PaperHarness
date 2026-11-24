@@ -1,0 +1,29 @@
+--- r008/figure.svg
++++ r009/figure.svg
+@@ -124,7 +124,7 @@
+     <path d="M 503.7 190 C 512 196, 529.4 203.5, 529.8 228.2 C 530.2 252.8, 530.3 309.2, 501.5 333.5 C 472.6 357.8, 380.7 367.1, 356.6 373.9" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-ray-projection-cross-view-attention" ph-role="edge" ph-from="node-ray-projection" ph-to="node-cross-view-attention">
+-    <path d="M 205 581.4 L 205 594 L 239.8 594" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
++    <path d="M 205 581.4 L 205 598 L 239.8 598" fill="none" stroke="#111111" stroke-width="1.8" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-ray-projection-features" ph-role="extra-edge" ph-from="node-ray-projection" ph-to="node-features">
+     <path d="M 124.7 410.3 L 355.4 279.6" fill="none" stroke="#111111" stroke-width="1.6" stroke-dasharray="2 3" marker-end="url(#ph-arrow)" />
+@@ -157,7 +157,7 @@
+     <path d="M 732.5 499 L 732.5 524.1" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-enhanced-features-rendering" ph-role="edge" ph-from="node-enhanced-features" ph-to="node-rendering">
+-    <path d="M 530.3 588 L 553.8 588 L 553.8 646 L 1190 646 L 1190 300 L 1159.9 300" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
++    <path d="M 530.3 588 L 553.8 588 L 553.8 646 L 1178.5 646 L 1178.5 300 L 1159.9 300" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-render-features-rendering" ph-role="extra-edge" ph-from="extra-render-features" ph-to="node-rendering">
+     <path d="M 1010.8 193.5 L 1010.8 195.3" fill="none" stroke="#111111" stroke-width="1.6" />
+@@ -252,7 +252,7 @@
+     <g id="label-view-j" ph-role="label">
+       <text x="798" y="113" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle">View <tspan font-style="italic">j</tspan></text>
+     </g>
+-    <text x="200" y="591" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="end" ph-owner="edge-ray-projection-cross-view-attention">projected points</text>
++    <text x="200" y="594.5" font-size="13" fill="#111111" dominant-baseline="middle" text-anchor="end" ph-owner="edge-ray-projection-cross-view-attention">projected points</text>
+     <g id="label-lower-features" ph-role="label">
+       <text x="169.6" y="615" font-size="18" fill="#111111" dominant-baseline="middle" text-anchor="middle">
+         <tspan x="169.6" dy="0">Source-view</tspan>

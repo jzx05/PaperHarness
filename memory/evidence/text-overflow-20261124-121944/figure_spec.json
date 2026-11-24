@@ -1,0 +1,149 @@
+{
+  "title": "Absolute vs. relative similarity in GCL, and the core idea of RelGCL",
+  "reading_direction": "left-to-right",
+  "aspect_ratio": 2.33,
+  "components": [
+    {
+      "id": "node-absolute-similarity",
+      "label": "Absolute similarity",
+      "kind": "other",
+      "ref": "s2",
+      "note": "small node-edge graph: anchor joined to each individual node by its own pull/push line, per-pair check (similar) and cross (dissimilar) marks; caption subtitle 'individual'"
+    },
+    {
+      "id": "node-relative-similarity",
+      "label": "Relative similarity (hop $n$ > hop $>n$)",
+      "kind": "other",
+      "ref": "s3",
+      "note": "same anchor with concentric dashed hop rings; inner ring shaded as one group, outer rings as another; subtitle 'collective'"
+    },
+    {
+      "id": "node-hop-rings",
+      "label": "Anchor node with hop-1 … hop-k rings",
+      "kind": "input",
+      "ref": "s3",
+      "note": "highlighted anchor node at the center of concentric dashed circles, neighbor nodes sitting on each ring, rings tinted from strong (hop-1) to faint (hop-k)"
+    },
+    {
+      "id": "node-collective-similarity",
+      "label": "Collective similarity",
+      "kind": "operation",
+      "ref": "s3",
+      "note": "each ring's nodes pooled into one group bubble with a single summed-similarity bar (sum inside the log), not individual pair lines"
+    },
+    {
+      "id": "node-relgcl-pair",
+      "label": "RelGCL-PAIR: hop n vs. hop n+m",
+      "kind": "module",
+      "ref": "s3",
+      "note": "two single rings bracketed against each other, small grid of pairings 1 vs 2, 1 vs 3, 2 vs 3"
+    },
+    {
+      "id": "node-relgcl-list",
+      "label": "RelGCL-LIST: hop n vs. all later hops",
+      "kind": "module",
+      "ref": "s3",
+      "note": "one ring bracketed against the union of all outer rings (1 vs {2,3,…}, 2 vs {3,…})"
+    },
+    {
+      "id": "node-threshold",
+      "label": "Threshold $\\alpha$",
+      "kind": "operation",
+      "ref": "s3",
+      "note": "ratio bar with a horizontal cap line marked α; shared by both variants"
+    },
+    {
+      "id": "node-loss-pair",
+      "label": "$\\mathcal{L}_{\\text{pair}}$",
+      "kind": "loss",
+      "ref": "s3",
+      "note": "small loss tag"
+    },
+    {
+      "id": "node-loss-list",
+      "label": "$\\mathcal{L}_{\\text{list}}$",
+      "kind": "loss",
+      "ref": "s3",
+      "note": "small loss tag"
+    }
+  ],
+  "relations": [
+    {
+      "source": "node-absolute-similarity",
+      "target": "node-relative-similarity",
+      "label": "vs.",
+      "kind": "optional",
+      "ref": "s2"
+    },
+    {
+      "source": "group-comparison",
+      "target": "group-relgcl",
+      "label": "core idea",
+      "kind": "flow",
+      "ref": "s2"
+    },
+    {
+      "source": "node-hop-rings",
+      "target": "node-collective-similarity",
+      "kind": "flow",
+      "ref": "s3"
+    },
+    {
+      "source": "node-collective-similarity",
+      "target": "node-relgcl-pair",
+      "kind": "flow",
+      "ref": "s3"
+    },
+    {
+      "source": "node-collective-similarity",
+      "target": "node-relgcl-list",
+      "kind": "flow",
+      "ref": "s3"
+    },
+    {
+      "source": "node-relgcl-pair",
+      "target": "node-loss-pair",
+      "kind": "flow",
+      "ref": "s3"
+    },
+    {
+      "source": "node-relgcl-list",
+      "target": "node-loss-list",
+      "kind": "flow",
+      "ref": "s3"
+    },
+    {
+      "source": "node-threshold",
+      "target": "node-loss-pair",
+      "label": "clip",
+      "kind": "flow",
+      "ref": "s3"
+    },
+    {
+      "source": "node-threshold",
+      "target": "node-loss-list",
+      "label": "clip",
+      "kind": "flow",
+      "ref": "s3"
+    }
+  ],
+  "groups": [
+    {
+      "id": "group-comparison",
+      "label": "Absolute vs. relative similarity",
+      "ref": "s2"
+    },
+    {
+      "id": "group-relgcl",
+      "label": "RelGCL",
+      "ref": "s3"
+    }
+  ],
+  "sketch": "",
+  "sketch_differences": [],
+  "image_prompts": [
+    "A wide 21:9 method-overview figure made of two framed stage panels side by side, read left to right, sharing one height and top edge. The left panel, narrower, is titled 'Absolute vs. relative similarity'; the right panel, wider and the visual focus, is titled 'RelGCL'. The message: similarity in graph contrastive learning should be judged collectively per hop, not node by node.\n\nLeft panel: two small node-and-edge graphs stacked, with a small 'vs.' between them. Top, 'Absolute similarity': a highlighted anchor node joined to each nearby node by its own separate line, every line carrying a tiny check (similar) or cross (dissimilar), showing individual pairwise judgement. Bottom, 'Relative similarity (hop n > hop >n)': the same anchor inside concentric dashed rings; the inner ring's nodes are shaded together as one group and the outer rings as another, the inner group drawn as collectively closer.\n\nA short arrow labelled 'core idea' crosses from the left panel into the right panel.\n\nRight panel, left to right: 'Anchor node with hop-1 … hop-k rings', a highlighted anchor at the center of concentric dashed circles with neighbor nodes on each ring, rings fading from hop-1 outward. An arrow leads to 'Collective similarity': each ring's nodes pooled into one rounded group bubble with a single summed-similarity bar per group. From it two arrows fork into two stacked boxes. Upper, 'RelGCL-PAIR: hop n vs. hop n+m': two single rings bracketed against each other, with a tiny grid of pairings 1 vs 2, 1 vs 3, 2 vs 3. Lower, 'RelGCL-LIST: hop n vs. all later hops': one ring bracketed against the merged union of all outer rings. Between them on the right sits 'Threshold α', a small ratio bar with a horizontal cap line marked α. Each variant box flows into its loss tag at the far right, 'ℒ_pair' above and 'ℒ_list' below; two short arrows labelled 'clip' run from 'Threshold α' into both tags.\n\nKeep text to these labels only. No encoder, projection head, or embedding-matrix boxes; no long equations.",
+    "A wide 21:9 method-overview figure drawn in the method's own shape: mirrored branches. At the far left, a narrow framed column titled 'Absolute vs. relative similarity' holds two small node-and-edge graphs, one above the other, with 'vs.' between them. Top, 'Absolute similarity': a highlighted anchor joined to each nearby node by its own line with a tiny check or cross per pair. Bottom, 'Relative similarity (hop n > hop >n)': the same anchor inside concentric dashed rings, inner ring nodes shaded as one group, collectively closer than the outer rings. An arrow labelled 'core idea' leads right into the larger frame titled 'RelGCL'.\n\nInside 'RelGCL', the shared trunk sits at the left-center and is the visual center: 'Anchor node with hop-1 … hop-k rings', a large highlighted anchor in concentric dashed circles with neighbor nodes on each ring, fading outward. It flows into 'Collective similarity', each ring's nodes pooled into one rounded group bubble with one summed-similarity bar each. From there the figure splits into two mirrored branches in two hues, one above and one below a central axis. Upper branch: 'RelGCL-PAIR: hop n vs. hop n+m', two single rings bracketed against each other with a tiny pairing grid 1 vs 2, 1 vs 3, 2 vs 3, ending in the loss tag 'ℒ_pair'. Lower branch, mirrored: 'RelGCL-LIST: hop n vs. all later hops', one ring bracketed against the merged union of all outer rings, ending in the loss tag 'ℒ_list'. On the central axis between the two branch ends sits 'Threshold α', a small ratio bar with a horizontal cap line marked α, sending one short arrow labelled 'clip' up to 'ℒ_pair' and one down to 'ℒ_list'.\n\nOnly these labels as text. No encoder, projection head, or embedding boxes; no long equations.",
+    "A wide 21:9 method-overview figure in two stacked full-width bands, each read left to right, separated by a thin gap. The top band, shorter, has a tab titled 'Absolute vs. relative similarity'; the bottom band, taller and the visual focus, has a tab titled 'RelGCL'.\n\nTop band: two small node-and-edge graphs side by side with 'vs.' between them. Left, 'Absolute similarity': a highlighted anchor joined to each nearby node by its own line, each line with a tiny check (similar) or cross (dissimilar), individual pairwise judgement. Right, 'Relative similarity (hop n > hop >n)': the same anchor inside concentric dashed rings, the inner ring's nodes shaded as one group and drawn collectively closer than the outer rings. A short downward arrow labelled 'core idea' runs from the top band into the bottom band.\n\nBottom band, left to right: 'Anchor node with hop-1 … hop-k rings', a highlighted anchor at the center of concentric dashed circles with neighbor nodes on each ring, fading outward. An arrow to 'Collective similarity': each ring's nodes pooled into one rounded group bubble with a single summed-similarity bar each. Two arrows fork into two stacked boxes: upper 'RelGCL-PAIR: hop n vs. hop n+m', two single rings bracketed against each other with a tiny pairing grid 1 vs 2, 1 vs 3, 2 vs 3; lower 'RelGCL-LIST: hop n vs. all later hops', one ring bracketed against the merged union of all outer rings. To their right, 'Threshold α', a small ratio bar with a horizontal cap line marked α, between the two. Each variant flows into its loss tag at the far right end, 'ℒ_pair' upper and 'ℒ_list' lower, and two short arrows labelled 'clip' run from 'Threshold α' into both tags.\n\nOnly these labels as text. No encoder, projection head, or embedding-matrix boxes; no long equations."
+  ]
+}

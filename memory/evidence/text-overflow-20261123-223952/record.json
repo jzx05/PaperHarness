@@ -1,0 +1,31 @@
+{
+  "type": "repair",
+  "pack": "20261123-tinyloop-2",
+  "at": "2026-11-23T22:39:52+0800",
+  "code": "eef6e0a217cc+dirty",
+  "model": "commonstack/anthropic/claude-sonnet-5-5",
+  "before": 2,
+  "after": 3,
+  "check": "text_overflow",
+  "messages": [
+    "Text 'Observation' extends outside its node frame by 33 units.",
+    "Text 'Latent state' extends outside its node frame by 66 units.",
+    "Text 'Candidate' extends outside its node frame by 30 units.",
+    "Text 'plan' extends outside its node frame by 62 units.",
+    "Text 'Action' extends outside its node frame by 32 units.",
+    "Text 'Encoder' extends outside its node frame by 88 units.",
+    "Text 'Planner' extends outside its node frame by 88 units.",
+    "Text 'Critic' extends outside its node frame by 100 units."
+  ],
+  "ids": [
+    "node-observation",
+    "node-latent-state",
+    "node-candidate-plan",
+    "node-action",
+    "node-encoder",
+    "node-planner",
+    "node-critic"
+  ],
+  "tool": "edit",
+  "changed": 15
+}

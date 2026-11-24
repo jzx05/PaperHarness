@@ -1,0 +1,62 @@
+--- r003/figure.svg
++++ r004/figure.svg
+@@ -99,7 +99,7 @@
+     <path d="M 727 300 L 766 420" fill="none" stroke="#666666" stroke-width="1" stroke-dasharray="5 4" />
+   </g>
+   <g id="callout-query-1" ph-role="extra-edge" ph-from="extra-query-box" ph-to="group-query">
+-    <path d="M 153.4 298 L 100 342.8" fill="none" stroke="#666666" stroke-width="1" stroke-dasharray="5 4" />
++    <path d="M 153.4 298 L 60 342.8" fill="none" stroke="#666666" stroke-width="1" stroke-dasharray="5 4" />
+   </g>
+   <g id="callout-query-2" ph-role="extra-edge" ph-from="extra-query-box" ph-to="group-query">
+     <path d="M 206.4 292 L 330 342.8" fill="none" stroke="#666666" stroke-width="1" stroke-dasharray="5 4" />
+@@ -112,20 +112,14 @@
+     <path d="M 601.5 159 L 633.7 159" fill="none" stroke="#5e6b93" stroke-width="1" />
+     <path d="M 601.5 154.5 L 619 154.5 L 619 148 L 633.7 159 L 619 170 L 619 163.5 L 601.5 163.5 Z" fill="#5e6b93" stroke="none" />
+   </g>
+-  <g id="edge-degraded-image-patching" ph-role="edge" ph-from="node-degraded-image" ph-to="node-patching">
+-    <path d="M 72 252 L 72 342.8" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+-  </g>
+-  <g id="edge-degraded-image-query-box" ph-role="extra-edge" ph-from="node-degraded-image" ph-to="extra-query-box">
++  <g id="edge-degraded-image-patching" ph-role="edge" ph-from="node-degraded-image" ph-to="extra-query-box">
+     <path d="M 72 252 L 72 286 L 153.4 286" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+   </g>
+-  <g id="edge-query-box-task-id" ph-role="extra-edge" ph-from="extra-query-box" ph-to="node-task-id">
++  <g id="edge-global-mlp-task-id" ph-role="edge" ph-from="extra-query-box" ph-to="node-task-id">
+     <path d="M 206.4 286 L 324 286" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+   </g>
+-  <g id="edge-global-mlp-task-id" ph-role="edge" ph-from="node-global-mlp" ph-to="node-task-id">
+-    <path d="M 366 342.8 L 366 304" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+-  </g>
+-  <g id="edge-local-mlp-task-id" ph-role="edge" ph-from="node-local-mlp" ph-to="node-task-id">
+-    <path d="M 386 342.8 L 386 304" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
++  <g id="edge-local-mlp-task-id" ph-role="edge" ph-from="extra-query-box" ph-to="node-task-id">
++    <path d="M 206.4 286 L 324 286" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-task-id-backbone" ph-role="extra-edge" ph-from="node-task-id" ph-to="node-backbone">
+     <path d="M 376.1 268 L 376.1 260.5" fill="none" stroke="#1a1a1a" stroke-width="1.5" />
+@@ -133,11 +127,11 @@
+   <g id="edge-task-id-miniconv" ph-role="edge" ph-from="node-task-id" ph-to="node-miniconv">
+     <path d="M 428 286 L 627 286" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+   </g>
+-  <g id="edge-task-id-weight-pool" ph-role="edge" ph-from="node-task-id" ph-to="node-weight-pool">
+-    <path d="M 414 304 L 414 311 L 766 311" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+-  </g>
+-  <g id="edge-task-id-bias-pool" ph-role="edge" ph-from="node-task-id" ph-to="node-bias-pool">
+-    <path d="M 414 304 L 414 311 L 766 311" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
++  <g id="edge-task-id-weight-pool" ph-role="edge" ph-from="node-task-id" ph-to="node-miniconv">
++    <path d="M 428 286 L 627 286" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
++  </g>
++  <g id="edge-task-id-bias-pool" ph-role="edge" ph-from="node-task-id" ph-to="node-miniconv">
++    <path d="M 428 286 L 627 286" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+   </g>
+   <g id="edge-degraded-c-patching" ph-role="extra-edge" ph-from="extra-degraded-c" ph-to="node-patching">
+     <path d="M 126.1 402.3 L 159.1 402.3" fill="none" stroke="#1a1a1a" stroke-width="1.5" marker-end="url(#ph-arrow)" />
+@@ -236,7 +230,7 @@
+       <text x="591" y="416.5" font-size="17" fill="#000000" text-anchor="middle" dominant-baseline="middle">+ argmax</text>
+     </g>
+     <g id="label-query-box" ph-role="label">
+-      <text x="180.7" y="313" font-size="18" fill="#000000" text-anchor="middle" dominant-baseline="middle">query box</text>
++      <text x="180.7" y="314" font-size="18" fill="#000000" text-anchor="middle" dominant-baseline="middle">query box</text>
+     </g>
+     <g id="label-kernel" ph-role="label">
+       <text x="1025" y="287" font-size="15" fill="#000000" dominant-baseline="middle">Kernel</text>

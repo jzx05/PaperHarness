@@ -1,0 +1,239 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 515" width="1200" height="515" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <linearGradient id="ph-fill-node-perturbation-mask" x1="0.0" y1="0.0" x2="1.0" y2="1.0">
+      <stop offset="0" stop-color="#e2e0d9" />
+      <stop offset="1" stop-color="#fffffe" />
+    </linearGradient>
+    <linearGradient id="ph-fill-node-detection-scores" x1="0.0" y1="1.0" x2="1.0" y2="0.0">
+      <stop offset="0" stop-color="#fafafa" />
+      <stop offset="1" stop-color="#ededec" />
+    </linearGradient>
+    <linearGradient id="ph-fill-node-missed-detections" x1="0.0" y1="0.0" x2="1.0" y2="1.0">
+      <stop offset="0" stop-color="#edf7fc" />
+      <stop offset="1" stop-color="#ffffff" />
+    </linearGradient>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path fill="#4b7ac6" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-2" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+      <path fill="#dbdbdb" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-3" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+      <path fill="#050602" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-4" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="22.8" markerHeight="22.8" orient="auto-start-reverse">
+      <path fill="#c3dfae" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-5" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="11.6" markerHeight="11.6" orient="auto-start-reverse">
+      <path fill="#000400" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-6" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+      <path fill="#4a5568" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-7" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+      <path fill="#c2c2c2" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-8" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12.3" markerHeight="12.3" orient="auto-start-reverse">
+      <path fill="#020202" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-9" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path fill="#c4e0af" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-10" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path fill="#dededd" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-11" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path fill="#030302" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-12" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+      <path fill="#fb8467" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-13" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="17.7" markerHeight="17.7" orient="auto-start-reverse">
+      <path fill="#fae0d5" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-14" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+      <path fill="#fe8263" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="515" fill="#ffffff" />
+  <g id="group-stage-one" ph-role="group">
+    <rect x="5.8" y="52.6" width="578.6" height="460.4" fill="#fefefe" stroke="#050505" stroke-width="1" />
+    <g id="node-lidar" ph-role="node" ph-label="Benign LiDAR $l$">
+      <rect x="457.6" y="383.2" width="127.7" height="122.6" rx="32.5" fill="#fefefe" stroke="none" />
+      <image id="illus-lidar" href="assets/blueprint/illus-lidar.png" x="460.2" y="387" width="125" height="88.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1215,1010,330,230" />
+    </g>
+    <g id="node-perturbation-mask" ph-role="node" ph-label="Perturbation $p$ and mask $M$">
+      <rect x="97.2" y="87.4" width="165.2" height="139.9" rx="40.3" fill="url(#ph-fill-node-perturbation-mask)" stroke="none" />
+      <image id="illus-pert" href="assets/blueprint/illus-pert.png" x="97" y="87.4" width="165.9" height="76.6" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=256,228,438,200" />
+    </g>
+    <g id="node-adversarial-input" ph-role="node" ph-label="Adversarial image $x' = x⊙(1−M)+p⊙M$">
+      <rect x="291.7" y="75.9" width="215.9" height="153.3" rx="22.1" fill="#fefefe" stroke="none" />
+      <image id="illus-adv" href="assets/blueprint/illus-adv.png" x="339" y="75.5" width="108" height="106.9" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=895,197,285,279" />
+    </g>
+    <g id="node-fusion-model" ph-role="node" ph-label="Fusion model">
+      <rect x="463.6" y="230" width="113.6" height="92.6" rx="18.2" fill="#fefefe" stroke="none" />
+      <image id="illus-fusion" href="assets/blueprint/illus-fusion.png" x="468.6" y="231" width="104.9" height="74" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1237,570,277,233" />
+    </g>
+    <g id="node-detection-scores" ph-role="node" ph-label="Detection scores">
+      <rect x="275.4" y="364.4" width="137.1" height="137.6" rx="35.1" fill="#ebebeb" stroke="none" />
+      <rect x="275.4" y="366.7" width="137.1" height="137.6" rx="35.1" fill="url(#ph-fill-node-detection-scores)" stroke="none" ph-frame="true" />
+    </g>
+    <g id="node-losses" ph-role="node" ph-label="$L_{adv}+\lambda L_{mask}$">
+      <rect x="82.5" y="379.3" width="137.2" height="43" rx="4.9" fill="#fcc4b7" stroke="#dededd" stroke-width="0.7" />
+    </g>
+    <g id="node-update" ph-role="node" ph-label="Back-propagation and gradient descent">
+      <rect x="55" y="436.6" width="186" height="37.6" rx="6" fill="#fefefe" stroke="#020202" stroke-width="1.1" />
+    </g>
+  </g>
+  <g id="group-stage-two" ph-role="group">
+    <rect x="758.9" y="5.9" width="435.3" height="507.1" rx="48.9" fill="#fefefe" stroke="#020201" stroke-width="1" />
+    <g id="node-global-sensitivity" ph-role="node" ph-label="Global sensitivity">
+      <path d="M 841.3 152.9 L 773.5 152.9 L 771.6 183.5 L 768.9 184.3 L 772 186.6 L 773.5 223.4 L 834.1 224.9 L 840.9 222.6 Z" fill="#eeedec" stroke="none" />
+      <path d="M 842.4 151.4 L 774.6 151.4 L 772.7 182 L 770.1 182.8 L 773.1 185.1 L 774.6 221.9 L 835.2 223.4 L 842 221.1 Z" fill="#fefefd" stroke="#dedfde" stroke-width="1.2" ph-frame="true" />
+    </g>
+    <g id="node-object-sensitivity" ph-role="node" ph-label="Object sensitivity">
+      <rect x="771.6" y="323.1" width="73.4" height="126" rx="6.3" fill="#fefefe" stroke="#1a1819" stroke-width="3.1" />
+    </g>
+    <g id="node-scene-attack" ph-role="node" ph-label="Scene-oriented attack">
+      <rect x="857" y="68.6" width="139.6" height="171.7" rx="13" fill="#fce4db" stroke="none" />
+      <rect x="854" y="68.6" width="139.6" height="171.7" rx="13" fill="#fce1d5" stroke="none" ph-frame="true" />
+    </g>
+    <g id="node-object-attack" ph-role="node" ph-label="Object-oriented attack">
+      <rect x="857.2" y="298.9" width="139.8" height="169.8" rx="14.3" fill="#fae4da" stroke="none" />
+      <rect x="853.8" y="300" width="139.8" height="169.8" rx="14.3" fill="#fce0d5" stroke="none" ph-frame="true" />
+    </g>
+    <g id="node-projection" ph-role="node" ph-label="Projection $proj_x$">
+      <rect x="1000" y="108.8" width="76" height="115" fill="#fefefe" stroke="none" />
+    </g>
+    <g id="node-missed-detections" ph-role="node" ph-label="False-negative detections">
+      <rect x="1079.3" y="216.6" width="115.2" height="147.8" fill="url(#ph-fill-node-missed-detections)" stroke="#010101" stroke-width="1.1" />
+    </g>
+    <g id="extra-projection-bottom" ph-role="extra">
+      <rect x="1000" y="305" width="76" height="143.7" fill="#fefefe" stroke="none" />
+    </g>
+  </g>
+  <g id="node-scene-images" ph-role="node" ph-label="Multi-view images $x$">
+    <rect x="574.2" y="4.5" width="140" height="110.9" rx="1.9" fill="#fefefe" stroke="#dddddc" stroke-width="1.4" />
+  </g>
+  <g id="node-heatmap" ph-role="node" ph-label="Sensitivity heatmap">
+    <rect x="637.9" y="213.8" width="108.1" height="160.5" rx="13.9" fill="#f0f0f2" stroke="none" />
+    <rect x="637.9" y="216.1" width="108.1" height="160.5" rx="13.9" fill="#fffffe" stroke="#d3d3d3" stroke-width="0.8" ph-frame="true" />
+    <image id="illus-heatmap" href="assets/blueprint/illus-heatmap.png" x="637.1" y="215.3" width="109.8" height="111.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1682,562,290,290" />
+  </g>
+  <g id="edge-scene-images-adversarial-input" ph-role="edge" ph-from="node-scene-images" ph-to="node-adversarial-input">
+    <path d="M 574.2 46 L 390.2 46 L 390.2 75.9" fill="none" stroke="#4b7ac6" stroke-width="1.6" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-perturbation-mask-adversarial-input" ph-role="edge" ph-from="node-perturbation-mask" ph-to="node-adversarial-input">
+    <path d="M 262.3 126.5 L 291.7 126.5" fill="none" stroke="#dbdbdb" stroke-width="2.2" marker-end="url(#ph-arrow-2)" />
+  </g>
+  <g id="edge-adversarial-input-fusion-model" ph-role="edge" ph-from="node-adversarial-input" ph-to="node-fusion-model">
+    <path d="M 507.6 126.5 L 532.2 126.5 L 532.2 230" fill="none" stroke="#050602" stroke-width="2.2" marker-end="url(#ph-arrow-3)" />
+  </g>
+  <g id="edge-lidar-fusion-model" ph-role="edge" ph-from="node-lidar" ph-to="node-fusion-model">
+    <path d="M 522.7 383.2 L 522.7 322.6" fill="none" stroke="#c3dfae" stroke-width="3.8" marker-end="url(#ph-arrow-4)" />
+  </g>
+  <g id="edge-fusion-model-detection-scores" ph-role="edge" ph-from="node-fusion-model" ph-to="node-detection-scores">
+    <path d="M 463.6 306.5 L 439.4 306.5 L 439.4 433 L 412.5 433" fill="none" stroke="#000400" stroke-width="1.9" marker-end="url(#ph-arrow-5)" />
+  </g>
+  <g id="edge-detection-scores-losses" ph-role="edge" ph-from="node-detection-scores" ph-to="node-losses">
+    <path d="M 275.4 398.5 L 219.7 398.5" fill="none" stroke="#4a5568" stroke-width="2.2" marker-end="url(#ph-arrow-6)" />
+  </g>
+  <g id="edge-losses-update" ph-role="edge" ph-from="node-losses" ph-to="node-update">
+    <path d="M 151.1 422.3 L 151.1 436.6" fill="none" stroke="#c2c2c2" stroke-width="2.2" marker-end="url(#ph-arrow-7)" />
+  </g>
+  <g id="edge-update-perturbation-mask" ph-role="edge" ph-from="node-update" ph-to="node-perturbation-mask">
+    <path d="M 55 457.9 L 37.9 457.9 L 37.9 137.9 L 97.2 137.9" fill="none" stroke="#020202" stroke-width="2" marker-end="url(#ph-arrow-8)" />
+  </g>
+  <g id="edge-update-heatmap" ph-role="edge" ph-from="node-update" ph-to="node-heatmap">
+    <path d="M 241 456 L 250 456 L 250 356.4 L 637.9 356.4" fill="none" stroke="#c4e0af" stroke-width="1" marker-end="url(#ph-arrow-9)" />
+  </g>
+  <g id="edge-heatmap-global-sensitivity" ph-role="edge" ph-from="node-heatmap" ph-to="node-global-sensitivity">
+    <path d="M 746 268.2 L 755.7 268.2 L 755.7 187.8 L 771 187.8" fill="none" stroke="#dededd" stroke-width="1" marker-end="url(#ph-arrow-10)" />
+  </g>
+  <g id="edge-heatmap-object-sensitivity" ph-role="edge" ph-from="node-heatmap" ph-to="node-object-sensitivity">
+    <path d="M 746 306.5 L 755.7 306.5 L 755.7 383.2 L 771.6 383.2" fill="none" stroke="#030302" stroke-width="1.1" marker-end="url(#ph-arrow-11)" />
+  </g>
+  <g id="edge-global-sensitivity-scene-attack" ph-role="edge" ph-from="node-global-sensitivity" ph-to="node-scene-attack">
+    <path d="M 845.6 183.9 L 854 183.9" fill="none" stroke="#fb8467" stroke-width="2.2" marker-end="url(#ph-arrow-12)" />
+  </g>
+  <g id="edge-object-sensitivity-object-attack" ph-role="edge" ph-from="node-object-sensitivity" ph-to="node-object-attack">
+    <path d="M 845 383.2 L 853.8 383.2" fill="none" stroke="#4a5568" stroke-width="2.2" marker-end="url(#ph-arrow-6)" />
+  </g>
+  <g id="edge-global-sensitivity-object-attack" ph-role="edge" ph-from="node-global-sensitivity" ph-to="node-object-attack">
+    <path d="M 799.2 225.1 L 799.2 268.2 L 851.1 268.2 L 851.1 421.5 L 853.8 421.5" fill="none" stroke="#fae0d5" stroke-width="3" marker-end="url(#ph-arrow-13)" />
+  </g>
+  <g id="edge-scene-attack-projection" ph-role="edge" ph-from="node-scene-attack" ph-to="node-projection">
+    <path d="M 993.6 183.9 L 1000 183.9" fill="none" stroke="#fe8263" stroke-width="2.2" marker-end="url(#ph-arrow-14)" />
+  </g>
+  <g id="edge-object-attack-projection" ph-role="edge" ph-from="node-object-attack" ph-to="node-projection">
+    <path d="M 993.6 318 L 996 318 L 996 268.2 L 1036 268.2 L 1036 223.8" fill="none" stroke="#4a5568" stroke-width="2.2" marker-end="url(#ph-arrow-6)" />
+  </g>
+  <g id="edge-projection-missed-detections" ph-role="edge" ph-from="node-projection" ph-to="node-missed-detections">
+    <path d="M 1075.8 172.4 L 1090.9 172.4 L 1090.9 216.6" fill="none" stroke="#4a5568" stroke-width="2.2" marker-end="url(#ph-arrow-6)" />
+  </g>
+  <g id="layer-text">
+    <g id="label-stage-one" ph-role="title" ph-owner="group-stage-one">
+      <text x="163.3" y="267.2" font-size="28.2" fill="#000000" dominant-baseline="middle">
+        <tspan x="163.3" dy="0">Stage 1: Sensitivity</tspan>
+        <tspan x="163.3" dy="1.2em">Distribution Recognition</tspan>
+      </text>
+    </g>
+    <g id="label-stage-two" ph-role="title" ph-owner="group-stage-two">
+      <text x="835.9" y="37.1" font-size="28.3" fill="#000000" dominant-baseline="middle">Stage 2: Attack Strategies</text>
+    </g>
+    <text x="644" y="14.8" font-size="14.5" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-scene-images">Multi-view images x</text>
+    <text x="521.4" y="488.9" font-size="17.1" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-lidar">Benign LiDAR l</text>
+    <text x="179.6" y="178.3" font-size="23.1" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-perturbation-mask">
+      <tspan x="179.6" dy="0">Perturbation p</tspan>
+      <tspan x="179.6" dy="1.2em">and mask M</tspan>
+    </text>
+    <text x="399.7" y="189.8" font-size="20" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-adversarial-input">
+      <tspan x="399.7" dy="0">Adversarial image</tspan>
+      <tspan x="399.7" dy="1.2em">x′ = x ⊙ (1 − M) + p ⊙ M</tspan>
+    </text>
+    <text x="520.4" y="307.9" font-size="18.4" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-fusion-model">Fusion model</text>
+    <text x="343.9" y="488.2" font-size="16.8" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-detection-scores">Detection scores</text>
+    <text x="150.9" y="399.9" font-size="20.8" fill="#0c0000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-losses">Ladv + λLmask</text>
+    <text x="147.6" y="443.8" font-size="18" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-update">
+      <tspan x="147.6" dy="0">Back-propagation</tspan>
+      <tspan x="147.6" dy="1.2em">and gradient descent</tspan>
+    </text>
+    <text x="692" y="334.3" font-size="21.1" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-heatmap">
+      <tspan x="692" dy="0">Sensitivity</tspan>
+      <tspan x="692" dy="1.2em">heatmap</tspan>
+    </text>
+    <g id="label-global-sensitivity" ph-role="label" ph-owner="node-global-sensitivity">
+      <text x="807.7" y="112" font-size="21.7" fill="#000000" dominant-baseline="middle" text-anchor="middle">
+        <tspan x="807.7" dy="0">Global</tspan>
+        <tspan x="807.7" dy="1.2em">sensitivity</tspan>
+      </text>
+    </g>
+    <text x="808.3" y="414.5" font-size="14.5" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-object-sensitivity">
+      <tspan x="808.3" dy="0">Object</tspan>
+      <tspan x="808.3" dy="1.2em">sensitivity</tspan>
+    </text>
+    <text x="923.8" y="90.3" font-size="19.1" fill="#030000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-scene-attack">
+      <tspan x="923.8" dy="0">Scene-oriented</tspan>
+      <tspan x="923.8" dy="1.2em">attack</tspan>
+    </text>
+    <text x="923.7" y="430.7" font-size="18.5" fill="#030000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-object-attack">
+      <tspan x="923.7" dy="0">Object-oriented</tspan>
+      <tspan x="923.7" dy="1.2em">attack</tspan>
+    </text>
+    <text x="1033.8" y="128.9" font-size="13.5" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-projection">
+      <tspan x="1033.8" dy="0">Projection</tspan>
+      <tspan x="1033.8" dy="1.2em">projx</tspan>
+    </text>
+    <text x="1136.9" y="331.4" font-size="16.2" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-missed-detections">
+      <tspan x="1136.9" dy="0">False-negative</tspan>
+      <tspan x="1136.9" dy="1.2em">detections</tspan>
+    </text>
+    <text x="1032.8" y="413.8" font-size="13" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="extra-projection-bottom">
+      <tspan x="1032.8" dy="0">Projection</tspan>
+      <tspan x="1032.8" dy="1.2em">projx</tspan>
+    </text>
+    <text x="66" y="276.7" transform="rotate(-90 66 276.7)" font-size="17" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-update-perturbation-mask">update</text>
+    <text x="610" y="288" font-size="16" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-update-heatmap"><tspan x="610" dy="0">after</tspan><tspan x="610" dy="1.15em">conve-</tspan><tspan x="610" dy="1.15em">gence</tspan></text>
+  </g>
+</svg>

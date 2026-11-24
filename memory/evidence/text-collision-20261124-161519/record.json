@@ -1,0 +1,19 @@
+{
+  "type": "repair",
+  "pack": "20261124-puhao",
+  "at": "2026-11-24T16:15:19+0800",
+  "code": "cf540b9aa69f",
+  "model": "commonstack/anthropic/claude-opus-5-5",
+  "before": 3,
+  "after": 4,
+  "check": "text_collision",
+  "messages": [
+    "Texts 'Native' and 'segmentation' overlap.",
+    "Texts 'segmentation' and 'readout' overlap."
+  ],
+  "ids": [
+    "node-seg-readout"
+  ],
+  "tool": "edit",
+  "changed": 10
+}

@@ -1,0 +1,18 @@
+{
+  "type": "repair",
+  "pack": "20261124-2505-05533",
+  "at": "2026-11-24T12:24:20+0800",
+  "code": "846c794fa7e2",
+  "model": "commonstack/anthropic/claude-opus-5-5",
+  "before": 9,
+  "after": 10,
+  "check": "duplicate_ids",
+  "messages": [
+    "IDs must be unique."
+  ],
+  "ids": [
+    "ph-fb29359f5b0713bac-page1"
+  ],
+  "tool": "edit",
+  "changed": 7
+}

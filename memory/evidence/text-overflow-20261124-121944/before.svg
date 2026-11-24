@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 515" width="1200" height="515" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse">
+      <path fill="#020202" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-small" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+      <path fill="#020202" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1200" height="515" fill="#ffffff" />
+  <g id="group-relgcl" ph-role="group">
+    <rect x="2.9" y="212.9" width="1194.6" height="301.1" rx="11" fill="#dce9f7" stroke="#828487" stroke-width="1.3" />
+    <rect x="2.9" y="212.9" width="110" height="31" rx="8" fill="#d6d6d6" stroke="none" />
+    <g id="node-hop-rings" ph-role="node" ph-label="Anchor node with hop-1 … hop-k rings">
+      <rect x="23" y="253.2" width="265.4" height="246.2" rx="37" fill="#f2f2f2" stroke="#838486" stroke-width="1.3" />
+      <image id="illus-hop-rings" href="assets/blueprint/illus-hop-rings.png" x="45.5" y="262.5" width="221.6" height="183.9" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=120,685,585,480" />
+    </g>
+    <g id="node-collective-similarity" ph-role="node" ph-label="Collective similarity">
+      <rect x="343.8" y="240.5" width="248.3" height="259.2" rx="37" fill="#f2f2f2" stroke="#838486" stroke-width="1.3" />
+      <image id="illus-collective" href="assets/blueprint/illus-collective.png" x="345.5" y="272" width="242.4" height="186.4" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=912,718,640,492" /></g>
+    <g id="node-relgcl-pair" ph-role="node" ph-label="RelGCL-PAIR: hop n vs. hop n+m">
+      <rect x="651.8" y="240.5" width="305.9" height="120.9" rx="20" fill="#f2f2f2" stroke="#838486" stroke-width="1.3" />
+      <image id="illus-pair" href="assets/blueprint/illus-pair.png" x="668.6" y="272.8" width="289.8" height="89.3" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1765,712,765,233" />
+    </g>
+    <g id="node-relgcl-list" ph-role="node" ph-label="RelGCL-LIST: hop n vs. all later hops">
+      <rect x="651.8" y="372.4" width="306.6" height="127.4" rx="20" fill="#f2f2f2" stroke="#838486" stroke-width="1.3" />
+      <image id="illus-list" href="assets/blueprint/illus-list.png" x="668.6" y="405.4" width="265.2" height="85.1" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=1765,1058,700,222" />
+    </g>
+    <g id="node-threshold" ph-role="node" ph-label="Threshold $\alpha$">
+      <rect x="1011.2" y="272.6" width="24.6" height="121.1" fill="#cde3bd" stroke="#222222" stroke-width="1.1" />
+      <rect x="1011.75" y="273.15" width="23.5" height="54.6" fill="#f9cdb3" stroke="none" />
+      <line x1="1003" y1="327.7" x2="1036" y2="327.7" stroke="#222222" stroke-width="1.6" stroke-dasharray="5 4" />
+    </g>
+    <g id="node-loss-pair" ph-role="node" ph-label="$\mathcal{L}_{\text{pair}}$">
+      <rect x="1103.3" y="276.2" width="75.6" height="53.1" rx="8.5" fill="#f2f3f2" stroke="#818284" stroke-width="1.3" />
+    </g>
+    <g id="node-loss-list" ph-role="node" ph-label="$\mathcal{L}_{\text{list}}$">
+      <rect x="1103.3" y="411" width="75.7" height="53.2" rx="8.5" fill="#f2f3f3" stroke="#818385" stroke-width="1.3" />
+    </g>
+  </g>
+  <g id="group-comparison" ph-role="group">
+    <rect x="2.9" y="1.8" width="1192.3" height="172.3" rx="11" fill="#f1f1f1" stroke="#929392" stroke-width="1.6" stroke-dasharray="8 6" />
+    <rect x="2.9" y="1.8" width="324" height="37" rx="8" fill="#d6d6d6" stroke="none" />
+    <g id="node-absolute-similarity" ph-role="node" ph-label="Absolute similarity">
+      <rect x="94.7" y="22.2" width="403.4" height="138.7" fill="none" stroke="none" />
+      <image id="illus-absolute-graph" href="assets/blueprint/illus-absolute-graph.png" x="345.5" y="27.6" width="151.5" height="132.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=912,72,400,345" />
+    </g>
+    <g id="node-relative-similarity" ph-role="node" ph-label="Relative similarity (hop $n$ &gt; hop $&gt;n$)">
+      <rect x="762.1" y="15.3" width="386.4" height="159" fill="none" stroke="none" />
+      <image id="illus-relative-rings" href="assets/blueprint/illus-relative-rings.png" x="763.3" y="16.1" width="152.3" height="159.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=2015,42,402,417" />
+    </g>
+  </g>
+  <g id="edge-comparison-relgcl" ph-role="edge" ph-from="group-comparison" ph-to="group-relgcl">
+    <path d="M 600 174.1 L 600 212.9" fill="none" stroke="#020202" stroke-width="4.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-absolute-similarity-relative-similarity" ph-role="edge" ph-from="node-absolute-similarity" ph-to="node-relative-similarity">
+    <path d="M 500 118.8 L 760 118.8" fill="none" stroke="#9a9ea4" stroke-width="1.3" stroke-dasharray="5 4" />
+  </g>
+  <g id="edge-relgcl-pair-loss-pair" ph-role="edge" ph-from="node-relgcl-pair" ph-to="node-loss-pair">
+    <path d="M 957.7 258 L 965.2 258 L 965.2 234.5 L 1141.3 234.5 L 1141.3 276.2" fill="none" stroke="#020202" stroke-width="2.5" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-hop-rings-collective-similarity" ph-role="edge" ph-from="node-hop-rings" ph-to="node-collective-similarity">
+    <path d="M 288.4 369.8 L 343.8 369.8" fill="none" stroke="#020202" stroke-width="4.5" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-collective-similarity-relgcl-pair" ph-role="edge" ph-from="node-collective-similarity" ph-to="node-relgcl-pair">
+    <path d="M 592.1 369.8 L 620.5 369.8 L 620.5 301.6 L 651.8 301.6" fill="none" stroke="#020202" stroke-width="3.6" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-collective-similarity-relgcl-list" ph-role="edge" ph-from="node-collective-similarity" ph-to="node-relgcl-list">
+    <path d="M 592.1 369.8 L 620.5 369.8 L 620.5 436.8 L 651.8 436.8" fill="none" stroke="#020202" stroke-width="3.6" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-relgcl-pair-threshold" ph-role="extra-edge" ph-from="node-relgcl-pair" ph-to="node-threshold">
+    <path d="M 957.7 301.6 L 1011.2 301.6" fill="none" stroke="#020202" stroke-width="3.6" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-threshold-loss-pair" ph-role="edge" ph-from="node-threshold" ph-to="node-loss-pair">
+    <path d="M 1043 301.6 L 1103.3 301.6" fill="none" stroke="#020202" stroke-width="3.6" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-relgcl-list-loss-list" ph-role="edge" ph-from="node-relgcl-list" ph-to="node-loss-list">
+    <path d="M 958.4 436.8 L 1103.3 436.8" fill="none" stroke="#020202" stroke-width="3.6" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="edge-threshold-loss-list" ph-role="edge" ph-from="node-threshold" ph-to="node-loss-list">
+    <path d="M 1023.5 393.7 L 1023.5 436.8 L 1103.3 436.8" fill="none" stroke="#020202" stroke-width="3.6" marker-end="url(#ph-arrow-small)" />
+  </g>
+  <g id="layer-text">
+    <g id="label-relgcl" ph-role="title" ph-owner="group-relgcl">
+      <text x="13.9" y="229" font-size="24.8" fill="#000000" dominant-baseline="middle">RelGCL</text>
+    </g>
+    <g id="label-comparison" ph-role="title" ph-owner="group-comparison">
+      <text x="12.7" y="20.7" font-size="25" fill="#000000" dominant-baseline="middle">Absolute vs. relative similarity</text>
+    </g>
+    <text x="193.6" y="97.2" font-size="25.3" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-absolute-similarity">Absolute similarity</text>
+    <text x="1053.3" y="82" font-size="25.3" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-relative-similarity">Relative similarity</text>
+    <text x="1012" y="111" font-size="25.3" fill="#000000" dominant-baseline="middle" text-anchor="end" ph-owner="node-relative-similarity">(hop</text>
+    <text x="1033" y="111" font-size="25.3" fill="#000000" dominant-baseline="middle" ph-owner="node-relative-similarity">&gt; hop &gt;n)</text>
+    <text x="150.9" y="455" font-size="20.4" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-hop-rings">
+      <tspan x="150.9" dy="0">Anchor node with</tspan>
+      <tspan x="150.9" dy="1.15em">hop-1 … hop-k rings</tspan>
+    </text>
+    <text x="467.9" y="259" font-size="20.5" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-collective-similarity">Collective similarity</text>
+    <text x="804.7" y="256.5" font-size="18" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-relgcl-pair">RelGCL-PAIR: hop n vs. hop n+m</text>
+    <text x="805.1" y="388.5" font-size="18" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-relgcl-list">RelGCL-LIST: hop n vs. all later hops</text>
+    <g id="label-threshold" ph-role="label" ph-owner="node-threshold">
+      <text x="975" y="256" font-size="20" fill="#000000" dominant-baseline="middle">Threshold</text>
+    </g>
+    <text x="1039" y="333" font-size="22" font-style="italic" fill="#000000" dominant-baseline="middle" ph-owner="node-threshold">α</text>
+    <text x="657.7" y="193.1" font-size="22.4" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-comparison-relgcl">core idea</text>
+    <text x="598.8" y="95.3" font-size="29.4" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="edge-absolute-similarity-relative-similarity">vs.</text>
+    <text x="1071.5" y="288" font-size="22" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-threshold-loss-pair">clip</text>
+    <text x="1070" y="423.5" font-size="22" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-threshold-loss-list">clip</text>
+    <g id="label-clip-in" ph-role="label">
+      <text x="984" y="288.5" font-size="22" fill="#000000" dominant-baseline="middle" text-anchor="middle">clip</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,26 @@
+--- r002/figure.svg
++++ r003/figure.svg
+@@ -61,16 +61,15 @@
+     <path d="M942 416 L942 470 L1073 470" fill="none" stroke="#d8efcc" stroke-width="12" marker-end="url(#ph-arrow-g)" />
+   </g>
+   <g id="layer-text">
+-    <text x="85" y="413" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-observation">Observation</text>
+-    <text x="397" y="408" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-latent-state">Latent state</text>
+-    <text x="740" y="414" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-candidate-plan">Candidate</text>
+-    <text x="740" y="446" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-candidate-plan">plan</text>
+-    <text x="1125" y="538" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-action">Action</text>
++    <g id="label-observation" ph-role="label" ph-owner="node-observation"><text x="85" y="413" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle">Observation</text></g>
++    <g id="label-latent-state" ph-role="label" ph-owner="node-latent-state"><text x="397" y="408" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle">Latent state</text></g>
++    <g id="label-candidate-plan" ph-role="label" ph-owner="node-candidate-plan"><text x="740" y="414" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle"><tspan x="740" dy="0">Candidate</tspan><tspan x="740" dy="1.4em">plan</tspan></text></g>
++    <g id="label-action" ph-role="label" ph-owner="node-action"><text x="1125" y="538" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle">Action</text></g>
+     <text x="780" y="126" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="edge-critic-planner">correction signal</text>
+     <text x="942" y="500" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="edge-critic-action">score ≥ threshold</text>
+     <text x="942" y="387" font-size="23" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-critic">score ≥ threshold</text>
+-    <text x="251" y="193" font-size="34" font-weight="bold" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-encoder">Encoder</text>
+-    <text x="661" y="193" font-size="34" font-weight="bold" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-planner">Planner</text>
+-    <text x="997" y="193" font-size="34" font-weight="bold" fill="#111" text-anchor="middle" dominant-baseline="middle" ph-owner="node-critic">Critic</text>
++    <g id="label-encoder" ph-role="label"><text x="251" y="193" font-size="34" font-weight="bold" fill="#111" text-anchor="middle" dominant-baseline="middle">Encoder</text></g>
++    <g id="label-planner" ph-role="label"><text x="661" y="193" font-size="34" font-weight="bold" fill="#111" text-anchor="middle" dominant-baseline="middle">Planner</text></g>
++    <g id="label-critic" ph-role="label"><text x="997" y="193" font-size="34" font-weight="bold" fill="#111" text-anchor="middle" dominant-baseline="middle">Critic</text></g>
+   </g>
+ </svg>

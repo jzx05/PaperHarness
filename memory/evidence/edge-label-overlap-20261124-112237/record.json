@@ -1,0 +1,19 @@
+{
+  "type": "repair",
+  "pack": "20261124-test-5-3",
+  "at": "2026-11-24T11:22:37+0800",
+  "code": "d267e9ce9bb0",
+  "model": "commonstack/anthropic/claude-opus-5-5",
+  "before": 2,
+  "after": 3,
+  "check": "edge_label_overlap",
+  "messages": [
+    "The label 'select' of edge-task-id-weight-pool covers node-task-id."
+  ],
+  "ids": [
+    "edge-task-id-weight-pool",
+    "node-task-id"
+  ],
+  "tool": "edit",
+  "changed": 8
+}

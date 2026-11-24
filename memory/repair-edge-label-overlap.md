@@ -2,9 +2,9 @@
 id: repair-edge-label-overlap
 kind: repair
 key: edge_label_overlap
-status: candidate
+status: verified
 title: Fixing edge_label_overlap
-evidence: edge-label-overlap-20261121-092432
+evidence: edge-label-overlap-20261121-092432, edge-label-overlap-20261123-121009, edge-label-overlap-20261124-112237, edge-label-overlap-20261124-161443
 ---
 
 ## Applies when
@@ -27,3 +27,6 @@ The gate reports `edge_label_overlap` errors, such as:
 ## Evidence
 
 - `edge-label-overlap-20261121-092432`
+- `edge-label-overlap-20261123-121009`
+- `edge-label-overlap-20261124-112237`
+- `edge-label-overlap-20261124-161443`

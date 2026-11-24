@@ -1,0 +1,19 @@
+{
+  "type": "repair",
+  "pack": "20261123-2304-14614-2",
+  "at": "2026-11-23T15:10:54+0800",
+  "code": "cb7cb26b49df",
+  "model": "commonstack/anthropic/claude-sonnet-5-5",
+  "before": 2,
+  "after": 3,
+  "check": "edge_crosses_text",
+  "messages": [
+    "edge-update-perturbation-mask crosses the text 'Back-propagation / and gradien'."
+  ],
+  "ids": [
+    "edge-update-perturbation-mask",
+    "node-update"
+  ],
+  "tool": "edit",
+  "changed": 8
+}

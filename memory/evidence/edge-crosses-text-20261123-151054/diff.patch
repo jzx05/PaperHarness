@@ -1,0 +1,38 @@
+--- r002/figure.svg
++++ r003/figure.svg
+@@ -182,7 +182,7 @@
+     <g id="label-stage-two" ph-role="title" ph-owner="group-stage-two">
+       <text x="835.9" y="37.1" font-size="28.3" fill="#000000" dominant-baseline="middle">Stage 2: Attack Strategies</text>
+     </g>
+-    <text x="644" y="14.8" font-size="15.5" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-scene-images">Multi-view images x</text>
++    <text x="644" y="14.8" font-size="14.5" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-scene-images">Multi-view images x</text>
+     <text x="521.4" y="488.9" font-size="17.1" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-lidar">Benign LiDAR l</text>
+     <text x="179.6" y="178.3" font-size="23.1" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-perturbation-mask">
+       <tspan x="179.6" dy="0">Perturbation p</tspan>
+@@ -195,7 +195,7 @@
+     <text x="520.4" y="307.9" font-size="18.4" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-fusion-model">Fusion model</text>
+     <text x="343.9" y="488.2" font-size="16.8" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="node-detection-scores">Detection scores</text>
+     <text x="150.9" y="399.9" font-size="20.8" fill="#0c0000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-losses">Ladv + λLmask</text>
+-    <text x="147.6" y="443.8" font-size="21.7" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-update">
++    <text x="147.6" y="443.8" font-size="18" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-update">
+       <tspan x="147.6" dy="0">Back-propagation</tspan>
+       <tspan x="147.6" dy="1.2em">and gradient descent</tspan>
+     </text>
+@@ -221,7 +221,7 @@
+       <tspan x="923.7" dy="0">Object-oriented</tspan>
+       <tspan x="923.7" dy="1.2em">attack</tspan>
+     </text>
+-    <text x="1033.8" y="128.9" font-size="16" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-projection">
++    <text x="1033.8" y="128.9" font-size="13.5" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-projection">
+       <tspan x="1033.8" dy="0">Projection</tspan>
+       <tspan x="1033.8" dy="1.2em">projx</tspan>
+     </text>
+@@ -229,7 +229,7 @@
+       <tspan x="1136.9" dy="0">False-negative</tspan>
+       <tspan x="1136.9" dy="1.2em">detections</tspan>
+     </text>
+-    <text x="1032.8" y="413.8" font-size="15.2" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="extra-projection-bottom">
++    <text x="1032.8" y="413.8" font-size="13" fill="#000000" dominant-baseline="middle" text-anchor="middle" font-weight="bold" ph-owner="extra-projection-bottom">
+       <tspan x="1032.8" dy="0">Projection</tspan>
+       <tspan x="1032.8" dy="1.2em">projx</tspan>
+     </text>

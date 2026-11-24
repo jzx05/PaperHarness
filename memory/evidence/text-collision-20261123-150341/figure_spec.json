@@ -1,0 +1,118 @@
+{
+  "title": "Pipeline of ContraNeRF: geometry-aware feature extraction, GeoContrast, and rendering",
+  "reading_direction": "left-to-right",
+  "aspect_ratio": 1.78,
+  "components": [
+    {
+      "id": "node-source-views",
+      "label": "Source views",
+      "kind": "input",
+      "ref": "s3",
+      "note": "3-4 photo thumbnails of one scene, each with a small camera frustum"
+    },
+    {
+      "id": "node-shared-cnn",
+      "label": "Shared CNN",
+      "kind": "module",
+      "ref": "s3",
+      "note": "one trapezoid encoder applied to every view; weight-sharing marker"
+    },
+    {
+      "id": "node-features",
+      "label": "Features $\\mathbf{F}_i$",
+      "kind": "data",
+      "ref": "s3",
+      "note": "one feature-map slab stack per view, pastel blue"
+    },
+    {
+      "id": "node-cross-view-attention",
+      "label": "Cross-view attention",
+      "kind": "module",
+      "ref": "s3",
+      "note": "pixel ray of view i projected as a line of dots onto the other views' feature maps; two stacked MHA stages (over points, then over views)"
+    },
+    {
+      "id": "node-enhanced-features",
+      "label": "Enhanced features $\\mathbf{F}_i'$",
+      "kind": "data",
+      "ref": "s3",
+      "note": "feature slab stacks tinted violet (geometrically enhanced)"
+    },
+    {
+      "id": "node-pixel-p",
+      "label": "Pixel $\\mathbf{p}$",
+      "kind": "data",
+      "ref": "s3",
+      "note": "star marker on view i's feature map"
+    },
+    {
+      "id": "node-positive",
+      "label": "Positive $\\mathbf{q}_+$",
+      "kind": "data",
+      "ref": "s3",
+      "note": "green dot on view j where the ray meets the surface (ground-truth depth)"
+    },
+    {
+      "id": "node-negatives",
+      "label": "Weighted negatives $\\mathbf{q}_-$",
+      "kind": "data",
+      "ref": "s3",
+      "note": "red dots along the projected ray line on view j; dot size/opacity shows weight, smaller near q+"
+    },
+    {
+      "id": "node-contrast-loss",
+      "label": "$\\mathcal{L}_{\\text{contrast}}$",
+      "kind": "loss",
+      "ref": "s3",
+      "note": "small loss tag, orange accent; pull q+ close, push q- away"
+    },
+    {
+      "id": "node-ray-transformer",
+      "label": "Ray transformer",
+      "kind": "module",
+      "ref": "s3",
+      "note": "IBRNet-style; target ray through 3D with sample points, predicts color and density"
+    },
+    {
+      "id": "node-rendered-color",
+      "label": "Rendered color $\\hat{C}(\\mathbf{r})$",
+      "kind": "output",
+      "ref": "s3",
+      "note": "novel-view thumbnail with the rendered pixel highlighted"
+    },
+    {
+      "id": "node-color-loss",
+      "label": "$\\mathcal{L}_{\\text{color}}$",
+      "kind": "loss",
+      "ref": "s3",
+      "note": "small loss tag, orange accent"
+    }
+  ],
+  "relations": [
+    {"source": "node-source-views", "target": "node-shared-cnn", "kind": "flow", "ref": "s3"},
+    {"source": "node-shared-cnn", "target": "node-features", "kind": "flow", "ref": "s3"},
+    {"source": "node-features", "target": "node-cross-view-attention", "kind": "flow", "ref": "s3"},
+    {"source": "node-cross-view-attention", "target": "node-enhanced-features", "kind": "flow", "ref": "s3"},
+    {"source": "node-enhanced-features", "target": "group-geocontrast", "label": "view pair (i, j)", "kind": "flow", "ref": "s3"},
+    {"source": "node-pixel-p", "target": "node-positive", "label": "same surface point", "kind": "flow", "ref": "s3"},
+    {"source": "node-pixel-p", "target": "node-negatives", "label": "projections along ray", "kind": "flow", "ref": "s3"},
+    {"source": "node-positive", "target": "node-contrast-loss", "kind": "flow", "ref": "s3"},
+    {"source": "node-negatives", "target": "node-contrast-loss", "kind": "flow", "ref": "s3"},
+    {"source": "node-enhanced-features", "target": "node-ray-transformer", "kind": "flow", "ref": "s3"},
+    {"source": "node-ray-transformer", "target": "node-rendered-color", "label": "color & density", "kind": "flow", "ref": "s3"},
+    {"source": "node-rendered-color", "target": "node-color-loss", "kind": "flow", "ref": "s3"}
+  ],
+  "groups": [
+    {"id": "group-feature-extraction", "label": "Geometry Aware Feature Extraction", "ref": "s3"},
+    {"id": "group-geocontrast", "label": "GeoContrast", "ref": "s3"},
+    {"id": "group-rendering", "label": "Rendering", "ref": "s3"}
+  ],
+  "sketch": "",
+  "sketch_differences": [],
+  "image_prompts": [
+    "Layout: a pipeline with a zoomed-in inset, 16:9, read left to right. A calm main band across the top shows the whole ContraNeRF pipeline. A large inset below opens up GeoContrast, the method's key idea: features of the same 3D surface point are pulled together across two views, and the other projections along the same ray are pushed apart.\n\nMain band, left to right: 'Source views' is a fanned stack of 3-4 photos of one indoor scene, each with a small camera frustum. Next is 'Shared CNN', a peach trapezoid with a small shared-weights link icon. It produces 'Features F_i', pale-blue stacks of thin feature-map slabs, one per view. 'Cross-view attention' is drawn as a block: a ray from a pixel in view i is projected as a row of small dots onto the other views' feature maps, and two stacked attention stages gather them (first over the points, then over the views). It outputs 'Enhanced features F_i′', slab stacks tinted violet. These feed a violet 'GeoContrast' block (slightly larger, emphasised) and then a peach 'Rendering' block. The Rendering block holds a 'Ray transformer': a target ray drawn through 3D space with sample points, with a small arrow labelled 'color & density'. It leads to 'Rendered color Ĉ(r)', a novel-view thumbnail with one pixel highlighted, and then a small orange loss tag 'ℒ_color'.\n\nInset titled 'GeoContrast', framed in pale lavender and joined to the GeoContrast block by a thin dashed callout funnel. It is the densest region. A small 'view pair (i, j)' label sits at its entry. Two violet feature maps of views i and j stand side by side in light perspective, with a faint 3D ray between them that crosses the scene surface. On view i, 'Pixel p' is a star. Its ray projects onto view j as a line of dots. At the surface crossing is 'Positive q₊', a bright green dot, with an arc labelled 'same surface point'. The other dots on the line are 'Weighted negatives q₋', in red, labelled 'projections along ray', and the red dots nearest q₊ are drawn smaller and fainter to show lower weight. Green pull arrows and red push arrows converge on a small orange loss tag 'ℒ_contrast' at the inset's bottom edge.\n\nPalette: pastel blue for feature extraction, violet for GeoContrast, peach for rendering, green and red only for q₊ and q₋, and orange only for the loss tags. Use soft shadows, gentle gradients and very little text. Leave out all equations, the coarse-to-fine sampling and the attention internals beyond the two stages.",
+    "Layout: three framed stage panels side by side, 16:9, read left to right, sharing a top edge and height. Each panel has a pill-shaped coloured title tab. The figure shows ContraNeRF: geometry-aware features from cross-view attention, sharpened by GeoContrast, which pulls together the same surface point across views and pushes apart the other projections along the ray, and then used to render the novel view.\n\nPanel 1, pastel blue tab 'Geometry Aware Feature Extraction': 'Source views' are 3-4 photos of one indoor scene with small camera frustums. They feed 'Shared CNN', a trapezoid encoder with a shared-weights icon, which gives 'Features F_i', blue feature-slab stacks. 'Cross-view attention' is two tall dashed rounded blocks holding gradient token columns. A thin ray from a pixel of view i is projected as a row of dots onto the other views' feature maps. The panel ends in 'Enhanced features F_i′', violet-tinted slab stacks.\n\nPanel 2, violet tab 'GeoContrast', the widest panel and the visual centre: a short arrow from F_i′ enters it labelled 'view pair (i, j)'. Two violet feature maps of view i and view j stand in light perspective with a faint 3D ray between them. On view i, 'Pixel p' is a star. On view j, its ray becomes a line of dots. 'Positive q₊' is a bright green dot where the ray meets the surface, reached by an arc labelled 'same surface point'. 'Weighted negatives q₋' are red dots along the rest of the line, labelled 'projections along ray', and the dots near q₊ are smaller and fainter. Green pull and red push arrows meet at an orange loss tag 'ℒ_contrast'.\n\nPanel 3, peach tab 'Rendering': F_i′ also flows into the 'Ray transformer', drawn as a target ray through 3D space with coloured sample points, with an arrow labelled 'color & density'. It leads to 'Rendered color Ĉ(r)', a framed novel-view thumbnail with the rendered pixel highlighted, and then an orange loss tag 'ℒ_color'.\n\nUse near-white panel fills, with vivid colour only from the photos, the green and red dots and the orange loss tags. Keep text minimal, with no equations and no sampling details.",
+    "Layout: method-shaped, as two mirrored branches, 16:9. View i runs along the top and view j along the bottom, mirror images of each other, and the exchange between them is the visual centre. The figure shows ContraNeRF: two source views share a CNN, exchange features by cross-view attention, and are trained by GeoContrast, which pulls together the same surface point and pushes apart the other projections along the ray. The enhanced features then go to rendering on the right.\n\nLeft column, 'Source views': a photo of view i on top and view j below, each with a small camera frustum. Each branch runs through a 'Shared CNN', a pale-green trapezoid, and a green double-headed arrow between the two trapezoids marks the shared weights. Each branch yields 'Features F_i', thin slanted pastel-blue 3D slabs. Between the branches, in the centre, is 'Cross-view attention': curved arrows run both ways between the branches, with a row of projected dots on the opposite feature map and two stacked attention stages. Each branch then holds 'Enhanced features F_i′', violet-tinted slabs.\n\nCentre-right, a dashed rounded zone titled 'GeoContrast' spans both branches, with a small 'view pair (i, j)' label where the F_i′ slabs enter it. On the top map, 'Pixel p' is a star. A faint 3D ray drops from it to the bottom map, where it becomes a line of dots. 'Positive q₊' is a bright green dot at the surface point, with an arc labelled 'same surface point'. 'Weighted negatives q₋' are red dots along the line, labelled 'projections along ray', and those near q₊ are smaller and fainter. Green pull and red push arrows meet at a light-cyan loss tag 'ℒ_contrast' with an orange edge.\n\nRight, a peach zone titled 'Rendering': 'Ray transformer' is a target ray through 3D space with sample points, with an arrow labelled 'color & density'. It leads to 'Rendered color Ĉ(r)', a novel-view thumbnail with a highlighted pixel, and a loss tag 'ℒ_color'.\n\nPalette: sage green CNN, blue features, violet enhanced features and GeoContrast, peach rendering, and green and red only for q₊ and q₋. Use dashed navy arrows from the loss tags. Keep text minimal and leave out all equations.",
+    "Layout: two stacked full-width rows, 16:9, each read left to right, with a bold short title in its top-left corner. The figure shows ContraNeRF: cross-view attention makes source-view features geometry-aware, GeoContrast pulls together the same surface point across views and pushes apart the other projections along the ray, and the features render the novel view.\n\nTop row, very pale blue, titled 'Geometry Aware Feature Extraction': 'Source views' is a small mosaic of 3-4 indoor-scene photos with camera frustums. It feeds 'Shared CNN', a pale-green trapezoid with a shared-weights icon, which gives 'Features F_i', blue feature-slab stacks. 'Cross-view attention' is a rounded block where a pixel ray of view i is projected as a row of dots onto the other views' feature maps and two stacked attention stages gather them. The row ends in 'Enhanced features F_i′', violet slab stacks. A vertical arrow drops from F_i′ into the bottom row and splits into two.\n\nBottom row, very pale lavender. On the left and wider, a framed zone titled 'GeoContrast' is the emphasised part, entered by an arrow labelled 'view pair (i, j)'. Inside it, two violet feature maps of view i and view j stand in light perspective with a faint 3D ray between them. 'Pixel p' is a star on view i. On view j the ray becomes a line of dots: 'Positive q₊', a bright green dot at the surface point (arc labelled 'same surface point'), and 'Weighted negatives q₋', red dots along the rest of the line (labelled 'projections along ray'), which grow smaller and fainter near q₊. Pull and push arrows meet at an orange loss tag 'ℒ_contrast'. On the right, a peach zone titled 'Rendering' holds the 'Ray transformer', a pale-blue rounded block with a target ray and sample points, and an arrow labelled 'color & density'. It leads to 'Rendered color Ĉ(r)', a framed novel-view thumbnail with a highlighted pixel, and then an orange loss tag 'ℒ_color'.\n\nUse flat pale fills, with colour only from the photos, the green and red dots and the loss tags. Keep text minimal, with no equations and no sampling details."
+  ]
+}
