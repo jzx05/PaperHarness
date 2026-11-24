@@ -314,7 +314,7 @@ class StyleTools:
 
     @tool
     def induce_style(self, sets: list[Induction]) -> ToolResult:
-        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice.
+        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, vocabulary, richness, finish, lines_and_text, and borrow, all inside it), and `representatives` beside it.
 
         Args:
             sets: One per direction.
