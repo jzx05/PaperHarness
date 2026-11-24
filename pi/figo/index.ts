@@ -14,6 +14,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
+import { split, unquote } from "./args.ts";
 import { Bridge } from "./bridge.ts";
 import { Catalog } from "./catalog.ts";
 import { FigoCommands } from "./commands.ts";
@@ -89,11 +90,6 @@ function inPack(path: string): boolean {
 		if (existsSync(join(dir, "pack.json"))) return true;
 	}
 	return false;
-}
-
-/** Split command arguments, keeping quoted parts (paths with spaces) whole. */
-function split(args: string): string[] {
-	return (args.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((part) => part.replace(/^(["'])(.*)\1$/, "$2"));
 }
 
 export default function figo(pi: ExtensionAPI): void {
@@ -302,7 +298,7 @@ export default function figo(pi: ExtensionAPI): void {
 	});
 
 	const catalog = new Catalog(figoCommand(), ROOT);
-	const commands = new FigoCommands(pi, catalog, figoCommand(), ROOT, split);
+	const commands = new FigoCommands(pi, catalog, figoCommand(), ROOT);
 	commands.register();
 
 	/** What /figo-paper runs on when nothing was typed: a pack to go on with, or a paper or idea. */
@@ -312,7 +308,7 @@ export default function figo(pi: ExtensionAPI): void {
 		const labels = [TYPE, ...packs.map((p) => `Go on with ${p.label}  ·  ${p.description}`)];
 		const picked = await ctx.ui.select("Draw a method figure", labels);
 		if (picked === undefined) return undefined;
-		if (picked === TYPE) return (await ctx.ui.input("Paper or idea"))?.trim() || undefined;
+		if (picked === TYPE) return unquote((await ctx.ui.input("Paper or idea"))?.trim() ?? "").trim() || undefined;
 		return packs[labels.indexOf(picked) - 1].value;
 	}
 
