@@ -278,8 +278,12 @@ def _style(pack: Pack) -> str | None:
             lines += [
                 f"- Direction {c['direction']} (`{c['structure']}`): "
                 + ", ".join(f"`{i}`" for i in c["ids"])
-                + "; shown: "
-                + (" ".join(f"![{n}](exemplars/{n})" for n in c["representatives"]))
+                + "; reference: "
+                + (
+                    f"![{c['reference']}](exemplars/{c['reference']})"
+                    if c.get("reference")
+                    else "none"
+                )
                 for c in records
             ]
         else:

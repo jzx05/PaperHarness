@@ -49,8 +49,12 @@ def test_a_question_needs_two_to_four_options_and_a_recommendation() -> None:
         Question.model_validate(_question(options=["only one"]))
     with pytest.raises(ValidationError):
         Question.model_validate(_question(recommended=3))
-    with pytest.raises(ValidationError):
-        Question.model_validate(_question(options=["a", "b", "c", "d", "e"]))
+    # The agent's list allows four options; the harness's own questions (a
+    # reference picture out of a set) may have more.
+    five = _question(options=["a", "b", "c", "d", "e"])
+    assert len(Question.model_validate(five).options) == 5
+    with pytest.raises(ValidationError, match="at most 4 options"):
+        Questions.model_validate({"questions": [five]})
 
 
 def test_ids_are_unique_and_the_list_is_bounded() -> None:

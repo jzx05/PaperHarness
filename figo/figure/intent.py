@@ -29,6 +29,10 @@ from figo.utils.io import write_json_atomic
 #: Questions one run may ask. A judgement, not a limit anyone should hit: the
 #: asker stops when the spec is decidable, and this only ends a runaway loop.
 MAX_QUESTIONS = 20
+#: Options in a question the agent writes; the harness's own questions (a
+#: reference picture out of a set of up to eight) may have more.
+AGENT_OPTIONS = 4
+OPTIONS_MAX = 9
 
 
 class Question(BaseModel):
@@ -49,7 +53,7 @@ class Question(BaseModel):
     )
     options: list[str] = Field(
         min_length=2,
-        max_length=4,
+        max_length=OPTIONS_MAX,
         description="2 to 4 answers that cover the likely choices; the user may type another.",
     )
     recommended: int = Field(
@@ -93,6 +97,13 @@ class Questions(BaseModel):
         duplicates = sorted({item for item in ids if ids.count(item) > 1})
         if duplicates:
             raise ValueError(f"question ids must be unique: {duplicates}")
+        return self
+
+    @model_validator(mode="after")
+    def _few_options(self) -> Questions:
+        many = [q.id for q in self.questions if len(q.options) > AGENT_OPTIONS]
+        if many:
+            raise ValueError(f"{many}: give at most {AGENT_OPTIONS} options each")
         return self
 
     def get(self, question_id: str) -> Question | None:

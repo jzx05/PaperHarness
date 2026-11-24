@@ -12,8 +12,9 @@ would otherwise copy. The contract governs the look and how richly each
 component is drawn, never how many components there are or where they go;
 that is the spec's.
 
-Each candidate request then carries its own direction's contract as text and
-the two representatives the agent picked. The figures' captions and method
+The user then picks one figure of each set as the reference image, or none
+(:func:`choose_references`). Each candidate request carries its own
+direction's contract as text and that one picture. The figures' captions and method
 text never go in, so the image model takes the look, not the content. The
 sets are copied into the pack (``exemplars/``) when they are kept, with the
 library's analyses, so the pack shows what the model saw even after the
@@ -21,20 +22,22 @@ library changes.
 
 This replaced one exemplar per direction, chosen in the spec session, on
 2026-11-23: on three passed packs the user picked a set-induced blueprint in
-5 of 6 blind choices, the one sending two representatives most often
-(``evaluations/exemplar-ab/results.md``).
+5 of 6 blind choices, the one sending two representatives the agent picked
+(``evaluations/exemplar-ab/results.md``). On 2026-11-24 the two became one
+figure of the user's choice, or none.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
+from figo.figure.intent import Brief, DefaultAsker, Question
 from figo.library.search import contact_sheet, search, search_pool
 from figo.library.store import Exemplar, Library
 from figo.library.taxonomy import Structure, Topic
@@ -48,6 +51,7 @@ from figo.utils.io import (
 )
 
 if TYPE_CHECKING:
+    from figo.figure.intent import Asker
     from figo.pack import Pack
 
 #: Longest side of an exemplar shown to the agent: its palette and drawing
@@ -56,14 +60,14 @@ VIEW_SIDE = 1600
 #: Figures in one direction's set: fewer show no shared style, more make a
 #: contact sheet too small to read. The ``induce-style`` skill asks for six.
 SET_SIZE = (4, 8)
-#: Representatives a direction keeps and sends. Two, so the image model never
-#: copies one figure, and no more, so it does not average them into mush (as
-#: ``style.MAX_REFERENCES``). Sending none did worse in the comparison.
-REPRESENTATIVES = 2
 SET_PROMPT = (
     "The style below is shared by {count} method figures of this layout from "
-    "top-venue papers; two of them are attached. Draw this figure in it."
+    "top-venue papers; {attached}Draw this figure in it."
 )
+ATTACHED = "one of them is attached. "
+#: What the user answers to take no reference picture.
+NO_REFERENCE = "None: no reference image"
+
 SET_GUARD = (
     "Take only the style: draw exactly the modules, arrows, and labels this "
     "figure's brief names, no more, and never copy a reference's modules, "
@@ -78,9 +82,9 @@ PRECEDENCE = (
     "style changes which modules, arrows, and labels the figure has, or the "
     "rules you were given."
 )
-#: Longest side of a representative sent to the image model: a figure's text
+#: Longest side of the reference sent to the image model: a figure's text
 #: and thin lines survive it, and a 9000 px original is not sent whole.
-REPRESENTATIVE_SIDE = 1600
+REFERENCE_SIDE = 1600
 
 
 class Trait(BaseModel):
@@ -139,12 +143,6 @@ class Induction(BaseModel):
         description="The set: exemplar ids of one structure, from find_exemplars.",
     )
     contract: StyleContract
-    representatives: list[str] = Field(
-        min_length=REPRESENTATIVES,
-        max_length=REPRESENTATIVES,
-        description="The set's figures that show the shared style best together, "
-        "for the image model to see.",
-    )
 
 
 @dataclass(frozen=True)
@@ -153,7 +151,8 @@ class ExemplarInput:
 
     #: The set's exemplar ids, joined by commas.
     id: str | None = None
-    #: The representatives, as ``(file name, PNG bytes)``.
+    #: The reference the user picked, as ``(file name, PNG bytes)``; none
+    #: when they took no reference.
     images: tuple[tuple[str, bytes], ...] = ()
     lines: tuple[str, ...] = ()
 
@@ -173,7 +172,9 @@ class ExemplarInputs:
 def exemplar_inputs(pack: Pack) -> ExemplarInputs:
     """Each direction's input, from ``exemplars.json``. A record of the single
     exemplar a pack made before 2026-11-23 is not read: such a pack's
-    candidates are drawn already."""
+    candidates are drawn already. A direction whose ``reference`` is missing
+    (not asked yet, or a pack that kept two representatives) or ``null`` (the
+    user took none) sends no picture."""
     if not pack.exemplars_path.is_file():
         return ExemplarInputs({})
     folder = pack.exemplars_dir
@@ -181,17 +182,24 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
         record["direction"]: ExemplarInput(
             id=",".join(record["ids"]),
             images=tuple(
-                (name, scale_png((folder / name).read_bytes(), max_side=REPRESENTATIVE_SIDE))
-                for name in record["representatives"]
+                (name, scale_png((folder / name).read_bytes(), max_side=REFERENCE_SIDE))
+                for name in [record.get("reference")]
+                if name
             ),
-            lines=_contract_lines(StyleContract(**record["contract"]), len(record["ids"])),
+            lines=_contract_lines(
+                StyleContract(**record["contract"]),
+                len(record["ids"]),
+                attached=bool(record.get("reference")),
+            ),
         )
         for record in read_json(pack.exemplars_path)
         if "contract" in record
     })  # fmt: skip
 
 
-def _contract_lines(contract: StyleContract, count: int) -> tuple[str, ...]:
+def _contract_lines(
+    contract: StyleContract, count: int, *, attached: bool = False
+) -> tuple[str, ...]:
     """The contract as the image request reads it; the evidence stays in the pack."""
     sections = [
         ("Palette", [f"{s.hex}: {s.role}" for s in contract.palette]),
@@ -201,7 +209,7 @@ def _contract_lines(contract: StyleContract, count: int) -> tuple[str, ...]:
         ("Lines and text", [t.what for t in contract.lines_and_text]),
     ]
     return (
-        SET_PROMPT.format(count=count),
+        SET_PROMPT.format(count=count, attached=ATTACHED if attached else ""),
         *(f"{title}:\n{_bullets(items)}" for title, items in sections),
         SET_GUARD,
     )
@@ -308,7 +316,7 @@ class StyleTools:
 
     @tool
     def induce_style(self, sets: list[Induction]) -> ToolResult:
-        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, vocabulary, richness, finish, lines_and_text), and `representatives` beside it.
+        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, vocabulary, richness, finish, lines_and_text). The user picks the reference picture afterwards.
 
         Args:
             sets: One per direction.
@@ -359,8 +367,8 @@ def styles_missing(pack: Pack, directions: int) -> list[int]:
 
 
 def _set_problems(item: Induction, allowed: Mapping[str, Exemplar]) -> list[str]:
-    """Why a set is refused: unknown or repeated figures, mixed structures, a
-    representative outside the set, or a trait fewer than half of it show."""
+    """Why a set is refused: unknown or repeated figures, mixed structures, or
+    a trait fewer than half of it show."""
     if unknown := [i for i in item.ids if i not in allowed]:
         return [f"not in the library: {unknown}"]
     if len(set(item.ids)) < len(item.ids):
@@ -370,11 +378,6 @@ def _set_problems(item: Induction, allowed: Mapping[str, Exemplar]) -> list[str]
     if len(structures) > 1:
         problems.append(f"the set mixes structures {structures}; keep one")
     members = set(item.ids)
-    if (
-        len(set(item.representatives)) < REPRESENTATIVES
-        or not set(item.representatives) <= members
-    ):
-        problems.append(f"representatives must be {REPRESENTATIVES} figures of the set")
     # A trait is shared when at least half the set shows it: 3 of 6, 2 of 4.
     needed = math.ceil(len(item.ids) / 2)
     contract = item.contract
@@ -419,7 +422,6 @@ def keep(pack: Pack, library: Library, sets: list[Induction]) -> None:
             "structure": members[0].structure,
             "papers": [e.paper for e in members],
             "images": [names[i] for i in item.ids],
-            "representatives": [names[i] for i in item.representatives],
             "contract": item.contract.model_dump(),
         })  # fmt: skip
         analysis.append(
@@ -428,7 +430,7 @@ def keep(pack: Pack, library: Library, sets: list[Induction]) -> None:
             + "\n".join(f"![{i}]({names[i]})" for i in item.ids)
             + "\n\n"
             + "\n".join(_contract_lines(item.contract, len(item.ids))[1:-1])
-            + f"\n\nRepresentatives: {', '.join(item.representatives)}\n\n"
+            + "\n\n"
             + "\n\n".join(f"### `{e.id}`\n\n{e.analysis.strip()}" for e in members)
         )
     write_json_atomic(pack.exemplars_path, records)
@@ -444,3 +446,73 @@ def _clear(pack: Pack) -> Path:
     for old in folder.glob("set-*.png"):
         old.unlink()
     return folder
+
+
+def choose_references(
+    pack: Pack,
+    asker: Asker | None,
+    events: Callable[[str, Any], None] | None = None,
+) -> None:
+    """Let the user pick, per direction, the one figure of its set that goes to
+    the image model as the reference picture, or none.
+
+    The answer is stored as ``reference`` in ``exemplars.json`` (a file name,
+    or ``null`` for none), so a resumed run does not ask again; keeping a new
+    set (:func:`keep`) drops it. The recommended figure is the one most traits
+    of the contract cite. Without an asker the recommended one is taken.
+    """
+    if not pack.exemplars_path.is_file():
+        return
+    records = read_json(pack.exemplars_path)
+    changed = False
+    for record in records:
+        if "contract" not in record or "reference" in record:
+            continue
+        support = _support(record)
+        best = max(range(len(record["ids"])), key=lambda n: (support[n], -n))
+        question = Question(
+            id=f"q-reference-{record['direction']}",
+            question=f"Direction {record['direction']} ({record['structure']}): which "
+            "figure should the image model see as the style reference?",
+            why="The shared style is written in the prompt either way; the picture "
+            "shows it, and the model copies a lone picture's quirks too.",
+            options=[
+                f"{number}: {exemplar_id} (cited by {support[number - 1]} traits)"
+                for number, exemplar_id in enumerate(record["ids"], 1)
+            ]
+            + [NO_REFERENCE],
+            recommended=best,
+            images=[str(pack.exemplars_dir / name) for name in record["images"]],
+        )
+        answer = (asker or DefaultAsker()).ask(question, accepted=Brief())
+        picked = answer.option if answer.option is not None else best
+        record["reference"] = (
+            record["images"][picked] if picked < len(record["images"]) else None
+        )
+        changed = True
+        if events is not None:
+            events(
+                "reference",
+                {"direction": record["direction"], "image": record["reference"]},
+            )
+    if changed:
+        write_json_atomic(pack.exemplars_path, records)
+
+
+def _support(record: dict[str, Any]) -> list[int]:
+    """How many traits of the direction's contract cite each figure of its set."""
+    contract = StyleContract(**record["contract"])
+    cited = [
+        t.evidence
+        for t in (
+            *contract.vocabulary,
+            *contract.richness,
+            *contract.finish,
+            *contract.lines_and_text,
+        )
+    ]
+    cited += [s.evidence for s in contract.palette]
+    return [
+        sum(exemplar_id in evidence for evidence in cited)
+        for exemplar_id in record["ids"]
+    ]

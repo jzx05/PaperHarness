@@ -11,14 +11,14 @@ import pytest
 from figo.canvas.geometry import BBox
 from figo.cli.main import main
 from figo.figure.blueprint import make_candidates, screen
-from figo.figure.exemplars import Induction, StyleTools
+from figo.figure.exemplars import Induction, StyleTools, choose_references
 from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.style_toolkit import StyleToolkit
 from figo.imagegen import ImageSettings
 from figo.library.store import Exemplar, Library
 from figo.ocr import TextBox
 from figo.pack import Pack
-from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER
+from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, Replies
 
 DEMO_SPEC = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
 PNG = (DEMO_DIR / "blueprint.png").read_bytes()
@@ -69,7 +69,7 @@ def _induction(direction: int = 1, **changes: Any) -> dict[str, Any]:
         **changes.pop("contract", {}),
     }
     return {"direction": direction, "ids": PANELS, "contract": contract,
-            "representatives": PANELS[:2], **changes}  # fmt: skip
+            **changes}  # fmt: skip
 
 
 def _settings(directions: int = 1) -> ImageSettings:
@@ -117,10 +117,6 @@ def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) ->
         contract={"finish": [_trait("soft shadows", [*PANELS[:3], "a/loop"])]}
     )
     assert "mixes structures" in refusal(ids=[*PANELS[:5], "a/loop"])
-    assert "representatives must be 2 figures of the set" in refusal(
-        representatives=[PANELS[0], "a/loop"]
-    )
-    assert "representatives must be 2" in refusal(representatives=[PANELS[0]] * 2)
     assert "not in the library" in refusal(ids=[*PANELS[:5], "a/nope"])
     with pytest.raises(ValueError):  # too few to share anything
         Induction(**_induction(ids=PANELS[:3]))
@@ -147,7 +143,9 @@ def test_the_set_and_its_contract_are_kept_in_the_pack(make_pack, tmp_path) -> N
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["ids"] == PANELS
     assert record["structure"] == "stage_panels"
-    assert record["representatives"] == ["set-1-1.png", "set-1-2.png"]
+    assert (
+        "representatives" not in record and "reference" not in record
+    )  # not asked yet
     assert sorted(p.name for p in pack.exemplars_dir.glob("set-*.png")) == [
         f"set-1-{n}.png" for n in range(1, 7)
     ]
@@ -158,7 +156,7 @@ def test_the_set_and_its_contract_are_kept_in_the_pack(make_pack, tmp_path) -> N
     assert (pack.exemplars_dir / "set-1-1.png").read_bytes() == PNG
 
 
-def test_each_direction_sends_its_own_contract_and_representatives(
+def test_each_direction_sends_its_own_contract_and_reference(
     make_pack, tmp_path, fake_image_model
 ) -> None:
     spec = {**DEMO_SPEC, "image_prompts": [
@@ -167,17 +165,19 @@ def test_each_direction_sends_its_own_contract_and_representatives(
     ]}  # fmt: skip
     pack = make_pack(spec)
     tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=2)
-    second = _induction(2, representatives=PANELS[4:])
+    second = _induction(2)
     assert not tools.induce_style(
         [Induction(**_induction()), Induction(**second)]
     ).is_error
+    # The user picks figure 2 for direction 1 and figure 5 for direction 2.
+    choose_references(pack, Replies(1, 4))
     records = make_candidates(pack, load_spec(pack.spec_path), _settings(2))
     calls = sorted(fake_image_model, key=lambda c: "Stage panels:" in c["prompt"])
-    assert [n for n, _ in calls[0]["references"]] == ["set-1-1.png", "set-1-2.png"]
-    assert [n for n, _ in calls[1]["references"]] == ["set-2-5.png", "set-2-6.png"]
+    assert [n for n, _ in calls[0]["references"]] == ["set-1-2.png"]
+    assert [n for n, _ in calls[1]["references"]] == ["set-2-5.png"]
     prompt = calls[0]["prompt"]
     assert (
-        "shared by 6 method figures" in prompt and "two of them are attached" in prompt
+        "shared by 6 method figures" in prompt and "one of them is attached" in prompt
     )
     assert "- #dbe8f7: stage fills" in prompt
     assert "For this figure" not in prompt  # the prompt says what is drawn
@@ -204,11 +204,12 @@ def test_the_users_own_style_wins_over_the_shared_one(
         )
     tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=1)
     tools.induce_style([Induction(**_induction())])
+    choose_references(pack, None)  # no asker: the recommended figure
     make_candidates(pack, load_spec(pack.spec_path), _settings())
     (call,) = fake_image_model
     assert "Where looks differ, follow this order" in call["prompt"]
     assert call["prompt"].rstrip().endswith("the rules you were given.")
-    assert [n for n, _ in call["references"]][-2:] == ["set-1-1.png", "set-1-2.png"]
+    assert [n for n, _ in call["references"]][-1] == "set-1-1.png"
 
 
 def test_screening_counts_text_the_spec_does_not_name() -> None:
@@ -301,10 +302,10 @@ def test_the_default_look_comes_only_when_no_style_does(
     assert "COMPOSITION" in fake_image_model[1]["system"]
 
 
-def test_a_representative_is_scaled_before_it_goes_to_the_image_model(
+def test_the_reference_is_scaled_before_it_goes_to_the_image_model(
     make_pack, tmp_path, fake_image_model
 ) -> None:
-    from figo.figure.exemplars import REPRESENTATIVE_SIDE
+    from figo.figure.exemplars import REFERENCE_SIDE
     from figo.utils.images import open_rgb
     from tests.unit_tests.helpers import make_png
 
@@ -315,9 +316,10 @@ def test_a_representative_is_scaled_before_it_goes_to_the_image_model(
     (pack.exemplars_dir / "set-1-1.png").write_bytes(
         make_png(4000, 1000, (200, 220, 240))
     )
+    choose_references(pack, Replies(0))
     make_candidates(pack, load_spec(pack.spec_path), _settings())
     sent = dict(fake_image_model[0]["references"])
-    assert max(open_rgb(sent["set-1-1.png"]).size) == REPRESENTATIVE_SIDE
+    assert max(open_rgb(sent["set-1-1.png"]).size) == REFERENCE_SIDE
     # The pack keeps the original.
     assert open_rgb((pack.exemplars_dir / "set-1-1.png").read_bytes()).width == 4000
 
@@ -339,7 +341,7 @@ def test_the_style_session_sees_the_users_preferences(
     assert "liked:" not in user
 
 
-def test_a_redraw_sends_the_representatives_its_prompt_names(
+def test_a_redraw_sends_the_reference_its_prompt_names(
     make_pack, tmp_path, fake_image_model
 ) -> None:
     from figo.figure.blueprint import choose_blueprint
@@ -350,10 +352,93 @@ def test_a_redraw_sends_the_representatives_its_prompt_names(
         [Induction(**_induction())]
     )
     spec = load_spec(pack.spec_path)
+    choose_references(pack, Replies(2))
     make_candidates(pack, spec, _settings())
     # One candidate: option 1 is "draw again", then the user takes the first.
     choose_blueprint(pack, spec, _settings(), Replies(1, 0))
     first, redraw = fake_image_model
-    assert "two of them are attached" in redraw["prompt"]
+    assert "one of them is attached" in redraw["prompt"]
     assert redraw["references"] == first["references"]
-    assert [n for n, _ in redraw["references"]] == ["set-1-1.png", "set-1-2.png"]
+    assert [n for n, _ in redraw["references"]] == ["set-1-3.png"]
+
+
+def test_the_user_may_take_no_reference_picture(
+    make_pack, tmp_path, fake_image_model
+) -> None:
+    pack = make_pack(DEMO_SPEC)
+    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    asker = Replies(6)  # the last option: none
+    choose_references(pack, asker)
+    question = asker.questions[0]
+    assert (
+        question.options[-1] == "None: no reference image"
+        and len(question.options) == 7
+    )
+    assert question.recommended == 0 and len(question.images) == 6
+    (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
+    assert record["reference"] is None
+    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    (call,) = fake_image_model
+    assert call["references"] == []
+    assert (
+        "attached" not in call["prompt"]
+        and "shared by 6 method figures" in call["prompt"]
+    )
+    # A contract still comes with the request, so the default look stays out.
+    assert "DEFAULT LOOK" not in call["system"]
+
+
+def test_the_recommended_reference_is_the_one_most_traits_cite(
+    make_pack, tmp_path
+) -> None:
+    pack = make_pack(DEMO_SPEC)
+    # The first figures are cited by the base traits and by these as well.
+    contract = {"finish": [_trait("soft shadows", PANELS[:4]),
+                           _trait("pale zones", PANELS[:1] + PANELS[4:])]}  # fmt: skip
+    result = StyleTools(
+        pack, _library(tmp_path), own_paper="", directions=1
+    ).induce_style([Induction(**_induction(contract=contract))])
+    assert not result.is_error, result.data
+    asker = Replies("")
+    choose_references(pack, asker)
+    question = asker.questions[0]
+    counts = [int(o.split("cited by ")[1].split()[0]) for o in question.options[:6]]
+    assert counts[0] > counts[-1]  # the figures differ in support
+    # The recommendation is the best supported, the first of equals.
+    assert question.recommended == counts.index(max(counts))
+
+
+def test_a_stored_reference_is_not_asked_again_and_a_new_set_clears_it(
+    make_pack, tmp_path
+) -> None:
+    pack = make_pack(DEMO_SPEC)
+    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=1)
+    tools.induce_style([Induction(**_induction())])
+    choose_references(pack, Replies(1))
+    asker = Replies()  # would raise if asked
+    choose_references(pack, asker)
+    assert asker.questions == []
+    (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
+    assert record["reference"] == "set-1-2.png"
+    tools.induce_style([Induction(**_induction())])
+    (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
+    assert "reference" not in record
+
+
+def test_a_pack_that_kept_representatives_sends_no_picture(
+    make_pack, tmp_path, fake_image_model
+) -> None:
+    pack = make_pack(DEMO_SPEC)
+    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    path = pack.exemplars_path
+    (record,) = json.loads(path.read_text(encoding="utf-8"))
+    record["representatives"] = ["set-1-1.png", "set-1-2.png"]
+    record["contract"]["borrow"] = ["x", "y", "z"]
+    path.write_text(json.dumps([record]), encoding="utf-8")
+    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    (call,) = fake_image_model
+    assert call["references"] == [] and "attached" not in call["prompt"]

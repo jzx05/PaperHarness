@@ -35,7 +35,7 @@ from typing import Any
 from figo.canvas.render import Renderer
 from figo.evaluation.result import RunRecord
 from figo.figure.blueprint import choose_blueprint, make_candidates
-from figo.figure.exemplars import styles_missing
+from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.export import copy_into_project, export_figure
 from figo.figure.intent import Asker
 from figo.figure.liked import refresh_liked_summary
@@ -375,6 +375,8 @@ def run(
             _end("style", events)
         if stop_after_style:
             return pack.status
+        # The user's pick of each direction's reference picture, once per set.
+        choose_references(pack, agent.asker, events)
     if pack.chosen is None:
         _enter("blueprint", events)
         make_blueprint(pack, spec, images, agent.asker, events=events)
