@@ -15,6 +15,7 @@ from figo.canvas.render import Renderer
 from figo.canvas.svg import annotate_indices, canvas_box, parse_tree
 from figo.figure.drawio import to_drawio
 from figo.figure.drawio_check import check as check_drawio
+from figo.figure.drawio_engine import attach_labels
 from figo.pack import DELIVERABLES, Pack
 from figo.utils.io import write_bytes_atomic, write_text_atomic
 from figo.utils.logging import get_logger
@@ -60,7 +61,7 @@ def export_figure(
         written.append(pack.relative(pack.figure_png_path))
     if not output.measured:
         return written, []
-    drawio = to_drawio(source, output.measured, pack.root)
+    drawio = attach_labels(renderer, to_drawio(source, output.measured, pack.root))
     write_text_atomic(pack.figure_drawio_path, drawio)
     written.append(pack.relative(pack.figure_drawio_path))
     canvas, _ = canvas_box(parse_tree(source))

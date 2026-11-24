@@ -365,15 +365,44 @@ class Renderer:
         Args:
             base_dir: Where the page is written, so its relative links resolve.
         """
+
+        def shoot(page: Any) -> bytes:
+            x, y = page.evaluate(origin)
+            # full_page: the origin may push the clip past the viewport.
+            clip = {"x": x, "y": y, "width": width, "height": height}
+            return page.screenshot(clip=clip, full_page=True)
+
         return self._call(
-            self._screenshot_page, html, base_dir, (width, height), ready, origin,
-            timeout_ms,
+            self._on_page, html, base_dir, (width, height), ready, timeout_ms, shoot
+        )
+
+    def evaluate_page(
+        self,
+        html: str,
+        expression: str,
+        arg: Any = None,
+        *,
+        base_dir: Path,
+        ready: str = "true",
+        timeout_ms: int = 30_000,
+    ) -> Any:
+        """Load an HTML page and, once ``ready`` is true, the JSON value of the
+        JavaScript ``expression`` (a function, called with ``arg``); ``None``
+        if the page fails or never gets ready.
+
+        Args:
+            base_dir: Where the page is written, so its relative links resolve.
+        """
+        return self._call(
+            self._on_page, html, base_dir, (1280, 800), ready, timeout_ms,
+            lambda page: page.evaluate(expression, arg),
         )  # fmt: skip
 
-    def _screenshot_page(
+    def _on_page(
         self, html: str, base_dir: Path, size: tuple[int, int], ready: str,
-        origin: str, timeout_ms: int,
-    ) -> bytes | None:  # fmt: skip
+        timeout_ms: int, action: Callable[[Any], T],
+    ) -> T | None:  # fmt: skip
+        """``action`` on a loaded page that got ready; ``None`` on any failure."""
         self._ensure_browser()
         temporary = base_dir / f".ph-page-{uuid.uuid4().hex}.html"
         temporary.write_text(html, encoding="utf-8")
@@ -383,10 +412,7 @@ class Renderer:
             page.goto(temporary.as_uri())
             page.wait_for_function(ready, timeout=timeout_ms)
             page.evaluate(FONTS_READY_JS)
-            x, y = page.evaluate(origin)
-            # full_page: the origin may push the clip past the viewport.
-            clip = {"x": x, "y": y, "width": width, "height": height}
-            return page.screenshot(clip=clip, full_page=True)
+            return action(page)
         except Exception:
             return None
         finally:
