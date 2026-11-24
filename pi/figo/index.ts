@@ -196,7 +196,7 @@ export default function figo(pi: ExtensionAPI): void {
 	function shown(type: string, data: any): void {
 		if (type === "stage" && !data.done) status(data.stage);
 		else if (type === "drawing") {
-			drawing = new Drawing(data.total, data.models);
+			drawing = new Drawing(data.total, data.models, data.what);
 			showDrawing();
 		} else if (type === "candidate" && drawing) {
 			drawing.update(data);
@@ -259,22 +259,23 @@ export default function figo(pi: ExtensionAPI): void {
 	}
 
 	/** figo's visual review, with pi's selected model; the points go back to figo. */
-	async function reviewed({ prompt, files }: { prompt: string; files: Attached[] }): Promise<string> {
+	async function reviewed({ prompt, files, title }: { prompt: string; files: Attached[]; title?: string }): Promise<string> {
 		if (!ui) throw new Error("no session to ask in");
 		const reply = await consult(ui, prompt, files);
 		spent += reply.cost;
-		note(pi, { title: "Visual review", markdown: bullets(reply.text) });
+		note(pi, { title: title ?? "Visual review", markdown: bullets(reply.text) });
 		status(step);
 		return reply.text;
 	}
 
-	function start(argv: string[], cwd: string): void {
+	/** Run figo as the task beside this session; `command` (figo-paper, figo-edit) continues it. */
+	function start(argv: string[], cwd: string, command = "figo-paper", first = "preparing the paper"): void {
 		stopping = false;
 		packRoot = pack = "";
 		spent = 0;
 		const task = new Bridge(figoCommand(), argv, cwd, { pack: opened, session, ask: asked, consult: reviewed }, notified);
 		bridge = task;
-		status("preparing the paper");
+		status(first);
 		void task.exited.then((code) => {
 			bridge = undefined;
 			const midPhase = phase !== undefined;
@@ -286,7 +287,7 @@ export default function figo(pi: ExtensionAPI): void {
 			if (midPhase && ui && !ui.isIdle()) ui.abort();
 			endDrawing();
 			status(undefined);
-			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/figo-paper ${packRoot} continues from here`] : [] });
+			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/${command} ${packRoot} continues from here`] : [] });
 			else if (code !== 0) note(pi, { title: `figo failed (exit ${code})`, lines: task.tail() });
 		});
 	}
@@ -337,6 +338,18 @@ export default function figo(pi: ExtensionAPI): void {
 			}
 			recap = resuming && previous !== current;
 			start([...(resuming ? ["resume", path] : ["new", input]), ...options, "--planner", "pi"], ctx.cwd);
+		},
+	});
+
+	pi.registerCommand("figo-edit", {
+		description: "Edit an image with gpt-image, or go on with an edit pack: /figo-edit <image | edit pack>",
+		handler: async (args, ctx) => {
+			ui = ctx;
+			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it.", "warning");
+			const typed = split(args);
+			const input = typed[0] ?? unquote((await ctx.ui.input("Image to edit (PNG or JPEG), or an edit pack"))?.trim() ?? "").trim();
+			if (!input) return;
+			start(["edit", input, ...typed.slice(1), "--planner", "pi"], ctx.cwd, "figo-edit", "opening the image");
 		},
 	});
 

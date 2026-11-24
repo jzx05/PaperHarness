@@ -43,7 +43,7 @@ def test_figo_commands_and_choices_print_json(isolated_home, capsys) -> None:
     assert main(["commands"]) == 0
     groups = json.loads(capsys.readouterr().out)
     assert [g["name"] for g in groups] == [
-        "pack", "Imager", "icons", "memory", "batch", "eval", "library",
+        "pack", "Imager", "Editer", "icons", "memory", "batch", "eval", "library",
         "doctor",
     ]  # fmt: skip
     assert all(g["help"] and g["actions"] for g in groups)

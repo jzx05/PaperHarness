@@ -1,0 +1,155 @@
+"""The edit pack: one directory per image being edited.
+
+Layout::
+
+    <packs>/<YYYYMMDD>-edit-<name>/
+      edit.json         the versions, latest last, each with the round and the
+                        attempt that made it; every round's request and how it
+                        ended (kept, discarded, failed, cancelled)
+      versions/vN.png   v0 is the original as PNG; each kept edit adds one
+      rounds/N/         one edit round:
+        plan.json, questions.json   the agent's: its plan and its questions
+        round.json                  figo's record (:class:`RoundRecord`): the
+                                    answers, the confirmations, every attempt
+        regions.png                 the plan's regions, numbered
+        request/                    what every attempt sends: the prompt, and
+                                    the canvas if the image was scaled or padded
+        N.png, N-raw.png            attempt N pasted back, and as the model gave it
+      .figo/            figo.log; runs/round<N>-plan/: each plan session's
+                        prompts, tools, transcript, and result
+
+Its metadata is ``edit.json``, not ``pack.json``, so the figure task's
+commands and pickers never take an edit pack for one of theirs.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from figo import __version__
+from figo.pack import new_pack_dir
+from figo.session.history import RevisionHistory
+from figo.tools.common import png_bytes
+from figo.utils.clock import now
+from figo.utils.io import read_json, write_bytes_atomic, write_json_atomic
+
+META_NAME = "edit.json"
+
+
+class EditPack:
+    """Paths and versions of one edit."""
+
+    def __init__(self, root: Path, meta: dict[str, Any]) -> None:
+        self.root = root.resolve()
+        self.meta = meta
+
+    @staticmethod
+    def is_pack(path: Path) -> bool:
+        return (path / META_NAME).is_file()
+
+    @classmethod
+    def open(cls, root: Path) -> EditPack:
+        if not cls.is_pack(root):
+            raise FileNotFoundError(f"not an edit pack (missing {root / META_NAME})")
+        return cls(root, read_json(root / META_NAME))
+
+    @classmethod
+    def create(cls, image: Path, parent: Path) -> EditPack:
+        """A new pack whose version 0 is ``image`` (PNG or JPEG)."""
+        root = new_pack_dir(parent, f"edit-{image.stem}")
+        pack = cls(root, {
+            "task": "edit", "created": now(), "figo_version": __version__,
+            "source": str(image.resolve()), "versions": [], "rounds": [],
+        })  # fmt: skip
+        pack.add_version(png_bytes(image))
+        return pack
+
+    @property
+    def state_dir(self) -> Path:
+        return self.root / ".figo"
+
+    @property
+    def versions(self) -> list[dict[str, Any]]:
+        return self.meta["versions"]
+
+    @property
+    def rounds(self) -> list[dict[str, Any]]:
+        return self.meta.setdefault("rounds", [])
+
+    @property
+    def history(self) -> RevisionHistory:
+        """The agent sessions' revisions (none: a plan session edits no figure)."""
+        return RevisionHistory(self.state_dir)
+
+    def record_round(self, folder: Path, **outcome: Any) -> None:
+        """Note how the round in ``folder`` ended (kept, discarded, failed, cancelled)."""
+        self.rounds.append({"folder": self.relative(folder), **outcome})
+        self.save()
+
+    @property
+    def current(self) -> Path:
+        """The latest version's image."""
+        return self.root / self.versions[-1]["image"]
+
+    def add_version(self, png: bytes, **made: Any) -> Path:
+        """Keep ``png`` as the next version; ``made`` records how (instruction,
+        region, candidate)."""
+        number = len(self.versions)
+        path = self.root / "versions" / f"v{number}.png"
+        write_bytes_atomic(path, png)
+        self.versions.append({"image": self.relative(path), **made})
+        self.save()
+        return path
+
+    def undo(self) -> bool:
+        """Drop the latest edit; False if only the original is left. The file
+        stays on disk, so an undone version is not lost."""
+        if len(self.versions) < 2:
+            return False
+        self.versions.pop()
+        self.save()
+        return True
+
+    def new_round(self) -> Path:
+        """A fresh folder for the next edit round."""
+        rounds = self.root / "rounds"
+        number = len(list(rounds.glob("*"))) + 1 if rounds.is_dir() else 1
+        path = rounds / str(number)
+        path.mkdir(parents=True)
+        return path
+
+    def relative(self, path: Path) -> str:
+        return path.resolve().relative_to(self.root).as_posix()
+
+    def save(self) -> None:
+        write_json_atomic(self.root / META_NAME, self.meta)
+
+
+class RoundRecord:
+    """``rounds/N/round.json``: what figo recorded of one round.
+
+    ``answers`` maps a question's id to the user's answer; ``confirmations``
+    lists each answer to the plan in order (``yes``, ``cancel``, or the
+    correction), the last ``yes`` with the hash of the plan it confirmed;
+    ``attempts`` lists every drawing, failed ones too. The agent cannot write it.
+    """
+
+    def __init__(self, folder: Path) -> None:
+        self.path = folder / "round.json"
+        self.data: dict[str, Any] = (
+            read_json(self.path) if self.path.is_file()
+            else {"answers": {}, "confirmations": [], "attempts": []}
+        )  # fmt: skip
+
+    def add(self, key: str, value: Any) -> None:
+        """Append ``value`` to the list ``key`` and save."""
+        self.data[key].append(value)
+        self.save()
+
+    def answer(self, question_id: str, text: str) -> None:
+        self.data["answers"][question_id] = text
+        self.save()
+
+    def save(self) -> None:
+        write_json_atomic(self.path, self.data)

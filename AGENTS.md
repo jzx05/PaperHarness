@@ -48,6 +48,11 @@ disagreements with documentation instead of assuming either is correct.
   icons (the curated set in `icons/`, picked from a catalog that `figo icons
   build` makes from pinned sets), isolated pictures drawn by an image model with
   their background cleared, and their provenance.
+- `figo/edit/`: editing an existing image (`/figo-edit`, `docs/edit.md`): its
+  pack (`edit.json`, versions, rounds), the plan session (`plan.py`, with its
+  own skill in `figo/edit/skills/`), the gpt-image edit models
+  (`[[edit.models]]`), pasting the edit back, and the checks of one edit. The
+  reconstruct stage (image to SVG) is planned.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
@@ -165,8 +170,9 @@ relevant skill when the task calls for it.
 The product's own agent sessions follow the skills in
 `figo/figure/skills/`: process skills (`intent`, `image-prompt`,
 `induce-style`, `read-exemplar`, `trace-blueprint`), layout skills (`layout-*`), and domain styles
-(`style-*`); `metadata.phases` in each front matter names the sessions that
-list it. Their prompts state the task, the tools, and the rules the harness
+(`style-*`); `/figo-edit`'s plan session has its own in
+`figo/edit/skills/` (`edit-plan`). `metadata.phases` in each front matter
+names the sessions that list it. Their prompts state the task, the tools, and the rules the harness
 checks; the skills hold how to work, and each rule is written once. Every
 backend gets the same mechanism (`figo/skills.py`, `docs/skills.md`):
 the prompt lists the phase's skills by name and description, and the agent

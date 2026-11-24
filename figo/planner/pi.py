@@ -10,7 +10,8 @@ the child's stdin and stdout, one JSON object per line. Either side may send:
 figo asks pi for ``session`` (run one agent phase in the open pi session;
 answered once the agent has settled and the gate let it stop), ``ask`` (one
 question for the user), and ``consult`` (one question to pi's model about some
-files, the visual review), and notifies ``event`` (the run's progress, shown in pi)
+files: the visual review, the edit's region and judge; an optional
+``title`` names the note pi shows the answer under), and notifies ``event`` (the run's progress, shown in pi)
 and ``summary`` (the run's outcome). During a session pi asks figo for
 ``call_tool``, ``guard`` (may pi's own file tools touch a path),
 ``after_edit``, and ``before_stop``: the three hooks, run by the extension
@@ -241,16 +242,22 @@ class PiPlanner(Planner):
         )
 
 
-def consult(prompt: str, files: Mapping[str, bytes]) -> str:
+def consult(
+    prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+) -> str:
     """Ask pi's model one question about ``files``; its answer.
 
-    The files travel base64-encoded, under the names the prompt uses.
+    The files travel base64-encoded, under the names the prompt uses; pi shows
+    the answer in the transcript under ``title`` (default: the visual review).
     """
     attached = [
         {"name": name, "data": base64.b64encode(data).decode("ascii")}
         for name, data in files.items()
     ]
-    return str(connect().request("consult", {"prompt": prompt, "files": attached}))
+    params: dict[str, Any] = {"prompt": prompt, "files": attached}
+    if title:
+        params["title"] = title
+    return str(connect().request("consult", params))
 
 
 def _handlers(toolkit: Toolkit) -> dict[str, Handler]:

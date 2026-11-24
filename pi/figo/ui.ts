@@ -13,6 +13,10 @@ export interface Question {
 	options: string[];
 	recommended: number;
 	images: string[];
+	/** What answers it takes (figure/intent.py): `any` adds typing and done to the
+	 * options, `options_or_text` typing only; `text` opens an input box at once,
+	 * empty taking the recommended option. */
+	reply?: "any" | "options_or_text" | "options" | "text";
 }
 
 /** The answer figo reads (BridgeAsker in figo/planner/pi.py). */
@@ -100,11 +104,17 @@ export async function ask(pi: ExtensionAPI, ctx: ExtensionContext, q: Question):
 	const [head, ...rest] = q.question.split(/\n\s*\n/);
 	const body = rest.join("\n\n").trim();
 	if (body) note(pi, { title: head, markdown: body });
-	if (q.images.length) note(pi, { title: "Candidates", images: q.images });
-	const labels = q.options.map((option, i) => (i === q.recommended ? `${option}  (recommended)` : option));
+	if (q.images.length) note(pi, { title: q.images.length > 1 ? "Candidates" : "Picture", images: q.images });
+	const reply = q.reply ?? "any";
 	const title = q.why ? `${head}\n${q.why}` : head;
-	const choice = await ctx.ui.select(title, [...labels, TYPE, DONE]);
 	const taken: Reply = { option: q.recommended, default: true };
+	if (reply === "text") {
+		const text = (await ctx.ui.input(title))?.trim();
+		return text ? { text } : taken;
+	}
+	const labels = q.options.map((option, i) => (i === q.recommended ? `${option}  (recommended)` : option));
+	const extra = reply === "any" ? [TYPE, DONE] : reply === "options_or_text" ? [TYPE] : [];
+	const choice = await ctx.ui.select(title, [...labels, ...extra]);
 	if (choice === undefined) return taken;
 	if (choice === DONE) return { text: "done" };
 	if (choice === TYPE) {
@@ -115,7 +125,7 @@ export async function ask(pi: ExtensionAPI, ctx: ExtensionContext, q: Question):
 	return { option: labels.indexOf(choice) };
 }
 
-/** The blueprint candidates while the image models draw them: one line each, live above the editor. */
+/** The candidates while the image models draw them (blueprints, or edits): one line each, live above the editor. */
 export class Drawing {
 	private readonly lines = new Map<string, string>();
 	private drawn = 0;
@@ -123,6 +133,7 @@ export class Drawing {
 	constructor(
 		private readonly total: number,
 		private readonly models: string[],
+		private readonly what = "blueprint",
 	) {}
 
 	/** A `candidate` event: a failed attempt, or a finished drawing. */
@@ -138,10 +149,10 @@ export class Drawing {
 	}
 
 	get progress(): string {
-		return `blueprint ${this.drawn}/${this.total}`;
+		return `${this.what} ${this.drawn}/${this.total}`;
 	}
 
 	render(): string[] {
-		return [`Drawing ${this.total} candidates with ${this.models.join(", ")}…`, ...this.lines.values()];
+		return [`Drawing ${this.total} ${this.what} candidates with ${this.models.join(", ")}…`, ...this.lines.values()];
 	}
 }

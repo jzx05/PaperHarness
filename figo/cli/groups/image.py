@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -43,24 +44,29 @@ def register(commands: Any) -> None:
 
 
 def _image(args: argparse.Namespace) -> int:
+    from figo.imagegen import ImageSettings
+
     if args.action == "use":
-        _use(args.models)
+        switch(args.models, "image", ImageSettings.from_config)
     return _show()
 
 
-def entries(config: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    """Every ``[[image.models]]`` entry as a row, without its key: ``number``
+def entries(
+    config: dict[str, Any] | None = None, table: str = "image"
+) -> list[dict[str, Any]]:
+    """Every ``[[<table>.models]]`` entry as a row, without its key: ``number``
     (from 1), ``value`` (the model name, or the number when names repeat),
     and the fields ``show`` prints."""
-    models = (load_config() if config is None else config).get("image", {})
+    models = (load_config() if config is None else config).get(table, {})
     models = models.get("models") or []
     names = [str(m.get("model", "")) for m in models]
+    default_api = "openai" if table == "edit" else "gemini"
     return [
         {
             "number": number,
             "value": name if names.count(name) == 1 else str(number),
             "model": name,
-            "api": m.get("api", "gemini"),
+            "api": m.get("api", default_api),
             "base_url": m.get("base_url", ""),
             "size": m.get("size", ""),
             "key": _key(m),
@@ -104,9 +110,12 @@ def _show() -> int:
     return 0
 
 
-def _use(picked: list[str]) -> None:
-    """Enable the entries ``picked`` names and disable the rest, then write
-    ``config.toml`` only if the new settings hold.
+def switch(
+    picked: list[str], table: str, check: Callable[[dict[str, Any]], Any]
+) -> None:
+    """Enable the ``[[<table>.models]]`` entries ``picked`` names and disable
+    the rest, then write ``config.toml`` only if ``check`` (the settings'
+    ``from_config``) accepts the result.
 
     Raises:
         ValueError: If a name matches no entry, or the new settings fail
@@ -114,19 +123,17 @@ def _use(picked: list[str]) -> None:
     """
     import tomlkit
 
-    from figo.imagegen import ImageSettings
-
     path = _config_path()
     # tomlkit keeps the file's comments and layout; only `enabled` changes.
     document = tomlkit.parse(path.read_text(encoding="utf-8"))
-    models = document.get("image", {}).get("models") or []
-    rows = entries(document.unwrap())
+    models = document.get(table, {}).get("models") or []
+    rows = entries(document.unwrap(), table)
     chosen: set[int] = set()
     for word in picked:
         found = [r["number"] for r in rows if word in (r["value"], str(r["number"]))]
         if not found:
             raise ValueError(
-                f"no image model {word!r}; one of "
+                f"no [[{table}.models]] entry {word!r}; one of "
                 f"{', '.join(r['value'] for r in rows) or '(none configured)'}"
             )
         chosen.update(found)
@@ -135,7 +142,7 @@ def _use(picked: list[str]) -> None:
             entry.pop("enabled", None)  # drawing is the default
         else:
             entry["enabled"] = False
-    ImageSettings.from_config(document.unwrap())  # ValueError: nothing is written
+    check(document.unwrap())  # ValueError: nothing is written
     path.write_text(tomlkit.dumps(document), encoding="utf-8")
 
 

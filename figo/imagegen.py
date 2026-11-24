@@ -215,14 +215,14 @@ class ImageSettings:
                 "every [[image.models]] entry has enabled = false; "
                 "choose the ones that draw with `figo image use`"
             )
-        models = [_model(entry, index, environ) for index, entry in enabled]
+        models = [parse_model(entry, index, environ) for index, entry in enabled]
         # A fallback names only what differs from the first drawing model,
         # usually the relay and its key; the rest (api, model, size, quality)
         # is inherited.
         first = enabled[0][1]
         inherited = {key: first[key] for key in INHERITED if key in first}
         fallbacks = [
-            _model({**inherited, **entry}, index, environ, table="image.fallbacks")
+            parse_model({**inherited, **entry}, index, environ, table="image.fallbacks")
             for index, entry in enumerate(table.get("fallbacks") or [])
         ]
         directions = int(table.get("directions", 1))
@@ -276,7 +276,7 @@ def _aspects(
     return aspects, aspect
 
 
-def _model(
+def parse_model(
     entry: Mapping[str, Any],
     index: int,
     environ: Mapping[str, str],
@@ -394,6 +394,7 @@ def generate_image(
     references: Sequence[tuple[str, bytes]] = (),
     system: str = "",
     transparent: bool = False,
+    canvas: tuple[int, int] | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> ImageResult:
     """Generate one image; failures come back in the result, never raised.
@@ -409,6 +410,9 @@ def generate_image(
         transparent: Ask for a transparent background. Only gpt-image takes
             the request; callers clear the background themselves where the
             model draws one (``figo.assets.background``).
+        canvas: gpt-image only: the exact output size, in place of the one
+            the aspect ratio and the model's tier give; it must follow the
+            API's size rules (:data:`OPENAI_MIN_PIXELS` and the rest).
         system: Fixed instructions over every prompt. Gemini takes them as
             ``systemInstruction``; the OpenAI images API has no such field, so
             they go before the prompt, separated by a blank line. Without input
@@ -441,6 +445,7 @@ def generate_image(
                     model,
                     [*images, *references],
                     transparent=transparent,
+                    canvas=canvas,
                 )
             else:
                 image, details = _gemini(
@@ -488,8 +493,9 @@ def _openai(
     images: Sequence[tuple[str, bytes]],
     *,
     transparent: bool = False,
+    canvas: tuple[int, int] | None = None,
 ) -> tuple[bytes, dict[str, Any]]:
-    width, height = openai_size(aspect_ratio, model.size)
+    width, height = canvas or openai_size(aspect_ratio, model.size)
     endpoint = "edits" if images else "generations"
     details: dict[str, Any] = {
         "endpoint": endpoint,
@@ -510,11 +516,12 @@ def _openai(
     headers = {"Authorization": f"Bearer {model.api_key}"}
     if images:
         # The edits endpoint is multipart; ``image`` repeats once per input.
+        files = [("image", (name, data, "image/png")) for name, data in images]
         response = client.post(
             url,
             headers=headers,
             data={name: str(value) for name, value in fields.items()},
-            files=[("image", (name, data, "image/png")) for name, data in images],
+            files=files,
         )
     else:
         response = client.post(url, headers=headers, json=fields)

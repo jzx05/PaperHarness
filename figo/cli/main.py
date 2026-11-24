@@ -44,8 +44,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The extension starts figo with pipes; a terminal on stdin means a
         # person typed the command, and the bridge would wait on them forever.
         parser.error(
-            f"{args.command} runs inside pi: type `/figo-paper ...` there, or replay "
-            "offline with --planner scripted --script FILE"
+            f"{args.command} runs inside pi: type "
+            f"`/figo-{'edit' if args.command == 'edit' else 'paper'} ...` there, or "
+            "replay a figure offline with --planner scripted --script FILE"
         )
     if under_pi(args):
         # Claim stdout for the protocol before anything else writes there.

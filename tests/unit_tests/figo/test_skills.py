@@ -87,3 +87,14 @@ def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
     tools = SkillTools(phase_skills("draw"))
     concepts = tools.read_skill("place-icons", "references/concepts.md").data["text"]
     assert "| frozen | frozen, snowflake" in concepts
+
+
+def test_the_edit_skills_are_the_plan_sessions_own() -> None:
+    from figo.edit.plan import PHASE
+    from figo.edit.plan import SKILLS_DIR as EDIT_SKILLS
+
+    every = load_skills(EDIT_SKILLS)
+    assert [s.name for s in every] == ["edit-plan"]
+    assert all(s.phases == (PHASE,) and s.description for s in every)
+    # Apart from the figure's: no figure session lists them.
+    assert not {s.name for s in load_skills(SKILLS_DIR)} & {s.name for s in every}
