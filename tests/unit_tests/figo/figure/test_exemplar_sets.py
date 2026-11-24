@@ -377,6 +377,10 @@ def test_the_user_may_take_no_reference_picture(
         and len(question.options) == 7
     )
     assert question.recommended == 0 and len(question.images) == 6
+    # Each figure's option names its picture by absolute path, to open it.
+    for option, image in zip(question.options, question.images, strict=False):
+        assert Path(image).is_absolute() and option.endswith(f" {image}")
+    assert question.images[0].endswith("set-1-1.png")
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["reference"] is None
     make_candidates(pack, load_spec(pack.spec_path), _settings())
