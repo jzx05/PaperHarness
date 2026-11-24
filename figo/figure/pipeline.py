@@ -38,6 +38,7 @@ from figo.figure.blueprint import choose_blueprint, make_candidates
 from figo.figure.exemplars import styles_missing
 from figo.figure.export import copy_into_project, export_figure
 from figo.figure.intent import Asker
+from figo.figure.liked import refresh_liked_summary
 from figo.figure.prompts import (
     draw_prompts,
     spec_prompts,
@@ -60,7 +61,7 @@ from figo.memory.learn import learn
 from figo.memory.store import Memory, MemoryStore
 from figo.memory.tools import memory_section, select
 from figo.pack import FigureOptions, Pack, new_pack_dir
-from figo.planner.base import Planner, build_planner
+from figo.planner.base import Consult, Planner, build_planner
 from figo.planner.registry import resolve_planner_class
 from figo.session.runner import run_session
 from figo.sources.acquire import Acquired, acquire
@@ -123,8 +124,11 @@ class AgentOptions:
     def reviewer(self) -> Reviewer | None:
         """The visual reviewer: a fresh session of the same agent, for backends
         that offer one (:meth:`~figo.planner.base.Planner.consultant`)."""
-        consult = resolve_planner_class(self.planner).consultant()
+        consult = self.consultant()
         return ConsultReviewer(consult) if consult is not None else None
+
+    def consultant(self) -> Consult | None:
+        return resolve_planner_class(self.planner).consultant()
 
     def planner_for(self, pack: Pack, run_dir: Path, phase: str) -> Planner:
         return build_planner(
@@ -348,6 +352,9 @@ def run(
     # A missing or broken image configuration fails before any paid session.
     images = images or ImageSettings.from_config()
     _enter("run", events)
+    if pack.chosen is None:
+        # Before the first image request, which carries the summary.
+        refresh_liked_summary(agent.consultant())
     if pack.spec_frozen:
         adopt_user_spec(pack)
     else:
