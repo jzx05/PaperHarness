@@ -34,7 +34,7 @@ from typing import Any
 
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import SVG_NS, serialize, sub_element, svg_number
-from figo.figure import arrows, crops
+from figo.figure import arrows, crops, shapes
 from figo.figure.arial import ink_width_em
 from figo.figure.arrows import Arrow, Markers, callout_lines, snap
 from figo.figure.colors import hex_color, rgb_color
@@ -208,7 +208,9 @@ class _Compiler:
         style = self.pixels.frame(box(group.box), shape=group.shape)
         placed = self._place_frame(group.id, style)
         element = sub_element(parent, "g", id=group.id, ph_role="group")
-        _frame(element, placed, style, self.scale, fill=self._fill(element, style))
+        shapes.frame(
+            element, placed, style, self.scale, fill=self._fill(element, style)
+        )
         title = (
             group.title
             if group.title is not None
@@ -244,7 +246,9 @@ class _Compiler:
         element = sub_element(
             parent, "g", id=node.id, ph_role="node", ph_label=self.labels[node.id]
         )
-        _frame(element, placed, style, self.scale, fill=self._fill(element, style))
+        shapes.frame(
+            element, placed, style, self.scale, fill=self._fill(element, style)
+        )
         self._illustrations(element, node.id)
         label = plain_label(self.labels[node.id])
         found = self._lines_for(style.box, " ".join(node.lines) or label)
@@ -268,7 +272,7 @@ class _Compiler:
         if lines:
             # Centered on the blueprint's text block, else on the frame.
             block = self.scale.box(text.block) if text.block else placed
-            _text(
+            shapes.text(
                 self.text, lines, block.cx, block.cy, size, text.color, "middle",
                 bold=text.bold, owner=node.id,
             )  # fmt: skip
@@ -293,7 +297,7 @@ class _Compiler:
             ph_role="label", ph_owner=node.id,
         )  # fmt: skip
         size = self._font(style, self.base)
-        _text(
+        shapes.text(
             element, lines, block.cx, block.cy, size, style.color, "middle",
             bold=style.bold,
         )  # fmt: skip
@@ -303,7 +307,9 @@ class _Compiler:
         style = self.pixels.frame(box(extra.box), shape=extra.shape)
         placed = self._place_frame(extra.id, style)
         element = sub_element(parent, "g", id=extra.id, ph_role="extra")
-        _frame(element, placed, style, self.scale, fill=self._fill(element, style))
+        shapes.frame(
+            element, placed, style, self.scale, fill=self._fill(element, style)
+        )
         self._illustrations(element, extra.id)
         found = (
             self._lines_for(style.box, " ".join(extra.lines))
@@ -314,7 +320,7 @@ class _Compiler:
         lines = extra.lines or [line.text for line in found]
         if lines:
             block = self.scale.box(text.block) if text.block else placed
-            _text(
+            shapes.text(
                 self.text, lines, block.cx, block.cy,
                 self._font(text, max(self.base, min(placed.h * 0.28, 22.0))),
                 text.color, "middle", bold=text.bold, owner=extra.id,
@@ -547,7 +553,7 @@ class _Compiler:
             lines = _break_like(lines[0], found)
         anchor = self.scale.box(style.block or region)
         x = anchor.x if align == "start" else anchor.cx
-        _text(
+        shapes.text(
             parent, lines, x, anchor.cy, self._font(style, fallback), style.color,
             align, bold=style.bold, owner=owner,
         )  # fmt: skip
@@ -557,109 +563,6 @@ class _Compiler:
 # ---------------------------------------------------------------------------
 # Elements
 # ---------------------------------------------------------------------------
-
-
-def _frame(
-    parent: ET.Element, placed: BBox, style: FrameStyle, scale: Scale, *, fill: str
-) -> None:
-    """The frame shape, first in its object as the contract asks; a shadow,
-    when the blueprint shows one, goes behind it, so the frame is marked
-    ``ph-frame``. ``fill`` is a color or a gradient's ``url(#...)``."""
-    shape = style.shape
-    paint: dict[str, Any] = {"fill": "none" if shape == "none" else fill}
-    if style.stroke and shape != "none":
-        paint["stroke"] = style.stroke
-        paint["stroke_width"] = svg_number(max(0.5, style.stroke_width * scale.mean))
-        if style.dash:
-            dash, gap = (value * scale.mean for value in style.dash)
-            paint["stroke_dasharray"] = f"{svg_number(dash)} {svg_number(gap)}"
-    else:
-        paint["stroke"] = "none"
-    if style.shadow and shape != "none":
-        dx, dy = style.shadow.dx * scale.x, style.shadow.dy * scale.y
-        _shape(
-            parent, shape, BBox(placed.x + dx, placed.y + dy, placed.w, placed.h),
-            style, scale, (dx, dy), fill=style.shadow.color, stroke="none",
-        )  # fmt: skip
-        paint["ph_frame"] = "true"
-    _shape(parent, shape, placed, style, scale, (0.0, 0.0), **paint)
-
-
-def _shape(
-    parent: ET.Element,
-    shape: str,
-    placed: BBox,
-    style: FrameStyle,
-    scale: Scale,
-    offset: Point,
-    **paint: Any,
-) -> None:
-    """One frame shape at ``placed``; ``offset`` moves a traced outline along."""
-    if shape in ("ellipse", "circle"):
-        sub_element(
-            parent, "ellipse", cx=svg_number(placed.cx), cy=svg_number(placed.cy),
-            rx=svg_number(placed.w / 2), ry=svg_number(placed.h / 2), **paint,
-        )  # fmt: skip
-    elif shape == "diamond":
-        corners = [
-            (placed.cx, placed.y), (placed.x2, placed.cy),
-            (placed.cx, placed.y2), (placed.x, placed.cy),
-        ]  # fmt: skip
-        points = " ".join(f"{svg_number(x)},{svg_number(y)}" for x, y in corners)
-        sub_element(parent, "polygon", points=points, **paint)
-    elif shape == "traced" and style.outline:
-        corners = [
-            (x + offset[0], y + offset[1])
-            for x, y in (scale.point(point) for point in style.outline)
-        ]
-        sub_element(parent, "path", d=arrows.path_data(corners) + " Z", **paint)
-    else:
-        radius = style.radius * scale.mean if shape == "rounded" else 0
-        rounded = {"rx": svg_number(radius)} if radius else {}
-        sub_element(
-            parent, "rect", x=svg_number(placed.x), y=svg_number(placed.y), width=svg_number(placed.w),
-            height=svg_number(placed.h), **rounded, **paint,
-        )  # fmt: skip
-
-
-def _text(
-    parent: ET.Element,
-    lines: list[str],
-    x: float,
-    y: float,
-    size: float,
-    color: str,
-    anchor: str,
-    *,
-    bold: bool = False,
-    owner: str | None = None,
-) -> None:
-    """A ``<text>`` whose lines are centered as a block on ``y``; ``owner``
-    names the object it belongs to when it is drawn in the text layer."""
-    # Lines are 1.2 em apart; the first baseline sits so the block's middle is y.
-    first = y - (len(lines) - 1) * 0.6 * size
-    attributes = {
-        "x": svg_number(x),
-        "y": svg_number(first),
-        "font_size": svg_number(size),
-        "fill": color,
-        "dominant_baseline": "middle",
-    }
-    if anchor != "start":
-        attributes["text_anchor"] = anchor
-    if bold:
-        attributes["font_weight"] = "bold"
-    if owner:
-        attributes["ph_owner"] = owner
-    element = sub_element(parent, "text", **attributes)
-    if len(lines) == 1:
-        element.text = lines[0]
-        return
-    for index, line in enumerate(lines):
-        span = sub_element(
-            element, "tspan", x=svg_number(x), dy="0" if index == 0 else "1.2em"
-        )
-        span.text = line
 
 
 def _break_like(text: str, found: list[TextBox]) -> list[str]:
