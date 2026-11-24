@@ -470,6 +470,9 @@ def choose_references(
             continue
         support = _support(record)
         best = max(range(len(record["ids"])), key=lambda n: (support[n], -n))
+        # Each option names its picture's absolute path, so the user can open
+        # the figure from the terminal before picking it.
+        images = [str(pack.exemplars_dir.resolve() / n) for n in record["images"]]
         question = Question(
             id=f"q-reference-{record['direction']}",
             question=f"Direction {record['direction']} ({record['structure']}): which "
@@ -477,12 +480,15 @@ def choose_references(
             why="The shared style is written in the prompt either way; the picture "
             "shows it, and the model copies a lone picture's quirks too.",
             options=[
-                f"{number}: {exemplar_id} (cited by {support[number - 1]} traits)"
-                for number, exemplar_id in enumerate(record["ids"], 1)
+                f"{number}: {exemplar_id} (cited by {support[number - 1]} traits) "
+                f"{image}"
+                for number, (exemplar_id, image) in enumerate(
+                    zip(record["ids"], images, strict=True), 1
+                )
             ]
             + [NO_REFERENCE],
             recommended=best,
-            images=[str(pack.exemplars_dir / name) for name in record["images"]],
+            images=images,
         )
         answer = (asker or DefaultAsker()).ask(question, accepted=Brief())
         picked = answer.option if answer.option is not None else best
