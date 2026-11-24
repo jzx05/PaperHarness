@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AutocompleteItem } from "@earendil-works/pi-tui";
 import type { Action, Arg, Catalog, Choice, Group } from "./catalog.ts";
+import { split, unquote } from "./args.ts";
 import { detach, Job, type Outcome } from "./jobs.ts";
 import { note } from "./ui.ts";
 
@@ -75,7 +76,6 @@ export class FigoCommands {
 		private readonly catalog: Catalog,
 		private readonly figo: string,
 		private readonly cwd: string,
-		private readonly split: (text: string) => string[],
 	) {}
 
 	register(): void {
@@ -106,7 +106,7 @@ export class FigoCommands {
 	}
 
 	private async handle(group: Group, args: string, ctx: ExtensionContext): Promise<void> {
-		const tokens = this.split(args);
+		const tokens = split(args);
 		const action = await this.pickAction(group, tokens, ctx);
 		if (!action) return;
 		try {
@@ -177,7 +177,7 @@ export class FigoCommands {
 				: [];
 		if (!choices.length) {
 			const text = (await ctx.ui.input(arg.prompt))?.trim();
-			return text ? (arg.many ? this.split(text) : [text]) : undefined;
+			return text ? (arg.many ? split(text) : [unquote(text)]) : undefined;
 		}
 		const label = (c: Choice) => (c.description ? `${c.label}  ·  ${c.description}` : c.label);
 		if (!arg.many) {
@@ -194,7 +194,7 @@ export class FigoCommands {
 			if (answer === options[0]) return picked.length ? picked : undefined;
 			if (answer === TYPE) {
 				const text = (await ctx.ui.input(arg.prompt))?.trim();
-				return text ? [...picked, ...this.split(text)] : picked.length ? picked : undefined;
+				return text ? [...picked, ...split(text)] : picked.length ? picked : undefined;
 			}
 			picked.push(left[options.indexOf(answer) - 2].value);
 		}
