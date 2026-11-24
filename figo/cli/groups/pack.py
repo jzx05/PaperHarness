@@ -94,7 +94,7 @@ def _favorite(args: argparse.Namespace) -> int:
 
 def _export(args: argparse.Namespace) -> int:
     from figo.canvas.render import open_renderer
-    from figo.figure.pipeline import export_figure
+    from figo.figure.export import export_figure
     from figo.figure.report import write_report
 
     pack = Pack.open(args.pack)

@@ -15,7 +15,6 @@ says how to move to a newer one.
 
 from __future__ import annotations
 
-import hashlib
 import html
 import io
 import json
@@ -27,6 +26,7 @@ from pathlib import Path
 
 from figo.canvas.render import Renderer
 from figo.figure.regions import differences
+from figo.session.history import sha256
 from figo.utils.config import CHECKOUT
 
 
@@ -58,7 +58,7 @@ def viewer_script(viewer: Viewer = VIEWER) -> Path:
     """
     if not viewer.path.is_file():
         raise ValueError(f"draw.io's viewer is missing: {viewer.path}")
-    if _digest(viewer.path.read_bytes()) != viewer.sha256:
+    if sha256(viewer.path.read_bytes()) != viewer.sha256:
         raise ValueError(
             f"{viewer.path} is not draw.io viewer {viewer.version}: its SHA-256 differs "
             "from the pin in figo/figure/drawio_check.py (vendor/drawio/README.md)"
@@ -191,7 +191,3 @@ def _masked(
     buffer = io.BytesIO()
     picture.save(buffer, format="PNG")
     return buffer.getvalue()
-
-
-def _digest(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
