@@ -65,9 +65,6 @@ class Exemplar:
     #: How the figure is drawn, read once from the picture
     #: (:func:`figo.library.sources.analyze`); "" until read.
     analysis: str = ""
-    #: The figure's palette (:func:`figo.library.look.palette`), read once
-    #: from the picture by ``figo library index``; empty until read.
-    palette: list[float] = field(default_factory=list)
 
     @property
     def source(self) -> str:

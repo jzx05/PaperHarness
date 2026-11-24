@@ -17,7 +17,6 @@ from typing import Any
 
 from figo.figure.exemplars import StyleTools
 from figo.figure.prompts import phase_skills
-from figo.library.look import liked_palettes
 from figo.library.store import Library
 from figo.pack import Pack
 from figo.skills import SkillTools
@@ -44,9 +43,8 @@ class StyleToolkit(Toolkit):
         super().__init__(access=access, trace_path=trace_path, events=events)
         self.pack = pack
         self.style = StyleTools(
-            pack, library, own_paper=own_paper, directions=directions,
-            liked=liked_palettes(),
-        )  # fmt: skip
+            pack, library, own_paper=own_paper, directions=directions
+        )
         self.add_tools(iter_tools(SkillTools(phase_skills("style"))))
         self.add_tools(iter_tools(self.style))
 

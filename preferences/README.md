@@ -5,11 +5,10 @@ style references (`figo/figure/style.py`). `/figo-pack favorite <pack>` adds a
 pack's figure here. Standing preferences in words go in `preferences.md`.
 
 `liked/` holds figures you like (PNG or JPG, the figure only). They are
-never sent to the image models (only `*.png` directly in this folder are), but
-two things read them:
+never sent to the image models (only `*.png` directly in this folder are) and
+not used to rank the style session's search (`docs/retrieval.md`). One thing
+reads them:
 
-- the style session's search moves library figures colored like them up
-  (`docs/retrieval.md`);
 - at the start of a run, `figo/figure/liked.py` shows the newest 12 to the
   agent's model and writes what they share in a few sentences to
   `preferences.md`, which every image request carries. The first line of that

@@ -1,5 +1,2 @@
-Typography: every label in a classic serif face (Times-like); bold only for
-panel titles; math in italic serif with proper subscripts and superscripts.
-Outlines: every component (boxes, cards, trapezoids, cylinders, vector strips)
-has a crisp, thick, near-black outline, clearly visible at print size; fills
-stay pale inside it. Arrows are solid and just as dark.
+<!-- liked: 80e04226d0d60439 -->
+Use a clean white background with a restrained pastel palette of pale blues, greens, yellows, oranges, pinks, and grays. Draw modules as simple filled boxes, often grouped into softly tinted or dashed zones, and represent data with small grids, tokens, charts, thumbnails, or stacked shapes. Show operations through connecting paths between modules, with occasional simple symbols or compact labels. Keep the look mostly flat and diagrammatic, using layered or slightly dimensional shapes and subtle shadows sparingly; leave clear white gaps between groups while keeping the overall layout fairly compact.

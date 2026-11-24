@@ -28,14 +28,13 @@ This replaced one exemplar per direction, chosen in the spec session, on
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
-from figo.library.look import Palette
 from figo.library.search import contact_sheet, search, search_pool
 from figo.library.store import Exemplar, Library
 from figo.library.taxonomy import Structure, Topic
@@ -223,16 +222,12 @@ class StyleTools:
         *,
         own_paper: str,
         directions: int,
-        liked: Sequence[Palette] = (),
     ) -> None:
         self._pack = pack
         self._library = library
         #: The paper being drawn: its own figure must never come back.
         self._own = own_paper
         self._directions = directions
-        #: Palettes of the pictures the user likes: the search moves figures
-        #: colored like them up.
-        self._liked = liked
 
     @tool(readonly=True)
     def find_exemplars(
@@ -251,7 +246,6 @@ class StyleTools:
             topic=topic,
             structure=structure,
             exclude_papers=[self._own],
-            liked=self._liked,
         )
         listed: list[dict[str, Any]] = [
             {

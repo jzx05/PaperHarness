@@ -30,7 +30,6 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from figo.library import look
 from figo.library.search import contact_sheet, search
 from figo.library.store import Exemplar, Library
 from figo.utils.config import home_dir
@@ -73,14 +72,7 @@ def _bm25(library: Library, query: Query, limit: int) -> list[Exemplar]:
     )
 
 
-def _bm25_liked(library: Library, query: Query, limit: int) -> list[Exemplar]:
-    """What ``find_exemplars`` runs: the text ranking fused with the palettes of
-    the pictures the user likes (``preferences/liked/``)."""
-    return search(library, query.text, topic=query.topic, structure=query.structure,
-                  liked=look.liked_palettes(), limit=limit)  # fmt: skip
-
-
-RETRIEVERS: dict[str, Retriever] = {"bm25": _bm25, "bm25+liked": _bm25_liked}
+RETRIEVERS: dict[str, Retriever] = {"bm25": _bm25}
 
 
 def folder() -> Path:
