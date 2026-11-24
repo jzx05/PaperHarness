@@ -16,12 +16,13 @@ import logging
 import re
 from pathlib import Path
 
-from figo.library.look import SUFFIXES, liked_folder
 from figo.planner.base import Consult
 from figo.utils.config import home_dir
 
 logger = logging.getLogger(__name__)
 
+#: What the user's liked pictures may be.
+SUFFIXES = (".png", ".jpg", ".jpeg")
 #: Pictures shown at once (the newest), each scaled to this longest side.
 MAX_PICTURES = 12
 SIDE = 768
@@ -31,9 +32,10 @@ LIKED_PROMPT = """\
 The attached pictures are method figures from papers that I like. Write what \
 most of them share in their look, for an image model that will draw a new figure \
 in that look: at most 5 sentences of plain prose covering the palette, how \
-modules, data and operations are drawn, outlines and arrows, depth (zones, \
-shadows, 3D) and how much white space there is. Leave out what only one or two \
-show, what any figure is about, its words, and any count of modules or panels. \
+modules, data and operations are drawn, depth (zones, shadows, 3D) and how \
+much white space there is. Leave out line weights, arrow styles, typefaces, what \
+only one or two show, what any figure is about, its words, and any count of \
+modules or panels. \
 Answer with the sentences only."""
 
 
@@ -56,7 +58,7 @@ def refresh_liked_summary(consult: Consult | None) -> bool:
     try:
         files = {f"liked-{n}.jpg": _scaled(p) for n, p in enumerate(pictures, 1)}
         summary = " ".join(consult(LIKED_PROMPT, files).split())
-    except Exception as error:  # noqa: BLE001: the summary is optional
+    except Exception as error:  # the summary is optional  # noqa: BLE001
         logger.warning("liked pictures not summarized: %s", error)
         return False
     if not summary:
@@ -73,7 +75,7 @@ def strip_header(text: str) -> str:
 
 
 def _pictures() -> list[Path]:
-    folder = liked_folder()
+    folder = home_dir() / "preferences" / "liked"
     if not folder.is_dir():
         return []
     found = [p for p in folder.iterdir() if p.suffix.lower() in SUFFIXES]
@@ -82,8 +84,9 @@ def _pictures() -> list[Path]:
 
 
 def _digest(pictures: list[Path]) -> str:
-    """Of the contents, so a fresh clone (new file times) reads nothing again."""
-    sha = hashlib.sha256()
+    """Of the prompt and the contents, so a fresh clone (new file times) reads
+    nothing again and a reworded prompt does."""
+    sha = hashlib.sha256(LIKED_PROMPT.encode("utf-8"))
     for path in pictures:
         sha.update(path.name.encode("utf-8") + b"\0" + path.read_bytes())
     return sha.hexdigest()[:16]
