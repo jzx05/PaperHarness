@@ -159,6 +159,11 @@ def find_by_id(root: ET.Element, element_id: str) -> ET.Element | None:
     return None
 
 
+def svg_number(value: float) -> str:
+    """A coordinate or size as figo writes it: one decimal at most."""
+    return f"{round(value, 1):g}"
+
+
 def length(value: str | None) -> float | None:
     """An absolute SVG length in CSS px; ``None`` if missing, relative, or invalid."""
     if value is None:

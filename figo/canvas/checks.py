@@ -275,21 +275,16 @@ def _edge_references(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 # ---------------------------------------------------------------------------
 
 
-def _shape(obj: SceneObject) -> BBox | None:
-    """The object's frame shape when it has one, else its measured box."""
-    return obj.frame or obj.bbox
-
-
 @register_check("node_overlap", "layout")
 def _node_overlap(scene: Scene, context: CheckContext) -> Iterable[Finding]:
-    boxes = [o for o in scene.by_role(*FRAMED_ROLES) if _shape(o)]
+    boxes = [o for o in scene.by_role(*FRAMED_ROLES) if o.shape]
     for i, first in enumerate(boxes):
         first_ancestors = set(scene.ancestors(first.id))
         for second in boxes[i + 1 :]:
             # Nesting is not overlap: skip pairs where one is an ancestor of the other.
             if second.id in first_ancestors or first.id in scene.ancestors(second.id):
                 continue
-            box_a, box_b = _shape(first), _shape(second)
+            box_a, box_b = first.shape, second.shape
             assert box_a is not None and box_b is not None
             ratio = box_a.overlap_ratio(box_b)
             if ratio > context.overlap_ratio:
@@ -364,7 +359,7 @@ def _edge_anchors(scene: Scene, context: CheckContext) -> Iterable[Finding]:
         )
         if edge.endpoints is None or source is None or target is None:
             continue
-        box_s, box_t = _shape(source), _shape(target)
+        box_s, box_t = source.shape, target.shape
         if box_s is None or box_t is None:
             continue
         # Offsets are signed distances to each node's shape: positive outside
@@ -412,7 +407,7 @@ def _group_containment(scene: Scene, context: CheckContext) -> Iterable[Finding]
         if obj.role not in (*FRAMED_ROLES, "label") or not obj.parent:
             continue
         group = scene.objects.get(obj.parent)
-        shape = _shape(obj)
+        shape = obj.shape
         if group is None or group.role != "group" or not group.frame or shape is None:
             continue
         if not group.frame.contains(shape, context.tolerance):
@@ -485,15 +480,13 @@ def _routes(scene: Scene) -> list[_Route]:
     for edge in scene.by_role(*EDGE_ROLES):
         if len(edge.route) < 2:
             continue
-        xs, ys = [x for x, _ in edge.route], [y for _, y in edge.route]
-        bounds = BBox(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
-        routes.append(_Route(edge, list(edge.route), bounds))
+        routes.append(_Route(edge, list(edge.route), BBox.from_points(edge.route)))
     return routes
 
 
 def _shaped(objects: Iterable[SceneObject]) -> list[tuple[SceneObject, BBox]]:
     """The objects that have a shape, paired with it."""
-    return [(obj, shape) for obj in objects if (shape := _shape(obj)) is not None]
+    return [(obj, shape) for obj in objects if (shape := obj.shape) is not None]
 
 
 @register_check("edge_crosses_node", "layout")
@@ -670,11 +663,11 @@ def _text_over_image(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 @register_check("image_order", "layout")
 def _image_order(scene: Scene, context: CheckContext) -> Iterable[Finding]:
     """Pictures go below arrows and text: one drawn later covers them."""
-    pictures = _pictures(scene)
-    for picture, shape in pictures:
+    routes = _routes(scene)
+    for picture, shape in _pictures(scene):
         covered = [
             route.edge.id
-            for route in _routes(scene)
+            for route in routes
             if route.edge.element_index < picture.element_index
             and route.inside(shape) > CROSS_SLACK
         ] + [

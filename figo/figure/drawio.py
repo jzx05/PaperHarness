@@ -164,7 +164,7 @@ class _Builder:
             self.done.add(index)
         else:
             style = "rounded=0;fillColor=none;strokeColor=none;"
-            box = obj.frame or obj.bbox or BBox(0, 0, 1, 1)
+            box = obj.shape or BBox(0, 0, 1, 1)
         cell = _Cell(obj.id, parent.id if parent else "1", style + "container=1;"
                      "collapsible=0;recursiveResize=0;", box,
                      order=obj.element_index)  # fmt: skip
@@ -174,7 +174,7 @@ class _Builder:
     def _main_shape(self, obj: SceneObject) -> tuple[int, ET.Element] | None:
         """The object's largest own painted shape, if draw.io can draw it and it
         covers most of the object; ``None`` leaves the object a frame of its parts."""
-        box = obj.frame or obj.bbox
+        box = obj.shape
         if box is None or box.w * box.h <= 0:
             return None
         shapes = [

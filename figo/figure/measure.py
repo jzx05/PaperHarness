@@ -21,6 +21,7 @@ from typing import Any
 
 from figo.canvas.geometry import BBox
 from figo.figure.arial import ink_width_em
+from figo.figure.colors import hex_color
 from figo.figure.fills import SHADOW_REACH, Gradient, Shadow, gradient, shadow
 from figo.figure.outline import fit_outline
 from figo.ocr import TextBox
@@ -81,17 +82,6 @@ PROFILE_AT = (0.2, 0.35, 0.5, 0.65, 0.8)
 #: frame to have one. A solid outline shows on nearly all; a few hits are text
 #: or noise; a dashed outline shows on fewer, so the bar is a third.
 MIN_OUTLINE_PROFILES = math.ceil(4 * len(PROFILE_AT) / 3)
-
-
-def hex_color(rgb: Any) -> str:
-    """An RGB triple (any numbers, clamped to 0-255) as ``#rrggbb``."""
-    r, g, b = (max(0, min(255, round(float(v)))) for v in rgb[:3])
-    return f"#{r:02x}{g:02x}{b:02x}"
-
-
-def rgb_color(color: str) -> list[int]:
-    """``#rrggbb`` as an RGB triple, the inverse of :func:`hex_color`."""
-    return [int(color[i : i + 2], 16) for i in (1, 3, 5)]
 
 
 @dataclass

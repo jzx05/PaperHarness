@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any
 
 from figo.canvas.geometry import BBox
+from figo.figure.colors import rgb_color
 
 #: RGB distance under which a pixel has an arrow's color, and above which a
 #: pixel in a text box is ink.
@@ -57,7 +58,7 @@ def clean(crop: Any, origin: BBox, texts: list[BBox], strokes: list[Stroke]) -> 
         band = np.zeros_like(mask)
         points = np.array([(x - x0, y - y0) for x, y in route], np.int32)
         cv2.polylines(band, [points], False, 1, thickness=max(3, round(width + 4)))
-        rgb = np.array([int(color[i : i + 2], 16) for i in (1, 3, 5)], np.float32)
+        rgb = np.array(rgb_color(color), np.float32)
         near = np.linalg.norm(image.astype(np.float32) - rgb, axis=2) < NEAR
         mask |= band & near.astype(np.uint8)
     if not mask.any():

@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 from figo.canvas.geometry import BBox
 from figo.canvas.scene import FRAMED_ROLES, Scene
-from figo.canvas.svg import iter_elements, local_name, parse_tree, serialize
+from figo.canvas.svg import iter_elements, local_name, parse_tree, serialize, svg_number
 
 #: Space kept between fitted text and its frame, in em of the fitted size.
 PAD_EM = 0.25
@@ -65,18 +65,18 @@ def _fit(element: ET.Element, ink: BBox, frame: BBox, size: float) -> bool:
     cx, cy = ink.cx, ink.cy
     for node in element.iter():
         if (value := _number(node.get("font-size"))) is not None:
-            node.set("font-size", _n(value * factor))
+            node.set("font-size", svg_number(value * factor))
     if (y := _number(element.get("y"))) is not None:
-        element.set("y", _n(cy + (y - cy) * factor))
+        element.set("y", svg_number(cy + (y - cy) * factor))
     w, h = ink.w * factor, ink.h * factor
     # Move the shrunk block inside the frame, padding kept.
     dx = _shift(cx - w / 2, cx + w / 2, frame.x + pad, frame.x2 - pad)
     dy = _shift(cy - h / 2, cy + h / 2, frame.y + pad, frame.y2 - pad)
     for node in element.iter():
         if dx and (x := _number(node.get("x"))) is not None:
-            node.set("x", _n(x + dx))
+            node.set("x", svg_number(x + dx))
     if dy and (y := _number(element.get("y"))) is not None:
-        element.set("y", _n(y + dy))
+        element.set("y", svg_number(y + dy))
     return True
 
 
@@ -94,7 +94,3 @@ def _number(value: str | None) -> float | None:
     if value is None or not (match := _NUMBER.match(value.strip())):
         return None
     return float(match.group(0)) if match.group(0) == value.strip() else None
-
-
-def _n(value: float) -> str:
-    return f"{round(value, 1):g}"

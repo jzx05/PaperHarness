@@ -33,10 +33,11 @@ from statistics import median_high
 from typing import Any
 
 from figo.canvas.geometry import BBox
-from figo.canvas.svg import SVG_NS, serialize, sub_element
+from figo.canvas.svg import SVG_NS, serialize, sub_element, svg_number
 from figo.figure import arrows, crops
 from figo.figure.arial import ink_width_em
 from figo.figure.arrows import Arrow, Markers, callout_lines, snap
+from figo.figure.colors import hex_color, rgb_color
 from figo.figure.layers import TEXT_LAYER
 from figo.figure.layout import Layout, Scale, box, shown, structure
 from figo.figure.measure import (
@@ -45,8 +46,6 @@ from figo.figure.measure import (
     LineStyle,
     Pixels,
     TextStyle,
-    hex_color,
-    rgb_color,
 )
 from figo.figure.naming import MATCH, place_name, share
 from figo.figure.spec import FigureSpec
@@ -400,8 +399,7 @@ class _Compiler:
             dash = (dash or (width * 3, width * 2)) if edge.dashed else None
         outline = None
         if edge.block:
-            xs, ys = [x for x, _ in route], [y for _, y in route]
-            region = BBox(min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+            region = BBox.from_points(route)
             # Search wide enough to take in the head, which outgrows the shaft.
             reach = max(BLOCK_REACH, 3 * (measured.width if measured else width))
             traced = self.pixels.outline(region.inset(-reach))
@@ -458,8 +456,8 @@ class _Compiler:
             placed = self.scale.box(crop)
             region = ",".join(str(round(v)) for v in crop.to_list(0))
             sub_element(
-                parent, "image", id=item.id, href=path, x=_n(placed.x), y=_n(placed.y),
-                width=_n(placed.w), height=_n(placed.h), preserveAspectRatio="none",
+                parent, "image", id=item.id, href=path, x=svg_number(placed.x), y=svg_number(placed.y),
+                width=svg_number(placed.w), height=svg_number(placed.h), preserveAspectRatio="none",
                 ph_source=f"blueprint/blueprint.png#xywh={region}",
             )  # fmt: skip
 
@@ -561,11 +559,6 @@ class _Compiler:
 # ---------------------------------------------------------------------------
 
 
-def _n(value: float) -> str:
-    """A coordinate with at most one decimal."""
-    return f"{round(value, 1):g}"
-
-
 def _frame(
     parent: ET.Element, placed: BBox, style: FrameStyle, scale: Scale, *, fill: str
 ) -> None:
@@ -576,10 +569,10 @@ def _frame(
     paint: dict[str, Any] = {"fill": "none" if shape == "none" else fill}
     if style.stroke and shape != "none":
         paint["stroke"] = style.stroke
-        paint["stroke_width"] = _n(max(0.5, style.stroke_width * scale.mean))
+        paint["stroke_width"] = svg_number(max(0.5, style.stroke_width * scale.mean))
         if style.dash:
             dash, gap = (value * scale.mean for value in style.dash)
-            paint["stroke_dasharray"] = f"{_n(dash)} {_n(gap)}"
+            paint["stroke_dasharray"] = f"{svg_number(dash)} {svg_number(gap)}"
     else:
         paint["stroke"] = "none"
     if style.shadow and shape != "none":
@@ -604,15 +597,15 @@ def _shape(
     """One frame shape at ``placed``; ``offset`` moves a traced outline along."""
     if shape in ("ellipse", "circle"):
         sub_element(
-            parent, "ellipse", cx=_n(placed.cx), cy=_n(placed.cy),
-            rx=_n(placed.w / 2), ry=_n(placed.h / 2), **paint,
+            parent, "ellipse", cx=svg_number(placed.cx), cy=svg_number(placed.cy),
+            rx=svg_number(placed.w / 2), ry=svg_number(placed.h / 2), **paint,
         )  # fmt: skip
     elif shape == "diamond":
         corners = [
             (placed.cx, placed.y), (placed.x2, placed.cy),
             (placed.cx, placed.y2), (placed.x, placed.cy),
         ]  # fmt: skip
-        points = " ".join(f"{_n(x)},{_n(y)}" for x, y in corners)
+        points = " ".join(f"{svg_number(x)},{svg_number(y)}" for x, y in corners)
         sub_element(parent, "polygon", points=points, **paint)
     elif shape == "traced" and style.outline:
         corners = [
@@ -622,10 +615,10 @@ def _shape(
         sub_element(parent, "path", d=arrows.path_data(corners) + " Z", **paint)
     else:
         radius = style.radius * scale.mean if shape == "rounded" else 0
-        rounded = {"rx": _n(radius)} if radius else {}
+        rounded = {"rx": svg_number(radius)} if radius else {}
         sub_element(
-            parent, "rect", x=_n(placed.x), y=_n(placed.y), width=_n(placed.w),
-            height=_n(placed.h), **rounded, **paint,
+            parent, "rect", x=svg_number(placed.x), y=svg_number(placed.y), width=svg_number(placed.w),
+            height=svg_number(placed.h), **rounded, **paint,
         )  # fmt: skip
 
 
@@ -646,9 +639,9 @@ def _text(
     # Lines are 1.2 em apart; the first baseline sits so the block's middle is y.
     first = y - (len(lines) - 1) * 0.6 * size
     attributes = {
-        "x": _n(x),
-        "y": _n(first),
-        "font_size": _n(size),
+        "x": svg_number(x),
+        "y": svg_number(first),
+        "font_size": svg_number(size),
         "fill": color,
         "dominant_baseline": "middle",
     }
@@ -663,7 +656,9 @@ def _text(
         element.text = lines[0]
         return
     for index, line in enumerate(lines):
-        span = sub_element(element, "tspan", x=_n(x), dy="0" if index == 0 else "1.2em")
+        span = sub_element(
+            element, "tspan", x=svg_number(x), dy="0" if index == 0 else "1.2em"
+        )
         span.text = line
 
 

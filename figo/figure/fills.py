@@ -23,6 +23,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from figo.figure.colors import hex_color
+
 #: RGB distance between a gradient's ends below which the fill counts as flat.
 GRADIENT_MIN = 12.0
 #: Directions tried, as (dx, dy) from the start to the end of the gradient;
@@ -98,7 +100,7 @@ def gradient(interior: Any, fill: Any) -> Gradient | None:
     if best is None:
         return None
     _, start, end, direction = best
-    return Gradient(_hex(start), _hex(end), direction)
+    return Gradient(hex_color(start), hex_color(end), direction)
 
 
 def shadow(around: Any, background: Any) -> Shadow | None:
@@ -145,9 +147,4 @@ def shadow(around: Any, background: Any) -> Shadow | None:
     color = np.median(np.array(dark), axis=0)
     if np.linalg.norm(color - background) < SHADOW_DARK:
         return None  # a faint fringe, not a shadow
-    return Shadow(dx, dy, _hex(color))
-
-
-def _hex(rgb: Any) -> str:
-    r, g, b = (max(0, min(255, round(float(v)))) for v in rgb[:3])
-    return f"#{r:02x}{g:02x}{b:02x}"
+    return Shadow(dx, dy, hex_color(color))

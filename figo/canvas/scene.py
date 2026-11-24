@@ -83,6 +83,11 @@ class SceneObject:
     #: Element index (``ph-idx``); not stored in ``scene.json``.
     element_index: int = -1
 
+    @property
+    def shape(self) -> BBox | None:
+        """The box checks measure the object by: its frame, else its measured box."""
+        return self.frame or self.bbox
+
     def to_dict(self) -> dict[str, Any]:
         """Compact JSON form for ``scene.json`` and ``inspect_objects``.
 
