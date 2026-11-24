@@ -70,6 +70,8 @@ disagreements with documentation instead of assuming either is correct.
   hand-picked list; `index.json` and `<set>/<name>.svg`, written by
   `figo icons curate`); the user's own `<set>/<name>.svg` go there too.
   Committed, like `library/`.
+- `vendor/drawio/`: draw.io's viewer (Apache-2.0), pinned by SHA-256, which
+  draws the draw.io exports for their check; `README.md` says how to update it.
 - `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
   figure's text face, TeX Gyre Termes regular and bold,
   converted to TrueType (see `docs/fonts.md`), and optional Arimo and Inter.

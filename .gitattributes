@@ -16,3 +16,6 @@
 *.otf binary
 *.eot binary
 *.zip binary
+
+# Vendored, minified scripts: no line diffs.
+vendor/** -diff linguist-vendored

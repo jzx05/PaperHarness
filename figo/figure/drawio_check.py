@@ -7,9 +7,10 @@ the figure, and the two pictures are compared region by region
 export lacks, what the export adds, and where the colors differ. The
 findings are warnings for the report; the gate judges the SVG alone.
 
-The viewer is pinned by version and SHA-256 and kept in ``<home>/cache``.
-diagrams.net serves only its current viewer, so a newer one fails the hash:
-then the pin below is moved to it, after checking an export by eye.
+The viewer lives in the checkout (``vendor/drawio/``), pinned by version and
+SHA-256: diagrams.net serves only its current viewer, so a copy is the one
+way every clone checks offline at the same version. ``vendor/drawio/README.md``
+says how to move to a newer one.
 """
 
 from __future__ import annotations
@@ -17,28 +18,25 @@ from __future__ import annotations
 import hashlib
 import html
 import json
-import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-import httpx
-
 from figo.canvas.render import Renderer
 from figo.figure.regions import differences
-from figo.utils.config import cache_dir
-from figo.utils.io import write_bytes_atomic
+from figo.utils.config import CHECKOUT
 
 
 @dataclass(frozen=True)
 class Viewer:
     version: str
-    url: str
+    path: Path
     sha256: str
 
 
 VIEWER = Viewer(
     version="32.7.5",
-    url="https://viewer.diagrams.net/js/viewer-static.min.js",
+    path=CHECKOUT / "vendor" / "drawio" / "viewer-static.min.js",
     sha256="e6223a15cdd7df2012b618102456360747844c6c7e8f2c7be692bb4b4eea541f",
 )
 #: What each kind of region means here (the figure is the reference).
@@ -49,30 +47,20 @@ MEANINGS = {
 }
 
 
-def viewer_script(transport: httpx.BaseTransport | None = None) -> Path:
-    """The pinned viewer, downloaded once.
+def viewer_script(viewer: Viewer = VIEWER) -> Path:
+    """The pinned viewer in the checkout.
 
     Raises:
-        httpx.HTTPError: If it cannot be downloaded.
-        ValueError: If what diagrams.net serves is not the pinned version.
+        ValueError: If it is missing or not the pinned version.
     """
-    path = cache_dir() / "drawio" / f"viewer-{VIEWER.version}.min.js"
-    if path.is_file() and _digest(path.read_bytes()) == VIEWER.sha256:
-        return path
-    with httpx.Client(
-        transport=transport, timeout=120, follow_redirects=True
-    ) as client:
-        response = client.get(VIEWER.url)
-        response.raise_for_status()
-    if _digest(response.content) != VIEWER.sha256:
-        served = re.search(rb'EditorUi\.VERSION="([^"]+)"', response.content)
+    if not viewer.path.is_file():
+        raise ValueError(f"draw.io's viewer is missing: {viewer.path}")
+    if _digest(viewer.path.read_bytes()) != viewer.sha256:
         raise ValueError(
-            f"diagrams.net serves draw.io viewer "
-            f"{served.group(1).decode() if served else '(unknown)'}, not the pinned "
-            f"{VIEWER.version}: update VIEWER in figo/figure/drawio_check.py"
+            f"{viewer.path} is not draw.io viewer {viewer.version}: its SHA-256 differs "
+            "from the pin in figo/figure/drawio_check.py (vendor/drawio/README.md)"
         )
-    write_bytes_atomic(path, response.content)
-    return path
+    return viewer.path
 
 
 #: The color of the mark the check puts at the canvas origin.
@@ -112,10 +100,13 @@ def render(
         f"(() => {{ const r = document.querySelector('.mxgraph svg [fill=\"{MARK}\"]')"
         ".getBoundingClientRect(); return [r.x + scrollX, r.y + scrollY]; })()"
     )
-    return renderer.screenshot_page(
-        page, base_dir=script.parent, width=round(size[0]), height=round(size[1]),
-        ready=ready, origin=origin,
-    )  # fmt: skip
+    # The page links the viewer by its absolute URL, so it is written apart
+    # from the checkout.
+    with tempfile.TemporaryDirectory() as scratch:
+        return renderer.screenshot_page(
+            page, base_dir=Path(scratch), width=round(size[0]),
+            height=round(size[1]), ready=ready, origin=origin,
+        )  # fmt: skip
 
 
 def check(
@@ -129,7 +120,7 @@ def check(
     """
     try:
         script = viewer_script()
-    except (httpx.HTTPError, ValueError) as exc:
+    except ValueError as exc:
         return [f"The draw.io export was not checked: {exc}"]
     picture = render(renderer, drawio, size, script)
     if picture is None:

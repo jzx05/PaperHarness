@@ -17,7 +17,7 @@ from figo.figure.pipeline import create_pack
 from figo.figure.spec import FigureSpec
 from figo.figure.toolkit import FigureToolkit
 from figo.pack import FigureOptions, Pack
-from tests.unit_tests.helpers import DEMO_DIR, REPO_ROOT, TOY_PAPER, spec_data
+from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, spec_data
 
 #: One image model, never reached: :func:`fake_image_model` answers for it.
 TEST_CONFIG = """
@@ -47,25 +47,6 @@ def isolated_home(
     (home / "config.toml").write_text(TEST_CONFIG, encoding="utf-8")
     monkeypatch.setenv("FIGO_HOME", str(home))
     return home
-
-
-@pytest.fixture(autouse=True)
-def offline_drawio_viewer(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Never download draw.io's viewer: use the checkout's copy if ``figo
-    export`` fetched one, else report it missing, so a delivery's draw.io
-    check says it was not checked."""
-    from figo.figure import drawio_check
-
-    cached = (
-        REPO_ROOT / "cache" / "drawio" / f"viewer-{drawio_check.VIEWER.version}.min.js"
-    )
-
-    def viewer_script(transport: object = None) -> Path:
-        if cached.is_file():
-            return cached
-        raise ValueError("draw.io's viewer is not downloaded (tests stay offline)")
-
-    monkeypatch.setattr(drawio_check, "viewer_script", viewer_script)
 
 
 @pytest.fixture(autouse=True)

@@ -8,18 +8,14 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import httpx
 import pytest
 
 from figo.canvas.svg import annotate_indices
 from figo.figure import drawio_check
 from figo.figure.drawio import to_drawio
-from tests.unit_tests.helpers import DEMO_DIR, REPO_ROOT
+from tests.unit_tests.helpers import DEMO_DIR
 
 PNG = (DEMO_DIR / "blueprint.png").read_bytes()
-#: The real download, before the offline fixture stands in for it.
-VIEWER_SCRIPT = drawio_check.viewer_script
-CACHED_VIEWER = REPO_ROOT / "cache" / "drawio"
 FIGURE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200">
   <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path fill="#010001" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>
   <rect x="0" y="0" width="400" height="200" fill="#fafafa"/>
@@ -137,34 +133,21 @@ def test_an_unmeasured_figure_is_refused(tmp_path: Path) -> None:
         to_drawio(FIGURE, {}, tmp_path)
 
 
-def test_the_viewer_is_pinned_by_its_hash(isolated_home: Path, monkeypatch) -> None:
-    script = b'EditorUi.VERSION="1.0.0";'
-    monkeypatch.setattr(
-        drawio_check, "VIEWER",
-        drawio_check.Viewer("1.0.0", "https://viewer.example/v.js",
-                            drawio_check._digest(script)),
-    )  # fmt: skip
-    served = [script]
-    transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, content=served[0])
-    )
-    path = VIEWER_SCRIPT(transport)
-    assert path.read_bytes() == script and path.is_relative_to(isolated_home / "cache")
-    # Kept: no second download.
-    served[0] = b"changed"
-    assert VIEWER_SCRIPT(transport) == path
-    path.unlink()
-    served[0] = b'EditorUi.VERSION="2.0.0";'
-    with pytest.raises(
-        ValueError, match=re.escape("viewer 2.0.0, not the pinned 1.0.0")
-    ):
-        VIEWER_SCRIPT(transport)
+def test_the_viewer_in_the_checkout_is_the_pinned_one(tmp_path: Path) -> None:
+    script = drawio_check.viewer_script()
+    assert b'EditorUi.VERSION="32.7.5"' in script.read_bytes()
+    # A changed copy is refused, not used.
+    changed = tmp_path / "viewer.js"
+    changed.write_bytes(script.read_bytes() + b";")
+    viewer = drawio_check.Viewer("32.7.5", changed, drawio_check.VIEWER.sha256)
+    with pytest.raises(ValueError, match="SHA-256 differs"):
+        drawio_check.viewer_script(viewer)
+    with pytest.raises(ValueError, match="missing"):
+        drawio_check.viewer_script(
+            drawio_check.Viewer("32.7.5", tmp_path / "no.js", "")
+        )
 
 
-@pytest.mark.skipif(
-    not CACHED_VIEWER.is_dir(),
-    reason="draw.io's viewer is not downloaded (figo export downloads it)",
-)
 def test_drawios_viewer_draws_it_like_the_figure(renderer, tmp_path: Path) -> None:
     (tmp_path / "assets").mkdir()
     (tmp_path / "assets" / "crop.png").write_bytes(PNG)
