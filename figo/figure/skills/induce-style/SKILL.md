@@ -29,9 +29,10 @@ sees two of the figures, but never their text.
 
 Call `compare_exemplars` with the six. Read their analyses against the
 sheet, and open a figure with `view_exemplar` when the sheet is too small
-to judge a detail. Go through the first five parts of the contract
-(`borrow`, the sixth, comes after), and for each candidate trait write
-down which figures show it.
+to judge a detail. If your prompt gives the user's standing preferences,
+the contract agrees with them: write what this set adds, never a trait
+that contradicts them. Go through the five parts of the contract, and for
+each candidate trait write down which figures show it.
 
 - **palette**: three to eight hues with hex values, and what each one marks.
   A close hue in another figure counts.
@@ -52,20 +53,16 @@ A trait goes in only if at least half the set shows it (three of six).
 common hue or finish, the set is too mixed. Swap the outliers out rather
 than weakening the traits.
 
-## Borrow and representatives
+## Representatives
 
-- **borrow**: the contract's sixth part, written inside `contract` beside
-  the other five. Turn the strongest traits into at least three instructions
-  that name *this* figure's components from `figure_spec.json`, e.g. "draw
-  the encoder as a pale blue 3D block with a feature-map stack beside it".
-  Never name a reference's modules, labels, or method.
-- **representatives**: a field of the set, beside `contract` (not inside
-  it): the two figures that show the shared style best
-  *together*: different from each other, and neither an outlier.
+**representatives** is a field of the set, beside `contract` (not inside
+it): the two figures that show the shared style best *together*, different
+from each other, and neither an outlier. The contract never names a
+reference's modules, labels, or method, nor this figure's components: the
+image prompt says what is drawn, the contract only how.
 
 ## Done
 
 Every direction is kept in one `induce_style` call. Each direction has a set
 of one structure, a contract whose every trait cites at least half of the
-set and whose `borrow` list is in this figure's terms, and two
-representatives beside it.
+set, and two representatives beside it.

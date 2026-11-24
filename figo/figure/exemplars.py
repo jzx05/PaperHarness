@@ -72,10 +72,15 @@ SET_GUARD = (
 #: Added when the user's own style comes with the request (``--ref`` or
 #: favorites, ``preferences.md``, ``--style``): where it speaks, it wins over
 #: what a set of other papers shares (``docs/design.md`` §9).
-SET_PRECEDENCE = (
-    "Where the user's style images, preferences, or style note differ from "
-    "this shared style, follow the user's."
+PRECEDENCE = (
+    "Where looks differ, follow this order: the user's reference images, then "
+    "the user's preferences and style note, then the shared style above. No "
+    "style changes which modules, arrows, and labels the figure has, or the "
+    "rules you were given."
 )
+#: Longest side of a representative sent to the image model: a figure's text
+#: and thin lines survive it, and a 9000 px original is not sent whole.
+REPRESENTATIVE_SIDE = 1600
 
 
 class Trait(BaseModel):
@@ -121,11 +126,6 @@ class StyleContract(BaseModel):
         min_length=1,
         description="Outline and arrow weights and styles; label length and size "
         "relative to the drawing.",
-    )
-    borrow: list[str] = Field(
-        min_length=3,
-        description="Instructions for this figure, one per item, naming its own "
-        "components, e.g. 'draw the encoder as a pale blue 3D block'.",
     )
 
 
@@ -181,7 +181,8 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
         record["direction"]: ExemplarInput(
             id=",".join(record["ids"]),
             images=tuple(
-                (name, (folder / name).read_bytes()) for name in record["representatives"]
+                (name, scale_png((folder / name).read_bytes(), max_side=REPRESENTATIVE_SIDE))
+                for name in record["representatives"]
             ),
             lines=_contract_lines(StyleContract(**record["contract"]), len(record["ids"])),
         )
@@ -198,7 +199,6 @@ def _contract_lines(contract: StyleContract, count: int) -> tuple[str, ...]:
         ("Richness", [t.what for t in contract.richness]),
         ("Finish", [t.what for t in contract.finish]),
         ("Lines and text", [t.what for t in contract.lines_and_text]),
-        ("For this figure", contract.borrow),
     ]
     return (
         SET_PROMPT.format(count=count),
@@ -308,7 +308,7 @@ class StyleTools:
 
     @tool
     def induce_style(self, sets: list[Induction]) -> ToolResult:
-        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, vocabulary, richness, finish, lines_and_text, and borrow, all inside it), and `representatives` beside it.
+        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, vocabulary, richness, finish, lines_and_text), and `representatives` beside it.
 
         Args:
             sets: One per direction.

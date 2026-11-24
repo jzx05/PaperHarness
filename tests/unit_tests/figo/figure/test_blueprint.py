@@ -56,8 +56,11 @@ def test_candidates_keep_the_exact_prompt_and_their_screening(
     ]  # fmt: skip
     sent = {call["prompt"] for call in fake_image_model}
     # Every request carries the fixed system prompt beside its user prompt.
-    assert {call["system"] for call in fake_image_model} == {system_prompt()}
-    assert "LESS TEXT, MORE DRAWING" in system_prompt()
+    # This pack has a style note, so the look is the style's: no default look.
+    assert {call["system"] for call in fake_image_model} == {system_prompt(styled=True)}
+    assert "LESS TEXT, MORE DRAWING" in system_prompt(styled=True)
+    assert "DEFAULT LOOK" not in system_prompt(styled=True)
+    assert "DEFAULT LOOK" in system_prompt(styled=False)
     # Without a sketch no input image goes along (the client adds a canvas).
     assert all(call["images"] == [] for call in fake_image_model)
     for record in records:
@@ -65,7 +68,7 @@ def test_candidates_keep_the_exact_prompt_and_their_screening(
         # prompt with the direction and the style.
         text = (pack.root / record["prompt"]).read_text(encoding="utf-8")
         user = text.split("=== USER PROMPT ===\n\n", 1)[1].rstrip("\n")
-        assert text == prompt_record(system_prompt(), user)
+        assert text == prompt_record(system_prompt(styled=True), user)
         assert user in sent and "Style: muted colors" in user
         assert (pack.root / record["image"]).read_bytes() == BLUEPRINT
     screening = records[0]["screening"]

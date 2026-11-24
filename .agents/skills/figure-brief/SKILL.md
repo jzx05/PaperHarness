@@ -59,7 +59,8 @@ project, never inside `packs/`. Sections:
 2. **Decisions**: one bullet each, with the answer that settled it.
 3. **Image prompt**: distilled in the spirit of the `image-prompt` skill and
    `figo/figure/image_system.md`: the method's core, short labels, only key
-   symbols, how the figure should look. Not everything the paper says.
+   symbols, what each part is drawn as (not palette or depth: the style
+   layer owns the look). Not everything the paper says.
 
 Show the brief, apply the user's corrections, then give the command:
 

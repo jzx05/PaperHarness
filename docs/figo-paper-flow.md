@@ -117,17 +117,18 @@ planner 清单在 `figo/planner/registry.py`：`pi`（默认）和 `scripted`（
 - 仅当库里有可用图且某方向还没有集合时运行（`write_style`）。
 - 代码：`style_toolkit.py`（`StyleToolkit`）、`exemplars.py`（`StyleTools`、`Induction`、`StyleContract`）、`figo/library/*`、`style.py`。
 - 工具：`find_exemplars`、`view_exemplar`、`compare_exemplars`、`induce_style`，加 `read_skill`（`induce-style`、`read-exemplar`）、基础文件工具和 `finish`。文件访问只读、没有可写根；`induce_style` 把每个方向的集合复制进 `exemplars/`。
-- `induce_style` 的入参形状：`sets[i] = {direction, ids, contract{palette, vocabulary, richness, finish, lines_and_text, borrow}, representatives}`。`borrow` 在 `contract` 内，`representatives` 与 `contract` 同级。
+- `induce_style` 的入参形状：`sets[i] = {direction, ids, contract{palette, vocabulary, richness, finish, lines_and_text}, representatives}`，`representatives` 与 `contract` 同级。风格会话的提示词里带 `preferences.md`，契约与它一致。
 - 写入：`exemplars/`、`exemplars.json`、`analysis.md`。
 - 门：每个方向都有集合即通过。
 - 依赖：pyarrow、Pillow、NumPy（`library` extra）。
-- 图像请求里风格输入的优先级（`style.py`）：`references/`（`--ref`）→ 收藏 `<home>/preferences/*.png` → `--style-preset`（`figo/figure/styles.toml`）→ 默认风格 `figo/figure/image_system.md`。每个方向若有集合，则把它的契约文字和两张代表图一起送给图像模型。
+- 图像请求里风格输入的优先级（`style.py`）：`references/`（`--ref`）→ 收藏 `<home>/preferences/*.png` → `--style-preset`（`figo/figure/styles.toml`）→ 默认外观 `figo/figure/image_look.md`（只在没有任何风格输入时才加进系统提示）。每个方向若有集合，则把它的契约文字和两张代表图（长边缩到 1600 px）一起送给图像模型。
 
 ### D. blueprint 候选与选择
 
 - 无 agent 工具，是 harness 加用户对话。
 - 代码：`figo/figure/blueprint.py`（`make_candidates`、`screen`、`_edit`、`_redraw`、`choose_blueprint`、`compose_prompt`）；`figo/imagegen.py`（`generate_image`、`ImageSettings`；OpenAI 兼容 `/images/generations` 与 `/images/edits`，Gemini `generateContent`；`config.toml` 的 `[[image.models]]`、`[[image.fallbacks]]`）；`figo/ocr.py`（RapidOCR，进程内加锁）。
 - 过程：每个方向 × 每个模型并行出图（`ThreadPoolExecutor`，一次重试）；事件 `drawing`、`candidate`、`candidates`、`blueprint`。OCR 筛选把每张候选的文字与 spec 标签比较、列出多余文字，只标注、不淘汰。`choose_blueprint` 通过 `Asker` 让用户从前 4 张里选、输入反馈（对所选做图像编辑）、或选择重画。没有 asker 时取筛选后最好的一张（`chosen_by: default`）。
+- 一次请求的完整输入（系统提示、五层用户提示、参考图）：[image-prompt-input.md](image-prompt-input.md)。
 - 依赖：httpx、图像模型接口（gpt-image 或 Gemini，key 在 `config.toml`）、`blueprint` extra（rapidocr、onnxruntime、OpenCV、Pillow、NumPy）。
 - 写入：`blueprint/candidates/<name>.{png,txt,json}`（图、发出的完整提示、来源与 OCR）、`blueprint/blueprint.png`、`blueprint/ocr.json`；`pack.json` 里的轮次、所选、`chosen_by`。
 
