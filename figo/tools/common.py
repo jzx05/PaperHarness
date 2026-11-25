@@ -1,9 +1,8 @@
 """Shared file tools, scoped by an explicit path policy.
 
-These tools serve planners without native file access (the scripted planner)
-and give every planner the same scoped view. pi's own file tools are
-guarded by the toolkit's hooks instead (``Toolkit.guard_edit``,
-``Toolkit.guard_read``).
+These tools give the agent a scoped view of its pack; pi's own file tools
+are held to the same policy by the toolkit's hooks
+(``Toolkit.guard_edit``, ``Toolkit.guard_read``).
 """
 
 from __future__ import annotations

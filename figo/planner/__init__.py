@@ -1,4 +1,4 @@
-"""Planner backends: off-the-shelf coding agents and a scripted planner."""
+"""The planner: pi, the agent the user works with."""
 
 from figo.planner.base import Planner, PlannerResult, build_planner
 

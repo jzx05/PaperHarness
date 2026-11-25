@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from PIL import Image, ImageDraw
 
 from figo.canvas.geometry import BBox
@@ -14,6 +15,11 @@ from figo.figure.parts.grid import cell_spans, grid_svg, measure_grid
 from tests.unit_tests.helpers import DEMO_DIR
 
 DARK, LIGHT, PEACH = (131, 59, 11), (250, 228, 214), (244, 176, 131)
+
+
+@pytest.fixture(autouse=True)
+def replay(quiet_asker):
+    """Every run here is a replayed figure task: no model, no dialogs."""
 
 
 def matrix() -> Image.Image:
@@ -58,15 +64,17 @@ def test_the_grid_is_one_group_of_rects_on_the_canvas() -> None:
     assert 'id="grid-sim-r3c3"' in svg and 'fill="#833b0b"' in svg
 
 
-def run(isolated_home, tmp_path, capsys, layout: dict, after: list[dict]) -> dict:
+def run(
+    isolated_home, tmp_path, capsys, offline, layout: dict, after: list[dict]
+) -> dict:
     script = tmp_path / "s.json"
     script.write_text(json.dumps({"reconstruct": [
         {"tool": "write_text_file", "args": {"path": "layout.json", "content": json.dumps(layout)}},
         {"tool": "submit_layout"}, *after,
         {"tool": "finish", "args": {"status": "success", "summary": "done"}},
     ]}), encoding="utf-8")  # fmt: skip
-    main(["--json", "edit", str(DEMO_DIR / "blueprint.png"), "--svg-only",
-          "--planner", "scripted", "--script", str(script)])  # fmt: skip
+    offline(script)
+    main(["--json", "edit", str(DEMO_DIR / "blueprint.png"), "--svg-only"])
     data = json.loads(capsys.readouterr().out.strip().splitlines()[-1])["data"]
     return data
 
@@ -77,24 +85,26 @@ def demo_layout(**changes) -> dict:
 
 
 def test_trace_part_draws_a_grid_into_the_figure(
-    isolated_home, tmp_path, capsys
+    isolated_home, tmp_path, capsys, offline
 ) -> None:
     grid = {"tool": "trace_part", "args": {
         "id": "part-observation", "kind": "grid", "region": [40, 300, 380, 200], "rows": 1, "cols": 1,
         "into": "node-observation"}}  # fmt: skip
-    data = run(isolated_home, tmp_path, capsys, demo_layout(), [grid])
+    data = run(isolated_home, tmp_path, capsys, offline, demo_layout(), [grid])
     figure = open(data["figure"], encoding="utf-8").read()
     assert '<g id="part-observation"><rect id="part-observation-r1c1"' in figure
 
 
 def test_a_crop_holding_text_and_arrow_ends_fails(
-    isolated_home, tmp_path, capsys
+    isolated_home, tmp_path, capsys, offline
 ) -> None:
     # Encoder and Planner in one crop, as a part of the encoder (so the layout
     # lets the arrow between them in, as it does a group's crop over its
     # members): the arrow ends in the crop's middle.
     crop = {"id": "illus-encoder", "box": [630, 290, 1060, 220], "inside": "node-encoder"}  # fmt: skip
-    data = run(isolated_home, tmp_path, capsys, demo_layout(illustrations=[crop]), [])
+    data = run(
+        isolated_home, tmp_path, capsys, offline, demo_layout(illustrations=[crop]), []
+    )
     from pathlib import Path
 
     findings = json.loads(
@@ -119,11 +129,11 @@ def test_the_cells_are_found_where_the_pixels_put_them() -> None:
 
 
 def test_trace_part_draws_the_cells_it_is_told_to_count(
-    isolated_home, tmp_path, capsys
+    isolated_home, tmp_path, capsys, offline
 ) -> None:
     grid = {"tool": "trace_part", "args": {
         "id": "part-observation", "kind": "grid", "region": [40, 300, 380, 200], "into": "node-observation",
         "rows": 1, "cols": 3}}  # fmt: skip
-    data = run(isolated_home, tmp_path, capsys, demo_layout(), [grid])
+    data = run(isolated_home, tmp_path, capsys, offline, demo_layout(), [grid])
     figure = open(data["figure"], encoding="utf-8").read()
     assert figure.count('id="part-observation-r') == 3

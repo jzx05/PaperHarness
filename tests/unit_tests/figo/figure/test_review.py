@@ -156,4 +156,3 @@ def test_a_reviewer_is_a_fresh_session_of_backends_that_offer_one() -> None:
     assert set(asked["files"]) == {"render.png", "spec.md"}
     assert "render.png" in asked["prompt"]
     assert isinstance(AgentOptions().reviewer(), ConsultReviewer)
-    assert AgentOptions(planner="scripted").reviewer() is None

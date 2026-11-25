@@ -1,57 +1,36 @@
-"""Scripted planner: replays a fixed list of tool calls per session phase.
+"""A planner that replays a fixed list of tool calls: the offline test double.
 
-It exercises the full pipeline, toolkits, and environment without a model,
-which makes it the backbone of offline tests and demos (like RPent's offline
-planner and Flash replay). A script is JSON with one list of steps per
-phase::
+The product has one planner, pi. Tests still need to drive agent phases with
+no model and no extension, so this file holds the replay the tests used to
+get from a ``scripted`` backend, plus :class:`FakeBridge`, the extension's
+side of the protocol. A script maps each phase to its steps::
 
-    {
-      "spec": [
-        {"tool": "write_text_file", "args": {"path": "figure_spec.json", "content_file": "spec.json"}},
-        {"tool": "submit_spec"},
-        {"tool": "finish", "args": {"status": "success", "summary": "spec frozen"}}
-      ],
-      "draw": [
-        {"tool": "write_text_file", "args": {"path": "figure.svg", "content_file": "v1.svg"}},
-        {"tool": "render", "args": {"note": "first draft"}},
-        {"tool": "finish", "args": {"status": "success", "summary": "..."}}
-      ]
-    }
+    {"draw": [{"tool": "render"}, {"tool": "finish", "args": {"status": "success"}}]}
 
-``content_file`` is resolved relative to the script and inlined as ``content``.
-Each step writes one summary line to the transcript: tool, argument names,
-error code, revision, check counts, and the number of images.
+``content_file`` is resolved next to the script and inlined as ``content``.
 """
 
 from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from figo.planner.base import Planner, PlannerResult
-from figo.planner.registry import PlannerContext
 from figo.tools.toolkit import Toolkit
 
 
-class ScriptedPlanner(Planner):
+class FakePlanner(Planner):
     """Executes the phase's scripted tool calls in order; stops at an accepted ``finish``.
 
     Calls go straight to ``toolkit.execute_tool`` on the caller's thread, with
     no MCP layer.
     """
 
-    name = "scripted"
-
-    @classmethod
-    def from_context(cls, context: PlannerContext) -> ScriptedPlanner:
-        if context.script is None:
-            raise ValueError("the scripted planner needs --script")
-        return cls(
-            context.script, phase=context.phase, transcript_path=context.transcript_path
-        )
+    name = "fake"
 
     def __init__(self, script: Path, *, phase: str, transcript_path: Path) -> None:
         self._script_path = script
@@ -109,7 +88,7 @@ class ScriptedPlanner(Planner):
             finish_result=toolkit.finish_result,
             transcript_path=str(self._transcript_path),
             stats={
-                "backend": "scripted",
+                "backend": "fake",
                 "tool_calls": calls,
                 "elapsed_s": round(time.perf_counter() - started, 2),
             },
@@ -117,3 +96,41 @@ class ScriptedPlanner(Planner):
             if toolkit.finish_result
             else "script ended without an accepted finish",
         )
+
+
+class FakeBridge:
+    """The pi extension's side of the protocol, for tests: it answers every
+    request the way a quiet extension would and records what figo sent.
+
+    Questions (``ask``) take the recommended option unless ``answers`` holds a
+    reply for the question's id (by its prefix, without the trailing number:
+    ``{"mode": {"option": 1}}``).
+    """
+
+    def __init__(self, answers: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        self.answers = dict(answers or {})
+        self.requests: list[tuple[str, Any]] = []
+        self.events: list[tuple[str, Any]] = []
+
+    def request(self, method: str, params: Mapping[str, Any]) -> Any:
+        self.requests.append((method, params))
+        if method == "ask":
+            key = str(params.get("id", "")).removeprefix("q-").rstrip("-0123456789")
+            if key in self.answers:
+                return dict(self.answers.pop(key))
+            if params.get("options"):
+                return {"option": int(params.get("recommended") or 0), "default": True}
+            return {"text": "done"}
+        if method == "consult":
+            return ""
+        return {}
+
+    def notify(self, method: str, params: Mapping[str, Any]) -> None:
+        self.requests.append((method, params))
+
+    def event(self, event_type: str, data: Any = None, **fields: Any) -> None:
+        self.events.append((event_type, data))
+
+    @contextmanager
+    def serving(self, handlers: Mapping[str, Any]):
+        yield

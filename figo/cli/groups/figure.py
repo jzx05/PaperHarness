@@ -1,8 +1,8 @@
 """``figo new`` and ``figo resume``: run a pack to delivery.
 
 pi runs these as ``/figo-paper`` (figo then speaks the bridge protocol, see
-:mod:`figo.planner.pi`); a terminal runs them only as an offline replay
-(``--planner scripted``). Exit codes report the environment's judgement,
+:mod:`figo.planner.pi`); a terminal cannot run them. Exit codes report the
+environment's judgement,
 never the agent's claim: 0 when the figure passed the gate (or the run stopped
 after the spec as asked), 1 otherwise.
 """
@@ -24,7 +24,6 @@ from figo.figure.style import MAX_REFERENCES, builtin_styles
 from figo.fonts import DEFAULT_FONT, FONT_SETS
 from figo.imagegen import ImageSettings
 from figo.pack import Pack
-from figo.planner.registry import PLANNERS
 from figo.utils.config import load_config
 from figo.utils.logging import setup_logging
 
@@ -105,12 +104,12 @@ def register(commands: Any) -> None:
         help="pack directory (default: a new one under <home>/packs)",
     )
     _run_options(run)
-    new.set_defaults(handler=_new)
+    new.set_defaults(handler=_new, runs_in_pi=True)
 
     resume = commands.add_parser("resume", help="continue a pack that stopped")
     resume.add_argument("pack", type=Path)
     _run_options(resume)
-    resume.set_defaults(handler=_resume)
+    resume.set_defaults(handler=_resume, runs_in_pi=True)
 
 
 def _run_options(parser: Any) -> None:
@@ -124,15 +123,6 @@ def _run_options(parser: Any) -> None:
         "--stop-after-style",
         action="store_true",
         help="stop once every layout direction has its set of exemplars and style",
-    )
-    parser.add_argument(
-        "--planner",
-        choices=list(PLANNERS),
-        default="pi",
-        help="pi (started by the pi extension's /figo-paper) or scripted (offline replay)",
-    )
-    parser.add_argument(
-        "--script", type=Path, help="tool-call script for --planner scripted"
     )
     parser.add_argument(
         "--allow-bash",
@@ -152,19 +142,12 @@ def _run_options(parser: Any) -> None:
     )
 
 
-def under_pi(args: argparse.Namespace) -> bool:
-    """Whether the pi extension started this run (``--planner pi``)."""
-    return getattr(args, "planner", None) == "pi"
-
-
 def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
     """The agent options; ``pack`` is the pack a resumed run continues."""
     # A resumed run with no question left asks nothing.
     no_ask = args.no_ask or (pack is not None and pack.settled)
     return AgentOptions(
-        planner=args.planner,
         allow_bash=args.allow_bash,
-        script=args.script.resolve() if args.script else None,
         asker=_asker(args, no_ask),
         memory=args.memory.resolve() if args.memory else None,
     )
@@ -173,12 +156,8 @@ def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
 def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
     """Who answers the spec session's questions and picks the blueprint.
 
-    Under pi, the user, in pi's dialogs. A scripted replay has nobody to ask:
-    its script holds whatever the spec needs, and the best-screened candidate
-    becomes the blueprint.
+    The user, in pi's dialogs; ``--no-ask`` takes every default instead.
     """
-    if not under_pi(args):
-        return None
     from figo.planner.pi import BridgeAsker
 
     return DefaultAsker() if no_ask else BridgeAsker()
@@ -228,19 +207,17 @@ def _run(
 ) -> int:
     # From here on the pack keeps its own log, appended across commands.
     setup_logging(args.log_level, pack.state_dir / "figo.log")
-    # Under pi, the run's events and outcome go to the extension.
-    bridge = None
-    if under_pi(args):
-        from figo.planner.pi import connect
+    # The run's events and outcome go to the extension.
+    from figo.planner.pi import connect
 
-        bridge = connect()
-        # The extension shows where the pack stands and names the pi session it
-        # runs in; a later `/figo-paper <pack>` goes back to that session.
-        reply = bridge.request(
-            "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
-        )
-        if session := (reply or {}).get("session_file"):
-            pack.update(pi_session=session)
+    bridge = connect()
+    # The extension shows where the pack stands and names the pi session it
+    # runs in; a later `/figo-paper <pack>` goes back to that session.
+    reply = bridge.request(
+        "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
+    )
+    if session := (reply or {}).get("session_file"):
+        pack.update(pi_session=session)
     try:
         status = pipeline.run(
             pack,

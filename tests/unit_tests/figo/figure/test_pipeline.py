@@ -1,4 +1,4 @@
-"""The pipeline end to end through the CLI, with the scripted planner: no model, no network."""
+"""The pipeline end to end through the CLI, with a replayed script: no model, no network."""
 
 from __future__ import annotations
 
@@ -7,12 +7,15 @@ from pathlib import Path
 
 import pytest
 
+from figo.cli.groups import figure as figure_cli
 from figo.cli.main import main
 from figo.pack import Pack
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER
 
 SCRIPT = DEMO_DIR / "script.json"
 DEMO = json.loads(SCRIPT.read_text(encoding="utf-8"))
+#: The asker decision, before the replay fixture quiets it for the runs.
+ASKER = figure_cli._asker
 
 
 def _script(tmp_path: Path, **phases: list[dict]) -> Path:
@@ -28,28 +31,35 @@ def _script(tmp_path: Path, **phases: list[dict]) -> Path:
     return path
 
 
-def _cli(capsys, *args: str | Path) -> tuple[int, dict]:
-    """Run figo as pi does (``--json``); returns the exit code and the data."""
-    status = main(["--log-level", "WARNING", "--json", *map(str, args)])
-    return status, json.loads(capsys.readouterr().out)["data"]
+@pytest.fixture(autouse=True)
+def replay(quiet_asker):
+    """Every run here is a replayed figure task: no model, no dialogs."""
+
+
+@pytest.fixture
+def cli(capsys, offline):
+    """Run figo as pi does (``--json``) with ``script`` replayed; the exit code
+    and the data come back."""
+
+    def run(script: Path | None, *args: str | Path) -> tuple[int, dict]:
+        if script is not None:
+            offline(script)
+        status = main(["--log-level", "WARNING", "--json", *map(str, args)])
+        return status, json.loads(capsys.readouterr().out)["data"]
+
+    return run
 
 
 @pytest.mark.parametrize("folder", ["plain", "科研 项目"])
-def test_a_figure_goes_from_idea_to_delivery(
-    tmp_path: Path, capsys, folder: str
-) -> None:
+def test_a_figure_goes_from_idea_to_delivery(tmp_path: Path, cli, folder: str) -> None:
     # Non-ASCII paths with spaces are the norm on the user's machine.
     root = tmp_path / folder / "pack"
-    status, out = _cli(
-        capsys,
+    status, out = cli(
+        SCRIPT,
         "new",
         TOY_PAPER,
         "--pack",
         root,
-        "--planner",
-        "scripted",
-        "--script",
-        SCRIPT,
     )
     assert status == 0 and out["status"] == "passed"
     pack = Pack.open(root)
@@ -76,21 +86,15 @@ def test_a_figure_goes_from_idea_to_delivery(
     assert "node-critic" in prompt and "{{" not in prompt
 
 
-def test_stop_after_spec_then_resume_with_the_users_edits(
-    tmp_path: Path, capsys
-) -> None:
+def test_stop_after_spec_then_resume_with_the_users_edits(tmp_path: Path, cli) -> None:
     root = tmp_path / "pack"
-    status, out = _cli(
-        capsys,
+    status, out = cli(
+        SCRIPT,
         "new",
         TOY_PAPER,
         "--pack",
         root,
         "--stop-after-spec",
-        "--planner",
-        "scripted",
-        "--script",
-        SCRIPT,
     )
     assert status == 0 and out["status"] == "spec_ready"
     pack = Pack.open(root)
@@ -99,8 +103,10 @@ def test_stop_after_spec_then_resume_with_the_users_edits(
     spec = json.loads(pack.spec_path.read_text(encoding="utf-8"))
     spec["title"] = "TinyLoop, reviewed"
     pack.spec_path.write_text(json.dumps(spec), encoding="utf-8")
-    status, out = _cli(
-        capsys, "resume", root, "--planner", "scripted", "--script", SCRIPT
+    status, out = cli(
+        SCRIPT,
+        "resume",
+        root,
     )
     assert status == 0 and out["status"] == "passed"
     pack = Pack.open(root)
@@ -108,11 +114,11 @@ def test_stop_after_spec_then_resume_with_the_users_edits(
     assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "draw"]
     # A delivered pack is not run again.
     with pytest.raises(SystemExit) as exited:
-        main(["resume", str(root), "--planner", "scripted", "--script", str(SCRIPT)])
+        main(["resume", str(root)])
     assert exited.value.code == 2
 
 
-def test_a_failing_figure_waits_for_the_users_decision(tmp_path: Path, capsys) -> None:
+def test_a_failing_figure_waits_for_the_users_decision(tmp_path: Path, cli) -> None:
     flawed = [
         {
             "tool": "write_text_file",
@@ -122,18 +128,14 @@ def test_a_failing_figure_waits_for_the_users_decision(tmp_path: Path, capsys) -
     flawed += [{"tool": "finish", "args": {"status": "success", "summary": "done"}}] * 4
     script = _script(tmp_path, spec=DEMO["spec"], draw=flawed)
     root, target = tmp_path / "pack", tmp_path / "paper" / "fig" / "method.pdf"
-    status, out = _cli(
-        capsys,
+    status, out = cli(
+        script,
         "new",
         TOY_PAPER,
         "--pack",
         root,
         "--copy-to",
         target,
-        "--planner",
-        "scripted",
-        "--script",
-        script,
     )
     assert status == 1 and out["status"] == "needs_decision"
     pack = Pack.open(root)
@@ -141,8 +143,8 @@ def test_a_failing_figure_waits_for_the_users_decision(tmp_path: Path, capsys) -
     # Only a figure that passed is copied unasked.
     assert not target.exists()
     assert "Needs your decision" in pack.report_path.read_text(encoding="utf-8")
-    status, out = _cli(
-        capsys, "decide", root, "accept", "--note", "good enough for a draft"
+    status, out = cli(
+        None, "decide", root, "accept", "--note", "good enough for a draft"
     )
     assert status == 0 and out["status"] == "accepted"
     assert target.is_file() and out["copied_to"] == str(target.resolve())
@@ -151,40 +153,32 @@ def test_a_failing_figure_waits_for_the_users_decision(tmp_path: Path, capsys) -
 
 
 def test_a_figure_that_passes_is_copied_into_the_paper_project(
-    tmp_path: Path, capsys
+    tmp_path: Path, cli
 ) -> None:
     target = tmp_path / "paper" / "figures" / "method.svg"
-    status, out = _cli(
-        capsys,
+    status, out = cli(
+        SCRIPT,
         "new",
         TOY_PAPER,
         "--pack",
         tmp_path / "pack",
         "--copy-to",
         target,
-        "--planner",
-        "scripted",
-        "--script",
-        SCRIPT,
     )
     assert status == 0 and out["copied_to"] == str(target.resolve())
     assert target.read_text(encoding="utf-8").startswith("<svg")
 
 
-def test_a_spec_the_user_gives_skips_the_spec_session(tmp_path: Path, capsys) -> None:
+def test_a_spec_the_user_gives_skips_the_spec_session(tmp_path: Path, cli) -> None:
     root = tmp_path / "pack"
-    status, _ = _cli(
-        capsys,
+    status, _ = cli(
+        SCRIPT,
         "new",
         TOY_PAPER,
         "--pack",
         root,
         "--spec",
         DEMO_DIR / "spec.json",
-        "--planner",
-        "scripted",
-        "--script",
-        SCRIPT,
     )
     assert status == 0
     pack = Pack.open(root)
@@ -192,52 +186,46 @@ def test_a_spec_the_user_gives_skips_the_spec_session(tmp_path: Path, capsys) ->
     assert [s["phase"] for s in pack.meta["sessions"]] == ["draw"]
 
 
-def test_a_spec_session_without_a_spec_stops_the_run(tmp_path: Path, capsys) -> None:
+def test_a_spec_session_without_a_spec_stops_the_run(tmp_path: Path, cli) -> None:
     script = _script(tmp_path, spec=[{"tool": "paper_outline"}])
     root = tmp_path / "pack"
-    status, out = _cli(
-        capsys,
+    status, out = cli(
+        script,
         "new",
         TOY_PAPER,
         "--pack",
         root,
-        "--planner",
-        "scripted",
-        "--script",
-        script,
     )
     assert (
         status == 1
         and out["status"] == "new"
         and "without a frozen spec" in out["error"]
     )
-    status, out = _cli(
-        capsys, "resume", root, "--planner", "scripted", "--script", SCRIPT
+    status, out = cli(
+        SCRIPT,
+        "resume",
+        root,
     )
     assert status == 0 and out["status"] == "passed"
 
 
-def test_check_judges_the_current_figure(tmp_path: Path, capsys) -> None:
+def test_check_judges_the_current_figure(tmp_path: Path, cli) -> None:
     root = tmp_path / "pack"
-    _cli(
-        capsys,
+    cli(
+        SCRIPT,
         "new",
         TOY_PAPER,
         "--pack",
         root,
-        "--planner",
-        "scripted",
-        "--script",
-        SCRIPT,
     )
-    status, out = _cli(capsys, "check", root)
+    status, out = cli(None, "check", root)
     assert status == 0 and out["passed"] is True
     # A hand edit that breaks the figure is judged as a new revision.
     pack = Pack.open(root)
     pack.write_source(
         pack.read_source().replace('ph-label="Critic"', 'ph-label="Judge"')
     )
-    status, out = _cli(capsys, "check", root)
+    status, out = cli(None, "check", root)
     assert status == 1 and out["classes"]["coverage"]["passed"] is False
 
 
@@ -251,10 +239,6 @@ def test_usage_errors_exit_with_2(tmp_path: Path, capsys) -> None:
             str(TOY_PAPER),
             "--mask",
             "1:0,0,1,1",
-            "--planner",
-            "scripted",
-            "--script",
-            str(SCRIPT),
         ],
         ["decide", str(tmp_path / "nowhere"), "accept"],
     ):
@@ -264,7 +248,7 @@ def test_usage_errors_exit_with_2(tmp_path: Path, capsys) -> None:
 
 
 def test_the_aspect_ratio_comes_from_config_and_must_be_drawable(
-    tmp_path: Path, capsys, isolated_home: Path
+    tmp_path: Path, cli, capsys, isolated_home: Path
 ) -> None:
     (isolated_home / "config.toml").write_text(
         """[image]
@@ -283,35 +267,29 @@ api_key = "k"
         capsys.readouterr().err
     )
     root = tmp_path / "pack"
-    status, _ = _cli(
-        capsys, "new", TOY_PAPER, "--pack", root, "--stop-after-spec",
-        "--planner", "scripted", "--script", SCRIPT,
+    status, _ = cli(
+        SCRIPT, "new", TOY_PAPER, "--pack", root, "--stop-after-spec",
     )  # fmt: skip
     assert Pack.open(root).options.aspect_ratio == pytest.approx(21 / 9)
 
 
-def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, capsys) -> None:
-    from figo.cli.groups.figure import _agent
+def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, cli) -> None:
     from figo.cli.main import build_parser
     from figo.figure.intent import DefaultAsker
     from figo.planner.pi import BridgeAsker
 
     root = tmp_path / "pack"
-    status, _ = _cli(
-        capsys, "new", TOY_PAPER, "--pack", root, "--no-ask",
-        "--planner", "scripted", "--script", SCRIPT,
+    status, _ = cli(
+        SCRIPT, "new", TOY_PAPER, "--pack", root, "--no-ask",
     )  # fmt: skip
     assert status == 0
     pack = Pack.open(root)
     # The spec and the blueprint are settled: a resume under pi asks nothing.
     args = build_parser().parse_args(["resume", str(root)])
-    assert args.planner == "pi" and not args.no_ask
-    assert isinstance(_agent(args, pack).asker, DefaultAsker)
+    assert not args.no_ask
+    assert isinstance(ASKER(args, args.no_ask or pack.settled), DefaultAsker)
     # An edited spec voids the blueprint, which the user must choose again in pi.
     pack.spec_path.write_text(
         pack.spec_path.read_text(encoding="utf-8") + "\n", encoding="utf-8"
     )
-    assert isinstance(_agent(args, pack).asker, BridgeAsker)
-    # A scripted replay has nobody to ask.
-    replay = build_parser().parse_args(["resume", str(root), "--planner", "scripted"])
-    assert _agent(replay, pack).asker is None
+    assert isinstance(ASKER(args, False), BridgeAsker)

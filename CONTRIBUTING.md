@@ -27,7 +27,7 @@ pre-commit install
 - **英文产品文本**：意图问题、报告、提示词和图里的文字都用英文；`docs/` 和 README 用中文。
 - **保持数据兼容**：素材包布局、`pack.json`、`revisions.json`、`result.json` 的字段，是已有素材包和评测记录的一部分。需要改动时，说明影响和迁移方式。
 - **测试随改动提交**：
-  - 测试必须离线：不联网、不调模型。需要模型输出时，用 scripted planner、桩或 httpx 的 `MockTransport` 代替。
+  - 测试必须离线：不联网、不调模型。需要模型输出时，用 `tests/unit_tests/fake_planner.py` 的回放 planner、桩或 httpx 的 `MockTransport` 代替。
   - 测量一律用浏览器（和正式运行一样）；整条链路的流程测试放在 `tests/unit_tests/`，需要外部 agent 运行时的放在 `tests/e2e_tests/`。
 - **代码风格**：
   - Ruff 负责格式和 lint。

@@ -2,7 +2,7 @@
 
 M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时演示（M2 起在 dashboard 里，2026-11-20 起在 pi 里），测试全部通过，经确认后提交一次；推送前也先确认。各项设计见 [design.md](design.md)。
 
-2026-11-20：Dashboard、Claude Code、Codex、DeepSeek Harness 三个 planner 后端、MCP server（`figo mcp`）、运行事件文件和停止标志都已删除，只留 pi 和 scripted（[design.md](design.md) §14、§19）。下面各里程碑照历史写，凡涉及这些的地方只作记录，不再是现状。
+2026-11-20：Dashboard、Claude Code、Codex、DeepSeek Harness 三个 planner 后端、MCP server（`figo mcp`）、运行事件文件和停止标志都已删除，只留 pi 和 scripted（scripted 也已在 2026-11-25 删除）（[design.md](design.md) §14、§19）。下面各里程碑照历史写，凡涉及这些的地方只作记录，不再是现状。
 
 | 里程碑 | 内容 | 结束时的演示 | 状态 |
 |---|---|---|---|

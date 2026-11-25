@@ -21,6 +21,11 @@ from tests.unit_tests.helpers import DEMO_DIR
 BLUES = ["#2f5fa8", "#ffffff", "#9ab8e0", "#ffffff", "#5b86c5"]
 
 
+@pytest.fixture(autouse=True)
+def replay(quiet_asker):
+    """Every run here is a replayed figure task: no model, no dialogs."""
+
+
 def drawn_stack(geometry: Geometry, fills: list[str]) -> Image.Image:
     """``geometry``'s layers drawn back to front, outlined in near-black."""
     image = Image.new("RGB", (240, 220), "#e8eef6")
@@ -85,7 +90,7 @@ def test_a_part_names_what_its_kind_needs() -> None:
                   Scale(1, 1))  # fmt: skip
 
 
-def submitted(tmp_path, capsys, part: dict) -> tuple[ET.Element, str]:
+def submitted(tmp_path, capsys, offline, part: dict) -> tuple[ET.Element, str]:
     """The demo reconstructed with ``part`` in its layout: the figure, and
     what ``submit_layout`` answered first."""
     layout = json.loads((DEMO_DIR / "layout.json").read_text(encoding="utf-8"))
@@ -96,8 +101,8 @@ def submitted(tmp_path, capsys, part: dict) -> tuple[ET.Element, str]:
         {"tool": "submit_layout"},
         {"tool": "finish", "args": {"status": "success", "summary": "done"}},
     ]}), encoding="utf-8")  # fmt: skip
-    main(["--json", "edit", str(DEMO_DIR / "blueprint.png"), "--svg-only",
-          "--planner", "scripted", "--script", str(script)])  # fmt: skip
+    offline(script)
+    main(["--json", "edit", str(DEMO_DIR / "blueprint.png"), "--svg-only"])
     data = json.loads(capsys.readouterr().out.strip().splitlines()[-1])["data"]
     trace = next(Path(data["svg_pack"]).glob(".figo/runs/*/trace.jsonl"))
     first = next(
@@ -108,11 +113,11 @@ def submitted(tmp_path, capsys, part: dict) -> tuple[ET.Element, str]:
 
 
 def test_a_layout_part_is_compiled_into_its_node(
-    isolated_home, tmp_path, capsys
+    isolated_home, tmp_path, capsys, offline
 ) -> None:
     part = {"id": "part-observation", "kind": "grid", "box": [40, 300, 380, 200],
             "inside": "node-observation", "rows": 1, "cols": 1}  # fmt: skip
-    root, answer = submitted(tmp_path, capsys, part)
+    root, answer = submitted(tmp_path, capsys, offline, part)
     assert answer == "ok"
     node = next(e for e in root.iter() if e.get("id") == "node-observation")
     drawn = next(e for e in node.iter() if e.get("id") == "part-observation")
@@ -120,10 +125,10 @@ def test_a_layout_part_is_compiled_into_its_node(
 
 
 def test_a_part_the_pixels_do_not_show_is_refused(
-    isolated_home, tmp_path, capsys
+    isolated_home, tmp_path, capsys, offline
 ) -> None:
     # One rounded box is no grid of two columns: no boundary between cells.
     part = {"id": "part-observation", "kind": "grid", "box": [40, 300, 380, 200],
             "inside": "node-observation", "rows": 1, "cols": 2}  # fmt: skip
-    _, answer = submitted(tmp_path, capsys, part)
+    _, answer = submitted(tmp_path, capsys, offline, part)
     assert answer == "invalid_layout"

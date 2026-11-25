@@ -28,6 +28,11 @@ SETTINGS = ImageSettings.from_config(
 )
 
 
+@pytest.fixture(autouse=True)
+def replay(quiet_asker):
+    """Every run here is a replayed figure task: no model, no dialogs."""
+
+
 def _png(tmp_path: Path, name: str, color: tuple[int, int, int]) -> Path:
     path = tmp_path / name
     path.write_bytes(make_png(40, 30, color))
@@ -96,7 +101,7 @@ def test_favorites_keep_a_packs_blueprint_or_a_candidate(make_pack) -> None:
 
 
 def test_the_command_line_takes_references_a_preset_and_favorites(
-    tmp_path: Path, capsys
+    tmp_path: Path, capsys, offline
 ) -> None:
     from figo.cli.main import main
     from figo.pack import Pack
@@ -104,11 +109,10 @@ def test_the_command_line_takes_references_a_preset_and_favorites(
 
     root = tmp_path / "pack"
     reference = _png(tmp_path, "ref.png", (10, 10, 10))
-    script = DEMO_DIR / "script.json"
+    offline(DEMO_DIR / "script.json")
     status = main(
         ["--log-level", "WARNING", "new", str(TOY_PAPER), "--pack", str(root),
-         "--ref", str(reference), "--style-preset", "line-art", "--no-ask",
-         "--planner", "scripted", "--script", str(script)]
+         "--ref", str(reference), "--style-preset", "line-art", "--no-ask"]
     )  # fmt: skip
     capsys.readouterr()
     pack = Pack.open(root)
@@ -118,8 +122,7 @@ def test_the_command_line_takes_references_a_preset_and_favorites(
     kept = json.loads(capsys.readouterr().out)["data"]["favorite"]
     assert Path(kept).is_file()
     with pytest.raises(SystemExit):
-        main(["new", str(TOY_PAPER), "--ref", str(tmp_path / "missing.png"),
-              "--planner", "scripted", "--script", str(script)])  # fmt: skip
+        main(["new", str(TOY_PAPER), "--ref", str(tmp_path / "missing.png")])
 
 
 def test_liked_pictures_are_summarized_once_into_preferences(

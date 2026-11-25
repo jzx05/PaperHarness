@@ -1,5 +1,5 @@
 """The reconstruct stage: the demo blueprint redrawn as SVG with no spec, by
-the scripted planner, judged by the fidelity checks; the browser renders."""
+a replay planner, judged by the fidelity checks; the browser renders."""
 
 from __future__ import annotations
 
@@ -33,17 +33,17 @@ def script(path, content: dict):
     return path
 
 
-def run(tmp_path, content: dict, capsys) -> dict:
-    code = main(["--json", "edit", str(DEMO_DIR / "blueprint.png"), "--svg-only",
-                 "--planner", "scripted", "--script", str(script(tmp_path / "s.json", content))])  # fmt: skip
+def run(tmp_path, content: dict, capsys, offline) -> dict:
+    offline(script(tmp_path / "s.json", content))
+    code = main(["--json", "edit", str(DEMO_DIR / "blueprint.png"), "--svg-only"])
     data = json.loads(capsys.readouterr().out.strip().splitlines()[-1])["data"]
     return {"code": code, **data}
 
 
 def test_the_image_is_reconstructed_in_its_own_face(
-    isolated_home, tmp_path, capsys
+    isolated_home, tmp_path, capsys, offline
 ) -> None:
-    out = run(tmp_path, layout(font="sans"), capsys)
+    out = run(tmp_path, layout(font="sans"), capsys, offline)
     assert out["code"] == 0 and out["svg_status"] == "passed"
     svg = EditPack.open(isolated_home / "packs" / out["pack"].split("/")[-1])
     root = svg.root / "svg" / "v0"
@@ -70,14 +70,14 @@ def test_the_image_is_reconstructed_in_its_own_face(
 
 
 def test_a_missing_node_fails_on_its_text_and_region(
-    isolated_home, tmp_path, capsys
+    isolated_home, tmp_path, capsys, offline
 ) -> None:
     content = layout()
     content["nodes"] = [n for n in content["nodes"] if n["id"] != "node-critic"]
     content["edges"] = [
         e for e in content["edges"] if "node-critic" not in (e["source"], e["target"])
     ]
-    out = run(tmp_path, content, capsys)
+    out = run(tmp_path, content, capsys, offline)
     assert out["code"] == 1 and out["svg_status"] == "needs_decision"
     root = (
         EditPack.open(isolated_home / "packs" / out["pack"].split("/")[-1]).root
@@ -92,8 +92,8 @@ def test_a_missing_node_fails_on_its_text_and_region(
     assert "the figure lacks" in messages["original_regions"]
 
 
-def test_the_targets_are_frozen(isolated_home, tmp_path, capsys) -> None:
-    out = run(tmp_path, layout(), capsys)
+def test_the_targets_are_frozen(isolated_home, tmp_path, capsys, offline) -> None:
+    out = run(tmp_path, layout(), capsys, offline)
     pack = reconstruct.svg_pack(
         EditPack.open(isolated_home / "packs" / out["pack"].split("/")[-1])
     )
@@ -123,13 +123,6 @@ def test_the_mode_is_asked_first() -> None:
     asker = Asker()
     assert session.ask_mode(asker) == session.BOTH and asker.question.reply == "options"
     assert session.ask_mode(None) == session.EDIT
-
-
-def test_a_scripted_run_only_reconstructs(isolated_home, tmp_path, capsys) -> None:
-    with pytest.raises(SystemExit):
-        main(["edit", str(DEMO_DIR / "blueprint.png"), "--planner", "scripted",
-              "--script", str(tmp_path / "s.json")])  # fmt: skip
-    assert "--svg-only" in capsys.readouterr().err
 
 
 def test_canvas_keeps_the_image_ratio() -> None:

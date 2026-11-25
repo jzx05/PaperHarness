@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import sys
 
 import pytest
 
@@ -59,10 +61,23 @@ def test_editer_lists_and_switches_the_edit_models_without_keys(config, capsys) 
     assert [m["edits"] for m in data["models"]] == ["no", "yes"]
 
 
-def test_edit_runs_only_in_pi(config, tmp_path, capsys) -> None:
+def test_edit_runs_only_in_pi(config, tmp_path, capsys, monkeypatch) -> None:
+    # A person typing the command: stdin is a terminal, so there is no pi to
+    # talk to, and the command says where it runs instead of waiting.
+    monkeypatch.setattr(sys, "stdin", _tty())
     image = tmp_path / "figure.png"
     image.write_bytes(b"")
     with pytest.raises(SystemExit) as exit:
         main(["edit", str(image)])
     assert exit.value.code == 2
     assert "/figo-edit" in capsys.readouterr().err
+
+
+def _tty() -> io.StringIO:
+    """A stdin that answers ``isatty()`` like a terminal's."""
+
+    class Tty(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    return Tty()

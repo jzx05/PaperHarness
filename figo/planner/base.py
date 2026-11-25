@@ -14,6 +14,7 @@ import base64
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from figo.tools.base import ToolResult
@@ -48,11 +49,11 @@ class PlannerResult:
 class Planner(ABC):
     """Drives an agent against a toolkit.
 
-    Concrete backends also provide a ``from_context`` classmethod; see
-    :mod:`figo.planner.registry`.
+    The backend is pi: figo runs as the extension's child process and the
+    planner talks to it over the bridge (``figo.planner.pi``).
     """
 
-    #: Registry name; recorded as ``planner`` in ``result.json``.
+    #: The backend's name; recorded as ``planner`` in ``result.json``.
     name = "base"
     #: Whether the agent's own file tools pass through the harness's hooks
     #: (guarded paths, a revision after each edit), which makes the shared
@@ -107,13 +108,19 @@ def content_blocks(result: ToolResult) -> list[dict[str, Any]]:
     ]
 
 
-def build_planner(kind: str, **settings: Any) -> Planner:
-    """Construct a registered planner backend.
+def build_planner(
+    *, cwd: Path, run_dir: Path, phase: str, allow_bash: bool = False
+) -> Planner:
+    """The planner for one agent phase: pi.
 
-    Keyword arguments become a :class:`~figo.planner.registry.PlannerContext`
-    (``cwd``, ``run_dir``, ``phase``, ...).
+    figo runs as the pi extension's child process, so the planner talks to the
+    extension over the bridge; there is no other backend.
     """
-    from figo.planner.registry import PlannerContext, resolve_planner_class
+    from figo.planner.pi import PiPlanner
 
-    context = PlannerContext(**settings)
-    return resolve_planner_class(kind).from_context(context)
+    return PiPlanner(
+        cwd=cwd,
+        phase=phase,
+        transcript_path=run_dir / "transcript.jsonl",
+        allow_bash=allow_bash,
+    )

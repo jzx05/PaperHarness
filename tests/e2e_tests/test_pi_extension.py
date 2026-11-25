@@ -2,7 +2,7 @@
 
 pi runs in RPC mode with a scripted model (``tests/fixtures/pi_scripted_model.ts``),
 so the tests need no network or credentials. ``/paper`` starts figo with
-``--planner pi``; the spec phase then runs in the pi session. Skipped when
+the spec phase then runs in the pi session. Skipped when
 ``pi`` is not installed.
 """
 

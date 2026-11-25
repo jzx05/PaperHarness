@@ -2,7 +2,7 @@
 
 ``figo edit <image | edit pack>`` asks whether to edit, reconstruct as SVG,
 or both; edits plan each round in an agent session and ask the user and pi's
-model as they go, so it runs under pi (``/figo-edit``, which passes ``--planner pi``) and has no
+model as they go, so it runs under pi (``/figo-edit``) and has no
 catalog action. ``figo editer show|use`` lists and switches the
 ``[[edit.models]]`` entries like ``figo image`` does the blueprint's.
 """
@@ -52,11 +52,7 @@ def register(commands: Any) -> None:
         type=Path,
         help="where the new edit pack goes (default: packs/<date>-edit-<name>)",
     )
-    edit.add_argument("--planner", choices=("pi", "scripted"), help=argparse.SUPPRESS)
-    edit.add_argument(
-        "--script", type=Path, help="the scripted planner's tool calls (offline runs)"
-    )
-    edit.set_defaults(handler=_edit)
+    edit.set_defaults(handler=_edit, runs_in_pi=True)
 
     editer = commands.add_parser(
         "editer", help="the gpt-image models that edit images: show, use"
@@ -76,14 +72,6 @@ def _edit(args: argparse.Namespace) -> int:
     from figo.edit import rounds as session
     from figo.edit.pack import EditPack
 
-    scripted = args.planner == "scripted"
-    if scripted and not (args.svg_only and args.script):
-        raise ValueError(
-            "a scripted run reconstructs only: give --svg-only and --script"
-        )
-    if not scripted and args.planner != "pi":
-        # The plan session, the judge, and every choice need pi's agent and dialogs.
-        raise ValueError("figo edit runs in pi: type /figo-edit <image> there")
     if EditPack.is_pack(args.input):
         pack = EditPack.open(args.input)
     elif (
@@ -93,15 +81,11 @@ def _edit(args: argparse.Namespace) -> int:
     else:
         raise ValueError(f"give a PNG or JPEG file, or an edit pack: {args.input}")
     setup_logging(args.log_level, pack.state_dir / "figo.log")
-    bridge = asker = None
-    if not scripted:
-        from figo.planner.pi import BridgeAsker, connect
+    from figo.planner.pi import BridgeAsker, connect
 
-        bridge, asker = connect(), BridgeAsker()
-        bridge.request(
-            "pack", {"pack": str(pack.root), "progress": {"status": "editing"}}
-        )
-    events = bridge.event if bridge else None
+    bridge, asker = connect(), BridgeAsker()
+    bridge.request("pack", {"pack": str(pack.root), "progress": {"status": "editing"}})
+    events = bridge.event
     mode = session.SVG if args.svg_only else session.ask_mode(asker)
     summary: dict[str, Any] = {"pack": str(pack.root)}
     if mode in (session.EDIT, session.BOTH):
@@ -137,9 +121,7 @@ def _reconstruct(args: argparse.Namespace, pack: Any, events: Any) -> dict:
     from figo.figure.pipeline import AgentOptions
 
     svg = reconstruct.svg_pack(pack)
-    agent = AgentOptions(
-        planner=args.planner, script=args.script.resolve() if args.script else None
-    )
+    agent = AgentOptions()
     with open_renderer() as renderer:
         reconstruct.reconstruct(svg, agent, renderer, events=events)
     result = svg.result
