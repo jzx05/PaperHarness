@@ -95,3 +95,6 @@ Search with a concept's words; its icons are what the sheet shows.
 | anthropic | anthropic, claude | simple-icons/anthropic, simple-icons/claude, logos/claude |
 | github | github, repository, git | simple-icons/github, logos/github-icon |
 | nvidia | nvidia, cuda | simple-icons/nvidia, logos/nvidia |
+| metric | metric, gauge, dial, performance, speed, meter, throughput, score | mdi/gauge, tabler/gauge, carbon/meter-alt |
+| memory | memory, ram, cache, buffer, store | mdi/memory, mdi/memory-arrow-down |
+| pipeline | pipeline, flow, process, stage, workflow | carbon/pipelines |
