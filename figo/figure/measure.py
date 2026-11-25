@@ -809,3 +809,30 @@ def _distance(a: Any, b: Any) -> float:
 
 def _contiguous(offsets: list[int]) -> bool:
     return bool(offsets) and max(offsets) - min(offsets) + 1 == len(offsets)
+
+
+#: Colors :func:`colors` names, and the least share of a region one must cover
+#: to be named; the color bins are this many levels a channel.
+MAX_COLORS = 5
+MIN_SHARE = 0.03
+COLOR_BIN = 16
+
+
+def colors(region: Any) -> list[dict[str, Any]]:
+    """The main colors of ``region`` (an (n, 3) array): each bin's mean color
+    and its share of the pixels, largest first, down to :data:`MIN_SHARE`."""
+    import numpy as np
+
+    if not len(region):
+        return []
+    bins = (region // COLOR_BIN).astype(np.int32)
+    keys = bins[:, 0] * 65536 + bins[:, 1] * 256 + bins[:, 2]
+    values, inverse, counts = np.unique(keys, return_inverse=True, return_counts=True)
+    found = []
+    for index in np.argsort(counts)[::-1][:MAX_COLORS]:
+        share = counts[index] / len(region)
+        if share < MIN_SHARE:
+            break
+        mean = region[inverse.ravel() == index].mean(axis=0)
+        found.append({"color": hex_color(mean), "share": round(float(share), 2)})
+    return found

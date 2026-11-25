@@ -73,7 +73,7 @@ def register(commands: Any) -> None:
 
 
 def _edit(args: argparse.Namespace) -> int:
-    from figo.edit import session
+    from figo.edit import rounds as session
     from figo.edit.pack import EditPack
 
     scripted = args.planner == "scripted"
@@ -117,9 +117,9 @@ def _edit(args: argparse.Namespace) -> int:
 
 def _revise(args: argparse.Namespace, pack: Any, asker: Any, events: Any) -> dict:
     """The rounds of edits; what they kept."""
-    from figo.edit import session
-    from figo.edit.plan_session import plan_session
-    from figo.edit.settings import EditSettings
+    from figo.edit import rounds as session
+    from figo.edit.revise.session import plan_session
+    from figo.edit.revise.settings import EditSettings
     from figo.planner.pi import consult
 
     settings = EditSettings.from_config()  # a broken config fails before any request
@@ -133,7 +133,7 @@ def _revise(args: argparse.Namespace, pack: Any, asker: Any, events: Any) -> dic
 def _reconstruct(args: argparse.Namespace, pack: Any, events: Any) -> dict:
     """The current version as SVG; where it ended."""
     from figo.canvas.render import open_renderer
-    from figo.edit import reconstruct
+    from figo.edit.reconstruct import pipeline as reconstruct
     from figo.figure.pipeline import AgentOptions
 
     svg = reconstruct.svg_pack(pack)
@@ -155,7 +155,7 @@ def _reconstruct(args: argparse.Namespace, pack: Any, events: Any) -> dict:
 
 
 def _editer(args: argparse.Namespace) -> int:
-    from figo.edit.settings import EditSettings
+    from figo.edit.revise.settings import EditSettings
 
     if args.action == "use":
         switch(args.models, "edit", EditSettings.from_config)

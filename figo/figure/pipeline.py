@@ -48,9 +48,9 @@ from figo.figure.prompts import (
 from figo.figure.report import write_report
 from figo.figure.review import ConsultReviewer, Reviewer
 from figo.figure.spec import FigureSpec, load_spec
-from figo.figure.spec_toolkit import SpecToolkit
+from figo.figure.spec_tools import SpecToolkit
 from figo.figure.style import add_reference, parse_reference, preset
-from figo.figure.style_toolkit import StyleToolkit
+from figo.figure.style_tools import StyleToolkit
 from figo.figure.toolkit import GUIDES_DIR, FigureToolkit
 from figo.fonts import get_font_set, tex_available
 from figo.fonts.files import FONT_FAMILY, font_face_css, install_fonts

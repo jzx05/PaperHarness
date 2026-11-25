@@ -82,3 +82,11 @@ def test_colors_are_named_largest_first_down_to_three_percent() -> None:
         {"color": "#ffffff", "share": 0.7},
         {"color": "#c81e1e", "share": 0.28},
     ]
+
+
+def test_the_difference_shows_where_the_render_diverges(toolkit) -> None:
+    assert not toolkit.execute_tool("submit_layout", {}).is_error
+    result = toolkit.execute_tool("diff_region", {"region": OBSERVATION})
+    assert not result.is_error and result.images
+    assert 0 <= result.data["changed"] < 0.5
+    assert open_rgb(result.images[0]).size == (380, 200)

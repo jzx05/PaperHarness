@@ -3,18 +3,14 @@
 Revise stage, inner to outer:
 
 - :mod:`~figo.edit.pack`: the edit pack, its versions and rounds.
-- :mod:`~figo.edit.settings`: the gpt-image models of ``[[edit.models]]``.
-- :mod:`~figo.edit.plan`: the plan of one edit and what keeps it from being drawn.
-- :mod:`~figo.edit.pixels`: canvas, pasting back, registration.
-- :mod:`~figo.edit.checks`: the gate of one edit.
-- :mod:`~figo.edit.revise`: one round's drawing, from plan to checked edit.
-- :mod:`~figo.edit.plan_session`: the agent session that writes the plan with the user.
-- :mod:`~figo.edit.session`: the rounds with the user.
+- :mod:`~figo.edit.revise`: the revise stage, from the request to a checked
+  repaint (its plan, tools, prompts, session, pixels, gate, pipeline, models).
+- :mod:`~figo.edit.rounds`: the rounds with the user.
 
 Reconstruct stage:
 
-- :mod:`~figo.edit.reconstruct`: the image redrawn as SVG, with no spec.
-- :mod:`~figo.edit.fidelity`: the reconstruction's gate.
+- :mod:`~figo.edit.reconstruct`: the image redrawn as SVG, with no spec
+  (its gate, prompts, and pipeline).
 """
 
 from collections.abc import Callable

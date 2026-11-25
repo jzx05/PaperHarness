@@ -62,7 +62,7 @@ def test_a_path_outside_the_skill_points_to_the_file_tool(tmp_path: Path) -> Non
 def test_the_figure_skills_are_listed_in_their_sessions(
     make_pack, figure_toolkit
 ) -> None:
-    from figo.figure.spec_toolkit import SpecToolkit
+    from figo.figure.spec_tools import SpecToolkit
 
     every = load_skills(SKILLS_DIR) + load_skills(SHARED_DIR)
     # Each skill names itself, says what it is for, and belongs to a session.
@@ -94,8 +94,8 @@ def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
 
 def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
     from figo.edit import SKILLS_DIR as EDIT_SKILLS
-    from figo.edit import plan_session as plan
-    from figo.edit import reconstruct
+    from figo.edit.reconstruct import pipeline as reconstruct
+    from figo.edit.revise import session as plan
 
     every = load_skills(EDIT_SKILLS)
     assert {s.name: s.phases for s in every} == {

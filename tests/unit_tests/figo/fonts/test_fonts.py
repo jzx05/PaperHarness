@@ -291,7 +291,8 @@ def test_two_fragments_in_one_svg_share_no_ids(tmp_path) -> None:
 
 def test_the_gate_asks_for_nothing_a_machine_cannot_draw(monkeypatch) -> None:
     """Without XeLaTeX the spec may not require formulas, and the gate does not either."""
-    from figo.figure import gate, spec_toolkit
+    from figo.figure import gate
+    from figo.figure import spec_tools as spec_toolkit
     from figo.figure.spec import FigureSpec
 
     monkeypatch.setattr(gate, "tex_available", lambda: False)
@@ -418,7 +419,7 @@ def test_submit_spec_refuses_a_formula_that_does_not_compile(make_pack) -> None:
     """
     import json
 
-    from figo.figure.spec_toolkit import SpecToolkit
+    from figo.figure.spec_tools import SpecToolkit
     from tests.unit_tests.helpers import spec_data
 
     pack = make_pack()

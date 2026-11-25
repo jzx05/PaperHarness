@@ -48,12 +48,14 @@ disagreements with documentation instead of assuming either is correct.
   icons (the curated set in `icons/`, picked from a catalog that `figo icons
   build` makes from pinned sets), isolated pictures drawn by an image model with
   their background cleared, and their provenance.
-- `figo/edit/`: editing an existing image (`/figo-edit`, `docs/edit.md`): its
-  pack (`edit.json`, versions, rounds), the plan session (`plan.py`, with its
-  own skill in `figo/edit/skills/`), the gpt-image edit models
-  (`[[edit.models]]`), pasting the edit back, and the checks of one edit; the
-  reconstruct stage (`reconstruct.py`, `fidelity.py`), which redraws an image
-  as SVG in a figure pack of its own with no spec, held to the original.
+- `figo/edit/`: editing an existing image (`/figo-edit`, `docs/edit.md`): the
+  shared pack (`edit.json`, versions, rounds) and the user's rounds
+  (`rounds.py`); `revise/`, one round from request to a checked repaint
+  (plan, its tools and session and prompts, the gpt-image models of
+  `[[edit.models]]`, pasting back, the gate, the pipeline); and
+  `reconstruct/`, which redraws an image as SVG in a figure pack of its own
+  with no spec, held to the original. Both stages' skills are in
+  `figo/edit/skills/`.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
@@ -139,6 +141,32 @@ disagreements with documentation instead of assuming either is correct.
 - Keep code lean and readable: modules with one job, plain names, direct
   control flow, no speculative options. Delete what the design no longer
   needs instead of keeping it behind a flag.
+
+### Module names
+
+Each task package (`figure`, `edit`, `poster`) is one tree; a module has one
+job and is named for its role:
+
+| Role | Name |
+| --- | --- |
+| The task's state directory, and every read and write of it | `pack.py` |
+| The frozen input: the spec, the confirmed plan | `spec.py`, `plan.py` |
+| A deterministic pass from input to artifact | `compile.py` |
+| Measurements, from pixels or the browser | `measure.py` |
+| The findings that decide pass or fail | `gate.py` |
+| The agent's tools | `toolkit.py`, and one `<phase>_tools.py` per set |
+| A phase's prompts | `prompts.py` |
+| An agent phase's runner | `session.py` |
+| A flow that is not one agent session | `pipeline.py` |
+| The user's rounds of request, work, and choice | `rounds.py` |
+| What the user reads afterwards; what the agent sees back | `report.py`, `feedback.py` |
+| A stage that makes one thing | named for the thing: `blueprint.py`, `crops.py` |
+
+A package with several phases splits them into subpackages, one per phase
+(`edit/revise/`, `edit/reconstruct/`), and keeps what they share at the root
+(`pack.py`, `rounds.py`, `skills/`). A phase's own plan, tools, prompts, and
+gate live inside its subpackage. Don't add a second name for a role: a
+`checks.py` is a `gate.py`, a `spec_toolkit.py` is a `spec_tools.py`.
 - Comment important code in English: protocols, concurrency, units and
   coordinate systems, thresholds, and any branch
   whose reason is not obvious. Say why and what must hold; don't narrate

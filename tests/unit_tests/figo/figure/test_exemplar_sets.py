@@ -13,7 +13,7 @@ from figo.cli.main import main
 from figo.figure.blueprint import make_candidates, screen
 from figo.figure.exemplars import Induction, StyleTools, choose_references
 from figo.figure.spec import FigureSpec, load_spec
-from figo.figure.style_toolkit import StyleToolkit
+from figo.figure.style_tools import StyleToolkit
 from figo.imagegen import ImageSettings
 from figo.library.store import Exemplar, Library
 from figo.ocr import TextBox

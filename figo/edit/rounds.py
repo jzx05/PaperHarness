@@ -2,8 +2,8 @@
 
 Each round asks for the user's request in an input box (``undo`` undoes the
 last kept edit; an empty answer finishes), plans it with the user
-(:mod:`figo.edit.plan_session`), draws the edit from the confirmed plan
-(:mod:`figo.edit.revise`), and keeps it as the next version if the user says
+(:mod:`figo.edit.revise.session`), draws the edit from the confirmed plan
+(:mod:`figo.edit.revise.pipeline`), and keeps it as the next version if the user says
 so. When it failed the checks, the user may keep it anyway, discard it, have
 it planned again with what went wrong, or type a correction; the last two
 start a new round. Every round's outcome lands in ``edit.json``.
@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import httpx
 
-from figo.edit import Emit, revise
+from figo.edit import Emit
 from figo.edit.pack import EditPack
-from figo.edit.plan import Plan
-from figo.edit.plan_session import Planner
-from figo.edit.revise import Edit
-from figo.edit.settings import EditSettings
+from figo.edit.revise import pipeline
+from figo.edit.revise.pipeline import Edit
+from figo.edit.revise.plan import Plan
+from figo.edit.revise.session import Planner
+from figo.edit.revise.settings import EditSettings
 from figo.figure.intent import Asker, Brief, Question
 from figo.planner.base import Consult
 from figo.utils.images import open_rgb
@@ -66,10 +67,29 @@ def run(
         if confirmed is None:
             pack.record_round(folder, request=text, status="cancelled")
             continue
-        edit = revise.draw(
+        edit = pipeline.draw(
             image, confirmed, settings.models, consult, folder,
             events=events, transport=transport,
         )  # fmt: skip
+        if not edit.passed and edit.image is not None:
+            # One re-plan from the failed drawing and what the checks saw, then
+            # one more draw: the agent can act on the failure, the models alone
+            # only repeat it. Every replan gets its own round and confirmation.
+            pack.record_round(folder, request=text, status="failed")
+            folder = pack.new_round()
+            if events:
+                events("stage", {"stage": "planning the fix"})
+            fixed = plan(
+                folder, text, history, edit.image, _what_went_wrong(edit, confirmed)
+            )
+            if fixed is None:
+                pack.record_round(folder, request=text, status="cancelled")
+                continue
+            confirmed = fixed
+            edit = pipeline.draw(
+                image, confirmed, settings.models, consult, folder,
+                events=events, transport=transport,
+            )  # fmt: skip
         keep, follow_up = _choice(asker, edit, confirmed)
         if keep:
             assert edit.image is not None

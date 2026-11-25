@@ -412,7 +412,7 @@ def test_an_idea_and_a_plain_pdf_are_described_as_before(
 
 
 def test_paper_outline_lists_the_figures_with_their_files(tmp_path: Path) -> None:
-    from figo.figure.spec_toolkit import SpecToolkit
+    from figo.figure.spec_tools import SpecToolkit
 
     pack = pipeline.create_pack(
         "2605.99999",

@@ -3,7 +3,7 @@
 Two rule checks, then the judge:
 
 - **shift**: the model redrew the figure where it was. A small move is
-  corrected before pasting back (:func:`figo.edit.pixels.align`); only a move
+  corrected before pasting back (:func:`figo.edit.revise.pixels.align`); only a move
   past :data:`MAX_SHIFT` of the image's long side fails, since the model then
   redrew something else than this figure. Nothing outside the regions is
   checked: pasting back takes only the regions, so it cannot change.
@@ -25,8 +25,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from figo.edit import pixels
-from figo.edit.plan import Change, Plan
+from figo.edit.revise import pixels
+from figo.edit.revise.plan import Change, Plan
 from figo.ocr import TextBox, read_text, words
 from figo.planner.base import Consult
 
