@@ -2,7 +2,7 @@
 
 The session runs after the spec is frozen and before the image models draw.
 For each layout direction the agent picks a set of library figures of one
-structure and writes the style they share (:class:`~figo.figure.exemplars.StyleTools`);
+structure and writes the style they share (:class:`~figo.figure.exemplars.ExemplarTools`);
 the candidates of that direction then carry it. The agent reads the pack but
 writes nothing itself: ``induce_style`` copies the sets into ``exemplars/``.
 The verdict passes once every direction has its set, so the session cannot end
@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from figo.figure.exemplars import StyleTools
+from figo.figure.exemplars import ExemplarTools
 from figo.figure.prompts import phase_skills
 from figo.library.store import Library
 from figo.pack import Pack
@@ -25,7 +25,7 @@ from figo.tools.common import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
 
-class StyleToolkit(Toolkit):
+class StyleTools(Toolkit):
     """Tools and judgement for choosing each direction's set and its style."""
 
     def __init__(
@@ -42,7 +42,7 @@ class StyleToolkit(Toolkit):
         access = FileAccess(base_dir=pack.root, read_roots=(pack.root,), write_roots=())
         super().__init__(access=access, trace_path=trace_path, events=events)
         self.pack = pack
-        self.style = StyleTools(
+        self.style = ExemplarTools(
             pack, library, own_paper=own_paper, directions=directions
         )
         self.add_tools(iter_tools(SkillTools(phase_skills("style"))))

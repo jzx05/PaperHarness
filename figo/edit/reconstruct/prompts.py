@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from figo.edit.reconstruct.gate import EDGE
 from figo.figure.prompts import DISCIPLINE, LAYOUT_EXAMPLE
 from figo.figure.toolkit import GUIDES_DIR
-from figo.prompt.utils import Numbered, format_prompt
+from figo.prompt.render import Numbered, format_prompt
 from figo.utils.images import image_size
 
 if TYPE_CHECKING:

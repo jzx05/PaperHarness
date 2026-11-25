@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from figo.planner.base import build_planner
+from figo.planner.helpers import jsonable
 from figo.planner.registry import PLANNERS, resolve_planner_class
-from figo.planner.runtime import jsonable
 from figo.tools.toolkit import MAX_GATE_REFUSALS
 from tests.unit_tests.helpers import GOOD
 

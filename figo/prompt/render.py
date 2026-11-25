@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from figo.utils.templates import substitute_text
+from figo.utils.placeholders import substitute_text
 
 
 @dataclass(frozen=True)

@@ -412,7 +412,7 @@ def test_an_idea_and_a_plain_pdf_are_described_as_before(
 
 
 def test_paper_outline_lists_the_figures_with_their_files(tmp_path: Path) -> None:
-    from figo.figure.spec_tools import SpecToolkit
+    from figo.figure.spec_tools import SpecTools
 
     pack = pipeline.create_pack(
         "2605.99999",
@@ -420,7 +420,7 @@ def test_paper_outline_lists_the_figures_with_their_files(tmp_path: Path) -> Non
         root=tmp_path / "pack",
         arxiv=Arxiv(tmp_path).client(tmp_path),
     )
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper())
+    toolkit = SpecTools(pack=pack, paper=pack.paper())
     outline = toolkit.execute_tool("paper_outline", {}).data
     by_number = {figure["number"]: figure for figure in outline["figures"]}
     assert by_number[1]["images"] == ["figures/fig01.png"] and by_number[1][
@@ -437,7 +437,7 @@ def test_paper_outline_lists_the_figures_with_their_files(tmp_path: Path) -> Non
         root=tmp_path / "idea",
     )
     idea_outline = (
-        SpecToolkit(pack=idea_pack, paper=idea_pack.paper())
+        SpecTools(pack=idea_pack, paper=idea_pack.paper())
         .execute_tool("paper_outline", {})
         .data
     )
@@ -478,7 +478,7 @@ def test_latex_input_without_the_extra_says_what_to_install(tmp_path: Path) -> N
     folder = _write_project(tmp_path / "paper", project_files(tmp_path))
     out = _without_pylatexenc(
         "from pathlib import Path\n"
-        "from figo.sources.latex_input import read_latex\n"
+        "from figo.sources.latex_pack import read_latex\n"
         f"try:\n    read_latex(Path({str(folder)!r}))\n"
         "except RuntimeError as exc:\n    print('RuntimeError:', exc)"
     )

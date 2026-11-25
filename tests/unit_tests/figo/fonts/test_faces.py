@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from figo.fonts import files
+from figo.fonts import faces as files
 
 
 def test_a_pack_gets_its_own_copies_and_the_rules_point_at_them(tmp_path: Path) -> None:

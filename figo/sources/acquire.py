@@ -26,7 +26,7 @@ from figo.sources.arxiv import (
     unpack_source,
 )
 from figo.sources.inputs import PaperInput
-from figo.sources.latex_input import read_latex, text_is_usable
+from figo.sources.latex_pack import read_latex, text_is_usable
 from figo.sources.paper import Paper, pdf_title
 from figo.sources.tex_project import LatexSourceError, TexProject
 from figo.utils.config import cache_dir

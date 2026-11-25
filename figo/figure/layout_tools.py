@@ -37,7 +37,7 @@ from figo.figure.layout import (
     targets,
 )
 from figo.figure.measure import Pixels
-from figo.fonts.files import install_fonts
+from figo.fonts.faces import install_fonts
 from figo.ocr import load_ocr
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.utils.images import image_size, scale_png

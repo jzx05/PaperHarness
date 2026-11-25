@@ -9,7 +9,7 @@ import json
 import httpx
 import pytest
 
-from figo.figure.exemplars import StyleTools
+from figo.figure.exemplars import ExemplarTools
 from figo.library import sources
 from figo.library.search import search
 from figo.library.store import Exemplar, Library
@@ -99,7 +99,7 @@ pytest.importorskip("pyarrow")
 def test_the_search_tool_publishes_its_choices(make_pack, tmp_path) -> None:
     from figo.tools.base import iter_tools
 
-    tools = StyleTools(make_pack(), _library(tmp_path), own_paper="", directions=1)
+    tools = ExemplarTools(make_pack(), _library(tmp_path), own_paper="", directions=1)
     schema = next(
         t for t in iter_tools(tools) if t.name == "find_exemplars"
     ).input_schema

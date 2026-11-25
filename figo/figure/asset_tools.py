@@ -2,7 +2,7 @@
 
 The blueprint's illustrations are cropped when the layout compiles; these
 tools fill what it lacks or crops badly. Each places its element into the
-figure itself (through :class:`~figo.figure.ops.FigureOps`), so the
+figure itself (through :class:`~figo.figure.object_tools.ObjectTools`), so the
 agent never copies an icon's paths or a picture's bytes, and records where it
 came from in ``assets/provenance.json``, which the gate requires of every
 embedded picture.
@@ -21,7 +21,7 @@ from figo.canvas.geometry import BBox
 from figo.canvas.svg import iter_elements
 from figo.figure.compile import ASSET_DIR
 from figo.figure.measure import Pixels
-from figo.figure.ops import FigureOps, parse_fragment
+from figo.figure.object_tools import ObjectTools, parse_fragment
 from figo.imagegen import ImageModel, generate_image
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.utils.io import write_bytes_atomic
@@ -41,7 +41,7 @@ class AssetTools:
     def __init__(
         self,
         toolkit: FigureToolkit,
-        ops: FigureOps,
+        ops: ObjectTools,
         *,
         icons: IconLibrary,
         model: ImageModel | None,

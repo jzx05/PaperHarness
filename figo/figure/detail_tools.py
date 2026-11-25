@@ -32,7 +32,7 @@ from figo.figure.layout import Scale, load_layout
 from figo.figure.layout_tools import layout_scale
 from figo.figure.measure import Pixels, colors
 from figo.figure.text_metrics import CAP_EM
-from figo.fonts.files import DEFAULT_FACE, TEXT_FACES
+from figo.fonts.faces import DEFAULT_FACE, TEXT_FACES
 from figo.ocr import load_ocr
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.utils.images import encode_png, open_rgb

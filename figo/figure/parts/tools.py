@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import iter_elements
 from figo.figure.layout_tools import layout_scale
-from figo.figure.ops import FigureOps, parse_fragment
+from figo.figure.object_tools import ObjectTools, parse_fragment
 from figo.figure.parts import PartSpec, draw_part
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.utils.images import open_rgb
@@ -26,7 +26,7 @@ class PartTools:
 
     def __init__(self, toolkit: FigureToolkit) -> None:
         self._toolkit = toolkit
-        self._ops = FigureOps(toolkit)
+        self._ops = ObjectTools(toolkit)
 
     @tool
     def trace_part(

@@ -1,7 +1,7 @@
 """Prompts of the two agent sessions: writing the spec, then drawing the figure.
 
 Each builder returns ``(system prompt, user message)`` rendered with
-:func:`~figo.prompt.utils.format_prompt`. Rendering is strict about
+:func:`~figo.prompt.render.format_prompt`. Rendering is strict about
 ``{{placeholders}}``, so text that comes from the user or the paper (the style
 note, the spec's labels) is passed as a variable value, which is inserted
 as is, never written into a template. Prompts name only tools the session's
@@ -20,7 +20,7 @@ from figo.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
 from figo.figure.style import preferences_text, references_of
 from figo.imagegen import ImageSettings, parse_ratio
 from figo.pack import Pack
-from figo.prompt.utils import Numbered, format_prompt
+from figo.prompt.render import Numbered, format_prompt
 from figo.skills import Skill, catalog
 from figo.skills import phase_skills as shared_phase_skills
 from figo.sources.paper import Paper, page_image_name

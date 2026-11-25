@@ -18,7 +18,7 @@ from figo.figure.intent import (
     load_questions,
     save_brief,
 )
-from figo.figure.spec_tools import SpecToolkit
+from figo.figure.spec_tools import SpecTools
 from tests.unit_tests.helpers import Replies, spec_data
 
 
@@ -85,7 +85,7 @@ def test_each_answer_is_on_disk_before_the_next_question(tmp_path) -> None:
 def test_ask_user_records_answers_and_never_repeats_one(make_pack) -> None:
     pack = make_pack()
     _write_questions(pack, [_question()])
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=Replies("", ""))
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=Replies("", ""))
     assert "ask_user" in toolkit.tool_names()
 
     first = toolkit.execute_tool("ask_user", {"question_id": "q-aspect"}).data
@@ -108,7 +108,7 @@ def test_an_answer_binds_the_spec_through_the_agent(make_pack) -> None:
     refused, because that one is machine-readable.
     """
     pack = make_pack(aspect_ratio=2.4)
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper())
+    toolkit = SpecTools(pack=pack, paper=pack.paper())
     toolkit.execute_tool(
         "write_text_file",
         {"path": "figure_spec.json", "content": json.dumps(spec_data())},
@@ -128,7 +128,7 @@ def test_an_answer_binds_the_spec_through_the_agent(make_pack) -> None:
 
 def test_an_unstated_aspect_ratio_must_be_asked(make_pack) -> None:
     pack = make_pack()  # no --aspect
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=DefaultAsker())
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=DefaultAsker())
     toolkit.execute_tool(
         "write_text_file",
         {"path": "figure_spec.json", "content": json.dumps(spec_data())},
@@ -141,7 +141,7 @@ def test_an_unstated_aspect_ratio_must_be_asked(make_pack) -> None:
     assert toolkit.execute_tool("submit_spec", {}).data["frozen"] is True
     # A ratio given on the command line asks nothing about the shape.
     fixed = make_pack(aspect_ratio=560 / 230)
-    asker = SpecToolkit(pack=fixed, paper=fixed.paper(), asker=DefaultAsker())
+    asker = SpecTools(pack=fixed, paper=fixed.paper(), asker=DefaultAsker())
     asker.execute_tool(
         "write_text_file",
         {"path": "figure_spec.json", "content": json.dumps(spec_data())},
@@ -151,7 +151,7 @@ def test_an_unstated_aspect_ratio_must_be_asked(make_pack) -> None:
 
 
 def _confirmed_summary(
-    toolkit: SpecToolkit, text: str = "# Brief\n\nAll settled.\n"
+    toolkit: SpecTools, text: str = "# Brief\n\nAll settled.\n"
 ) -> None:
     toolkit.pack.summary_path.write_text(text, encoding="utf-8")
     assert toolkit.execute_tool("confirm_brief", {}).data["confirmed"] is True
@@ -163,7 +163,7 @@ def test_the_spec_follows_a_summary_the_user_confirmed(make_pack) -> None:
         'Draw it about 3:1 with the label "Old Name".', encoding="utf-8"
     )
     replies = Replies("Also mention the critic.", "")
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=replies)
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=replies)
     spec = spec_data(
         image_prompts=["A flat diagram: an Encoder box with an arrow to a Decoder box."]
     )
@@ -190,7 +190,7 @@ def test_the_spec_follows_a_summary_the_user_confirmed(make_pack) -> None:
 
 def test_a_summary_edited_after_confirmation_is_confirmed_again(make_pack) -> None:
     pack = make_pack(aspect_ratio=560 / 230)
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), asker=DefaultAsker())
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=DefaultAsker())
     _confirmed_summary(toolkit)
     assert pack.meta["summary"]["by"] == "default"
     pack.summary_path.write_text("# Brief\n\nSomething else.\n", encoding="utf-8")
@@ -204,7 +204,7 @@ def test_a_summary_edited_after_confirmation_is_confirmed_again(make_pack) -> No
 
 def test_a_run_without_an_asker_has_no_ask_tool(make_pack) -> None:
     pack = make_pack()
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper())
+    toolkit = SpecTools(pack=pack, paper=pack.paper())
     assert "ask_user" not in toolkit.tool_names()
 
 

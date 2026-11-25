@@ -17,7 +17,7 @@ import zlib
 
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import SVG_NS, local_name
-from figo.fonts.files import drawio_font
+from figo.fonts.faces import drawio_font
 
 #: The face draw.io writes text in: Termes's metric twin, on every system.
 FONT = "Times New Roman"

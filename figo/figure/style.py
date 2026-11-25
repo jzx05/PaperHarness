@@ -23,7 +23,7 @@ from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
-from figo.figure.liked import strip_header
+from figo.figure.preferences import strip_header
 from figo.pack import Pack
 from figo.sources.figures import render_graphic
 from figo.tools.common import IMAGE_SUFFIXES, png_bytes
@@ -90,7 +90,7 @@ def favorites() -> list[Path]:
 
 def preferences_text() -> str:
     """The user's standing preferences, ``preferences.md`` (the liked pictures'
-    look, ``figo.figure.liked``); empty without one."""
+    look, ``figo.figure.preferences``); empty without one."""
     path = preferences_dir() / "preferences.md"
     return strip_header(path.read_text(encoding="utf-8")) if path.is_file() else ""
 

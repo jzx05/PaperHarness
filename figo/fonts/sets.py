@@ -8,7 +8,7 @@ how the distribution installs it. ``tests/unit_tests/figo/fonts``
 compiles one formula per set, so a set this machine cannot load fails there.
 
 The default, ``tex-gyre-termes``, is the figure's own text face: the SVG
-draws its labels in Termes, embedded from the pack (:mod:`figo.fonts.files`),
+draws its labels in Termes, embedded from the pack (:mod:`figo.fonts.faces`),
 so labels and formulas are one typeface (``docs/fonts.md``).
 """
 
