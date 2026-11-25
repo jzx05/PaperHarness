@@ -572,10 +572,15 @@ def draw_prompts(
             "`labels`: other text of the blueprint worth keeping (panel titles, notes), "
             "with `label-` ids.",
             "`illustrations`: anything hard to redraw faithfully, cropped from the "
-            "blueprint as it is: photos, plots, scatter diagrams, heatmaps, stacked "
-            "layers, small schematics. Text in a crop that the spec does not name (axes, "
-            "legends, notes) stays in the picture; spec labels in it are painted out and "
-            "written as SVG text. `inside` names the node, extra, or group it belongs to.",
+            "blueprint as it is: photos, plots, scatter diagrams, small schematics. Text "
+            "in a crop that the spec does not name (axes, legends, notes) stays in the "
+            "picture; spec labels in it are painted out and written as SVG text. `inside` "
+            "names the node, extra, or group it belongs to.",
+            "`parts`: what is made of flat shapes, drawn as vectors measured from the "
+            "pixels instead of cropped, `part-` ids, `inside` as above: `grid` (token "
+            "rows, matrices, heatmaps, color bars, legend swatches; give `rows` and "
+            "`cols`), `stack` (layers: `layers`, and `style` sheets or slices), "
+            "`cylinder` (a database). You count; the compiler measures the rest.",
             "Every spec component, group, and relation needs an entry, also where the "
             "blueprint lacks it. The `trace-blueprint` skill says how to read the "
             "blueprint into this file.",
@@ -607,6 +612,10 @@ def draw_prompts(
             "draws an isolated picture "
             "with the image model. Each places its element itself and records its "
             "source, which the gate requires of every `<image>`.",
+            "Details the full view blurs (line widths, arrowheads, corners, text size): "
+            "`compare_region` zooms into one region of the blueprint and the render side by "
+            "side; `measure_region` reads a region's colors, outline, radius, and text size, "
+            "and a line's width and arrowhead, from the blueprint's pixels in canvas units.",
             "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "
             "`restore_revision` undoes, and `view_revision(compare=True)` shows a stored "
             "comparison. `set_attributes` edits an object's attributes by ID; prefer small "

@@ -25,8 +25,7 @@ from typing import Any
 from figo.canvas.checks import SCENE_CHECKS
 from figo.canvas.render import Renderer
 from figo.edit import SKILLS_DIR
-from figo.edit.fidelity import EDGE, ReconstructContext
-from figo.edit.grid import GridTools
+from figo.edit.fidelity import EDGE, ReconstructContext, measures
 from figo.edit.pack import EditPack
 from figo.evaluation.result import RunRecord
 from figo.figure.layout import Scale
@@ -47,7 +46,6 @@ from figo.session.history import sha256
 from figo.session.runner import run_session
 from figo.skills import SkillTools, catalog, phase_skills
 from figo.sources.paper import Paper
-from figo.tools.base import iter_tools
 from figo.utils.images import image_size
 from figo.utils.io import write_json_atomic, write_text_atomic
 
@@ -131,8 +129,6 @@ def toolkit_for(
         check_context=ReconstructContext(base_dir=pack.root, lines=lines),
     )  # fmt: skip
     toolkit.add_tool(SkillTools(skills()).read_skill, replace_existing=True)
-    # Grids drawn as cells, so cropping flat boxes is never the easy way.
-    toolkit.add_tools(iter_tools(GridTools(toolkit)))
     # No visual review: the original is the standard.
     toolkit.remove_tools(["answer_review"])
     return toolkit
@@ -175,6 +171,12 @@ def reconstruct(
             user_message=user,
             events=events,
         )
+        # How faithful the figure came out, for reports and evaluation.
+        measured = toolkit.measure(pack.read_source(), rasterize=True, overlay=False)
+        if measured.scene is not None:
+            context = toolkit.check_context
+            context.render = measured.png
+            pack.update(fidelity=measures(measured.scene, context))
     finally:
         toolkit.close()
     record_session(pack, record)
@@ -234,9 +236,11 @@ def prompts(pack: Pack) -> tuple[str, str]:
             "drawn. There is no spec, so leave `implied` empty and `extra` false.",
             "`illustrations`: only pictures, cropped from the original as they are, "
             "`inside` their node or group: photos, natural images, rendered 3D, dense "
-            "data plots. Anything made of flat boxes (token rows, matrices, heatmaps, "
-            "strips, legend swatches) is drawn: nodes, or `trace_grid` after submitting. "
-            "A crop may hold no arrow end and no line of text.",
+            "data plots. A crop may hold no arrow end and no line of text.",
+            "`parts`: what is made of flat shapes, drawn as vectors measured from the "
+            "pixels: `grid` (token rows, matrices, heatmaps, strips, legend swatches; give "
+            "`rows` and `cols`), `stack` (`layers`, and `style` sheets or slices), "
+            "`cylinder` (a database). A row whose boxes arrows connect to is nodes.",
             "`font`: the face closest to the original's text, for the whole figure: "
             "`serif` (Times-like), `sans` (Arial- or Helvetica-like), or `sans-modern` "
             "(Inter, geometric).",
@@ -250,10 +254,11 @@ def prompts(pack: Pack) -> tuple[str, str]:
             "After every change to `figure.svg`, the harness renders it, runs the checks, "
             "and records a revision; you get the findings, the original and the render "
             "side by side, and an overlay of every object's ID and box. Look at them.",
-            "The `reconstruct-figure` skill says how to compare and refine. Rows and "
-            "grids of boxes: `trace_grid` measures every cell and draws them as vector "
-            "rects; pictures the figure lacks: `place_crop`; simple symbols: `find_icons` "
-            "and `place_icon`; "
+            "The `reconstruct-figure` skill says how to compare and refine. A part the "
+            "layout missed: `trace_part`; pictures the figure lacks: `place_crop`; simple symbols: `find_icons` "
+            "and `place_icon`; details the full view blurs: `compare_region` (the original "
+            "and the render zoomed side by side) and `measure_region` (colors, outline, "
+            "radius, text size, a line's width and arrowhead, in canvas units); "
             "`inspect_objects`, `diff_revisions`, `restore_revision`, and "
             "`view_revision(compare=True)` as in any figure.",
         ],

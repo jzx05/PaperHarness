@@ -234,3 +234,29 @@ def test_the_inset_direction_wins_a_near_tie() -> None:
     assert [c["name"] for c in _ranked([panels, inset])] == ["c2", "c1"]
     clearly_better = drawn("c1", 1, 0.99)
     assert _ranked([clearly_better, drawn("c2", 0, 0.80)])[0]["name"] == "c1"
+
+
+def test_an_arrowhead_is_measured_and_the_line_stops_inside_it() -> None:
+    import xml.etree.ElementTree as ET
+
+    from figo.canvas.svg import sub_element
+    from figo.figure.arrows import Arrow, Markers, draw
+
+    def arrow(pen: ImageDraw.ImageDraw) -> None:
+        # A 4 px shaft and a head 24 px long, 16 px wide, tip at x = 600.
+        pen.line((100, 300, 580, 300), fill=(20, 20, 20), width=4)
+        pen.polygon([(576, 292), (600, 300), (576, 308)], fill=(20, 20, 20))
+
+    style = Pixels(_png(arrow)).line([(100, 300), (600, 300)])
+    length, width = style.head
+    assert 18 <= length <= 30 and 13 <= width <= 20
+    # Drawn: the line stops short of the tip, and the head's refX puts the
+    # tip back at the arrow's end.
+    root = ET.Element("svg")
+    element = draw(root, Arrow([(0.0, 0.0), (100.0, 0.0)], "#000", 2.0, head_size=(12.0, 8.0)),
+                   Markers(sub_element(root, "defs")))  # fmt: skip
+    end = float(re.findall(r"[\d.]+", element.get("d"))[-2])
+    marker = root.find(".//{*}marker")
+    assert end == 90.0  # 100 - (12 - 2)
+    assert abs(float(marker.get("refX")) - 10 * (1 - 10 / 12)) < 0.05
+    assert (marker.get("markerWidth"), marker.get("markerHeight")) == ("12", "8")

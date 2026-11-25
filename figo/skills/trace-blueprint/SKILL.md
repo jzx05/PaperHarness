@@ -36,6 +36,15 @@ the first decides most of the result. A draw session has a spec: also follow
    - A zoom-in inset, or a panel that details a module drawn elsewhere: a
      `group` with `zooms` naming that module (a node or an extra). Keep both;
      arrows may go to the module or into its parts.
+   - Something made of flat shapes: a `part`, drawn as vectors measured from
+     the pixels, `inside` its node, extra, or group. A `grid` is rows and
+     columns of boxes (token rows, matrices, heatmaps, color bars, legend
+     swatches); a `stack` is layers stacked with an offset, `sheets` when
+     flat and shifted, `slices` when a block is cut into slices seen at an
+     angle; a `cylinder` is a database. Zoom in and count it: rows and
+     columns, or layers; the compiler measures where each cell or layer
+     sits, its colors, outline, corners, and depth. Box the whole part; one
+     grid per run of boxes (an ellipsis between two rows makes two grids).
    - A picture: an `illustration` cropped as is, `inside` the node, extra, or
      group it belongs to. What counts as a picture depends on the task: see
      "With a spec" below, or the reconstruction's own skill. Crop a picture
@@ -92,9 +101,16 @@ sizes. Look at the side-by-side image after every change.
 - **Drift warnings** are fine where they clear an error; otherwise move the
   object back to where the blueprint has it.
 - **Region warnings** name blueprint regions the figure lacks, adds, or
-  colors differently. Zoom in with `read_blueprint` on the region; what the
+  colors differently. Look at the region with `compare_region`; what the
   figure lacks is usually a picture to place with `place_crop` or a shape to
   redraw.
+- **Compare region by region.** Once the gate's errors are fixed, go over
+  the regions you named in step 1 with `compare_region`, as you zoomed into
+  them then: line widths, arrowheads, corner radii, text size, and offsets
+  of a few units show only there. Where a detail differs, `measure_region`
+  reads its number from the blueprint (box a frame tightly; give a line's
+  route ending at its tip) and you write that number, rather than one judged
+  by eye.
 
 Finish when the gate passes and the side-by-side shows the same figure.
 
@@ -103,9 +119,9 @@ Finish when the gate passes and the side-by-side shows the same figure.
 A draw session's spec decides the content; the blueprint, the structure.
 
 - Crop what is hard to redraw faithfully from an image model's drawing:
-  photos, plots, scatter diagrams, heatmaps, token grids, waveforms, noise,
-  feature-map stacks, layer stacks, 3D objects, small schematics with their
-  own annotations.
+  photos, plots, scatter diagrams, waveforms, noise, 3D objects, small
+  schematics with their own annotations. Grids, feature-map and layer
+  stacks, and databases are parts.
 
 - Match each spec component to the thing the blueprint draws for it: its
   `node`; a frame around components is a spec `group`; a box the spec has no

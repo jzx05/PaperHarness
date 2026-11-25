@@ -31,6 +31,9 @@ from figo.utils.images import encode_png, open_rgb
 #: color: well above JPEG-like noise and antialiasing tints (about 10-25),
 #: well below the contrast of an outline against a pastel fill (100+).
 INK = 48.0
+#: Widest an arrowhead is read, in shaft widths; wider is not the head. Thin
+#: lines carry wide heads: the demo's is 7 shafts wide on a 4-pixel line.
+HEAD_MAX = 9.0
 #: How far, in pixels, profiles reach across a frame's side, outward and
 #: inward. The agent's boxes are typically within a few pixels of the drawn
 #: outline at 2K; this covers that and a thick outline.
@@ -137,12 +140,16 @@ class LineStyle:
     width: float
     #: Dash and gap length in pixels; ``None`` when solid.
     dash: tuple[float, float] | None = None
+    #: The head at the route's end, length along the line and width across,
+    #: in pixels (:meth:`Pixels.head`); ``None`` when none was read.
+    head: tuple[float, float] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "color": self.color,
             "width": round(self.width, 2),
             "dash": [round(v, 1) for v in self.dash] if self.dash else None,
+            "head": [round(v, 1) for v in self.head] if self.head else None,
         }
 
 
@@ -614,8 +621,74 @@ class Pixels:
             _coverage(run, color, self.background, self.background) for run in runs
         )
         return LineStyle(
-            hex_color(color), float(width), self._route_dash(points, color)
+            hex_color(color), float(width), self._route_dash(points, color),
+            self.head(points, color, float(width)),
+        )  # fmt: skip
+
+    def head(
+        self, points: list[tuple[float, float]], color: Any, width: float
+    ) -> tuple[float, float] | None:
+        """The arrowhead at the end of ``points``: (length, width) in pixels.
+
+        Walking back from the tip along the last segment, each step measures
+        the run of the line's color across it. The head is the part wider than
+        the shaft: its width is the widest run, its length how far back from
+        the tip the runs stay wider than 1.25 shaft widths. The agent's tip may
+        stop a few pixels short of the drawn one, so the walk starts a little
+        beyond it. ``None`` when nothing wider than the shaft is found.
+        """
+        (x0, y0), (x1, y1) = points[-2], points[-1]
+        length = math.hypot(x1 - x0, y1 - y0)
+        if length < 6:
+            return None
+        ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        reach = int(HEAD_MAX * width / 2) + 2
+
+        def like(x: float, y: float) -> bool:
+            # Tighter than INK: a light line's color is near a pale panel's.
+            pixel = self.at(x, y)
+            return pixel is not None and _distance(pixel, color) < INK / 2
+
+        spans = []
+        # Far enough back to pass the head and read some shaft beyond it.
+        for step in range(-4, int(min(length, 8 * width + 16))):
+            cx, cy = x1 - ux * step, y1 - uy * step
+            # The run through the route, grown outward while the color holds.
+            if not like(cx, cy):
+                spans.append(0)
+                continue
+            lo = hi = 0
+            while lo > -reach and like(cx - uy * (lo - 1), cy + ux * (lo - 1)):
+                lo -= 1
+            while hi < reach and like(cx - uy * (hi + 1), cy + ux * (hi + 1)):
+                hi += 1
+            spans.append(hi - lo + 1)
+        # From the tip (the first step with ink) back to where the run falls
+        # to the shaft's width again; the widest run between is the head's
+        # width. A head no wider than 1.4 shafts is none (an open or no head).
+        # A frame the tip touches, drawn in the line's color, reads as runs as
+        # long as the reach: the head starts past them.
+        inked = [i for i, span in enumerate(spans) if 0 < span < HEAD_MAX * width]
+        if not inked:
+            return None
+        tip = inked[0]
+        widest = max(range(tip, len(spans)), key=lambda i: spans[i])
+        if not 1.4 * width <= spans[widest] < HEAD_MAX * width:
+            return None
+        base = next(
+            (i for i in range(widest, len(spans)) if spans[i] <= 1.25 * width),
+            len(spans),
         )
+        # The runs read light lines narrow (their antialiased edge falls past
+        # the tight color), and the shaft's width came from coverage; so the
+        # head is the shaft's width times the head-to-shaft ratio the runs
+        # give, both read the same way.
+        shaft = sorted(s for s in spans[base:] if s)
+        if not shaft:
+            return None
+        run_width = shaft[len(shaft) // 2]
+        ratio = width / run_width
+        return float((base - tip) * ratio), float(spans[widest] * ratio)
 
     def _route_dash(
         self, points: list[tuple[float, float]], color: Any

@@ -42,6 +42,9 @@ class Arrow:
     curve: bool = False
     #: The traced shape of a block arrow, drawn filled instead of a line.
     outline: list[Point] | None = None
+    #: The head's length and width in canvas units, as measured; ``None``
+    #: sizes it from the line's width.
+    head_size: tuple[float, float] | None = None
 
 
 class Markers:
@@ -51,19 +54,27 @@ class Markers:
         self._defs = defs
         self._made: dict[tuple[str, float, str], str] = {}
 
-    def ref(self, color: str, width: float, head: str) -> str:
-        """``url(#...)`` of the head for a line of this color and width."""
-        # Sized in canvas units, about six line widths long, instead of the
-        # default stroke-width units, which make a thick line's head huge.
-        size = round(min(max(width * 6.0, 10.0), 28.0), 1)
-        key = (color, size, head)
+    def ref(
+        self, color: str, size: tuple[float, float], head: str, inset: float = 0.0
+    ) -> str:
+        """``url(#...)`` of the head of this color, length, and width (canvas
+        units), its tip ``inset`` units beyond the path's end (where a line
+        stopped short of the tip leaves it)."""
+        length, width = (round(v, 1) for v in size)
+        inset = round(min(max(inset, 0.0), length), 1)
+        key = (color, (length, width, inset), head)
         if key not in self._made:
             name = "ph-arrow" if not self._made else f"ph-arrow-{len(self._made) + 1}"
             self._made[key] = name
+            # Sized in canvas units (userSpaceOnUse) rather than stroke widths,
+            # which make a thick line's head huge; the 10 x 10 box stretches
+            # to the head's length and width.
             marker = sub_element(
-                self._defs, "marker", id=name, viewBox="0 0 10 10", refX=10, refY=5,
-                markerUnits="userSpaceOnUse", markerWidth=svg_number(size), markerHeight=svg_number(size),
-                orient="auto-start-reverse",
+                self._defs, "marker", id=name, viewBox="0 0 10 10",
+                refX=svg_number(10 * (1 - inset / length)), refY=5,
+                markerUnits="userSpaceOnUse", markerWidth=svg_number(length),
+                markerHeight=svg_number(width), orient="auto-start-reverse",
+                preserveAspectRatio="none",
             )  # fmt: skip
             paint = {"fill": color, **HEADS[head]}
             if paint["fill"] == "none":
@@ -94,11 +105,60 @@ def draw(parent: ET.Element, arrow: Arrow, markers: Markers) -> ET.Element:
             f"{svg_number(arrow.dash[0])} {svg_number(arrow.dash[1])}"
         )
     if arrow.head != "none":
-        head = markers.ref(arrow.color, arrow.width, arrow.head)
+        size = head_size(arrow)
+        # A filled head covers the line's end only where it is wider than the
+        # line: a line run on to the tip shows its square end beside the
+        # narrowing triangle. So the line stops a little inside the head's
+        # base, and the marker puts its tip that far beyond, where the arrow
+        # ends; at each end that has a head.
+        back = 0.0
+        if arrow.head == "filled":
+            back = _trim_room(arrow.points, max(0.0, size[0] - max(1.0, arrow.width)))
+            points = _trimmed(arrow.points, back, end=True)
+            if arrow.both:
+                points = _trimmed(points, back, end=False)
+            paint["d"] = path_data(points, curve=arrow.curve)
+        head = markers.ref(arrow.color, size, arrow.head, inset=back)
         paint["marker_end"] = head
         if arrow.both:
             paint["marker_start"] = head
     return sub_element(parent, "path", **paint)
+
+
+def head_size(arrow: Arrow) -> tuple[float, float]:
+    """The head's length and width: as measured, else about five line widths
+    long and as wide; never longer than half the arrow."""
+    if arrow.head_size is not None:
+        length, width = arrow.head_size
+    else:
+        # About five line widths: what figures' heads measure (3-5), never
+        # under 6 units (a hairline's head must still read as one).
+        length = width = min(max(arrow.width * 5.0, 6.0), 28.0)
+    total = sum(
+        math.dist(a, b) for a, b in zip(arrow.points, arrow.points[1:], strict=False)
+    )
+    if length > total / 2:
+        width, length = width * (total / 2) / length, total / 2
+    # A head narrower than its line would leave the line's sides showing.
+    return length, max(width, 2 * arrow.width)
+
+
+def _trim_room(points: list[Point], by: float) -> float:
+    """``by``, at most what the end segments allow (a third of each, so a
+    line with heads at both ends keeps its middle)."""
+    first, last = math.dist(points[0], points[1]), math.dist(points[-2], points[-1])
+    return min(by, first / 3, last / 3)
+
+
+def _trimmed(points: list[Point], by: float, *, end: bool) -> list[Point]:
+    """``points`` shortened by ``by`` units at its end (or start)."""
+    pts = points[::-1] if not end else list(points)
+    (x0, y0), (x1, y1) = pts[-2], pts[-1]
+    length = math.hypot(x1 - x0, y1 - y0)
+    if length <= 0 or by <= 0:
+        return points
+    pts[-1] = (x1 - (x1 - x0) / length * by, y1 - (y1 - y0) / length * by)
+    return pts if end else pts[::-1]
 
 
 def path_data(points: list[Point], *, curve: bool = False) -> str:

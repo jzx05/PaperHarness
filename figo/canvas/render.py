@@ -38,6 +38,8 @@ BROWSER_CHANNELS = ("chromium", "chrome")
 
 #: CSS pixels are 1/96 inch; PDF points are 1/72 inch.
 PT_PER_PX = 0.75
+#: Requests a page may not make: anything off this machine (``_new_page``).
+_REMOTE = re.compile(r"^(https?|wss?|ftp):", re.IGNORECASE)
 _MEDIABOX = re.compile(
     rb"/MediaBox\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*\]"
 )
@@ -88,6 +90,19 @@ SVG_PROBE_JS = """
       && parseFloat(style.strokeOpacity) > 0;
     return fill || stroke;
   };
+  // How far, in the path's units, a userSpaceOnUse marker's tip lies past
+  // the point it is placed at: (box right - refX) / box width x markerWidth.
+  const beyond = (el, prop) => {
+    const ref = el.getAttribute(prop) || getComputedStyle(el).getPropertyValue(prop) || '';
+    const id = (ref.match(/#([^"')]+)/) || [])[1];
+    const marker = id && document.getElementById(id);
+    if (!marker || marker.getAttribute('markerUnits') !== 'userSpaceOnUse') return 0;
+    const box = (marker.getAttribute('viewBox') || '').split(/[ ,]+/).map(Number);
+    const width = parseFloat(marker.getAttribute('markerWidth') || '3');
+    const refX = parseFloat(marker.getAttribute('refX') || '0');
+    if (box.length !== 4 || !(box[2] > 0)) return 0;
+    return Math.max(0, (box[0] + box[2] - refX) / box[2] * width);
+  };
   const out = {};
   for (const el of svg.querySelectorAll('[ph-idx]')) {
     const item = {};
@@ -112,8 +127,20 @@ SVG_PROBE_JS = """
           && typeof el.getTotalLength === 'function') {
         const total = el.getTotalLength();
         if (total > 0) {
-          const first = el.getPointAtLength(0);
-          const last = el.getPointAtLength(total);
+          // An arrowhead whose tip lies beyond the path's end (its refX short
+          // of the marker box's right edge: the compiler stops a line inside
+          // its head) moves that end out to the tip, where the arrow ends.
+          const tip = (at, back, prop) => {
+            const p = el.getPointAtLength(at);
+            const q = el.getPointAtLength(Math.min(total, Math.max(0, at + back)));
+            const reach = beyond(el, prop);
+            const d = Math.hypot(p.x - q.x, p.y - q.y);
+            return reach > 0 && d > 0
+              ? { x: p.x + (p.x - q.x) / d * reach, y: p.y + (p.y - q.y) / d * reach }
+              : p;
+          };
+          const first = tip(0, 1, 'marker-start');
+          const last = tip(total, -1, 'marker-end');
           item.ends = [point(first.x, first.y, local), point(last.x, last.y, local)];
           const count = Math.min(400, Math.max(2, Math.ceil(total / 4) + 1));
           item.pts = [];
@@ -251,6 +278,18 @@ class Renderer:
         self._call(self._ensure_browser)
         return self
 
+    def _new_page(self, **options: Any) -> Any:
+        """A page that loads only local files and ``data:`` URIs.
+
+        Every http(s) request is aborted. A figure, an icon, or a page is
+        untrusted input, and what it renders must not depend on the network:
+        icons drawn in Excalidraw name its web fonts by URL, and on a slow
+        network waiting for them timed out the icon build's check renders.
+        """
+        page = self._browser.new_page(**options)
+        page.route(_REMOTE, lambda route: route.abort())
+        return page
+
     def _ensure_browser(self) -> None:
         """Start Playwright and the first candidate browser that launches."""
         if self._browser is not None:
@@ -321,7 +360,7 @@ class Renderer:
         temporary.write_text(svg_text, encoding="utf-8")
         # The viewport is the canvas in CSS px; ``scale`` only sets the pixel
         # density of the screenshot, so measurements do not depend on it.
-        page = self._browser.new_page(viewport=viewport, device_scale_factor=scale)
+        page = self._new_page(viewport=viewport, device_scale_factor=scale)
         try:
             page.goto(temporary.as_uri())
             page.wait_for_load_state("load")
@@ -409,7 +448,7 @@ class Renderer:
         temporary = base_dir / f".ph-page-{uuid.uuid4().hex}.html"
         temporary.write_text(html, encoding="utf-8")
         width, height = size
-        page = self._browser.new_page(viewport={"width": width, "height": height})
+        page = self._new_page(viewport={"width": width, "height": height})
         try:
             page.goto(temporary.as_uri())
             page.wait_for_function(ready, timeout=timeout_ms)
@@ -432,7 +471,7 @@ class Renderer:
     def _print_pdf(self, path: Path) -> PdfOutput:
         self._ensure_browser()
         viewport = svg_viewport(path.read_text(encoding="utf-8"))
-        page = self._browser.new_page(viewport=viewport)
+        page = self._new_page(viewport=viewport)
         try:
             page.goto(path.resolve().as_uri())
             page.wait_for_load_state("load")

@@ -45,7 +45,7 @@
 | Spec | 图规格的字段和校验；冻结后只读 | `figure/spec.py`、`figure/spec_toolkit.py` | — |
 | Image model | gpt-image（OpenAI 兼容，任意合法尺寸）和 Gemini（比例档位）两种接口；记下出处 | `imagegen.py` | M5 局部素材、透明背景 |
 | Blueprint | 候选：每个模型 × 每个版式方向各出一张，完整提示词存成 txt；OCR 初筛；挑选、以图改图、重画；选定的复制成 `blueprint.png` | `figure/blueprint.py`、`ocr.py` | M4 风格参考图作为输入图 |
-| Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具 | `figure/layout.py`、`figure/measure.py`、`figure/compile.py`、`figure/layout_tools.py` | 测渐变和阴影 |
+| Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具；细看一块区域的 `compare_region` / `measure_region`；零件（网格、叠层、圆柱）从像素量完画成矢量，`parts` 和 `trace_part` | `figure/layout.py`、`figure/measure.py`、`figure/compile.py`、`figure/layout_tools.py`、`figure/detail_tools.py`、`figure/parts/` | 测渐变和阴影 |
 | Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py` | — |
 | Planner adapter | 驱动 agent；pi 用事件钩子执行三条强制规则；scripted 离线回放 | `planner/` | — |
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |

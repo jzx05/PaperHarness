@@ -22,8 +22,10 @@ target.
 - Text exactly as written: wording, case, line breaks, abbreviations, typos
   included. The OCR in `target.json` can misread a letter; the image decides,
   and the gate allows one character of difference.
-- Colors, line weights, dashes, corner radii, and arrowheads as measured.
-  Do not "fix" a palette, align a ragged row, or add missing arrows.
+- Colors, line weights, dashes, corner radii, and arrowheads as measured:
+  where one looks off in `compare_region`, `measure_region` gives the
+  original's number. Do not "fix" a palette, align a ragged row, or add
+  missing arrows.
 
 ## Draw by default, crop only pictures
 
@@ -32,11 +34,9 @@ shapes is drawn, however many shapes it takes:
 
 - **Boxes, frames, arrows, text**: `layout.json` nodes, groups, edges, labels.
   A box an arrow starts or ends at is always a node, never part of a crop.
-- **Rows and grids of boxes**: token rows, similarity matrices, heatmaps,
-  score strips, color bars, legend swatches, stacks of layers. `trace_grid`
-  draws one in a call: give the grid's region, rows, columns, and the gap
-  between cells (0 when they touch); it measures every cell's fill, outline,
-  and corners. A row whose boxes arrows connect to is nodes, one per box.
+- **Grids, stacks, cylinders**: a `part` in `layout.json`, as
+  `trace-blueprint` says; `trace_part` for one the layout missed. A row whose
+  boxes arrows connect to is nodes, one per box.
 - **Simple symbols**: a vector icon from `find_icons` when one matches the
   drawn symbol closely; otherwise draw it.
 - **Crop only pictures**: photos, natural images, rendered 3D objects, and
@@ -52,10 +52,10 @@ shapes is drawn, however many shapes it takes:
 - `original_position` names an object and how far each edge is off, as a share
   of the canvas: move or resize it back toward the layout's box.
 - `crop_structure` names a crop that holds arrow ends or text: draw what it
-  shows instead (nodes, `trace_grid`), and crop only the picture inside it,
+  shows instead (nodes, parts), and crop only the picture inside it,
   if any.
 - `original_regions` names a region of the original, in its pixels, that the
-  figure lacks. Zoom in with `read_blueprint` on it: usually a picture to
+  figure lacks. Look at it with `compare_region`: usually a picture to
   `place_crop`, a thin line or arrow you missed, or a frame drawn too small.
 - Scene findings (overlap, overflow, an arrow off its frame) are fixed the
   usual way, staying as close to the original as the fix allows.

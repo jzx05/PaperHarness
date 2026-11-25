@@ -133,7 +133,7 @@ def _original_regions(scene: Scene, context: CheckContext) -> Iterable[Finding]:
             "original_regions",
             "error",
             f"The original draws {len(lacking)} region(s) the figure lacks: {listed}. "
-            "Zoom in with read_blueprint([x, y, w, h]); draw it, or place_crop it if it "
+            "Compare with compare_region([x, y, w, h]); draw it, or place_crop it if it "
             "is a picture.",
         )
 
@@ -171,9 +171,49 @@ def _crop_structure(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                 "crop_structure",
                 "error",
                 f"The crop {obj.id} holds {held}: draw what it shows as shapes and "
-                "text (trace_grid for rows and grids of boxes); crop only pictures.",
+                "text (trace_part for grids, stacks, and cylinders); crop only pictures.",
                 (obj.id,),
             )
+
+
+def measures(scene: Scene, context: CheckContext) -> dict[str, float | int | None]:
+    """How faithful a figure is, as shares for a report (not the gate's verdict):
+    lines of the original written near their place, objects within EDGE of
+    theirs, and the crops of the original, by count and share of the canvas."""
+    figure = context if isinstance(context, ReconstructContext) else None
+    lines = figure.lines if figure else None
+    out: dict[str, float | int | None] = {"text_recall": None, "position": None}
+    if lines:
+        reach = EDGE * max(scene.width, scene.height)
+        runs = [(squash(run.text), run.bbox) for run in scene.texts if run.bbox]
+        counted = [(squash(t), box) for t, box in lines if len(squash(t)) >= 2]
+        found = sum(
+            any(within_edits(wanted, t, RECALL_EDITS)
+                for t, box in runs if box.inset(-reach).intersection_area(where) > 0)
+            for wanted, where in counted
+        )  # fmt: skip
+        out["text_recall"] = round(found / len(counted), 3) if counted else None
+    if figure and figure.targets and scene.width > 0:
+        within = 0
+        for object_id, target in figure.targets.items():
+            obj = scene.objects.get(object_id)
+            shape = obj.shape if obj else None
+            if shape is not None and max(
+                abs(shape.x - target.x) / scene.width, abs(shape.x2 - target.x2) / scene.width,
+                abs(shape.y - target.y) / scene.height, abs(shape.y2 - target.y2) / scene.height,
+            ) <= EDGE:  # fmt: skip
+                within += 1
+        out["position"] = round(within / len(figure.targets), 3)
+    crops = [
+        o.bbox for o in scene.objects.values()
+        if o.tag == "image" and o.bbox and (o.source or "").startswith("blueprint/")
+    ]  # fmt: skip
+    area = scene.width * scene.height
+    out["crops"] = len(crops)
+    out["crop_share"] = (
+        round(sum(b.area for b in crops) / area, 3) if area > 0 else None
+    )
+    return out
 
 
 def squash(text: str) -> str:

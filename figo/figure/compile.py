@@ -19,7 +19,9 @@ What comes from where:
 Illustrations are cropped from the blueprint into ``assets/blueprint/`` and
 embedded with their source region recorded in ``ph-source``. A crop keeps the
 text the SVG does not write (a plot's axes, a legend); the OCR lines the SVG
-writes as text are painted out of it, so no text shows twice.
+writes as text are painted out of it, so no text shows twice. Parts (grids,
+stacks, cylinders) are drawn instead, as vectors measured from the pixels
+(:mod:`figo.figure.parts`), over the crops of the object they belong to.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from functools import reduce
+from functools import cached_property, reduce
 from pathlib import Path
 from statistics import median_high
 from typing import Any
@@ -39,7 +41,7 @@ from figo.figure.arial import ink_width_em
 from figo.figure.arrows import Arrow, Markers, callout_lines, snap
 from figo.figure.colors import hex_color, rgb_color
 from figo.figure.layers import TEXT_LAYER
-from figo.figure.layout import Layout, Scale, box, shown, structure
+from figo.figure.layout import Layout, Scale, box, part_spec, shown, structure
 from figo.figure.measure import (
     FrameStyle,
     LineStyle,
@@ -47,9 +49,10 @@ from figo.figure.measure import (
     TextStyle,
 )
 from figo.figure.naming import MATCH, place_name, share
+from figo.figure.parts import draw_part
 from figo.figure.spec import FigureSpec
 from figo.figure.text_metrics import CAP_EM
-from figo.fonts.files import TEXT_FACES, font_face_css
+from figo.fonts.files import TEXT_FACES, TextFace, font_face_css
 from figo.ocr import FORMULA, TextBox, words
 from figo.utils.images import encode_png
 from figo.utils.io import write_bytes_atomic
@@ -100,6 +103,14 @@ def compile_layout(
         canvas: Canvas size in units.
     """
     return _Compiler(layout, spec, pixels, ocr, canvas).run()
+
+
+def font_size(measured: float, scale: Scale, face: TextFace) -> float:
+    """A size measured in the blueprint's pixels as a font size in canvas units
+    for ``face``: the blueprint's sans-serif and ``face`` may have capitals of
+    different heights per em (Termes's are smaller), so the size is scaled
+    until ``face``'s capitals are as tall as the blueprint's."""
+    return round(measured * scale.mean * CAP_EM / face.cap_em, 1)
 
 
 def write_assets(compiled: Compiled, pack_root: Path) -> None:
@@ -180,7 +191,7 @@ class _Compiler:
         # and the text layer on top. Members sit inside their group's element
         # for the coverage check; groups go largest first, so a nested group
         # finds its parent placed.
-        self._illustrations(self.root, None)
+        self._pictures(self.root, None)
         groups: dict[str, ET.Element] = {}
         for group in sorted(self.layout.groups, key=lambda g: -box(g.box).area):
             groups[group.id] = self._group(group, self._parent(group.id, groups))
@@ -205,8 +216,8 @@ class _Compiler:
             self.out.assets[path] = encode_png(Image.fromarray(pixels))
         if self.markers.empty:
             self.markers.ref(
-                DEFAULT_LINE, 2.0, "filled"
-            )  # the arrowhead the guides name
+                DEFAULT_LINE, (12.0, 12.0), "filled"
+            )  # the head the guides name
         ET.indent(self.root, space="  ")
         self.out.svg = serialize(self.root)
         return self.out
@@ -256,7 +267,7 @@ class _Compiler:
                 label, [title], box(group.title_box), fallback=max(self.base, 0.06 * placed.h),
                 align="start", behind=style.fill,
             )  # fmt: skip
-        self._illustrations(element, group.id)
+        self._pictures(element, group.id)
         self.out.styles[group.id] = style.to_dict()
         return element
 
@@ -272,7 +283,7 @@ class _Compiler:
         shapes.frame(
             element, placed, style, self.scale, fill=self._fill(element, style)
         )
-        self._illustrations(element, node.id)
+        self._pictures(element, node.id)
         label = plain_label(self.labels[node.id])
         found = self._lines_for(style.box, " ".join(node.lines) or label)
         place = place_name(
@@ -333,7 +344,7 @@ class _Compiler:
         shapes.frame(
             element, placed, style, self.scale, fill=self._fill(element, style)
         )
-        self._illustrations(element, extra.id)
+        self._pictures(element, extra.id)
         found = (
             self._lines_for(style.box, " ".join(extra.lines))
             if extra.lines
@@ -449,6 +460,9 @@ class _Compiler:
             points, color, stroke,
             dash=tuple(v * self.scale.mean for v in dash) if dash else None,
             head=edge.head, both=edge.both, curve=edge.curve, outline=outline,
+            # The head as the blueprint draws it, when it could be read.
+            head_size=tuple(v * self.scale.mean for v in measured.head)
+            if measured and measured.head else None,
         )  # fmt: skip
         arrows.draw(element, arrow, self.markers)
         self.out.styles[name] = {
@@ -475,6 +489,26 @@ class _Compiler:
             fallback=max(self.base, self.scale.box(region).h * 0.7), align="start",
         )  # fmt: skip
         self.out.styles[label.id] = style.to_dict()
+
+    def _pictures(self, parent: ET.Element, owner: str | None) -> None:
+        """What belongs to ``owner`` besides its frame and text: the crops,
+        then the parts drawn from the pixels, over them."""
+        self._illustrations(parent, owner)
+        for part in self.layout.parts:
+            if part.inside != owner:
+                continue
+            try:
+                svg, _ = draw_part(self.image, part_spec(part), self.scale)
+            except ValueError as exc:
+                raise ValueError(f"{part.id}: {exc}") from exc
+            parent.append(ET.fromstring(f'<svg xmlns="{SVG_NS}">{svg}</svg>')[0])
+
+    @cached_property
+    def image(self) -> Any:
+        """The blueprint as a Pillow image, for the parts."""
+        from PIL import Image
+
+        return Image.fromarray(self.pixels.array.astype("uint8"))
 
     def _illustrations(self, parent: ET.Element, owner: str | None) -> None:
         for item in self.layout.illustrations:
@@ -546,15 +580,10 @@ class _Compiler:
         """The blueprint's measured size in canvas units, for the figure's face;
         ``fallback`` for text the OCR did not read. There is no minimum: text
         follows the blueprint.
-
-        The measured size is in the blueprint's sans-serif; the face's capitals
-        may be smaller per em (Termes's are), so the size is scaled until its
-        capitals are as tall as the blueprint's.
         """
         if not style.size:
             return round(fallback, 1)
-        size = style.size * self.scale.mean * CAP_EM / self.face.cap_em
-        return round(size, 1)
+        return font_size(style.size, self.scale, self.face)
 
     def _text_in(
         self,

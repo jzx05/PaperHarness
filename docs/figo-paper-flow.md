@@ -143,6 +143,8 @@ planner 清单在 `figo/planner/registry.py`：`pi`（默认）和 `scripted`（
   - 素材：`find_icons`、`place_icon`、`place_crop`、`generate_asset`
   - 评审：`answer_review`
   - layout（仅当 `blueprint/blueprint.png` 存在）：`read_blueprint`、`preview_layout`、`submit_layout`
+  - 细看（同样仅当有蓝本，只读）：`compare_region`、`measure_region`
+  - 零件（同样仅当有蓝本）：`trace_part`（网格、叠层、圆柱，量完画成矢量；`layout.json` 的 `parts` 漏了的用它补）
   - `read_memory`（仅当有匹配的记忆记录）
   - `paper_outline`、`read_paper`（论文在时）
   - pi 自带的 `read / write / edit` 也能用，但被路径策略限制

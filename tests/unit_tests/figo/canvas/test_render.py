@@ -46,3 +46,19 @@ def test_a_configured_browser_never_falls_back(monkeypatch) -> None:
     ]
     monkeypatch.delenv("FIGO_BROWSER")
     assert [label for label, _ in Renderer()._candidates()] == list(BROWSER_CHANNELS)
+
+
+def test_a_page_never_reaches_the_network(renderer, tmp_path: Path) -> None:
+    import time
+
+    # An address nothing answers: without the block, the font would hold the
+    # page's load until the 30 s timeout.
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" '
+        'height="50"><style>@font-face{font-family:V;src:url(http://10.255.255.1/v.woff2)}'
+        '</style><text y="30" font-family="V">Line</text>'
+        '<image href="https://10.255.255.1/x.png" width="9" height="9"/></svg>'
+    )
+    start = time.monotonic()
+    output = renderer.render_svg(svg, base_dir=tmp_path)
+    assert output.error is None and output.png and time.monotonic() - start < 5

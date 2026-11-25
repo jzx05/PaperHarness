@@ -47,6 +47,11 @@ def register(commands: Any) -> None:
         action="store_true",
         help="reconstruct the image as SVG without editing it, asking nothing",
     )
+    edit.add_argument(
+        "--pack",
+        type=Path,
+        help="where the new edit pack goes (default: packs/<date>-edit-<name>)",
+    )
     edit.add_argument("--planner", choices=("pi", "scripted"), help=argparse.SUPPRESS)
     edit.add_argument(
         "--script", type=Path, help="the scripted planner's tool calls (offline runs)"
@@ -84,7 +89,7 @@ def _edit(args: argparse.Namespace) -> int:
     elif (
         args.input.suffix.lower() in (".png", ".jpg", ".jpeg") and args.input.is_file()
     ):
-        pack = EditPack.create(args.input, packs_dir())
+        pack = EditPack.create(args.input, packs_dir(), args.pack)
     else:
         raise ValueError(f"give a PNG or JPEG file, or an edit pack: {args.input}")
     setup_logging(args.log_level, pack.state_dir / "figo.log")

@@ -3,8 +3,9 @@
 The agent reads the chosen blueprint (``blueprint/blueprint.png``) and its OCR
 lines and writes ``layout.json``: a box for every spec component and group,
 the boxes the blueprint draws beyond the spec (``extras``), the route of
-every relation, free-standing labels, and the illustrations to crop from the
-blueprint. Coordinates are blueprint pixels, ``[x, y, w, h]`` with the origin
+every relation, free-standing labels, the illustrations to crop from the
+blueprint, and the parts to draw from its pixels (grids, stacks, cylinders).
+Coordinates are blueprint pixels, ``[x, y, w, h]`` with the origin
 at the top-left corner and y growing downward, so the agent can read them
 straight off the image and the OCR boxes.
 
@@ -27,6 +28,7 @@ from pydantic import Field
 
 from figo.canvas.geometry import BBox, length_inside
 from figo.figure.implied import implied_problem
+from figo.figure.parts import PartSpec
 from figo.figure.spec import FigureSpec, Strict, load_model
 from figo.figure.structure import Structure
 
@@ -145,6 +147,36 @@ class LayoutIllustration(Strict):
     )
 
 
+class LayoutPart(Strict):
+    """A part made of flat shapes, measured from the blueprint and drawn as
+    vectors (:mod:`figo.figure.parts`): you say what it is and count it; the
+    compiler measures the rest."""
+
+    id: str = Field(pattern=r"^part-[a-z0-9][a-z0-9-]*$")
+    kind: Literal["grid", "stack", "cylinder"] = Field(
+        description="grid: rows and columns of boxes (token rows, matrices, heatmaps, "
+        "color bars, legend swatches); stack: layers stacked with an offset; cylinder: "
+        "a database."
+    )
+    box: Box = Field(description="The whole part, its outline included.")
+    inside: str | None = Field(
+        None,
+        description="Id of the node, extra, or group it belongs to, so it moves with it.",
+    )
+    rows: int | None = Field(
+        None, ge=1, description="grid: rows of cells, as you count them."
+    )
+    cols: int | None = Field(
+        None, ge=1, description="grid: columns of cells, as you count them."
+    )
+    layers: int | None = Field(None, ge=1, description="stack: how many layers.")
+    style: Literal["sheets", "slices"] | None = Field(
+        None,
+        description="stack: sheets (flat layers, each shifted from the one behind) or "
+        "slices (a block cut into slices, seen at an angle).",
+    )
+
+
 class Layout(Strict):
     nodes: list[LayoutNode] = Field(min_length=1)
     groups: list[LayoutGroup] = Field(default_factory=list)
@@ -153,6 +185,7 @@ class Layout(Strict):
     implied: list[LayoutImplied] = Field(default_factory=list)
     labels: list[LayoutLabel] = Field(default_factory=list)
     illustrations: list[LayoutIllustration] = Field(default_factory=list)
+    parts: list[LayoutPart] = Field(default_factory=list)
     font: Literal["serif", "sans", "sans-modern"] = Field(
         "serif",
         description="The face of all text: serif (Termes, Times-like), sans (Arimo, "
@@ -171,6 +204,13 @@ def load_layout(path: Path) -> Layout:
 
 def box(values: list[float]) -> BBox:
     return BBox.from_list(values)
+
+
+def part_spec(part: LayoutPart) -> PartSpec:
+    """The layout's part as :func:`~figo.figure.parts.draw_part` takes it."""
+    return PartSpec(
+        part.id, part.kind, box(part.box), part.rows, part.cols, part.layers, part.style
+    )
 
 
 def shown(layout: Layout) -> list[tuple[str, str]]:
@@ -314,7 +354,16 @@ def layout_problems(
             problems.append(
                 f"{illustration.id}: inside={illustration.inside!r} is no node, extra, or group"
             )
+    for part in layout.parts:
+        check_box(part.id, part.box)
+        if part.inside is not None and part.inside not in owners:
+            problems.append(
+                f"{part.id}: inside={part.inside!r} is no node, extra, or group"
+            )
+        if problem := part_spec(part).problem():
+            problems.append(problem)
     names = [
+        *(p.id for p in layout.parts),
         *(i.id for i in layout.illustrations),
         *(lab.id for lab in layout.labels),
         *(extra.id for extra in layout.extras),

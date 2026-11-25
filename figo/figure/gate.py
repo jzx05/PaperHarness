@@ -254,7 +254,7 @@ def _blueprint_regions(scene: Scene, context: CheckContext) -> Iterable[Finding]
             "blueprint_regions",
             "warning",
             f"The figure differs from the blueprint in {len(found)} region(s): {listed}. "
-            "Zoom in with read_blueprint([x, y, w, h]); place what the figure lacks with "
+            "Compare with compare_region([x, y, w, h]); place what the figure lacks with "
             "place_crop, or redraw it.",
         )
 
