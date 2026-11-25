@@ -75,8 +75,10 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
             "`rows` and `cols`), `stack` (`layers`, and `style` sheets or slices), "
             "`cylinder` (a database). A row whose boxes arrows connect to is nodes.",
             "`font`: the face closest to the original's text, for the whole figure: "
-            "`serif` (Times-like), `sans` (Arial- or Helvetica-like), or `sans-modern` "
-            "(Inter, geometric).",
+            "`serif` (Termes, Times-like), `latin-modern` (Computer Modern, LaTeX "
+            "papers), `sans` (Arimo, Arial-like), `dejavu-sans` (matplotlib's "
+            "default), `carlito` (Calibri-like), or `sans-modern` (Inter, "
+            "geometric).",
             "The `trace-blueprint` skill says how to read the original into this file "
             "(skip its section on the spec).",
             "Check with `preview_layout`, fix what it shows or lists, then call "

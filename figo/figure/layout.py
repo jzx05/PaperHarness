@@ -186,10 +186,14 @@ class Layout(Strict):
     labels: list[LayoutLabel] = Field(default_factory=list)
     illustrations: list[LayoutIllustration] = Field(default_factory=list)
     parts: list[LayoutPart] = Field(default_factory=list)
-    font: Literal["serif", "sans", "sans-modern"] = Field(
+    font: Literal[
+        "serif", "latin-modern", "sans", "dejavu-sans", "carlito", "sans-modern"
+    ] = Field(
         "serif",
-        description="The face of all text: serif (Termes, Times-like), sans (Arimo, "
-        "Arial-like), or sans-modern (Inter). The figure task keeps serif.",
+        description="The face of all text: serif (Termes, Times-like), latin-modern "
+        "(Computer Modern), sans (Arimo, Arial-like), dejavu-sans (matplotlib's "
+        "default), carlito (Calibri-like), or sans-modern (Inter). The figure task "
+        "keeps serif.",
     )
 
 

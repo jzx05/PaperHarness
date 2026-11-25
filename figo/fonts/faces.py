@@ -1,10 +1,12 @@
-"""The figure's text faces, TeX Gyre Termes by default, as files a figure embeds.
+"""The figure's text faces, as files a figure embeds.
 
-Labels draw in Termes, a Times clone whose math companion typesets the
-formulas (the ``tex-gyre-termes`` set), so text and math are one family. A
-figure must not depend on the viewer's installed fonts, so each pack carries
-copies under ``assets/fonts/`` and its SVG loads them with ``@font-face``
-(:func:`font_face_css`); the PDF printed from it embeds them.
+The figure task sets every label in Termes, a Times clone whose math companion
+typesets the formulas (the ``tex-gyre-termes`` set), so text and math are one
+family. A reconstruction picks one of six faces, the one closest to its
+original's text. A figure must not depend on the viewer's installed fonts, so
+each pack carries the chosen face's copies under ``assets/fonts/`` and its SVG
+loads them with ``@font-face`` (:func:`font_face_css`); the PDF printed from it
+embeds them.
 
 The faces ship in the checkout's ``fonts/`` already converted to TrueType:
 Chromium prints Termes's own CFF outlines as Type 3 fonts, which the gate
@@ -47,7 +49,8 @@ class TextFace:
 
 #: The faces, by the name a layout chooses (``Layout.font``). Termes is the
 #: figure task's: its math companion typesets the formulas, so text and math
-#: are one family. A reconstruction picks the face closest to its original's.
+#: are one family. A reconstruction picks the closest of these to its original's
+#: text; serif (Termes) and latin-modern (Computer Modern) are the Roman ones.
 TEXT_FACES = {
     "serif": TextFace(
         "PH Termes", "TeX Gyre Termes, Times New Roman, serif",
@@ -61,6 +64,21 @@ TEXT_FACES = {
     "sans-modern": TextFace(
         "PH Inter", "Inter, Helvetica, Arial, sans-serif",
         {400: "Inter-Regular.ttf", 700: "Inter-Bold.ttf"}, 0.728, "Helvetica",
+    ),
+    "latin-modern": TextFace(
+        "PH Latin Modern", "Latin Modern Roman, Computer Modern, serif",
+        {400: "latinmodern-regular.ttf", 700: "latinmodern-bold.ttf"},
+        0.683, "Times New Roman",
+    ),
+    "dejavu-sans": TextFace(
+        "PH DejaVu Sans", "DejaVu Sans, Verdana, sans-serif",
+        {400: "DejaVuSans.ttf", 700: "DejaVuSans-Bold.ttf"},
+        0.729, "Verdana",
+    ),
+    "carlito": TextFace(
+        "PH Carlito", "Carlito, Calibri, sans-serif",
+        {400: "Carlito-Regular.ttf", 700: "Carlito-Bold.ttf"},
+        0.642, "Calibri",
     ),
 }  # fmt: skip
 DEFAULT_FACE = "serif"

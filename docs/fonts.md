@@ -4,13 +4,28 @@
 
 ## 默认字体
 
-默认是 `tex-gyre-termes`（Times 一类的衬线体）：标签和公式都用 TeX Gyre Termes（2026-11-17 定，取代原来的 Liberation Sans）。蓝本仍用生图模型自己的字体，只有 SVG 换成 Termes。
+方法图的默认是 `tex-gyre-termes`（Times 一类的衬线体）：标签和公式都用 TeX Gyre Termes（2026-11-17 定，取代原来的 Liberation Sans）。蓝本仍用生图模型自己的字体，只有 SVG 换成 Termes。
 
 - **随素材包走。** 画布根节点的字体栈是 `PH Termes, TeX Gyre Termes, Times New Roman, serif`，`<defs><style>` 里的 `@font-face` 把 `PH Termes` 指向素材包的 `assets/fonts/`，所以图不依赖看图的机器装了什么字体。字体文件随仓库放在 `fonts/`（GUST 字体许可证，允许再分发），开始画图时复制进素材包（`figo/fonts/faces.py`），运行时不需要 TeX，也不需要联网。
 - **转成 TrueType。** Termes 发布的是 CFF 轮廓的 OpenType，Chromium 打印 PDF 时把这种字体存成 Type 3，门槛不认（会议的 PDF 检查器，比如 IEEE PDF eXpress，也不认）。所以仓库里放的是用 fontTools 转成 TrueType 二次曲线的版本（误差不超过 1/1000 em，做法见 `fonts/README.md`），Chromium 把它作为子集 TrueType 嵌进 PDF，文字可以复制。
 - **字号。** 编译器测的是蓝本字体的字号，按大写字高换算到 Termes：`× 0.716 / 0.662`，两种字体的大写字母一样高。
 - **字重跟蓝本。** 测量从墨迹里量笔画粗细（水平墨迹段长度的中位数 ÷ 字号）：常规体约 0.09–0.11 em，粗体 0.15 以上，超过 0.13 的文字块写 `font-weight="bold"`，其余是常规体。
 - 文字墨色近黑（RGB 约 4, 9, 14），由测量得到；`#2d3748` 这类石板灰会让同样的笔画读起来更细。
+
+## 标签字体的选择（重建）
+
+方法图的标签固定用 Termes。重建（`/figo-edit <图> --svg-only`）按原图的文字，在六种标签字体里选一种，写进 `layout.json` 的 `font`；选中的字体会复制进素材包的 `assets/fonts/` 并用 `@font-face` 嵌入，所以看图机器不需要装它。
+
+| id | 字体 | 风格 | 文件 |
+|---|---|---|---|
+| `serif`（默认/罗马） | TeX Gyre Termes（Times 一类） | 衬线 | `texgyretermes-*.ttf` |
+| `latin-modern` | Latin Modern Roman（Computer Modern） | 衬线 | `latinmodern-*.ttf` |
+| `sans` | Arimo（Arial 一类） | 无衬线 | `Arimo-*.ttf` |
+| `dejavu-sans` | DejaVu Sans（matplotlib 默认） | 无衬线 | `DejaVuSans*.ttf` |
+| `carlito` | Carlito（Calibri 一类） | 无衬线 | `Carlito-*.ttf` |
+| `sans-modern` | Inter | 无衬线、几何 | `Inter-*.ttf` |
+
+字体文件在仓库的 `fonts/`，每个都带许可证；`serif` 和 `latin-modern` 是罗马字体（衬线）。公式仍由 `--font` 的字体集决定，和标签字体是两套；选中的标签字体没有对应数学字体时，公式仍是 Termes Math。
 
 ## 字体集
 
@@ -35,7 +50,7 @@ figo new paper.pdf --font latin-modern
 set = "tex-gyre-termes"
 ```
 
-名字写错时，命令行在花钱之前就报错（退出码 2）。选定的名字存在 `pack.json` 的 `options.font` 里；它只改公式的字体，标签文字始终是 Termes。所以换成别的集时，公式和标签的字体不一致，只有默认集两者一致。
+名字写错时，命令行在花钱之前就报错（退出码 2）。选定的名字存在 `pack.json` 的 `options.font` 里；它只改公式的字体。方法图的标签仍是 Termes；重建的标签由 `layout.json` 的 `font` 在六种里选（见上）。所以换成别的集时，公式和标签的字体可能不一致，只有默认集两者一致。
 
 ## 怎么加载字体
 
