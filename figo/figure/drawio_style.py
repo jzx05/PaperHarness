@@ -14,6 +14,7 @@ import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 import zlib
+from collections.abc import Callable
 
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import SVG_NS, local_name
@@ -69,6 +70,27 @@ class SvgStyle:
             if (value := _attribute(node, name)) is not None:
                 return value
         return None
+
+    def hidden(self, element: ET.Element) -> bool:
+        """Whether the figure paints nothing of ``element``.
+
+        An element (or an ancestor) at opacity 0 or ``display: none`` is
+        invisible, and a computed ``visibility: hidden`` or ``collapse``
+        hides it unless a nearer element says otherwise. The figure keeps
+        invisible text beside a formula, as its words for measuring and
+        checks; draw.io draws what the figure shows, so it skips that text
+        (see :func:`lines` for a hidden line inside a visible one).
+        """
+        chain = (element, *reversed(self.ancestors(element)), self.root)
+        visibility = None
+        for node in chain:
+            if (_attribute(node, "display") or "").strip() == "none":
+                return True
+            if number(_attribute(node, "opacity")) == 0:
+                return True
+            if visibility is None and (value := _attribute(node, "visibility")):
+                visibility = value.strip()
+        return visibility in ("hidden", "collapse")
 
     def paint(self, element: ET.Element, name: str) -> str | None:
         """A ``fill`` or ``stroke`` as a draw.io color; a gradient's first stop."""
@@ -198,13 +220,22 @@ def drawable(element: ET.Element) -> bool:
     return tag == "path" and bool(_POLYGON_PATH.match(element.get("d") or ""))
 
 
-def lines(text: ET.Element) -> list[str]:
+def lines(
+    text: ET.Element, hidden: Callable[[ET.Element], bool] | None = None
+) -> list[str]:
     """The lines of a ``<text>``: a ``<tspan>`` placed with ``x`` or ``y``
     starts a line; one shifted with ``dy`` alone is a sub- or superscript,
-    written with Unicode's sub- and superscript letters where they exist."""
+    written with Unicode's sub- and superscript letters where they exist.
+
+    A ``hidden`` predicate skips an invisible ``<tspan>`` (and keeps its tail):
+    the figure hides a fallback line beside its visible text for measuring.
+    """
     found = [text.text or ""]
     for span in text:
         if not isinstance(span.tag, str):
+            continue
+        if hidden is not None and hidden(span):
+            found[-1] += span.tail or ""
             continue
         content = "".join(span.itertext())
         if span.get("x") is not None or span.get("y") is not None:

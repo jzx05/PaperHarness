@@ -120,6 +120,28 @@ def test_texts_are_editable_and_pictures_embedded(drawio: ET.Element) -> None:
     assert drawio.find(".//mxGraphModel").get("math") == "1"
 
 
+def test_text_the_figure_hides_is_not_drawn(renderer, tmp_path: Path) -> None:
+    source = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" width="120" height="60">
+  <g id="node-a" ph-role="node"><rect x="5" y="5" width="110" height="50" fill="#ffffff" stroke="#000000"/></g>
+  <g id="layer-text">
+    <text x="20" y="25" font-size="12" ph-owner="node-a">shown<tspan x="20" y="40" font-size="10" opacity="0">hidden line</tspan></text>
+    <text x="60" y="25" font-size="12" opacity="0" ph-owner="node-a">hidden fallback</text>
+    <svg x="80" y="15" width="10" height="10" viewBox="0 0 10 10" ph-formula="a" ph-owner="node-a"><path d="M0 0 L10 10"/></svg>
+  </g>
+</svg>"""
+    output = renderer.render_svg(annotate_indices(source), base_dir=tmp_path)
+    cells = _cells(ET.fromstring(to_drawio(source, output.measured, tmp_path)))
+    texts = {
+        c.get("value")
+        for c in cells.values()
+        if (c.get("id") or "").startswith("text-")
+    }
+    # An invisible fallback (a formula's words, a line kept for measuring) is
+    # not drawn; the figure shows the formula, and draw.io draws that too.
+    assert texts == {"shown"}
+    assert any((c.get("id") or "").startswith("formula-") for c in cells.values())
+
+
 def test_the_page_and_the_stacking_follow_the_figure(drawio: ET.Element) -> None:
     model = drawio.find(".//mxGraphModel")
     assert model.get("background") == "#fafafa"  # the canvas-wide rect

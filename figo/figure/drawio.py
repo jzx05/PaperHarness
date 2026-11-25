@@ -217,17 +217,24 @@ class _Builder:
         return cell
 
     def _texts(self, placed: Mapping[str, _Cell]) -> None:
-        """Each line of each text as an editable text cell inside its owner."""
+        """Each line of each visible text as an editable text cell in its owner.
+
+        Invisible text is not drawn: the figure keeps a formula's plain words
+        as a hidden ``<text>`` (for measuring and checks), and a hidden
+        ``<tspan>`` line as a measuring fallback, beside what it shows.
+        """
         for run in self.scene.texts:
             if run.bbox is None:
                 continue
             element = self.owned[run.element_index][0]
+            if self.style.hidden(element):
+                continue
             self._mark(element)
             owner = placed.get(run.owner or "")
             style = self.style.text(element, run.font_size)
             # One cell per line, as the SVG draws its lines: a label of several
             # lines makes draw.io's viewer drop every picture after it.
-            rows = lines(element)
+            rows = lines(element, self.style.hidden)
             height = run.bbox.h / len(rows)
             for n, line in enumerate(rows):
                 box = BBox(run.bbox.x, run.bbox.y + n * height, run.bbox.w, height)
