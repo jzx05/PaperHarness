@@ -12,6 +12,19 @@ import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-wo
 
 export default function (pi: ExtensionAPI): void {
 	const faux = createFauxCore({ provider: "faux", models: [{ id: "script", input: ["text", "image"] }] });
+	// The first response can be held back, so a test can watch the heartbeat.
+	const delayMs = Number(process.env.FIGO_FAUX_DELAY_MS ?? 0);
+	if (delayMs > 0) {
+		const stream = faux.streamSimple.bind(faux);
+		let first = true;
+		faux.streamSimple = async (...args: any[]) => {
+			if (first) {
+				first = false;
+				await new Promise((resolve) => setTimeout(resolve, delayMs));
+			}
+			return (stream as any)(...args);
+		};
+	}
 	const call = process.env.FIGO_FAUX_CALL && JSON.parse(process.env.FIGO_FAUX_CALL);
 	const steps = call
 		? [fauxAssistantMessage(fauxToolCall(call.name, call.arguments), { stopReason: "toolUse" })]
