@@ -141,6 +141,32 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     assert record["planner_stats"]["model"] == "faux/script"
 
 
+def test_the_status_line_ticks_while_the_model_waits(
+    tmp_path: Path, home: Path
+) -> None:  # noqa: F811
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        statuses = []
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append((time.monotonic(), event["statusText"]))
+            if sum("waiting on model" in text for _, text in statuses) >= 2:
+                break
+    finally:
+        running.close()
+    waits = [t for t, text in statuses if "waiting on model" in text]
+    assert len(waits) >= 2
+    gaps = [b - a for a, b in zip(waits, waits[1:], strict=False)]
+    assert max(gaps) < 2.0
+
+
 def test_a_new_session_stops_the_task_and_pi_lives_on(pi: Pi) -> None:
     for event in pi.events():
         # Mid-phase, replace the session (as /new or /reload do).
@@ -163,8 +189,11 @@ def test_a_long_question_keeps_its_dialog_short(tmp_path: Path, home: Path) -> N
     """confirm_brief asks with the whole brief; the dialog shows its first line."""
     pi = _paper(tmp_path)
     titles = []
+    waiting = False
     try:
         for event in pi.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                waiting = waiting or "waiting for you" in event["statusText"]
             if event.get("method") == "select":
                 titles.append(event["title"])
                 reply = {"id": event["id"], "value": event["options"][0]}
@@ -173,6 +202,7 @@ def test_a_long_question_keeps_its_dialog_short(tmp_path: Path, home: Path) -> N
                 break
     finally:
         pi.close()
+    assert waiting, "the status line never said it was waiting for the user"
     assert titles, "no question reached pi"
     assert titles[0].startswith(
         "Here is everything the figure will follow. Is it right?"

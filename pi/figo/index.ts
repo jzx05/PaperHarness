@@ -20,6 +20,7 @@ import { Catalog } from "./catalog.ts";
 import { FigoCommands } from "./commands.ts";
 import { answer, type Attached, consult } from "./side.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
+import { StatusLine, Ticker } from "./status.ts";
 import { ask, Drawing, note, type Progress, progressNote, type Question, type Reply, registerRenderers } from "./ui.ts";
 
 /** The checkout this extension lives in (pi/figo/index.ts → the repo root). */
@@ -115,11 +116,18 @@ export default function figo(pi: ExtensionAPI): void {
 	/** A pack whose task stopped with the pi that ran it; /figo-paper continues it. */
 	let paused: string | undefined;
 
+	const statusLine = new StatusLine((text) => ui?.ui.setStatus("figo", text));
+	const ticker = new Ticker(1000, () => statusLine.tick());
+
+	/** Show a step, and keep the model's view of the task in sync. */
 	const status = (text: string | undefined) => {
 		step = text ?? "";
-		const cost = spent + (phase?.stats.total_cost_usd ?? 0);
-		ui?.ui.setStatus("figo", text && `figo · ${pack || "starting"} · ${text}${cost ? ` · $${cost.toFixed(2)}` : ""}`);
+		if (text === undefined) statusLine.clear();
+		else statusLine.step(text);
 	};
+
+	const refreshCost = () =>
+		statusLine.cost(spent + (phase?.stats.total_cost_usd ?? 0));
 
 	/** Register (again) one of figo's tools: a phase may describe a tool its own way. */
 	function register(tool: ToolSpec): void {
@@ -152,6 +160,7 @@ export default function figo(pi: ExtensionAPI): void {
 			...(request.allow_bash ? ["bash"] : []),
 		]);
 		const current = (phase = new Phase(request));
+		statusLine.event();
 		status(`${request.phase} phase`);
 		pi.sendMessage(
 			{ customType: KICKOFF, content: request.user_message, display: true, details: { phase: request.phase } },
@@ -162,6 +171,7 @@ export default function figo(pi: ExtensionAPI): void {
 		} finally {
 			spent += current.stats.total_cost_usd;
 			phase = undefined;
+			refreshCost();
 			if (live) pi.setActiveTools(saved);
 		}
 	}
@@ -176,6 +186,7 @@ export default function figo(pi: ExtensionAPI): void {
 		if (live) {
 			pi.appendEntry(TASK, { root, running: true });
 			pi.setSessionName(`figo · ${pack}`);
+			statusLine.event();
 			status(progress.status);
 			if (recap) note(pi, progressNote(progress));
 		}
@@ -188,6 +199,7 @@ export default function figo(pi: ExtensionAPI): void {
 			const lines = [`status: ${params.status}`, params.error, params.next, params.report && `report: ${params.report}`];
 			note(pi, { title: "Figure task ended", lines: lines.filter(Boolean) });
 		} else if (method === "event") {
+			statusLine.event();
 			shown(params.type, params.data ?? {});
 		}
 	}
@@ -251,21 +263,31 @@ export default function figo(pi: ExtensionAPI): void {
 
 	async function asked(question: Question): Promise<Reply> {
 		asking = question.question;
+		statusLine.waiting("waiting for you");
 		try {
 			return await ask(pi, ui!, question);
 		} finally {
 			asking = undefined;
+			statusLine.event();
 		}
 	}
 
 	/** figo's visual review, with pi's selected model; the points go back to figo. */
 	async function reviewed({ prompt, files, title }: { prompt: string; files: Attached[]; title?: string }): Promise<string> {
 		if (!ui) throw new Error("no session to ask in");
-		const reply = await consult(ui, prompt, files);
-		spent += reply.cost;
-		note(pi, { title: title ?? "Visual review", markdown: bullets(reply.text) });
-		status(step);
-		return reply.text;
+		const before = step;
+		status(title ?? "visual review");
+		try {
+			const reply = await consult(ui, prompt, files);
+			spent += reply.cost;
+			refreshCost();
+			note(pi, { title: title ?? "Visual review", markdown: bullets(reply.text) });
+			return reply.text;
+		} finally {
+			if (before) status(before);
+			else status(undefined);
+			statusLine.event();
+		}
 	}
 
 	/** Run figo as the task beside this session; `command` (figo-paper, figo-edit) continues it. */
@@ -273,14 +295,18 @@ export default function figo(pi: ExtensionAPI): void {
 		stopping = false;
 		packRoot = pack = "";
 		spent = 0;
+		ticker.stop();
+		statusLine.start(first);
+		step = first;
+		ticker.start();
 		const task = new Bridge(figoCommand(), argv, cwd, { pack: opened, session, ask: asked, consult: reviewed }, notified);
 		bridge = task;
-		status(first);
 		void task.exited.then((code) => {
 			bridge = undefined;
 			const midPhase = phase !== undefined;
 			phase?.end({ error: "figo exited" });
 			if (!live) return;
+			ticker.stop();
 			if (packRoot) pi.appendEntry(TASK, { root: packRoot, running: false });
 			// The phase's tools are gone with figo: an agent still in its turn would
 			// only call tools that no longer exist.
@@ -371,13 +397,19 @@ export default function figo(pi: ExtensionAPI): void {
 			const question = args.trim();
 			if (!question) return ctx.ui.notify("Usage: /figo-ask <question>", "info");
 			const state = bridge ? taskState() : "No figure task is running.";
+			const before = step;
+			status("answering your question");
 			try {
 				const reply = await answer(ctx, question, state, packRoot && join(packRoot, "notes", "brief.md"));
 				spent += reply.cost;
-				status(step);
+				refreshCost();
 				note(pi, { title: `/figo-ask ${question}`, markdown: reply.text });
 			} catch (error) {
 				ctx.ui.notify(`/figo-ask failed: ${error instanceof Error ? error.message : String(error)}`, "error");
+			} finally {
+				if (before) status(before);
+				else status(undefined);
+				statusLine.event();
 			}
 		},
 	});
@@ -419,6 +451,7 @@ export default function figo(pi: ExtensionAPI): void {
 		live = false;
 		ui = undefined;
 		stopping = true;
+		ticker.stop();
 		bridge?.stop();
 	});
 
@@ -469,6 +502,8 @@ export default function figo(pi: ExtensionAPI): void {
 		const message = event.message as any;
 		if (!phase || message.role !== "assistant" || !message.usage) return;
 		phase.count(message.usage);
+		refreshCost();
+		statusLine.event();
 		status(`${phase.request.phase} phase`);
 	});
 
