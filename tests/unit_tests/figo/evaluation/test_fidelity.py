@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from figo.evaluation import batch, fidelity
+from figo.evaluation import batch, fidelity, items, reconstruct
 from figo.evaluation import report as reporting
 from figo.evaluation.judge import Judge
 from tests.unit_tests.figo.evaluation.test_batch import FAKE_PI
@@ -45,23 +45,23 @@ def benches(isolated_home: Path) -> Path:
 
 
 def test_the_sample_spreads_paperbanana_over_its_topics(benches: Path) -> None:
-    picked = fidelity.sample(4, seed=1)
-    assert len(picked) == 8 and picked == fidelity.sample(4, seed=1)
+    picked = items.sample(4, seed=1)
+    assert len(picked) == 8 and picked == items.sample(4, seed=1)
     paper = [i for i in picked if i.startswith("paperbanana/")]
     topics = {int(i.split("_")[1]) % 4 for i in paper}
     assert len(paper) == 4 and topics == {0, 1, 2, 3}
     assert all(i.startswith("figurebench/") for i in picked[4:])
-    assert fidelity.image_of("figurebench/2401.00001").name == "2401.00001.png"
+    assert items.image_of("figurebench/2401.00001").name == "2401.00001.png"
     # PaperBanana's metadata names a file the checkout keeps as gt/<id>.<ext>.
     meta = benches / "devset" / "paperbanana" / "test_meta.json"
     entries = json.loads(meta.read_text(encoding="utf-8"))
     entries[0]["path_to_gt_image"] = "images/Some Paper_diagram.jpg"
     meta.write_text(json.dumps(entries), encoding="utf-8")
-    assert fidelity.image_of("paperbanana/test_0").name == "test_0.jpg"
+    assert items.image_of("paperbanana/test_0").name == "test_0.jpg"
     with pytest.raises(ValueError, match="not in paperbanana"):
-        fidelity.image_of("paperbanana/test_99")
+        items.image_of("paperbanana/test_99")
     with pytest.raises(ValueError, match="all reconstructions"):
-        fidelity.is_reconstruction(["test_1", "paperbanana/test_1"])
+        reconstruct.is_reconstruction(["test_1", "paperbanana/test_1"])
 
 
 def test_a_reconstruction_run_is_one_edit_command(

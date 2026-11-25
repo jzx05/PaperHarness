@@ -3,7 +3,7 @@ is pasted back and checked.
 
 :func:`draw` draws one edit and, while it fails the checks, draws it again
 from the same plan, up to :data:`RETRIES` more times, the enabled models in
-turn. The pixels are :mod:`figo.edit.revise.pixels`'s, the verdict is
+turn. The pixels are :mod:`figo.edit.revise.canvas`'s, the verdict is
 :func:`figo.edit.revise.gate.gate`'s; this module keeps every attempt in the
 round's folder, failures too::
 
@@ -27,7 +27,7 @@ import httpx
 
 from figo.edit import Emit
 from figo.edit.pack import RoundRecord
-from figo.edit.revise import gate, pixels
+from figo.edit.revise import canvas, gate
 from figo.edit.revise.gate import Finding
 from figo.edit.revise.plan import Plan
 from figo.imagegen import ImageModel, generate_image
@@ -88,11 +88,11 @@ def draw(
     transport: httpx.BaseTransport | None = None,
 ) -> Edit:
     """Draw and check the edit ``plan`` asks for; files go to ``folder``."""
-    canvas = pixels.canvas_for(image.width, image.height)
-    canvas_png = encode_png(pixels.on_canvas(image, canvas))
+    surface = canvas.canvas_for(image.width, image.height)
+    canvas_png = encode_png(canvas.on_canvas(image, surface))
     prompt = compose_prompt(plan)
     # The canvas is the version's own image unless it had to be scaled or padded.
-    if (canvas.width, canvas.height) != image.size:
+    if (surface.width, surface.height) != image.size:
         write_bytes_atomic(folder / "request" / "canvas.png", canvas_png)
     write_text_atomic(folder / "request" / "prompt.txt", prompt)
     record = RoundRecord(folder)
@@ -104,9 +104,9 @@ def draw(
     for attempt in range(1, 2 + RETRIES):
         model = models[(attempt - 1) % len(models)]
         result = generate_image(
-            prompt, aspect_ratio=canvas.width / canvas.height, model=model,
+            prompt, aspect_ratio=surface.width / surface.height, model=model,
             images=[("figure.png", canvas_png)],
-            canvas=(canvas.width, canvas.height), transport=transport,
+            canvas=(surface.width, surface.height), transport=transport,
         )  # fmt: skip
         entry: dict[str, Any] = {
             "attempt": attempt, "model": model.model,
@@ -116,8 +116,8 @@ def draw(
             edit = Edit(None, [Finding("model", f"no image: {result.error}")], attempt)
         else:
             raw = write_bytes_atomic(folder / f"{attempt}-raw.png", result.png)
-            pasted, shift = pixels.paste_back(
-                image, open_rgb(result.png), canvas, plan.regions
+            pasted, shift = canvas.paste_back(
+                image, open_rgb(result.png), surface, plan.regions
             )
             path = write_bytes_atomic(folder / f"{attempt}.png", encode_png(pasted))
             entry |= {

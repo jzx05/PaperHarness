@@ -9,7 +9,7 @@ import json
 import httpx
 import pytest
 
-from figo.figure.exemplars import ExemplarTools
+from figo.figure.style_tools import ExemplarTools
 from figo.library import importers
 from figo.library.search import search
 from figo.library.store import Exemplar, Library

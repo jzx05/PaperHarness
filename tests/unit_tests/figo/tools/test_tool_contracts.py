@@ -96,7 +96,7 @@ def test_nested_arguments_are_spelled_out_in_place() -> None:
     assert item == {"description": "Across, from the left.", "type": "integer"}
     assert schema["properties"]["anchor"]["properties"]["x"]["type"] == "integer"
     # The spec session's nested tool reaches the agent spelled out too.
-    from figo.figure.exemplars import ExemplarTools
+    from figo.figure.style_tools import ExemplarTools
 
     use = next(t for t in iter_tools(ExemplarTools) if t.name == "induce_style")
     assert "$ref" not in str(use.input_schema)
@@ -192,7 +192,7 @@ def test_an_agent_with_hooked_file_tools_gets_no_duplicates(tmp_path: Path) -> N
     from figo.planner.base import Planner, PlannerResult
     from figo.session.history import RevisionHistory
     from figo.session.runner import run_session
-    from figo.tools.common import FILE_TOOLS
+    from figo.tools.file_tools import FILE_TOOLS
 
     class Hooked(Planner):
         name = "hooked"

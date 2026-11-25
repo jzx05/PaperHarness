@@ -39,7 +39,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from figo.tools.base import Tool, ToolResult, iter_tools, tool, tool_error
-from figo.tools.common import FileAccess, FileTools
+from figo.tools.file_tools import FileAccess, FileTools
 from figo.utils.logging import get_logger
 from figo.utils.placeholders import substitute
 

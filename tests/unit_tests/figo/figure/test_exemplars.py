@@ -11,10 +11,10 @@ import pytest
 from figo.canvas.geometry import BBox
 from figo.cli.main import main
 from figo.figure.blueprint import make_candidates, screen
-from figo.figure.exemplars import ExemplarTools, Induction, choose_references
+from figo.figure.exemplars import Induction, choose_references
 from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, load_spec
-from figo.figure.style_tools import StyleTools
+from figo.figure.style_tools import ExemplarTools, StyleTools
 from figo.imagegen import ImageSettings
 from figo.library.store import Exemplar, Library
 from figo.ocr import TextBox

@@ -133,7 +133,8 @@ def _batch(args: argparse.Namespace) -> int:
         # study's own, beside its record.
         study.root.mkdir(parents=True, exist_ok=True)
         setup_logging(args.log_level, study.root / "run.log")
-        from figo.evaluation.fidelity import is_reconstruction, sample
+        from figo.evaluation.items import sample
+        from figo.evaluation.reconstruct import is_reconstruction
 
         names = sample(args.sample, args.seed) if args.sample else args.items
         if not names:

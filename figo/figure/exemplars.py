@@ -1,7 +1,7 @@
 """Exemplars for one figure: per layout direction, a set of library figures
 and the style they share.
 
-A style session runs after the spec is frozen (:class:`ExemplarTools`). For
+A style session runs after the spec is frozen (:class:`figo.figure.style_tools.ExemplarTools`). For
 each direction the agent searches the library (:mod:`figo.library`) with
 that direction's layout, keeps a set of figures of one structure, compares
 them (``compare_exemplars``), and writes the style they share as a
@@ -29,8 +29,7 @@ figure of the user's choice, or none.
 
 from __future__ import annotations
 
-import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -38,10 +37,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field
 
 from figo.ask import Brief, DefaultAsker, Question
-from figo.library.search import contact_sheet, search, search_pool
-from figo.library.store import Exemplar, Library
-from figo.library.taxonomy import Structure, Topic
-from figo.tools.base import ToolResult, tool, tool_error
+from figo.library.store import Library
 from figo.utils.images import scale_png
 from figo.utils.io import (
     read_json,
@@ -54,9 +50,6 @@ if TYPE_CHECKING:
     from figo.ask import Asker
     from figo.figure.pack import Pack
 
-#: Longest side of an exemplar shown to the agent: its palette and drawing
-#: stay readable, and the image stays within what a model takes in one block.
-VIEW_SIDE = 1600
 #: Figures in one direction's set: fewer show no shared style, more make a
 #: contact sheet too small to read. The ``induce-style`` skill asks for six.
 SET_SIZE = (4, 8)
@@ -219,188 +212,12 @@ def _bullets(items: list[str]) -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
-class ExemplarTools:
-    """The style session's tools: ``find_exemplars``, ``view_exemplar``,
-    ``compare_exemplars``, and ``induce_style``."""
-
-    def __init__(
-        self,
-        pack: Pack,
-        library: Library,
-        *,
-        own_paper: str,
-        directions: int,
-    ) -> None:
-        self._pack = pack
-        self._library = library
-        #: The paper being drawn: its own figure must never come back.
-        self._own = own_paper
-        self._directions = directions
-
-    @tool(readonly=True)
-    def find_exemplars(
-        self, query: str, topic: Topic | None = None, structure: Structure | None = None
-    ) -> ToolResult:
-        """Search the library of other papers' method figures; returns a numbered contact sheet and the list. Search once per layout direction, with its layout as the structure.
-
-        Args:
-            query: What the figure shows (the method, its parts, its data), and the look you want.
-            topic: The topic to prefer.
-            structure: The layout of the direction you search for.
-        """
-        found = search(
-            self._library,
-            query,
-            topic=topic,
-            structure=structure,
-            exclude_papers=[self._own],
-        )
-        listed: list[dict[str, Any]] = [
-            {
-                "number": number,
-                "id": e.id,
-                "caption": e.caption[:200],
-                "structure": e.structure,
-            }
-            for number, e in enumerate(found, 1)
-        ]
-        images = [contact_sheet(self._library, found)] if found else []
-        return ToolResult(data={"exemplars": listed}, images=images)
-
-    @tool(readonly=True)
-    def view_exemplar(self, id: str) -> ToolResult:
-        """Open one exemplar at full size, to read its structure and look before keeping it.
-
-        Args:
-            id: An exemplar id from find_exemplars.
-        """
-        exemplar = self._allowed().get(id)
-        if exemplar is None:
-            return tool_error("unknown_exemplar", f"not in the library: {id}")
-        image = scale_png(self._library.image_path(id).read_bytes(), max_side=VIEW_SIDE)
-        return ToolResult(
-            data={
-                "id": id,
-                "structure": exemplar.structure,
-                "caption": exemplar.caption,
-                "analysis": exemplar.analysis,
-            },
-            images=[image],
-        )
-
-    @tool(readonly=True)
-    def compare_exemplars(self, ids: list[str]) -> ToolResult:
-        """Show several exemplars side by side with their analyses, to see what they share.
-
-        Args:
-            ids: Exemplar ids from find_exemplars.
-        """
-        allowed = self._allowed()
-        if unknown := [i for i in ids if i not in allowed]:
-            return tool_error("unknown_exemplar", f"not in the library: {unknown}")
-        chosen = [allowed[i] for i in ids]
-        return ToolResult(
-            data={
-                "exemplars": [
-                    {
-                        "number": number,
-                        "id": e.id,
-                        "structure": e.structure,
-                        "analysis": e.analysis,
-                    }
-                    for number, e in enumerate(chosen, 1)
-                ]
-            },  # fmt: skip
-            images=[contact_sheet(self._library, chosen, columns=3)] if chosen else [],
-        )
-
-    @tool
-    def induce_style(self, sets: list[Induction]) -> ToolResult:
-        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, vocabulary, richness, finish, lines_and_text). The user picks the reference picture afterwards.
-
-        Args:
-            sets: One per direction.
-        """
-        if problem := self._direction_problem([s.direction for s in sets]):
-            return tool_error("no_such_direction", problem)
-        allowed = self._allowed()
-        problems = []
-        for item in sets:
-            problems += [
-                f"direction {item.direction}: {p}" for p in _set_problems(item, allowed)
-            ]
-        if problems:
-            return tool_error("not_shared", "\n".join(problems))
-        keep(self._pack, self._library, sets)
-        return ToolResult(data={"kept": {s.direction: s.ids for s in sets}})
-
-    def problems(self) -> list[str]:
-        """What keeps the style session from finishing: a direction without its set."""
-        missing = styles_missing(self._pack, self._directions)
-        return (
-            [
-                f"direction(s) {', '.join(map(str, missing))} have no style: keep a set "
-                "for each with induce_style"
-            ]
-            if missing
-            else []
-        )
-
-    def _direction_problem(self, directions: list[int]) -> str | None:
-        if len(set(directions)) < len(directions):
-            return "one per direction"
-        if beyond := [d for d in directions if d > self._directions]:
-            return f"directions run from 1 to {self._directions}, not {beyond}"
-        return None
-
-    def _allowed(self) -> dict[str, Exemplar]:
-        """What this session may open and keep: the same pool the search draws from."""
-        return {e.id: e for e in search_pool(self._library, exclude_papers=[self._own])}
-
-
 def styles_missing(pack: Pack, directions: int) -> list[int]:
     """The directions, from 1, that have no set yet."""
     path = pack.exemplars_path
     records = read_json(path) if path.is_file() else []
     kept = {r["direction"] for r in records if "contract" in r}
     return sorted(set(range(1, directions + 1)) - kept)
-
-
-def _set_problems(item: Induction, allowed: Mapping[str, Exemplar]) -> list[str]:
-    """Why a set is refused: unknown or repeated figures, mixed structures, or
-    a trait fewer than half of it show."""
-    if unknown := [i for i in item.ids if i not in allowed]:
-        return [f"not in the library: {unknown}"]
-    if len(set(item.ids)) < len(item.ids):
-        return ["a figure appears twice in the set"]
-    problems = []
-    structures = sorted({allowed[i].structure for i in item.ids})
-    if len(structures) > 1:
-        problems.append(f"the set mixes structures {structures}; keep one")
-    members = set(item.ids)
-    # A trait is shared when at least half the set shows it: 3 of 6, 2 of 4.
-    needed = math.ceil(len(item.ids) / 2)
-    contract = item.contract
-    traits = [(f"palette {s.hex}", s.evidence) for s in contract.palette] + [
-        (f"{name} {t.what[:40]!r}", t.evidence)
-        for name, group in (
-            ("vocabulary", contract.vocabulary),
-            ("richness", contract.richness),
-            ("finish", contract.finish),
-            ("lines_and_text", contract.lines_and_text),
-        )
-        for t in group
-    ]
-    for name, evidence in traits:
-        if outside := sorted(set(evidence) - members):
-            problems.append(f"{name}: evidence {outside} is not in the set")
-        shown = len(set(evidence) & members)
-        if shown < needed:
-            problems.append(
-                f"{name}: shown by {shown} of {len(item.ids)} figures; a shared trait "
-                f"needs {needed}. Drop it or name the figures that show it."
-            )
-    return problems
 
 
 def keep(pack: Pack, library: Library, sets: list[Induction]) -> None:

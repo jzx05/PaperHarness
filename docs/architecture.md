@@ -49,7 +49,7 @@
 | Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py`、`session/run_record.py` | — |
 | Planner adapter | 驱动 agent：pi 用事件钩子执行三条强制规则 | `planner/` | — |
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |
-| Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/canvas_tools.py`、`figure/object_tools.py`、`figure/gate.py` | M4 图标和评审 |
+| Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/revision_tools.py`、`figure/object_tools.py`、`figure/gate.py` | M4 图标和评审 |
 | Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/` | M7 PPTX |
 | Storage | 素材包、喜好库、风格库、开发集、评测结果 | `packs/`、`devset/` | M4 风格库，M8 评测 |
 

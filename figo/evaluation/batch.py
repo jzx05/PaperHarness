@@ -75,7 +75,7 @@ def reconstruction_items(ids: Sequence[str]) -> list[Item]:
     Raises:
         ValueError: If a name is not a test figure of a bench.
     """
-    from figo.evaluation.fidelity import image_of
+    from figo.evaluation.items import image_of
 
     return [Item(item_id, image=image_of(item_id)) for item_id in ids]
 
@@ -185,7 +185,7 @@ def figure_pack(pack: Path) -> Path:
     """Where a run's figure is: the pack itself, or an edit pack's latest
     reconstruction (which may not exist yet)."""
     if (pack / "edit.json").is_file():
-        from figo.evaluation.fidelity import svg_pack_of
+        from figo.evaluation.reconstruct import svg_pack_of
 
         return svg_pack_of(pack) or pack / "svg" / "v0"
     return pack
@@ -367,9 +367,11 @@ def judged_path(study: Study, item_id: str, judge_model: str) -> Path:
 def judge_runs(study: Study, judge: Any, repeats: int = 3) -> list[str]:
     """Compare each exported figure not yet judged by ``judge`` with its
     original; returns the items judged now. A run without a PNG is skipped."""
-    from figo.evaluation.fidelity import image_of, is_reconstruction, judge_fidelity
+    from figo.evaluation.fidelity import judge_fidelity
+    from figo.evaluation.items import image_of
     from figo.evaluation.paperbanana import bench_items as originals
     from figo.evaluation.paperbanana import compare, record
+    from figo.evaluation.reconstruct import is_reconstruction
 
     todo = {
         item_id: figure_pack(Path(run["pack"])) / "exports" / "figure.png"

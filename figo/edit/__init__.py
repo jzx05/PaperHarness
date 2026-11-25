@@ -4,7 +4,7 @@ Revise stage, inner to outer:
 
 - :mod:`~figo.edit.pack`: the edit pack, its versions and rounds.
 - :mod:`~figo.edit.revise`: the revise stage, from the request to a checked
-  repaint (its plan, tools, prompts, session, pixels, gate, pipeline, models).
+  repaint (its plan, tools, prompts, session, canvas, gate, pipeline, models).
 - :mod:`~figo.edit.rounds`: the rounds with the user.
 - :mod:`~figo.edit.pipeline`: the flow: whether to edit, reconstruct, or both.
 

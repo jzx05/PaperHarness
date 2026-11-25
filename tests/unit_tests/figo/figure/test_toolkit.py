@@ -256,3 +256,16 @@ def test_relations_may_connect_groups(figure_toolkit) -> None:
     )
     verdict = figure_toolkit(grouped, spec=spec).verdict()
     assert verdict.passed, verdict.findings
+
+
+def test_unused_construction_tools_are_gone(figure_toolkit) -> None:
+    names = set(figure_toolkit(GOOD).tool_names())
+    assert not names & {
+        "add_node",
+        "connect",
+        "move_objects",
+        "set_text",
+        "delete_objects",
+    }
+    assert "set_attributes" in names
+

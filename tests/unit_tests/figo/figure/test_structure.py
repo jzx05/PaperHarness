@@ -214,3 +214,53 @@ def test_an_inset_is_joined_to_its_module_and_untitled_without_a_title_box() -> 
     )
     assert 'stroke-dasharray="5 4"' in svg
     assert ">Module<" not in svg  # the blueprint shows no title for it
+
+
+IMPLIED_SPEC = spec_data(
+    components=[
+        {"id": "node-a", "label": "Alpha", "ref": "s1"},
+        {"id": "node-b", "label": "Beta", "ref": "s1"},
+    ],
+    relations=[{"source": "node-a", "target": "node-b", "ref": "s1"}],
+)
+
+
+def test_implied_relations_are_checked_on_the_geometry(figure_toolkit) -> None:
+    near = {"nodes": [{"id": "node-a", "box": [100, 100, 200, 150]},
+                      {"id": "node-b", "box": [310, 100, 200, 150]}],
+            "implied": [{"source": "node-a", "target": "node-b", "by": "adjacent"}]}  # fmt: skip
+    spec = FigureSpec.model_validate(IMPLIED_SPEC)
+    assert layout_problems(Layout.model_validate(near), spec, (1000, 600)) == []
+    far = {
+        **near,
+        "nodes": [near["nodes"][0], {"id": "node-b", "box": [700, 100, 200, 150]}],
+    }
+    assert any(
+        "not side by side" in p
+        for p in layout_problems(Layout.model_validate(far), spec, (1000, 600))
+    )
+    backwards = {
+        **near,
+        "implied": [{**near["implied"][0], "source": "node-b", "target": "node-a"}],
+    }
+    spec_back = FigureSpec.model_validate({**IMPLIED_SPEC, "relations": [
+        {"source": "node-b", "target": "node-a", "ref": "s1"}]})  # fmt: skip
+    assert any("does not follow" in p for p in layout_problems(
+        Layout.model_validate(backwards), spec_back, (1000, 600)))  # fmt: skip
+
+    # The gate checks the drawing: cards side by side pass, apart they fail.
+    for gap, ok in ((5, True), (200, False)):
+        svg = svg_doc(
+            node("node-a", 10, 10, 160, 210, "Alpha")
+            + node("node-b", 170 + gap, 10, 160, 210, "Beta"),
+            width=600, height=230,
+        )  # fmt: skip
+        toolkit = figure_toolkit(svg, spec={**IMPLIED_SPEC, "aspect_ratio": 600 / 230})
+        toolkit.check_context.implied = [("adjacent", "node-a", "node-b")]
+        toolkit.check_context.structure = Structure({}, {})
+        toolkit.capture("check")
+        coverage = [
+            f for f in toolkit.verdict().findings if f["check"] == "spec_coverage"
+        ]
+        assert (coverage == []) is ok, coverage
+

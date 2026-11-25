@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from figo.poster.lint import lint_poster
+from figo.poster.gate import lint_poster
 
 
 def test_lint_names_markup_text_and_image_problems(tmp_path: Path) -> None:

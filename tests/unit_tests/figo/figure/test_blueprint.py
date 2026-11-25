@@ -516,3 +516,21 @@ def test_an_edited_spec_discards_what_the_old_one_drew(make_pack) -> None:
     assert pack.meta["blueprint"] is None and not pack.blueprint_dir.exists()
     assert not pack.layout_path.exists() and not pack.source_path.exists()
     assert not pack.awaiting_layout
+
+
+def test_the_inset_direction_wins_a_near_tie() -> None:
+    from figo.figure.blueprint import _ranked
+
+    def drawn(name: str, direction: int, score: float) -> dict:
+        return {
+            "name": name,
+            "image": "x",
+            "direction": direction,
+            "screening": {"score": score},
+        }
+
+    panels, inset = drawn("c1", 1, 0.97), drawn("c2", 0, 0.95)
+    assert [c["name"] for c in _ranked([panels, inset])] == ["c2", "c1"]
+    clearly_better = drawn("c1", 1, 0.99)
+    assert _ranked([clearly_better, drawn("c2", 0, 0.80)])[0]["name"] == "c1"
+

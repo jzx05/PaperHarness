@@ -20,7 +20,7 @@ from pathlib import Path
 
 import httpx
 
-from figo.library.search import contact_sheet
+from figo.library.sheet import contact_sheet
 from figo.library.store import Exemplar, Library
 from figo.library.taxonomy import STRUCTURES, TOPICS
 from figo.planner.base import Consult

@@ -30,7 +30,8 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from figo.library.search import contact_sheet, search
+from figo.library.search import search
+from figo.library.sheet import contact_sheet
 from figo.library.store import Exemplar, Library
 from figo.utils.config import home_dir
 from figo.utils.io import (

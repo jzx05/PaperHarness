@@ -25,13 +25,13 @@ from figo.canvas.geometry import BBox
 from figo.canvas.zoom import view as zoom_view
 from figo.edit import SKILLS_DIR, Emit
 from figo.edit.pack import RoundRecord
-from figo.edit.revise import PHASE, pixels
+from figo.edit.revise import PHASE, canvas
 from figo.edit.revise.plan import Plan, load_plan, not_english, plan_problems
 from figo.ocr import TextBox
 from figo.session.history import sha256
 from figo.skills import SkillTools, phase_skills
 from figo.tools.base import ToolResult, iter_tools, tool, tool_error
-from figo.tools.common import FileAccess
+from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 from figo.utils.images import encode_png, image_size, open_rgb
 from figo.utils.io import write_bytes_atomic, write_json_atomic
@@ -271,7 +271,7 @@ class PlanTools(Toolkit):
 
     def _draw_regions(self, plan: Plan) -> bytes:
         image = open_rgb(self.image.read_bytes())
-        png = pixels.marked(image, plan.regions, plan.labels)
+        png = canvas.marked(image, plan.regions, plan.labels)
         write_bytes_atomic(self.regions_path, png)
         return png
 

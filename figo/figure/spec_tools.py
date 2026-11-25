@@ -49,7 +49,7 @@ from figo.session.history import sha256
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools, crop_page
 from figo.tools.base import ToolResult, iter_tools, tool, tool_error
-from figo.tools.common import FileAccess
+from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
 
