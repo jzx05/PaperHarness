@@ -17,9 +17,13 @@ HELP = {
 }
 ACTIONS = (
     Action("batch", "run", ("batch", "run"),
-           "run PaperBanana-Bench items unattended, one fresh pi each",
+           "run PaperBanana-Bench items unattended, one fresh pi each; or "
+           "reconstruct test figures as SVG (paperbanana/<id>, figurebench/<id>, "
+           "or --sample N)",
            (Arg("study", "Name the study (e.g. 20261121-baseline)"),
-            Arg("items", "Which test items?", source="item", many=True),
+            Arg("items", "Which test items?", source="item", many=True, required=False),
+            Arg("--sample", "Reconstruct how many figures of each bench?", required=False,
+                options=("5", "15")),
             # pi fills the model it runs with; the extension knows it.
             Arg("--model", "Which model draws?", source="pi-model"),
             Arg("--thinking", "Thinking level?", required=False,
@@ -77,7 +81,22 @@ def register(commands: Any) -> None:
         help="one fresh pi per item: /figo-paper <idea> --no-ask --aspect <ratio>",
     )
     ran.add_argument("study", help="folder under evaluations/, e.g. 20261121-baseline")
-    ran.add_argument("items", nargs="+", help="test-split ids, e.g. test_12")
+    ran.add_argument(
+        "items",
+        nargs="*",
+        help="PaperBanana test ids to draw (test_12), or test figures to "
+        "reconstruct as SVG (paperbanana/test_12, figurebench/2212.09561)",
+    )
+    ran.add_argument(
+        "--sample",
+        type=int,
+        metavar="N",
+        help="reconstruct N figures of each bench (PaperBanana spread over its "
+        "topics, FigureBench at random), instead of naming items",
+    )
+    ran.add_argument(
+        "--seed", type=int, default=0, help="the sample's seed (default 0)"
+    )
     ran.add_argument(
         "--model", required=True, help="pi's model, provider/id (as in /model)"
     )
@@ -113,7 +132,16 @@ def _batch(args: argparse.Namespace) -> int:
         # study's own, beside its record.
         study.root.mkdir(parents=True, exist_ok=True)
         setup_logging(args.log_level, study.root / "run.log")
-        items = batch.bench_items(args.items)
+        from figo.evaluation.fidelity import is_reconstruction, sample
+
+        names = sample(args.sample, args.seed) if args.sample else args.items
+        if not names:
+            raise ValueError("name the items, or give --sample N")
+        items = (
+            batch.reconstruction_items(names)
+            if is_reconstruction(names)
+            else batch.bench_items(names)
+        )
         study.start(batch.conditions(args.model, args.thinking))
         done = batch.run_study(study, items, args.model, args.thinking, args.jobs)
         outcome = {"study": str(study.root), "items": len(items), "ran": done,

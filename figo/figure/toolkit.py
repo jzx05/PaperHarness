@@ -43,6 +43,7 @@ from figo.canvas.render import PdfOutput, Renderer
 from figo.canvas.scene import Scene
 from figo.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from figo.figure.asset_tools import AssetTools
+from figo.figure.detail_tools import DetailTools
 from figo.figure.gate import (
     SPEC_CHECKS,
     FigureContext,
@@ -51,6 +52,7 @@ from figo.figure.gate import (
 )
 from figo.figure.layout_tools import LayoutTools, bind_frozen_layout
 from figo.figure.ops import FigureOps
+from figo.figure.parts.tools import PartTools
 from figo.figure.prompts import phase_skills
 from figo.figure.review import Review, Reviewer
 from figo.figure.spec import FigureSpec
@@ -160,7 +162,10 @@ class FigureToolkit(Toolkit):
         self.add_tools(iter_tools(self.review))
         self.add_tools(iter_tools(SkillTools(phase_skills("draw"))))
         if pack.blueprint_path.is_file():
-            self.add_tools(iter_tools(LayoutTools(self)))
+            layout = LayoutTools(self)
+            self.add_tools(iter_tools(layout))
+            self.add_tools(iter_tools(DetailTools(self, lambda: layout.pixels)))
+            self.add_tools(iter_tools(PartTools(self)))
             bind_frozen_layout(self)
         if paper is not None:
             self.add_tools(iter_tools(PaperTools(paper)))

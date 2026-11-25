@@ -263,6 +263,11 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 - **矢量图标**（2026-11-21 改为本地图标库）：
   - **精选库**（运行时只用它）：仓库里的 `icons/`，随仓库提交。`icons/concepts.json` 列出 AI 方法图常用的 90 个概念（按范例库 565 张图的分析统计，如冻结和可训练、文档、数据库、机器人、GPU、品牌 logo、细胞），每个概念有检索词和人工挑的 2 到 3 个图标，单色可改色的优先，再配一个彩色的，共 253 个。`figo icons curate` 按清单从全库复制到 `icons/<图标集>/<名字>.svg` 并写 `icons/index.json`（概念作分类、检索词作别名）。自己的图标也放进 `icons/<图标集>/`，不在索引里，检索时排在最前；重新 curate 不会动它们。
   - **全库**（挑图标时用）：`figo icons build` 按固定版本下载 10 套，收录约 3.6 万个，建成 `<home>/cache/icons/`（不进 git，可重建）。单色、可改色的 mdi、carbon、tabler、lucide、healthicons；生物和化学的 Bioicons（GitHub 固定提交，整包下载）；品牌 logo simple-icons、logos；彩色的 icon-park、fluent-emoji-flat。清单在 `figo/assets/icon_sources.py`。不收 noto（几乎全靠渐变）和 material-symbols（与 mdi 重复）。`figo icons search <词> --catalog --sheet x.png` 在全库里找候选。
+- **零件**（2026-11-25，`figo/figure/parts/`）：蓝本里由平面图形组成、像素量得出来的东西，画成可编辑的矢量，不再裁图。三种：
+  - `grid`：成行成列的方块（token 行、矩阵、热力图、色带、图例色块）。
+  - `stack`：错开叠放的几层，`sheets` 是平面矩形逐层错开，`slices` 是斜着看的、被切成几片的块。
+  - `cylinder`：数据库。
+  分工是 agent 认出是什么、数清楚（行列数、层数、样式），工具量其余的：格子和层的实际位置（图像模型画得不等距）、填充、描边、圆角、深度。叠层的几何参数用「画出来再比对」拟合：在样式允许的两个参数上做网格搜索，挑轮廓和边线最吻合的一组。agent 在 `layout.json` 的 `parts` 里写，`submit_layout` 时编译器画好，挂在所属的节点、额外框或组下面；漏了的在精修阶段用 `trace_part` 补。量不出来（比如框住的根本不是两列网格）时，`submit_layout` 以 `invalid_layout` 拒绝并说明原因。原则是泛化，不为个别图调参：差一点由精修阶段的 `compare_region` 和 `measure_region` 补。分开的薄板和波浪底的文档堆暂时还是裁图。
   - **清洗**（`figo/assets/svg_clean.py`）：图标是不可信输入。保留形状、渐变、裁剪路径、蒙版和指向内部的 `<use>`，去掉脚本、外链、图片、文字和编辑器私有标签；`<style>` 里的类规则和 `style` 属性改写成普通属性；放进图里时内部 id 加上元素 id 作前缀。
   - **由环境验收**（`figo/assets/icon_build.py`）：清洗前后各渲染一次（每页 16×16 个 48 px 的格子），超过 3% 的像素变了或渲染成空白的不收，原因记进 `build.json`。
   - **检索和挑选**：`find_icons` 在 `icons/` 里按名字、别名、分类和图标集名匹配（不联网），返回编号列表和一张编号拼图，agent 看图挑；`place_icon` 把 `currentColor` 改成指定颜色（`recolor: false` 的彩色图标保留原色）。出处记录写上许可证和作者，CC BY 类的图标可据此署名。

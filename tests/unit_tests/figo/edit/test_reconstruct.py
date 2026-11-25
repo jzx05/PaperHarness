@@ -62,6 +62,10 @@ def test_the_image_is_reconstructed_in_its_own_face(
     assert "Image reconstructed as SVG" in (root / "report.md").read_text(
         encoding="utf-8"
     )
+    # The run measures its own fidelity, for reports and evaluation.
+    measured = json.loads((root / "pack.json").read_text(encoding="utf-8"))["fidelity"]
+    assert measured["text_recall"] == 1.0 and measured["position"] == 1.0
+    assert measured["crops"] == 0
 
 
 def test_a_missing_node_fails_on_its_text_and_region(

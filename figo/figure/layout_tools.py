@@ -59,6 +59,7 @@ PREVIEW_COLORS = {
     "edge": "#ff7f0e",
     "label": "#9467bd",
     "illustration": "#d62728",
+    "part": "#e377c2",
 }
 
 
@@ -142,7 +143,7 @@ class LayoutTools:
 
     @tool(readonly=True)
     def preview_layout(self) -> ToolResult:
-        """Draw layout.json over the blueprint (nodes blue, extras cyan, groups green, edges orange, labels purple, illustrations red), list what keeps it from being submitted, and list the gate errors the figure compiled from it would have. Fix those in layout.json (a box, a group, an edge's points) before you submit: once frozen, the layout no longer changes."""
+        """Draw layout.json over the blueprint (nodes blue, extras cyan, groups green, edges orange, labels purple, illustrations red, parts pink), list what keeps it from being submitted, and list the gate errors the figure compiled from it would have. Fix those in layout.json (a box, a group, an edge's points) before you submit: once frozen, the layout no longer changes."""
         toolkit = self._toolkit
         try:
             layout = load_layout(toolkit.pack.layout_path)
@@ -200,7 +201,10 @@ class LayoutTools:
         Warnings are only counted: the agent sees them after submitting.
         """
         toolkit = self._toolkit
-        compiled = self._compile(layout)
+        try:
+            compiled = self._compile(layout)
+        except ValueError as exc:  # a part its region cannot be measured in
+            return {"error": str(exc)}
         measurement = toolkit.measure(compiled.svg, rasterize=False, overlay=False)
         if measurement.scene is None:
             return {"error": measurement.error}
@@ -231,7 +235,10 @@ class LayoutTools:
         problems = layout_problems(layout, toolkit.spec, self.pixels.size)
         if problems:
             return tool_error("invalid_layout", "\n".join(problems))
-        compiled = self._compile(layout)
+        try:
+            compiled = self._compile(layout)
+        except ValueError as exc:  # a part its region cannot be measured in
+            return tool_error("invalid_layout", str(exc))
         # Frozen only once compiled: if compiling fails, the agent can fix the
         # layout and submit again instead of refining a blank template.
         write_assets(compiled, pack.root)
@@ -309,6 +316,8 @@ def _preview_svg(png: bytes, size: tuple[int, int], layout: Layout) -> str:
         outline("label", label.id, label.box)
     for illustration in layout.illustrations:
         outline("illustration", illustration.id, illustration.box)
+    for part in layout.parts:
+        outline("part", f"{part.id} ({part.kind})", part.box)
     for edge in layout.edges:
         points = " ".join(f"{x},{y}" for x, y in edge.points)
         color = PREVIEW_COLORS["edge"]

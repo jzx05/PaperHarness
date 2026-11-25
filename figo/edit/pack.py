@@ -55,9 +55,16 @@ class EditPack:
         return cls(root, read_json(root / META_NAME))
 
     @classmethod
-    def create(cls, image: Path, parent: Path) -> EditPack:
-        """A new pack whose version 0 is ``image`` (PNG or JPEG)."""
-        root = new_pack_dir(parent, f"edit-{image.stem}")
+    def create(cls, image: Path, parent: Path, root: Path | None = None) -> EditPack:
+        """A new pack whose version 0 is ``image`` (PNG or JPEG), at ``root``
+        or in a fresh folder of ``parent``.
+
+        Raises:
+            FileExistsError: If ``root`` is a pack already.
+        """
+        if root is not None and cls.is_pack(root):
+            raise FileExistsError(f"already an edit pack: {root}")
+        root = root or new_pack_dir(parent, f"edit-{image.stem}")
         pack = cls(root, {
             "task": "edit", "created": now(), "figo_version": __version__,
             "source": str(image.resolve()), "versions": [], "rounds": [],

@@ -125,7 +125,8 @@ api_key = "..."
 
 - `trace-blueprint` 里"该裁什么"的清单挪进它的"With a spec"一节，只对方法图生效；`reconstruct-figure` 规定只有照片、自然图像、渲染的 3D 和密集的数据图可以裁，平面形状组成的一律画，箭头连到的框一律是节点。
 - 门槛加 `crop_structure`（上表）。重判那次运行，S\* 行、H_v\* 的 token 和右边色条三块被拦下；L 矩阵和图例不碰箭头和文字，靠 skill 规则管。
-- 新工具 `trace_grid(id, region, rows, cols, into, gap)`（`figo/edit/grid.py`）：一次画出一整个网格，每个格子一个 `<rect>`（`<id>-r1c1` ……），可以单独改色。它从原图量每个格子：填充取中间部分的中位色；描边从边上往里找和填充不同的那一圈；格子相接（`gap` 为 0）时，网格线从格子之间的分界上量，取离两边填充都远的像素；有间隔时还量圆角。用那张图的 L 矩阵试过：六种填充和黑色网格线都量对了；Hq 行量出灰色填充、3 px 蓝色描边、约 10 px 圆角。
+- 网格、叠层、圆柱（2026-11-25 起合并为「零件」，见 [design.md](design.md) 的零件一节）：原来只给还原用的 `trace_grid` 改成两个阶段共用的 `trace_part`，代码在 `figo/figure/parts/`。行列数由 agent 自己数，工具不再数（自动计数常常被格子里的文字和描边带偏，反而干扰）；每个格子在哪由工具从像素里找（图像模型画的格子并不等距）。最常用的做法是直接写进 `layout.json` 的 `parts`，`submit_layout` 时编译器就画好。
+- 细看一块区域（2026-11-25，`figo/figure/detail_tools.py`，还原和 `/figo-paper` 的 draw 阶段都有）：整图缩小后，线宽、箭头、圆角、字号都看不清；放大一块区域比单纯调高 effort 准。`compare_region(region)` 把原图和最新渲染的同一块区域放大到同样大小并排（宽的上下叠，高的左右放），两边画同一套网格，刻度是画布单位，并列出区域里的对象；`measure_region(region, route)` 用编译器同一套测量（`Pixels`）读这块区域：主要颜色和占比、框住的边框（填充、描边色和宽、圆角、虚线）、文字（换算到图的字体的字号、大写字母高、粗细、颜色），给了 `route` 还量那条线（颜色、线宽、虚线、箭头长宽），都换算成画布单位、保留一位小数，可以直接写进 SVG。区域用原图像素 `[x, y, w, h]`，和 `read_blueprint`、区域类检查的写法一致。`trace-blueprint` 的精修步骤加了「逐区对照」：门的错误修完后，按第 1 步划分的区域逐个 `compare_region`，细节不对先 `measure_region` 量出数值再改。同一天顺手修了箭头头部的测量：箭头尖碰到同色的边框时，边框被当成头部的一部分，头部被判无效、用了默认大小；现在先跳过这段，头部宽度上限也从 5 倍线宽放到 9 倍（细线常配宽箭头，demo 的是 7 倍）。
 - 用像素判断"这块能不能画"不可靠：主要 8 种颜色占比，这次的裁图是 0.80–0.94，方法图里一张真照片也有 0.905，所以没有做成门槛。
 - 公式（f_φ、X_q 的下标和斜体）这一轮还没支持，还原里先写成纯文本。
 
@@ -142,8 +143,12 @@ api_key = "..."
 
 ## 评测
 
-- 从 `devset/paperbanana/gt` 和 `devset/figurebench/gt` 各抽 15 张，按结构类型分层，共 30 张；用 `figo edit --svg-only` 批量还原。
-- 每张报三项：文字召回、元素位置（2% 档）、judge 打分（`figo eval` 现有的裁判）。结果写到 `evaluations/`。
+还原的评测用 `figo batch`，和 `/figo-paper` 的回归评测共用一套（`figo/evaluation/batch.py`）：每张图开一个新的 pi，发 `/figo-edit <图> --svg-only --pack <包>`，跑完关掉（2026-11-25 接好，还没真实跑）。
+
+- **条目**：写成 `<测试集>/<id>`：`paperbanana/test_12`、`figurebench/2212.09561`，图取自各测试集 `test_meta.json` 的 `path_to_gt_image`。`figo batch run <研究名> --sample 15` 从两个测试集各挑 15 张：测试集的图没有版式标签，所以 PaperBanana 按四个主题轮流挑，FigureBench 随机挑；`--seed` 固定种子，同一个种子挑出同一批。也可以直接列出条目。
+- **每张报**（`figo batch report <研究名>`）：门槛过没过、哪类没过、被打回几次、用时、花费，加上还原自己量的四项（`figo.edit.fidelity.measures`，还原结束时写进素材包的 `fidelity`）：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例。
+- **裁判**（`figo batch report <研究名> --judge`）：配置里的裁判模型看原图和还原结果，按"像不像"打 0–100 分并列出最多五处差别，问三次取平均（`figo/evaluation/fidelity.py`）。和 PaperBanana 的参照对比协议不同：那个比的是"作为方法图谁更好"，这里只比忠实度。
+- 结果写在 `evaluations/<研究名>/`，素材包在 `packs/<研究名>-<测试集>-<id>/`。
 
 ## 顺序
 

@@ -64,9 +64,8 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
     buffer = io.BytesIO()
     pq.write_table(pa.Table.from_pylist(rows), buffer)
     data = buffer.getvalue()
-    dataset, revision, name, _ = sources.PAPERBANANA_REF
-    monkeypatch.setattr(sources, "PAPERBANANA_REF",
-                        (dataset, revision, name, hashlib.sha256(data).hexdigest()))  # fmt: skip
+    pinned = sources.PAPERBANANA_REF._replace(sha256=hashlib.sha256(data).hexdigest())
+    monkeypatch.setattr(sources, "PAPERBANANA_REF", pinned)
     requests: list[str] = []
 
     def hub(request: httpx.Request) -> httpx.Response:
@@ -75,7 +74,7 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
 
     library = Library(tmp_path / "library")
     added = sources.import_paperbanana_ref(library, transport=httpx.MockTransport(hub))
-    assert added == 1 and requests[0].endswith(f"{revision}/{name}")
+    assert added == 1 and requests[0].endswith(f"{pinned.revision}/{pinned.name}")
     exemplar = library.get("paperbanana-ref/ref_1")
     assert exemplar.topics == ["vision_perception"] and exemplar.paper == "Some Paper"
     assert library.image_path(exemplar.id).read_bytes()[:4] == b"\x89PNG"

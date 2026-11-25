@@ -1,4 +1,4 @@
-"""trace_grid: a grid of the original measured cell by cell and drawn as rects."""
+"""A grid part: cells found and measured from the blueprint, drawn as rects."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ from PIL import Image, ImageDraw
 
 from figo.canvas.geometry import BBox
 from figo.cli.main import main
-from figo.edit.grid import grid_svg, measure_grid
 from figo.figure.layout import Scale
+from figo.figure.parts.common import Region
+from figo.figure.parts.grid import cell_spans, grid_svg, measure_grid
 from tests.unit_tests.helpers import DEMO_DIR
 
 DARK, LIGHT, PEACH = (131, 59, 11), (250, 228, 214), (244, 176, 131)
@@ -44,7 +45,7 @@ def test_a_matrix_keeps_each_fill_and_its_shared_lines() -> None:
 
 
 def test_a_token_row_keeps_its_outline_and_corners() -> None:
-    (row,) = measure_grid(tokens(), BBox(20, 20, 260, 60), 1, 3, gap=40)
+    (row,) = measure_grid(tokens(), BBox(20, 20, 260, 60), 1, 3)
     assert [c.box.x for c in row] == [20, 120, 220]
     assert all(c.fill == "#dbdbdb" and c.stroke == "#4671c6" for c in row)
     assert all(c.stroke_width == 3 and 8 <= c.radius <= 16 for c in row)
@@ -75,13 +76,15 @@ def demo_layout(**changes) -> dict:
     return {**value, "implied": [], "font": "sans", **changes}
 
 
-def test_trace_grid_draws_into_the_figure(isolated_home, tmp_path, capsys) -> None:
-    grid = {"tool": "trace_grid", "args": {
-        "id": "grid-observation", "region": [40, 300, 380, 200], "rows": 1, "cols": 1,
+def test_trace_part_draws_a_grid_into_the_figure(
+    isolated_home, tmp_path, capsys
+) -> None:
+    grid = {"tool": "trace_part", "args": {
+        "id": "part-observation", "kind": "grid", "region": [40, 300, 380, 200], "rows": 1, "cols": 1,
         "into": "node-observation"}}  # fmt: skip
     data = run(isolated_home, tmp_path, capsys, demo_layout(), [grid])
     figure = open(data["figure"], encoding="utf-8").read()
-    assert '<g id="grid-observation"><rect id="grid-observation-r1c1"' in figure
+    assert '<g id="part-observation"><rect id="part-observation-r1c1"' in figure
 
 
 def test_a_crop_holding_text_and_arrow_ends_fails(
@@ -101,3 +104,26 @@ def test_a_crop_holding_text_and_arrow_ends_fails(
                 if f["check"] == "crop_structure"]  # fmt: skip
     assert messages and "illus-encoder holds the ends of" in messages[0]
     assert "'Encoder', 'Planner'" in messages[0]
+
+
+def test_the_cells_are_found_where_the_pixels_put_them() -> None:
+    xs, ys, gapped = cell_spans(Region.read(matrix(), BBox(50, 50, 92, 92)), 3, 3)
+    assert not gapped and [round(a) for a, _ in xs] == [0, 30, 60]
+    # Uneven gaps, as an image model draws them: each cell found in place.
+    image = Image.new("RGB", (300, 60), "white")
+    draw = ImageDraw.Draw(image)
+    for x0, x1 in ((10, 70), (78, 140), (160, 220)):
+        draw.rectangle((x0, 10, x1 - 1, 49), fill=PEACH)
+    xs, _, gapped = cell_spans(Region.read(image, BBox(10, 10, 210, 40)), 1, 3)
+    assert gapped and xs == [(0, 60), (68, 130), (150, 210)]
+
+
+def test_trace_part_draws_the_cells_it_is_told_to_count(
+    isolated_home, tmp_path, capsys
+) -> None:
+    grid = {"tool": "trace_part", "args": {
+        "id": "part-observation", "kind": "grid", "region": [40, 300, 380, 200], "into": "node-observation",
+        "rows": 1, "cols": 3}}  # fmt: skip
+    data = run(isolated_home, tmp_path, capsys, demo_layout(), [grid])
+    figure = open(data["figure"], encoding="utf-8").read()
+    assert figure.count('id="part-observation-r') == 3

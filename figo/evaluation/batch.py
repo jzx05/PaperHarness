@@ -57,10 +57,26 @@ STOP = threading.Event()
 
 @dataclass(frozen=True)
 class Item:
+    """One run: a PaperBanana idea drawn as a figure, or (with ``image``) a
+    test figure reconstructed as SVG (:mod:`figo.evaluation.fidelity`)."""
+
     id: str
-    idea: Path
+    idea: Path | None = None
     #: The original's ratio, e.g. ``16:9``, passed as ``--aspect``.
-    aspect: str
+    aspect: str = ""
+    #: The figure ``/figo-edit --svg-only`` reconstructs.
+    image: Path | None = None
+
+
+def reconstruction_items(ids: Sequence[str]) -> list[Item]:
+    """Items that reconstruct the named test figures (``<bench>/<id>``).
+
+    Raises:
+        ValueError: If a name is not a test figure of a bench.
+    """
+    from figo.evaluation.fidelity import image_of
+
+    return [Item(item_id, image=image_of(item_id)) for item_id in ids]
 
 
 def bench_items(ids: Sequence[str]) -> list[Item]:
@@ -161,12 +177,22 @@ class Study:
             write_json_atomic(self.root / MANIFEST, manifest)
 
     def pack(self, item_id: str) -> Path:
-        return packs_dir() / f"{self.name}-{item_id}"
+        return packs_dir() / f"{self.name}-{item_id.replace('/', '-')}"
+
+
+def figure_pack(pack: Path) -> Path:
+    """Where a run's figure is: the pack itself, or an edit pack's latest
+    reconstruction (which may not exist yet)."""
+    if (pack / "edit.json").is_file():
+        from figo.evaluation.fidelity import svg_pack_of
+
+        return svg_pack_of(pack) or pack / "svg" / "v0"
+    return pack
 
 
 def finished(pack: Path) -> bool:
-    """Whether a pack reached its result (passed, or left for the user to decide)."""
-    path = pack / "pack.json"
+    """Whether a run reached its result (passed, or left for the user to decide)."""
+    path = figure_pack(pack) / "pack.json"
     return path.is_file() and read_json(path).get("result") is not None
 
 
@@ -260,10 +286,18 @@ def run_in_pi(item: Item, pack: Path, model: str, thinking: str) -> dict[str, An
     A pack that exists already is resumed (``/figo-paper <pack>``), so a batch cut
     off midway goes on from where each run stood.
     """
-    target = [str(pack)] if (pack / "pack.json").is_file() else [
-        str(item.idea), "--aspect", item.aspect, "--pack", str(pack)
-    ]  # fmt: skip
-    message = " ".join(["/figo-paper", *target, "--no-ask"])
+    if item.image is not None:
+        # A reconstruction asks nothing: --svg-only, in an edit pack of its own.
+        # Paths are quoted: the extension splits the command on spaces.
+        target = [f'"{pack}"'] if (pack / "edit.json").is_file() else [
+            f'"{item.image}"', "--pack", f'"{pack}"'
+        ]  # fmt: skip
+        message = " ".join(["/figo-edit", *target, "--svg-only"])
+    else:
+        target = [str(pack)] if (pack / "pack.json").is_file() else [
+            str(item.idea), "--aspect", item.aspect, "--pack", str(pack)
+        ]  # fmt: skip
+        message = " ".join(["/figo-paper", *target, "--no-ask"])
     command = [*PI, "--mode", "rpc", "--model", model, "--thinking", thinking]
     started, clock = now(), time.monotonic()
     process = subprocess.Popen(
@@ -336,13 +370,20 @@ class Row:
     agent_s: float
     wall_s: float | None
     cost_usd: float
-    #: The judge's overall score (0-100, original = 0), if judged.
+    #: The judge's overall score (0-100, original = 0), if judged; for a
+    #: reconstruction, how faithful the judge finds it (0-100).
     score: float | None = None
+    #: A reconstruction's own measures (``figo.edit.fidelity.measures``).
+    text_recall: float | None = None
+    position: float | None = None
+    crops: int | None = None
+    crop_share: float | None = None
 
 
 def _row(item_id: str, run: dict[str, Any], judged: dict[str, Any] | None) -> Row:
-    pack = Path(run["pack"])
+    pack = figure_pack(Path(run["pack"]))
     data = read_json(pack / "pack.json") if (pack / "pack.json").is_file() else {}
+    fidelity = data.get("fidelity") or {}
     result = data.get("result") or {}
     sessions = data.get("sessions") or []
     classes = (result.get("verdict") or {}).get("classes", {})
@@ -350,7 +391,11 @@ def _row(item_id: str, run: dict[str, Any], judged: dict[str, Any] | None) -> Ro
     revisions = read_json(manifest)["revisions"] if manifest.is_file() else []
     score = None
     if judged is not None:
-        score = judged["results"]["figo"]["scores"].get("overall")
+        score = (
+            judged["score"]
+            if "score" in judged
+            else judged["results"]["figo"]["scores"].get("overall")
+        )
     return Row(
         item=item_id,
         status=result.get("status") or _stopped_at(data, run),
@@ -362,6 +407,10 @@ def _row(item_id: str, run: dict[str, Any], judged: dict[str, Any] | None) -> Ro
         wall_s=run.get("wall_s"),
         cost_usd=round(sum(s.get("cost_usd") or 0 for s in sessions), 2),
         score=score,
+        text_recall=fidelity.get("text_recall"),
+        position=fidelity.get("position"),
+        crops=fidelity.get("crops"),
+        crop_share=fidelity.get("crop_share"),
     )
 
 
@@ -375,7 +424,10 @@ def _stopped_at(data: dict[str, Any], run: dict[str, Any]) -> str:
 
 
 def judged_path(study: Study, item_id: str, judge_model: str) -> Path:
-    return study.root / f"{item_id}.{judge_model}.json"
+    # Item and model names may hold "/" (figurebench/..., openai/gpt-...): one file each.
+    return (
+        study.root / f"{item_id.replace('/', '-')}.{judge_model.replace('/', '-')}.json"
+    )
 
 
 def report(study: Study, judge_model: str | None) -> list[Row]:
@@ -407,6 +459,12 @@ def summary(rows: Sequence[Row]) -> dict[str, Any]:
         "mean_cost_usd": mean([r.cost_usd for r in rows]),
         "judged": len(scores),
         "mean_score": mean(scores),
+        **{
+            f"mean_{name}": mean(
+                [v for r in rows if (v := getattr(r, name)) is not None]
+            )
+            for name in ("text_recall", "position", "crops", "crop_share")
+        },
         "rows": [asdict(r) for r in rows],
     }
 
@@ -414,17 +472,29 @@ def summary(rows: Sequence[Row]) -> dict[str, Any]:
 def judge_runs(study: Study, judge: Any, repeats: int = 3) -> list[str]:
     """Compare each exported figure not yet judged by ``judge`` with its
     original; returns the items judged now. A run without a PNG is skipped."""
+    from figo.evaluation.fidelity import image_of, is_reconstruction, judge_fidelity
     from figo.evaluation.paperbanana import bench_items as originals
     from figo.evaluation.paperbanana import compare, record
 
     todo = {
-        item_id: Path(run["pack"]) / "exports" / "figure.png"
+        item_id: figure_pack(Path(run["pack"])) / "exports" / "figure.png"
         for item_id, run in study.manifest["runs"].items()
-        if (Path(run["pack"]) / "exports" / "figure.png").is_file()
+        if (figure_pack(Path(run["pack"])) / "exports" / "figure.png").is_file()
         and not judged_path(study, item_id, judge.model).is_file()
     }
     if not todo:
         return []
+    if is_reconstruction(list(todo)):
+        for item_id, png in todo.items():
+            judged = judge_fidelity(
+                judge, image_of(item_id).read_bytes(), png.read_bytes(), repeats=repeats
+            )
+            write_json_atomic(
+                judged_path(study, item_id, judge.model),
+                {"judge": judge.model, "repeats": repeats, **judged},
+            )
+            logger.info("%s judged: %s", item_id, judged["score"])
+        return sorted(todo)
     for item_id, item in originals(todo).items():
         images = {"figo": todo[item_id]}
         results = compare(
@@ -442,6 +512,18 @@ def table(rows: Sequence[Row]) -> str:
     """The rows as a plain-text table for the terminal."""
     head = ("item", "status", "gate failed", "refusals", "reviews", "revisions",
             "agent min", "wall min", "cost $", "score")  # fmt: skip
+    # A reconstruction study adds its own measures.
+    fidelity = any(r.text_recall is not None or r.crops is not None for r in rows)
+    if fidelity:
+        head += ("recall", "position", "crops", "crop %")
+
+    def measures(r: Row) -> tuple[str, ...]:
+        if not fidelity:
+            return ()
+        share = lambda v: "-" if v is None else f"{v:.0%}"  # noqa: E731
+        return (share(r.text_recall), share(r.position),
+                "-" if r.crops is None else str(r.crops), share(r.crop_share))  # fmt: skip
+
     body = [
         (
             r.item,
@@ -454,7 +536,8 @@ def table(rows: Sequence[Row]) -> str:
             "-" if r.wall_s is None else f"{r.wall_s / 60:.0f}",
             f"{r.cost_usd:.2f}",
             "-" if r.score is None else f"{r.score:.0f}",
-        )  # fmt: skip
+        )
+        + measures(r)  # fmt: skip
         for r in rows
     ]
     widths = [max(len(line[i]) for line in (head, *body)) for i in range(len(head))]
