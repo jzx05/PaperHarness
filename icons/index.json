@@ -4158,5 +4158,119 @@
     "author": "Gil Barbara",
     "url": "https://cdn.jsdelivr.net/npm/@iconify-json/logos@1.2.20/icons.json#nvidia",
     "recolor": false
+  },
+  {
+    "ref": "mdi/gauge",
+    "set": "mdi",
+    "name": "gauge",
+    "aliases": [
+      "metric",
+      "gauge",
+      "dial",
+      "performance",
+      "speed",
+      "meter",
+      "throughput",
+      "score",
+      "barometer",
+      "swap-driving-apps-wheel"
+    ],
+    "category": "metric",
+    "license": "Apache-2.0",
+    "author": "Pictogrammers",
+    "url": "https://cdn.jsdelivr.net/npm/@iconify-json/mdi@1.2.3/icons.json#gauge",
+    "recolor": true
+  },
+  {
+    "ref": "tabler/gauge",
+    "set": "tabler",
+    "name": "gauge",
+    "aliases": [
+      "metric",
+      "gauge",
+      "dial",
+      "performance",
+      "speed",
+      "meter",
+      "throughput",
+      "score"
+    ],
+    "category": "metric",
+    "license": "MIT",
+    "author": "Paweł Kuna",
+    "url": "https://cdn.jsdelivr.net/npm/@iconify-json/tabler@1.2.46/icons.json#gauge",
+    "recolor": true
+  },
+  {
+    "ref": "carbon/meter-alt",
+    "set": "carbon",
+    "name": "meter-alt",
+    "aliases": [
+      "metric",
+      "gauge",
+      "dial",
+      "performance",
+      "speed",
+      "meter",
+      "throughput",
+      "score"
+    ],
+    "category": "metric",
+    "license": "Apache-2.0",
+    "author": "IBM",
+    "url": "https://cdn.jsdelivr.net/npm/@iconify-json/carbon@1.2.30/icons.json#meter-alt",
+    "recolor": true
+  },
+  {
+    "ref": "mdi/memory",
+    "set": "mdi",
+    "name": "memory",
+    "aliases": [
+      "memory",
+      "ram",
+      "cache",
+      "buffer",
+      "store"
+    ],
+    "category": "memory",
+    "license": "Apache-2.0",
+    "author": "Pictogrammers",
+    "url": "https://cdn.jsdelivr.net/npm/@iconify-json/mdi@1.2.3/icons.json#memory",
+    "recolor": true
+  },
+  {
+    "ref": "mdi/memory-arrow-down",
+    "set": "mdi",
+    "name": "memory-arrow-down",
+    "aliases": [
+      "memory",
+      "ram",
+      "cache",
+      "buffer",
+      "store",
+      "chip-arrow-down"
+    ],
+    "category": "memory",
+    "license": "Apache-2.0",
+    "author": "Pictogrammers",
+    "url": "https://cdn.jsdelivr.net/npm/@iconify-json/mdi@1.2.3/icons.json#memory-arrow-down",
+    "recolor": true
+  },
+  {
+    "ref": "carbon/pipelines",
+    "set": "carbon",
+    "name": "pipelines",
+    "aliases": [
+      "pipeline",
+      "flow",
+      "process",
+      "stage",
+      "workflow"
+    ],
+    "category": "pipeline",
+    "license": "Apache-2.0",
+    "author": "IBM",
+    "url": "https://cdn.jsdelivr.net/npm/@iconify-json/carbon@1.2.30/icons.json#pipelines",
+    "recolor": true
   }
 ]
