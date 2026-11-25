@@ -103,7 +103,7 @@ api_key = "..."
 
 把一张图忠实地还原成可编辑的 SVG，风格也沿用原图（2026-11-24 做好，用脚本代替 agent 跑通过，还没在 pi 里真实跑）。代码在 `figo/edit/reconstruct/`：`gate.py`（门槛和逼真度指标）、`prompts.py`（提示词）、`pipeline.py`（素材包、会话、交付）；方法图那边只开了几个小口子，见下。
 
-- **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原，给批量评测用；离线测试和回放用 `--planner scripted --script FILE`（只能配 `--svg-only`）。
+- **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原，给批量评测用；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
 - **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
 - **会话**：一个 agent 阶段 `reconstruct`，全自动，不问你，也没有视觉评审（原图就是标准，评审看"好不好看"只会推着 agent 去改原图的设计）。agent 照原图写 `layout.json`（节点、分组、连线、裁图，和 `/figo-paper` 一样），`submit_layout` 从像素量出颜色、轮廓、圆角、字号、线宽，编译出 `figure.svg`，再精修。工具能自动可靠提取的只有文字，所以框和线由 agent 写，漏没漏靠下面的区域对比查。
 - **字体**：`layout.json` 的 `font` 选整张图的字体：`serif`（Termes，像 Times）、`sans`（Arimo，像 Arial）、`sans-modern`（Inter）。编译时换字体，按各自的大写字母高度（字体文件里读出来的 0.662、0.688、0.728）换算字号；draw.io 导出也跟着写 Times New Roman、Arial 或 Helvetica。方法图任务不写这个字段，照旧用 Termes。
