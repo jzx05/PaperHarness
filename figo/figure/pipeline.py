@@ -69,7 +69,7 @@ from figo.sources.arxiv import ArxivClient
 from figo.sources.inputs import PaperInput, classify_input
 from figo.sources.latex_pack import render_figures
 from figo.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
-from figo.tools.common import IMAGE_SUFFIXES, png_bytes
+from figo.tools.file_tools import IMAGE_SUFFIXES, png_bytes
 from figo.utils.clock import now
 from figo.utils.config import get_font_set_name, memory_dir, packs_dir
 from figo.utils.images import image_size

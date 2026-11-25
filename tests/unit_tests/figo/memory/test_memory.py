@@ -7,10 +7,10 @@ import re
 import pytest
 
 from figo.figure.gate import replay_context
-from figo.memory import lifecycle
+from figo.memory import merge
 from figo.memory.evidence import load, repairs
 from figo.memory.learn import learn
-from figo.memory.lifecycle import extract
+from figo.memory.merge import extract
 from figo.memory.store import Memory, MemoryStore, level
 from figo.memory.tools import MemoryTools, memory_section, select
 from figo.memory.verify import prune, verify
@@ -74,10 +74,10 @@ def test_a_memory_keeps_its_plainest_evidence(
 ) -> None:
     store = MemoryStore(tmp_path / "memory")
     # A step that changed many lines fixed more than one thing: not stored.
-    big = _fixed(figure_toolkit, SHORT, _padded(lifecycle.MAX_CHANGED_LINES))
+    big = _fixed(figure_toolkit, SHORT, _padded(merge.MAX_CHANGED_LINES))
     assert extract(store, big.pack).skipped == 1 and store.all() == []
     # A full memory trades its worst evidence only for a better one.
-    monkeypatch.setattr(lifecycle, "MAX_EVIDENCE", 1)
+    monkeypatch.setattr(merge, "MAX_EVIDENCE", 1)
     first = _fixed(figure_toolkit, SHORT, _padded(5)).pack
     extract(store, first)
     smaller = _fixed(figure_toolkit, SHORT, GOOD).pack

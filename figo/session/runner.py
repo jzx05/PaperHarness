@@ -17,7 +17,7 @@ from typing import Any
 from figo.planner.base import Planner
 from figo.session.history import RevisionHistory
 from figo.session.run_record import RunRecord, write_run_record
-from figo.tools.common import FILE_TOOLS
+from figo.tools.file_tools import FILE_TOOLS
 from figo.tools.toolkit import Toolkit
 from figo.utils.io import write_json_atomic, write_text_atomic
 from figo.utils.logging import get_logger

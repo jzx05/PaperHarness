@@ -14,7 +14,7 @@ def fill_session(run: PosterPack, renderer: Any, *, events: Any = None) -> dict[
     """Run the fill phase on ``run``; its outcome, also kept in the session folder."""
     from figo.planner.base import build_planner
     from figo.planner.pi import PiPlanner
-    from figo.tools.common import FILE_TOOLS
+    from figo.tools.file_tools import FILE_TOOLS
     from figo.utils.io import write_json_atomic, write_text_atomic
 
     folder = run.new_session_dir()

@@ -27,7 +27,7 @@ from figo.canvas.checks import CHECKS, CheckContext, run_checks
 from figo.canvas.render import Renderer
 from figo.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from figo.memory.evidence import AFTER, BEFORE, Repair, load
-from figo.memory.lifecycle import drop
+from figo.memory.merge import drop
 from figo.memory.store import Memory, MemoryStore, level
 
 #: The check context for one evidence folder and check: the task's own

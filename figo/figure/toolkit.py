@@ -42,7 +42,6 @@ from figo.canvas.render import PdfOutput, Renderer
 from figo.canvas.scene import Scene
 from figo.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from figo.figure.asset_tools import AssetTools
-from figo.figure.canvas_tools import CanvasTools
 from figo.figure.detail_tools import DetailTools
 from figo.figure.gate import (
     SPEC_CHECKS,
@@ -56,6 +55,7 @@ from figo.figure.pack import Pack
 from figo.figure.parts.tools import PartTools
 from figo.figure.prompts import phase_skills
 from figo.figure.review import Review, Reviewer
+from figo.figure.revision_tools import RevisionTools
 from figo.figure.spec import FigureSpec
 from figo.imagegen import ImageModel
 from figo.memory.store import Memory
@@ -64,7 +64,7 @@ from figo.session.history import Revision
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools
 from figo.tools.base import ToolResult, iter_tools
-from figo.tools.common import FileAccess
+from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 from figo.utils.images import scale_png
 from figo.utils.logging import get_logger
@@ -140,7 +140,7 @@ class FigureToolkit(Toolkit):
         #: Device pixels per CSS px of stored renders: 2, so the preview the user and
         #: the agent look at shows thin lines and small text as the export will.
         self.render_scale = render_scale
-        tools = CanvasTools(self)
+        tools = RevisionTools(self)
         self.add_tools(
             [
                 tools.render,

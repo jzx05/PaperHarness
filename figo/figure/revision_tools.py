@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from figo.figure.toolkit import FigureToolkit
 
 
-class CanvasTools:
+class RevisionTools:
     """Rendering, history, and inspection tools bound to a ``FigureToolkit``."""
 
     def __init__(self, toolkit: FigureToolkit) -> None:

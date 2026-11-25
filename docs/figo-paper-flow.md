@@ -84,7 +84,7 @@ figo → pi：
 
 pi → figo（仅会话期间，由 `_handlers(toolkit)` 应答）：`call_tool`（`toolkit.execute_tool`）、`guard`（`guard_read` / `guard_edit`）、`after_edit`（`toolkit.after_edit`）、`before_stop`（`toolkit.before_stop`）。
 
-planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `PiPlanner`，没有注册表。共享运行时在 `figo/planner/helpers.py`（`recorded_session`）。
+planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `PiPlanner`，没有注册表。共享运行时在 `figo/planner/transcript.py`（`recorded_session`）。
 
 ## 4. 各阶段
 
@@ -101,7 +101,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 - 代码：`figo/figure/spec_tools.py`（`SpecTools`）、`spec.py`（`FigureSpec`）、`figo/ask.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills/__init__.py`。
 - 工具（以注册为准）：
   - 论文：`paper_outline`、`read_paper`（`sources/paper.py`）
-  - 文件：`read_text_file`、`write_text_file`、`list_dir`、`view_image`（`tools/common.py`，由 `Toolkit` 基类加入）
+  - 文件：`read_text_file`、`write_text_file`、`list_dir`、`view_image`（`tools/file_tools.py`，由 `Toolkit` 基类加入）
   - `read_skill`、`finish`
   - `submit_spec`
   - `use_paper_figure`：仅 `--sketch-figure`
@@ -135,7 +135,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 
 ### E. draw 会话：layout，然后精修
 
-- 代码：`pipeline.draw`、`toolkit.py`（`FigureToolkit`、`capture`、`verdict`）、`layout_tools.py`、`canvas_tools.py`、`object_tools.py`、`layout.py`、`measure.py`、`compile.py`、`asset_tools.py`、`figo/assets/*`、`prompts.py`（`draw_prompts`）、指南 `guides/figure_style.md` 与 `guides/svg_conventions.md`、模板 `templates/blank.svg`。
+- 代码：`pipeline.draw`、`toolkit.py`（`FigureToolkit`、`capture`、`verdict`）、`layout_tools.py`、`revision_tools.py`、`object_tools.py`、`layout.py`、`canvas/measure.py`、`compile.py`、`asset_tools.py`、`figo/assets/*`、`prompts.py`（`draw_prompts`）、指南 `guides/figure_style.md` 与 `guides/svg_conventions.md`、模板 `templates/blank.svg`。
 - 工具：
   - 基础：`read_text_file`、`write_text_file`、`list_dir`、`view_image`、`finish`、`read_skill`
   - 画布：`render`、`restore_revision`、`view_revision`、`inspect_objects`、`diff_revisions`（后三个只读）
@@ -149,11 +149,11 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
   - `paper_outline`、`read_paper`（论文在时）
   - pi 自带的 `read / write / edit` 也能用，但被路径策略限制
 - 技能：`layout-*`、`place-icons`、`trace-blueprint`、`write-memory`。
-- 第 1 步，layout：agent 用 `read_blueprint`（缩放、取区域内的 OCR 行）看图，写 `layout.json`，用 `preview_layout` 检查，`submit_layout` 提交。`submit_layout` 对照 spec 校验并冻结 layout，从像素测量样式（`measure.py` → `blueprint/style.json`），并确定性地编译出第一版 `figure.svg`（`compile.py`）；blueprint 裁片写到 `assets/blueprint/`。
+- 第 1 步，layout：agent 用 `read_blueprint`（缩放、取区域内的 OCR 行）看图，写 `layout.json`，用 `preview_layout` 检查，`submit_layout` 提交。`submit_layout` 对照 spec 校验并冻结 layout，从像素测量样式（`canvas/measure.py` → `blueprint/style.json`），并确定性地编译出第一版 `figure.svg`（`compile.py`）；blueprint 裁片写到 `assets/blueprint/`。
 - 第 2 步，精修：`ensure_source` 装字体（`fonts/`），按 spec 的宽高比从模板起 `figure.svg`。之后每次工具调用或编辑后 `capture()` 做解析、渲染测量、检查，把未通过项反馈给 agent（见 F）。
 - 公式：`place_formulas` 用 XeLaTeX + dvisvgm 排版（`figo/fonts/texrender.py`，`tex_available`），缓存在 `assets/tex/`，门检查每个公式都已渲染。
 - 图标和图片：`find_icons` / `place_icon` 用精选图标库；`generate_asset` 调第一个图像模型，写 `assets/generated/`；`place_crop` 从 blueprint 裁剪。所有嵌入的图片登记在 `assets/provenance.json`，门要求有这条记录。
-- 路径策略（`FileAccess`，`tools/common.py`）：agent 只能写 `figure.svg`、`assets/`、`notes/`，以及冻结前的 spec 和 layout。
+- 路径策略（`FileAccess`，`tools/file_tools.py`）：agent 只能写 `figure.svg`、`assets/`、`notes/`，以及冻结前的 spec 和 layout。
 - 记忆草稿放 `inbox`。
 
 ### F. 画布检查与硬门
@@ -179,7 +179,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 | --- | --- |
 | `exports/figure.pdf` | 门的 `print.pdf`（Chromium 打印）的副本 |
 | `exports/figure.png` | 2 倍渲染（`EXPORT_SCALE`） |
-| `exports/figure.drawio` | `drawio.py::to_drawio`，由 SVG 和浏览器实测几何生成（`drawio_style.py`）；`drawio_engine.py` + `drawio_engine.js` 在 Chromium 里跑 `vendor/drawio/` 里固定 SHA 的 draw.io 查看器，挂边标签（`attach_labels`）并量公式（`fit_formulas`）；`drawio_check.py::check` 把 draw.io 渲染与图比对（`regions.py`），差异只是警告（`drawio_warnings`），不影响门 |
+| `exports/figure.drawio` | `drawio.py::to_drawio`，由 SVG 和浏览器实测几何生成（`drawio_style.py`）；`drawio_engine.py` + `drawio_engine.js` 在 Chromium 里跑 `vendor/drawio/` 里固定 SHA 的 draw.io 查看器，挂边标签（`attach_labels`）并量公式（`fit_formulas`）；`drawio_check.py::check` 把 draw.io 渲染与图比对（`canvas/regions.py`），差异只是警告（`drawio_warnings`），不影响门 |
 | PPTX | 未实现（M7，计划用 python-pptx） |
 
 结果写在 `pack.json`：`status`（`passed` 或 `needs_decision`）、`revision`、`verdict`、`exports`、`copied_to`。通过且给了 `--copy-to` 时按后缀复制进论文工程。之后修剪修订图，只留第一个、最后一个、layout 编译那个、被评审的和被交付的。`figo decide` 记录用户的 `accept` / `reject`（accept 时复制），并重写报告。

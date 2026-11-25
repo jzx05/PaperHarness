@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from figo.poster.spec import load_spec, spec_findings
+from figo.poster.gate import spec_findings
+from figo.poster.spec import load_spec
 
 SPEC = {
     "sections": [

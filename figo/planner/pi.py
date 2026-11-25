@@ -38,7 +38,7 @@ from typing import Any, TextIO
 
 from figo.ask import Answer, Brief, Question
 from figo.planner.base import Consult, Planner, PlannerResult, content_blocks
-from figo.planner.helpers import TranscriptWriter, recorded_session
+from figo.planner.transcript import TranscriptWriter, recorded_session
 from figo.tools.toolkit import Toolkit
 from figo.utils.logging import get_logger
 

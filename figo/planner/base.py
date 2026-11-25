@@ -57,7 +57,7 @@ class Planner(ABC):
     name = "base"
     #: Whether the agent's own file tools pass through the harness's hooks
     #: (guarded paths, a revision after each edit), which makes the shared
-    #: file tools (:data:`~figo.tools.common.FILE_TOOLS`) duplicates.
+    #: file tools (:data:`~figo.tools.file_tools.FILE_TOOLS`) duplicates.
     hooked_file_tools = False
 
     @classmethod

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from figo.sources.tex_project import TexProject
-from figo.tools.common import IMAGE_SUFFIXES
+from figo.tools.file_tools import IMAGE_SUFFIXES
 from figo.utils.io import write_bytes_atomic
 
 #: Suffixes TeX tries when ``\includegraphics`` names a file without one,

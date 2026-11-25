@@ -26,7 +26,7 @@ from pathlib import Path
 from figo.figure.pack import Pack
 from figo.figure.preferences import strip_header
 from figo.sources.figures import render_graphic
-from figo.tools.common import IMAGE_SUFFIXES, png_bytes
+from figo.tools.file_tools import IMAGE_SUFFIXES, png_bytes
 from figo.utils.config import home_dir
 
 #: Reference images sent with one request: enough to show a style, few enough

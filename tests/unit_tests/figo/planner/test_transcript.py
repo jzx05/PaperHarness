@@ -1,8 +1,8 @@
-"""Shared planner session helpers."""
+"""Session transcripts and run recording."""
 
 from __future__ import annotations
 
-from figo.planner.helpers import jsonable
+from figo.planner.transcript import jsonable
 
 
 def test_transcripts_hold_plain_json() -> None:

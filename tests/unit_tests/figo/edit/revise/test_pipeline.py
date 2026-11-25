@@ -21,9 +21,9 @@ from figo.ask import Answer
 from figo.canvas.geometry import BBox
 from figo.edit import rounds as session
 from figo.edit.pack import EditPack, RoundRecord
+from figo.edit.revise import canvas
 from figo.edit.revise import gate as checks
 from figo.edit.revise import pipeline as revise
-from figo.edit.revise import pixels
 from figo.edit.revise.plan import Change, Plan
 from figo.edit.revise.settings import EditSettings
 from figo.imagegen import OPENAI_MAX_PIXELS, OPENAI_MIN_PIXELS, ImageModel
@@ -58,8 +58,8 @@ def model(
 ) -> httpx.MockTransport:
     """gpt-image that answers every edit with ``answer(figure)`` on the canvas."""
     original = figure()
-    canvas = pixels.canvas_for(*original.size)
-    png = encode_png(pixels.on_canvas(answer(original), canvas))
+    surface = canvas.canvas_for(*original.size)
+    png = encode_png(canvas.on_canvas(answer(original), surface))
 
     def handle(request: httpx.Request) -> httpx.Response:
         if requests is not None:
@@ -156,18 +156,18 @@ def pack(tmp_path) -> EditPack:
 
 @pytest.mark.parametrize("size", [(800, 400), (4000, 3000), (3000, 500), (120, 90)])
 def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
-    canvas = pixels.canvas_for(*size)
-    assert canvas.width % 16 == 0 and canvas.height % 16 == 0
-    assert OPENAI_MIN_PIXELS <= canvas.width * canvas.height <= OPENAI_MAX_PIXELS
-    assert max(canvas.width, canvas.height) <= 3 * min(canvas.width, canvas.height)
+    surface = canvas.canvas_for(*size)
+    assert surface.width % 16 == 0 and surface.height % 16 == 0
+    assert OPENAI_MIN_PIXELS <= surface.width * surface.height <= OPENAI_MAX_PIXELS
+    assert max(surface.width, surface.height) <= 3 * min(surface.width, surface.height)
     # The original fits without stretching: one scale for both sides.
-    assert canvas.content[0] <= canvas.width and canvas.content[1] <= canvas.height
-    assert abs(canvas.content[0] / canvas.content[1] - size[0] / size[1]) < 0.02
+    assert surface.content[0] <= surface.width and surface.content[1] <= surface.height
+    assert abs(surface.content[0] / surface.content[1] - size[0] / size[1]) < 0.02
 
 
 def test_pasting_back_keeps_the_outside_and_matches_the_tint() -> None:
     original = figure()
-    pasted = pixels.paste(original, recolored(original), [BOX])
+    pasted = canvas.paste(original, recolored(original), [BOX])
     outside = np.ones((400, 800), bool)
     outside[108:292, 308:492] = False
     assert (np.asarray(pasted)[outside] == np.asarray(original)[outside]).all()
@@ -183,11 +183,11 @@ def test_pasting_back_keeps_the_outside_and_matches_the_tint() -> None:
 
 def test_a_small_move_is_measured_and_undone() -> None:
     original = figure()
-    dx, dy = pixels.shift(original, moved(original), [BOX])
+    dx, dy = canvas.shift(original, moved(original), [BOX])
     assert abs(dx - 8) < 1 and abs(dy) < 1
-    assert max(map(abs, pixels.shift(original, recolored(original), [BOX]))) < 1
+    assert max(map(abs, canvas.shift(original, recolored(original), [BOX]))) < 1
     # Moved back, the box's left edge is where it was: x = 320, not 328.
-    aligned = pixels.align(moved(original), dx, dy)
+    aligned = canvas.align(moved(original), dx, dy)
     assert aligned.getpixel((322, 200)) == BLUE
     assert aligned.getpixel((318, 200))[0] > 240
 

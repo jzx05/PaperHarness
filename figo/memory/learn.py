@@ -25,7 +25,7 @@ from figo.library.store import Library
 from figo.memory.evidence import passed_run
 from figo.memory.inbox import drafts
 from figo.memory.keys import layout_of, paper_of
-from figo.memory.lifecycle import add_run, extract
+from figo.memory.merge import add_run, extract
 from figo.memory.store import Kind, Memory, MemoryStore
 from figo.memory.verify import ContextFactory, verify
 

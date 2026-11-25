@@ -30,7 +30,7 @@ from figo.poster.fill import FillRound, run_round
 from figo.poster.pack import PosterPack
 from figo.skills import SkillTools, phase_skills
 from figo.tools.base import ToolResult, tool, tool_error
-from figo.tools.common import FileAccess
+from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
 PHASE = "poster-fill"
