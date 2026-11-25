@@ -337,7 +337,7 @@ export default function figo(pi: ExtensionAPI): void {
 				if (!switched.cancelled) return;
 			}
 			recap = resuming && previous !== current;
-			start([...(resuming ? ["resume", path] : ["new", input]), ...options, "--planner", "pi"], ctx.cwd);
+			start([...(resuming ? ["resume", path] : ["new", input]), ...options], ctx.cwd);
 		},
 	});
 
@@ -349,7 +349,19 @@ export default function figo(pi: ExtensionAPI): void {
 			const typed = split(args);
 			const input = typed[0] ?? unquote((await ctx.ui.input("Image to edit (PNG or JPEG), or an edit pack"))?.trim() ?? "").trim();
 			if (!input) return;
-			start(["edit", input, ...typed.slice(1), "--planner", "pi"], ctx.cwd, "figo-edit", "opening the image");
+			start(["edit", input, ...typed.slice(1)], ctx.cwd, "figo-edit", "opening the image");
+		},
+	});
+
+	pi.registerCommand("figo-poster", {
+		description: "Fill a prepared poster run until its gate passes (M11 prototype): /figo-poster <run folder>",
+		handler: async (args, ctx) => {
+			ui = ctx;
+			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it.", "warning");
+			const typed = split(args);
+			const input = typed[0] ?? unquote((await ctx.ui.input("Poster run folder"))?.trim() ?? "").trim();
+			if (!input) return;
+			start(["poster", "fill", resolve(ctx.cwd, input)], ctx.cwd, "figo-poster", "opening the poster");
 		},
 	});
 

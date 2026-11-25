@@ -62,7 +62,6 @@ from figo.memory.store import Memory, MemoryStore
 from figo.memory.tools import memory_section, select
 from figo.pack import FigureOptions, Pack, new_pack_dir
 from figo.planner.base import Consult, Planner, build_planner
-from figo.planner.registry import resolve_planner_class
 from figo.session.runner import run_session
 from figo.sources.acquire import Acquired, acquire
 from figo.sources.arxiv import ArxivClient
@@ -96,12 +95,10 @@ Emit = Callable[[str, Any], None]
 
 @dataclass(frozen=True)
 class AgentOptions:
-    """Which agent runs the sessions, and how; from the command line."""
+    """How the sessions run; from the command line."""
 
-    planner: str = "pi"
+    #: Give the agent a shell (``--allow-bash``); the harness cannot guard it.
     allow_bash: bool = False
-    #: Tool-call script for the ``scripted`` planner.
-    script: Path | None = None
     #: Who answers the spec session's clarifying questions and picks the
     #: blueprint; ``None`` runs without the ``ask_user`` tool and takes the
     #: best-screened candidate. A live object, so not a command-line value.
@@ -128,16 +125,13 @@ class AgentOptions:
         return ConsultReviewer(consult) if consult is not None else None
 
     def consultant(self) -> Consult | None:
-        return resolve_planner_class(self.planner).consultant()
+        from figo.planner.pi import PiPlanner
+
+        return PiPlanner.consultant()
 
     def planner_for(self, pack: Pack, run_dir: Path, phase: str) -> Planner:
         return build_planner(
-            self.planner,
-            cwd=pack.root,
-            run_dir=run_dir,
-            phase=phase,
-            allow_bash=self.allow_bash,
-            script=self.script,
+            cwd=pack.root, run_dir=run_dir, phase=phase, allow_bash=self.allow_bash
         )
 
 

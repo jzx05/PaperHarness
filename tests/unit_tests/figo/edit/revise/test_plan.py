@@ -1,5 +1,5 @@
 """The plan session of ``figo edit``: its file, its gate, its tools, and a
-whole session replayed by the scripted planner."""
+whole session replayed by a fake planner."""
 
 from __future__ import annotations
 
@@ -174,8 +174,8 @@ def test_the_agent_writes_only_its_plan_and_questions(pack) -> None:
         assert kit.guard_edit(path) is not None
 
 
-def test_a_scripted_plan_session_returns_the_confirmed_plan(
-    pack, tmp_path, monkeypatch
+def test_a_plan_session_returns_the_confirmed_plan(
+    pack, tmp_path, monkeypatch, offline
 ) -> None:
     monkeypatch.setattr("figo.ocr.read_text", lambda png: LINES)
     content = plan().model_dump_json()
@@ -188,7 +188,8 @@ def test_a_scripted_plan_session_returns_the_confirmed_plan(
         {"tool": "finish", "args": {"status": "success", "summary": "planned"}},
     ]}), encoding="utf-8")  # fmt: skip
     asker = Asker(plan=[0])
-    run = planning.plan_session(pack, asker, planner="scripted", script=script)
+    offline(script)
+    run = planning.plan_session(pack, asker)
     folder = pack.new_round()
     confirmed = run(folder, REQUEST, ["Input box is red."])
     assert confirmed == plan()

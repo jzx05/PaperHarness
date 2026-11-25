@@ -24,7 +24,6 @@ from collections.abc import Sequence
 
 from figo.cli import catalog, output
 from figo.cli.groups import GROUPS
-from figo.cli.groups.figure import under_pi
 from figo.utils.logging import get_logger, setup_logging
 
 logger = get_logger("cli")
@@ -40,15 +39,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     output.JSON = args.json
     setup_logging(args.log_level)
-    if under_pi(args) and sys.stdin.isatty():
+    if getattr(args, "runs_in_pi", False) and sys.stdin.isatty():
         # The extension starts figo with pipes; a terminal on stdin means a
         # person typed the command, and the bridge would wait on them forever.
-        parser.error(
-            f"{args.command} runs inside pi: type "
-            f"`/figo-{'edit' if args.command == 'edit' else 'paper'} ...` there, or "
-            "replay a figure offline with --planner scripted --script FILE"
-        )
-    if under_pi(args):
+        where = "paper" if args.command in ("new", "resume") else args.command
+        parser.error(f"{args.command} runs inside pi: type `/figo-{where} ...` there")
+    if getattr(args, "runs_in_pi", False):
         # Claim stdout for the protocol before anything else writes there.
         from figo.planner.pi import connect
 

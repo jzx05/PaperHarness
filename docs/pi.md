@@ -1,6 +1,6 @@
 # 在 pi 里用 figo
 
-figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑完整个流程。你在这里回答澄清问题、看蓝本候选并挑选、看着 agent 画图，随时可以插话。`figo new` 等命令行子命令照常可用（`--planner pi` 的运行只能由扩展启动，在普通终端里直接跑会被拒绝）。
+figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑完整个流程。你在这里回答澄清问题、看蓝本候选并挑选、看着 agent 画图，随时可以插话。`figo new` 等命令行子命令照常可用（`figo new`、`figo resume`、`figo edit`、`figo poster fill` 只能由扩展启动，在普通终端里直接跑会被拒绝）。
 
 需求在 2026-11-19 定下：
 - 名字先叫 figo，扩展的命令是 `/figo-paper`；
@@ -78,7 +78,7 @@ pi 用的模型配在 `~/.pi/agent/models.json`，不在仓库里。2026-11-19 �
 
 ## 架构
 
-Python 仍是流水线的主控，pi 只是它的前端。扩展把 figo 作为子进程启动：`figo new|resume … --planner pi`。两边通过子进程的 stdin 和 stdout 通信，每行一个 JSON 对象，双方都可以发请求和通知。
+Python 仍是流水线的主控，pi 只是它的前端。扩展把 figo 作为子进程启动：`figo new|resume …`。两边通过子进程的 stdin 和 stdout 通信，每行一个 JSON 对象，双方都可以发请求和通知。
 
 ```
 pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）

@@ -26,6 +26,11 @@ PANELS = [f"a/panels-{n}" for n in range(1, 7)]
 SECRET = "a caption only the library knows"
 
 
+@pytest.fixture(autouse=True)
+def replay(quiet_asker):
+    """Every run here is a replayed figure task: no model, no dialogs."""
+
+
 def _library(root: Path) -> Library:
     """Six stage-panel figures and one of another structure."""
     library = Library(root)
@@ -223,7 +228,7 @@ def test_screening_counts_text_the_spec_does_not_name() -> None:
 
 
 def test_a_run_keeps_its_style_between_spec_and_drawing(
-    tmp_path: Path, capsys, isolated_home: Path
+    tmp_path: Path, capsys, isolated_home: Path, offline
 ) -> None:
     _library(isolated_home / "library")
     demo = json.loads((DEMO_DIR / "script.json").read_text(encoding="utf-8"))
@@ -241,9 +246,9 @@ def test_a_run_keeps_its_style_between_spec_and_drawing(
     script = tmp_path / "script.json"
     script.write_text(json.dumps({**demo, "style": style}), encoding="utf-8")
     root = tmp_path / "pack"
+    offline(script)
     status = main(["--log-level", "WARNING", "--json", "new", str(TOY_PAPER),
-                   "--pack", str(root),
-                   "--stop-after-style", "--planner", "scripted", "--script", str(script)])  # fmt: skip
+                   "--pack", str(root), "--stop-after-style"])  # fmt: skip
     out = json.loads(capsys.readouterr().out)["data"]
     assert status == 0 and out["status"] == "spec_ready"
     pack = Pack.open(root)
@@ -259,8 +264,7 @@ def test_a_run_keeps_its_style_between_spec_and_drawing(
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["ids"] == PANELS
     # A resumed run goes on to the drawing without a second style session.
-    status = main(["--log-level", "WARNING", "--json", "resume", str(root),
-                   "--planner", "scripted", "--script", str(script)])  # fmt: skip
+    status = main(["--log-level", "WARNING", "--json", "resume", str(root)])  # fmt: skip
     capsys.readouterr()
     pack = Pack.open(root)
     assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "style", "draw"]
@@ -274,12 +278,12 @@ def test_a_run_keeps_its_style_between_spec_and_drawing(
 
 
 def test_without_reviewed_figures_there_is_no_style_session(
-    tmp_path: Path, capsys
+    tmp_path: Path, capsys, offline
 ) -> None:
     root = tmp_path / "pack"
-    script = DEMO_DIR / "script.json"
+    offline(DEMO_DIR / "script.json")
     status = main(["--log-level", "WARNING", "--json", "new", str(TOY_PAPER),
-                   "--pack", str(root), "--planner", "scripted", "--script", str(script)])  # fmt: skip
+                   "--pack", str(root)])  # fmt: skip
     capsys.readouterr()
     pack = Pack.open(root)
     assert status == 0 and [s["phase"] for s in pack.sessions] == ["spec", "draw"]

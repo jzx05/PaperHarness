@@ -17,6 +17,7 @@ from figo.figure.pipeline import create_pack
 from figo.figure.spec import FigureSpec
 from figo.figure.toolkit import FigureToolkit
 from figo.pack import FigureOptions, Pack
+from tests.unit_tests.fake_planner import FakeBridge, FakePlanner
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, spec_data
 
 #: One image model, never reached: :func:`fake_image_model` answers for it.
@@ -145,3 +146,42 @@ def measure(renderer, tmp_path: Path) -> Callable[[str], object]:
         return parse_svg(svg, output.measured)
 
     return run
+
+
+@pytest.fixture
+def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeBridge]:
+    """Drive agent phases from a tool-call script, with a fake pi bridge.
+
+    ``offline(script)`` makes every planner a :class:`FakePlanner` replaying
+    ``script`` (a JSON file) and every bridge :class:`FakeBridge`; the bridge
+    answers questions with their recommended option unless
+    ``offline(script, answers={...})`` says otherwise. A replay has nobody to
+    ask, so the figure task runs without ``ask_user``, as a purely scripted run would
+    (the question flow has its own tests).
+    """
+    import figo.figure.pipeline as pipeline
+    from figo.planner import base, pi
+
+    def use(script: Path, answers: dict | None = None) -> FakeBridge:
+        path = Path(script)
+        bridge = FakeBridge(answers)
+
+        def build(*, cwd: Path, run_dir: Path, phase: str, allow_bash: bool = False):
+            return FakePlanner(
+                path, phase=phase, transcript_path=run_dir / "transcript.jsonl"
+            )
+
+        monkeypatch.setattr(pi, "connect", lambda: bridge)
+        monkeypatch.setattr(base, "build_planner", build)
+        monkeypatch.setattr(pipeline, "build_planner", build)
+        return bridge
+
+    return use
+
+
+@pytest.fixture
+def quiet_asker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A replayed figure run asks nobody: no asker, no ``ask_user`` tool."""
+    import figo.cli.groups.figure as figure_cli
+
+    monkeypatch.setattr(figure_cli, "_asker", lambda args, no_ask: None)

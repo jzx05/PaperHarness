@@ -20,11 +20,9 @@ Planner = Callable[[Path, str, Sequence[str], Path | None, str], Plan | None]
 
 
 def plan_session(
-    pack: EditPack, asker: Asker, *, planner: str = "pi", script: Path | None = None,
-    events: Emit | None = None,
-) -> Planner:  # fmt: skip
-    """A :data:`Planner` that runs the plan as an agent session of ``planner``
-    (``script`` is the ``scripted`` planner's tool calls, for offline runs)."""
+    pack: EditPack, asker: Asker, *, events: Emit | None = None
+) -> Planner:
+    """A :data:`Planner` that runs the plan as a pi agent session."""
 
     def plan(
         round_dir: Path,
@@ -55,9 +53,7 @@ def plan_session(
         record = run_session(
             phase=PHASE, workdir=pack.root, history=pack.history, run_dir=run_dir,
             toolkit=toolkit,
-            planner=build_planner(
-                planner, cwd=pack.root, run_dir=run_dir, phase=PHASE, script=script
-            ),
+            planner=build_planner(cwd=pack.root, run_dir=run_dir, phase=PHASE),
             system_prompt=system, user_message=user, events=events,
         )  # fmt: skip
         passed = record.verdict is not None and record.verdict["passed"]

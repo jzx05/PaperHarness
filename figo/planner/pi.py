@@ -1,6 +1,6 @@
 """pi as the agent: figo runs as a child process of the pi extension (``pi/``).
 
-The extension starts ``figo new|resume ... --planner pi`` and the two talk over
+The extension starts ``figo new|resume ...`` and the two talk over
 the child's stdin and stdout, one JSON object per line. Either side may send:
 
 - a request ``{"id": n, "method": m, "params": {...}}``, answered by
@@ -39,7 +39,6 @@ from typing import Any, TextIO
 from figo.figure.intent import Answer, Brief, Question
 from figo.planner.base import Consult, Planner, PlannerResult, content_blocks
 from figo.planner.helpers import TranscriptWriter, recorded_session
-from figo.planner.registry import PlannerContext
 from figo.tools.toolkit import Toolkit
 from figo.utils.logging import get_logger
 
@@ -189,15 +188,6 @@ class PiPlanner(Planner):
     def consultant(cls) -> Consult:
         """A question pi answers with its selected model (the visual review)."""
         return consult
-
-    @classmethod
-    def from_context(cls, context: PlannerContext) -> PiPlanner:
-        return cls(
-            cwd=context.cwd,
-            phase=context.phase,
-            transcript_path=context.transcript_path,
-            allow_bash=context.allow_bash,
-        )
 
     def __init__(
         self, *, cwd: Path, phase: str, transcript_path: Path, allow_bash: bool

@@ -1,39 +1,21 @@
-"""Planner registry and the shared session helpers."""
+"""The planner seam and the shared session helpers."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-
-import pytest
 
 from figo.planner.base import build_planner
 from figo.planner.helpers import jsonable
-from figo.planner.registry import PLANNERS, resolve_planner_class
+from figo.planner.pi import PiPlanner
 from figo.tools.toolkit import MAX_GATE_REFUSALS
 from tests.unit_tests.helpers import GOOD
 
 
-def test_the_planners_resolve() -> None:
-    assert set(PLANNERS) == {"pi", "scripted"}
-    for name in PLANNERS:
-        assert hasattr(resolve_planner_class(name), "from_context")
-    with pytest.raises(ValueError, match="unknown planner"):
-        resolve_planner_class("nope")
-
-
-def test_the_scripted_planner_replays_one_phase(tmp_path: Path) -> None:
-    script = tmp_path / "script.json"
-    script.write_text(
-        json.dumps({"spec": [{"tool": "list_dir"}], "draw": []}), encoding="utf-8"
-    )
-    planner = build_planner(
-        "scripted", cwd=tmp_path, run_dir=tmp_path, phase="spec", script=script
-    )
-    assert len(planner._steps) == 1
-    script.write_text(json.dumps([{"tool": "list_dir"}]), encoding="utf-8")
-    with pytest.raises(ValueError, match="each phase"):
-        build_planner("scripted", cwd=tmp_path, run_dir=tmp_path, script=script)
+def test_the_planner_is_pi(tmp_path: Path) -> None:
+    planner = build_planner(cwd=tmp_path, run_dir=tmp_path, phase="spec")
+    assert isinstance(planner, PiPlanner)
+    assert planner._phase == "spec"
+    assert planner._transcript_path == tmp_path / "transcript.jsonl"
 
 
 def test_transcripts_hold_plain_json() -> None:
