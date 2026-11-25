@@ -136,7 +136,7 @@ class Planner:
 @pytest.fixture(autouse=True)
 def no_ocr(monkeypatch):
     """The figure has no text; the text check has its own tests."""
-    monkeypatch.setattr(revise, "read_text", lambda png: [])
+    monkeypatch.setattr(checks, "read_text", lambda png: [])
 
 
 @pytest.fixture

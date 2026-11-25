@@ -33,9 +33,6 @@ from figo.imagegen import (
 )
 from figo.utils.images import encode_png
 
-#: Pixels the located element is grown by on each side, so its outline and
-#: antialiased edge lie inside the region.
-MARGIN = 12
 #: Width, in pixels, of the band inside the region's edge over which the edit
 #: fades into the original, so the seam does not show.
 FEATHER = 6
@@ -117,6 +114,20 @@ def from_canvas(edited: Any, canvas: Canvas, size: tuple[int, int]) -> Any:
         (canvas.width, canvas.height), Image.Resampling.LANCZOS
     )
     return full.crop((0, 0, *canvas.content)).resize(size, Image.Resampling.LANCZOS)
+
+
+def paste_back(
+    original: Any, answer: Any, canvas: Canvas, regions: Sequence[BBox]
+) -> tuple[Any, tuple[float, float]]:
+    """The model's ``answer`` on ``canvas`` pasted into ``original``'s regions,
+    and how far the model had moved the figure (dx, dy) in the original's pixels.
+
+    The small move is undone first, so the pasted regions meet their
+    surroundings; whether it was small enough is the checks' to say.
+    """
+    edited = from_canvas(answer, canvas, original.size)
+    dx, dy = shift(original, edited, regions)
+    return paste(original, align(edited, dx, dy), regions), (dx, dy)
 
 
 def shift(original: Any, edited: Any, regions: Sequence[BBox]) -> tuple[float, float]:
@@ -210,20 +221,11 @@ def crop(image: Any, region: BBox) -> bytes:
     return encode_png(image.crop(_corners(region)))
 
 
-def grown(region: BBox, size: tuple[int, int], margin: int = MARGIN) -> BBox:
-    """``region`` grown by ``margin`` on each side, inside the image."""
-    width, height = size
-    x0, y0 = max(0.0, region.x - margin), max(0.0, region.y - margin)
-    x1 = min(float(width), region.x2 + margin)
-    y1 = min(float(height), region.y2 + margin)
-    return BBox(x0, y0, x1 - x0, y1 - y0)
-
-
-def _corners(region: BBox, scale: float = 1.0) -> tuple[int, int, int, int]:
+def _corners(region: BBox) -> tuple[int, int, int, int]:
     """The region as whole pixels (x0, y0, x1, y1), grown outward to cover it."""
     return (
-        math.floor(region.x * scale),
-        math.floor(region.y * scale),
-        math.ceil(region.x2 * scale),
-        math.ceil(region.y2 * scale),
+        math.floor(region.x),
+        math.floor(region.y),
+        math.ceil(region.x2),
+        math.ceil(region.y2),
     )

@@ -93,9 +93,11 @@ def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
 
 
 def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
-    from figo.edit import plan, reconstruct
+    from figo.edit import SKILLS_DIR as EDIT_SKILLS
+    from figo.edit import plan_session as plan
+    from figo.edit import reconstruct
 
-    every = load_skills(plan.SKILLS_DIR)
+    every = load_skills(EDIT_SKILLS)
     assert {s.name: s.phases for s in every} == {
         "edit-plan": (plan.PHASE,),
         "reconstruct-figure": (reconstruct.PHASE,),
@@ -111,8 +113,6 @@ def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
         "layout-stage-panels",
     }  # fmt: skip
     names = [
-        s.name
-        for d in (SKILLS_DIR, SHARED_DIR, plan.SKILLS_DIR)
-        for s in load_skills(d)
+        s.name for d in (SKILLS_DIR, SHARED_DIR, EDIT_SKILLS) for s in load_skills(d)
     ]
     assert len(names) == len(set(names))

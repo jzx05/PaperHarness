@@ -3,7 +3,9 @@ is pasted back and checked.
 
 :func:`draw` draws one edit and, while it fails the checks, draws it again
 from the same plan, up to :data:`RETRIES` more times, the enabled models in
-turn. Everything is kept in the round's folder, failures too::
+turn. The pixels are :mod:`figo.edit.pixels`'s, the verdict is
+:func:`figo.edit.checks.gate`'s; this module keeps every attempt in the
+round's folder, failures too::
 
     request/prompt.txt                         what every attempt sends, with
     request/canvas.png                         the image, if it was scaled or padded
@@ -16,19 +18,18 @@ and every attempt (model, time, shift, findings) goes to the round's record
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from figo.edit import checks, pixels
+from figo.edit import Emit, checks, pixels
 from figo.edit.checks import Finding
 from figo.edit.pack import RoundRecord
 from figo.edit.plan import Plan
 from figo.imagegen import ImageModel, generate_image
-from figo.ocr import read_text
 from figo.planner.base import Consult
 from figo.utils.images import encode_png, open_rgb
 from figo.utils.io import write_bytes_atomic, write_text_atomic
@@ -38,8 +39,6 @@ logger = get_logger("edit")
 
 #: Redraws of an edit that fails the checks.
 RETRIES = 2
-
-Emit = Callable[[str, Any], None]
 
 
 def compose_prompt(plan: Plan) -> str:
@@ -89,14 +88,12 @@ def draw(
 ) -> Edit:
     """Draw and check the edit ``plan`` asks for; files go to ``folder``."""
     canvas = pixels.canvas_for(image.width, image.height)
-    regions = [c.box for c in plan.changes]
     canvas_png = encode_png(pixels.on_canvas(image, canvas))
     prompt = compose_prompt(plan)
-    sent = folder / "request"
     # The canvas is the version's own image unless it had to be scaled or padded.
     if (canvas.width, canvas.height) != image.size:
-        write_bytes_atomic(sent / "canvas.png", canvas_png)
-    write_text_atomic(sent / "prompt.txt", prompt)
+        write_bytes_atomic(folder / "request" / "canvas.png", canvas_png)
+    write_text_atomic(folder / "request" / "prompt.txt", prompt)
     record = RoundRecord(folder)
     # The same events as the blueprint's candidates, so pi shows the same live
     # line: ✓ once the edit passed, ✗ with why an attempt failed.
@@ -110,33 +107,22 @@ def draw(
             images=[("figure.png", canvas_png)],
             canvas=(canvas.width, canvas.height), transport=transport,
         )  # fmt: skip
-        edit.attempts = attempt
         entry: dict[str, Any] = {
             "attempt": attempt, "model": model.model,
             "seconds": result.provenance.get("elapsed_s"),
         }  # fmt: skip
         if result.png is None:
-            edit.image, edit.findings = (
-                None,
-                [Finding("model", f"no image: {result.error}")],
-            )
+            edit = Edit(None, [Finding("model", f"no image: {result.error}")], attempt)
         else:
-            entry["raw"] = write_bytes_atomic(
-                folder / f"{attempt}-raw.png", result.png
-            ).name
-            edited = pixels.from_canvas(open_rgb(result.png), canvas, image.size)
-            dx, dy = pixels.shift(image, edited, regions)
-            entry["shift"] = [round(dx, 2), round(dy, 2)]
-            # Undo the model's small move, so the pasted region meets its surroundings.
-            pasted = pixels.paste(image, pixels.align(edited, dx, dy), regions)
-            edit.image = write_bytes_atomic(
-                folder / f"{attempt}.png", encode_png(pasted)
+            raw = write_bytes_atomic(folder / f"{attempt}-raw.png", result.png)
+            pasted, shift = pixels.paste_back(
+                image, open_rgb(result.png), canvas, plan.regions
             )
-            entry["image"] = edit.image.name
-            edit.findings = _rules(image, pasted, plan, regions, (dx, dy))
-            # The judge only sees what the rules let through.
-            if not edit.findings:
-                edit.findings = _judged(consult, plan, image, regions, edit.image)
+            path = write_bytes_atomic(folder / f"{attempt}.png", encode_png(pasted))
+            entry |= {
+                "raw": raw.name, "shift": [round(v, 2) for v in shift], "image": path.name,
+            }  # fmt: skip
+            edit = Edit(path, checks.gate(consult, plan, image, pasted, shift), attempt)
         entry["findings"] = [f.message for f in edit.findings]
         record.add("attempts", entry)
         if edit.passed:
@@ -149,30 +135,3 @@ def draw(
         logger.info("edit try %d: %s", attempt, "; ".join(entry["findings"]))
     emit("candidates", {})
     return edit
-
-
-def _rules(
-    image: Any, pasted: Any, plan: Plan, regions: list[Any], shift: tuple[float, float]
-) -> list[Finding]:
-    """The rule checks of one pasted edit."""
-    findings = checks.shift_findings(*shift, image.size)
-    for change in plan.changes:
-        findings += checks.text_findings(
-            change,
-            read_text(pixels.crop(image, change.box)),
-            read_text(pixels.crop(pasted, change.box)),
-        )
-    return findings
-
-
-def _judged(
-    consult: Consult, plan: Plan, image: Any, regions: list[Any], edited: Path
-) -> list[Finding]:
-    """The judge's findings; a judge that gives no verdict fails the edit."""
-    labels = [c.id for c in plan.changes]
-    before = pixels.marked(image, regions, labels)
-    after = pixels.marked(open_rgb(edited.read_bytes()), regions, labels)
-    try:
-        return checks.judge(consult, plan, before, after)
-    except Exception as exc:  # noqa: BLE001 — the bridge or the answer; either fails closed
-        return [Finding("judge", f"the judge gave no verdict: {exc}")]

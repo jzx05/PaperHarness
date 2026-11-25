@@ -24,6 +24,7 @@ from typing import Any
 
 from figo.canvas.checks import SCENE_CHECKS
 from figo.canvas.render import Renderer
+from figo.edit import SKILLS_DIR
 from figo.edit.fidelity import EDGE, ReconstructContext
 from figo.edit.grid import GridTools
 from figo.edit.pack import EditPack
@@ -51,7 +52,6 @@ from figo.utils.images import image_size
 from figo.utils.io import write_json_atomic, write_text_atomic
 
 PHASE = "reconstruct"
-EDIT_SKILLS = Path(__file__).resolve().parent / "skills"
 #: The figure task's scene checks, then the fidelity checks; the blueprint's
 #: region warnings stay, as hints of what else looks unlike the original.
 CHECKS = (
@@ -66,7 +66,7 @@ CHECKS = (
 
 def skills() -> list[Any]:
     """The skills a reconstruction lists: the shared ones and its own."""
-    return phase_skills(EDIT_SKILLS, PHASE)
+    return phase_skills(SKILLS_DIR, PHASE)
 
 
 def svg_pack(edit: EditPack) -> Pack:
