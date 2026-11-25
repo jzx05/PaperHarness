@@ -20,7 +20,7 @@
    ▼
  Session runner ───────────── 写下提示词和工具声明 · 启动 planner · 计算最终门槛 · 写运行记录
    ▼
- Planner adapter ──────────── pi（默认）· scripted
+ Planner adapter ──────────── pi
    │  pi 事件钩子（三条强制规则）
    ▼
  Toolkits ─────────────────── 规格会话：读论文 · 裁草图 · submit_spec
@@ -47,7 +47,7 @@
 | Blueprint | 候选：每个模型 × 每个版式方向各出一张，完整提示词存成 txt；OCR 初筛；挑选、以图改图、重画；选定的复制成 `blueprint.png` | `figure/blueprint.py`、`ocr.py` | M4 风格参考图作为输入图 |
 | Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具；细看一块区域的 `compare_region` / `measure_region`；零件（网格、叠层、圆柱）从像素量完画成矢量，`parts` 和 `trace_part` | `figure/layout.py`、`figure/measure.py`、`figure/compile.py`、`figure/layout_tools.py`、`figure/detail_tools.py`、`figure/parts/` | 测渐变和阴影 |
 | Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py` | — |
-| Planner adapter | 驱动 agent；pi 用事件钩子执行三条强制规则；scripted 离线回放 | `planner/` | — |
+| Planner adapter | 驱动 agent：pi 用事件钩子执行三条强制规则 | `planner/` | — |
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |
 | Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/canvas_tools.py`、`figure/object_tools.py`、`figure/gate.py` | M4 图标和评审 |
 | Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/` | M7 PPTX |
