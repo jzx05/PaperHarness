@@ -16,10 +16,11 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 | M4 风格 | 参考图和风格分析、喜好库、内置风格库和画廊、图标库、视觉评审 | 同一篇论文换两种风格出图 | 未开始 |
 | M5 局部素材 | 矢量图标（本地图标库，`figo icons build`）、生图模型画的单独图片、透明背景、OCR 检查、出处记录 | 生成图标和示意图，放进方法图 | 框架完成，没真实跑过 |
 | M6 修订和变体 | 修订运行加保持性检查；并行变体并排比较 | 写一条意见修改一轮；3 个变体并排挑选 | 未开始 |
-| M7 PPTX | 导出 PPTX，用 PowerPoint 渲染后比对验证 | 在 PowerPoint 里直接改导出的图 | 未开始 |
+| M7 PPTX | 导出 PPTX，用 LibreOffice 渲染后比对验证 | 在 PowerPoint 里直接改导出的图 | 未开始 |
 | M8 评测和验收 | 开发集按验收标准评测；PaperBanana-Bench 回归 | 验收报告 | 未开始 |
 | M9 记忆 | 范例库（别人画得好的图，按论文内容检索作参考）；偏好积累（从你的选择里提炼口味）；程序经验（门槛通过的运行沉淀成任务记忆、任务族和全局规则，照 Harness VLA / RPent） | 同一批论文有记忆和无记忆各跑一遍，对比门槛、评分和花费 | 范例库框架完成，PaperBanana `ref` 已导入；程序经验照 RPent 搭好（修复、版式、论文三层，自动合并，计数定可靠度，2026-11-22）；等有无记忆的对比实验 |
 | M10 以图编辑图 | `/figo-edit`：输入一张图，agent 把你的要求整理成计划、你确认后，用 gpt-image 局部修改（只贴回计划里的区域、配准、看图模型逐处判定），再还原成可编辑的 SVG（目标清单、对照工具、保真度门槛）（[edit.md](edit.md)） | 改一张图的一个模块；把测试集里的图还原成 SVG，报文字召回、元素位置和 judge 分数 | 修改阶段做完（2026-11-24），等在 pi 里真实跑；还原阶段没开始 |
+| M11 海报 | `/figo-poster`：素材包 → 冻结的 poster 规格（论断、分图、各节容量）→ 挑模板和风格 → agent 填充 HTML、浏览器量 slack 和 polish → 硬门槛 → PDF、PNG、PPTX（design §21） | 一篇开发集论文出一张 A0 海报，门槛通过，PPTX 能在 PowerPoint 里改 | 设计定了（2026-11-24），未排期 |
 
 原定的 M9"整图草稿"并入了 M1 的快速版；它的对比演示放进 M8。现在的 M9 是记忆（2026-11-18 定）。
 
@@ -277,7 +278,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - 用 python-pptx 导出：节点转成形状，边转成连接线，文字转成文本框，图片原样嵌入。
 - **验证**：
   - 先检查结构是否对应；
-  - 再用 PowerPoint 把 PPTX 渲染成图片，和 SVG 的渲染图逐像素比对，差异超过阈值记 warning。
+  - 再用 LibreOffice（装在 Docker 镜像里，design §15）把 PPTX 渲染成图片，和 SVG 的渲染图逐像素比对，差异超过阈值记 warning；没有 LibreOffice 时跳过并写进报告。
 
 ## M8 评测和验收
 
@@ -285,11 +286,22 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **回归**：从 PaperBanana-Bench 测试集抽约 30 条；`figo eval` 按官方参照对比协议打分，裁判 `gpt-6-sol`（`[[eval.judges]]`），每张跑 3 次（2026-11-18 接好）。
 - 评测结果写到 `evaluations/`。
 
+## M11 海报（计划，未排期）
+
+设计见 [design.md](design.md) §21，调研见 `research/paper2poster-survey.md`。
+
+- **搬 Reel**：`slack`、`polish`、`preflight`、`compose_poster`、`fit_logos`、`html2pptx` 搬进 `figo/poster/`，改接口、阈值集中到一个模块，poppler 换成 PyMuPDF；`SKILL.md` 拆成分阶段技能。
+- **裁图**：`figo/sources/` 加上从页面图精确裁图（看图模型定框、红框和预览核对、记出处），方法图也能用。
+- **规格和模板**：poster 素材包；冻结的 poster 规格；首批 4–6 个模板，每个槽带容量合同；Reel 的样式和配色组合。
+- **填充和门槛**：`measure` 工具；§21.5 的硬门槛清单；修复预算用完记失败。
+- **导出**：PDF、PNG；html2pptx 出 PPTX，LibreOffice 渲染比对记 warning；`Dockerfile` 装 LibreOffice。
+- **pi**：`/figo-poster`，挑模板和风格的对话框。
+- **验收**：开发集论文的请求级通过率。
+
 ## 以后再说
 
 - 运行上限：花费、时长、轮数、工具调用次数（M1 先不设）。
 
-- 恢复 paper2poster，直接读素材包，输出 PPTX 和 PDF；现有做法的调研见 `research/paper2poster-survey.md`（2026-11-24），版面表示、门槛和评测等看完调研再定。
 - 方法图以外的素材：teaser 图、图标集。
 - 根据你的历史选择自动学习偏好。
 - 运行中途给 agent 发消息纠偏。

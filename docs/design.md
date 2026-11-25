@@ -13,7 +13,7 @@
 - **生产级的质量标准，只供个人使用。** 不开源、不分发、不商业化。选型只看好不好用，不考虑许可证。
 - **跨平台支持。** 主要在 Linux 上使用，只依赖 pip 能装的库和 Playwright 自带的 Chromium。
 - **产品全英文。** 界面、意图问题、报告、给模型的提示词、图里的文字都用英文。项目文档仍用中文。
-- **v1 只做方法图。** 方法图是 paper2assets 产出的第一种素材。paper2poster 暂停，poster 任务的代码在 M1 删除，以后恢复时直接读素材包重写。
+- **v1 只做方法图。** 方法图是 paper2assets 产出的第一种素材。paper2poster 暂停，poster 任务的代码在 M1 删除；2026-11-24 定下重写的设计（§21，M11），还没开始排期。
 
 ## 2. 验收标准
 
@@ -60,7 +60,7 @@ Reel 有几处不足，正是 Figo 要补的：
 
 - **最终检查太弱。** 它只检查 4 个文件存在、并且超过一定大小（`paper2poster/scripts/utils/deliverables.py:45`）。填充达标只写在指令里，最终检查并不查；"填满"的阈值在文档和代码里也不一致。
 - **不读本地 LaTeX。** 用 `--images` 传入的本地原图图注为空，选图脚本永远不会用它们。
-- **依赖系统软件。** 它依赖 poppler、fontconfig、LibreOffice；html2pptx 还会往用户目录装字体、改字体配置。
+- **依赖系统软件。** 它依赖 poppler、fontconfig、LibreOffice；html2pptx 还会往用户目录装字体、改字体配置。Figo 只接受 LibreOffice（装在 Docker 镜像里，§15），poppler 用 PyMuPDF 代替，字体随仓库打包。
 
 Reel 原版只作参考，放在 `reference/reel/`，产品里不调用它的脚本。
 
@@ -325,7 +325,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 | 框的形状拟合和描边、区域对比 | OpenCV（opencv-python-headless） |
 | 公式（可选） | XeLaTeX、dvisvgm（系统 TeX Live）；没有时图里就没有公式，见 [fonts.md](fonts.md) |
 
-- **不依赖**：poppler、ghostscript、LibreOffice、fontconfig、cairo。
+- **系统软件**（2026-11-24 起）：优先用 pip 能装的库。确实需要的系统软件装在 `Dockerfile` 里，只在用到的地方调用；没有时给出清楚的报错，或者跳过并在报告里写明。TeX Live 已经这样用；LibreOffice 用来把 PPTX 渲染成图片做核对（M7、M11），只记 warning，不进硬门槛。pip 包能覆盖的就不装：poppler 的 `pdfinfo`、`pdftoppm`、`pdftotext` 都用 PyMuPDF 代替，所以不装 poppler 和 ghostscript；fontconfig、cairo 也不依赖。
 - **CI**：只跑 Linux。GitHub 的 Linux 机器安装 Playwright 的 Chromium，所以依赖浏览器的测试也在 CI 里跑；全部测试都不联网、不调模型。
 
 ## 16. 存储与配置
@@ -419,7 +419,7 @@ api_key = "sk-..."                      # 也可以用 key_env
 | 方向 | 处理 | 原因 |
 |---|---|---|
 | 消融阶梯（code、render、inspect、fill、ops 五档）和跨 agent 的公平对比 | M0 已删除，git 历史里能找回 | 不再以消融作为研究贡献 |
-| paper2poster | 暂停；poster 任务的代码 M1 删除，M0 的提交里能找回 | 先做方法图；以后恢复时直接读素材包重写 |
+| paper2poster | 暂停；poster 任务的代码 M1 删除，M0 的提交里能找回；2026-11-24 定下重写设计（§21） | 先做方法图；重写按 §21 和 M11 来 |
 | 没有浏览器时凭源码估算位置 | M1 删除 | 必须有浏览器；两套几何来源会让检查结果前后不一致 |
 | 开源和许可证 | 不做 | 只供个人使用 |
 | 自动记忆（喜好） | 不做 | 先靠手动维护的喜好库，用一段时间再说；程序经验的自动合并 2026-11-22 已经做了（[memory.md](memory.md)） |

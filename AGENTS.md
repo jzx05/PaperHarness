@@ -20,7 +20,7 @@ disagreements with documentation instead of assuming either is correct.
 ## Repository map
 
 - `figo/planner/`: planner registry and its two planners (`pi`, the default,
-  which runs figo as the pi extension's child process; `scripted`, offline
+  which runs figo as the pi extension's child process; the one planner
   replay) and shared runtime helpers. See `docs/agents.md` and `docs/pi.md`.
 - `figo/tools/`: tool declarations, toolkit dispatch and
   observation, the gate's stop protocol, shared file tools and their path
@@ -106,9 +106,12 @@ disagreements with documentation instead of assuming either is correct.
   `docs/representation.md`, `figo/figure/guides/svg_conventions.md`,
   and `figo/canvas/svg.py` together.
 - Linux first. Read and write text as UTF-8 explicitly, use `pathlib`, and
-  support non-ASCII paths (the user's projects live under `科研项目`). Depend
-  only on pip-installable packages plus Playwright's bundled Chromium: no
-  system-specific binaries like poppler, Ghostscript, LibreOffice, or cairo.
+  support non-ASCII paths (the user's projects live under `科研项目`). Prefer
+  pip-installable packages plus Playwright's bundled Chromium. A system binary
+  (TeX Live, LibreOffice) is installed in the `Dockerfile`, called only at its
+  use site, and when missing fails with a clear error or is skipped and named
+  in the report. Don't add one a pip package already covers (PyMuPDF replaces
+  poppler's `pdfinfo`, `pdftoppm`, `pdftotext`).
 - Product text is English: intent questions, reports, prompts, and
   text inside figures.
 - Prefer mature, widely used tools (Playwright, PyMuPDF, pylatexenc,
@@ -132,8 +135,9 @@ disagreements with documentation instead of assuming either is correct.
 - Write prose about current behavior and real constraints; mark planned
   behavior with its milestone. In Chinese docs, translate meaning into natural
   Chinese and keep identifiers unchanged.
-- Test observable behavior with offline unit tests; use the scripted planner
-  for end-to-end flows and `tests/e2e_tests` for browser-dependent behavior.
+- Test observable behavior with offline unit tests; drive end-to-end flows
+  with the replay planner in `tests/unit_tests/fake_planner.py`, and use
+  `tests/e2e_tests` for browser-dependent behavior.
   Never weaken a failing test to make a change pass.
 - Every run gets the full tool set and full observations. This is a
   goal-oriented tool, not an ablation bench: don't add switches that hide
