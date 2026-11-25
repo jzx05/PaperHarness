@@ -4,7 +4,7 @@ kind: repair
 key: edge_crosses_text
 status: candidate
 title: Fixing edge_crosses_text
-evidence: edge-crosses-text-20261121-125238, edge-crosses-text-20261123-151054, edge-crosses-text-20261124-121211, edge-crosses-text-20261124-161443
+evidence: edge-crosses-text-20261121-125238, edge-crosses-text-20261123-151054, edge-crosses-text-20261124-121211, edge-crosses-text-20261124-161443, edge-crosses-text-20261124-181806
 ---
 
 ## Applies when
@@ -30,3 +30,4 @@ The gate reports `edge_crosses_text` errors, such as:
 - `edge-crosses-text-20261123-151054`
 - `edge-crosses-text-20261124-121211`
 - `edge-crosses-text-20261124-161443`
+- `edge-crosses-text-20261124-181806`

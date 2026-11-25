@@ -2,9 +2,9 @@
 id: family-stage-panels
 kind: family
 key: stage_panels
-status: probable
+status: verified
 title: Drawing stage_panels
-evidence: run-20261123-115033, run-20261123-223814
+evidence: run-20261123-115033, run-20261123-223814, run-20261124-175728
 ---
 
 ## Applies when
@@ -26,3 +26,4 @@ Box-and-arrow figures where every component is a plain labeled box.
 
 - `run-20261123-115033`
 - `run-20261123-223814`
+- `run-20261124-175728`
