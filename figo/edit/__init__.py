@@ -8,5 +8,6 @@
 - :mod:`~figo.edit.plan`: the plan session and its gate.
 - :mod:`~figo.edit.session`: the rounds with the user.
 
-The reconstruct stage (image to SVG) is planned next.
+- :mod:`~figo.edit.reconstruct`: the image redrawn as SVG, with no spec.
+- :mod:`~figo.edit.fidelity`: the reconstruction's gate.
 """

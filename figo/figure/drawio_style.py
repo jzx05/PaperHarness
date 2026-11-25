@@ -17,6 +17,7 @@ import zlib
 
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import SVG_NS, local_name
+from figo.fonts.files import drawio_font
 
 #: The face draw.io writes text in: Termes's metric twin, on every system.
 FONT = "Times New Roman"
@@ -149,7 +150,7 @@ class SvgStyle:
         return style
 
     def text(self, element: ET.Element, measured_size: float | None) -> str:
-        """A ``<text>``'s draw.io style: one plain line in :data:`FONT`.
+        """A ``<text>``'s draw.io style: one plain line in its face's draw.io font.
 
         Args:
             measured_size: The browser's size, its smallest run's; the text's
@@ -162,7 +163,8 @@ class SvgStyle:
         size = number(self.inherited(element, "font-size")) or measured_size or 12
         return (
             "text;html=0;whiteSpace=nowrap;spacing=0;verticalAlign=middle;"
-            f"fontFamily={FONT};fontSize={fmt(size)};"
+            f"fontFamily={drawio_font(self.inherited(element, 'font-family'))};"
+            f"fontSize={fmt(size)};"
             f"fontColor={color(self.inherited(element, 'fill')) or '#000000'};"
             f"fontStyle={int(bold) + 2 * int(italic)};"
             f"align={ALIGN.get(anchor, 'left')};"

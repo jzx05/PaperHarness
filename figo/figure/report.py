@@ -120,6 +120,9 @@ def _input(pack: Pack, paper: Paper) -> str:
     inputs = pack.meta["inputs"]
     title = table_cell(paper.title)
     kind = inputs["kind"]
+    if kind == "image":
+        # /figo-edit's reconstruction: the image is the blueprint itself.
+        return f"Image reconstructed as SVG (`blueprint/blueprint.png`): {title}"
     if kind == "idea":
         return f"Idea (`input/idea.md`): {title}"
     if kind == "latex":

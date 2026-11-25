@@ -55,6 +55,8 @@ include = ["figo*"]
 
 [tool.setuptools.package-data]
 "figo.figure" = ["guides/*.md", "templates/*", "skills/*/SKILL.md", "skills/*/references/*.md", "image_system.md", "styles.toml"]
+"figo.skills" = ["*/SKILL.md", "*/references/*.md"]
+"figo.edit" = ["skills/*/SKILL.md", "skills/*/references/*.md"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]

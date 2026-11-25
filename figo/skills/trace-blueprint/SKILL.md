@@ -1,16 +1,18 @@
 ---
 name: trace-blueprint
-description: Turn the chosen blueprint into layout.json and refine the compiled figure.svg until it looks like the blueprint and passes the gate; use it in the draw session.
+description: Turn the blueprint into layout.json and refine the compiled figure.svg until it looks like the blueprint and passes the gate; use it in the draw session and in a reconstruction.
 metadata:
-  phases: draw
+  phases: draw, reconstruct
 ---
 
 # Trace the blueprint, then refine
 
-The blueprint is a picture the user chose. You reproduce it as SVG: same
-arrangement, proportions, palette, and look, but crisp, editable, and passing
-the gate. Your prompt holds the file formats, the tools, and the gate; this
-skill is how to work. Two steps; the first decides most of the result.
+The blueprint is a picture the user chose, or the image a reconstruction
+reproduces. You reproduce it as SVG: same arrangement, proportions, palette,
+and look, but crisp, editable, and passing the gate. Your prompt holds the
+file formats, the tools, and the gate; this skill is how to work. Two steps;
+the first decides most of the result. A draw session has a spec: also follow
+"With a spec" at the end.
 
 ## Step 1: the layout
 
@@ -19,44 +21,33 @@ skill is how to work. Two steps; the first decides most of the result.
 2. **Zoom region by region.** `read_blueprint([x, y, w, h])` on each panel, at
    most a quarter of the width at a time. The OCR lines give exact text boxes;
    read frame edges off the zoom, not the overview, which is scaled down.
-3. **Map every drawn thing, then classify it.** First read the `layout-*`
-   skill of the blueprint's layout: how its panels, bands, or inset trace.
-   The blueprint, not the spec, decides the structure: match each spec component to the thing the
-   blueprint draws for it, and keep whatever else it draws. Never move or
-   repurpose a drawn box to make room for a component.
-   - A spec component: a `node`, its box tight on the drawn outline (the
-     compiler snaps to the outline within a few pixels, not more). Leave
-     `shape` out unless the fit is wrong: odd outlines are traced.
-   - A frame around several components: a spec `group`, with `title_box` on
-     its title where the blueprint draws one (an untitled frame gets none). It
+3. **Map every drawn thing, then classify it.** If a `layout-*` skill is
+   listed, first read the one of the blueprint's layout: how its panels,
+   bands, or inset trace. The blueprint decides the structure: keep whatever
+   it draws, and never move or repurpose a drawn box.
+   - A component: a `node`, its box tight on the drawn outline (the compiler
+     snaps to the outline within a few pixels, not more). Leave `shape` out
+     unless the fit is wrong: odd outlines are traced.
+   - A frame around several components: a `group`, with `title_box` on its
+     title where the blueprint draws one (an untitled frame gets none). It
      holds what its box holds.
-   - A box the spec has no component for (an overview box of a stage, a
-     stacked module block): an `extra`, kept as drawn with its text.
+   - A box beside the components (an overview box of a stage, a stacked
+     module block): an `extra`, kept as drawn with its text.
    - A zoom-in inset, or a panel that details a module drawn elsewhere: a
      `group` with `zooms` naming that module (a node or an extra). Keep both;
      arrows may go to the module or into its parts.
-   - Anything hard to redraw faithfully: an `illustration` cropped as is,
-     `inside` the node, extra, or group it belongs to. Photos, plots, scatter
-     diagrams, heatmaps, token grids, waveforms, noise, feature-map stacks,
-     layer stacks, 3D objects, small schematics with their own annotations.
-     Crop such a region whole, text and all: text the spec does not name
-     stays in the picture, and spec labels in it are painted out and written
-     as SVG text. A rich region is never flattened to a plain box.
+   - A picture: an `illustration` cropped as is, `inside` the node, extra, or
+     group it belongs to. What counts as a picture depends on the task: see
+     "With a spec" below, or the reconstruction's own skill. Crop a picture
+     whole; a rich region is never flattened to a plain box.
    - Other text worth keeping (a panel letter, callouts): a `label`.
    - An arrow: an `edge` with every bend in `points`, from where it leaves the
      source to its tip, at the angle drawn; `curve` where it bends smoothly,
-     `block` for a broad filled arrow. An arrow the spec has no relation for
-     is `extra`: keep it. Give `label_box` only where the blueprint shows the
-     relation's label; a label the blueprint lacks is not drawn.
-   - A relation the blueprint shows without an arrow (a part inside its
-     stage, a card beside the next, an inset and its module): `implied`, not a
-     new arrow. Adding arrows the blueprint lacks is what clutters a figure.
+     `block` for a broad filled arrow. Add no arrow the blueprint lacks: it is
+     what clutters a figure.
    - An arrow over a picture: route it the way the blueprint does, around the
      crop; `preview_layout` names a route that crosses a crop.
-4. **What the blueprint lacks or gets wrong.** A spec component it omits goes
-   in an empty spot near its neighbors, never on a drawn box. A misspelled
-   label keeps its box; the compiler writes the spec's label.
-5. **Check.** `preview_layout` until it lists no problems and every outline
+4. **Check.** `preview_layout` until it lists no problems and every outline
    sits on its shape. It also lists the gate errors of the figure this
    layout compiles to: fix the ones the layout causes (a group box that
    stops short of a member, overlapping boxes, an edge's points) in
@@ -106,3 +97,26 @@ sizes. Look at the side-by-side image after every change.
   redraw.
 
 Finish when the gate passes and the side-by-side shows the same figure.
+
+## With a spec
+
+A draw session's spec decides the content; the blueprint, the structure.
+
+- Crop what is hard to redraw faithfully from an image model's drawing:
+  photos, plots, scatter diagrams, heatmaps, token grids, waveforms, noise,
+  feature-map stacks, layer stacks, 3D objects, small schematics with their
+  own annotations.
+
+- Match each spec component to the thing the blueprint draws for it: its
+  `node`; a frame around components is a spec `group`; a box the spec has no
+  component for is an `extra`.
+- An arrow the spec has no relation for is `extra`: keep it. Give
+  `label_box` only where the blueprint shows the relation's label; a label the
+  blueprint lacks is not drawn. A relation the blueprint shows without an
+  arrow (a part inside its stage, a card beside the next, an inset and its
+  module) is `implied`, not a new arrow.
+- In a crop, text the spec does not name stays in the picture; spec labels in
+  it are painted out and written as SVG text.
+- A spec component the blueprint omits goes in an empty spot near its
+  neighbors, never on a drawn box. A misspelled label keeps its box; the
+  compiler writes the spec's label.

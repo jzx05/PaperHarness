@@ -359,7 +359,7 @@ def test_the_committed_icons_match_their_list_and_clean() -> None:
         clean_icon((root / f"{ref}.svg").read_text(encoding="utf-8"))
     # The draw session's skill lists the same concepts (`figo icons curate` writes it).
     from figo.assets.icon_curate import concept_list
-    from figo.figure.prompts import SKILLS_DIR
+    from figo.skills import SHARED_DIR as SKILLS_DIR
 
     concepts = json.loads((root / "concepts.json").read_text(encoding="utf-8"))
     written = SKILLS_DIR / "place-icons" / "references" / "concepts.md"

@@ -91,6 +91,30 @@ def run(
             request = f"{text}\n\n{follow_up(edit, confirmed)}"
 
 
+#: What ``/figo-edit`` does to the image, asked first.
+EDIT, SVG, BOTH = (
+    "Edit the image", "Reconstruct it as SVG, no edits",
+    "Edit it, then reconstruct the result as SVG",
+)  # fmt: skip
+
+
+def ask_mode(asker: Asker | None) -> str:
+    """Whether to edit, reconstruct, or both; :data:`EDIT` without an asker."""
+    if asker is None:
+        return EDIT
+    options = [EDIT, SVG, BOTH]
+    answer = asker.ask(
+        Question(
+            id="q-mode", question="What do you want to do with this image?",
+            why="Editing changes it with the image model, round by round; "
+            "reconstructing redraws it as editable SVG.",
+            options=options, reply="options",
+        ),
+        accepted=Brief(),
+    )  # fmt: skip
+    return options[answer.option] if answer.option is not None else EDIT
+
+
 def _request(asker: Asker, pack: EditPack) -> str | None:
     """The next request, :data:`UNDO`, or ``None`` to finish."""
     question = Question(

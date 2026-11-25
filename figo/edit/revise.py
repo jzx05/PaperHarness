@@ -125,13 +125,14 @@ def draw(
                 folder / f"{attempt}-raw.png", result.png
             ).name
             edited = pixels.from_canvas(open_rgb(result.png), canvas, image.size)
-            pasted = pixels.paste(image, edited, regions)
+            dx, dy = pixels.shift(image, edited, regions)
+            entry["shift"] = [round(dx, 2), round(dy, 2)]
+            # Undo the model's small move, so the pasted region meets its surroundings.
+            pasted = pixels.paste(image, pixels.align(edited, dx, dy), regions)
             edit.image = write_bytes_atomic(
                 folder / f"{attempt}.png", encode_png(pasted)
             )
             entry["image"] = edit.image.name
-            dx, dy = pixels.shift(image, edited, regions)
-            entry["shift"] = [round(dx, 2), round(dy, 2)]
             edit.findings = _rules(image, pasted, plan, regions, (dx, dy))
             # The judge only sees what the rules let through.
             if not edit.findings:
@@ -154,10 +155,7 @@ def _rules(
     image: Any, pasted: Any, plan: Plan, regions: list[Any], shift: tuple[float, float]
 ) -> list[Finding]:
     """The rule checks of one pasted edit."""
-    findings = [
-        *checks.shift_findings(*shift),
-        *checks.outside_findings(pixels.changed_outside(image, pasted, regions)),
-    ]
+    findings = checks.shift_findings(*shift, image.size)
     for change in plan.changes:
         findings += checks.text_findings(
             change,

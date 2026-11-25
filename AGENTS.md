@@ -51,8 +51,9 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/edit/`: editing an existing image (`/figo-edit`, `docs/edit.md`): its
   pack (`edit.json`, versions, rounds), the plan session (`plan.py`, with its
   own skill in `figo/edit/skills/`), the gpt-image edit models
-  (`[[edit.models]]`), pasting the edit back, and the checks of one edit. The
-  reconstruct stage (image to SVG) is planned.
+  (`[[edit.models]]`), pasting the edit back, and the checks of one edit; the
+  reconstruct stage (`reconstruct.py`, `fidelity.py`), which redraws an image
+  as SVG in a figure pack of its own with no spec, held to the original.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
@@ -170,11 +171,13 @@ relevant skill when the task calls for it.
 The product's own agent sessions follow the skills in
 `figo/figure/skills/`: process skills (`intent`, `image-prompt`,
 `induce-style`, `read-exemplar`, `trace-blueprint`), layout skills (`layout-*`), and domain styles
-(`style-*`); `/figo-edit`'s plan session has its own in
-`figo/edit/skills/` (`edit-plan`). `metadata.phases` in each front matter
+(`style-*`); `/figo-edit`'s own (`edit-plan`, `reconstruct-figure`) are in
+`figo/edit/skills/`, and those both tasks use (`trace-blueprint`,
+`place-icons`, the `layout-*` families) beside the loader in `figo/skills/`.
+`metadata.phases` in each front matter
 names the sessions that list it. Their prompts state the task, the tools, and the rules the harness
 checks; the skills hold how to work, and each rule is written once. Every
-backend gets the same mechanism (`figo/skills.py`, `docs/skills.md`):
+backend gets the same mechanism (`figo/skills/__init__.py`, `docs/skills.md`):
 the prompt lists the phase's skills by name and description, and the agent
 reads one with `read_skill` when its task matches. Development skills live in
 `.agents/skills/` (pi) and `.claude/skills/` (Claude Code); `CLAUDE.md`

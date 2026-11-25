@@ -98,7 +98,7 @@ planner 清单在 `figo/planner/registry.py`：`pi`（默认）和 `scripted`（
 
 ### B. spec 会话与澄清
 
-- 代码：`figo/figure/spec_toolkit.py`（`SpecToolkit`）、`spec.py`（`FigureSpec`）、`intent.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills.py`。
+- 代码：`figo/figure/spec_toolkit.py`（`SpecToolkit`）、`spec.py`（`FigureSpec`）、`intent.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills/__init__.py`。
 - 工具（以注册为准）：
   - 论文：`paper_outline`、`read_paper`（`sources/paper.py`）
   - 文件：`read_text_file`、`write_text_file`、`list_dir`、`view_image`（`tools/common.py`，由 `Toolkit` 基类加入）

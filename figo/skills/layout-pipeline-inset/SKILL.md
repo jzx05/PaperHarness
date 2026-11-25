@@ -2,7 +2,7 @@
 name: layout-pipeline-inset
 description: Pipeline-with-inset layout, a main flow plus a zoomed-in breakout of the key module. Use when writing an image prompt in this layout, or tracing a blueprint drawn in it.
 metadata:
-  phases: spec, draw
+  phases: spec, draw, reconstruct
 ---
 
 # Layout: pipeline with an inset

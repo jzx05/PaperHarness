@@ -3,8 +3,7 @@ edit back, and checking that the model did not move the image.
 
 All boxes are ``BBox`` in the original image's pixels. gpt-image redraws the
 whole image, so only the regions are taken from its answer:
-outside the regions every pixel is the original's, by construction, and
-:func:`changed_outside` only confirms it. One edit may change several regions
+outside the regions every pixel is the original's, by construction. One edit may change several regions
 (one per change of its plan).
 
 No mask is sent. With one, the relay's gpt-image inpaints: it no longer sees
@@ -40,9 +39,6 @@ MARGIN = 12
 #: Width, in pixels, of the band inside the region's edge over which the edit
 #: fades into the original, so the seam does not show.
 FEATHER = 6
-#: Below this per-channel difference two pixels count as the same: the PNG
-#: round trip and resampling leave a level or two.
-SAME = 8
 #: Largest per-channel shade the model's repaint may be off by and still be
 #: corrected as a tint when pasting (:func:`paste`).
 MAX_TINT = 24
@@ -173,17 +169,20 @@ def paste(original: Any, edited: Any, regions: Sequence[BBox]) -> Any:
     return Image.fromarray(np.rint(result).astype(np.uint8), "RGB")
 
 
-def changed_outside(original: Any, result: Any, regions: Sequence[BBox]) -> int:
-    """Pixels outside the regions that differ from the original."""
+def align(edited: Any, dx: float, dy: float) -> Any:
+    """``edited`` moved back by ``(dx, dy)`` pixels (:func:`shift`'s answer),
+    the uncovered edge filled from its own border."""
+    import cv2
     import numpy as np
+    from PIL import Image
 
-    before = np.asarray(original, dtype=np.int16)
-    after = np.asarray(result, dtype=np.int16)
-    changed = np.abs(before - after).max(axis=2) > SAME
-    for region in regions:
-        x0, y0, x1, y1 = _corners(region)
-        changed[y0:y1, x0:x1] = False
-    return int(changed.sum())
+    pixels = np.asarray(edited)
+    matrix = np.float32([[1, 0, -dx], [0, 1, -dy]])
+    moved = cv2.warpAffine(
+        pixels, matrix, (pixels.shape[1], pixels.shape[0]),
+        flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
+    )  # fmt: skip
+    return Image.fromarray(moved, "RGB")
 
 
 def marked(image: Any, regions: Sequence[BBox], labels: Sequence[str] = ()) -> bytes:

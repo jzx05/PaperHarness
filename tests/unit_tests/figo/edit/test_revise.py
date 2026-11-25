@@ -12,6 +12,7 @@ import json
 from typing import Any
 
 import httpx
+import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
@@ -76,11 +77,16 @@ def recolored(image: Image.Image) -> Image.Image:
     return copy
 
 
-def moved(image: Image.Image) -> Image.Image:
-    """A careless model: the figure redrawn 8 px to the right."""
+def moved(image: Image.Image, by: int = 8) -> Image.Image:
+    """A careless model: the edit, with the figure redrawn ``by`` px to the right."""
     copy = Image.new("RGB", image.size, "white")
-    copy.paste(recolored(image), (8, 0))
+    copy.paste(recolored(image), (by, 0))
     return copy
+
+
+def lost(image: Image.Image) -> Image.Image:
+    """A model that redrew something else: the figure 40 px off, past 2% of 800."""
+    return moved(image, 40)
 
 
 class Consult:
@@ -157,7 +163,9 @@ def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
 def test_pasting_back_keeps_the_outside_and_matches_the_tint() -> None:
     original = figure()
     pasted = pixels.paste(original, recolored(original), [BOX])
-    assert pixels.changed_outside(original, pasted, [BOX]) == 0
+    outside = np.ones((400, 800), bool)
+    outside[108:292, 308:492] = False
+    assert (np.asarray(pasted)[outside] == np.asarray(original)[outside]).all()
     assert pasted.getpixel((400, 200)) == (
         153,
         193,
@@ -168,11 +176,15 @@ def test_pasting_back_keeps_the_outside_and_matches_the_tint() -> None:
     assert pasted.getpixel((312, 112)) == (255, 255, 255)
 
 
-def test_a_moved_figure_is_measured() -> None:
+def test_a_small_move_is_measured_and_undone() -> None:
     original = figure()
     dx, dy = pixels.shift(original, moved(original), [BOX])
     assert abs(dx - 8) < 1 and abs(dy) < 1
     assert max(map(abs, pixels.shift(original, recolored(original), [BOX]))) < 1
+    # Moved back, the box's left edge is where it was: x = 320, not 328.
+    aligned = pixels.align(moved(original), dx, dy)
+    assert aligned.getpixel((322, 200)) == BLUE
+    assert aligned.getpixel((318, 200))[0] > 240
 
 
 # -- checks -------------------------------------------------------------------
@@ -266,7 +278,7 @@ def test_a_failing_edit_is_redrawn_from_the_same_plan_and_every_try_kept(
 ) -> None:
     consult = Consult()
     edit = revise.draw(
-        figure(), PLAN, [MODEL], consult, tmp_path, transport=model(moved)
+        figure(), PLAN, [MODEL], consult, tmp_path, transport=model(lost)
     )
     tries = 1 + revise.RETRIES
     assert not edit.passed and edit.attempts == tries
@@ -333,7 +345,7 @@ def test_a_failed_edit_can_be_planned_again_with_what_went_wrong(pack) -> None:
     asker = Asker(edit=["make it blue", ""], keep=[2, "make the box wider"])
     planner = Planner(PLAN, PLAN, None)
     session.run(
-        pack, EditSettings([MODEL]), Consult(), asker, planner, transport=model(moved)
+        pack, EditSettings([MODEL]), Consult(), asker, planner, transport=model(lost)
     )
     first = asker.questions[1]
     assert first.options == [session.KEEP_ANYWAY, session.DISCARD, session.REPLAN]
@@ -343,7 +355,7 @@ def test_a_failed_edit_can_be_planned_again_with_what_went_wrong(pack) -> None:
     assert first.recommended == 1 and first.reply == "options_or_text"
     replanned, corrected = planner.requests[1][0], planner.requests[2][0]
     assert replanned.startswith("make it blue\n\nThe last try, planned as: ")
-    assert "- the image model moved the figure by (+8.0, +0.0) px" in replanned
+    assert "- the image model moved the figure by (+40" in replanned
     assert corrected.endswith("Correction after the last try: make the box wider")
     assert [r["status"] for r in pack.rounds] == ["failed", "failed", "cancelled"]
 
@@ -370,3 +382,20 @@ def test_the_pack_numbers_rounds_and_keeps_undone_files(pack) -> None:
     assert pack.new_round().name == "1" and pack.new_round().name == "2"
     path = pack.add_version(b"png", summary="x")
     assert pack.undo() and path.is_file() and not pack.undo()
+
+
+def test_a_small_move_passes_and_a_large_one_fails() -> None:
+    assert checks.shift_findings(15.9, -3, (800, 400)) == []
+    (finding,) = checks.shift_findings(40, 0, (800, 400))
+    assert finding.message == (
+        "the image model moved the figure by (+40.0, +0.0) px; "
+        "at most 16 px (2% of its long side) is corrected"
+    )
+
+
+def test_an_edit_moved_a_little_is_corrected_and_passes(tmp_path) -> None:
+    edit = revise.draw(
+        figure(), PLAN, [MODEL], Consult(), tmp_path, transport=model(moved)
+    )
+    assert edit.passed and edit.attempts == 1
+    assert RoundRecord(tmp_path).data["attempts"][0]["shift"][0] > 7

@@ -2,7 +2,7 @@
 name: place-icons
 description: Choose vector icons from the curated set and place them so they look like the blueprint's drawings - what to search for, how to pick from the sheet, color, size, and position. Use in the draw session before calling find_icons or place_icon.
 metadata:
-  phases: draw
+  phases: draw, reconstruct
 ---
 
 # Place icons

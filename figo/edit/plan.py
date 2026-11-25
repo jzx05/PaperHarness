@@ -34,7 +34,7 @@ from figo.figure.intent import (
 )
 from figo.ocr import TextBox, words
 from figo.session.history import sha256
-from figo.skills import SkillTools, catalog, load_skills
+from figo.skills import SkillTools, catalog, phase_skills
 from figo.tools.base import ToolResult, iter_tools, tool, tool_error
 from figo.tools.common import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
@@ -212,7 +212,7 @@ class PlanToolkit(Toolkit):
         self.record = RoundRecord(self.round_dir)
         if not self.plan_path.is_file():
             write_json_atomic(self.plan_path, Plan(request=request).model_dump())
-        self.add_tools(iter_tools(SkillTools(load_skills(SKILLS_DIR, PHASE))))
+        self.add_tools(iter_tools(SkillTools(phase_skills(SKILLS_DIR, PHASE))))
         self.add_tool(self.ask_user)
         self.add_tool(self.preview_regions)
         self.add_tool(self.confirm_plan)
@@ -425,7 +425,7 @@ def prompts(
     )
     system = SYSTEM_PROMPT.format(round=round_dir, schema=schema)
     system = "\n\n".join(
-        filter(None, [system, catalog(load_skills(SKILLS_DIR, PHASE))])
+        filter(None, [system, catalog(phase_skills(SKILLS_DIR, PHASE))])
     )
     earlier = (
         "\nEdits kept so far, oldest first (the image already shows them):\n"
