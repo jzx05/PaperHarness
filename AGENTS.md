@@ -160,6 +160,7 @@ relevant skill when the task calls for it.
 | Find why a run went wrong from its pack | [diagnose-run](.agents/skills/diagnose-run/SKILL.md) |
 | Write a handoff for the next session or for Claude Code (`/skill:handoff`) | [handoff](.agents/skills/handoff/SKILL.md) |
 | Search the web; drive a browser | `brave-search`, `browser-tools` (badlogic/pi-skills, MIT; `npm install` in the folder once; `brave-search` needs `BRAVE_API_KEY`; `browser-tools` patched to find Chrome on Linux) |
+| Find a skill for a task | [find-skills](.agents/skills/find-skills/SKILL.md) (vercel-labs/skills) |
 
 | Task (Claude Code: developing figo) | Skill |
 | --- | --- |
