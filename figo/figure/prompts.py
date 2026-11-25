@@ -21,7 +21,8 @@ from figo.figure.style import preferences_text, references_of
 from figo.imagegen import ImageSettings, parse_ratio
 from figo.pack import Pack
 from figo.prompt.utils import Numbered, format_prompt
-from figo.skills import Skill, catalog, load_skills
+from figo.skills import Skill, catalog
+from figo.skills import phase_skills as shared_phase_skills
 from figo.sources.paper import Paper, page_image_name
 
 DISCIPLINE = [
@@ -198,7 +199,7 @@ SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 
 def phase_skills(phase: str) -> list[Skill]:
     """The skills the ``spec`` or ``draw`` session lists."""
-    return load_skills(SKILLS_DIR, phase)
+    return shared_phase_skills(SKILLS_DIR, phase)
 
 
 def with_skills(system: str, phase: str) -> str:

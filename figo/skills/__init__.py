@@ -15,6 +15,12 @@ share, with progressive disclosure:
 ``metadata.phases`` in the front matter (comma-separated, e.g. ``spec,
 draw``) says which sessions list a skill; ``metadata`` is the standard's slot
 for a client's own keys.
+
+Skills live with the task that uses them: ``figo/figure/skills/`` (the method
+figure), ``figo/edit/skills/`` (editing an image), and here, beside this
+loader, the ones both use (tracing a picture into a layout, the layout
+families, placing icons). A session lists its phase's skills from the shared
+folder and its task's (:func:`phase_skills`); a name lives in one folder only.
 """
 
 from __future__ import annotations
@@ -46,6 +52,18 @@ class Skill:
     description: str
     path: Path
     phases: tuple[str, ...] = ()
+
+
+#: The skills both tasks use.
+SHARED_DIR = Path(__file__).resolve().parent
+
+
+def phase_skills(task_dir: Path, phase: str) -> list[Skill]:
+    """The skills a session of ``phase`` lists: the shared ones and its task's."""
+    return sorted(
+        [*load_skills(SHARED_DIR, phase), *load_skills(task_dir, phase)],
+        key=lambda skill: skill.name,
+    )
 
 
 def load_skills(root: Path, phase: str | None = None) -> list[Skill]:

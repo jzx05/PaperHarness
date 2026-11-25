@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -104,6 +104,8 @@ class FigureToolkit(Toolkit):
         reviewer: Reviewer | None = None,
         icons: IconLibrary | None = None,
         asset_model: ImageModel | None = None,
+        checks: Sequence[str] | None = None,
+        check_context: FigureContext | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -120,10 +122,13 @@ class FigureToolkit(Toolkit):
         self.pack = pack
         self.history = pack.history
         self.renderer = renderer
-        self.checks = (*SCENE_CHECKS, *SPEC_CHECKS)
-        #: What the figure's checks read: the frozen spec, and the layout's
-        #: targets once one is frozen.
-        self.check_context = FigureContext(base_dir=pack.root, spec=spec)
+        #: The checks, and what they read: the frozen spec, and the layout's
+        #: targets once one is frozen. Another task (``/figo-edit``'s
+        #: reconstruction) passes its own, held to another standard.
+        self.checks = tuple(checks or (*SCENE_CHECKS, *SPEC_CHECKS))
+        self.check_context = check_context or FigureContext(
+            base_dir=pack.root, spec=spec
+        )
         #: The blueprint scaled for comparisons (:meth:`_compare_blueprint`).
         self._blueprint_view: bytes | None = None
         #: Device pixels per CSS px of stored renders: 2, so the preview the user and

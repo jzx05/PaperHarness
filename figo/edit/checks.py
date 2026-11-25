@@ -1,11 +1,12 @@
 """The gate of one edited image, held to its confirmed plan (``docs/edit.md``).
 
-Three rule checks, then the judge:
+Two rule checks, then the judge:
 
-- **shift**: the model did not move the image; at most :data:`MAX_SHIFT`
-  pixels either way, measured outside the regions.
-- **outside**: no pixel outside the regions changed (pasting back makes it
-  so; this confirms it).
+- **shift**: the model redrew the figure where it was. A small move is
+  corrected before pasting back (:func:`figo.edit.pixels.align`); only a move
+  past :data:`MAX_SHIFT` of the image's long side fails, since the model then
+  redrew something else than this figure. Nothing outside the regions is
+  checked: pasting back takes only the regions, so it cannot change.
 - **text**, per change: the texts it keeps are still in its region, the texts
   it writes are there, and no other line of the region is lost unless the
   change's edit names it.
@@ -30,8 +31,9 @@ from figo.planner.base import Consult
 if TYPE_CHECKING:
     from figo.edit.plan import Change, Plan
 
-#: Pixels the edited image may lie moved against the original.
-MAX_SHIFT = 2.0
+#: How far, as a share of the image's long side, the model may have moved the
+#: figure: a move up to it is corrected, past it the edit fails.
+MAX_SHIFT = 0.02
 
 
 @dataclass(frozen=True)
@@ -42,8 +44,9 @@ class Finding:
     message: str
 
 
-def shift_findings(dx: float, dy: float) -> list[Finding]:
-    if max(abs(dx), abs(dy)) <= MAX_SHIFT:
+def shift_findings(dx: float, dy: float, size: tuple[int, int]) -> list[Finding]:
+    limit = MAX_SHIFT * max(size)
+    if max(abs(dx), abs(dy)) <= limit:
         return []
     # Rounded first, and + 0.0 turns a -0.0 into 0.0, so the sign means something.
     dx, dy = round(dx, 1) + 0.0, round(dy, 1) + 0.0
@@ -51,15 +54,9 @@ def shift_findings(dx: float, dy: float) -> list[Finding]:
         Finding(
             "shift",
             f"the image model moved the figure by ({dx:+.1f}, {dy:+.1f}) px; "
-            f"at most {MAX_SHIFT:g} px is allowed",
+            f"at most {limit:.0f} px ({MAX_SHIFT:.0%} of its long side) is corrected",
         )
     ]
-
-
-def outside_findings(changed: int) -> list[Finding]:
-    if not changed:
-        return []
-    return [Finding("outside", f"{changed} pixel(s) outside the regions changed")]
 
 
 def text_findings(

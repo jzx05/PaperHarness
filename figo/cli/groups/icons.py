@@ -103,7 +103,7 @@ def _icons(args: argparse.Namespace) -> int:
 def _write_concepts(icons: Path) -> None:
     """Give the draw session's ``place-icons`` skill the concept list it searches by."""
     from figo.assets.icon_curate import LIST, concept_list
-    from figo.figure.prompts import SKILLS_DIR
+    from figo.skills import SHARED_DIR as SKILLS_DIR
     from figo.utils.io import read_json, write_text_atomic
 
     out = SKILLS_DIR / "place-icons" / "references" / "concepts.md"

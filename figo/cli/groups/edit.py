@@ -1,7 +1,8 @@
 """``figo edit``: edit an image (``docs/edit.md``); ``figo editer``: its models.
 
-``figo edit <image | edit pack>`` plans each round in an agent session and
-asks the user and pi's model as it goes, so it runs under pi (``/figo-edit``, which passes ``--planner pi``) and has no
+``figo edit <image | edit pack>`` asks whether to edit, reconstruct as SVG,
+or both; edits plan each round in an agent session and ask the user and pi's
+model as they go, so it runs under pi (``/figo-edit``, which passes ``--planner pi``) and has no
 catalog action. ``figo editer show|use`` lists and switches the
 ``[[edit.models]]`` entries like ``figo image`` does the blueprint's.
 """
@@ -41,7 +42,15 @@ def register(commands: Any) -> None:
         "--request",
         help="the first round's request, e.g. \"make the 'Encoder' box light blue\"",
     )
-    edit.add_argument("--planner", choices=("pi",), help=argparse.SUPPRESS)
+    edit.add_argument(
+        "--svg-only",
+        action="store_true",
+        help="reconstruct the image as SVG without editing it, asking nothing",
+    )
+    edit.add_argument("--planner", choices=("pi", "scripted"), help=argparse.SUPPRESS)
+    edit.add_argument(
+        "--script", type=Path, help="the scripted planner's tool calls (offline runs)"
+    )
     edit.set_defaults(handler=_edit)
 
     editer = commands.add_parser(
@@ -61,13 +70,15 @@ def register(commands: Any) -> None:
 def _edit(args: argparse.Namespace) -> int:
     from figo.edit import session
     from figo.edit.pack import EditPack
-    from figo.edit.plan import plan_session
-    from figo.edit.settings import EditSettings
 
-    if args.planner != "pi":
+    scripted = args.planner == "scripted"
+    if scripted and not (args.svg_only and args.script):
+        raise ValueError(
+            "a scripted run reconstructs only: give --svg-only and --script"
+        )
+    if not scripted and args.planner != "pi":
         # The plan session, the judge, and every choice need pi's agent and dialogs.
         raise ValueError("figo edit runs in pi: type /figo-edit <image> there")
-    settings = EditSettings.from_config()  # a broken config fails before any request
     if EditPack.is_pack(args.input):
         pack = EditPack.open(args.input)
     elif (
@@ -77,25 +88,65 @@ def _edit(args: argparse.Namespace) -> int:
     else:
         raise ValueError(f"give a PNG or JPEG file, or an edit pack: {args.input}")
     setup_logging(args.log_level, pack.state_dir / "figo.log")
+    bridge = asker = None
+    if not scripted:
+        from figo.planner.pi import BridgeAsker, connect
 
-    from figo.planner.pi import BridgeAsker, connect, consult
+        bridge, asker = connect(), BridgeAsker()
+        bridge.request(
+            "pack", {"pack": str(pack.root), "progress": {"status": "editing"}}
+        )
+    events = bridge.event if bridge else None
+    mode = session.SVG if args.svg_only else session.ask_mode(asker)
+    summary: dict[str, Any] = {"pack": str(pack.root)}
+    if mode in (session.EDIT, session.BOTH):
+        summary.update(_revise(args, pack, asker, events))
+    if mode in (session.SVG, session.BOTH):
+        summary.update(_reconstruct(args, pack, events))
+    summary["next"] = f'`/figo-edit "{pack.root}"` edits it further'
+    if bridge is not None:
+        bridge.notify("summary", summary)
+    show(fields(summary), summary, images=[pack.current])
+    return 0 if summary.get("svg_status", "passed") == "passed" else 1
 
-    bridge = connect()
-    bridge.request("pack", {"pack": str(pack.root), "progress": {"status": "editing"}})
-    asker = BridgeAsker()
+
+def _revise(args: argparse.Namespace, pack: Any, asker: Any, events: Any) -> dict:
+    """The rounds of edits; what they kept."""
+    from figo.edit import session
+    from figo.edit.plan import plan_session
+    from figo.edit.settings import EditSettings
+    from figo.planner.pi import consult
+
+    settings = EditSettings.from_config()  # a broken config fails before any request
     kept = session.run(
         pack, settings, lambda p, f: consult(p, f, title="Edit check"), asker,
-        plan_session(pack, asker, events=bridge.event),
-        request=args.request, events=bridge.event,
+        plan_session(pack, asker, events=events), request=args.request, events=events,
     )  # fmt: skip
-    summary = {
-        "pack": str(pack.root), "status": "edited", "kept": kept,
-        "image": str(pack.current),
-        "next": f'`/figo-edit "{pack.root}"` edits it further',
+    return {"kept": kept, "image": str(pack.current)}
+
+
+def _reconstruct(args: argparse.Namespace, pack: Any, events: Any) -> dict:
+    """The current version as SVG; where it ended."""
+    from figo.canvas.render import open_renderer
+    from figo.edit import reconstruct
+    from figo.figure.pipeline import AgentOptions
+
+    svg = reconstruct.svg_pack(pack)
+    agent = AgentOptions(
+        planner=args.planner, script=args.script.resolve() if args.script else None
+    )
+    with open_renderer() as renderer:
+        reconstruct.reconstruct(svg, agent, renderer, events=events)
+    result = svg.result
+    return {
+        "svg_pack": str(svg.root),
+        "svg_status": result["status"],
+        "figure": str(svg.source_path),
+        "exports": [str(svg.root / name) for name in result["exports"]],
+        "report": str(svg.report_path),
+        "gate": {"passed": result["verdict"]["passed"],
+                 "counts": result["verdict"].get("counts")},
     }  # fmt: skip
-    bridge.notify("summary", summary)
-    show(fields(summary), summary, images=[pack.current])
-    return 0
 
 
 def _editer(args: argparse.Namespace) -> int:

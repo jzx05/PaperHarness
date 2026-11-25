@@ -507,7 +507,7 @@ def write_spec(
         )
     finally:
         toolkit.close()
-    _record_session(pack, record)
+    record_session(pack, record)
     return record
 
 
@@ -550,7 +550,7 @@ def write_style(
         )
     finally:
         toolkit.close()
-    _record_session(pack, record)
+    record_session(pack, record)
     return record
 
 
@@ -580,10 +580,16 @@ def make_blueprint(
 def ensure_source(pack: Pack, spec: FigureSpec) -> None:
     """Start ``figure.svg`` from the blank template at the spec's aspect ratio,
     with the text face installed in the pack."""
+    start_source(pack, spec.canvas(CANVAS_WIDTH))
+
+
+def start_source(pack: Pack, canvas: tuple[int, int]) -> None:
+    """Start ``figure.svg`` from the blank template on a ``canvas`` of
+    (width, height) units, unless it exists, with the text face installed."""
     install_fonts(pack.root)
     if pack.source_path.is_file():
         return
-    width, height = spec.canvas(CANVAS_WIDTH)
+    width, height = canvas
     values = {
         "canvas_width": width,
         "canvas_height": height,
@@ -669,11 +675,11 @@ def draw(
         )
     finally:
         toolkit.close()
-    _record_session(pack, record)
+    record_session(pack, record)
     return record
 
 
-def _record_session(pack: Pack, record: RunRecord) -> None:
+def record_session(pack: Pack, record: RunRecord) -> None:
     """Keep a one-line summary of the session in ``pack.json`` for the report."""
     verdict = record.verdict or {}
     summary = {

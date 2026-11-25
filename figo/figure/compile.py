@@ -49,8 +49,7 @@ from figo.figure.measure import (
 from figo.figure.naming import MATCH, place_name, share
 from figo.figure.spec import FigureSpec
 from figo.figure.text_metrics import CAP_EM
-from figo.fonts.files import CAP_EM as TERMES_CAP_EM
-from figo.fonts.files import FONT_FAMILY, font_face_css
+from figo.fonts.files import TEXT_FACES, font_face_css
 from figo.ocr import FORMULA, TextBox, words
 from figo.utils.images import encode_png
 from figo.utils.io import write_bytes_atomic
@@ -84,7 +83,7 @@ def plain_label(label: str) -> str:
 
 def compile_layout(
     layout: Layout,
-    spec: FigureSpec,
+    spec: FigureSpec | None,
     pixels: Pixels,
     ocr: list[TextBox],
     *,
@@ -94,7 +93,8 @@ def compile_layout(
 
     Args:
         layout: The frozen layout, in blueprint pixels.
-        spec: The frozen spec: labels, groups, relations.
+        spec: The frozen spec: labels, groups, relations. ``None`` for a
+            reconstruction, where the blueprint's own text names everything.
         pixels: The blueprint.
         ocr: The blueprint's OCR lines.
         canvas: Canvas size in units.
@@ -113,19 +113,34 @@ class _Compiler:
     def __init__(
         self,
         layout: Layout,
-        spec: FigureSpec,
+        spec: FigureSpec | None,
         pixels: Pixels,
         ocr: list[TextBox],
         canvas: tuple[int, int],
     ) -> None:
         self.layout, self.spec, self.pixels, self.ocr = layout, spec, pixels, ocr
+        #: The face all text is set in (Termes unless the layout chose another).
+        self.face = TEXT_FACES[layout.font]
         pixels.calibrate(ocr)
         self.scale = Scale.of(pixels.size, canvas)
         #: Size of text the OCR did not read: about 1/80 of the canvas width.
         self.base = canvas[0] / 80
-        self.labels = {c.id: c.label for c in spec.components} | {
-            g.id: g.label for g in spec.groups
-        }
+        if spec is not None:
+            self.labels = {c.id: c.label for c in spec.components} | {
+                g.id: g.label for g in spec.groups
+            }
+            self.relations = list(spec.relations)
+        else:
+            # No spec: an object is named by its own text, as the layout writes
+            # it or the OCR reads it inside its box; its arrows carry no labels.
+            self.labels = {
+                item.id: " ".join(item.lines) or self._read(box(item.box))
+                for item in layout.nodes
+            } | {
+                g.id: g.title or (self._read(box(g.title_box)) if g.title_box else "")
+                for g in layout.groups
+            }
+            self.relations = []
         self.out = Compiled(svg="")
         #: Placed frames by object id, in canvas units; edges snap onto them.
         self.frames: dict[str, BBox] = {}
@@ -146,12 +161,12 @@ class _Compiler:
                 "viewBox": f"0 0 {width} {height}",
                 "width": str(width),
                 "height": str(height),
-                "font-family": FONT_FAMILY,
+                "font-family": self.face.css,
             },
         )
         self.defs = sub_element(self.root, "defs")
         self.markers = Markers(self.defs)
-        sub_element(self.defs, "style").text = font_face_css()
+        sub_element(self.defs, "style").text = font_face_css(layout.font)
         sub_element(
             self.root, "rect", x=0, y=0, width=width, height=height,
             fill=hex_color(pixels.background),
@@ -199,6 +214,14 @@ class _Compiler:
     # ------------------------------------------------------------------
     # Objects
     # ------------------------------------------------------------------
+
+    def _read(self, region: BBox) -> str:
+        """The OCR lines whose centers lie in ``region``, in reading order."""
+        return " ".join(
+            line.text
+            for line in self.ocr
+            if region.boundary_offset(line.box.cx, line.box.cy) <= 0
+        )
 
     def _parent(self, object_id: str, groups: dict[str, ET.Element]) -> ET.Element:
         """The element of the group the layout puts ``object_id`` in, else the root."""
@@ -355,7 +378,7 @@ class _Compiler:
         # misreading and takes the median.
         widths = [line.width for line in lines if line is not None]
         typical = median_high(widths) if widths else 2 / self.scale.mean
-        relations = self.spec.relations
+        relations = self.relations
         matched = self.structure.match(
             [(r.source, r.target) for r in relations], shown(self.layout)
         )
@@ -375,6 +398,9 @@ class _Compiler:
             # top of other things.
             relation = relation_of.get(index)
             text = plain_label(relation.label) if relation else ""
+            if self.spec is None and edge.label_box:
+                # No spec: the label is the text the blueprint writes there.
+                text = self._read(box(edge.label_box))
             if text and edge.label_box:
                 self._text_in(
                     self.text,
@@ -517,17 +543,17 @@ class _Compiler:
         return found
 
     def _font(self, style: TextStyle, fallback: float) -> float:
-        """The blueprint's measured size in canvas units, for Termes; ``fallback``
-        for text the OCR did not read. There is no minimum: text follows the
-        blueprint.
+        """The blueprint's measured size in canvas units, for the figure's face;
+        ``fallback`` for text the OCR did not read. There is no minimum: text
+        follows the blueprint.
 
-        The measured size is in the blueprint's sans-serif; Termes has smaller
-        capitals per em, so the size is scaled until the capitals are as tall
-        as the blueprint's.
+        The measured size is in the blueprint's sans-serif; the face's capitals
+        may be smaller per em (Termes's are), so the size is scaled until its
+        capitals are as tall as the blueprint's.
         """
         if not style.size:
             return round(fallback, 1)
-        size = style.size * self.scale.mean * CAP_EM / TERMES_CAP_EM
+        size = style.size * self.scale.mean * CAP_EM / self.face.cap_em
         return round(size, 1)
 
     def _text_in(

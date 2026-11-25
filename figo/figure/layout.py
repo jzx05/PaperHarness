@@ -153,6 +153,11 @@ class Layout(Strict):
     implied: list[LayoutImplied] = Field(default_factory=list)
     labels: list[LayoutLabel] = Field(default_factory=list)
     illustrations: list[LayoutIllustration] = Field(default_factory=list)
+    font: Literal["serif", "sans", "sans-modern"] = Field(
+        "serif",
+        description="The face of all text: serif (Termes, Times-like), sans (Arimo, "
+        "Arial-like), or sans-modern (Inter). The figure task keeps serif.",
+    )
 
 
 def load_layout(path: Path) -> Layout:
@@ -188,9 +193,13 @@ def structure(layout: Layout) -> Structure:
 
 
 def layout_problems(
-    layout: Layout, spec: FigureSpec, size: tuple[int, int]
+    layout: Layout, spec: FigureSpec | None, size: tuple[int, int]
 ) -> list[str]:
-    """What keeps a layout from covering the spec on a blueprint of ``size`` pixels."""
+    """What keeps a layout from covering the spec on a blueprint of ``size`` pixels.
+
+    Without a spec (``/figo-edit``'s reconstruction) the layout is the blueprint's
+    own: its nodes and groups need no spec entry, and every edge is its own arrow.
+    """
     width, height = size
     problems = []
 
@@ -203,22 +212,28 @@ def layout_problems(
                 f"{where}: the box {values} leaves the {width} x {height} blueprint"
             )
 
-    def check_entries(kind: str, entries: list, wanted: set[str]) -> None:
+    def check_entries(kind: str, entries: list, wanted: set[str] | None) -> None:
         """One entry per spec id of ``kind``, each with a box on the blueprint."""
         listed = [entry.id for entry in entries]
         for entry in entries:
             check_box(entry.id, entry.box)
+            if wanted is None:
+                continue
             if entry.id not in wanted:
                 problems.append(f"{entry.id} is not a spec {kind}")
         problems.extend(
             f"{missing} has no entry; every spec {kind} needs one"
-            for missing in sorted(wanted - set(listed))
+            for missing in sorted((wanted or set()) - set(listed))
         )
 
-    components, groups = {c.id for c in spec.components}, {g.id for g in spec.groups}
     extras = {extra.id for extra in layout.extras}
-    check_entries("component", layout.nodes, components)
-    check_entries("group", layout.groups, groups)
+    nodes = {node.id for node in layout.nodes}
+    check_entries(
+        "component", layout.nodes, {c.id for c in spec.components} if spec else None
+    )
+    check_entries("group", layout.groups, {g.id for g in spec.groups} if spec else None)
+    components = {c.id for c in spec.components} if spec else nodes
+    groups = {g.id for g in spec.groups} if spec else {g.id for g in layout.groups}
     for extra in layout.extras:
         check_box(extra.id, extra.box)
     for group in layout.groups:
@@ -232,7 +247,7 @@ def layout_problems(
             problems.append(
                 f"{inset} zooms into {module} but holds it; the module sits outside its inset"
             )
-    wanted = [(r.source, r.target) for r in spec.relations]
+    wanted = [(r.source, r.target) for r in spec.relations] if spec else []
     matched = layout_structure.match(wanted, shown(layout))
     problems.extend(
         f"the relation {source} -> {target} has no edge"
@@ -243,7 +258,9 @@ def layout_problems(
         item.id: box(item.box)
         for item in (*layout.nodes, *layout.extras, *layout.groups)
     }
-    for entry in layout.implied:
+    if spec is None and layout.implied:
+        problems.append("implied: there is no spec, so there are no relations to imply")
+    for entry in layout.implied if spec else ():
         problem = implied_problem(
             entry.by, entry.source, entry.target, boxes=boxes,
             parents=layout_structure.parent, zooms=layout_structure.zooms,
@@ -262,7 +279,8 @@ def layout_problems(
         # Extra arrows and arrows to or from an extra are the blueprint's
         # own; any other edge must stand for a relation.
         if (
-            not edge.extra
+            spec is not None
+            and not edge.extra
             and index not in used
             and not {edge.source, edge.target} & extras
         ):

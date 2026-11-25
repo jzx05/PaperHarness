@@ -2,7 +2,7 @@
 name: layout-method-shaped
 description: Method-shaped layout, drawn in the method's own shape, a closed loop, mirrored branches, or a hub with spokes. Use when writing an image prompt for a method with such a shape, or tracing a blueprint drawn in it.
 metadata:
-  phases: spec, draw
+  phases: spec, draw, reconstruct
 ---
 
 # Layout: method-shaped

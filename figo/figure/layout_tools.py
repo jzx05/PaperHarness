@@ -37,6 +37,7 @@ from figo.figure.layout import (
     targets,
 )
 from figo.figure.measure import Pixels
+from figo.fonts.files import install_fonts
 from figo.ocr import load_ocr
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.utils.images import image_size, scale_png
@@ -173,6 +174,8 @@ class LayoutTools:
         """The figure ``layout`` compiles to, on the current source's canvas."""
         pack = self._toolkit.pack
         canvas, _ = canvas_box(parse_tree(pack.read_source()))
+        # The browser measures the figure in its face, which the pack must hold.
+        install_fonts(pack.root, layout.font)
         compiled = compile_layout(
             layout,
             self._toolkit.spec,

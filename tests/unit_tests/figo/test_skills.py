@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from figo.figure.prompts import SKILLS_DIR, phase_skills, with_skills
-from figo.skills import CATALOG_CHARS, SkillTools, catalog, load_skills
+from figo.skills import CATALOG_CHARS, SHARED_DIR, SkillTools, catalog, load_skills
 from tests.unit_tests.helpers import GOOD
 
 
@@ -64,13 +64,16 @@ def test_the_figure_skills_are_listed_in_their_sessions(
 ) -> None:
     from figo.figure.spec_toolkit import SpecToolkit
 
-    every = load_skills(SKILLS_DIR)
+    every = load_skills(SKILLS_DIR) + load_skills(SHARED_DIR)
     # Each skill names itself, says what it is for, and belongs to a session.
     for skill in every:
         assert skill.name == skill.path.name and skill.description
-        assert skill.phases and set(skill.phases) <= {"spec", "style", "draw"}, (
-            skill.name
-        )
+        assert skill.phases and set(skill.phases) <= {
+            "spec",
+            "style",
+            "draw",
+            "reconstruct",
+        }, skill.name
     assert {s.name for s in phase_skills("spec")} >= {"intent", "image-prompt"}
     assert [s.name for s in phase_skills("style")] == ["induce-style", "read-exemplar"]
     assert {"trace-blueprint", "place-icons"} <= {s.name for s in phase_skills("draw")}
@@ -89,12 +92,27 @@ def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
     assert "| frozen | frozen, snowflake" in concepts
 
 
-def test_the_edit_skills_are_the_plan_sessions_own() -> None:
-    from figo.edit.plan import PHASE
-    from figo.edit.plan import SKILLS_DIR as EDIT_SKILLS
+def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
+    from figo.edit import plan, reconstruct
 
-    every = load_skills(EDIT_SKILLS)
-    assert [s.name for s in every] == ["edit-plan"]
-    assert all(s.phases == (PHASE,) and s.description for s in every)
+    every = load_skills(plan.SKILLS_DIR)
+    assert {s.name: s.phases for s in every} == {
+        "edit-plan": (plan.PHASE,),
+        "reconstruct-figure": (reconstruct.PHASE,),
+    }
+    assert all(s.description for s in every)
     # Apart from the figure's: no figure session lists them.
     assert not {s.name for s in load_skills(SKILLS_DIR)} & {s.name for s in every}
+    # A reconstruction lists its own skill and the shared ones: tracing,
+    # icons, and the layout families; a name lives in one folder only.
+    assert {s.name for s in reconstruct.skills()} == {
+        "reconstruct-figure", "trace-blueprint", "place-icons",
+        "layout-method-shaped", "layout-pipeline-inset", "layout-stacked-rows",
+        "layout-stage-panels",
+    }  # fmt: skip
+    names = [
+        s.name
+        for d in (SKILLS_DIR, SHARED_DIR, plan.SKILLS_DIR)
+        for s in load_skills(d)
+    ]
+    assert len(names) == len(set(names))
