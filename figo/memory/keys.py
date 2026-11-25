@@ -11,9 +11,12 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from figo.library.store import Library
-from figo.pack import Pack
+
+if TYPE_CHECKING:
+    from figo.figure.pack import Pack
 
 
 def layout_of(pack: Pack, library: Library | None = None) -> str | None:

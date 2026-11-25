@@ -22,9 +22,8 @@ import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from figo.pack import Pack
 from figo.utils.io import write_json_atomic, write_text_atomic
 
 #: Each evidence folder's record.
@@ -35,6 +34,10 @@ BEFORE, AFTER, DIFF, SPEC = "before.svg", "after.svg", "diff.patch", "figure_spe
 STEPS, FIGURE, LAYOUT = "steps.jsonl", "figure.svg", "layout.json"
 #: Tools whose step replaces the figure rather than fixing part of it.
 WHOLESALE = frozenset({"submit_layout", "restore_revision"})
+
+
+if TYPE_CHECKING:
+    from figo.figure.pack import Pack
 
 
 @dataclass(frozen=True, kw_only=True)

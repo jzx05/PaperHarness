@@ -5,13 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from figo.ask import Asker
 from figo.edit import Emit
 from figo.edit.pack import EditPack
 from figo.edit.revise import PHASE
 from figo.edit.revise.plan import Plan, load_plan
-from figo.edit.revise.plan_tools import PlanToolkit
+from figo.edit.revise.plan_tools import PlanTools
 from figo.edit.revise.prompts import prompts
-from figo.figure.intent import Asker
 
 #: Plans one round: ``(round folder, request, kept edits' summaries, the failed
 #: drawing to replan from or None, how it failed)`` to the confirmed plan, or
@@ -40,7 +40,7 @@ def plan_session(
         lines = read_text(shown.read_bytes())
         run_dir = pack.state_dir / "runs" / f"round{round_dir.name}-plan"
         run_dir.mkdir(parents=True, exist_ok=True)
-        toolkit = PlanToolkit(
+        toolkit = PlanTools(
             root=pack.root, round_dir=round_dir, image=shown, request=request,
             lines=lines, asker=asker, before=pack.current if image else None,
             trace_path=run_dir / "trace.jsonl", events=events,

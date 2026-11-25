@@ -39,10 +39,10 @@ def register(commands: Any) -> None:
 
 def _fill(args: argparse.Namespace) -> int:
     from figo.canvas.render import open_renderer
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.session import fill_session
 
-    run = Run.open(args.run)
+    run = PosterPack.open(args.run)
     setup_logging(args.log_level, run.root / "figo.log")
     from figo.planner.pi import connect
 
@@ -66,16 +66,15 @@ def _fill(args: argparse.Namespace) -> int:
 
 def _print(args: argparse.Namespace) -> int:
     from figo.canvas.render import open_renderer
-    from figo.poster.loop import print_page
-    from figo.poster.pack import Run
+    from figo.poster.fill import print_page
+    from figo.poster.pack import PosterPack
 
-    run = Run.open(args.run)
+    run = PosterPack.open(args.run)
     with open_renderer() as renderer:
         output = print_page(run, renderer)
     if output.error:
         raise ValueError(f"printing failed: {output.error}")
-    pdf = run.root / "poster.pdf"
-    pdf.write_bytes(output.pdf)
+    pdf = run.save_pdf(output.pdf)
     summary = {
         "pdf": str(pdf),
         "pages": len(output.pages),

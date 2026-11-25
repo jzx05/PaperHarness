@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from figo.evaluation import batch
+from figo.evaluation import report as reporting
 
 #: Stands in for `pi --mode rpc`: keeps the prompt it got, asks one question
 #: (the batch must decline it), then clears figo's status as the extension
@@ -146,7 +147,7 @@ def test_the_report_reads_packs_not_claims(isolated_home: Path) -> None:
         json.dumps(judged), encoding="utf-8"
     )
 
-    rows = batch.report(study, "judge-x")
+    rows = reporting.report(study, "judge-x")
     first, second = rows
     assert (first.status, first.refusals, first.review_rounds, first.revisions) == (
         "passed",
@@ -156,10 +157,10 @@ def test_the_report_reads_packs_not_claims(isolated_home: Path) -> None:
     )
     assert (first.agent_s, first.cost_usd, first.score) == (1800, 4.0, 62.5)
     assert second.status == "stopped after spec (timeout)" and second.score is None
-    totals = batch.summary(rows)
+    totals = reporting.summary(rows)
     assert (totals["runs"], totals["passed"], totals["with_result"]) == (2, 1, 1)
     assert totals["mean_score"] == 62.5
-    assert "test_2" in batch.table(rows)
+    assert "test_2" in reporting.table(rows)
 
 
 def test_a_running_batch_is_found_by_its_study_and_stops_between_runs(

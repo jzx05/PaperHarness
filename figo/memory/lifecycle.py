@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from figo.memory.evidence import (
     Evidence,
@@ -23,7 +24,6 @@ from figo.memory.evidence import (
     write,
 )
 from figo.memory.store import Kind, Memory, MemoryStore, memory_id
-from figo.pack import Pack
 
 #: Most evidence one record keeps. Each repair is replayed by every verify
 #: and is about 80 KB in git; ten show a lesson's variety, more repeat it.
@@ -34,6 +34,10 @@ MAX_EVIDENCE = 10
 MAX_CHANGED_LINES = 80
 #: Error messages a new repair record's "Applies when" quotes.
 EXAMPLES = 3
+
+
+if TYPE_CHECKING:
+    from figo.figure.pack import Pack
 
 
 def remember(

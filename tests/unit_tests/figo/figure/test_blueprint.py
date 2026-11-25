@@ -8,6 +8,8 @@ from typing import Any
 
 import pytest
 
+from figo.ask import DefaultAsker
+from figo.canvas.measure import Pixels
 from figo.figure.blueprint import (
     REDRAW,
     BlueprintError,
@@ -16,9 +18,7 @@ from figo.figure.blueprint import (
     prompt_record,
     system_prompt,
 )
-from figo.figure.intent import DefaultAsker
 from figo.figure.layout import Layout, layout_problems
-from figo.figure.measure import Pixels
 from figo.figure.pipeline import ensure_source
 from figo.figure.spec import FigureSpec, load_spec
 from figo.imagegen import ImageResult, ImageSettings

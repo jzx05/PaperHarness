@@ -18,6 +18,7 @@ frozen copy and never learn, so runs with and without memory stay comparable.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from figo.canvas.render import Renderer
 from figo.library.store import Library
@@ -26,8 +27,10 @@ from figo.memory.inbox import drafts
 from figo.memory.keys import layout_of, paper_of
 from figo.memory.lifecycle import add_run, extract
 from figo.memory.store import Kind, Memory, MemoryStore
-from figo.memory.verify import verify
-from figo.pack import Pack
+from figo.memory.verify import ContextFactory, verify
+
+if TYPE_CHECKING:
+    from figo.figure.pack import Pack
 
 
 @dataclass
@@ -41,7 +44,12 @@ class Learned:
 
 
 def learn(
-    store: MemoryStore, pack: Pack, renderer: Renderer, library: Library | None = None
+    store: MemoryStore,
+    pack: Pack,
+    renderer: Renderer,
+    library: Library | None = None,
+    *,
+    context_for: ContextFactory,
 ) -> Learned:
     """Merge what ``pack``'s passed run teaches into ``store`` (see the module)."""
     learned = Learned()
@@ -63,5 +71,5 @@ def learn(
             learned.archived.append(memory.id)
     learned.updated = sorted(set(updated))
     for memory_id in learned.updated:
-        verify(store, store.get(memory_id), renderer)
+        verify(store, store.get(memory_id), renderer, context_for)
     return learned

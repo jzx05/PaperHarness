@@ -33,13 +33,13 @@ from typing import Any
 
 import httpx
 
+from figo.ask import Answer, Asker, Brief, Question
 from figo.figure.exemplars import PRECEDENCE, ExemplarInput, exemplar_inputs
-from figo.figure.intent import Answer, Asker, Brief, Question
+from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec
 from figo.figure.style import StyleInputs, style_inputs
 from figo.imagegen import ImageModel, ImageResult, ImageSettings, generate_image
 from figo.ocr import TextBox, read_text, words
-from figo.pack import Pack
 from figo.utils.clock import now
 from figo.utils.io import (
     read_json,

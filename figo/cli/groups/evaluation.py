@@ -122,6 +122,7 @@ def register(commands: Any) -> None:
 
 def _batch(args: argparse.Namespace) -> int:
     from figo.evaluation import batch
+    from figo.evaluation import report as reporting
     from figo.utils.io import write_json_atomic
 
     study = batch.Study(args.study)
@@ -163,14 +164,14 @@ def _batch(args: argparse.Namespace) -> int:
         judge = Judge.from_config(args.judge or None)
         batch.judge_runs(study, judge, args.repeats)
         judge_model = judge.model
-    rows = batch.report(study, judge_model)
-    totals = batch.summary(rows)
+    rows = reporting.report(study, judge_model)
+    totals = reporting.summary(rows)
     if judge_model is not None:
         totals["judge"] = judge_model
     write_json_atomic(study.root / batch.SUMMARY, totals)
     running = " (running)" if batch.running_pid(study) is not None else ""
     head = {k: v for k, v in totals.items() if k != "rows"}
-    show(f"**{study.name}**{running}\n\n{batch.table(rows)}\n\n{fields(head)}", totals)
+    show(f"**{study.name}**{running}\n\n{reporting.table(rows)}\n\n{fields(head)}", totals)
     return 0
 
 

@@ -101,7 +101,7 @@ def local_name(tag: str) -> str:
 def parse_tree(text: str) -> ET.Element:
     """Parse SVG text into an element tree, keeping comments.
 
-    Semantic edits (``figo/figure/ops.py``) write the tree back with
+    Semantic edits (``figo/figure/object_tools.py``) write the tree back with
     :func:`serialize`, so keeping comments preserves the author's notes.
     """
     parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))

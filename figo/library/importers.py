@@ -16,7 +16,6 @@ from __future__ import annotations
 import io
 import json
 import re
-from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import httpx
@@ -24,6 +23,7 @@ import httpx
 from figo.library.search import contact_sheet
 from figo.library.store import Exemplar, Library
 from figo.library.taxonomy import STRUCTURES, TOPICS
+from figo.planner.base import Consult
 from figo.utils.hub import Pinned, hub_file
 from figo.utils.images import jpeg, scale_png
 from figo.utils.logging import get_logger
@@ -43,10 +43,6 @@ TEXT_CHARS = 2400
 #: Figures labeled per question. Four fill a 2 x 2 sheet, each large enough
 #: that its structure is read from the drawing, not guessed from a thumbnail.
 LABEL_BATCH = 4
-
-#: ``consult(prompt, files) -> answer``, as :data:`figo.planner.base.Consult`.
-Consult = Callable[[str, Mapping[str, bytes]], str]
-
 
 def import_paperbanana_ref(
     library: Library, *, transport: httpx.BaseTransport | None = None

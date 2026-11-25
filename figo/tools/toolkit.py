@@ -30,7 +30,7 @@ import threading
 import time
 import traceback
 from collections import Counter
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -38,8 +38,6 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from figo.memory.store import Memory
-from figo.memory.tools import MemoryTools
 from figo.tools.base import Tool, ToolResult, iter_tools, tool, tool_error
 from figo.tools.common import FileAccess, FileTools
 from figo.utils.logging import get_logger
@@ -154,21 +152,20 @@ class Toolkit:
         #: Calls per tool name. Unknown tools and invalid arguments are rejected
         #: before counting.
         self.tool_counts: Counter[str] = Counter()
-        #: Published memories this session may read (:meth:`use_memory`).
-        self.memory: MemoryTools | None = None
         self.add_tools(iter_tools(FileTools(access)))
         self.add_tool(self.finish)
 
-    def use_memory(self, memories: Sequence[Memory]) -> None:
-        """Let the agent read ``memories``; failing findings with one name it.
-        Without any, ``read_memory`` is not registered."""
-        if memories:
-            self.memory = MemoryTools(memories)
-            self.add_tools(iter_tools(self.memory))
-
     def memory_hints(self, findings: Iterable[Mapping[str, Any]]) -> list[str]:
-        """Lines naming the memories for these findings' failing checks."""
-        return self.memory.hints(findings) if self.memory is not None else []
+        """Lines naming memories for these findings' failing checks; none by default.
+
+        A task that keeps execution memory overrides this, so the base toolkit
+        does not depend on the memory subsystem.
+        """
+        return []
+
+    def memory_snapshot(self) -> dict[str, object] | None:
+        """Which memories this run could read, for the run record; none by default."""
+        return None
 
     # ------------------------------------------------------------------
     # Registration

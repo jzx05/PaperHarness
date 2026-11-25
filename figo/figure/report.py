@@ -10,17 +10,17 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from figo.assets.provenance import Provenance
-from figo.canvas.checks import GATE_CLASSES
-from figo.figure.blueprint import screening_line
-from figo.figure.intent import (
+from figo.ask import (
     load_brief,
     load_questions,
     questions_markdown,
 )
+from figo.assets.provenance import Provenance
+from figo.canvas.checks import GATE_CLASSES
+from figo.figure.blueprint import screening_line
+from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, load_spec, spec_markdown, table_cell
 from figo.figure.style import references_of
-from figo.pack import Pack
 from figo.sources.paper import Paper
 from figo.utils.io import read_json, write_text_atomic
 

@@ -35,7 +35,7 @@
 
 ## 检查（`drawio_check.py`）
 
-导出后，用 **draw.io 官方的查看器**（`viewer-static.min.js`，diagrams.net 嵌入图表用的就是它）在渲染 SVG 的同一个 Chromium 里把 `.drawio` 画出来，再和 SVG 的渲染图按区域对比（复用 `figure/regions.py`）：原图有而导出没有、导出多出来的、颜色不同的区域，记为 warning 写进报告，不进门槛，门槛只判 SVG。
+导出后，用 **draw.io 官方的查看器**（`viewer-static.min.js`，diagrams.net 嵌入图表用的就是它）在渲染 SVG 的同一个 Chromium 里把 `.drawio` 画出来，再和 SVG 的渲染图按区域对比（复用 `canvas/regions.py`）：原图有而导出没有、导出多出来的、颜色不同的区域，记为 warning 写进报告，不进门槛，门槛只判 SVG。
 
 - **查看器和 MathJax 随仓库提交**（2026-11-24 定）：`vendor/drawio/viewer-static.min.js`（版本 32.7.5）和 `vendor/drawio/drawio-mathjax.min.js`（draw.io 打包的 MathJax 4.1.3，自带字体，2.1 MB），都是 Apache-2.0 许可证，按 SHA-256 校验，运行时不联网；页面通过 `DRAW_MATH_URL` 让查看器从仓库目录加载 MathJax。之所以提交进仓库而不是首次使用时下载：diagrams.net 只提供最新版，地址里没有版本号，一旦它更新，新克隆的仓库就再也下不到这个版本。Docker 镜像里也有（`.dockerignore` 不排除 `vendor/`）。换新版本的步骤见 `vendor/drawio/README.md`。
 - **公式也参与对比**：MathJax 随仓库提交（见下），检查时 draw.io 查看器离线排出公式。区域对比的格子太粗（约 25 单位一格），公式大一倍也看不出来，所以另外逐个核对：每个公式在 draw.io 里排出来的框，和原图公式的框（中心偏差、高度）比，偏差超过公式高度的一半就记 warning。

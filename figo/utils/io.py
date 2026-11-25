@@ -1,4 +1,4 @@
-"""JSON reads, and atomic file writes: write a sibling temporary file, then rename over the target.
+"""JSON reads, atomic file writes, and fresh run directory names: write a sibling temporary file, then rename over the target.
 
 A reader sees the old file or the new one, never a partial write. The
 temporary file sits in the target's directory because a rename is atomic only
@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -44,3 +46,20 @@ def write_json_atomic(path: Path, value: Any) -> Path:
 def read_json(path: Path) -> Any:
     """Read a UTF-8 JSON file, the counterpart of :func:`write_json_atomic`."""
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def new_pack_dir(parent: Path, name: str) -> Path:
+    """A fresh ``<YYYYMMDD>-<slug>`` directory under ``parent``.
+
+    The slug keeps ASCII letters, digits, and dashes.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].strip("-")
+    return fresh_dir(parent, f"{time.strftime('%Y%m%d')}-{slug or 'figure'}")
+
+
+def fresh_dir(parent: Path, base: str) -> Path:
+    """``parent / base``, with a numeric suffix if that already exists."""
+    candidate, index = parent / base, 2
+    while candidate.exists():
+        candidate, index = parent / f"{base}-{index}", index + 1
+    return candidate

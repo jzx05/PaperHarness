@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
+from figo.figure.pack import FigureOptions, Pack
 from figo.figure.pipeline import create_pack
 from figo.figure.spec import FigureSpec
 from figo.figure.toolkit import FigureToolkit
-from figo.pack import FigureOptions, Pack
 from tests.unit_tests.fake_planner import FakeBridge, FakePlanner
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, spec_data
 

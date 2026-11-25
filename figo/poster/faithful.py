@@ -11,14 +11,12 @@ rounds are kept in ``faithfulness.json`` (the harness's, not the agent's).
 from __future__ import annotations
 
 import html
-import json
 import logging
 import re
 from collections.abc import Callable, Mapping
-from pathlib import Path
 from typing import Any
 
-from figo.poster.pack import Run
+from figo.poster.pack import PosterPack
 
 logger = logging.getLogger(__name__)
 
@@ -60,18 +58,12 @@ def unsupported(answer: str) -> list[str]:
 
 
 class Faithfulness:
-    def __init__(self, run: Run, consult: Consult | None) -> None:
+    def __init__(self, run: PosterPack, consult: Consult | None) -> None:
         self.run = run
         self.consult = consult
 
-    @property
-    def path(self) -> Path:
-        return self.run.root / "faithfulness.json"
-
     def rounds(self) -> list[dict[str, Any]]:
-        if not self.path.is_file():
-            return []
-        return json.loads(self.path.read_text(encoding="utf-8"))
+        return self.run.faithfulness()
 
     def critique(self) -> str | None:
         """The agent's next message, or ``None`` to let it stop: no paper or
@@ -99,9 +91,7 @@ class Faithfulness:
         else:
             entry["unsupported"] = unsupported(answer)
         rounds.append(entry)
-        self.path.write_text(
-            json.dumps(rounds, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
+        self.run.save_faithfulness(rounds)
         if not entry["unsupported"]:
             return None
         return (

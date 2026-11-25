@@ -16,6 +16,7 @@ from figo.tools import (
     tool,
 )
 from figo.tools.toolkit import MAX_GATE_REFUSALS
+from tests.unit_tests.helpers import GOOD
 
 
 class _Owner:
@@ -211,3 +212,15 @@ def test_an_agent_with_hooked_file_tools_gets_no_duplicates(tmp_path: Path) -> N
         (tmp_path / "run" / "tools.json").read_text(encoding="utf-8")
     )
     assert not set(FILE_TOOLS) & {tool["name"] for tool in published}
+
+
+def test_an_agent_that_keeps_stopping_is_sent_back_until_the_limit(
+    figure_toolkit,
+) -> None:
+    toolkit = figure_toolkit(GOOD.replace('x="390"', 'x="100"'), spec=True)
+    # What pi's settle hook does each time the agent would stop.
+    messages = []
+    while (message := toolkit.before_stop()) is not None:
+        messages.append(message)
+    assert len(messages) == MAX_GATE_REFUSALS
+    assert all("node-a and node-b overlap" in m for m in messages)

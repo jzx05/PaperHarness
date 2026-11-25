@@ -23,9 +23,9 @@ import math
 from dataclasses import dataclass, replace
 from typing import Any
 
+from figo.canvas.colors import hex_color, rgb_color
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import svg_number
-from figo.figure.colors import hex_color, rgb_color
 from figo.figure.parts.common import DIFFERENT, Region, stroke_attrs
 
 #: The outline is looked for this deep into a cell, at most, in pixels.

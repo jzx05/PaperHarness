@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
-from figo.figure.intent import Brief, DefaultAsker, Question
+from figo.ask import Brief, DefaultAsker, Question
 from figo.library.search import contact_sheet, search, search_pool
 from figo.library.store import Exemplar, Library
 from figo.library.taxonomy import Structure, Topic
@@ -51,8 +51,8 @@ from figo.utils.io import (
 )
 
 if TYPE_CHECKING:
-    from figo.figure.intent import Asker
-    from figo.pack import Pack
+    from figo.ask import Asker
+    from figo.figure.pack import Pack
 
 #: Longest side of an exemplar shown to the agent: its palette and drawing
 #: stay readable, and the image stays within what a model takes in one block.

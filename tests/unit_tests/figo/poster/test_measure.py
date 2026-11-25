@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from figo.poster.gate import fill_findings
-from figo.poster.lint import lint_poster
 from figo.poster.measure import canvas_px, print_poster, render_poster
 
 
@@ -114,33 +113,6 @@ def test_a_painted_block_in_the_bottom_padding_is_named(renderer, tmp_path) -> N
         "card 'c' has a painted block 15 px into its bottom padding"
         in fill_findings(cards)
     )
-
-
-def test_lint_names_markup_text_and_image_problems(tmp_path: Path) -> None:
-    (tmp_path / "fig.png").write_bytes(b"")
-    path = tmp_path / "poster.html"
-    path.write_text(
-        """<div data-measure-role="poster">
-<div data-measure-role="card" data-section="method">
-<p>We follow \\cite{vaswani} and set \\(x \\le 1\\).</p>
-<img src="fig.png"><img src="figures/missing.png">
-</div>
-<div data-measure-role="card" data-section="method"><p>TODO results</p></div>
-<script>const s = "\\\\cite{x}";</script>
-</div>""",
-        encoding="utf-8",
-    )
-
-    findings = lint_poster(path)
-
-    assert (
-        'no element has data-measure-role="column"; nothing can be measured' in findings
-    )
-    assert "line 6: card id 'method' repeats line 2" in findings
-    assert any(f.startswith("line 3: leftover text '\\cite'") for f in findings)
-    assert any(f.startswith("line 6: leftover text 'TODO'") for f in findings)
-    assert "line 4: image 'figures/missing.png' does not exist" in findings
-    assert len(findings) == 5
 
 
 def test_the_canvas_comes_from_the_page_rule() -> None:

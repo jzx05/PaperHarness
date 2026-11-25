@@ -14,7 +14,7 @@ import httpx
 import pytest
 
 from figo.figure import pipeline
-from figo.pack import FigureOptions, Pack
+from figo.figure.pack import FigureOptions, Pack
 from figo.sources.acquire import acquire
 from figo.sources.arxiv import ArxivClient, ArxivError
 from figo.sources.inputs import classify_input
@@ -491,7 +491,7 @@ def test_a_pdf_and_an_idea_do_not_need_the_latex_extra(tmp_path: Path) -> None:
         "from pathlib import Path\n"
         f"os.environ['FIGO_HOME'] = {str(tmp_path / 'home')!r}\n"
         "from figo.figure import pipeline\n"
-        "from figo.pack import FigureOptions\n"
+        "from figo.figure.pack import FigureOptions\n"
         f"pack = pipeline.create_pack(Path({str(TOY_PAPER_PATH)!r}), options=FigureOptions(), root=Path({str(tmp_path / 'p')!r}))\n"
         "print('pack ok', pack.paper().title)"
     )

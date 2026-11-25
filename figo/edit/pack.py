@@ -17,6 +17,7 @@ Layout::
         N.png, N-raw.png            attempt N pasted back, and as the model gave it
       .figo/            figo.log; runs/round<N>-plan/: each plan session's
                         prompts, tools, transcript, and result
+      svg/vN/           the figure pack a reconstruction makes of version N
 
 Its metadata is ``edit.json``, not ``pack.json``, so the figure task's
 commands and pickers never take an edit pack for one of theirs.
@@ -28,11 +29,10 @@ from pathlib import Path
 from typing import Any
 
 from figo import __version__
-from figo.pack import new_pack_dir
 from figo.session.history import RevisionHistory
 from figo.tools.common import png_bytes
 from figo.utils.clock import now
-from figo.utils.io import read_json, write_bytes_atomic, write_json_atomic
+from figo.utils.io import new_pack_dir, read_json, write_bytes_atomic, write_json_atomic
 
 META_NAME = "edit.json"
 
@@ -75,6 +75,10 @@ class EditPack:
     @property
     def state_dir(self) -> Path:
         return self.root / ".figo"
+
+    def svg_dir(self, version: int) -> Path:
+        """Where version ``version``'s reconstruction figure pack lives."""
+        return self.root / "svg" / f"v{version}"
 
     @property
     def versions(self) -> list[dict[str, Any]]:

@@ -8,12 +8,12 @@ import json
 import pytest
 from PIL import Image
 
+from figo.ask import Answer
 from figo.canvas.geometry import BBox
 from figo.edit.pack import EditPack
 from figo.edit.revise import session as planning
 from figo.edit.revise.plan import Change, Plan, plan_problems
-from figo.edit.revise.plan_tools import PlanToolkit
-from figo.figure.intent import Answer
+from figo.edit.revise.plan_tools import PlanTools
 from figo.ocr import TextBox
 from figo.utils.images import encode_png
 
@@ -55,12 +55,12 @@ def pack(tmp_path) -> EditPack:
     return EditPack.create(path, tmp_path / "packs")
 
 
-def toolkit(pack: EditPack, asker: Asker) -> PlanToolkit:
-    return PlanToolkit(root=pack.root, round_dir=pack.new_round(), image=pack.current,
+def toolkit(pack: EditPack, asker: Asker) -> PlanTools:
+    return PlanTools(root=pack.root, round_dir=pack.new_round(), image=pack.current,
                        request=REQUEST, lines=LINES, asker=asker)  # fmt: skip
 
 
-def write(kit: PlanToolkit, value: Plan) -> None:
+def write(kit: PlanTools, value: Plan) -> None:
     kit.plan_path.write_text(value.model_dump_json(), encoding="utf-8")
 
 
@@ -235,7 +235,7 @@ def test_a_region_is_enlarged_measured_and_diffed(tmp_path) -> None:
     path = tmp_path / "figure.png"
     path.write_bytes(encode_png(image))
     pack = EditPack.create(path, tmp_path / "packs")
-    kit = PlanToolkit(
+    kit = PlanTools(
         root=pack.root, round_dir=pack.new_round(), image=pack.current,
         request=REQUEST, lines=[TextBox("Encoder", BBox(70, 90, 80, 20), 0.9)],
         asker=Asker(),
@@ -255,7 +255,7 @@ def test_a_region_is_enlarged_measured_and_diffed(tmp_path) -> None:
     ImageDraw.Draw(after).rectangle((60, 60, 100, 100), fill="red")
     attempt = tmp_path / "attempt.png"
     attempt.write_bytes(encode_png(after))
-    fixing = PlanToolkit(
+    fixing = PlanTools(
         root=pack.root, round_dir=pack.new_round(), image=attempt,
         before=pack.current, request=REQUEST, lines=[], asker=Asker(),
     )  # fmt: skip

@@ -36,7 +36,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, TextIO
 
-from figo.figure.intent import Answer, Brief, Question
+from figo.ask import Answer, Brief, Question
 from figo.planner.base import Consult, Planner, PlannerResult, content_blocks
 from figo.planner.helpers import TranscriptWriter, recorded_session
 from figo.tools.toolkit import Toolkit
@@ -292,7 +292,7 @@ class _Recorder:
 
 
 class BridgeAsker:
-    """Put the questions to the user in pi (``figure.intent.Asker``).
+    """Put the questions to the user in pi (``figo.ask.Asker``).
 
     pi answers ``{"option": i}`` for a chosen option (``"default": true`` when
     the user took the recommendation without choosing) or ``{"text": ...}`` for

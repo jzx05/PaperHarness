@@ -23,8 +23,8 @@ from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
+from figo.figure.pack import Pack
 from figo.figure.preferences import strip_header
-from figo.pack import Pack
 from figo.sources.figures import render_graphic
 from figo.tools.common import IMAGE_SUFFIXES, png_bytes
 from figo.utils.config import home_dir

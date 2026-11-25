@@ -153,7 +153,7 @@ class Replies:
         self.questions: list = []
 
     def ask(self, question, *, accepted):
-        from figo.figure.intent import Answer
+        from figo.ask import Answer
 
         self.questions.append(question)
         reply = self.replies.pop(0)

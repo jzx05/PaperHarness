@@ -44,11 +44,11 @@ def _run(tmp_path: Path) -> Path:
 
 
 def test_the_agent_writes_only_cards(renderer, tmp_path: Path) -> None:
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.toolkit import PosterToolkit
 
     run = _run(tmp_path)
-    toolkit = PosterToolkit(Run.open(run), renderer)
+    toolkit = PosterToolkit(PosterPack.open(run), renderer)
     assert toolkit.guard_edit(run / "cards" / "a.html") is None
     for path in ("template.html", "poster_spec.json", "levers.json", "revisions/x"):
         assert "outside allowed" in (toolkit.guard_edit(run / path) or "")
@@ -56,10 +56,10 @@ def test_the_agent_writes_only_cards(renderer, tmp_path: Path) -> None:
 
 
 def test_a_lever_out_of_range_is_refused(renderer, tmp_path: Path) -> None:
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.toolkit import PosterToolkit
 
-    toolkit = PosterToolkit(Run.open(_run(tmp_path)), renderer)
+    toolkit = PosterToolkit(PosterPack.open(_run(tmp_path)), renderer)
     result = toolkit.execute_tool(
         "set_lever", {"target": "a", "lever": "gap", "value": 90.0}
     )
@@ -69,10 +69,10 @@ def test_a_lever_out_of_range_is_refused(renderer, tmp_path: Path) -> None:
 
 def test_the_text_size_is_one_lever_for_the_whole_poster(renderer, tmp_path) -> None:
     from figo.poster.compile import compose
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.toolkit import PosterToolkit
 
-    run = Run.open(_run(tmp_path))
+    run = PosterPack.open(_run(tmp_path))
     toolkit = PosterToolkit(run, renderer)
     refused = toolkit.execute_tool(
         "set_lever", {"target": "a", "lever": "font_scale", "value": 1.1}
@@ -90,7 +90,7 @@ def test_the_text_size_is_one_lever_for_the_whole_poster(renderer, tmp_path) -> 
 
 
 def test_a_fill_passes_once_the_spec_is_met(renderer, tmp_path: Path, offline) -> None:
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.session import fill_session
 
     run = _run(tmp_path)
@@ -106,7 +106,7 @@ def test_a_fill_passes_once_the_spec_is_met(renderer, tmp_path: Path, offline) -
     ]}), encoding="utf-8")  # fmt: skip
 
     offline(script)
-    outcome = fill_session(Run.open(run), renderer)
+    outcome = fill_session(PosterPack.open(run), renderer)
 
     assert outcome["passed"], outcome["findings"]
     assert outcome["gate_refusals"] == 1
@@ -117,10 +117,10 @@ def test_a_fill_passes_once_the_spec_is_met(renderer, tmp_path: Path, offline) -
 
 
 def test_the_prompt_names_the_cards_and_the_skills(tmp_path: Path) -> None:
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.prompts import prompts
 
-    system, user = prompts(Run.open(_run(tmp_path)))
+    system, user = prompts(PosterPack.open(_run(tmp_path)))
     assert "(a, b)" in system and "x.png" in system
     assert "poster-fill" in system and "poster-writing" in system
     assert str(tmp_path / "run") in user
@@ -132,11 +132,11 @@ def _pil() -> None:
 
 
 def test_writes_of_one_response_are_measured_once(renderer, tmp_path: Path) -> None:
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.toolkit import PosterToolkit
 
     run = _run(tmp_path)
-    toolkit = PosterToolkit(Run.open(run), renderer)
+    toolkit = PosterToolkit(PosterPack.open(run), renderer)
     # pi runs a response's writes, then each write's hook: both files are new by
     # the time the first hook measures.
     (run / "cards" / "a.html").write_text(PICTURE + "<p>One.</p>", encoding="utf-8")
@@ -151,7 +151,7 @@ def test_the_faithfulness_review_sends_unsupported_text_back_once_per_state(
     renderer, tmp_path: Path
 ) -> None:
     from figo.poster.faithful import cards_text
-    from figo.poster.pack import Run
+    from figo.poster.pack import PosterPack
     from figo.poster.toolkit import PosterToolkit
 
     root = _run(tmp_path)
@@ -162,7 +162,7 @@ def test_the_faithfulness_review_sends_unsupported_text_back_once_per_state(
         asked.append(dict(files))
         return '- b: "Done." -- not in the paper' if len(asked) == 1 else "NONE"
 
-    run = Run.open(root)
+    run = PosterPack.open(root)
     toolkit = PosterToolkit(run, renderer, consult=consult)
     first = toolkit.critique()
     assert first is not None and '- b: "Done."' in first

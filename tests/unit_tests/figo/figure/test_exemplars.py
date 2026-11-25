@@ -12,12 +12,12 @@ from figo.canvas.geometry import BBox
 from figo.cli.main import main
 from figo.figure.blueprint import make_candidates, screen
 from figo.figure.exemplars import ExemplarTools, Induction, choose_references
+from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.style_tools import StyleTools
 from figo.imagegen import ImageSettings
 from figo.library.store import Exemplar, Library
 from figo.ocr import TextBox
-from figo.pack import Pack
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, Replies
 
 DEMO_SPEC = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))

@@ -11,7 +11,7 @@ What comes from where:
 * positions from the layout, scaled from blueprint pixels to canvas units
   (:class:`~figo.figure.layout.Scale`);
 * fills, outlines, shapes, radii, text sizes and colors, arrow colors and
-  widths from the blueprint's pixels (:mod:`figo.figure.measure`);
+  widths from the blueprint's pixels (:mod:`figo.canvas.measure`);
 * visible text from the layout's ``lines``, else the spec label. Formulas
   (``$...$``) are left out of the text: the agent typesets them with
   ``place_formulas``, which the gate checks.
@@ -34,23 +34,23 @@ from pathlib import Path
 from statistics import median_high
 from typing import Any
 
+from figo.canvas.colors import hex_color, rgb_color
 from figo.canvas.geometry import BBox
-from figo.canvas.svg import SVG_NS, serialize, sub_element, svg_number
-from figo.figure import arrows, crops, shapes
-from figo.figure.arrows import Arrow, Markers, callout_lines, snap
-from figo.figure.colors import hex_color, rgb_color
-from figo.figure.layers import TEXT_LAYER
-from figo.figure.layout import Layout, Scale, box, part_spec, shown, structure
-from figo.figure.measure import (
+from figo.canvas.measure import (
     FrameStyle,
     LineStyle,
     Pixels,
     TextStyle,
 )
+from figo.canvas.svg import SVG_NS, serialize, sub_element, svg_number
+from figo.canvas.text_metrics import CAP_EM, ink_width_em
+from figo.figure import arrows, crops, shapes
+from figo.figure.arrows import Arrow, Markers, callout_lines, snap
+from figo.figure.layers import TEXT_LAYER
+from figo.figure.layout import Layout, Scale, box, part_spec, shown, structure
 from figo.figure.naming import MATCH, place_name, share
 from figo.figure.parts import draw_part
 from figo.figure.spec import FigureSpec
-from figo.figure.text_metrics import CAP_EM, ink_width_em
 from figo.fonts.faces import TEXT_FACES, TextFace, font_face_css
 from figo.ocr import FORMULA, TextBox, words
 from figo.utils.images import encode_png

@@ -7,10 +7,19 @@ tests/
 │   ├── conftest.py        # 隔离的 FIGO_HOME、make_pack、figure_toolkit、measure
 │   ├── helpers.py         # SVG 片段、规格、PDF 的构造工具
 │   └── figo/      # 镜像 figo/ 的模块结构
+│       ├── assets/        # 图标、生成素材、出处
 │       ├── canvas/        # 解析、测量、检查、diff
+│       ├── cli/           # 命令组、catalog、doctor
+│       ├── edit/          # 改图和还原
+│       ├── evaluation/    # 批次、评测、裁判
 │       ├── figure/        # 规格和门槛、两个会话的工具集、流水线（经命令行，用回放 planner）
+│       ├── fonts/         # 字体集和公式
+│       ├── library/       # 范例库的导入、检索、评测
+│       ├── memory/        # 执行记忆
 │       ├── planner/       # planner、pi 通道（BridgeAsker、PiPlanner）
+│       ├── poster/        # 海报
 │       ├── session/
+│       ├── skills/        # 技能目录和阶段列表
 │       ├── sources/       # PDF 抽取和遮挡、idea、草图、素材包
 │       ├── tools/
 │       └── test_imagegen.py   # 生图客户端，走 httpx 的 MockTransport

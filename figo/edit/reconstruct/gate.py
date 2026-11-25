@@ -25,9 +25,9 @@ from dataclasses import dataclass
 
 from figo.canvas.checks import CheckContext, Finding, register_check
 from figo.canvas.geometry import BBox
+from figo.canvas.regions import differences
 from figo.canvas.scene import Scene
 from figo.figure.gate import FigureContext
-from figo.figure.regions import differences
 
 #: Share of the canvas's width or height each edge of an object, and each line
 #: of text, may lie off its place in the original.

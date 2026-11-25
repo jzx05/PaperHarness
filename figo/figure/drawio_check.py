@@ -3,7 +3,7 @@
 The export is drawn by draw.io's own viewer (``viewer-static.min.js``, the
 script diagrams.net embeds diagrams with; :mod:`figo.figure.drawio_engine`)
 in the same Chromium that renders the figure, and the two pictures are
-compared region by region (:func:`figo.figure.regions.differences`): what
+compared region by region (:func:`figo.canvas.regions.differences`): what
 the figure draws and the export lacks, what the export adds, and where the
 colors differ; each typeset formula must also land where the figure's is. The
 findings are warnings for the report; the gate judges the SVG alone.
@@ -14,9 +14,9 @@ from __future__ import annotations
 import math
 
 from figo.canvas.geometry import BBox
+from figo.canvas.regions import differences
 from figo.canvas.render import Renderer
 from figo.figure.drawio_engine import formula_boxes, render
-from figo.figure.regions import differences
 
 #: What each kind of region means here (the figure is the reference).
 MEANINGS = {

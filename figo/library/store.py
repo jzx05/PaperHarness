@@ -63,7 +63,7 @@ class Exemplar:
     origin: dict[str, Any] = field(default_factory=dict)
     review: Review = ""
     #: How the figure is drawn, read once from the picture
-    #: (:func:`figo.library.sources.analyze`); "" until read.
+    #: (:func:`figo.library.importers.analyze`); "" until read.
     analysis: str = ""
 
     @property

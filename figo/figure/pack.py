@@ -23,8 +23,6 @@ read-only to the agent (:meth:`Pack.protected_paths`).
 
 from __future__ import annotations
 
-import re
-import time
 from dataclasses import asdict, dataclass
 from functools import cached_property
 from pathlib import Path
@@ -35,7 +33,7 @@ from figo.session.history import RevisionHistory, sha256
 from figo.sources.paper import Paper
 from figo.utils.clock import now
 from figo.utils.config import run_stamp
-from figo.utils.io import read_json, write_json_atomic, write_text_atomic
+from figo.utils.io import fresh_dir, read_json, write_json_atomic, write_text_atomic
 
 STATE_DIR_NAME = ".figo"
 META_NAME = "pack.json"
@@ -267,7 +265,7 @@ class Pack:
 
     @property
     def answers_path(self) -> Path:
-        """The user's answers to the questions (``figure.intent.Brief``), one
+        """The user's answers to the questions (``figo.ask.Brief``), one
         appended per answer so an interrupted run resumes."""
         return self.input_dir / "brief.json"
 
@@ -402,7 +400,7 @@ class Pack:
 
     def new_run_dir(self, phase: str) -> Path:
         """A fresh ``.figo/runs/<stamp>-<phase>/`` for one agent session."""
-        directory = _fresh_dir(self.runs_dir, f"{run_stamp()}-{phase}")
+        directory = fresh_dir(self.runs_dir, f"{run_stamp()}-{phase}")
         directory.mkdir(parents=True)
         return directory
 
@@ -542,20 +540,3 @@ class Pack:
         ):
             directory.mkdir(parents=True, exist_ok=True)
         return pack
-
-
-def new_pack_dir(parent: Path, name: str) -> Path:
-    """A fresh ``<YYYYMMDD>-<slug>`` directory under ``parent``.
-
-    The slug keeps ASCII letters, digits, and dashes.
-    """
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48].strip("-")
-    return _fresh_dir(parent, f"{time.strftime('%Y%m%d')}-{slug or 'figure'}")
-
-
-def _fresh_dir(parent: Path, base: str) -> Path:
-    """``parent / base``, with a numeric suffix if that already exists."""
-    candidate, index = parent / base, 2
-    while candidate.exists():
-        candidate, index = parent / f"{base}-{index}", index + 1
-    return candidate

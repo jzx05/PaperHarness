@@ -25,9 +25,9 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
+from figo.canvas.colors import hex_color, rgb_color
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import svg_number
-from figo.figure.colors import hex_color, rgb_color
 from figo.figure.parts.common import (
     Region,
     boundaries,

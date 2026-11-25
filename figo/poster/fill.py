@@ -16,11 +16,11 @@ from figo.poster import limits
 from figo.poster.compile import compose
 from figo.poster.gate import judge
 from figo.poster.measure import CardFill, PosterRender, print_poster, render_poster
-from figo.poster.pack import Run
+from figo.poster.pack import PosterPack
 
 
 @dataclass
-class Round:
+class FillRound:
     index: int
     cards: list[CardFill]
     findings: list[str]
@@ -35,7 +35,7 @@ class Round:
         return not self.findings and not self.rejected
 
 
-def run_round(run: Run, renderer: Any) -> Round:
+def run_round(run: PosterPack, renderer: Any) -> FillRound:
     fragments = run.fragments()
     measured, rejected = _measure(run, fragments, renderer)
     gaps = autofit(measured.cards)
@@ -69,10 +69,10 @@ def run_round(run: Run, renderer: Any) -> Round:
     run.save_revision(
         index, fragments, measured.png, [_summary(c) for c in measured.cards]
     )
-    return Round(index, measured.cards, findings, rejected, notes, oscillation(history))
+    return FillRound(index, measured.cards, findings, rejected, notes, oscillation(history))
 
 
-def print_page(run: Run, renderer: Any) -> Any:
+def print_page(run: PosterPack, renderer: Any) -> Any:
     """The current fragments and levers, composed and printed to PDF."""
     page, _ = compose(run.template, run.fragments(), run.levers(), run.figures)
     run.page.write_text(page, encoding="utf-8")
@@ -80,7 +80,7 @@ def print_page(run: Run, renderer: Any) -> Any:
 
 
 def _measure(
-    run: Run, fragments: dict[str, str], renderer: Any
+    run: PosterPack, fragments: dict[str, str], renderer: Any
 ) -> tuple[PosterRender, dict[str, list[str]]]:
     page, rejected = compose(run.template, fragments, run.levers(), run.figures)
     run.page.write_text(page, encoding="utf-8")

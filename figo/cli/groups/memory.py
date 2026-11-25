@@ -93,12 +93,15 @@ def _memory(args: argparse.Namespace) -> int:
 
 
 def _learn(store: Any, packs: list[Path], renderer: Any) -> list[dict[str, Any]]:
+    from figo.figure.gate import replay_context
+    from figo.figure.pack import Pack
     from figo.memory.learn import learn
-    from figo.pack import Pack
 
     rows = []
     for root in packs:
-        learned = learn(store, Pack.open(root.resolve()), renderer)
+        learned = learn(
+            store, Pack.open(root.resolve()), renderer, context_for=replay_context
+        )
         rows.append({"pack": root.name, "updated": learned.updated or "-",
                      "archived": learned.archived or "-"})  # fmt: skip
     return rows
@@ -107,11 +110,14 @@ def _learn(store: Any, packs: list[Path], renderer: Any) -> list[dict[str, Any]]
 def _replay(
     store: Any, ids: list[str], renderer: Any, *, prune: bool
 ) -> list[dict[str, Any]]:
+    from figo.figure.gate import replay_context
     from figo.memory import verify
 
     rows = []
     for memory in [store.get(i) for i in ids] if ids else store.all():
-        replays = (verify.prune if prune else verify.verify)(store, memory, renderer)
+        replays = (verify.prune if prune else verify.verify)(
+            store, memory, renderer, replay_context
+        )
         failed = [r.evidence for r in replays if not r.holds]
         rows.append({"id": memory.id, "status": memory.status if memory.evidence
                      else "deleted", "evidence": len(memory.evidence),

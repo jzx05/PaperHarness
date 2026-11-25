@@ -10,7 +10,7 @@ so the agent cannot end the session without one (``Toolkit.stop_decision``).
 When the user's sketch is a figure in the paper, the agent finds it and crops
 it with ``use_paper_figure`` before submitting the spec.
 
-With an :class:`~figo.figure.intent.Asker`, the session first asks the
+With an :class:`~figo.ask.Asker`, the session first asks the
 user what only they know (:meth:`ask_user`). The questions live in
 ``notes/questions.json`` and every answer lands in ``input/brief.json`` at
 once, so a resumed run picks up at the first unanswered question. Once the
@@ -26,7 +26,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from figo.figure.intent import (
+from figo.ask import (
     Answer,
     Asker,
     Brief,
@@ -35,6 +35,7 @@ from figo.figure.intent import (
     load_questions,
     save_brief,
 )
+from figo.figure.pack import Pack
 from figo.figure.prompts import phase_skills
 from figo.figure.spec import FigureSpec, extract_spec_formulas, load_spec
 from figo.fonts import (
@@ -44,7 +45,6 @@ from figo.fonts import (
     tex_available,
 )
 from figo.imagegen import ImageSettings, same_ratio
-from figo.pack import Pack
 from figo.session.history import sha256
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools, crop_page

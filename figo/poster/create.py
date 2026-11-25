@@ -20,7 +20,7 @@ from typing import Any
 from figo.fonts.faces import FONTS_DIR
 from figo.poster.compile import card_ids
 from figo.poster.crops import crop_figures
-from figo.poster.pack import Run
+from figo.poster.pack import PosterPack
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 # Header placeholders, e.g. {{TITLE}}; card slots are {{CARD:<id>}}.
@@ -40,7 +40,7 @@ def create_run(
     header: Mapping[str, str],
     fragments: Mapping[str, str],
     spec: Mapping[str, Any],
-) -> Run:
+) -> PosterPack:
     """Make the run at ``root``, which must not exist.
 
     Args:
@@ -90,7 +90,7 @@ def create_run(
     (root / "poster_spec.json").write_text(
         json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    return Run.open(root)
+    return PosterPack.open(root)
 
 
 def paper_text(pdf: Path) -> str:

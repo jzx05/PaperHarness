@@ -41,7 +41,7 @@ disagreements with documentation instead of assuming either is correct.
   tool run figo's other commands from its catalog. `pi/voice/` is a second,
   unrelated extension in the same package: pi-voice dictation (`alt+w`,
   `/dictate`), ported from cc-voice. See `docs/pi.md`.
-- `figo/pack.py`: one directory per figure task (inputs, references,
+- `figo/figure/pack.py`: one directory per figure task (inputs, references,
   extraction, spec, blueprint, layout, figure, exports, report, harness state).
 - `figo/sources/`: PDF and idea extraction, masking, sketch crops.
 - `figo/assets/`: local assets, independent of the figure task: vector
@@ -49,13 +49,13 @@ disagreements with documentation instead of assuming either is correct.
   build` makes from pinned sets), isolated pictures drawn by an image model with
   their background cleared, and their provenance.
 - `figo/edit/`: editing an existing image (`/figo-edit`, `docs/edit.md`): the
-  shared pack (`edit.json`, versions, rounds) and the user's rounds
-  (`rounds.py`); `revise/`, one round from request to a checked repaint
-  (plan, its tools and session and prompts, the gpt-image models of
-  `[[edit.models]]`, pasting back, the gate, the pipeline); and
-  `reconstruct/`, which redraws an image as SVG in a figure pack of its own
-  with no spec, held to the original. Both stages' skills are in
-  `figo/edit/skills/`.
+  shared pack (`edit.json`, versions, rounds), the user's rounds
+  (`rounds.py`), and the flow (`pipeline.py`); `revise/`, one round from
+  request to a checked repaint (plan, its tools and session and prompts, the
+  gpt-image models of `[[edit.models]]`, pasting back, the gate, the
+  pipeline); and `reconstruct/`, which redraws an image as SVG in a figure
+  pack of its own with no spec, held to the original. Both stages' skills are
+  in `figo/edit/skills/`.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
@@ -64,10 +64,12 @@ disagreements with documentation instead of assuming either is correct.
   inbox, a passed run merges automatically, a record's level is counted
   from its evidence (repairs replayed by today's checks), and runs read
   theirs by key (`read_memory`).
-- `figo/session/`: revision history and the agent-session runner (stopping a
-  run is pi's `/figo-stop`; there is no event file or stop flag).
-- `figo/evaluation/`: run records, and judging figures against
-  PaperBanana-Bench originals with the configured judge (`figo eval`).
+- `figo/session/`: revision history, the run record, and the agent-session
+  runner (stopping a run is pi's `/figo-stop`; there is no event file or
+  stop flag).
+- `figo/evaluation/`: judging figures against PaperBanana-Bench originals
+  with the configured judge (`figo eval`), and running unattended batches
+  (`figo batch`).
 - `figo/cli/`: the `figo` command. Each group in `cli/groups/` holds its
   parsers, handlers (reporting through `cli/output.py`: Markdown, or JSON
   with `--json`), and the actions pi offers (`cli/catalog.py`: level, effect,

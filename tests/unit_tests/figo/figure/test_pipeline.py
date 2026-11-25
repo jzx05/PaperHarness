@@ -9,7 +9,7 @@ import pytest
 
 from figo.cli.groups import figure as figure_cli
 from figo.cli.main import main
-from figo.pack import Pack
+from figo.figure.pack import Pack
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER
 
 SCRIPT = DEMO_DIR / "script.json"
@@ -274,8 +274,8 @@ api_key = "k"
 
 
 def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, cli) -> None:
+    from figo.ask import DefaultAsker
     from figo.cli.main import build_parser
-    from figo.figure.intent import DefaultAsker
     from figo.planner.pi import BridgeAsker
 
     root = tmp_path / "pack"

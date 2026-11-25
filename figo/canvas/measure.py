@@ -1,4 +1,4 @@
-"""Styles measured from the blueprint's pixels, so the SVG does not guess them.
+"""Styles measured from an image's pixels, so the SVG does not guess them.
 
 The agent says *what* is where (``layout.json``); this module reads *how it
 looks* off the image: the fill and outline of each frame, its corner radius,
@@ -19,11 +19,11 @@ from functools import reduce
 from statistics import mean, median, pstdev
 from typing import Any
 
+from figo.canvas.colors import hex_color
+from figo.canvas.fills import SHADOW_REACH, Gradient, Shadow, gradient, shadow
 from figo.canvas.geometry import BBox
-from figo.figure.colors import hex_color
-from figo.figure.fills import SHADOW_REACH, Gradient, Shadow, gradient, shadow
-from figo.figure.outline import fit_outline
-from figo.figure.text_metrics import estimates, is_prose, line_size, stem
+from figo.canvas.outline import fit_outline
+from figo.canvas.text_metrics import estimates, is_prose, line_size, stem
 from figo.ocr import TextBox
 from figo.utils.images import encode_png, open_rgb
 
@@ -57,7 +57,7 @@ OUTLINE_REACH, OUTLINE_SHARE = 0.006, 0.6
 #: and ends.
 FILL_BAND = (8, 20)
 #: Share of the boxed region a frame's silhouette must span to be read as
-#: its shape; less is its contents (:func:`~figo.figure.outline.fit_outline`).
+#: its shape; less is its contents (:func:`~figo.canvas.outline.fit_outline`).
 FRAME_SPAN = 0.8
 #: Shortest dash and gap, in pixels, and how much dash lengths may vary
 #: (standard deviation over mean): shorter or looser runs are noise, a
@@ -93,7 +93,7 @@ class FrameStyle:
     shape: str = "rounded"
     #: Corners of a ``traced`` outline, in blueprint pixels.
     outline: list[tuple[float, float]] | None = None
-    #: Depth (:mod:`figo.figure.fills`); ``None`` when flat.
+    #: Depth (:mod:`figo.canvas.fills`); ``None`` when flat.
     gradient: Gradient | None = None
     shadow: Shadow | None = None
 
@@ -278,7 +278,7 @@ class Pixels:
         of pixels that differ from both the background and the fill is the
         outline. The box snaps to the median edge of each side. ``auto`` and
         ``traced`` shapes are read off the frame's silhouette
-        (:func:`~figo.figure.outline.fit_outline`).
+        (:func:`~figo.canvas.outline.fit_outline`).
         """
         import numpy as np
 

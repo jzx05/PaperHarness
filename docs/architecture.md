@@ -40,13 +40,13 @@
 | 组件 | 职责 | 代码 | 以后 |
 |---|---|---|---|
 | Pipeline | 把一个素材包从输入推到交付；每一步的结果写进 `pack.json`，中断后能接着跑 | `figure/pipeline.py`、`figure/report.py`、`cli/main.py` | M6 修订和变体 |
-| Pack | 一次任务一个目录：布局、元数据、状态、只读范围 | `pack.py` | M2 并发读写 |
-| Input pipeline | 判断输入是什么；PDF 按节抽文字、每页渲染成图；LaTeX 工程读成章节、图注、作者和图片文件；arXiv 下载和缓存；测评时遮住原方法图；idea；草图 | `sources/`：`inputs.py`、`acquire.py`、`paper.py`、`tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_input.py`、`arxiv.py` | M3 的嵌图和 PDF 精确裁图 |
+| Pack | 一次任务一个目录：布局、元数据、状态、只读范围 | `figure/pack.py` | M2 并发读写 |
+| Input pipeline | 判断输入是什么；PDF 按节抽文字、每页渲染成图；LaTeX 工程读成章节、图注、作者和图片文件；arXiv 下载和缓存；测评时遮住原方法图；idea；草图 | `sources/`：`inputs.py`、`acquire.py`、`paper.py`、`tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_pack.py`、`arxiv.py` | M3 的嵌图和 PDF 精确裁图 |
 | Spec | 图规格的字段和校验；冻结后只读 | `figure/spec.py`、`figure/spec_tools.py` | — |
 | Image model | gpt-image（OpenAI 兼容，任意合法尺寸）和 Gemini（比例档位）两种接口；记下出处 | `imagegen.py` | M5 局部素材、透明背景 |
 | Blueprint | 候选：每个模型 × 每个版式方向各出一张，完整提示词存成 txt；OCR 初筛；挑选、以图改图、重画；选定的复制成 `blueprint.png` | `figure/blueprint.py`、`ocr.py` | M4 风格参考图作为输入图 |
-| Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具；细看一块区域的 `compare_region` / `measure_region`；零件（网格、叠层、圆柱）从像素量完画成矢量，`parts` 和 `trace_part` | `figure/layout.py`、`figure/measure.py`、`figure/compile.py`、`figure/layout_tools.py`、`figure/detail_tools.py`、`figure/parts/` | 测渐变和阴影 |
-| Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py` | — |
+| Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具；细看一块区域的 `compare_region` / `measure_region`；零件（网格、叠层、圆柱）从像素量完画成矢量，`parts` 和 `trace_part` | `figure/layout.py`、`canvas/measure.py`、`figure/compile.py`、`figure/layout_tools.py`、`figure/detail_tools.py`、`figure/parts/` | 测渐变和阴影 |
+| Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py`、`session/run_record.py` | — |
 | Planner adapter | 驱动 agent：pi 用事件钩子执行三条强制规则 | `planner/` | — |
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |
 | Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/canvas_tools.py`、`figure/object_tools.py`、`figure/gate.py` | M4 图标和评审 |

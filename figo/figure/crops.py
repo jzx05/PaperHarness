@@ -17,8 +17,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from figo.canvas.colors import rgb_color
 from figo.canvas.geometry import BBox
-from figo.figure.colors import rgb_color
 
 #: RGB distance under which a pixel has an arrow's color, and above which a
 #: pixel in a text box is ink.

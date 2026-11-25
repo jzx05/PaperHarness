@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from figo.figure.pack import DELIVERABLES
 from figo.imagegen import parse_ratio
-from figo.pack import DELIVERABLES
 from figo.sources.paper import Mask
 
 

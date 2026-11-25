@@ -13,7 +13,7 @@ The protocol follows PaperBanana (``utils/eval_toolkits.py`` @ 9ceea03):
 - Scores: Model 100, Human 0, anything else 50, averaged over repeats.
 
 Only the ``test`` split is judged; the library holds ``ref``
-(:mod:`figo.library.sources`). The split is read from the pinned
+(:mod:`figo.library.importers`). The split is read from the pinned
 dataset file, so the method text, caption, and figure are the published ones.
 :func:`write_ideas` turns its items into the idea files a run starts from.
 """

@@ -6,11 +6,12 @@ Revise stage, inner to outer:
 - :mod:`~figo.edit.revise`: the revise stage, from the request to a checked
   repaint (its plan, tools, prompts, session, pixels, gate, pipeline, models).
 - :mod:`~figo.edit.rounds`: the rounds with the user.
+- :mod:`~figo.edit.pipeline`: the flow: whether to edit, reconstruct, or both.
 
 Reconstruct stage:
 
 - :mod:`~figo.edit.reconstruct`: the image redrawn as SVG, with no spec
-  (its gate, prompts, and pipeline).
+  (its gate, prompts, session, and pipeline).
 """
 
 from collections.abc import Callable

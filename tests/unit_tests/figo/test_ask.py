@@ -8,7 +8,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from figo.figure.intent import (
+from figo.ask import (
     MAX_QUESTIONS,
     Brief,
     DefaultAsker,
@@ -272,7 +272,7 @@ def test_a_resumed_spec_session_is_told_what_was_already_answered(make_pack) -> 
     brief = Brief()
     # The user's own words may contain what looks like a template placeholder.
     brief.record(
-        __import__("figo.figure.intent", fromlist=["Answer"]).Answer(
+        __import__("figo.ask", fromlist=["Answer"]).Answer(
             "q-aspect", "wide, about {{2.4}}", option=None
         )
     )
