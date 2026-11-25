@@ -13,7 +13,7 @@
 
 ```mermaid
 flowchart TD
-    U["/figo-paper (pi)"] --> X["pi/figo/index.ts: 启动 figo 子进程<br/>figo new|resume --planner pi"]
+    U["/figo-paper (pi)"] --> X["pi/figo/index.ts: 启动 figo 子进程<br/>figo new|resume"]
     X <-->|JSON-lines (fd 1 复制出的协议通道)| P["figo/planner/pi.py"]
     P --> R["figo/figure/pipeline.py: run()"]
     R --> A["A 建 pack 与抽取"]
@@ -47,8 +47,8 @@ flowchart TD
 `/figo-paper` 的分支：
 
 1. 无参数：`pickInput`，选一个已有 pack 续跑，或输入论文 / 想法。
-2. 参数是含 `pack.json` 的目录：先切到 `pack.json` 里记录的 `pi_session`，再运行 `figo resume <path> --planner pi`。
-3. 其他：`figo new <input> [选项] --planner pi`。
+2. 参数是含 `pack.json` 的目录：先切到 `pack.json` 里记录的 `pi_session`，再运行 `figo resume <path>`。
+3. 其他：`figo new <input> [选项]`。
 
 figo 可执行文件的查找顺序：环境变量 `FIGO_BIN`，`.venv/bin/figo`，PATH 里的 `figo`。pi 固定 1.6.0，`figo doctor` 会检查版本。
 
@@ -68,7 +68,7 @@ pi 事件和它们做的事：
 
 ## 3. Python 侧与协议（`figo/planner/pi.py`）
 
-CLI 入口是 `figo/cli/groups/figure.py` 的 `_run`（`:222`）。`--planner pi` 在 stdin 是终端时被拒绝（它只能作为 pi 的子进程）。
+CLI 入口是 `figo/cli/groups/figure.py` 的 `_run`（`:222`）。它在 stdin 是终端时被拒绝（这几个命令只能作为 pi 的子进程运行）。
 
 线格式：每行一个 JSON。请求 `{"id","method","params"}`，回复 `{"id","result"}` 或 `{"id","error"}`；通知 `{"method","params"}`。`connect()` 把 fd 1 复制出来当协议通道，再把 fd 1 指向 stderr，这样误打印的内容不会破坏协议流。
 
@@ -84,7 +84,7 @@ figo → pi：
 
 pi → figo（仅会话期间，由 `_handlers(toolkit)` 应答）：`call_tool`（`toolkit.execute_tool`）、`guard`（`guard_read` / `guard_edit`）、`after_edit`（`toolkit.after_edit`）、`before_stop`（`toolkit.before_stop`）。
 
-planner 清单在 `figo/planner/registry.py`：`pi`（默认）和 `scripted`（离线重放，没有视觉评审，因为只有 `PiPlanner` 提供 consultant）。共享运行时在 `figo/planner/runtime.py`（`recorded_session`）。
+planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `PiPlanner`，没有注册表。共享运行时在 `figo/planner/helpers.py`（`recorded_session`）。
 
 ## 4. 各阶段
 
@@ -169,7 +169,7 @@ planner 清单在 `figo/planner/registry.py`：`pi`（默认）和 `scripted`（
 
 - 代码：`figo/figure/review.py`（`Review`、`ConsultReviewer`、`answer_review`、`MAX_REVIEW_ROUNDS = 3`、`MAX_POINTS = 6`）。由 `FigureToolkit.critique`（`toolkit.py:396`）调用，`Toolkit._critique_passed` 在产物已通过硬门后触发，无论 agent 调 `finish` 还是自己停下。
 - 评审者是经 pi 发出的一次全新 `consult`（pi 当前选中的模型），只看最新渲染和 spec，看不到 blueprint、历史和 SVG。
-- 只有重要意见退回 agent，agent 用 `answer_review` 回复（已修，或带理由拒绝）；次要意见进报告。轮次存在 `pack.review_rounds`（`pack.json`）。`scripted` 下没有评审。
+- 只有重要意见退回 agent，agent 用 `answer_review` 回复（已修，或带理由拒绝）；次要意见进报告。轮次存在 `pack.review_rounds`（`pack.json`）。回放运行没有评审。
 
 ### H. 交付与导出
 
