@@ -24,13 +24,11 @@ CHUNK = 1 << 20
 
 
 class Pinned(NamedTuple):
-    #: The repository, e.g. ``dwzhu/PaperBananaBench``.
+    #: The dataset, e.g. ``dwzhu/PaperBananaBench``.
     dataset: str
     revision: str
     name: str
     sha256: str
-    #: Where the repository lives on the Hub: ``datasets`` or ``models``.
-    kind: str = "datasets"
 
 
 def hub_path(pinned: Pinned, transport: httpx.BaseTransport | None = None) -> Path:
@@ -39,12 +37,10 @@ def hub_path(pinned: Pinned, transport: httpx.BaseTransport | None = None) -> Pa
     Raises:
         RuntimeError: If it cannot be downloaded intact.
     """
-    repo, revision, name, digest, kind = pinned
+    repo, revision, name, digest = pinned
     endpoint = os.environ.get("HF_ENDPOINT", "https://huggingface.co").rstrip("/")
-    # A model's URL has no kind in it; a dataset's does.
-    where = repo if kind == "models" else f"{kind}/{repo}"
     return pinned_download(
-        f"{endpoint}/{where}/resolve/{revision}/{name}", digest, name,
+        f"{endpoint}/datasets/{repo}/resolve/{revision}/{name}", digest, name,
         transport=transport, hint="set HF_ENDPOINT to a mirror",
     )  # fmt: skip
 
