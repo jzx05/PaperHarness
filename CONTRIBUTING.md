@@ -19,6 +19,7 @@ pre-commit install
 - **改动聚焦**：功能、重构、全仓清理分开提交。
 - **精简可读**：一个模块只做一件事，命名直白，控制流直接，不为假想的需求加选项。设计不再需要的代码直接删掉，不留开关。
 - **代码放对位置**：方法图专属的放在 `figo/figure/`，通用的放在 `figo/` 下职责匹配的模块。修改共享接口前，先检查所有调用方和子类。
+- **按角色命名模块**：三个任务包（`figure`、`edit`、`poster`）的名字都按角色来，一张表在 [AGENTS.md](AGENTS.md) 的「Module names」：`pack.py`（状态目录和读写）、`spec.py` / `plan.py`（冻结的输入）、`compile.py`（确定性的输入到产物）、`measure.py`（测量）、`gate.py`（决定过不过的发现）、`toolkit.py` 和 `<阶段>_tools.py`（agent 的工具）、`prompts.py`（提示词）、`session.py`（一个 agent 阶段的运行）、`pipeline.py`（不是单个 agent 会话的流程）、`rounds.py`（用户的多轮）、`report.py` / `feedback.py`（事后给人看 / 回给 agent 的），只做一样东西的阶段模块按那样东西命名（`blueprint.py`、`crops.py`）。一个包有多个阶段就按阶段拆子包（`edit/revise/`、`edit/reconstruct/`），共用的留在根上。同一个角色不留第二个名字：`checks.py` 就是 `gate.py`，`spec_toolkit.py` 就是 `spec_tools.py`。
 - **可选依赖在使用处导入**：Playwright、PyMuPDF 都在用到的地方导入，保证 `import figo` 和 `--help` 在只装核心依赖时也能工作。
 - **Linux 优先**：
   - 文本文件一律显式用 UTF-8 读写，路径用 `pathlib`，并支持中文路径。
