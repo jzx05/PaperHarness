@@ -53,7 +53,7 @@ from figo.tools.common import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
 
-class SpecToolkit(Toolkit):
+class SpecTools(Toolkit):
     """Tools and judgement for writing and freezing ``figure_spec.json``."""
 
     def __init__(

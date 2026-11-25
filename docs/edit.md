@@ -140,7 +140,7 @@ api_key = "..."
 - `layout_problems` 和编译器接受没有 spec：节点、分组不用对应 spec，所有连线都算图里自己的；没有 spec 时，节点的名字取 `lines` 或框里 OCR 读到的字，分组标题取 `title_box` 里的字，连线标签取 `label_box` 里的字。
 - `FigureToolkit` 可以传入自己的检查列表和检查上下文。
 - `start_source` 按画布尺寸起空白图（`ensure_source` 改为调用它）；`record_session` 改成公开的。
-- 报告认识 `image` 这种输入；`Layout.font` 和三套字体（`figo/fonts/files.py` 的 `TEXT_FACES`）。
+- 报告认识 `image` 这种输入；`Layout.font` 和三套字体（`figo/fonts/faces.py` 的 `TEXT_FACES`）。
 
 ## 评测
 

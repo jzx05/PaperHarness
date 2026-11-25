@@ -37,7 +37,6 @@ from typing import Any
 from figo.canvas.geometry import BBox
 from figo.canvas.svg import SVG_NS, serialize, sub_element, svg_number
 from figo.figure import arrows, crops, shapes
-from figo.figure.arial import ink_width_em
 from figo.figure.arrows import Arrow, Markers, callout_lines, snap
 from figo.figure.colors import hex_color, rgb_color
 from figo.figure.layers import TEXT_LAYER
@@ -51,8 +50,8 @@ from figo.figure.measure import (
 from figo.figure.naming import MATCH, place_name, share
 from figo.figure.parts import draw_part
 from figo.figure.spec import FigureSpec
-from figo.figure.text_metrics import CAP_EM
-from figo.fonts.files import TEXT_FACES, TextFace, font_face_css
+from figo.figure.text_metrics import CAP_EM, ink_width_em
+from figo.fonts.faces import TEXT_FACES, TextFace, font_face_css
 from figo.ocr import FORMULA, TextBox, words
 from figo.utils.images import encode_png
 from figo.utils.io import write_bytes_atomic

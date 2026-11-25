@@ -1,7 +1,7 @@
 """Exemplars for one figure: per layout direction, a set of library figures
 and the style they share.
 
-A style session runs after the spec is frozen (:class:`StyleTools`). For
+A style session runs after the spec is frozen (:class:`ExemplarTools`). For
 each direction the agent searches the library (:mod:`figo.library`) with
 that direction's layout, keeps a set of figures of one structure, compares
 them (``compare_exemplars``), and writes the style they share as a
@@ -219,7 +219,7 @@ def _bullets(items: list[str]) -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
-class StyleTools:
+class ExemplarTools:
     """The style session's tools: ``find_exemplars``, ``view_exemplar``,
     ``compare_exemplars``, and ``induce_style``."""
 

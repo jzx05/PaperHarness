@@ -44,7 +44,7 @@ PROTECTED_ATTRIBUTES = {"id", "ph-idx"}
 
 
 class FormulaPlacement(BaseModel):
-    """Where one formula goes, for :meth:`FigureOps.place_formulas`."""
+    """Where one formula goes, for :meth:`ObjectTools.place_formulas`."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -79,7 +79,7 @@ def parse_fragment(root: ET.Element, text: str) -> ET.Element:
     return ET.fromstring(wrapper)[0]
 
 
-class FigureOps:
+class ObjectTools:
     """Edit operations on the source of a figure toolkit's pack."""
 
     def __init__(self, toolkit: FigureToolkit) -> None:

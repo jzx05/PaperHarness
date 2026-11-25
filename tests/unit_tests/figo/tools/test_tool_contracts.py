@@ -95,9 +95,9 @@ def test_nested_arguments_are_spelled_out_in_place() -> None:
     assert item == {"description": "Across, from the left.", "type": "integer"}
     assert schema["properties"]["anchor"]["properties"]["x"]["type"] == "integer"
     # The spec session's nested tool reaches the agent spelled out too.
-    from figo.figure.exemplars import StyleTools
+    from figo.figure.exemplars import ExemplarTools
 
-    use = next(t for t in iter_tools(StyleTools) if t.name == "induce_style")
+    use = next(t for t in iter_tools(ExemplarTools) if t.name == "induce_style")
     assert "$ref" not in str(use.input_schema)
 
 

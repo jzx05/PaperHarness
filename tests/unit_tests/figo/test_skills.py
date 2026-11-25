@@ -62,7 +62,7 @@ def test_a_path_outside_the_skill_points_to_the_file_tool(tmp_path: Path) -> Non
 def test_the_figure_skills_are_listed_in_their_sessions(
     make_pack, figure_toolkit
 ) -> None:
-    from figo.figure.spec_tools import SpecToolkit
+    from figo.figure.spec_tools import SpecTools
 
     every = load_skills(SKILLS_DIR) + load_skills(SHARED_DIR)
     # Each skill names itself, says what it is for, and belongs to a session.
@@ -80,7 +80,7 @@ def test_the_figure_skills_are_listed_in_their_sessions(
     # One mechanism for every backend: the catalog in the prompt, read_skill to load.
     assert "- `trace-blueprint`:" in with_skills("SYSTEM", "draw")
     pack = make_pack()
-    assert "read_skill" in SpecToolkit(pack=pack, paper=pack.paper()).tool_names()
+    assert "read_skill" in SpecTools(pack=pack, paper=pack.paper()).tool_names()
     assert "read_skill" in figure_toolkit(GOOD).tool_names()
 
 

@@ -42,7 +42,7 @@
 
 - **做法**：`preferences/liked/` 里你喜欢的图，用调色板（12 个色相 × 浅色和鲜艳两档，共 24 个占比）和库里每张图的调色板比距离，再和文字排名按 RRF 融合（权重 0.5）。在你标过的 140 张上 AUC 只有 0.61；明暗、留白、墨迹、边缘密度、描边粗细都试过，信号更弱。
 - **为什么删**：喜欢的图本来就来自范例库，离自己的配色距离是 0，会被稳定地排到最前。最近两个真实运行里，各方向的集合都混进了 `liked/` 里的原图（如 `2406.04339`、`ref_13`），各方向风格趋同。
-- **现在**：`find_exemplars` 只按文字和版式排（`search()` 没有 `liked` 参数，评测里也只剩 `bm25`）。`liked/` 改由 `figo/figure/liked.py` 在每次运行开头读一遍，写成 `preferences.md` 里的几句话。`figo library index` 和库里的 `palette` 字段还在，没有任何排序用它。
+- **现在**：`find_exemplars` 只按文字和版式排（`search()` 没有 `liked` 参数，评测里也只剩 `bm25`）。`liked/` 改由 `figo/figure/preferences.py` 在每次运行开头读一遍，写成 `preferences.md` 里的几句话。`figo library index` 和库里的 `palette` 字段还在，没有任何排序用它。
 
 ## 以后可以做的
 

@@ -11,9 +11,9 @@ import pytest
 from figo.canvas.geometry import BBox
 from figo.cli.main import main
 from figo.figure.blueprint import make_candidates, screen
-from figo.figure.exemplars import Induction, StyleTools, choose_references
+from figo.figure.exemplars import ExemplarTools, Induction, choose_references
 from figo.figure.spec import FigureSpec, load_spec
-from figo.figure.style_tools import StyleToolkit
+from figo.figure.style_tools import StyleTools
 from figo.imagegen import ImageSettings
 from figo.library.store import Exemplar, Library
 from figo.ocr import TextBox
@@ -84,10 +84,10 @@ def test_the_search_ignores_the_users_liked_pictures(
     make_pack, tmp_path, isolated_home: Path
 ) -> None:
     """Liked figures come from the library, so ranking by them brought the same few
-    back every run: they only feed preferences.md (figo.figure.liked)."""
+    back every run: they only feed preferences.md (figo.figure.preferences)."""
 
     def first() -> str:
-        tools = StyleTools(make_pack(DEMO_SPEC), _library(tmp_path), own_paper="",
+        tools = ExemplarTools(make_pack(DEMO_SPEC), _library(tmp_path), own_paper="",
                            directions=1)  # fmt: skip
         found = tools.find_exemplars("stage cards", structure="stage_panels")
         return found.data["exemplars"][0]["id"]
@@ -101,7 +101,7 @@ def test_the_search_ignores_the_users_liked_pictures(
 
 def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) -> None:
     pack = make_pack(DEMO_SPEC)
-    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=1)
+    tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
     compared = tools.compare_exemplars(PANELS)
     assert compared.images and len(compared.data["exemplars"]) == 6
     assert tools.compare_exemplars(["a/nope"]).is_error
@@ -130,7 +130,7 @@ def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) ->
 def test_the_set_and_its_contract_are_kept_in_the_pack(make_pack, tmp_path) -> None:
     pack = make_pack(DEMO_SPEC)
     library = _library(tmp_path)
-    toolkit = StyleToolkit(pack=pack, library=library, own_paper="", directions=1)
+    toolkit = StyleTools(pack=pack, library=library, own_paper="", directions=1)
     assert not toolkit.verdict().passed
     assert "direction(s) 1 have no style" in toolkit.verdict().findings[0]["message"]
     result = toolkit.execute_tool("induce_style", {"sets": [_induction()]})
@@ -164,7 +164,7 @@ def test_each_direction_sends_its_own_contract_and_reference(
         "Stage panels: the same content in three side-by-side framed panels.",
     ]}  # fmt: skip
     pack = make_pack(spec)
-    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=2)
+    tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=2)
     second = _induction(2)
     assert not tools.induce_style(
         [Induction(**_induction()), Induction(**second)]
@@ -202,7 +202,7 @@ def test_the_users_own_style_wins_over_the_shared_one(
         (isolated_home / "preferences" / "preferences.md").write_text(
             "Serif labels; thick dark outlines.", encoding="utf-8"
         )
-    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=1)
+    tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
     tools.induce_style([Induction(**_induction())])
     choose_references(pack, None)  # no asker: the recommended figure
     make_candidates(pack, load_spec(pack.spec_path), _settings())
@@ -294,7 +294,7 @@ def test_the_default_look_comes_only_when_no_style_does(
     assert "DEFAULT LOOK" in fake_image_model[0]["system"]
     # A shared style decides the look alone.
     pack = make_pack(DEMO_SPEC)
-    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     make_candidates(pack, load_spec(pack.spec_path), _settings())
@@ -310,7 +310,7 @@ def test_the_reference_is_scaled_before_it_goes_to_the_image_model(
     from tests.unit_tests.helpers import make_png
 
     pack = make_pack(DEMO_SPEC)
-    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     (pack.exemplars_dir / "set-1-1.png").write_bytes(
@@ -348,7 +348,7 @@ def test_a_redraw_sends_the_reference_its_prompt_names(
     from tests.unit_tests.helpers import Replies
 
     pack = make_pack(DEMO_SPEC)
-    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     spec = load_spec(pack.spec_path)
@@ -366,7 +366,7 @@ def test_the_user_may_take_no_reference_picture(
     make_pack, tmp_path, fake_image_model
 ) -> None:
     pack = make_pack(DEMO_SPEC)
-    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     asker = Replies(6)  # the last option: none
@@ -401,7 +401,7 @@ def test_the_recommended_reference_is_the_one_most_traits_cite(
     # The first figures are cited by the base traits and by these as well.
     contract = {"finish": [_trait("soft shadows", PANELS[:4]),
                            _trait("pale zones", PANELS[:1] + PANELS[4:])]}  # fmt: skip
-    result = StyleTools(
+    result = ExemplarTools(
         pack, _library(tmp_path), own_paper="", directions=1
     ).induce_style([Induction(**_induction(contract=contract))])
     assert not result.is_error, result.data
@@ -418,7 +418,7 @@ def test_a_stored_reference_is_not_asked_again_and_a_new_set_clears_it(
     make_pack, tmp_path
 ) -> None:
     pack = make_pack(DEMO_SPEC)
-    tools = StyleTools(pack, _library(tmp_path), own_paper="", directions=1)
+    tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
     tools.induce_style([Induction(**_induction())])
     choose_references(pack, Replies(1))
     asker = Replies()  # would raise if asked
@@ -435,7 +435,7 @@ def test_a_pack_that_kept_representatives_sends_no_picture(
     make_pack, tmp_path, fake_image_model
 ) -> None:
     pack = make_pack(DEMO_SPEC)
-    StyleTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     path = pack.exemplars_path

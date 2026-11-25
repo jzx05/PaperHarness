@@ -43,7 +43,7 @@ from figo.memory.tools import MemoryTools
 from figo.tools.base import Tool, ToolResult, iter_tools, tool, tool_error
 from figo.tools.common import FileAccess, FileTools
 from figo.utils.logging import get_logger
-from figo.utils.templates import substitute
+from figo.utils.placeholders import substitute
 
 logger = get_logger("toolkit")
 

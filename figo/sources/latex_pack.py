@@ -26,7 +26,7 @@ from figo.sources.paper import Paper, PaperAuthor
 from figo.sources.tex_project import TexProject, load_project
 from figo.utils.logging import get_logger
 
-logger = get_logger("latex_input")
+logger = get_logger("latex_pack")
 
 #: Below this much text the LaTeX did not yield a paper (a source that includes
 #: files it does not ship, a template alone): the PDF's text is better.

@@ -38,7 +38,7 @@ from figo.figure.blueprint import choose_blueprint, make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.export import copy_into_project, export_figure
 from figo.figure.intent import Asker
-from figo.figure.liked import refresh_liked_summary
+from figo.figure.preferences import refresh_liked_summary
 from figo.figure.prompts import (
     draw_prompts,
     spec_prompts,
@@ -48,12 +48,12 @@ from figo.figure.prompts import (
 from figo.figure.report import write_report
 from figo.figure.review import ConsultReviewer, Reviewer
 from figo.figure.spec import FigureSpec, load_spec
-from figo.figure.spec_tools import SpecToolkit
+from figo.figure.spec_tools import SpecTools
 from figo.figure.style import add_reference, parse_reference, preset
-from figo.figure.style_tools import StyleToolkit
+from figo.figure.style_tools import StyleTools
 from figo.figure.toolkit import GUIDES_DIR, FigureToolkit
 from figo.fonts import get_font_set, tex_available
-from figo.fonts.files import FONT_FAMILY, font_face_css, install_fonts
+from figo.fonts.faces import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
 from figo.memory.keys import layout_of, paper_of
@@ -67,7 +67,7 @@ from figo.session.runner import run_session
 from figo.sources.acquire import Acquired, acquire
 from figo.sources.arxiv import ArxivClient
 from figo.sources.inputs import PaperInput, classify_input
-from figo.sources.latex_input import render_figures
+from figo.sources.latex_pack import render_figures
 from figo.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
 from figo.tools.common import IMAGE_SUFFIXES, png_bytes
 from figo.utils.clock import now
@@ -79,7 +79,7 @@ from figo.utils.io import (
     write_text_atomic,
 )
 from figo.utils.logging import get_logger
-from figo.utils.templates import substitute_text
+from figo.utils.placeholders import substitute_text
 
 logger = get_logger("pipeline")
 
@@ -477,7 +477,7 @@ def write_spec(
     """The spec session: the agent reads the inputs, asks what only you know, and submits the spec."""
     paper = pack.paper()
     run_dir = pack.new_run_dir("spec")
-    toolkit = SpecToolkit(
+    toolkit = SpecTools(
         pack=pack,
         paper=paper,
         asker=agent.asker,
@@ -527,7 +527,7 @@ def write_style(
 ) -> RunRecord:
     """The style session: each direction's set of library figures and the style it shares."""
     run_dir = pack.new_run_dir("style")
-    toolkit = StyleToolkit(
+    toolkit = StyleTools(
         pack=pack,
         library=Library.default(),
         own_paper=pack.paper().title,

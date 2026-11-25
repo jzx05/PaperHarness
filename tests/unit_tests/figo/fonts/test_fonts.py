@@ -23,7 +23,7 @@ from figo.fonts import (
     list_font_sets,
     render_formula,
 )
-from figo.fonts.files import FACES, FAMILY, FONT_FAMILY
+from figo.fonts.faces import FACES, FAMILY, FONT_FAMILY
 from figo.fonts.texrender import font_preamble
 from tests.unit_tests.helpers import GOOD, TOY_PAPER
 
@@ -303,12 +303,12 @@ def test_the_gate_asks_for_nothing_a_machine_cannot_draw(monkeypatch) -> None:
     )
 
     monkeypatch.setattr(spec_toolkit, "tex_available", lambda: False)
-    problems = spec_toolkit.SpecToolkit._formula_problems(object(), spec)
+    problems = spec_toolkit.SpecTools._formula_problems(object(), spec)
     assert (
         len(problems) == 1 and "node-a" in problems[0] and "plain text" in problems[0]
     )
     assert (
-        spec_toolkit.SpecToolkit._formula_problems(
+        spec_toolkit.SpecTools._formula_problems(
             object(),
             FigureSpec.model_validate(
                 __import__(
@@ -419,11 +419,11 @@ def test_submit_spec_refuses_a_formula_that_does_not_compile(make_pack) -> None:
     """
     import json
 
-    from figo.figure.spec_tools import SpecToolkit
+    from figo.figure.spec_tools import SpecTools
     from tests.unit_tests.helpers import spec_data
 
     pack = make_pack()
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper())
+    toolkit = SpecTools(pack=pack, paper=pack.paper())
 
     def submit(label: str) -> dict:
         data = spec_data(

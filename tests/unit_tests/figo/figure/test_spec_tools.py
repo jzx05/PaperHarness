@@ -7,18 +7,18 @@ from pathlib import Path
 
 from figo.figure.pipeline import create_pack
 from figo.figure.prompts import spec_prompts
-from figo.figure.spec_tools import SpecToolkit
+from figo.figure.spec_tools import SpecTools
 from figo.imagegen import ImageSettings
 from figo.pack import FigureOptions
 from figo.tools.toolkit import MAX_GATE_REFUSALS
 from tests.unit_tests.helpers import make_pdf, spec_data
 
 
-def _toolkit(pack) -> SpecToolkit:
-    return SpecToolkit(pack=pack, paper=pack.paper())
+def _toolkit(pack) -> SpecTools:
+    return SpecTools(pack=pack, paper=pack.paper())
 
 
-def _write(toolkit: SpecToolkit, data: dict | str) -> dict:
+def _write(toolkit: SpecTools, data: dict | str) -> dict:
     content = data if isinstance(data, str) else json.dumps(data)
     toolkit.execute_tool(
         "write_text_file", {"path": "figure_spec.json", "content": content}
@@ -72,7 +72,7 @@ def test_the_spec_must_agree_with_the_inputs(make_pack) -> None:
 def test_the_aspect_ratio_is_one_the_image_models_draw(make_pack) -> None:
     pack = make_pack()
     images = ImageSettings(aspects=("16:9", "21:9"))
-    toolkit = SpecToolkit(pack=pack, paper=pack.paper(), images=images)
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), images=images)
     refused = _write(toolkit, spec_data())["error"]["message"]
     assert "not one the image models draw" in refused and "21:9" in refused
     assert _write(toolkit, spec_data(aspect_ratio=2.333))["frozen"] is True

@@ -55,11 +55,11 @@ logger = get_logger("blueprint")
 #: how little text it carries, and how clean its structure must be for the SVG
 #: to reproduce it. The user prompt (the spec's image prompt) says what this
 #: figure shows.
-SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "image_system.md"
+SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "guides" / "image_system.md"
 #: The look a figure gets when no style comes with the request: depth, palette,
 #: density. With any style (the user's images, preferences or note, a preset,
 #: or a shared style) the look is the style's alone, so these lines stay out.
-DEFAULT_LOOK_PATH = Path(__file__).resolve().parent / "image_look.md"
+DEFAULT_LOOK_PATH = Path(__file__).resolve().parent / "guides" / "image_look.md"
 
 
 def system_prompt(*, styled: bool) -> str:
