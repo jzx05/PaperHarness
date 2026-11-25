@@ -5,18 +5,27 @@ free to redistribute; each family's license sits beside it.
 
 | Files | Family | License | Used for |
 |---|---|---|---|
-| `texgyretermes-{regular,bold}.ttf` | TeX Gyre Termes 2.004 (Times-like serif), converted to TrueType | `GUST-FONT-LICENSE.txt` | The figure's text: embedded in every pack (`figo/fonts/files.py`) |
-| `Arimo-{Regular,Bold}.ttf` | Arimo 1.33 (sans-serif, Arial's widths) | `Arimo-LICENSE.txt` (SIL OFL 1.1) | Optional; not used by the code yet |
-| `Inter-{Regular,Italic,SemiBold,Bold,BoldItalic,ExtraBold}.ttf` | Inter 4.0 (sans-serif) | `Inter-LICENSE.txt` (SIL OFL 1.1) | Optional; not used by the code yet |
+| `texgyretermes-{regular,bold}.ttf` | TeX Gyre Termes 2.004 (Times-like serif), converted to TrueType | `GUST-FONT-LICENSE.txt` | The figure task's text, the reconstruction's `serif` (Roman) choice |
+| `latinmodern-{regular,bold}.ttf` | Latin Modern Roman 10 (Computer Modern), converted to TrueType | `GUST-FONT-LICENSE.txt` | Reconstruction `latin-modern` |
+| `Arimo-{Regular,Bold}.ttf` | Arimo 1.33 (sans-serif, Arial's widths) | `Arimo-LICENSE.txt` (SIL OFL 1.1) | Reconstruction `sans` |
+| `DejaVuSans{,-Bold}.ttf` | DejaVu Sans (sans-serif) | `DejaVu-LICENSE.txt` (Bitstream Vera) | Reconstruction `dejavu-sans` |
+| `Carlito-Regular.ttf`, `Carlito-Bold.ttf` | Carlito (Calibri-like sans-serif) | `Carlito-LICENSE.txt` (SIL OFL 1.1) | Reconstruction `carlito` |
+| `Inter-{Regular,Italic,SemiBold,Bold,BoldItalic,ExtraBold}.ttf` | Inter 4.0 (sans-serif) | `Inter-LICENSE.txt` (SIL OFL 1.1) | Reconstruction `sans-modern` |
+
+The figure task sets every label in Termes. A reconstruction chooses one of the
+six `Layout.font` faces closest to its original's text; the chosen face's files
+are copied into the pack and embedded with `@font-face`
+(`figo/fonts/faces.py`). The formula font set (`--font`) is separate.
 
 Arimo and Inter come from ResearchStudio-Reel's poster assets
 (`reference/reel/paper2poster/assets/fonts`); they are TrueType already, so
 Chromium embeds them in a PDF as they are.
 
-The Termes files are converted from the OpenType release (CTAN
-`fonts/tex-gyre/opentype/`, or `kpsewhich texgyretermes-regular.otf`), whose
-CFF outlines Chromium would print as Type 3 fonts. The conversion, with
-`pip install fonttools`, turns cubic curves into quadratics within 1 font unit:
+The Termes and Latin Modern files are converted from their OpenType releases
+(CTAN `fonts/tex-gyre/opentype/`, or `kpsewhich texgyretermes-regular.otf`;
+`fonts/opentype/public/lm/lmroman10-regular.otf`), whose CFF outlines Chromium
+would print as Type 3 fonts. The conversion, with `pip install fonttools`,
+turns cubic curves into quadratics within 1 font unit:
 
 ```python
 from fontTools.pens.cu2quPen import Cu2QuPen
