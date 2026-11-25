@@ -373,7 +373,7 @@ class Row:
     #: The judge's overall score (0-100, original = 0), if judged; for a
     #: reconstruction, how faithful the judge finds it (0-100).
     score: float | None = None
-    #: A reconstruction's own measures (``figo.edit.fidelity.measures``).
+    #: A reconstruction's own measures (``figo.edit.reconstruct.gate.measures``).
     text_recall: float | None = None
     position: float | None = None
     crops: int | None = None

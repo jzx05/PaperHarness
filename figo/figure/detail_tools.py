@@ -23,12 +23,14 @@ import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from figo.canvas.diff import change_map
 from figo.canvas.geometry import BBox
-from figo.figure.colors import hex_color, rgb_color
+from figo.canvas.zoom import view as zoom_view
+from figo.figure.colors import rgb_color
 from figo.figure.compile import font_size
 from figo.figure.layout import Scale, load_layout
 from figo.figure.layout_tools import layout_scale
-from figo.figure.measure import Pixels
+from figo.figure.measure import Pixels, colors
 from figo.figure.text_metrics import CAP_EM
 from figo.fonts.files import DEFAULT_FACE, TEXT_FACES
 from figo.ocr import load_ocr
@@ -56,12 +58,6 @@ LABEL_ROOM = 16
 #: Objects ``compare_region`` lists; a region holding more is too large to
 #: compare in detail.
 MAX_OBJECTS = 40
-#: Colors ``measure_region`` names, and the least share of the region one
-#: must cover to be named.
-MAX_COLORS = 5
-MIN_SHARE = 0.03
-#: Width of the color bins (0-255 a channel) the region's pixels are counted in.
-COLOR_BIN = 16
 
 
 class DetailTools:
@@ -107,9 +103,11 @@ class DetailTools:
         render = open_rgb(toolkit.history.read_bytes(latest.index, "render.png"))
         # The render is the canvas at the toolkit's device scale.
         per_unit = render.width / (scale.x * self._pixels().width)
-        original = open_rgb(self._pixels().crop_png(area))
-        figure = render.crop(_pixel_box(canvas_area, per_unit))
-        image = _pair(original, figure, canvas_area)
+        original = self._pixels().crop_png(area)
+        figure = _png(render.crop(_pixel_box(canvas_area, per_unit)))
+        image = zoom_view(
+            [(original, "original"), (figure, "figure")], canvas_area, per_unit
+        )
         scene = toolkit.scene_at(latest.index)
         objects = [
             obj.to_dict()
@@ -127,6 +125,37 @@ class DetailTools:
         if toolkit.pack.source_sha256() != latest.source_sha256:
             data["stale"] = "the source changed after this revision; call render"
         return ToolResult(data=data, images=[image])
+
+    @tool(readonly=True)
+    def diff_region(self, region: list[float]) -> ToolResult:
+        """Show where the latest render differs from the blueprint in one region: the pixels that differ tinted red, the rest pale, and the share that differs. Use it to find what the figure misses or moved; compare_region shows the same region side by side.
+
+        Args:
+            region: [x, y, w, h] in blueprint pixels.
+        """
+        toolkit = self._toolkit
+        area = self._region(region)
+        if isinstance(area, str):
+            return tool_error("bad_region", area)
+        latest = toolkit.history.latest()
+        if latest is None or "render.png" not in latest.files:
+            return tool_error("no_render", "no render yet; call render")
+        scale = self._scale()
+        canvas_area = scale.box(area)
+        render = open_rgb(toolkit.history.read_bytes(latest.index, "render.png"))
+        per_unit = render.width / (scale.x * self._pixels().width)
+        figure = render.crop(_pixel_box(canvas_area, per_unit))
+        # Both are crops of the same region, at their own resolutions.
+        image, share = change_map(self._pixels().crop_png(area), _png(figure))
+        return ToolResult(
+            data={
+                "revision": latest.index,
+                "region": area.to_list(),
+                "canvas_region": canvas_area.to_list(),
+                "changed": share,
+            },
+            images=[image],
+        )
 
     @tool(readonly=True)
     def measure_region(
@@ -209,26 +238,6 @@ class DetailTools:
         }
 
 
-def colors(region: Any) -> list[dict[str, Any]]:
-    """The main colors of ``region`` (an (n, 3) array): each bin's mean color
-    and its share of the pixels, largest first, down to :data:`MIN_SHARE`."""
-    import numpy as np
-
-    if not len(region):
-        return []
-    bins = (region // COLOR_BIN).astype(np.int32)
-    keys = bins[:, 0] * 65536 + bins[:, 1] * 256 + bins[:, 2]
-    values, inverse, counts = np.unique(keys, return_inverse=True, return_counts=True)
-    found = []
-    for index in np.argsort(counts)[::-1][:MAX_COLORS]:
-        share = counts[index] / len(region)
-        if share < MIN_SHARE:
-            break
-        mean = region[inverse.ravel() == index].mean(axis=0)
-        found.append({"color": hex_color(mean), "share": round(float(share), 2)})
-    return found
-
-
 def _pair(original: Image.Image, figure: Image.Image, area: BBox) -> bytes:
     """The two crops enlarged to one size, stacked when the region is wide and
     side by side when tall, with grid lines every round number of canvas
@@ -296,3 +305,9 @@ def _pixel_box(area: BBox, per_unit: float) -> tuple[int, int, int, int]:
         max(round(area.x2 * per_unit), round(area.x * per_unit) + 1),
         max(round(area.y2 * per_unit), round(area.y * per_unit) + 1),
     )
+
+
+def _png(image: Image.Image) -> bytes:
+    from figo.utils.images import encode_png
+
+    return encode_png(image)

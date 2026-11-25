@@ -2,8 +2,8 @@
 
 ``rounds/N/plan.json`` holds it. The harness writes ``request``, the user's
 words; the agent fills the rest in its plan session
-(:mod:`figo.edit.plan_session`); the image is drawn from it once the user
-confirmed it (:mod:`figo.edit.revise`). :func:`plan_problems` lists what keeps
+(:mod:`figo.edit.revise.session`); the image is drawn from it once the user
+confirmed it (:mod:`figo.edit.revise.pipeline`). :func:`plan_problems` lists what keeps
 a plan from being drawn.
 """
 

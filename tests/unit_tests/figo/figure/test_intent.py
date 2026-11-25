@@ -18,7 +18,7 @@ from figo.figure.intent import (
     load_questions,
     save_brief,
 )
-from figo.figure.spec_toolkit import SpecToolkit
+from figo.figure.spec_tools import SpecToolkit
 from tests.unit_tests.helpers import Replies, spec_data
 
 

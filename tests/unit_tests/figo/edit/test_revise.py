@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -17,10 +18,13 @@ import pytest
 from PIL import Image, ImageDraw
 
 from figo.canvas.geometry import BBox
-from figo.edit import checks, pixels, revise, session
+from figo.edit import rounds as session
 from figo.edit.pack import EditPack, RoundRecord
-from figo.edit.plan import Change, Plan
-from figo.edit.settings import EditSettings
+from figo.edit.revise import gate as checks
+from figo.edit.revise import pipeline as revise
+from figo.edit.revise import pixels
+from figo.edit.revise.plan import Change, Plan
+from figo.edit.revise.settings import EditSettings
 from figo.figure.intent import Answer
 from figo.imagegen import OPENAI_MAX_PIXELS, OPENAI_MIN_PIXELS, ImageModel
 from figo.ocr import TextBox
@@ -122,14 +126,15 @@ class Asker:
 
 
 class Planner:
-    """The plan session: returns ``plans`` in turn (``None``: cancelled), noting each request."""
+    """The plan session: returns ``plans`` in turn (``None``: cancelled),
+    noting each request, the drawing it replans from, and what failed."""
 
     def __init__(self, *plans: Plan | None) -> None:
         self.plans = list(plans)
-        self.requests: list[tuple[str, list[str]]] = []
+        self.requests: list[tuple[str, list[str], Path | None, str]] = []
 
-    def __call__(self, folder, request, history):
-        self.requests.append((request, list(history)))
+    def __call__(self, folder, request, history, image=None, failed=""):
+        self.requests.append((request, list(history), image, failed))
         return self.plans.pop(0)
 
 
@@ -308,7 +313,9 @@ def test_a_planned_edit_is_kept_as_a_version(pack) -> None:
     kept = session.run(pack, EditSettings([MODEL]), Consult(), asker, planner,
                        events=lambda kind, data: events.append((kind, data)),
                        transport=model(recolored))  # fmt: skip
-    assert kept == 1 and planner.requests == [("make the middle box light blue", [])]
+    assert kept == 1 and planner.requests == [
+        ("make the middle box light blue", [], None, "")
+    ]
     version = pack.versions[-1]
     assert version["summary"] == PLAN.summary and version["edit"] == "rounds/1/1.png"
     assert pack.rounds == [{"folder": "rounds/1", "status": "kept",
@@ -327,7 +334,7 @@ def test_the_next_plan_sees_the_kept_edits_and_undo_goes_back(pack) -> None:
     planner = Planner(PLAN, PLAN)
     kept = session.run(pack, EditSettings([MODEL]), Consult(), asker, planner,
                        transport=model(recolored))  # fmt: skip
-    assert planner.requests[1] == ("now bigger", [PLAN.summary])
+    assert planner.requests[1] == ("now bigger", [PLAN.summary], None, "")
     assert kept == 0 and len(pack.versions) == 1
     assert [q.reply for q in asker.questions if q.id == "q-edit"] == ["text"] * 5
 
@@ -340,24 +347,26 @@ def test_a_cancelled_plan_draws_nothing(pack) -> None:
     assert not (pack.root / "rounds" / "1" / "request").exists()
 
 
-def test_a_failed_edit_can_be_planned_again_with_what_went_wrong(pack) -> None:
-    # Round 1 fails every check; the user has it planned again, then corrects round 2.
-    asker = Asker(edit=["make it blue", ""], keep=[2, "make the box wider"])
-    planner = Planner(PLAN, PLAN, None)
+def test_a_failed_edit_is_replanned_once_from_the_drawing(pack) -> None:
+    # The model redraws the figure 40 px off, every time: the round fails, the
+    # agent gets one replan from the failed drawing, that fails too, and the
+    # user discards it.
+    asker = Asker(edit=["make it blue", ""], keep=[1, 0])
+    planner = Planner(PLAN, PLAN, PLAN, PLAN)
     session.run(
         pack, EditSettings([MODEL]), Consult(), asker, planner, transport=model(lost)
     )
-    first = asker.questions[1]
-    assert first.options == [session.KEEP_ANYWAY, session.DISCARD, session.REPLAN]
-    assert first.why.startswith(
-        "It failed the checks: the image model moved the figure"
-    )
-    assert first.recommended == 1 and first.reply == "options_or_text"
-    replanned, corrected = planner.requests[1][0], planner.requests[2][0]
-    assert replanned.startswith("make it blue\n\nThe last try, planned as: ")
-    assert "- the image model moved the figure by (+40" in replanned
-    assert corrected.endswith("Correction after the last try: make the box wider")
-    assert [r["status"] for r in pack.rounds] == ["failed", "failed", "cancelled"]
+    first, fix = planner.requests[0], planner.requests[1]
+    assert first[0] == "make it blue" and first[2] is None and first[3] == ""
+    # The fix keeps the user's words; what failed comes as its own note, and
+    # the image it replans from is the last attempt's drawing.
+    assert fix[0] == "make it blue" and fix[2] is not None
+    assert "the image model moved the figure by (+40" in fix[3]
+    assert fix[2].name.endswith(".png") and fix[2].read_bytes()
+    # Replanned once, not twice: the second failure goes to the user.
+    assert [r["status"] for r in pack.rounds] == ["failed", "failed"]
+    choice = asker.questions[1]
+    assert choice.options == [session.KEEP_ANYWAY, session.DISCARD, session.REPLAN]
 
 
 # -- settings and pack ------------------------------------------------------------------

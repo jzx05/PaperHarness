@@ -107,7 +107,8 @@ sizes. Look at the side-by-side image after every change.
 - **Compare region by region.** Once the gate's errors are fixed, go over
   the regions you named in step 1 with `compare_region`, as you zoomed into
   them then: line widths, arrowheads, corner radii, text size, and offsets
-  of a few units show only there. Where a detail differs, `measure_region`
+  of a few units show only there. `diff_region` on the same region tints
+  what differs, which finds a missing element faster than looking. Where a detail differs, `measure_region`
   reads its number from the blueprint (box a frame tightly; give a line's
   route ending at its tip) and you write that number, rather than one judged
   by eye.

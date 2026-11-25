@@ -7,7 +7,7 @@ from pathlib import Path
 
 from figo.figure.pipeline import create_pack
 from figo.figure.prompts import spec_prompts
-from figo.figure.spec_toolkit import SpecToolkit
+from figo.figure.spec_tools import SpecToolkit
 from figo.imagegen import ImageSettings
 from figo.pack import FigureOptions
 from figo.tools.toolkit import MAX_GATE_REFUSALS

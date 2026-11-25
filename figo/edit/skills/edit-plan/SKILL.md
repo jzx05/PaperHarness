@@ -16,7 +16,13 @@ how to work.
 
 ## 1. Read the figure
 
-Open the image before anything else. From it and the OCR lines, note:
+Open the image before anything else, and zoom in where it matters:
+`view_region` enlarges a region with a grid in the image's pixels, and
+`measure_region` reads its colors, outline, and text size. Plan numbers from
+them, not from guessing. When replanning a failed drawing, `diff_region`
+shows where that drawing differs from the image before it.
+
+From it and the OCR lines, note:
 
 - which element each phrase of the request points at, and its box;
 - the figure's look: fills (flat, gradient), outlines, corner radii, line

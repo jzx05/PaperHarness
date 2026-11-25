@@ -9,10 +9,10 @@ import pytest
 from PIL import Image
 
 from figo.canvas.geometry import BBox
-from figo.edit import plan_session as planning
 from figo.edit.pack import EditPack
-from figo.edit.plan import Change, Plan, plan_problems
-from figo.edit.plan_session import PlanToolkit
+from figo.edit.revise import session as planning
+from figo.edit.revise.plan import Change, Plan, plan_problems
+from figo.edit.revise.plan_tools import PlanToolkit
 from figo.figure.intent import Answer
 from figo.ocr import TextBox
 from figo.utils.images import encode_png
@@ -220,3 +220,43 @@ def test_the_plan_and_questions_are_english_whatever_the_request(pack) -> None:
     )
     result = kit.execute_tool("ask_user", {"question_id": "q-which"})
     assert result.data["error"]["code"] == "not_english"
+
+
+def test_a_region_is_enlarged_measured_and_diffed(tmp_path) -> None:
+    from PIL import ImageDraw
+
+    from figo.utils.images import open_rgb
+
+    image = Image.new("RGB", (400, 200), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((40, 40, 200, 160), radius=12, fill=(244, 176, 131),
+                           outline=(31, 61, 120), width=3)  # fmt: skip
+    path = tmp_path / "figure.png"
+    path.write_bytes(encode_png(image))
+    pack = EditPack.create(path, tmp_path / "packs")
+    kit = PlanToolkit(
+        root=pack.root, round_dir=pack.new_round(), image=pack.current,
+        request=REQUEST, lines=[TextBox("Encoder", BBox(70, 90, 80, 20), 0.9)],
+        asker=Asker(),
+    )  # fmt: skip
+    region = [40, 40, 160, 120]
+    zoomed = kit.execute_tool("view_region", {"region": region})
+    assert not zoomed.is_error and open_rgb(zoomed.images[0]).size == (1280, 960)
+    measured = kit.execute_tool("measure_region", {"region": region})
+    frame, text = measured.data["frame"], measured.data["text"]
+    assert frame["fill"] == "#f4b083" and frame["stroke"] == "#1f3d78"
+    assert 2 <= frame["stroke_width"] <= 4 and 8 <= frame["radius"] <= 16
+    assert text["lines"] == ["Encoder"] and text["size"] > 0
+    # Without the image it replans from, there is nothing to diff against.
+    refused = kit.execute_tool("diff_region", {"region": region})
+    assert refused.is_error and "no earlier image" in json.dumps(refused.data)
+    after = image.copy()
+    ImageDraw.Draw(after).rectangle((60, 60, 100, 100), fill="red")
+    attempt = tmp_path / "attempt.png"
+    attempt.write_bytes(encode_png(after))
+    fixing = PlanToolkit(
+        root=pack.root, round_dir=pack.new_round(), image=attempt,
+        before=pack.current, request=REQUEST, lines=[], asker=Asker(),
+    )  # fmt: skip
+    diffed = fixing.execute_tool("diff_region", {"region": region})
+    assert 0.02 < diffed.data["changed"] < 0.5 and diffed.images

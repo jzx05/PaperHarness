@@ -8,9 +8,10 @@ import json
 import pytest
 
 from figo.cli.main import main
-from figo.edit import reconstruct, session
-from figo.edit.fidelity import squash, within_edits
+from figo.edit import rounds as session
 from figo.edit.pack import EditPack
+from figo.edit.reconstruct import pipeline as reconstruct
+from figo.edit.reconstruct.gate import squash, within_edits
 from figo.figure.intent import Answer
 from tests.unit_tests.helpers import DEMO_DIR
 

@@ -3,8 +3,8 @@ is pasted back and checked.
 
 :func:`draw` draws one edit and, while it fails the checks, draws it again
 from the same plan, up to :data:`RETRIES` more times, the enabled models in
-turn. The pixels are :mod:`figo.edit.pixels`'s, the verdict is
-:func:`figo.edit.checks.gate`'s; this module keeps every attempt in the
+turn. The pixels are :mod:`figo.edit.revise.pixels`'s, the verdict is
+:func:`figo.edit.revise.gate.gate`'s; this module keeps every attempt in the
 round's folder, failures too::
 
     request/prompt.txt                         what every attempt sends, with
@@ -25,10 +25,11 @@ from typing import Any
 
 import httpx
 
-from figo.edit import Emit, checks, pixels
-from figo.edit.checks import Finding
+from figo.edit import Emit
 from figo.edit.pack import RoundRecord
-from figo.edit.plan import Plan
+from figo.edit.revise import gate, pixels
+from figo.edit.revise.gate import Finding
+from figo.edit.revise.plan import Plan
 from figo.imagegen import ImageModel, generate_image
 from figo.planner.base import Consult
 from figo.utils.images import encode_png, open_rgb
@@ -122,7 +123,7 @@ def draw(
             entry |= {
                 "raw": raw.name, "shift": [round(v, 2) for v in shift], "image": path.name,
             }  # fmt: skip
-            edit = Edit(path, checks.gate(consult, plan, image, pasted, shift), attempt)
+            edit = Edit(path, gate.gate(consult, plan, image, pasted, shift), attempt)
         entry["findings"] = [f.message for f in edit.findings]
         record.add("attempts", entry)
         if edit.passed:

@@ -98,7 +98,7 @@ planner 清单在 `figo/planner/registry.py`：`pi`（默认）和 `scripted`（
 
 ### B. spec 会话与澄清
 
-- 代码：`figo/figure/spec_toolkit.py`（`SpecToolkit`）、`spec.py`（`FigureSpec`）、`intent.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills/__init__.py`。
+- 代码：`figo/figure/spec_tools.py`（`SpecToolkit`）、`spec.py`（`FigureSpec`）、`intent.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills/__init__.py`。
 - 工具（以注册为准）：
   - 论文：`paper_outline`、`read_paper`（`sources/paper.py`）
   - 文件：`read_text_file`、`write_text_file`、`list_dir`、`view_image`（`tools/common.py`，由 `Toolkit` 基类加入）
@@ -115,7 +115,7 @@ planner 清单在 `figo/planner/registry.py`：`pi`（默认）和 `scripted`（
 ### C. style 会话（可选）
 
 - 仅当库里有可用图且某方向还没有集合时运行（`write_style`）。
-- 代码：`style_toolkit.py`（`StyleToolkit`）、`exemplars.py`（`StyleTools`、`Induction`、`StyleContract`）、`figo/library/*`、`style.py`。
+- 代码：`style_tools.py`（`StyleToolkit`）、`exemplars.py`（`StyleTools`、`Induction`、`StyleContract`）、`figo/library/*`、`style.py`。
 - 工具：`find_exemplars`、`view_exemplar`、`compare_exemplars`、`induce_style`，加 `read_skill`（`induce-style`、`read-exemplar`）、基础文件工具和 `finish`。文件访问只读、没有可写根；`induce_style` 把每个方向的集合复制进 `exemplars/`。
 - `induce_style` 的入参形状：`sets[i] = {direction, ids, contract{palette, vocabulary, richness, finish, lines_and_text}}`。风格会话的提示词里带 `preferences.md`，契约与它一致。
 - 写入：`exemplars/`、`exemplars.json`、`analysis.md`。
