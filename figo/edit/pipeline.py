@@ -12,6 +12,7 @@ from typing import Any
 
 from figo.ask import Asker, Brief, Question
 from figo.edit.pack import EditPack
+from figo.session.events import enter, leave
 
 #: What ``/figo-edit`` does to the image, asked first.
 EDIT, SVG, BOTH = (
@@ -50,9 +51,17 @@ def run(
     mode = SVG if svg_only else ask_mode(asker)
     summary: dict[str, Any] = {"pack": str(pack.root)}
     if mode in (EDIT, BOTH):
-        summary.update(_revise(pack, asker, events, request))
+        enter(events, "edit")
+        try:
+            summary.update(_revise(pack, asker, events, request))
+        finally:
+            leave(events, "edit")
     if mode in (SVG, BOTH):
-        summary.update(_reconstruct(pack, events))
+        enter(events, "reconstruct")
+        try:
+            summary.update(_reconstruct(pack, events))
+        finally:
+            leave(events, "reconstruct")
     return summary
 
 

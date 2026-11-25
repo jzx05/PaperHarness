@@ -112,9 +112,12 @@ def _figo_exited(event: dict) -> bool:
 
 def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     tools: list[tuple[str, bool]] = []
+    statuses: list[str] = []
     for event in pi.events():
         if event.get("type") == "tool_execution_end":
             tools.append((event["toolName"], event["isError"]))
+        if event.get("method") == "setStatus" and event.get("statusText"):
+            statuses.append(event["statusText"])
         if _figo_exited(event):
             break
 
@@ -126,6 +129,7 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
         ("confirm_brief", False),
         ("write", True),
     ]
+    assert any("spec" in text for text in statuses)
     (pack,) = (home / "packs").iterdir()
     assert (pack / "notes" / "brief.md").read_text(encoding="utf-8") == "# Brief\n"
     assert not (pack.parent / "outside.txt").exists()
