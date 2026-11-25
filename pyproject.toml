@@ -57,6 +57,7 @@ include = ["figo*"]
 "figo.figure" = ["guides/*.md", "templates/*", "skills/*/SKILL.md", "skills/*/references/*.md", "image_system.md", "styles.toml"]
 "figo.skills" = ["*/SKILL.md", "*/references/*.md"]
 "figo.edit" = ["skills/*/SKILL.md", "skills/*/references/*.md"]
+"figo.poster" = ["skills/*/SKILL.md", "templates/*/template.html", "templates/README.md"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]

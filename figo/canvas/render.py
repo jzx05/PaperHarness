@@ -460,21 +460,42 @@ class Renderer:
             page.close()
             temporary.unlink(missing_ok=True)
 
-    def print_pdf(self, path: Path) -> PdfOutput:
-        """Print an SVG file to a one-page PDF of its canvas size.
+    def print_pdf(
+        self,
+        path: Path,
+        canvas: tuple[int, int] | None = None,
+        ready: str = "true",
+        timeout_ms: int = 30_000,
+    ) -> PdfOutput:
+        """Print an SVG or HTML file to a one-page PDF of its canvas size.
 
         Args:
             path: Source file; relative asset references resolve against its directory.
+            canvas: Width and height in CSS px; an SVG's own size when omitted.
+                An HTML page (a poster) passes its canvas, and is laid out in a
+                viewport of exactly that size.
+            ready: JavaScript expression that is true once the page has settled
+                (scripts that fit the layout after load), checked after load.
         """
-        return self._call(self._print_pdf, path)
+        return self._call(self._print_pdf, path, canvas, ready, timeout_ms)
 
-    def _print_pdf(self, path: Path) -> PdfOutput:
+    def _print_pdf(
+        self,
+        path: Path,
+        canvas: tuple[int, int] | None,
+        ready: str,
+        timeout_ms: int,
+    ) -> PdfOutput:
         self._ensure_browser()
-        viewport = svg_viewport(path.read_text(encoding="utf-8"))
+        if canvas is None:
+            viewport = svg_viewport(path.read_text(encoding="utf-8"))
+        else:
+            viewport = {"width": canvas[0], "height": canvas[1]}
         page = self._new_page(viewport=viewport)
         try:
             page.goto(path.resolve().as_uri())
             page.wait_for_load_state("load")
+            page.wait_for_function(ready, timeout=timeout_ms)
             page.evaluate(FONTS_READY_JS)
             # Print the layout that was rendered and measured, not print styles.
             page.emulate_media(media="screen")

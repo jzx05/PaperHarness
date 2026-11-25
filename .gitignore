@@ -12,6 +12,10 @@ dist/
 
 # Run outputs: transcripts, traces, results, and scratch workspaces.
 /runs/
+# Paper2Poster's downloaded papers and posters: `python -I fetch.py devset/paper2poster`
+# makes them; the parquet, manifest, and downloader are in git.
+devset/paper2poster/papers/
+devset/paper2poster/posters/
 /workspaces/
 
 # Shared with collaborators since 2026-11-22 (the repository is private): the
