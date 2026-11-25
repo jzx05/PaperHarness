@@ -25,7 +25,7 @@
 ## 修改阶段（先做）
 
 在 PNG 上按你的要求改图，只改计划里的区域，其余像素不动。每一轮是"要求 → 计划 → 生图 → 保留或丢弃"。代码在 `figo/edit/`。改图阶段在 `revise/`：`plan.py`（计划及其校验）、`plan_tools.py`（计划会话的工具）、`prompts.py`（提示词）、`session.py`（计划会话的运行）、`pixels.py`（画布、贴回、对齐）、`gate.py`（门）、`pipeline.py`（生图、贴回、检查）、`settings.py`（模型）。
-计划会话能看见：`view_region` 放大一块区域（网格按图片像素标），`measure_region` 从像素量这块区域的填充、描边、圆角、字号，`diff_region` 在回炉时显示上一次画的和之前那张图的差异。画失败时（2026-11-25 起）会自动回炉一次：把失败的图、检查发现一起交回计划会话，agent 改一轮计划、用户重新确认、再画一次；还失败就把选择交回用户。这样用上的是 agent 读反馈改方案的能力，而不是让它看同一个计划换模型重试。和你的问答在根上的 `rounds.py`，编辑包在 `pack.py`。
+计划会话能看见：`view_region` 放大一块区域（网格按图片像素标），`measure_region` 从像素量这块区域的填充、描边、圆角、字号，`diff_region` 在回炉时显示上一次画的和之前那张图的差异。画失败时（2026-11-25 起）会自动回炉一次：把失败的图、检查发现一起交回计划会话，agent 改一轮计划、用户重新确认、再画一次；还失败就把选择交回用户。这样用上的是 agent 读反馈改方案的能力，而不是让它看同一个计划换模型重试。整个流程在根上的 `pipeline.py`（先问做什么，再按顺序跑），和你的问答在根上的 `rounds.py`，编辑包在 `pack.py`。
 
 1. **要求**：figo 弹出输入框，你用自己的话写要改什么（输入 `undo` 撤销上一次，留空结束）。
 2. **计划**（2026-11-24 改：原来是问一次模型定区域，现在是 agent 会话，和 `/figo-paper` 的 spec 阶段同一套机制）：pi 里开一个 `plan` 阶段，agent 看图、读 OCR 出的文字和位置、读前几轮已保留修改的复述，写出 `rounds/N/plan.json`：
@@ -101,7 +101,7 @@ api_key = "..."
 
 ## 还原阶段
 
-把一张图忠实地还原成可编辑的 SVG，风格也沿用原图（2026-11-24 做好，用脚本代替 agent 跑通过，还没在 pi 里真实跑）。代码在 `figo/edit/reconstruct/`：`gate.py`（门槛和逼真度指标）、`prompts.py`（提示词）、`pipeline.py`（素材包、会话、交付）；方法图那边只开了几个小口子，见下。
+把一张图忠实地还原成可编辑的 SVG，风格也沿用原图（2026-11-24 做好，用脚本代替 agent 跑通过，还没在 pi 里真实跑）。代码在 `figo/edit/reconstruct/`：`gate.py`（门槛和逼真度指标）、`prompts.py`（提示词）、`session.py`（会话）、`pipeline.py`（素材包和交付）；方法图那边只开了几个小口子，见下。
 
 - **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原，给批量评测用；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
 - **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
@@ -147,7 +147,7 @@ api_key = "..."
 还原的评测用 `figo batch`，和 `/figo-paper` 的回归评测共用一套（`figo/evaluation/batch.py`）：每张图开一个新的 pi，发 `/figo-edit <图> --svg-only --pack <包>`，跑完关掉（2026-11-25 接好，还没真实跑）。
 
 - **条目**：写成 `<测试集>/<id>`：`paperbanana/test_12`、`figurebench/2212.09561`，图取自各测试集 `test_meta.json` 的 `path_to_gt_image`。`figo batch run <研究名> --sample 15` 从两个测试集各挑 15 张：测试集的图没有版式标签，所以 PaperBanana 按四个主题轮流挑，FigureBench 随机挑；`--seed` 固定种子，同一个种子挑出同一批。也可以直接列出条目。
-- **每张报**（`figo batch report <研究名>`）：门槛过没过、哪类没过、被打回几次、用时、花费，加上还原自己量的四项（`figo.edit.fidelity.measures`，还原结束时写进素材包的 `fidelity`）：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例。
+- **每张报**（`figo batch report <研究名>`）：门槛过没过、哪类没过、被打回几次、用时、花费，加上还原自己量的四项（`figo.edit.reconstruct.gate.measures`，还原结束时写进素材包的 `fidelity`）：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例。
 - **裁判**（`figo batch report <研究名> --judge`）：配置里的裁判模型看原图和还原结果，按"像不像"打 0–100 分并列出最多五处差别，问三次取平均（`figo/evaluation/fidelity.py`）。和 PaperBanana 的参照对比协议不同：那个比的是"作为方法图谁更好"，这里只比忠实度。
 - 结果写在 `evaluations/<研究名>/`，素材包在 `packs/<研究名>-<测试集>-<id>/`。
 

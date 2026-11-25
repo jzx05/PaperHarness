@@ -2,7 +2,7 @@
 
 The blueprint decides an arrow's course (straight, diagonal, bent, curved),
 its color, width, and dashes, which are measured from the pixels
-(:meth:`~figo.figure.measure.Pixels.line`); the layout adds what the
+(:meth:`~figo.canvas.measure.Pixels.line`); the layout adds what the
 pixels cannot say reliably: the kind of head, a head at both ends, and a
 *block* arrow (a broad filled shape, traced from the blueprint as is).
 

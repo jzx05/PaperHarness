@@ -13,11 +13,11 @@ import re
 from typing import Any
 
 from figo.poster import limits
-from figo.poster.loop import Round
+from figo.poster.fill import FillRound
 from figo.poster.measure import CardFill
 
 
-def report(result: Round, fragments: dict[str, str]) -> str:
+def report(result: FillRound, fragments: dict[str, str]) -> str:
     lines = [
         f"# Round {result.index} of {limits.FILL_ROUNDS}",
         "GATE PASSED" if result.passed else f"gate: {len(result.findings)} findings",

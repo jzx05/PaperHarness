@@ -69,7 +69,6 @@ def register(commands: Any) -> None:
 
 
 def _edit(args: argparse.Namespace) -> int:
-    from figo.edit import rounds as session
     from figo.edit.pack import EditPack
 
     if EditPack.is_pack(args.input):
@@ -81,59 +80,24 @@ def _edit(args: argparse.Namespace) -> int:
     else:
         raise ValueError(f"give a PNG or JPEG file, or an edit pack: {args.input}")
     setup_logging(args.log_level, pack.state_dir / "figo.log")
+    from figo.edit.pipeline import run as run_edit
     from figo.planner.pi import BridgeAsker, connect
 
     bridge, asker = connect(), BridgeAsker()
     bridge.request("pack", {"pack": str(pack.root), "progress": {"status": "editing"}})
     events = bridge.event
-    mode = session.SVG if args.svg_only else session.ask_mode(asker)
-    summary: dict[str, Any] = {"pack": str(pack.root)}
-    if mode in (session.EDIT, session.BOTH):
-        summary.update(_revise(args, pack, asker, events))
-    if mode in (session.SVG, session.BOTH):
-        summary.update(_reconstruct(args, pack, events))
+    summary = run_edit(
+        pack,
+        asker=asker,
+        events=events,
+        svg_only=args.svg_only,
+        request=args.request,
+    )
     summary["next"] = f'`/figo-edit "{pack.root}"` edits it further'
     if bridge is not None:
         bridge.notify("summary", summary)
     show(fields(summary), summary, images=[pack.current])
     return 0 if summary.get("svg_status", "passed") == "passed" else 1
-
-
-def _revise(args: argparse.Namespace, pack: Any, asker: Any, events: Any) -> dict:
-    """The rounds of edits; what they kept."""
-    from figo.edit import rounds as session
-    from figo.edit.revise.session import plan_session
-    from figo.edit.revise.settings import EditSettings
-    from figo.planner.pi import consult
-
-    settings = EditSettings.from_config()  # a broken config fails before any request
-    kept = session.run(
-        pack, settings, lambda p, f: consult(p, f, title="Edit check"), asker,
-        plan_session(pack, asker, events=events), request=args.request, events=events,
-    )  # fmt: skip
-    return {"kept": kept, "image": str(pack.current)}
-
-
-def _reconstruct(args: argparse.Namespace, pack: Any, events: Any) -> dict:
-    """The current version as SVG; where it ended."""
-    from figo.canvas.render import open_renderer
-    from figo.edit.reconstruct import pipeline as reconstruct
-    from figo.figure.pipeline import AgentOptions
-
-    svg = reconstruct.svg_pack(pack)
-    agent = AgentOptions()
-    with open_renderer() as renderer:
-        reconstruct.reconstruct(svg, agent, renderer, events=events)
-    result = svg.result
-    return {
-        "svg_pack": str(svg.root),
-        "svg_status": result["status"],
-        "figure": str(svg.source_path),
-        "exports": [str(svg.root / name) for name in result["exports"]],
-        "report": str(svg.report_path),
-        "gate": {"passed": result["verdict"]["passed"],
-                 "counts": result["verdict"].get("counts")},
-    }  # fmt: skip
 
 
 def _editer(args: argparse.Namespace) -> int:

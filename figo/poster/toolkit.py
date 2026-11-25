@@ -1,7 +1,7 @@
 """The fill phase's tools and gate over one poster run (design §21.7).
 
 The agent writes ``cards/<id>.html`` with its own file tools; the write is
-measured (:func:`figo.poster.loop.run_round`, once per change however many
+measured (:func:`figo.poster.fill.run_round`, once per change however many
 writes one response made) and the report comes back with it. Its tools here:
 ``render``, ``set_lever``, ``view``, ``restore_revision``, ``read_skill``, and
 ``finish``. Everything but ``cards/`` is read-only.
@@ -26,8 +26,8 @@ from figo.poster.feedback import (
     region_view,
     report,
 )
-from figo.poster.loop import Round, run_round
-from figo.poster.pack import Run
+from figo.poster.fill import FillRound, run_round
+from figo.poster.pack import PosterPack
 from figo.skills import SkillTools, phase_skills
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.tools.common import FileAccess
@@ -44,7 +44,7 @@ def skills() -> list[Any]:
 class PosterToolkit(Toolkit):
     def __init__(
         self,
-        run: Run,
+        run: PosterPack,
         renderer: Any,
         *,
         consult: Consult | None = None,
@@ -56,7 +56,7 @@ class PosterToolkit(Toolkit):
         super().__init__(access=access, trace_path=trace_path, events=events)
         self.run = run
         self.renderer = renderer
-        self.latest: Round | None = None
+        self.latest: FillRound | None = None
         self.faithfulness = Faithfulness(run, consult)
         self.add_tools([self.render, self.set_lever, self.view, self.restore_revision])
         self.add_tool(SkillTools(skills()).read_skill)
@@ -67,20 +67,20 @@ class PosterToolkit(Toolkit):
 
     # -- rounds ---------------------------------------------------------
 
-    def _measure(self) -> Round:
+    def _measure(self) -> FillRound:
         self.latest = run_round(self.run, self.renderer)
         return self.latest
 
-    def _current(self) -> Round:
+    def _current(self) -> FillRound:
         """The latest round, or a new one if a fragment or lever changed since."""
         if self.latest is None or self.run.changed():
             return self._measure()
         return self.latest
 
-    def _png(self, result: Round) -> bytes:
+    def _png(self, result: FillRound) -> bytes:
         return (self.run.revision(result.index) / "poster.png").read_bytes()
 
-    def _answer(self, result: Round, *, whole_poster: bool = False) -> ToolResult:
+    def _answer(self, result: FillRound, *, whole_poster: bool = False) -> ToolResult:
         """The report, with pictures of the cards it names (and the poster)."""
         png = self._png(result)
         images = [poster_view(png)] if whole_poster else []

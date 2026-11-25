@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from figo.figure.intent import Brief, Question
+from figo.ask import Brief, Question
 from figo.planner import pi
 from tests.unit_tests.helpers import GOOD as FIGURE
 

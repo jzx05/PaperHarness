@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from figo.evaluation import batch, fidelity
+from figo.evaluation import report as reporting
 from figo.evaluation.judge import Judge
 from tests.unit_tests.figo.evaluation.test_batch import FAKE_PI
 from tests.unit_tests.helpers import make_png
@@ -97,16 +98,16 @@ def test_the_report_reads_the_reconstruction(benches: Path) -> None:
     }), encoding="utf-8")  # fmt: skip
     study.record("figurebench/2400.00001", {"pack": str(pack), "wall_s": 700})
     assert batch.finished(pack)
-    (row,) = batch.report(study, None)
+    (row,) = reporting.report(study, None)
     assert (row.status, row.refusals, row.text_recall, row.crops) == (
         "passed",
         1,
         0.95,
         2,
     )
-    table = batch.table([row])
+    table = reporting.table([row])
     assert "recall" in table and "95%" in table and "12%" in table
-    totals = batch.summary([row])
+    totals = reporting.summary([row])
     assert totals["mean_text_recall"] == 0.95 and totals["mean_crops"] == 2
 
 

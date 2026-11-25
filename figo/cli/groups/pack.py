@@ -12,7 +12,7 @@ from typing import Any
 from figo.cli import args as types
 from figo.cli.catalog import Action, Arg
 from figo.cli.output import fields, show, table
-from figo.pack import Pack
+from figo.figure.pack import Pack
 
 PACK = Arg("pack", "Which pack?", source="pack")
 HELP = {

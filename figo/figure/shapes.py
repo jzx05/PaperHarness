@@ -1,7 +1,7 @@
 """The SVG elements the compiler writes: frames (with their shadows) and texts.
 
 Pure functions of a parent element, a placed box, and the style measured
-from the blueprint (:mod:`figo.figure.measure`), scaled to the canvas
+from the blueprint (:mod:`figo.canvas.measure`), scaled to the canvas
 (:class:`~figo.figure.layout.Scale`); :mod:`figo.figure.compile` decides what
 goes where.
 """
@@ -12,10 +12,10 @@ import xml.etree.ElementTree as ET
 from typing import Any
 
 from figo.canvas.geometry import BBox
+from figo.canvas.measure import FrameStyle
 from figo.canvas.svg import sub_element, svg_number
 from figo.figure import arrows
 from figo.figure.layout import Scale
-from figo.figure.measure import FrameStyle
 
 Point = tuple[float, float]
 

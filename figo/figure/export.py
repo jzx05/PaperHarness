@@ -16,7 +16,7 @@ from figo.canvas.svg import annotate_indices, canvas_box, parse_tree
 from figo.figure.drawio import to_drawio
 from figo.figure.drawio_check import check as check_drawio
 from figo.figure.drawio_engine import attach_labels, fit_formulas
-from figo.pack import DELIVERABLES, Pack
+from figo.figure.pack import DELIVERABLES, Pack
 from figo.utils.io import write_bytes_atomic, write_text_atomic
 from figo.utils.logging import get_logger
 
@@ -81,7 +81,7 @@ def copy_into_project(pack: Pack, target: Path) -> Path:
     """Copy the delivered figure to ``target``; its suffix picks the file.
 
     Raises:
-        ValueError: If the suffix is not one of :data:`~figo.pack.DELIVERABLES`.
+        ValueError: If the suffix is not one of :data:`~figo.figure.pack.DELIVERABLES`.
         FileNotFoundError: If that file was not exported.
     """
     source = pack.deliverable(target.suffix)

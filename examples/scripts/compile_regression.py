@@ -22,16 +22,16 @@ from collections import Counter
 from pathlib import Path
 
 from figo.canvas.checks import run_checks
+from figo.canvas.measure import Pixels
 from figo.canvas.render import open_renderer
 from figo.canvas.svg import canvas_box, parse_tree
 from figo.figure.compile import compile_layout, write_assets
 from figo.figure.fit import fit_text
 from figo.figure.layout import load_layout
-from figo.figure.measure import Pixels
+from figo.figure.pack import Pack
 from figo.figure.pipeline import figure_toolkit
 from figo.figure.spec import load_spec
 from figo.ocr import load_ocr
-from figo.pack import Pack
 from figo.utils.config import home_dir
 
 #: The packs the gate passed, committed for this measure.

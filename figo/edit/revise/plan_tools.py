@@ -1,10 +1,10 @@
 """The plan session's tools and gate, for one round of one edit pack.
 
 The agent reads the image and the user's request, asks what it cannot settle
-(:meth:`PlanToolkit.ask_user`), writes ``rounds/N/plan.json``
+(:meth:`PlanTools.ask_user`), writes ``rounds/N/plan.json``
 (:mod:`figo.edit.revise.plan`), checks its regions on the image
-(:meth:`PlanToolkit.preview_regions`), and has the user confirm it
-(:meth:`PlanToolkit.confirm_plan`). The gate (:meth:`PlanToolkit.verdict`)
+(:meth:`PlanTools.preview_regions`), and has the user confirm it
+(:meth:`PlanTools.confirm_plan`). The gate (:meth:`PlanTools.verdict`)
 holds the session until the user confirmed the plan, unchanged since, or
 cancelled.
 
@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from figo.ask import Asker, Brief, Question, load_questions
 from figo.canvas.diff import change_map
 from figo.canvas.geometry import BBox
 from figo.canvas.zoom import view as zoom_view
@@ -26,7 +27,6 @@ from figo.edit import SKILLS_DIR, Emit
 from figo.edit.pack import RoundRecord
 from figo.edit.revise import PHASE, pixels
 from figo.edit.revise.plan import Plan, load_plan, not_english, plan_problems
-from figo.figure.intent import Asker, Brief, Question, load_questions
 from figo.ocr import TextBox
 from figo.session.history import sha256
 from figo.skills import SkillTools, phase_skills
@@ -39,7 +39,7 @@ from figo.utils.io import write_bytes_atomic, write_json_atomic
 YES, CANCEL = "Yes, draw it", "Cancel this edit"
 
 
-class PlanToolkit(Toolkit):
+class PlanTools(Toolkit):
     """The plan session's tools and gate, for one round of one edit pack."""
 
     def __init__(
@@ -215,9 +215,9 @@ class PlanToolkit(Toolkit):
         Args:
             region: [x, y, w, h] in the image's pixels; box a frame tightly to measure it.
         """
-        from figo.figure.colors import rgb_color
-        from figo.figure.measure import Pixels, colors
-        from figo.figure.text_metrics import CAP_EM
+        from figo.canvas.colors import rgb_color
+        from figo.canvas.measure import Pixels, colors
+        from figo.canvas.text_metrics import CAP_EM
 
         area = _region(region, self.size)
         if isinstance(area, str):

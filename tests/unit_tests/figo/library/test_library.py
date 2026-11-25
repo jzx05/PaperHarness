@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from figo.figure.exemplars import ExemplarTools
-from figo.library import sources
+from figo.library import importers
 from figo.library.search import search
 from figo.library.store import Exemplar, Library
 from tests.unit_tests.helpers import DEMO_DIR
@@ -64,8 +64,8 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
     buffer = io.BytesIO()
     pq.write_table(pa.Table.from_pylist(rows), buffer)
     data = buffer.getvalue()
-    pinned = sources.PAPERBANANA_REF._replace(sha256=hashlib.sha256(data).hexdigest())
-    monkeypatch.setattr(sources, "PAPERBANANA_REF", pinned)
+    pinned = importers.PAPERBANANA_REF._replace(sha256=hashlib.sha256(data).hexdigest())
+    monkeypatch.setattr(importers, "PAPERBANANA_REF", pinned)
     requests: list[str] = []
 
     def hub(request: httpx.Request) -> httpx.Response:
@@ -73,7 +73,7 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
         return httpx.Response(200, content=data)
 
     library = Library(tmp_path / "library")
-    added = sources.import_paperbanana_ref(library, transport=httpx.MockTransport(hub))
+    added = importers.import_paperbanana_ref(library, transport=httpx.MockTransport(hub))
     assert added == 1 and requests[0].endswith(f"{pinned.revision}/{pinned.name}")
     exemplar = library.get("paperbanana-ref/ref_1")
     assert exemplar.topics == ["vision_perception"] and exemplar.paper == "Some Paper"
@@ -83,14 +83,14 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
         assert list(files) == ["figures.jpg"] and "Caption" not in prompt
         return 'Labels: {"0": {"topics": ["science_applications"], "structure": "linear_pipeline"}}'
 
-    assert sources.label(library, consult) == 1
+    assert importers.label(library, consult) == 1
     labeled = Library(library.root).get(exemplar.id)
     # The structure is read; the topic the source gave stays.
     assert (
         labeled.topics == ["vision_perception"]
         and labeled.structure == "linear_pipeline"
     )
-    assert sources.label(library, consult) == 0  # labeled ones are skipped
+    assert importers.label(library, consult) == 0  # labeled ones are skipped
 
 
 pytest.importorskip("pyarrow")
@@ -144,21 +144,21 @@ def test_figurebench_dev_reads_caption_and_text_from_the_latex(
     buffer = io.BytesIO()
     pq.write_table(pa.Table.from_pylist(rows), buffer)
     data = buffer.getvalue()
-    monkeypatch.setattr(sources, "FIGUREBENCH_DEV",
-                        sources.FIGUREBENCH_DEV._replace(sha256=hashlib.sha256(data).hexdigest()))  # fmt: skip
+    monkeypatch.setattr(importers, "FIGUREBENCH_DEV",
+                        importers.FIGUREBENCH_DEV._replace(sha256=hashlib.sha256(data).hexdigest()))  # fmt: skip
     images = tmp_path / "images"
     (images / "2301.00001").mkdir(parents=True)
     (images / "2301.00001" / "2301.00001_overview.png").write_bytes(PNG)
     library = Library(tmp_path / "library")
     hub = httpx.MockTransport(lambda request: httpx.Response(200, content=data))
     # The second figure was never downloaded, so only the first comes in.
-    assert sources.import_figurebench_dev(library, images, transport=hub) == 1
+    assert importers.import_figurebench_dev(library, images, transport=hub) == 1
     exemplar = library.get("figurebench-dev/2301.00001")
     assert exemplar.caption == "Overview of X: an encoder and a decoder."
     assert "We propose X." in exemplar.text and "\\caption" not in exemplar.text
     assert exemplar.paper == "arXiv:2301.00001" and exemplar.review == ""
     # Older papers stay out when a first month is given.
-    assert sources.import_figurebench_dev(Library(tmp_path / "recent"), images,
+    assert importers.import_figurebench_dev(Library(tmp_path / "recent"), images,
                                           since="2401", transport=hub) == 0  # fmt: skip
 
 
@@ -202,9 +202,9 @@ def test_kept_figures_are_analyzed_once_and_the_analysis_is_searched(tmp_path) -
         return "**Palette**: pale lavender cards with soft shadows."
 
     # Kept figures only (three of four), each once.
-    assert sources.analyze(library, consult, instructions) == 3
+    assert importers.analyze(library, consult, instructions) == 3
     assert "**Composition**" in asked[0] and "Pick" not in asked[0]
-    assert sources.analyze(library, consult, instructions) == 0
+    assert importers.analyze(library, consult, instructions) == 0
     reread = Library(library.root)
     assert reread.get("a/detector").analysis.startswith("**Palette**")
     # A query may ask for the look: the analysis is matched.

@@ -6,10 +6,11 @@ against the checks of the code that verifies it, never trusted from the run
 it was learned in.
 
 The replay measures each snapshot in the browser as a run does, and runs the
-one check, with the frozen spec when the evidence kept it. It has no frozen
-layout, so a check that reads one (the blueprint fidelity warnings, the
-structure a layout implies) can fail to reproduce; such evidence does not
-hold, and its memory stays a candidate.
+one check, with the context the caller supplies: the figure task passes the
+frozen spec when the evidence kept it, so memory itself knows no task. It
+has no frozen layout, so a check that reads one (the blueprint fidelity
+warnings, the structure a layout implies) can fail to reproduce; such
+evidence does not hold, and its memory stays a candidate.
 
 A memory's level (``store.level``) is then counted from its evidence: a
 repair's only if every replay holds; a family or task record's directly,
@@ -18,17 +19,20 @@ since each of its runs was passed by the gate when it ended.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from figo.canvas.checks import CHECKS, CheckContext, run_checks
 from figo.canvas.render import Renderer
 from figo.canvas.svg import SvgParseError, annotate_indices, parse_svg
-from figo.figure.gate import SPEC_CHECKS, FigureContext
-from figo.figure.spec import load_spec
-from figo.memory.evidence import AFTER, BEFORE, SPEC, Repair, load
+from figo.memory.evidence import AFTER, BEFORE, Repair, load
 from figo.memory.lifecycle import drop
 from figo.memory.store import Memory, MemoryStore, level
+
+#: The check context for one evidence folder and check: the task's own
+#: (``FigureContext`` for a figure, with the frozen spec when the check needs it).
+ContextFactory = Callable[[Path, str], CheckContext]
 
 
 @dataclass(frozen=True)
@@ -51,7 +55,7 @@ class Replay:
         return self.before is None or (self.before > 0 and self.after == 0)
 
 
-def replay(renderer: Renderer, folder: Path) -> Replay:
+def replay(renderer: Renderer, folder: Path, context_for: ContextFactory) -> Replay:
     """Replay an evidence folder: a repair's two snapshots measured, and the
     check's errors counted in each."""
     repair = load(folder)
@@ -60,14 +64,9 @@ def replay(renderer: Renderer, folder: Path) -> Replay:
     if repair.check not in CHECKS:
         return Replay(folder.name, error=f"no check {repair.check!r} today")
     try:
-        # Only the spec's own checks read it; a spec written in an older format
-        # then fails this replay alone (pydantic's errors are ValueErrors).
-        spec = (
-            load_spec(folder / SPEC)
-            if repair.check in SPEC_CHECKS and (folder / SPEC).is_file()
-            else None
-        )
-        context = FigureContext(base_dir=folder, spec=spec)
+        # A spec written in an older format fails this replay alone (pydantic's
+        # errors are ValueErrors).
+        context = context_for(folder, repair.check)
         before = _errors(renderer, folder / BEFORE, repair.check, context)
         after = _errors(renderer, folder / AFTER, repair.check, context)
     except ValueError as exc:
@@ -88,9 +87,17 @@ def _errors(renderer: Renderer, svg: Path, check: str, context: CheckContext) ->
     return sum(1 for f in report.findings if f.severity == "error")
 
 
-def verify(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay]:
+def verify(
+    store: MemoryStore,
+    memory: Memory,
+    renderer: Renderer,
+    context_for: ContextFactory,
+) -> list[Replay]:
     """Replay ``memory``'s evidence and count its level again; returns the replays."""
-    replays = [replay(renderer, store.evidence_dir / e) for e in memory.evidence]
+    replays = [
+        replay(renderer, store.evidence_dir / e, context_for)
+        for e in memory.evidence
+    ]
     packs = [load(store.evidence_dir / e).pack for e in memory.evidence]
     status = level(packs, holds=all(r.holds for r in replays))
     if memory.status != status:
@@ -99,7 +106,12 @@ def verify(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Repla
     return replays
 
 
-def prune(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay]:
+def prune(
+    store: MemoryStore,
+    memory: Memory,
+    renderer: Renderer,
+    context_for: ContextFactory,
+) -> list[Replay]:
     """Replay ``memory``'s evidence and remove what no longer holds; returns
     the removed replays.
 
@@ -108,7 +120,7 @@ def prune(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay
     pack again does not bring it back. A memory left with no evidence is
     deleted; otherwise its level is counted from what remains.
     """
-    failed = [r for r in verify(store, memory, renderer) if not r.holds]
+    failed = [r for r in verify(store, memory, renderer, context_for) if not r.holds]
     if not failed:
         return []
     store.reject([load(store.evidence_dir / r.evidence).key for r in failed])
@@ -116,7 +128,7 @@ def prune(store: MemoryStore, memory: Memory, renderer: Renderer) -> list[Replay
         drop(store, memory, r.evidence)
     if memory.evidence:
         store.save(memory)
-        verify(store, memory, renderer)
+        verify(store, memory, renderer, context_for)
     else:
         store.delete(memory)
     return failed

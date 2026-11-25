@@ -6,6 +6,7 @@ import re
 
 import pytest
 
+from figo.figure.gate import replay_context
 from figo.memory import lifecycle
 from figo.memory.evidence import load, repairs
 from figo.memory.learn import learn
@@ -49,7 +50,7 @@ def test_a_fixed_error_becomes_evidence_that_replays(
     # Extracting again stores nothing twice.
     assert extract(store, toolkit.pack).known == 1
     # The environment replays it: the error is found before and gone after.
-    replays = verify(store, memory, renderer)
+    replays = verify(store, memory, renderer, replay_context)
     assert [(r.before, r.after, r.holds) for r in replays] == [(1, 0, True)]
     # One fix is too little to trust, and a drafted recipe is never read.
     assert store.get(memory.id).status == "candidate" and not memory.readable
@@ -104,13 +105,13 @@ def test_evidence_that_no_longer_replays_drops_its_memory_to_candidate(
     extract(store, _fixed(figure_toolkit, SHORT, GOOD).pack)
     extract(store, _fixed(figure_toolkit, SHORT, GOOD).pack)
     memory = store.get("repair-edge-anchors")
-    verify(store, memory, renderer)
+    verify(store, memory, renderer, replay_context)
     assert store.get(memory.id).status == "probable"
     # Say one fix had been the broken source all along: the error stays.
     (store.evidence_dir / memory.evidence[0] / "after.svg").write_text(
         SHORT, encoding="utf-8"
     )
-    assert [r.holds for r in verify(store, memory, renderer)] == [False, True]
+    assert [r.holds for r in verify(store, memory, renderer, replay_context)] == [False, True]
     assert store.get(memory.id).status == "candidate"
 
 
@@ -122,7 +123,7 @@ def test_pruned_evidence_stays_out(figure_toolkit, renderer, tmp_path) -> None:
     (store.evidence_dir / memory.evidence[0] / "after.svg").write_text(
         SHORT, encoding="utf-8"
     )
-    assert [r.holds for r in prune(store, memory, renderer)] == [False]
+    assert [r.holds for r in prune(store, memory, renderer, replay_context)] == [False]
     # Its only evidence gone, the memory is too; extracting again skips the fix.
     assert store.all() == []
     assert extract(store, fixed).skipped == 1 and store.all() == []
@@ -149,9 +150,9 @@ def test_only_a_passed_run_teaches_and_a_written_record_keeps_its_text(
     _draft(pack, "repair-edge-anchors", "Move the path's end onto the frame.")
     _draft(pack, "task", "Keep the encoder on the left.")
     _draft(pack, "repair-no-such-check", "Ignored.")
-    assert learn(store, pack, renderer).updated == []  # the gate has not passed
+    assert learn(store, pack, renderer, context_for=replay_context).updated == []  # the gate has not passed
     _passed(pack)
-    learned = learn(store, pack, renderer)
+    learned = learn(store, pack, renderer, context_for=replay_context)
     task = next(m for m in store.all() if m.kind == "task")
     assert learned.updated == sorted(["repair-edge-anchors", task.id])
     repair = store.get("repair-edge-anchors")
@@ -161,7 +162,7 @@ def test_only_a_passed_run_teaches_and_a_written_record_keeps_its_text(
     # The same run again adds nothing; a differing draft is archived, the
     # written record keeps its text.
     _draft(pack, "task", "Put the encoder on the right.")
-    again = learn(store, pack, renderer)
+    again = learn(store, pack, renderer, context_for=replay_context)
     assert again.archived == [task.id]
     assert store.get(task.id).section("Recipe") == "Keep the encoder on the left."
     assert len(store.get(task.id).evidence) == 1 and len(store.pending(task.id)) == 1

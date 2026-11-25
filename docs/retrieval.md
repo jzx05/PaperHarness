@@ -15,7 +15,7 @@
 
 ## 评测（`figo library eval`）
 
-代码在 `figo/library/evaluate.py`，数据在 `evaluations/retrieval/`。所有注册过的检索方法（`RETRIEVERS`）用同一套查询，比较三个指标：
+代码在 `figo/library/benchmark.py`，数据在 `evaluations/retrieval/`。所有注册过的检索方法（`RETRIEVERS`）用同一套查询，比较三个指标：
 
 | 指标 | 怎么量 | 对应目标 |
 |---|---|---|

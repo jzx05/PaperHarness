@@ -5,20 +5,19 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from figo.poster.pack import Run
+from figo.poster.pack import PosterPack
 from figo.poster.prompts import prompts
 from figo.poster.toolkit import PHASE, PosterToolkit
 
 
-def fill_session(run: Run, renderer: Any, *, events: Any = None) -> dict[str, Any]:
+def fill_session(run: PosterPack, renderer: Any, *, events: Any = None) -> dict[str, Any]:
     """Run the fill phase on ``run``; its outcome, also kept in the session folder."""
     from figo.planner.base import build_planner
     from figo.planner.pi import PiPlanner
     from figo.tools.common import FILE_TOOLS
     from figo.utils.io import write_json_atomic, write_text_atomic
 
-    folder = run.root / "sessions" / time.strftime("%Y%m%d-%H%M%S")
-    folder.mkdir(parents=True)
+    folder = run.new_session_dir()
     toolkit = PosterToolkit(
         run, renderer, consult=PiPlanner.consultant(),
         trace_path=folder / "trace.jsonl", events=events,

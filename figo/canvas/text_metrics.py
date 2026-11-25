@@ -1,4 +1,4 @@
-"""How large and how heavy a line of text is, from its ink (for :mod:`figo.figure.measure`).
+"""How large and how heavy a line of text is, from its ink (for :mod:`figo.canvas.measure`).
 
 The blueprint's text is drawn in an Arial-like face, so a line's font size
 follows from its ink: its height over the text's height in em (by its

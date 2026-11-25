@@ -13,12 +13,12 @@ from figo.prompt.render import Numbered, format_prompt
 from figo.utils.images import image_size
 
 if TYPE_CHECKING:
-    from figo.pack import Pack
+    from figo.figure.pack import Pack
 
 
 def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
     """The reconstruct session's system prompt and first message; ``canvas``
-    is the canvas size in units (:func:`figo.edit.reconstruct.pipeline.canvas_of`)."""
+    is the canvas size in units (:func:`figo.edit.reconstruct.session.canvas_of`)."""
     size = image_size(pack.blueprint_path)
     width, height = canvas
     layout_done = pack.layout_frozen

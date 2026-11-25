@@ -5,10 +5,10 @@ from __future__ import annotations
 import io
 
 from figo.canvas.geometry import BBox
+from figo.canvas.measure import Pixels
+from figo.canvas.regions import differences
 from figo.figure.compile import compile_layout
 from figo.figure.layout import Layout, layout_problems, structure
-from figo.figure.measure import Pixels
-from figo.figure.regions import differences
 from figo.figure.spec import FigureSpec
 from figo.figure.structure import Structure
 from tests.unit_tests.helpers import edge, node, spec_data, svg_doc

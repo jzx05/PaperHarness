@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import httpx
 
+from figo.ask import Asker, Brief, Question
 from figo.edit import Emit
 from figo.edit.pack import EditPack
 from figo.edit.revise import pipeline
@@ -20,7 +21,6 @@ from figo.edit.revise.pipeline import Edit
 from figo.edit.revise.plan import Plan
 from figo.edit.revise.session import Planner
 from figo.edit.revise.settings import EditSettings
-from figo.figure.intent import Asker, Brief, Question
 from figo.planner.base import Consult
 from figo.utils.images import open_rgb
 
@@ -108,30 +108,6 @@ def run(
         if follow_up is not None:
             # A new round on the same request, told what went wrong or what to change.
             request = f"{text}\n\n{follow_up}"
-
-
-#: What ``/figo-edit`` does to the image, asked first.
-EDIT, SVG, BOTH = (
-    "Edit the image", "Reconstruct it as SVG, no edits",
-    "Edit it, then reconstruct the result as SVG",
-)  # fmt: skip
-
-
-def ask_mode(asker: Asker | None) -> str:
-    """Whether to edit, reconstruct, or both; :data:`EDIT` without an asker."""
-    if asker is None:
-        return EDIT
-    options = [EDIT, SVG, BOTH]
-    answer = asker.ask(
-        Question(
-            id="q-mode", question="What do you want to do with this image?",
-            why="Editing changes it with the image model, round by round; "
-            "reconstructing redraws it as editable SVG.",
-            options=options, reply="options",
-        ),
-        accepted=Brief(),
-    )  # fmt: skip
-    return options[answer.option] if answer.option is not None else EDIT
 
 
 def _request(asker: Asker, pack: EditPack) -> str | None:

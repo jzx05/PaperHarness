@@ -14,9 +14,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from figo.evaluation.result import RunRecord, write_run_record
 from figo.planner.base import Planner
 from figo.session.history import RevisionHistory
+from figo.session.run_record import RunRecord, write_run_record
 from figo.tools.common import FILE_TOOLS
 from figo.tools.toolkit import Toolkit
 from figo.utils.io import write_json_atomic, write_text_atomic
@@ -94,7 +94,7 @@ def run_session(
         },
         tool_calls=dict(toolkit.tool_counts),
         planner_stats=result.stats,
-        memory=toolkit.memory.snapshot() if toolkit.memory is not None else None,
+        memory=toolkit.memory_snapshot(),
         code=code_version(),
     )
     write_run_record(run_dir / "result.json", record)

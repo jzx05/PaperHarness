@@ -104,7 +104,7 @@ def test_the_command_line_takes_references_a_preset_and_favorites(
     tmp_path: Path, capsys, offline
 ) -> None:
     from figo.cli.main import main
-    from figo.pack import Pack
+    from figo.figure.pack import Pack
     from tests.unit_tests.helpers import TOY_PAPER
 
     root = tmp_path / "pack"

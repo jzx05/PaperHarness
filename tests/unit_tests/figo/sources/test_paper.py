@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from figo.figure.pack import FigureOptions, Pack
 from figo.figure.pipeline import create_pack
-from figo.pack import FigureOptions, Pack
 from figo.sources.paper import Mask, load_idea, split_markdown
 from tests.unit_tests.helpers import TOY_PAPER, make_pdf
 

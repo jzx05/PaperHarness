@@ -19,13 +19,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from figo.canvas.checks import CHECKS
 from figo.memory.store import Kind, parse_sections, unwritten
-from figo.pack import Pack
 
 #: The inbox, relative to the pack.
 INBOX = Path("notes") / "memory"
+
+
+if TYPE_CHECKING:
+    from figo.figure.pack import Pack
 
 
 @dataclass(frozen=True)

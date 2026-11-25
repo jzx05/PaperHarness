@@ -30,8 +30,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, spec_markdown
-from figo.pack import Pack
 from figo.planner.base import Consult
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.utils.logging import get_logger

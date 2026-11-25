@@ -1,0 +1,95 @@
+"""The edit flow: how to edit, the revise rounds, and the SVG reconstruction.
+
+``/figo-edit`` asks once what to do with the image: edit it with the image
+model, redraw it as SVG, or both. The rounds of edits are
+:mod:`figo.edit.rounds`; this module owns the choice and the order, so the CLI
+only builds the pack, the pi bridge, and the summary.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from figo.ask import Asker, Brief, Question
+from figo.edit.pack import EditPack
+
+#: What ``/figo-edit`` does to the image, asked first.
+EDIT, SVG, BOTH = (
+    "Edit the image",
+    "Reconstruct it as SVG, no edits",
+    "Edit it, then reconstruct the result as SVG",
+)  # fmt: skip
+
+
+def ask_mode(asker: Asker | None) -> str:
+    """Whether to edit, reconstruct, or both; :data:`EDIT` without an asker."""
+    if asker is None:
+        return EDIT
+    options = [EDIT, SVG, BOTH]
+    answer = asker.ask(
+        Question(
+            id="q-mode", question="What do you want to do with this image?",
+            why="Editing changes it with the image model, round by round; "
+            "reconstructing redraws it as editable SVG.",
+            options=options, reply="options",
+        ),
+        accepted=Brief(),
+    )  # fmt: skip
+    return options[answer.option] if answer.option is not None else EDIT
+
+
+def run(
+    pack: EditPack,
+    *,
+    asker: Asker | None,
+    events: Any = None,
+    svg_only: bool = False,
+    request: str | None = None,
+) -> dict[str, Any]:
+    """Do what the user chose; the summary the CLI shows."""
+    mode = SVG if svg_only else ask_mode(asker)
+    summary: dict[str, Any] = {"pack": str(pack.root)}
+    if mode in (EDIT, BOTH):
+        summary.update(_revise(pack, asker, events, request))
+    if mode in (SVG, BOTH):
+        summary.update(_reconstruct(pack, events))
+    return summary
+
+
+def _revise(
+    pack: EditPack, asker: Asker | None, events: Any, request: str | None
+) -> dict[str, Any]:
+    """The rounds of edits; what they kept."""
+    from figo.edit import rounds
+    from figo.edit.revise.session import plan_session
+    from figo.edit.revise.settings import EditSettings
+    from figo.planner.pi import consult
+
+    settings = EditSettings.from_config()  # a broken config fails before any request
+    kept = rounds.run(
+        pack, settings, lambda p, f: consult(p, f, title="Edit check"), asker,
+        plan_session(pack, asker, events=events), request=request, events=events,
+    )  # fmt: skip
+    return {"kept": kept, "image": str(pack.current)}
+
+
+def _reconstruct(pack: EditPack, events: Any) -> dict[str, Any]:
+    """The current version as SVG; where it ended."""
+    from figo.canvas.render import open_renderer
+    from figo.edit.reconstruct import pipeline as reconstruct
+    from figo.figure.pipeline import AgentOptions
+
+    svg = reconstruct.svg_pack(pack)
+    agent = AgentOptions()
+    with open_renderer() as renderer:
+        reconstruct.reconstruct(svg, agent, renderer, events=events)
+    result = svg.result
+    return {
+        "svg_pack": str(svg.root),
+        "svg_status": result["status"],
+        "figure": str(svg.source_path),
+        "exports": [str(svg.root / name) for name in result["exports"]],
+        "report": str(svg.report_path),
+        "gate": {"passed": result["verdict"]["passed"],
+                 "counts": result["verdict"].get("counts")},
+    }  # fmt: skip

@@ -94,7 +94,7 @@ def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
 
 def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
     from figo.edit import SKILLS_DIR as EDIT_SKILLS
-    from figo.edit.reconstruct import pipeline as reconstruct
+    from figo.edit.reconstruct import session as reconstruct
     from figo.edit.revise import session as plan
 
     every = load_skills(EDIT_SKILLS)

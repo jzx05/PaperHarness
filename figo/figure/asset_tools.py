@@ -18,9 +18,9 @@ from figo.assets.generated import AssetError, Generate, generate_asset
 from figo.assets.icons import IconLibrary, icon_element
 from figo.assets.provenance import Provenance
 from figo.canvas.geometry import BBox
+from figo.canvas.measure import Pixels
 from figo.canvas.svg import iter_elements
 from figo.figure.compile import ASSET_DIR
-from figo.figure.measure import Pixels
 from figo.figure.object_tools import ObjectTools, parse_fragment
 from figo.imagegen import ImageModel, generate_image
 from figo.tools.base import ToolResult, tool, tool_error

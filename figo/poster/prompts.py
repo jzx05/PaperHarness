@@ -6,7 +6,7 @@ import re
 
 from figo.poster import limits
 from figo.poster.compile import ALLOWED_TAGS, template_classes
-from figo.poster.pack import Run
+from figo.poster.pack import PosterPack
 from figo.poster.toolkit import skills
 from figo.prompt.render import Numbered, format_prompt
 from figo.skills import catalog
@@ -15,7 +15,7 @@ from figo.skills import catalog
 _INTERNAL_CLASS = re.compile(r"(figo|dbg|debug|listen|pv\d|is-|has-)")
 
 
-def prompts(run: Run) -> tuple[str, str]:
+def prompts(run: PosterPack) -> tuple[str, str]:
     """The fill session's system prompt and first message."""
     classes = sorted(
         c for c in template_classes(run.template) if not _INTERNAL_CLASS.match(c)

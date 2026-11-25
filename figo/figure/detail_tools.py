@@ -9,7 +9,7 @@ size from the next. Zooming in on a region does better than looking harder:
   render, enlarges both to one size, and draws the same grid on both, labeled
   in canvas units, with the objects of the scene in the region listed;
 - ``measure_region`` reads the region's pixels with the compiler's own
-  measurements (:class:`~figo.figure.measure.Pixels`): its colors and their
+  measurements (:class:`~figo.canvas.measure.Pixels`): its colors and their
   shares, the frame it boxes, the size of its text, and the line along a
   route, all converted to canvas units, ready to write into the SVG.
 
@@ -19,19 +19,18 @@ the region findings; results are canvas units, as in the SVG.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from figo.canvas.colors import rgb_color
 from figo.canvas.diff import change_map
 from figo.canvas.geometry import BBox
+from figo.canvas.measure import Pixels, colors
+from figo.canvas.text_metrics import CAP_EM
 from figo.canvas.zoom import view as zoom_view
-from figo.figure.colors import rgb_color
 from figo.figure.compile import font_size
 from figo.figure.layout import Scale, load_layout
 from figo.figure.layout_tools import layout_scale
-from figo.figure.measure import Pixels, colors
-from figo.figure.text_metrics import CAP_EM
 from figo.fonts.faces import DEFAULT_FACE, TEXT_FACES
 from figo.ocr import load_ocr
 from figo.tools.base import ToolResult, tool, tool_error
@@ -42,19 +41,6 @@ if TYPE_CHECKING:
 
     from figo.figure.toolkit import FigureToolkit
 
-#: Longest side, in pixels, of the image ``compare_region`` returns.
-VIEW_SIZE = 1600
-#: Most a blueprint pixel is enlarged; past it, enlarging shows only blur.
-MAX_ZOOM = 8.0
-#: Pixels between the two halves.
-GAP = 12
-#: Grid lines per region side, about: a step of 1, 2, or 5 times a power of
-#: ten giving at least this many.
-GRID_LINES = 5
-GRID_COLOR = (0, 110, 255, 90)
-LABEL_COLOR = (0, 80, 200)
-#: Pixels the column labels take along the top of each half.
-LABEL_ROOM = 16
 #: Objects ``compare_region`` lists; a region holding more is too large to
 #: compare in detail.
 MAX_OBJECTS = 40
@@ -238,65 +224,6 @@ class DetailTools:
         }
 
 
-def _pair(original: Image.Image, figure: Image.Image, area: BBox) -> bytes:
-    """The two crops enlarged to one size, stacked when the region is wide and
-    side by side when tall, with grid lines every round number of canvas
-    units over ``area``, labeled along each half's top and left edges."""
-    from PIL import Image, ImageDraw, ImageFont
-
-    stacked = area.w >= area.h
-    long, short = (area.w, area.h) if stacked else (area.h, area.w)
-    # The halves share the view: the long side fills it, the two short sides
-    # and the gap fit within it.
-    zoom = min(VIEW_SIZE / long, (VIEW_SIZE - GAP) / (2 * short))
-    zoom = min(zoom, MAX_ZOOM * original.width / area.w)
-    size = (max(1, round(area.w * zoom)), max(1, round(area.h * zoom)))
-    halves = [
-        crop.resize(size, Image.Resampling.LANCZOS) for crop in (original, figure)
-    ]
-    second = (0, size[1] + GAP) if stacked else (size[0] + GAP, 0)
-    view = Image.new("RGB", (second[0] + size[0], second[1] + size[1]), "white")
-    font = ImageFont.load_default(size=13)
-    step = _step(max(area.w, area.h))
-    for half, (ox, oy), name in zip(
-        halves, ((0, 0), second), ("original", "figure"), strict=True
-    ):
-        layer = half.convert("RGBA")
-        grid = Image.new("RGBA", size, (0, 0, 0, 0))
-        draw = ImageDraw.Draw(grid)
-        for value in _ticks(area.x, area.x2, step):
-            x = (value - area.x) * zoom
-            draw.line([(x, 0), (x, size[1])], fill=GRID_COLOR)
-            draw.text((x + 2, 1), _number(value), fill=LABEL_COLOR, font=font)
-        for value in _ticks(area.y, area.y2, step):
-            y = (value - area.y) * zoom
-            draw.line([(0, y), (size[0], y)], fill=GRID_COLOR)
-            if y >= LABEL_ROOM:  # clear of the column labels along the top
-                draw.text((2, y + 1), _number(value), fill=LABEL_COLOR, font=font)
-        draw.text((size[0] - 60, size[1] - 16), name, fill=LABEL_COLOR, font=font)
-        view.paste(Image.alpha_composite(layer, grid).convert("RGB"), (ox, oy))
-    return encode_png(view)
-
-
-def _step(span: float) -> float:
-    """The largest of 1, 2, 5 times a power of ten giving :data:`GRID_LINES`
-    lines over ``span``."""
-    power = 10 ** math.floor(math.log10(max(span / GRID_LINES, 1e-6)))
-    for factor in (5, 2, 1):
-        if span / (factor * power) >= GRID_LINES:
-            return factor * power
-    return power
-
-
-def _ticks(start: float, end: float, step: float) -> list[float]:
-    first = math.ceil(start / step) * step
-    return [first + i * step for i in range(int((end - first) / step) + 1)]
-
-
-def _number(value: float) -> str:
-    return f"{value:g}"
-
-
 def _pixel_box(area: BBox, per_unit: float) -> tuple[int, int, int, int]:
     """``area`` in canvas units as a crop box of a render ``per_unit`` pixels a unit."""
     return (
@@ -308,6 +235,4 @@ def _pixel_box(area: BBox, per_unit: float) -> tuple[int, int, int, int]:
 
 
 def _png(image: Image.Image) -> bytes:
-    from figo.utils.images import encode_png
-
     return encode_png(image)

@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from figo.figure.pack import FigureOptions
 from figo.figure.pipeline import create_pack
 from figo.figure.prompts import spec_prompts
 from figo.figure.spec_tools import SpecTools
 from figo.imagegen import ImageSettings
-from figo.pack import FigureOptions
 from figo.tools.toolkit import MAX_GATE_REFUSALS
 from tests.unit_tests.helpers import make_pdf, spec_data
 

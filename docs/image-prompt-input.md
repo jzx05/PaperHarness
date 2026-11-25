@@ -10,7 +10,7 @@
 
 | 部分 | 内容 | 来源 |
 | --- | --- | --- |
-| 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/image_system.md`、`figo/figure/image_look.md` |
+| 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`figo/figure/guides/image_look.md` |
 | 用户提示 | 方向提示、风格输入、契约、护栏、优先级（见下） | `compose_prompt` |
 | 输入图 | 草图，或编辑时的父候选；本例无 | `_sketch(pack)` |
 | 参考图 | 风格参考（`--ref` 或收藏，本例无）加用户从这个方向的 6 张里选的 1 张参考图（可以不选），长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
@@ -21,7 +21,7 @@ gpt-image（`_openai`）没有系统提示字段，系统提示拼在用户提�
 
 ## 系统提示（原文）
 
-这个例子有风格输入（契约和偏好），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/image_look.md`：深度（渐变、卡片叠层、投影、浅色分区）、粉彩调色、"每个区域都画满"。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
+这个例子有风格输入（契约和偏好），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：深度（渐变、卡片叠层、投影、浅色分区）、粉彩调色、"每个区域都画满"。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
 
 ```text
 You draw the method overview figure of a machine-learning paper, as an expert

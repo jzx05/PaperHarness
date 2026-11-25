@@ -32,12 +32,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from figo.ask import Asker
 from figo.canvas.render import Renderer
-from figo.evaluation.result import RunRecord
 from figo.figure.blueprint import choose_blueprint, make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.export import copy_into_project, export_figure
-from figo.figure.intent import Asker
+from figo.figure.gate import replay_context
+from figo.figure.pack import FigureOptions, Pack
 from figo.figure.preferences import refresh_liked_summary
 from figo.figure.prompts import (
     draw_prompts,
@@ -60,8 +61,8 @@ from figo.memory.keys import layout_of, paper_of
 from figo.memory.learn import learn
 from figo.memory.store import Memory, MemoryStore
 from figo.memory.tools import memory_section, select
-from figo.pack import FigureOptions, Pack, new_pack_dir
 from figo.planner.base import Consult, Planner, build_planner
+from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
 from figo.sources.acquire import Acquired, acquire
 from figo.sources.arxiv import ArxivClient
@@ -73,6 +74,7 @@ from figo.utils.clock import now
 from figo.utils.config import get_font_set_name, memory_dir, packs_dir
 from figo.utils.images import image_size
 from figo.utils.io import (
+    new_pack_dir,
     write_bytes_atomic,
     write_json_atomic,
     write_text_atomic,
@@ -379,7 +381,9 @@ def run(
     _enter("deliver", events)
     deliver(pack, renderer, record)
     if agent.learns and pack.result and pack.result.get("status") == "passed":
-        learned = learn(MemoryStore(memory_dir()), pack, renderer)
+        learned = learn(
+            MemoryStore(memory_dir()), pack, renderer, context_for=replay_context
+        )
         logger.info(
             "memory: %s updated, %s drafts archived", learned.updated, learned.archived
         )

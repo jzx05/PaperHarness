@@ -11,7 +11,7 @@ threshold lives in :mod:`figo.poster.limits`.
 - :mod:`~figo.poster.measure`: how full each card is, measured in the browser.
 - :mod:`~figo.poster.lint`: static checks of the page.
 - :mod:`~figo.poster.gate`: the findings, from measurements, lint, and spec.
-- :mod:`~figo.poster.loop`: one round of the fill loop.
+- :mod:`~figo.poster.fill`: one round of the fill loop.
 - :mod:`~figo.poster.feedback`: the report and pictures the agent sees.
 - :mod:`~figo.poster.faithful`: the review of the cards against the paper's text.
 - :mod:`~figo.poster.prompts`, :mod:`~figo.poster.toolkit`,

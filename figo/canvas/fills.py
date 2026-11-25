@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from figo.figure.colors import hex_color
+from figo.canvas.colors import hex_color
 
 #: RGB distance between a gradient's ends below which the fill counts as flat.
 GRADIENT_MIN = 12.0

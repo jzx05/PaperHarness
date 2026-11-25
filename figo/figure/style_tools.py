@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from figo.figure.exemplars import ExemplarTools
+from figo.figure.pack import Pack
 from figo.figure.prompts import phase_skills
 from figo.library.store import Library
-from figo.pack import Pack
 from figo.skills import SkillTools
 from figo.tools.base import iter_tools
 from figo.tools.common import FileAccess

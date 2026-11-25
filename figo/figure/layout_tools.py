@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from figo.canvas.checks import run_checks
 from figo.canvas.geometry import BBox
+from figo.canvas.measure import Pixels
 from figo.canvas.svg import (
     SVG_NS,
     canvas_box,
@@ -36,7 +37,6 @@ from figo.figure.layout import (
     structure,
     targets,
 )
-from figo.figure.measure import Pixels
 from figo.fonts.faces import install_fonts
 from figo.ocr import load_ocr
 from figo.tools.base import ToolResult, tool, tool_error

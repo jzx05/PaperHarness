@@ -14,12 +14,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+from figo.ask import MAX_QUESTIONS, load_brief, load_questions
 from figo.figure.exemplars import SET_SIZE
-from figo.figure.intent import MAX_QUESTIONS, load_brief, load_questions
+from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
 from figo.figure.style import preferences_text, references_of
 from figo.imagegen import ImageSettings, parse_ratio
-from figo.pack import Pack
 from figo.prompt.render import Numbered, format_prompt
 from figo.skills import Skill, catalog
 from figo.skills import phase_skills as shared_phase_skills

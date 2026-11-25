@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -52,12 +52,14 @@ from figo.figure.gate import (
 )
 from figo.figure.layout_tools import LayoutTools, bind_frozen_layout
 from figo.figure.object_tools import ObjectTools
+from figo.figure.pack import Pack
 from figo.figure.parts.tools import PartTools
 from figo.figure.prompts import phase_skills
 from figo.figure.review import Review, Reviewer
 from figo.figure.spec import FigureSpec
 from figo.imagegen import ImageModel
-from figo.pack import Pack
+from figo.memory.store import Memory
+from figo.memory.tools import MemoryTools
 from figo.session.history import Revision
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools
@@ -124,6 +126,8 @@ class FigureToolkit(Toolkit):
         self.pack = pack
         self.history = pack.history
         self.renderer = renderer
+        #: Published memories this session may read (:meth:`use_memory`).
+        self.memory: MemoryTools | None = None
         #: The checks, and what they read: the frozen spec, and the layout's
         #: targets once one is frozen. Another task (``/figo-edit``'s
         #: reconstruction) passes its own, held to another standard.
@@ -171,6 +175,20 @@ class FigureToolkit(Toolkit):
             self.add_tools(iter_tools(PaperTools(paper)))
         #: Revision holding the source this session started from.
         self.baseline = self.sync_baseline()
+
+    def use_memory(self, memories: Sequence[Memory]) -> None:
+        """Let the agent read ``memories``; failing findings with one name it.
+        Without any, ``read_memory`` is not registered."""
+        if memories:
+            self.memory = MemoryTools(memories)
+            self.add_tools(iter_tools(self.memory))
+
+    def memory_hints(self, findings: Iterable[Mapping[str, Any]]) -> list[str]:
+        """Lines naming the memories for these findings' failing checks."""
+        return self.memory.hints(findings) if self.memory is not None else []
+
+    def memory_snapshot(self) -> dict[str, object] | None:
+        return self.memory.snapshot() if self.memory is not None else None
 
     # ------------------------------------------------------------------
     # Measurement and revisions

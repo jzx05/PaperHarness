@@ -109,7 +109,7 @@ def _library(args: argparse.Namespace) -> int:
     library = Library.default()
     if args.action == "analyze":
         from figo.figure.prompts import SKILLS_DIR
-        from figo.library.sources import analyze
+        from figo.library.importers import analyze
         from figo.skills import load_skills, section
 
         # The figure task's skill says what to read, so the rule lives once.
@@ -135,7 +135,10 @@ def _library(args: argparse.Namespace) -> int:
             {"removed": removed, "source": args.source},
         )
     elif args.action == "import":
-        from figo.library.sources import import_figurebench_dev, import_paperbanana_ref
+        from figo.library.importers import (
+            import_figurebench_dev,
+            import_paperbanana_ref,
+        )
 
         if args.source == "figurebench-dev":
             if args.images is None:
@@ -148,12 +151,12 @@ def _library(args: argparse.Namespace) -> int:
         show(f"Imported {added} figures into {library.root}; review them before use.",
              {"imported": added, "library": str(library.root)})  # fmt: skip
     elif args.action == "eval":
-        from figo.library import evaluate
+        from figo.library import benchmark
 
-        root = evaluate.folder()
-        labeled = evaluate.ingest(root)
-        waiting = evaluate.write_sheets(library, root)
-        rows = evaluate.report(library, root)
+        root = benchmark.folder()
+        labeled = benchmark.ingest(root)
+        waiting = benchmark.write_sheets(library, root)
+        rows = benchmark.report(library, root)
         note = (
             f"{waiting} figures await your label: see {root / 'answers.md'}."
             if waiting
@@ -165,7 +168,7 @@ def _library(args: argparse.Namespace) -> int:
             {"labeled": labeled, "waiting": waiting, "retrievers": rows},
         )
     elif args.action == "label":
-        from figo.library.sources import label
+        from figo.library.importers import label
 
         done = label(library, _consult(args.model), relabel=args.relabel)
         show(f"Labeled {done} figures.", {"labeled": done})

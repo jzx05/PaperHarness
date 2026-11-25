@@ -5,7 +5,7 @@ import { extname } from "node:path";
 import { type ExtensionAPI, type ExtensionContext, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { Box, Image, Markdown, Text } from "@earendil-works/pi-tui";
 
-/** A question figo asks (figo.figure.intent.Question). */
+/** A question figo asks (figo.ask.Question). */
 export interface Question {
 	id: string;
 	question: string;
@@ -13,7 +13,7 @@ export interface Question {
 	options: string[];
 	recommended: number;
 	images: string[];
-	/** What answers it takes (figure/intent.py): `any` adds typing and done to the
+	/** What answers it takes (figo/ask.py): `any` adds typing and done to the
 	 * options, `options_or_text` typing only; `text` opens an input box at once,
 	 * empty taking the recommended option. */
 	reply?: "any" | "options_or_text" | "options" | "text";

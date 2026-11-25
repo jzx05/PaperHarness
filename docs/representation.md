@@ -61,7 +61,7 @@ diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文�
 ## 蓝本和 layout
 
 - `layout.json` 是蓝本的 scene graph，坐标是蓝本的像素（`[x, y, w, h]`，原点在左上角），结构见 `figo/figure/layout.py`：`nodes`（每个规格组件一个，含形状和可见文字的分行）、`groups`（含标题框）、`edges`（起点、拐点、箭头尖，虚线，标签框）、`labels`（规格以外要保留的文字）、`illustrations`（要从蓝本裁出来的插画）。
-- 编译（`figo/figure/compile.py`）把它变成符合本约定的初版 SVG：坐标按"画布 ÷ 蓝本"横纵分别缩放；框贴在描边的中线上（SVG 的描边以几何为中线）；样式从像素里测（`figo/figure/measure.py`）；公式不进文字，由 `render_formula` 补。
+- 编译（`figo/figure/compile.py`）把它变成符合本约定的初版 SVG：坐标按"画布 ÷ 蓝本"横纵分别缩放；框贴在描边的中线上（SVG 的描边以几何为中线）；样式从像素里测（`figo/canvas/measure.py`）；公式不进文字，由 `render_formula` 补。
 - 裁出来的插画是 `<image id="illus-…" href="assets/blueprint/illus-….png" ph-source="blueprint/blueprint.png#xywh=x,y,w,h">`，`ph-source` 记录它来自蓝本的哪个像素区域。
 - 渐变可以用（`<defs>` 里的 `linearGradient`），解析时跳过 `<defs>`，不影响对象结构。`filter` 和 `pattern` 不行：Chromium 打印时会把它们栅格化，PDF 就不再是矢量的。
 - 关系的标签只在 layout 给了 `label_box`（蓝本上有这个标签）时才编译进去。

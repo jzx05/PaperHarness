@@ -13,6 +13,8 @@
     history.json       each round's per-card distance to FULL and state digest
     revisions/NNN/     each round's fragments, levers, picture, measurements
     faithfulness.json  the faithfulness reviews (figo.poster.faithful)
+    sessions/<stamp>/  one fill session: prompts, transcript, result
+    poster.pdf         the page as printed
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,14 +30,15 @@ from typing import Any
 from figo.poster import limits
 from figo.poster.compile import POSTER, Levers, card_ids
 from figo.poster.spec import PosterSpec, load_spec
+from figo.utils.io import fresh_dir, write_bytes_atomic, write_json_atomic
 
 
 @dataclass(frozen=True)
-class Run:
+class PosterPack:
     root: Path
 
     @classmethod
-    def open(cls, root: Path) -> Run:
+    def open(cls, root: Path) -> PosterPack:
         """Raises:
         ValueError: If ``root`` lacks the template or the cards folder."""
         root = root.resolve()
@@ -47,6 +51,34 @@ class Run:
     @property
     def cards_dir(self) -> Path:
         return self.root / "cards"
+
+    @property
+    def pdf(self) -> Path:
+        """The page as printed."""
+        return self.root / "poster.pdf"
+
+    def save_pdf(self, data: bytes) -> Path:
+        """Write the printed page; returns its path."""
+        return write_bytes_atomic(self.pdf, data)
+
+    def new_session_dir(self) -> Path:
+        """A fresh ``sessions/<stamp>/`` for one fill session."""
+        folder = fresh_dir(self.root / "sessions", time.strftime("%Y%m%d-%H%M%S"))
+        folder.mkdir(parents=True)
+        return folder
+
+    @property
+    def faithfulness_path(self) -> Path:
+        return self.root / "faithfulness.json"
+
+    def faithfulness(self) -> list[dict[str, Any]]:
+        """The faithfulness reviews so far; empty before the first."""
+        path = self.faithfulness_path
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+    def save_faithfulness(self, rounds: list[dict[str, Any]]) -> Path:
+        """Keep the faithfulness reviews; returns the file."""
+        return write_json_atomic(self.faithfulness_path, rounds)
 
     @property
     def figures(self) -> Path:

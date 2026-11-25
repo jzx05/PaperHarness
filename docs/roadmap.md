@@ -120,7 +120,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 
 主线是 LaTeX 工程：交一个文件夹、`.zip`、`.tar.gz` 或单个 `.tex`，harness 读出和 PDF 一样的素材，但数学是原始 LaTeX，图注是作者写的，每张图是它自己的文件，不再是页面上的一块区域。arXiv 下载不是主线，暂缓（见下）。
 
-**已做**（`sources/` 下的 `tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_input.py`、`inputs.py`）：
+**已做**（`sources/` 下的 `tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_pack.py`、`inputs.py`）：
 
 - **找主文件**：认 arXiv 的 `00README.json` 里的 `toplevel`；没有就找含 `\begin{document}` 且没被别的文件 `\input` 的那个，名字像 main、paper、ms、manuscript、article 的优先，最后取最大的。
 - **展开文本**：去掉注释、`comment` 环境和 `\iffalse` 块（被注释掉的 `\input` 不会被跟）；`\input`、`\include`、`\subfile` 换成文件内容，只读工程目录以内的文件（`../` 和指向目录外的链接都不读）；作者自己的 `\newcommand`、`\def`、`\DeclareMathOperator`（也读工程里的 `.sty`）在文字和公式里一并展开，展开有大小上限。

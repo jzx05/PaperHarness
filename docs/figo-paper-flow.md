@@ -90,7 +90,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 
 ### A. 建 pack 与抽取
 
-- 代码：`pipeline.create_pack`、`_extract`；`figo/pack.py`（`Pack`、路径、冻结、历史）；`figo/sources/`（`inputs.py` 的 `classify_input`，`acquire.py`，`arxiv.py`，`paper.py`，`latex.py`，`latex_input.py`，`tex_project.py`，`authors.py`，`figures.py`）。
+- 代码：`pipeline.create_pack`、`_extract`；`figo/figure/pack.py`（`Pack`、路径、冻结、历史）；`figo/sources/`（`inputs.py` 的 `classify_input`，`acquire.py`，`arxiv.py`，`paper.py`，`latex.py`，`latex_pack.py`，`tex_project.py`，`authors.py`，`figures.py`）。
 - agent 工具：无，全是 harness。
 - 依赖：PyMuPDF 和 pymupdf4llm（`pdf` extra，PDF 文本、页图、遮罩），pylatexenc（`latex` extra，LaTeX 章节、公式、作者），httpx（arXiv），Playwright/Chromium（把 LaTeX 里的图渲染进 `extracted/figures`）。
 - 写入：`input/paper.pdf` 或 `idea.md`、`input/sketch.png`；`extracted/{sections.json, paper.md, pages/pNN.png, figures/figNN.png}`；`references/`（`--ref`）；`pack.json`。评测运行会先把原方法图从 PDF 里遮掉再入 pack。
@@ -98,7 +98,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 
 ### B. spec 会话与澄清
 
-- 代码：`figo/figure/spec_tools.py`（`SpecTools`）、`spec.py`（`FigureSpec`）、`intent.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills/__init__.py`。
+- 代码：`figo/figure/spec_tools.py`（`SpecTools`）、`spec.py`（`FigureSpec`）、`figo/ask.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills/__init__.py`。
 - 工具（以注册为准）：
   - 论文：`paper_outline`、`read_paper`（`sources/paper.py`）
   - 文件：`read_text_file`、`write_text_file`、`list_dir`、`view_image`（`tools/common.py`，由 `Toolkit` 基类加入）
@@ -115,14 +115,14 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 ### C. style 会话（可选）
 
 - 仅当库里有可用图且某方向还没有集合时运行（`write_style`）。
-- 代码：`style_tools.py`（`StyleTools`）、`exemplars.py`（`StyleTools`、`Induction`、`StyleContract`）、`figo/library/*`、`style.py`。
+- 代码：`style_tools.py`（`StyleTools`）、`exemplars.py`（`Induction`、`StyleContract`）、`figo/library/*`、`style.py`。
 - 工具：`find_exemplars`、`view_exemplar`、`compare_exemplars`、`induce_style`，加 `read_skill`（`induce-style`、`read-exemplar`）、基础文件工具和 `finish`。文件访问只读、没有可写根；`induce_style` 把每个方向的集合复制进 `exemplars/`。
 - `induce_style` 的入参形状：`sets[i] = {direction, ids, contract{palette, vocabulary, richness, finish, lines_and_text}}`。风格会话的提示词里带 `preferences.md`，契约与它一致。
 - 写入：`exemplars/`、`exemplars.json`、`analysis.md`。
 - 风格会话结束后、blueprint 之前（`pipeline.run` 调 `choose_references`，不是 agent 的工具）：每个方向问用户一次，从这一组 6 张里选 1 张作参考图，或选 “None: no reference image”（选项多于 agent 提问的 4 个上限，所以 `Question` 放宽到 9 个，agent 写的问题仍限 4 个）。推荐项是被契约条目引用最多的那张；没有 asker（`--no-ask`）取推荐项。结果存进 `exemplars.json` 的 `reference`（文件名或 null），续跑不再问，重新 `induce_style` 会清掉。
 - 门：每个方向都有集合即通过。
 - 依赖：pyarrow、Pillow、NumPy（`library` extra）。
-- 图像请求里风格输入的优先级（`style.py`）：`references/`（`--ref`）→ 收藏 `<home>/preferences/*.png` → `--style-preset`（`figo/figure/styles.toml`）→ 默认外观 `figo/figure/image_look.md`（只在没有任何风格输入时才加进系统提示）。每个方向若有集合，则把它的契约文字和用户选的那 1 张参考图（长边缩到 1600 px；用户选了“不选”就不带图）一起送给图像模型。
+- 图像请求里风格输入的优先级（`style.py`）：`references/`（`--ref`）→ 收藏 `<home>/preferences/*.png` → `--style-preset`（`figo/figure/styles.toml`）→ 默认外观 `figo/figure/guides/image_look.md`（只在没有任何风格输入时才加进系统提示）。每个方向若有集合，则把它的契约文字和用户选的那 1 张参考图（长边缩到 1600 px；用户选了“不选”就不带图）一起送给图像模型。
 
 ### D. blueprint 候选与选择
 
@@ -135,7 +135,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 
 ### E. draw 会话：layout，然后精修
 
-- 代码：`pipeline.draw`、`toolkit.py`（`FigureToolkit`、`capture`、`verdict`）、`layout_tools.py`、`canvas_tools.py`、`object_tools.py`、`layout.py`、`measure.py`、`compile.py`、`ops.py`、`asset_tools.py`、`figo/assets/*`、`prompts.py`（`draw_prompts`）、指南 `guides/figure_style.md` 与 `guides/svg_conventions.md`、模板 `templates/blank.svg`。
+- 代码：`pipeline.draw`、`toolkit.py`（`FigureToolkit`、`capture`、`verdict`）、`layout_tools.py`、`canvas_tools.py`、`object_tools.py`、`layout.py`、`measure.py`、`compile.py`、`asset_tools.py`、`figo/assets/*`、`prompts.py`（`draw_prompts`）、指南 `guides/figure_style.md` 与 `guides/svg_conventions.md`、模板 `templates/blank.svg`。
 - 工具：
   - 基础：`read_text_file`、`write_text_file`、`list_dir`、`view_image`、`finish`、`read_skill`
   - 画布：`render`、`restore_revision`、`view_revision`、`inspect_objects`、`diff_revisions`（后三个只读）
@@ -179,7 +179,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 | --- | --- |
 | `exports/figure.pdf` | 门的 `print.pdf`（Chromium 打印）的副本 |
 | `exports/figure.png` | 2 倍渲染（`EXPORT_SCALE`） |
-| `exports/figure.drawio` | `drawio.py::to_drawio`，由 SVG 和浏览器实测几何生成（`drawio_style.py`）；`drawio_engine.py` + `drawio_engine.js` 在 Chromium 里跑 `vendor/drawio/` 里固定 SHA 的 draw.io 查看器，挂边标签（`attach_labels`）并量公式（`fit_formulas`）；`drawio_check.py::check_drawio` 把 draw.io 渲染与图比对（`regions.py`），差异只是警告（`drawio_warnings`），不影响门 |
+| `exports/figure.drawio` | `drawio.py::to_drawio`，由 SVG 和浏览器实测几何生成（`drawio_style.py`）；`drawio_engine.py` + `drawio_engine.js` 在 Chromium 里跑 `vendor/drawio/` 里固定 SHA 的 draw.io 查看器，挂边标签（`attach_labels`）并量公式（`fit_formulas`）；`drawio_check.py::check` 把 draw.io 渲染与图比对（`regions.py`），差异只是警告（`drawio_warnings`），不影响门 |
 | PPTX | 未实现（M7，计划用 python-pptx） |
 
 结果写在 `pack.json`：`status`（`passed` 或 `needs_decision`）、`revision`、`verdict`、`exports`、`copied_to`。通过且给了 `--copy-to` 时按后缀复制进论文工程。之后修剪修订图，只留第一个、最后一个、layout 编译那个、被评审的和被交付的。`figo decide` 记录用户的 `accept` / `reject`（accept 时复制），并重写报告。

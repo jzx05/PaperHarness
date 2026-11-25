@@ -7,12 +7,13 @@ import json
 
 import pytest
 
+from figo.ask import Answer
 from figo.cli.main import main
-from figo.edit import rounds as session
+from figo.edit import pipeline as edit_flow
 from figo.edit.pack import EditPack
 from figo.edit.reconstruct import pipeline as reconstruct
+from figo.edit.reconstruct import session as reconstruct_session
 from figo.edit.reconstruct.gate import squash, within_edits
-from figo.figure.intent import Answer
 from tests.unit_tests.helpers import DEMO_DIR
 
 
@@ -97,12 +98,12 @@ def test_the_targets_are_frozen(isolated_home, tmp_path, capsys, offline) -> Non
     pack = reconstruct.svg_pack(
         EditPack.open(isolated_home / "packs" / out["pack"].split("/")[-1])
     )
-    path = reconstruct.target_path(pack)
+    path = reconstruct_session.target_path(pack)
     path.write_text(
         path.read_text(encoding="utf-8").replace("Critic", "Judge"), encoding="utf-8"
     )
     with pytest.raises(ValueError, match="changed after it was frozen"):
-        reconstruct.targets(pack)
+        reconstruct_session.targets(pack)
 
 
 def test_text_matches_within_one_edit() -> None:
@@ -121,9 +122,10 @@ def test_the_mode_is_asked_first() -> None:
             return Answer(question.id, question.options[2], option=2)
 
     asker = Asker()
-    assert session.ask_mode(asker) == session.BOTH and asker.question.reply == "options"
-    assert session.ask_mode(None) == session.EDIT
+    assert edit_flow.ask_mode(asker) == edit_flow.BOTH
+    assert asker.question.reply == "options"
+    assert edit_flow.ask_mode(None) == edit_flow.EDIT
 
 
 def test_canvas_keeps_the_image_ratio() -> None:
-    assert reconstruct.canvas_of((2400, 800)) == (1200, 400)
+    assert reconstruct_session.canvas_of((2400, 800)) == (1200, 400)

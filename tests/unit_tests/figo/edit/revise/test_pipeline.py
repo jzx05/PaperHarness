@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
+from figo.ask import Answer
 from figo.canvas.geometry import BBox
 from figo.edit import rounds as session
 from figo.edit.pack import EditPack, RoundRecord
@@ -25,7 +26,6 @@ from figo.edit.revise import pipeline as revise
 from figo.edit.revise import pixels
 from figo.edit.revise.plan import Change, Plan
 from figo.edit.revise.settings import EditSettings
-from figo.figure.intent import Answer
 from figo.imagegen import OPENAI_MAX_PIXELS, OPENAI_MIN_PIXELS, ImageModel
 from figo.ocr import TextBox
 from figo.utils.images import encode_png, open_rgb

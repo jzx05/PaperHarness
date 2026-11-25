@@ -32,4 +32,4 @@ Figo 把 agent 和环境之间的契约收窄成一件事：**判定一律由 to
 
 ## 新增 planner
 
-需要时再加，接口很小：新建 `figo/planner/<name>.py`，实现 `Planner.solve` 和 `from_context`；以 `toolkit.finish_result` 作为 finish 的唯一来源；有钩子的接上 `guard_edit`、`guard_read`、`after_edit`、`before_stop`，没有的每轮结束后调用 `before_stop`，返回消息就再来一轮；用 `runtime.TranscriptWriter` 记 transcript；在 `registry.py` 的 `PLANNERS` 里加一行，并补离线测试。
+需要时再加，接口很小：新建 `figo/planner/<name>.py`，实现 `Planner.solve` 和 `from_context`；以 `toolkit.finish_result` 作为 finish 的唯一来源；有钩子的接上 `guard_edit`、`guard_read`、`after_edit`、`before_stop`，没有的每轮结束后调用 `before_stop`，返回消息就再来一轮；用 `runtime.TranscriptWriter` 记 transcript；改 `planner/base.py` 的 `build_planner` 让它返回新后端，并补离线测试。
