@@ -8,9 +8,12 @@ from typing import Any
 from figo.poster.pack import PosterPack
 from figo.poster.prompts import prompts
 from figo.poster.toolkit import PHASE, PosterToolkit
+from figo.session.events import enter, leave
 
 
-def fill_session(run: PosterPack, renderer: Any, *, events: Any = None) -> dict[str, Any]:
+def fill_session(
+    run: PosterPack, renderer: Any, *, events: Any = None
+) -> dict[str, Any]:
     """Run the fill phase on ``run``; its outcome, also kept in the session folder."""
     from figo.planner.base import build_planner
     from figo.planner.pi import PiPlanner
@@ -29,8 +32,13 @@ def fill_session(run: PosterPack, renderer: Any, *, events: Any = None) -> dict[
     write_text_atomic(folder / "system_prompt.md", system)
     write_text_atomic(folder / "user_prompt.md", user)
     started = time.perf_counter()
-    result = agent.solve(system_prompt=system, user_message=user, toolkit=toolkit,
-                         events=events)  # fmt: skip
+    enter(events, "fill")
+    try:
+        result = agent.solve(
+            system_prompt=system, user_message=user, toolkit=toolkit, events=events
+        )
+    finally:
+        leave(events, "fill")
     final = toolkit.final_verdict()
     outcome = {
         "run": str(run.root),

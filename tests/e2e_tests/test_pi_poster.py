@@ -27,15 +27,19 @@ def test_poster_fills_a_card_in_pi(tmp_path: Path, home: Path) -> None:  # noqa:
     try:
         running.send({"id": "1", "type": "prompt", "message": f"/figo-poster {run}"})
         tools = []
+        statuses = []
         for event in running.events():
             if event.get("type") == "tool_execution_end":
                 tools.append((event["toolName"], event["isError"]))
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
             if _figo_exited(event):
                 break
     finally:
         running.close()
 
     assert tools == [("write", False)]
+    assert any("fill" in text for text in statuses)
     history = json.loads((run / "history.json").read_text(encoding="utf-8"))
     assert history[-1]["side"] == {"a": 0, "b": 0}
     (result,) = run.glob("sessions/*/result.json")

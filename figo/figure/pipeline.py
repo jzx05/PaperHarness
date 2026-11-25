@@ -62,6 +62,7 @@ from figo.memory.learn import learn
 from figo.memory.store import Memory, MemoryStore
 from figo.memory.tools import memory_section, select
 from figo.planner.base import Consult, Planner, build_planner
+from figo.session.events import enter, leave
 from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
 from figo.sources.acquire import Acquired, acquire
@@ -306,16 +307,6 @@ def _extract(pack: Pack, acquired: Acquired, mask: Mask | None) -> Paper:
 # ---------------------------------------------------------------------------
 
 
-def _enter(stage: str, events: Emit | None) -> None:
-    if events is not None:
-        events("stage", {"stage": stage})
-
-
-def _end(stage: str, events: Emit | None) -> None:
-    if events is not None:
-        events("stage", {"stage": stage, "done": True})
-
-
 def run(
     pack: Pack,
     agent: AgentOptions,
@@ -347,38 +338,40 @@ def run(
         )
     # A missing or broken image configuration fails before any paid session.
     images = images or ImageSettings.from_config()
-    _enter("run", events)
+    enter(events, "prepare")
     if pack.chosen is None:
         # Before the first image request, which carries the summary.
         refresh_liked_summary(agent.consultant())
     if pack.spec_frozen:
         adopt_user_spec(pack)
     else:
+        enter(events, "spec")
         write_spec(pack, agent, images, events=events)
         if not pack.spec_frozen:
+            leave(events, "spec")
             return pack.status
     if stop_after_spec:
-        _end("spec", events)
+        leave(events, "spec")
         return pack.status
     spec = load_spec(pack.spec_path)
-    _end("spec", events)
+    leave(events, "spec")
     if pack.chosen is None:
         if _needs_style(pack, images.directions):
-            _enter("style", events)
+            enter(events, "style")
             write_style(pack, spec, agent, images, events=events)
             if styles_missing(pack, images.directions):
                 return pack.status
-            _end("style", events)
+            leave(events, "style")
         if stop_after_style:
             return pack.status
         # The user's pick of each direction's reference picture, once per set.
         choose_references(pack, agent.asker, events)
     if pack.chosen is None:
-        _enter("blueprint", events)
+        enter(events, "blueprint")
         make_blueprint(pack, spec, images, agent.asker, events=events)
-        _end("blueprint", events)
+        leave(events, "blueprint")
     record = draw(pack, spec, agent, renderer, events=events, images=images)
-    _enter("deliver", events)
+    enter(events, "deliver")
     deliver(pack, renderer, record)
     if agent.learns and pack.result and pack.result.get("status") == "passed":
         learned = learn(
@@ -387,7 +380,7 @@ def run(
         logger.info(
             "memory: %s updated, %s drafts archived", learned.updated, learned.archived
         )
-    _end("deliver", events)
+    leave(events, "deliver")
     if events is not None:
         result = pack.result
         events(
