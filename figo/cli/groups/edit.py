@@ -113,7 +113,7 @@ def _edit(args: argparse.Namespace) -> int:
 def _revise(args: argparse.Namespace, pack: Any, asker: Any, events: Any) -> dict:
     """The rounds of edits; what they kept."""
     from figo.edit import session
-    from figo.edit.plan import plan_session
+    from figo.edit.plan_session import plan_session
     from figo.edit.settings import EditSettings
     from figo.planner.pi import consult
 

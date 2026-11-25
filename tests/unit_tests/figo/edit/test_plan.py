@@ -9,9 +9,10 @@ import pytest
 from PIL import Image
 
 from figo.canvas.geometry import BBox
-from figo.edit import plan as planning
+from figo.edit import plan_session as planning
 from figo.edit.pack import EditPack
-from figo.edit.plan import Change, Plan, PlanToolkit, plan_problems
+from figo.edit.plan import Change, Plan, plan_problems
+from figo.edit.plan_session import PlanToolkit
 from figo.figure.intent import Answer
 from figo.ocr import TextBox
 from figo.utils.images import encode_png

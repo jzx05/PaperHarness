@@ -23,13 +23,12 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Any
 
-from figo.ocr import TextBox, words
+from figo.edit import pixels
+from figo.edit.plan import Change, Plan
+from figo.ocr import TextBox, read_text, words
 from figo.planner.base import Consult
-
-if TYPE_CHECKING:
-    from figo.edit.plan import Change, Plan
 
 #: How far, as a share of the image's long side, the model may have moved the
 #: figure: a move up to it is corrected, past it the edit fails.
@@ -42,6 +41,32 @@ class Finding:
 
     check: str
     message: str
+
+
+def gate(
+    consult: Consult, plan: Plan, before: Any, after: Any, shift: tuple[float, float]
+) -> list[Finding]:
+    """The findings on one pasted edit: the rules, then the judge if they pass.
+
+    ``before`` is the version's image, ``after`` the edit pasted into it, and
+    ``shift`` how far the model had moved the figure (:func:`pixels.shift`).
+    """
+    findings = shift_findings(*shift, before.size)
+    for change in plan.changes:
+        findings += text_findings(
+            change,
+            read_text(pixels.crop(before, change.box)),
+            read_text(pixels.crop(after, change.box)),
+        )
+    if findings:
+        return findings
+    marked = [
+        pixels.marked(image, plan.regions, plan.labels) for image in (before, after)
+    ]
+    try:
+        return judge(consult, plan, *marked)
+    except Exception as exc:  # noqa: BLE001 — the bridge or the answer; either fails closed
+        return [Finding("judge", f"the judge gave no verdict: {exc}")]
 
 
 def shift_findings(dx: float, dy: float, size: tuple[int, int]) -> list[Finding]:

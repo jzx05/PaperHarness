@@ -2,7 +2,7 @@
 
 Each round asks for the user's request in an input box (``undo`` undoes the
 last kept edit; an empty answer finishes), plans it with the user
-(:mod:`figo.edit.plan`), draws the edit from the confirmed plan
+(:mod:`figo.edit.plan_session`), draws the edit from the confirmed plan
 (:mod:`figo.edit.revise`), and keeps it as the next version if the user says
 so. When it failed the checks, the user may keep it anyway, discard it, have
 it planned again with what went wrong, or type a correction; the last two
@@ -11,14 +11,13 @@ start a new round. Every round's outcome lands in ``edit.json``.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import httpx
 
-from figo.edit import revise
+from figo.edit import Emit, revise
 from figo.edit.pack import EditPack
-from figo.edit.plan import Plan, Planner
-from figo.edit.revise import Edit, Emit
+from figo.edit.plan import Plan
+from figo.edit.plan_session import Planner
+from figo.edit.revise import Edit
 from figo.edit.settings import EditSettings
 from figo.figure.intent import Asker, Brief, Question
 from figo.planner.base import Consult
@@ -71,7 +70,7 @@ def run(
             image, confirmed, settings.models, consult, folder,
             events=events, transport=transport,
         )  # fmt: skip
-        keep, follow_up = _choice(asker, edit)
+        keep, follow_up = _choice(asker, edit, confirmed)
         if keep:
             assert edit.image is not None
             pack.add_version(
@@ -88,7 +87,7 @@ def run(
         )
         if follow_up is not None:
             # A new round on the same request, told what went wrong or what to change.
-            request = f"{text}\n\n{follow_up(edit, confirmed)}"
+            request = f"{text}\n\n{follow_up}"
 
 
 #: What ``/figo-edit`` does to the image, asked first.
@@ -136,13 +135,10 @@ def _request(asker: Asker, pack: EditPack) -> str | None:
     return answer.answer.strip()
 
 
-#: Writes the next round's request from the failed try.
-FollowUp = Callable[[Edit, Plan], str]
-
-
-def _choice(asker: Asker, edit: Edit) -> tuple[bool, FollowUp | None]:
-    """``(True, None)`` to keep the edit, or ``(False, follow-up)``: how to ask
-    the next round, when the user has the edit planned again or corrects it."""
+def _choice(asker: Asker, edit: Edit, plan: Plan) -> tuple[bool, str | None]:
+    """``(True, None)`` to keep the edit, or ``(False, follow-up)``: what the
+    next round's request adds, when the user has the edit planned again or
+    corrects it; ``None`` when they discard it."""
     shown = [str(edit.image)] if edit.image is not None else []
     if edit.passed:
         options, why = [KEEP, DISCARD], "It passed the checks."
@@ -162,13 +158,14 @@ def _choice(asker: Asker, edit: Edit) -> tuple[bool, FollowUp | None]:
     )  # fmt: skip
     if answer.option is None:
         correction = answer.answer.strip()
-        return False, (
-            lambda _e, _p: f"Correction after the last try: {correction}"
-        ) if correction else None
+        return (
+            False,
+            f"Correction after the last try: {correction}" if correction else None,
+        )
     picked = options[answer.option]
     if picked in (KEEP, KEEP_ANYWAY):
         return True, None
-    return False, _what_went_wrong if picked == REPLAN else None
+    return False, _what_went_wrong(edit, plan) if picked == REPLAN else None
 
 
 def _what_went_wrong(edit: Edit, plan: Plan) -> str:
