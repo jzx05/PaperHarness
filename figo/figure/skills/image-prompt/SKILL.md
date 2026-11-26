@@ -1,6 +1,6 @@
 ---
 name: image-prompt
-description: Image prompts for the blueprint: distill the paper, idea, or long prompt to the method's core and describe it as a rich drawing with little text. Use when writing the spec's image_prompts.
+description: "Image prompts for the blueprint: distill the paper, idea, or long prompt to the method's core and describe it as a rich drawing with little text. Use when writing the spec's image_prompts."
 metadata:
   phases: spec
 ---
@@ -84,6 +84,22 @@ paper, make it the data the figure shows (a speech bubble, a query card, a
 caption inside a data glyph), not a caption under a box. Put the visual
 richness in your prompt: a thumbnail, glyph, chart, token grid, or texture for
 each part that deserves one; more drawing does not mean more labels.
+
+## Text budget
+
+The figure may carry only two kinds of text: component labels and short
+panel/group titles. Everything else belongs to the caption or the paper.
+
+- A component's `note` is a drawing hint, not a caption. For example:
+  - "mark Training only" becomes a badge, icon, or dashed style;
+  - "Same class / Different classes" becomes color, grouping, or position;
+  - "FIFO / Momentum update" becomes a loop or update arrow.
+  These are examples of the translation, not text to paste into the prompt.
+- Never write status labels, annotation phrases, sublabels, explanations, or
+  font-size instructions into the image prompt. Do not write "Use words
+  only"; write what to draw, not what to say.
+- If a fact cannot be a short component label or a visual cue, leave it to
+  the caption. Prefer a symbol, icon, or spatial relation over a word.
 
 Do not end with a checklist of global prohibitions such as "No title", "No
 claims", or "Only N equations". The system prompt already carries those rules;

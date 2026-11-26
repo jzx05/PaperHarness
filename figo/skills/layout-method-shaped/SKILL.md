@@ -1,6 +1,6 @@
 ---
 name: layout-method-shaped
-description: Method-shaped layout, drawn in the method's own shape: a closed loop, mirrored branches, or a hub with spokes. Use when the method itself is a loop, branches, or a hub, whether writing the image prompt or tracing the blueprint.
+description: "Method-shaped layout, drawn in the method's own shape: a closed loop, mirrored branches, or a hub with spokes. Use when the method itself is a loop, branches, or a hub, whether writing the image prompt or tracing the blueprint."
 metadata:
   phases: spec, draw, reconstruct
 ---

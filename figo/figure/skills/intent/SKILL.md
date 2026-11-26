@@ -1,6 +1,6 @@
 ---
 name: intent
-description: Settle intent before the spec: interview the user about what only they know, then distill the answers and inputs into notes/brief.md, which the spec and image prompts follow. Use from the first clarifying question through confirm_brief, before writing figure_spec.json.
+description: "Settle intent before the spec: interview the user about what only they know, then distill the answers and inputs into notes/brief.md, which the spec and image prompts follow. Use from the first clarifying question through confirm_brief, before writing figure_spec.json."
 metadata:
   phases: spec
 ---
