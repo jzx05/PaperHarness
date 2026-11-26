@@ -276,7 +276,36 @@ export default function figo(pi: ExtensionAPI): void {
 				const result = await bridge.request("call_tool", { name: tool.name, arguments: params });
 				return { content: result.content, details: undefined, isError: result.is_error };
 			},
+			renderCall(args, theme, context) {
+				const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+				text.setText(
+					theme.fg("toolTitle", theme.bold("figo ")) +
+						theme.fg("muted", describeTool({ tool: tool.name, arguments: args })),
+				);
+				return text;
+			},
+			renderResult(result, { expanded, isPartial }, theme, context) {
+				const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+				if (isPartial) {
+					text.setText(theme.fg("warning", "working…"));
+					return text;
+				}
+				const full = resultText(result);
+				const line = full.split("\n")[0] || (context.isError ? "failed" : "done");
+				text.setText(
+					theme.fg(context.isError ? "error" : "dim", expanded ? full || line : line),
+				);
+				return text;
+			},
 		});
+	}
+
+	/** The text a tool returned, without its image blocks. */
+	function resultText(result: { content?: readonly { type: string; text?: string }[] }): string {
+		return (result.content ?? [])
+			.flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
+			.join("\n")
+			.trim();
 	}
 
 	async function session(request: SessionRequest): Promise<SessionStats> {
@@ -484,7 +513,11 @@ export default function figo(pi: ExtensionAPI): void {
 			const reply = await consult(ui, prompt, files);
 			spent += reply.cost;
 			refreshCost();
-			note(pi, { title: title ?? "Visual review", markdown: bullets(reply.text) });
+			note(pi, {
+				title: title ?? "Visual review",
+				lines: [`model: ${reply.model}`],
+				markdown: bullets(reply.text),
+			});
 			return reply.text;
 		} finally {
 			if (before) status(before);
@@ -836,7 +869,13 @@ export default function figo(pi: ExtensionAPI): void {
 				const reply = await answer(ctx, question, state, packRoot && join(packRoot, "notes", "brief.md"));
 				spent += reply.cost;
 				refreshCost();
-				note(pi, { title: `/figo-ask ${question}`, markdown: reply.text });
+				note(pi, {
+					title: `/figo-ask ${question}`,
+					lines: [
+						`model: ${reply.model}${reply.fallback ? " (fallback; check FIGO_SIDE_MODEL)" : ""}`,
+					],
+					markdown: reply.text,
+				});
 			} catch (error) {
 				ctx.ui.notify(`/figo-ask failed: ${error instanceof Error ? error.message : String(error)}`, "error");
 			} finally {

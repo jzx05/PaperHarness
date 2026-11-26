@@ -126,6 +126,9 @@ def test_tui_footer_hides_the_branch_and_f2_toggles(tmp_path: Path) -> None:
         assert "(figo-test)" not in running[-4000:], (
             "the footer still shows the git branch"
         )
+        # The tool row is the human action, not the tool name and raw arguments.
+        tools = running + ("" if "figo reading a skill" in running else _wait_for(master, "figo reading a skill"))
+        assert "figo reading a skill" in tools
     finally:
         process.terminate()
         try:

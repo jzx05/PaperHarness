@@ -234,6 +234,7 @@ def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
 def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:  # noqa: F811
     running = Pi(tmp_path)
     statuses: list[str] = []
+    notes: list[dict] = []
     try:
         running.send(
             {"id": "1", "type": "prompt", "message": "/figo-ask what is figo?"}
@@ -241,6 +242,9 @@ def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) ->
         for event in running.events():
             if event.get("method") == "setStatus" and event.get("statusText"):
                 statuses.append(event["statusText"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
             if event.get("type") == "response" and event.get("id") == "1":
                 break
     finally:
@@ -249,6 +253,8 @@ def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) ->
     assert not any("waiting on model" in text for text in statuses)
     assert any("answering your question" in text for text in statuses)
     assert any("manual mode on" in text for text in statuses)
+    answer = next(note for note in notes if note["title"].startswith("/figo-ask"))
+    assert answer["lines"] == ["model: faux/script"]
 
 
 def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811
