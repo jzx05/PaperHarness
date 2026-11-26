@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { type ExtensionAPI, type ExtensionContext, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { Box, Image, Markdown, Text } from "@earendil-works/pi-tui";
+import { PicturePicker, type PickerResult } from "./picker.ts";
 
 /** A question figo asks (figo.ask.Question). */
 export interface Question {
@@ -113,15 +114,31 @@ export async function ask(
 ): Promise<Reply> {
 	const [head, ...rest] = q.question.split(/\n\s*\n/);
 	const body = rest.join("\n\n").trim();
+	const reply = q.reply ?? "any";
+	// The picture picker shows the candidates itself; a transcript image strip
+	// would duplicate them. RPC and picture-less questions keep the old flow.
+	const usePicker = ctx.mode === "tui" && q.images.length > 0 && q.options.length > 0 && reply !== "text";
 	if (options.notes !== false) {
 		if (body) note(pi, { title: head, markdown: body });
-		if (q.images.length) note(pi, { title: q.images.length > 1 ? "Candidates" : "Picture", images: q.images });
+		if (q.images.length && !usePicker) note(pi, { title: q.images.length > 1 ? "Candidates" : "Picture", images: q.images });
 	}
-	const reply = q.reply ?? "any";
 	const title = q.why ? `${head}\n${q.why}` : head;
 	if (reply === "text") {
 		const text = (await ctx.ui.input(title))?.trim();
 		return text ? { text } : { cancel: true };
+	}
+	if (usePicker) {
+		const picked = await ctx.ui.custom<PickerResult>((tui, theme, _keybindings, done) =>
+			new PicturePicker(q, theme, done, tui.terminal.rows),
+		);
+		if (!picked || picked.kind === "cancel") return { cancel: true };
+		if (picked.kind === "done") return { text: "done" };
+		if (picked.kind === "type") {
+			const typed = body ? await ctx.ui.editor(head) : await ctx.ui.input(head);
+			const text = typed?.trim();
+			return text ? { text } : { cancel: true };
+		}
+		return { option: picked.index };
 	}
 	const labels = q.options.map((option, i) => (i === q.recommended ? `${option}  (recommended)` : option));
 	const extra = reply === "any" ? [TYPE, DONE] : reply === "options_or_text" ? [TYPE] : [];
@@ -140,12 +157,15 @@ export async function ask(
 export class Drawing {
 	private readonly lines = new Map<string, string>();
 	private drawn = 0;
+	private readonly total: number;
+	private readonly models: string[];
+	private readonly what: string;
 
-	constructor(
-		private readonly total: number,
-		private readonly models: string[],
-		private readonly what = "blueprint",
-	) {}
+	constructor(total: number, models: string[], what = "blueprint") {
+		this.total = total;
+		this.models = models;
+		this.what = what;
+	}
 
 	/** A `candidate` event: a failed attempt, or a finished drawing. */
 	update(event: { name: string; image?: string; attempt?: number; error?: string }): void {

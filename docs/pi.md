@@ -73,7 +73,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 - 长跑通知：等你回答、失败、完成时各一次；`/figo-notify off` 关掉；
 - 澄清问题：弹出选择框，Esc 先问要不要取消整个 run，也可以自己打字回答，或者选 Done 让剩下的都用推荐答案；
 - 出图进度：画候选时输入框上方实时列出每一张，画完打勾，失败写明原因（如 HTTP 429）；footer 的 figo 行显示 `blueprint 2/4`，画完后汇总记进对话；
-- 蓝本候选：图片直接显示在对话里，挑一张，或者打字写修改意见；
+- 蓝本候选：TUI 里弹出图片选择器；`↑↓` 移动，`1-9` 直接选，选中的候选图在旁边预览；`t` 打字写修改意见（如 `c2: 把编码器移到左边`），`d` 让剩下的都用推荐，Esc 取消。RPC 和没有图的问题仍用普通选择框；
 - 每个阶段结束后显示 gate 结果，最后显示导出的 PNG 和文件路径。
 
 ## 模型
@@ -119,6 +119,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
 - **footer 和标题**：扩展用 `ctx.ui.setFooter` 换掉 pi 的 footer，保留 pwd/会话、token/context、model/thinking 三行，去掉 git 分支；figo 只占一行（模式和阶段/时长，后台命令附在行尾，窄屏先丢它）。终端标题在运行中显示 `figo · 阶段 · 时长`，等你回答、暂停、出错各有自己的标题，空闲恢复 pi 的标题。RPC 模式没有 footer/标题，继续用 `setStatus`，e2e 靠它。
+- **图片问题**：`ui.ts` 在 TUI 且问题带图时用 `PicturePicker`（`picker.ts`），只预览选中的候选；RPC、`reply=text` 和没有图的问题继续用 `select`/`input`，所以 e2e 不受影响。
 - **通知**：扩展在 TUI 里发终端通知；只在等你回答（manual）、失败、完成时发，auto 自动答掉的问题和用户主动 stop 不发。`/figo-notify off` 关掉；RPC 模式不发，避免污染 JSON stdout。
 - **`/figo-status`**：运行中直接读扩展内存（阶段、时长、agent cost、最近 3 个事件、等待的问题），暂停或完成的 pack 调只读的 `figo --json status <pack>`（`figo/cli/groups/figure.py`）。cost 只算 planner/agent，不含图片模型。
 - **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入 `/figo-status` 和结束 summary。评审只有 pi 提供。
