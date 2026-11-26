@@ -130,6 +130,8 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
         ("write", True),
     ]
     assert any("spec" in text for text in statuses)
+    assert any("reading a skill" in text for text in statuses)
+    assert any("confirming the brief" in text for text in statuses)
     (pack,) = (home / "packs").iterdir()
     assert (pack / "notes" / "brief.md").read_text(encoding="utf-8") == "# Brief\n"
     assert not (pack.parent / "outside.txt").exists()

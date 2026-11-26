@@ -182,7 +182,7 @@ class PosterToolkit(Toolkit):
               for e in errors),
             *result.findings,
         ]  # fmt: skip
-        return Verdict(
+        verdict = Verdict(
             passed=not messages,
             counts={"error": len(messages)},
             findings=[
@@ -190,6 +190,9 @@ class PosterToolkit(Toolkit):
             ],
             revision=result.index,
         )
+        if self._events is not None:
+            self._events("gate", verdict.to_dict(limit=10), revision=result.index)
+        return verdict
 
     def critique(self) -> str | None:
         return self.faithfulness.critique()
