@@ -133,6 +133,8 @@ export default function figo(pi: ExtensionAPI): void {
 	/** What figo is doing (the status line's step), and the question waiting for the user. */
 	let step = "";
 	let asking: string | undefined;
+	/** Auto mode takes figo's recommendation instead of opening a dialog. */
+	let auto = false;
 	/** The last tool action shown, to collapse repeats inside 400 ms. */
 	let lastTool = "";
 	let lastToolAt = 0;
@@ -316,6 +318,14 @@ export default function figo(pi: ExtensionAPI): void {
 	}
 
 	async function asked(question: Question): Promise<Reply> {
+		if (auto) {
+			const answer = question.options[question.recommended] ?? question.options[0];
+			note(pi, {
+				title: "Auto answer",
+				lines: [`${question.question.split("\n")[0]} → ${answer}`],
+			});
+			return { option: question.recommended, default: true };
+		}
 		asking = question.question;
 		statusLine.waiting("waiting for you");
 		try {
@@ -512,6 +522,22 @@ export default function figo(pi: ExtensionAPI): void {
 			const input = typed[0] ?? unquote((await ctx.ui.input("Poster run folder"))?.trim() ?? "").trim();
 			if (!input) return;
 			start(["poster", "fill", resolve(ctx.cwd, input)], ctx.cwd, "figo-poster", "opening the poster");
+		},
+	});
+
+	pi.registerCommand("figo-mode", {
+		description: "Answer figo's questions automatically (auto) or wait for you (manual)",
+		handler: async (args, ctx) => {
+			const word = args.trim().toLowerCase();
+			if (!word) auto = !auto;
+			else if (word === "auto" || word === "manual") auto = word === "auto";
+			else return ctx.ui.notify("Usage: /figo-mode [auto|manual]", "info");
+			note(pi, {
+				title: `figo mode: ${auto ? "auto" : "manual"}`,
+				lines: auto
+					? ["Recommendations are taken automatically; decide/archive/stop still ask."]
+					: ["figo waits for your answers."],
+			});
 		},
 	});
 

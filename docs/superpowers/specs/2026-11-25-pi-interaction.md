@@ -36,6 +36,13 @@
 - 崩溃/失败：持久 error card，一行原因 + 下一步，status 显示 `error`；不打堆栈。最后几行日志留在 pack 的 `figo.log`。
 - `/figo-ask` 和 review 阶段同样有状态与心跳。
 
+## 自动 / 手动模式
+
+- `/figo-mode [auto|manual]`，默认 `manual`；按当前 pi 会话生效。
+- `auto`：figo 的每个询问都直接取推荐答案，不打开对话框；transcript 写一条 `Auto answer: <问题> → <答案>`，方便事后检查。`figo` 仍记录 `accepted_default`。
+- `auto` 不自动执行 `decide`、`archive`、`/figo-stop`，也不绕过 gate；这些始终是显式动作。
+- `manual`：当前行为，等待用户回答；Esc 取消 run。
+
 ## 信息与视觉（M1 只做 status 行和文本 summary）
 
 - status 一行：`figo · <step> · <elapsed> · $<cost> · /figo-stop`。同一信息只出现一次。
