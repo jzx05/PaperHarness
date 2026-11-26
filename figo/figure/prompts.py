@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from figo.ask import MAX_QUESTIONS, load_brief, load_questions
-from figo.figure.exemplars import SET_SIZE
+from figo.figure.exemplars import SET_SIZE, SET_TARGET
 from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
 from figo.figure.style import preferences_text, references_of
@@ -308,8 +308,11 @@ def spec_prompts(
         "Clarify first": [
             "{{earlier}}" if may_ask and variables["earlier"] else None,
             "Before the spec, settle what only the user knows; the `intent` skill says "
-            "what to ask, how, and when to stop. Never ask what the inputs answer or what "
-            "you can decide yourself.",
+            "what to ask, how, and when to stop. Read what the inputs answer; ask every "
+            "content or composition choice they leave open or contradict. Style (colors, "
+            "weights, spacing) is yours. Never guess a spec field: an unresolved "
+            "component, relation, label, formula, aspect ratio, or exclusion is a "
+            "question or an Assumption in the brief.",
             'Write all questions to `notes/questions.json` first, as `{"questions": '
             "[...]}` with one object per question: `id` (e.g. `q-aspect`), `question`, "
             "`why` (one line on what it changes), `options` (2 to 4 likely answers), "
@@ -320,9 +323,11 @@ def spec_prompts(
             "them; never ask an id twice. A question an answer opens is appended to "
             "`notes/questions.json` and asked too. The user may end the questions early.",
             "Then write `notes/brief.md`, the distilled summary the `intent` skill "
-            "describes, and show it with `confirm_brief` until the user confirms. The "
-            "spec and its image prompts follow the confirmed summary; `submit_spec` "
-            "refuses a spec without a confirmed, unchanged summary.",
+            "describes, with an `## Assumptions` section (`- None` when none), and show "
+            "it with `confirm_brief` until the user confirms it and accepts any listed "
+            "assumptions. The spec and its image prompts follow that summary; "
+            "`submit_spec` refuses a spec without a confirmed, unchanged summary and "
+            "accepted assumptions.",
         ]
         if may_ask
         else None,
@@ -407,8 +412,11 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
         for number, prompt in enumerate(spec.image_prompts[:directions], 1)
     )
     preferences = preferences_text()
-    variables = {"pack": pack.root, "title": spec.title, "prompts": prompts,
-                 "directions": directions, "low": SET_SIZE[0], "high": SET_SIZE[1]}  # fmt: skip
+    variables = {
+        "pack": pack.root, "title": spec.title, "prompts": prompts,
+        "directions": directions, "target": SET_TARGET,
+        "low": SET_SIZE[0], "high": SET_SIZE[1],
+    }  # fmt: skip
     system = {
         "Role": """
             You are a scientific-figure designer. The spec of a method figure is frozen;
@@ -425,7 +433,8 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
                 "Read each direction's image prompt below and name its layout (a "
                 "structure of `find_exemplars`).",
                 "For each direction, search with `find_exemplars` and that structure, "
-                "and keep a set of {{low}} to {{high}} figures of it: compare them with "
+                "and keep a set of {{target}} figures of it (at least {{low}}, at most "
+                "{{high}}; use fewer only when the library is thin): compare them with "
                 "`compare_exemplars`, open one with `view_exemplar` where the sheet is "
                 "too small.",
                 "Write the style the set shares and keep every direction's set with "
@@ -581,6 +590,8 @@ def draw_prompts(
             "rows, matrices, heatmaps, color bars, legend swatches; give `rows` and "
             "`cols`), `stack` (layers: `layers`, and `style` sheets or slices), "
             "`cylinder` (a database). You count; the compiler measures the rest.",
+            "`font`: `serif` (Termes, the Roman face) always. The figure task never "
+            "chooses another face; only an image reconstruction may.",
             "Every spec component, group, and relation needs an entry, also where the "
             "blueprint lacks it. The `trace-blueprint` skill says how to read the "
             "blueprint into this file.",
@@ -620,7 +631,9 @@ def draw_prompts(
             "`restore_revision` undoes, and `view_revision(compare=True)` shows a stored "
             "comparison. `set_attributes` edits an object's attributes by ID; prefer small "
             "edits to rewriting "
-            "the file.",
+            "the file. `draw_arrow` draws a new arrow or redraws one by id from its ends "
+            "and route; it snaps the ends to the frames and sizes the head from the line "
+            "width, so never write an arrow marker by hand.",
         ],
         "Representation contract": [
             'Each component: `<g id="<component id>" ph-role="node" ph-label="<component '
@@ -650,7 +663,7 @@ def draw_prompts(
             "Warnings, not errors: crossing edges, an edge entering a group twice, drift "
             "from the blueprint's layout, and regions that look unlike the blueprint. "
             "Clear them when you can.",
-            "`finish`, and ending your turn, are refused while the gate fails, up to three "
+            "`finish`, and ending your turn, are refused while the gate fails, up to five "
             "times; after that the figure goes to the user with its failures listed.",
             "Once the gate passes, a visual reviewer who sees only the render and the "
             "spec may send major problems back before you stop (minor ones go to the "
@@ -667,6 +680,8 @@ def draw_prompts(
                 else None,
                 "Compare the compiled figure with the blueprint; fix every error finding.",
                 "Bring the look closer to the blueprint, a few objects per edit.",
+                "Before `finish`, write `notes/memory/` as the `write-memory` skill "
+                "says; skip files with nothing repeatable.",
                 "Call `finish`.",
             ]
         ),

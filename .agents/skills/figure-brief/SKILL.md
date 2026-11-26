@@ -11,7 +11,7 @@ result is one Markdown file the user runs with `/figo-paper <brief.md>`; the spe
 session treats it as the user's intent and distills it into the image
 prompts (`figo/figure/skills/image-prompt/SKILL.md`).
 
-Talk with the user in their language (Chinese). Write the brief in English:
+Talk with the user in the language they write in. Write the brief in English:
 everything that reaches the figure is English.
 
 ## 1. Read before asking
@@ -21,6 +21,9 @@ everything that reaches the figure is English.
   answers.
 - Any prompt or sketch the user brings. A long prompt is their intent: keep
   its message and hard constraints, and help distill the rest.
+
+Done reading when you can name the method, its own figure, the symbols it
+uses, and every hard constraint in the prompt before the first question.
 
 ## 2. Ask in rounds
 
@@ -51,14 +54,14 @@ stroke widths).
 
 ## 3. Write the brief
 
-Save it where the user says; default `notes/<name>-brief.md` in their paper
+If the user names no path, save `notes/<name>-brief.md` in their paper
 project, never inside `packs/`. Sections:
 
 1. **Context**: one paragraph with the paper, the figure's message, the
    venue.
 2. **Decisions**: one bullet each, with the answer that settled it.
 3. **Image prompt**: distilled in the spirit of the `image-prompt` skill and
-   `figo/figure/image_system.md`: the method's core, short labels, only key
+   `figo/figure/guides/image_system.md`: the method's core, short labels, only key
    symbols, what each part is drawn as (not palette or depth: the style
    layer owns the look). Not everything the paper says.
 

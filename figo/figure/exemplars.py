@@ -51,7 +51,9 @@ if TYPE_CHECKING:
     from figo.figure.pack import Pack
 
 #: Figures in one direction's set: fewer show no shared style, more make a
-#: contact sheet too small to read. The ``induce-style`` skill asks for six.
+#: contact sheet too small to read. The skill asks for five; a thin library
+#: may supply four, and eight is the ceiling.
+SET_TARGET = 5
 SET_SIZE = (4, 8)
 SET_PROMPT = (
     "The style below is shared by {count} method figures of this layout from "
@@ -297,7 +299,7 @@ def choose_references(
             why="The shared style is written in the prompt either way; the picture "
             "shows it, and the model copies a lone picture's quirks too.",
             options=[
-                f"{number}: {exemplar_id} (cited by {support[number - 1]} traits) "
+                f"{exemplar_id} (cited by {support[number - 1]} traits) "
                 f"{image}"
                 for number, (exemplar_id, image) in enumerate(
                     zip(record["ids"], images, strict=True), 1

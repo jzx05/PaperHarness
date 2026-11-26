@@ -202,6 +202,26 @@ def test_an_unpainted_frame_is_measured_by_what_it_paints(measure) -> None:
     assert scene.objects["node-a"].frame.to_list() == [40.0, 40.0, 20.0, 20.0]
 
 
+def test_a_layout_edge_keeps_the_compiler_marker(measure) -> None:
+    def figure(marker: str, name: str) -> str:
+        return svg_doc(
+            node("node-a", 0, 0, 100, 50, "A")
+            + node("node-b", 200, 0, 100, 50, "B")
+            + f'<defs><marker id="{name}" viewBox="0 0 10 10"><path d="M0 0 L10 5 L0 10Z"/></marker></defs>'
+            + '<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b">'
+            + f'<path d="M 100 25 H 200" marker-end="url(#{name})"/></g>',
+            width=400,
+            height=100,
+        )
+
+    def findings(svg: str) -> list[dict]:
+        report = run_checks(measure(svg), ["edge_markers"], CheckContext())
+        return [f.to_dict() for f in report.findings]
+
+    assert [f["ids"] for f in findings(figure("arrow", "arrow"))] == [["edge-a-b"]]
+    assert findings(figure("ph-arrow", "ph-arrow")) == []
+
+
 def test_transparent_and_hidden_frames_paint_nothing(measure) -> None:
     for frame in (
         '<rect x="0" y="0" width="300" height="100" fill="transparent"/>',

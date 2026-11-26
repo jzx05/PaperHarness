@@ -127,7 +127,7 @@ def test_only_stateful_tools_are_observed(tmp_path: Path) -> None:
     assert toolkit.tool_counts == {"greet": 1, "advance": 1}
 
 
-def test_finish_is_refused_while_the_gate_fails_at_most_three_times(
+def test_finish_is_refused_while_the_gate_fails_at_most_five_times(
     tmp_path: Path,
 ) -> None:
     toolkit = _Toolkit(tmp_path, passed=False)
@@ -136,6 +136,9 @@ def test_finish_is_refused_while_the_gate_fails_at_most_three_times(
         refused = toolkit.execute_tool("finish", {"status": status, "summary": "done"})
         assert refused.data["error"]["code"] == "finish_refused"
         assert toolkit.finish_result is None
+    for _ in range(MAX_GATE_REFUSALS - 3):
+        refused = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
+        assert refused.data["error"]["code"] == "finish_refused"
     assert toolkit.gate_refusals == MAX_GATE_REFUSALS
     accepted = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
     assert accepted.data["_finish"] is True
@@ -145,7 +148,7 @@ def test_finish_is_refused_while_the_gate_fails_at_most_three_times(
 
 def test_ending_the_turn_without_finish_is_judged_too(tmp_path: Path) -> None:
     toolkit = _Toolkit(tmp_path, passed=False)
-    assert "refusal 1 of 3" in toolkit.before_stop()
+    assert "refusal 1 of 5" in toolkit.before_stop()
     toolkit.passed = True
     assert toolkit.before_stop() is None
 

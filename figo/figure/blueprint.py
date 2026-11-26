@@ -115,10 +115,9 @@ def compose_prompt(
     exemplar: ExemplarInput | None = None,
 ) -> str:
     """The user prompt of one candidate: a request to redraw the sketch if there
-    is one, the spec's direction, the style (:mod:`figo.figure.style`),
-    then what to borrow from the direction's exemplar
-    (:mod:`figo.figure.exemplars`), whose picture follows the style
-    references. The rules live in :func:`system_prompt`."""
+    is one, the spec's direction, the style (:mod:`figo.figure.style`), and what
+    to borrow from the direction's exemplar (:mod:`figo.figure.exemplars`).
+    The rules live in :func:`system_prompt`."""
     parts = []
     if sketch:
         parts.append(

@@ -113,7 +113,7 @@ class FigureToolkit(Toolkit):
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
-            read_roots=(pack.root, GUIDES_DIR),
+            read_roots=(pack.root, GUIDES_DIR, *pack.shared_dirs),
             write_roots=(pack.root,),
             protected=pack.protected_paths,
         )

@@ -6,7 +6,7 @@ description: Prepare one real figo run in pi (paper, arXiv ID, LaTeX project, or
 # Run one real figure
 
 A real run spends money and time: several image-model calls plus two agent
-sessions, about US$4 and 20 minutes for a dense 3:1 figure (2026-11). State
+sessions, about US$4 and 20–40 minutes for a dense 3:1 figure (2026-11). State
 the estimate before the user starts one. It changes no code.
 
 You cannot start the run yourself: `/figo-paper` is an extension command the user
@@ -48,8 +48,8 @@ Read the pack in this order, and look at every image you cite:
    the rest? `<name>.json` holds the OCR screening against the spec's labels.
 2. **Blueprint**: `blueprint/blueprint.png` and why it was picked
    (`pack.json` → `blueprint.candidates`).
-3. **Compiled figure**: in `.figo/revisions/`, the first revision after
-   `submit_layout`. Its `report.json` counts show how far automatic
+3. **Compiled figure**: in `.figo/revisions/`, the revision whose `action`
+   is `submit_layout`. Its `report.json` counts show how far automatic
    reproduction got; `compare.png` puts blueprint and render side by side.
 4. **Final figure**: the last revision's `compare.png` and
    `exports/figure.png`.

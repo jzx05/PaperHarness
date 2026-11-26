@@ -24,13 +24,6 @@ devset/paper2poster/posters/
 # the compiler's regression come from. Never in git: config.toml (API keys),
 # downloads (cache/), and other packs.
 /packs/*
-!/packs/20261120-2403-05327/
-!/packs/20261121-2212-09561/
-!/packs/20261121-2301-09474/
-!/packs/20261121-2302-03004/
-!/packs/20261121-2302-04813/
-!/packs/20261121-2302-04813-2/
-!/packs/20261121-2302-04813-3/
 /cache/
 /config.toml
 # A running bench batch's process id and log, beside its committed record.

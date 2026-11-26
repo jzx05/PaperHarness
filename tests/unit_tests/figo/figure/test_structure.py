@@ -216,6 +216,28 @@ def test_an_inset_is_joined_to_its_module_and_untitled_without_a_title_box() -> 
     assert ">Module<" not in svg  # the blueprint shows no title for it
 
 
+def test_the_figure_task_must_use_the_roman_face() -> None:
+    spec = FigureSpec.model_validate(
+        spec_data(
+            components=[{"id": "node-a", "label": "A", "ref": "s1"}],
+            relations=[],
+        )
+    )
+
+    def layout(font: str) -> Layout:
+        return Layout.model_validate(
+            {"nodes": [{"id": "node-a", "box": [10, 10, 100, 50]}], "font": font}
+        )
+
+    assert layout_problems(layout("serif"), spec, (1000, 600)) == []
+    assert any(
+        "serif" in problem
+        for problem in layout_problems(layout("sans"), spec, (1000, 600))
+    )
+    # A reconstruction has no spec: it may use the original's face.
+    assert layout_problems(layout("sans"), None, (1000, 600)) == []
+
+
 IMPLIED_SPEC = spec_data(
     components=[
         {"id": "node-a", "label": "Alpha", "ref": "s1"},

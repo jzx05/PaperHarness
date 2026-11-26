@@ -18,10 +18,14 @@ questions are done, the agent summarizes every requirement in
 ``notes/brief.md`` and the user confirms it (:meth:`confirm_brief`); the spec
 and its image prompts are written from that confirmed summary, so an answer
 that changes the input (a ratio, a label) is not lost to the input's wording.
+The brief must declare its unresolved points under ``## Assumptions``; the
+user accepts them separately, and ``submit_spec`` refuses an accepted summary
+whose assumptions were not accepted.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -52,6 +56,36 @@ from figo.tools.base import ToolResult, iter_tools, tool, tool_error
 from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
+#: The brief section that makes an unresolved guess visible.
+ASSUMPTIONS_HEADING = re.compile(r"^##\s+assumptions\b", re.IGNORECASE)
+_ASSUMPTION_NONE = {"", "none", "n/a", "no assumptions", "无", "空"}
+
+
+def assumptions_in(text: str) -> list[str] | None:
+    """The items under ``## Assumptions``, or ``None`` if the section is missing.
+
+    ``None`` is distinct from an empty list: a brief without the section has
+    not declared its assumptions, while a section saying "None" has.
+    """
+    lines = text.splitlines()
+    start = next(
+        (index for index, line in enumerate(lines) if ASSUMPTIONS_HEADING.match(line)),
+        None,
+    )
+    if start is None:
+        return None
+    items = []
+    for line in lines[start + 1 :]:
+        if line.startswith("## "):
+            break
+        value = line.strip()
+        if not value:
+            continue
+        value = re.sub(r"^(?:[-*]|\d+[.)])\s+", "", value).strip()
+        if value.lower().rstrip(" .。") not in _ASSUMPTION_NONE:
+            items.append(value)
+    return items
+
 
 class SpecTools(Toolkit):
     """Tools and judgement for writing and freezing ``figure_spec.json``."""
@@ -68,7 +102,7 @@ class SpecTools(Toolkit):
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
-            read_roots=(pack.root,),
+            read_roots=(pack.root, *pack.shared_dirs),
             write_roots=(pack.root,),
             protected=pack.protected_paths,
         )
@@ -235,7 +269,7 @@ class SpecTools(Toolkit):
     # Stateful: it records the user's confirmation in pack.json.
     @tool
     def confirm_brief(self) -> ToolResult:
-        """Show the user notes/brief.md, your summary of every requirement, and record their confirmation or correction. Call it once the questions are done and before writing the spec; after a correction, update the summary and call it again."""
+        """Show the user notes/brief.md, your summary of every requirement, and record their confirmation or correction. The brief must have an `## Assumptions` section; list unresolved points or write `- None`. If it lists assumptions, the user confirms them separately. Call it once the questions are done and before writing the spec; after a correction, update the summary and call it again."""
         if self.asker is None or self.brief is None:
             return tool_error("no_asker", "This run does not ask the user.")
         if self.pack.spec_frozen:
@@ -245,6 +279,13 @@ class SpecTools(Toolkit):
         text = data.decode("utf-8").strip()
         if not text:
             return tool_error("no_summary", "Write notes/brief.md first.")
+        assumptions = assumptions_in(text)
+        if assumptions is None:
+            return tool_error(
+                "no_assumptions",
+                "notes/brief.md needs a '## Assumptions' section: list every "
+                "point the inputs left open, or write '- None'.",
+            )
         rounds = self.pack.summary.get("rounds", 0) + 1
         question = Question(
             id=f"q-summary-{rounds}",
@@ -256,6 +297,19 @@ class SpecTools(Toolkit):
         )
         answer = self.asker.ask(question, accepted=self.brief)
         confirmed = answer.option == 0 or answer.answer == "done"
+        assumptions_confirmed = not assumptions
+        if confirmed and assumptions and answer.answer != "done":
+            assumption_question = Question(
+                id=f"q-assumptions-{rounds}",
+                question="The brief leaves these points open:\n\n"
+                + "\n".join(f"- {item}" for item in assumptions)
+                + "\n\nAccept them as assumptions?",
+                why="An unconfirmed assumption is a guess the figure would make.",
+                options=["Yes, accept these assumptions", "No: ask more questions"],
+                recommended=0,
+            )
+            follow = self.asker.ask(assumption_question, accepted=self.brief)
+            assumptions_confirmed = follow.option == 0 or follow.answer == "done"
         record = {
             "rounds": rounds,
             "sha256": sha256(data),
@@ -263,21 +317,32 @@ class SpecTools(Toolkit):
             # ``default`` when nobody was asked (--no-ask), so the report says so.
             "by": "default" if answer.accepted_default else "user",
             "correction": None if confirmed else answer.answer,
+            "assumptions": assumptions,
+            "assumptions_confirmed": assumptions_confirmed,
         }
         self.pack.update(summary=record)
-        if confirmed:
+        if confirmed and assumptions_confirmed:
             return ToolResult(
                 data={
                     "confirmed": True,
                     "note": "Write the spec and its image prompts from notes/brief.md.",
                 }
             )
+        if not confirmed:
+            return ToolResult(
+                data={
+                    "confirmed": False,
+                    "correction": answer.answer,
+                    "note": "Update notes/brief.md with this correction and call "
+                    "confirm_brief again.",
+                }
+            )
         return ToolResult(
             data={
                 "confirmed": False,
-                "correction": answer.answer,
-                "note": "Update notes/brief.md with this correction and call "
-                "confirm_brief again.",
+                "assumptions": assumptions,
+                "note": "The user did not accept these assumptions; ask questions "
+                "that settle them, update notes/brief.md, and call confirm_brief again.",
             }
         )
 
@@ -296,6 +361,19 @@ class SpecTools(Toolkit):
             return [
                 "notes/brief.md changed after the user confirmed it; call "
                 "confirm_brief again."
+            ]
+        text = path.read_text(encoding="utf-8")
+        assumptions = assumptions_in(text)
+        if assumptions is None:
+            return [
+                "notes/brief.md needs a '## Assumptions' section: list every point "
+                "the inputs left open, or write '- None'."
+            ]
+        if assumptions and not record.get("assumptions_confirmed"):
+            return [
+                "notes/brief.md lists assumptions the user did not accept: "
+                + "; ".join(assumptions)
+                + ". Ask questions that settle them, update the brief, and confirm it again."
             ]
         return []
 

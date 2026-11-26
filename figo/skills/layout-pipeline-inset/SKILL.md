@@ -1,6 +1,6 @@
 ---
 name: layout-pipeline-inset
-description: Pipeline-with-inset layout, a main flow plus a zoomed-in breakout of the key module. Use when writing an image prompt in this layout, or tracing a blueprint drawn in it.
+description: Pipeline-with-inset layout, a main flow with the novel module opened up in a larger inset. Use when the novelty sits in one module and the paper states its internals, whether writing the image prompt or tracing the blueprint.
 metadata:
   phases: spec, draw, reconstruct
 ---
@@ -10,8 +10,7 @@ metadata:
 The main flow runs in one band; the module that carries the method's novelty
 is opened up in a larger inset beside or below it, joined by callout lines.
 It fits best when the novelty sits in one module and the paper states that
-module's internals. Related figures: `find_exemplars` with
-`structure="pipeline_with_inset"`.
+module's internals.
 
 ## In the image prompt
 

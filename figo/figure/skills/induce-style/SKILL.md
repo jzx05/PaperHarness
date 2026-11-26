@@ -1,6 +1,6 @@
 ---
 name: induce-style
-description: Choose a set of library figures in one layout and write the style they share as a contract for the image model. Use when keeping a direction's set with induce_style.
+description: Choose a set of library figures in one layout and write the style they share as a contract for the image model. Use when choosing a direction's exemplar set and writing its style contract with induce_style.
 metadata:
   phases: style
 ---
@@ -10,8 +10,9 @@ metadata:
 One exemplar gives the image model one figure's look, quirks included, and
 its candidates swing with whichever figure was picked. A set of figures in
 the same layout shows what top-venue figures of that layout do *in common*.
-The contract you write is that common ground. The image model reads it, and
-sees two of the figures, but never their text.
+The contract you write is that common ground. The image model reads the
+contract and, when the user picks one, that single figure; it never sees the
+figures' text.
 
 ## Pick the set
 
@@ -21,15 +22,17 @@ sees two of the figures, but never their text.
    want as well as the method, e.g. "pale stage cards, photo thumbnails,
    3D feature blocks". Every result carries an analysis of how it is drawn,
    and the search matches against it.
-3. Keep six figures of that structure, the best drawn and richest in
-   drawing. A different topic is fine. The set must not mix structures.
-   One set may serve several directions only if they share a structure.
+3. Keep five figures of that structure, the best drawn and richest in
+   drawing. If the library has fewer than five, keep at least four and say
+   why. A different topic is fine. The set must not mix structures. One set
+   may serve several directions only if they share a structure.
 
 ## Compare
 
-Call `compare_exemplars` with the six. Read their analyses against the
-sheet, and open a figure with `view_exemplar` when the sheet is too small
-to judge a detail. If your prompt gives the user's standing preferences,
+Call `compare_exemplars` with the five (or the smaller set when the library
+was thin). Read their analyses against the sheet, and open a figure with
+`view_exemplar` when the sheet is too small to judge a detail. If your
+prompt gives the user's standing preferences,
 the contract agrees with them: write what this set adds, never a trait
 that contradicts them. Go through the five parts of the contract, and for
 each candidate trait write down which figures show it.
@@ -48,7 +51,7 @@ each candidate trait write down which figures show it.
 - **lines_and_text**: outline and arrow weights and styles, label length,
   and text size relative to the drawing.
 
-A trait goes in only if at least half the set shows it (three of six).
+A trait goes in only if at least half the set shows it, rounded up.
 `induce_style` refuses one with fewer, and names it. When the set has no
 common hue or finish, the set is too mixed. Swap the outliers out rather
 than weakening the traits.

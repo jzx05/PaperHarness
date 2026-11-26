@@ -4,6 +4,7 @@ a replay planner, judged by the fidelity checks; the browser renders."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -46,7 +47,8 @@ def test_the_image_is_reconstructed_in_its_own_face(
 ) -> None:
     out = run(tmp_path, layout(font="sans"), capsys, offline)
     assert out["code"] == 0 and out["svg_status"] == "passed"
-    svg = EditPack.open(isolated_home / "packs" / out["pack"].split("/")[-1])
+    assert Path(out["pack"]).parent == isolated_home / "packs" / "edit"
+    svg = EditPack.open(Path(out["pack"]))
     root = svg.root / "svg" / "v0"
     assert out["svg_pack"] == str(root)
     # The image is the blueprint; its text, frozen, is what the figure answers to.
@@ -81,7 +83,7 @@ def test_a_missing_node_fails_on_its_text_and_region(
     out = run(tmp_path, content, capsys, offline)
     assert out["code"] == 1 and out["svg_status"] == "needs_decision"
     root = (
-        EditPack.open(isolated_home / "packs" / out["pack"].split("/")[-1]).root
+        EditPack.open(Path(out["pack"])).root
         / "svg"
         / "v0"
     )
@@ -95,9 +97,7 @@ def test_a_missing_node_fails_on_its_text_and_region(
 
 def test_the_targets_are_frozen(isolated_home, tmp_path, capsys, offline) -> None:
     out = run(tmp_path, layout(), capsys, offline)
-    pack = reconstruct.svg_pack(
-        EditPack.open(isolated_home / "packs" / out["pack"].split("/")[-1])
-    )
+    pack = reconstruct.svg_pack(EditPack.open(Path(out["pack"])))
     path = reconstruct_session.target_path(pack)
     path.write_text(
         path.read_text(encoding="utf-8").replace("Critic", "Judge"), encoding="utf-8"

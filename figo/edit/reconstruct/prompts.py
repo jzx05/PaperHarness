@@ -22,6 +22,7 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
     size = image_size(pack.blueprint_path)
     width, height = canvas
     layout_done = pack.layout_frozen
+    context = (pack.root / "context").is_dir()
     variables = {
         "pack": pack.root, "width": width, "height": height, "bw": size[0],
         "bh": size[1], "guides": str(GUIDES_DIR), "edge": f"{EDGE:.0%}",
@@ -49,6 +50,13 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
                 if not layout_done
                 else "Edit it with your file tools or the operations below."
             ),
+            "`context/figure_spec.json`, `context/brief.md`, and `context/method.md`: "
+            "the paper's spec, intent, and method excerpt, when present. Use them only "
+            "to understand names and small modules. The original image decides what "
+            "exists, where, and how it is drawn; never add, remove, or move something "
+            "to match the context."
+            if context
+            else None,
             "Guides: `{{guides}}`. Read `svg_conventions.md` before editing the SVG.",
         ],
         "Step 1: the layout": None
@@ -79,8 +87,7 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
             "papers), `sans` (Arimo, Arial-like), `dejavu-sans` (matplotlib's "
             "default), `carlito` (Calibri-like), or `sans-modern` (Inter, "
             "geometric).",
-            "The `trace-blueprint` skill says how to read the original into this file "
-            "(skip its section on the spec).",
+            "The `trace-blueprint` skill says how to read the original into this file.",
             "Check with `preview_layout`, fix what it shows or lists, then call "
             "`submit_layout`: it measures colors, outlines, radii, text sizes, and arrow "
             "widths from the pixels and compiles `figure.svg`.",
@@ -109,7 +116,7 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
             "on the canvas; no edge passes through a node or across text.",
             "Assets: every referenced file exists, every `<image>` has a recorded "
             "source. Export: one-page vector PDF with fonts.",
-            "`finish`, and ending your turn, are refused while the gate fails, up to three "
+            "`finish`, and ending your turn, are refused while the gate fails, up to five "
             "times; after that the figure goes to the user with its failures listed.",
         ],
         "Workflow": Numbered(

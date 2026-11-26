@@ -151,7 +151,7 @@ def test_an_unstated_aspect_ratio_must_be_asked(make_pack) -> None:
 
 
 def _confirmed_summary(
-    toolkit: SpecTools, text: str = "# Brief\n\nAll settled.\n"
+    toolkit: SpecTools, text: str = "# Brief\n\nAll settled.\n\n## Assumptions\n\n- None\n"
 ) -> None:
     toolkit.pack.summary_path.write_text(text, encoding="utf-8")
     assert toolkit.execute_tool("confirm_brief", {}).data["confirmed"] is True
@@ -172,7 +172,10 @@ def test_the_spec_follows_a_summary_the_user_confirmed(make_pack) -> None:
     )
     refused = toolkit.execute_tool("submit_spec", {}).data["error"]["message"]
     assert "confirm_brief" in refused
-    summary = "# Brief\n\nEncoder then Decoder; your answer renamed Old Name.\n"
+    summary = (
+        "# Brief\n\nEncoder then Decoder; your answer renamed Old Name.\n\n"
+        "## Assumptions\n\n- None\n"
+    )
     pack.summary_path.write_text(summary, encoding="utf-8")
     # The user corrects the summary first; the agent sees the correction.
     first = toolkit.execute_tool("confirm_brief", {}).data
@@ -200,6 +203,50 @@ def test_a_summary_edited_after_confirmation_is_confirmed_again(make_pack) -> No
     )
     refused = toolkit.execute_tool("submit_spec", {}).data["error"]["message"]
     assert "changed after the user confirmed it" in refused
+
+
+def test_a_brief_without_assumptions_cannot_be_confirmed(make_pack) -> None:
+    pack = make_pack()
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=DefaultAsker())
+    pack.summary_path.write_text("# Brief\n\nAll settled.\n", encoding="utf-8")
+    result = toolkit.execute_tool("confirm_brief", {})
+    assert result.data["error"]["code"] == "no_assumptions"
+
+
+def test_the_user_must_accept_listed_assumptions(make_pack) -> None:
+    pack = make_pack(aspect_ratio=560 / 230)
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=Replies(0, 1))
+    toolkit.execute_tool(
+        "write_text_file",
+        {"path": "figure_spec.json", "content": json.dumps(spec_data())},
+    )
+    pack.summary_path.write_text(
+        "# Brief\n\n## Assumptions\n\n- The second stage has no name.\n",
+        encoding="utf-8",
+    )
+    result = toolkit.execute_tool("confirm_brief", {})
+    assert result.data["confirmed"] is False
+    assert pack.meta["summary"]["assumptions"] == ["The second stage has no name."]
+    assert pack.meta["summary"]["assumptions_confirmed"] is False
+    refused = toolkit.execute_tool("submit_spec", {}).data["error"]["message"]
+    assert "assumptions the user did not accept" in refused
+
+
+def test_accepted_assumptions_are_recorded_and_allow_the_spec(make_pack) -> None:
+    pack = make_pack(aspect_ratio=560 / 230)
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=Replies(0, 0))
+    toolkit.execute_tool(
+        "write_text_file",
+        {"path": "figure_spec.json", "content": json.dumps(spec_data())},
+    )
+    pack.summary_path.write_text(
+        "# Brief\n\n## Assumptions\n\n- The second stage has no name.\n",
+        encoding="utf-8",
+    )
+    result = toolkit.execute_tool("confirm_brief", {})
+    assert result.data["confirmed"] is True
+    assert pack.meta["summary"]["assumptions_confirmed"] is True
+    assert toolkit.execute_tool("submit_spec", {}).data["frozen"] is True
 
 
 def test_a_run_without_an_asker_has_no_ask_tool(make_pack) -> None:
@@ -237,6 +284,7 @@ def test_the_spec_prompt_offers_clarification_only_when_asked(make_pack) -> None
     asked, _ = spec_prompts(pack, pack.paper(), may_ask=True)
     not_asked, _ = spec_prompts(pack, pack.paper(), may_ask=False)
     assert "Clarify first" in asked and "ask_user" in asked
+    assert "Never guess a spec field" in asked and "Assumption" in asked
     assert "Clarify first" not in not_asked and "ask_user" not in not_asked
 
 

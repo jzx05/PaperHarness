@@ -1,6 +1,6 @@
 ---
 name: layout-stage-panels
-description: Stage-panels layout, side-by-side framed panels, one per stage or part of the method. Use when writing an image prompt in this layout, or tracing a blueprint drawn in it.
+description: Stage-panels layout, two to four side-by-side framed panels, one per stage or part of the method. Use when the method has distinct stages or parts, whether writing the image prompt or tracing the blueprint.
 metadata:
   phases: spec, draw, reconstruct
 ---
@@ -9,8 +9,7 @@ metadata:
 
 Two to four framed panels side by side, read left to right, one per stage
 (training, inference) or part of the method; three is the most common. It
-fits methods in distinct phases. Related figures: `find_exemplars` with
-`structure="stage_panels"`.
+fits methods in distinct phases.
 
 ## In the image prompt
 

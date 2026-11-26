@@ -57,7 +57,9 @@ def refresh_liked_summary(consult: Consult | None) -> bool:
             return False
     try:
         files = {f"liked-{n}.jpg": _scaled(p) for n, p in enumerate(pictures, 1)}
-        summary = " ".join(consult(LIKED_PROMPT, files).split())
+        summary = " ".join(
+            consult(LIKED_PROMPT, files, title="Style preferences").split()
+        )
     except Exception as error:  # the summary is optional  # noqa: BLE001
         logger.warning("liked pictures not summarized: %s", error)
         return False

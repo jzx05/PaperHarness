@@ -44,6 +44,11 @@ CATALOG_RULES = (
     "points to (`read_skill` with `file`) only when the task needs it. If "
     "several apply, use the fewest that cover the task."
 )
+CATALOG_NAMES_RULES = (
+    "Skills hold how to work. Descriptions are omitted here for length; read "
+    "the skill whose name matches the task with `read_skill`, completely, and "
+    "follow it."
+)
 
 
 @dataclass(frozen=True)
@@ -60,10 +65,12 @@ SHARED_DIR = Path(__file__).resolve().parent
 
 def phase_skills(task_dir: Path, phase: str) -> list[Skill]:
     """The skills a session of ``phase`` lists: the shared ones and its task's."""
-    return sorted(
-        [*load_skills(SHARED_DIR, phase), *load_skills(task_dir, phase)],
-        key=lambda skill: skill.name,
-    )
+    skills = [*load_skills(SHARED_DIR, phase), *load_skills(task_dir, phase)]
+    names = [skill.name for skill in skills]
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        raise ValueError(f"duplicate skill names in phase {phase!r}: {duplicates}")
+    return sorted(skills, key=lambda skill: skill.name)
 
 
 def load_skills(root: Path, phase: str | None = None) -> list[Skill]:
@@ -85,9 +92,11 @@ def catalog(skills: Sequence[Skill]) -> str:
     if not skills:
         return ""
     lines = [f"- `{s.name}`: {s.description}" for s in skills]
-    if sum(map(len, lines)) > CATALOG_CHARS:
-        lines = [f"- `{s.name}`" for s in skills]
-    return "\n".join(["# Skills", "", CATALOG_RULES, "", *lines])
+    listed = "\n".join(["# Skills", "", CATALOG_RULES, "", *lines])
+    if len(listed) <= CATALOG_CHARS:
+        return listed
+    names = [f"- `{s.name}`" for s in skills]
+    return "\n".join(["# Skills", "", CATALOG_NAMES_RULES, "", *names])
 
 
 class SkillTools:
@@ -122,8 +131,15 @@ class SkillTools:
             )
         if not target.is_file():
             return tool_error("no_file", f"{file!r} is not a file of skill {name!r}")
-        return ToolResult(data={"skill": name, "file": file or SKILL_FILE,
-                                "text": target.read_text(encoding="utf-8")})  # fmt: skip
+        try:
+            text = target.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            return tool_error(
+                "not_text", f"{file!r} is not a UTF-8 text file of skill {name!r}"
+            )
+        return ToolResult(
+            data={"skill": name, "file": file or SKILL_FILE, "text": text}
+        )
 
 
 def section(skill: Skill, heading: str) -> str:

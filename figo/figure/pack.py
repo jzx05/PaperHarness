@@ -1,20 +1,30 @@
-"""The pack: one directory per figure task, holding its inputs and results.
+"""The pack: one figure task, and the paper project that holds it.
 
-Layout (``docs/architecture.md``)::
+A paper run creates one **project** and, inside it, one pack per figure
+(``docs/architecture.md``)::
 
-    <packs>/<YYYYMMDD>-<name>/
-      input/            the user's inputs: paper.pdf or idea.md, sketch.png
-      extracted/        frozen extraction: sections.json, paper.md, pages/pNN.png, figures/figNN.png
-      figure_spec.json  the figure spec; frozen once submitted
-      blueprint/        candidates/<name>.png|.txt|.json, blueprint.png (the chosen one), ocr.json
-      layout.json       the blueprint as a scene graph; frozen once submitted
-      figure.svg        the editable source of truth
-      assets/           images the SVG references
-      notes/            the agent's own notes and plans
-      exports/          figure.pdf, figure.png, figure.drawio
-      report.md         the final report
-      pack.json         metadata: inputs, options, spec hash, stage results, the decision
-      .figo/    harness-owned: revisions/, runs/<stamp>-<phase>/, figo.log
+    <packs>/paper/<paper-slug>/
+      project.json      the index: paper source, figures, current
+      input/            shared paper: paper.pdf or idea.md
+      extracted/        shared extraction: sections.json, paper.md, pages/, figures/
+      figures/fig-<id>/
+        input/          this figure's sketch.png and brief.json
+        extracted -> ../../extracted
+        figure_spec.json  the figure spec; frozen once submitted
+        blueprint/      candidates/<name>.png|.txt|.json, blueprint.png (the chosen one), ocr.json
+        layout.json     the blueprint as a scene graph; frozen once submitted
+        figure.svg      the editable source of truth
+        assets/         images the SVG references
+        notes/          the agent's own notes and plans
+        exports/        figure.pdf, figure.png, figure.drawio
+        report.md       the final report
+        pack.json       metadata: inputs, options, spec hash, stage results, the decision
+        .figo/          harness-owned: revisions/, runs/<stamp>-<phase>/, figo.log
+
+The paper line stops after ``blueprint/``; the layout, SVG, assets, exports,
+and gate belong to ``/figo-edit``, which makes an edit pack under ``edits/``.
+An old standalone pack directly under ``<packs>/<YYYYMMDD>-<name>/`` still
+opens the same way; its ``input/`` and ``extracted/`` are real directories.
 
 The pack is the agent's working directory. Everything except ``figure.svg``,
 ``assets/``, ``notes/``, and the spec and the layout before they are frozen is
@@ -23,6 +33,8 @@ read-only to the agent (:meth:`Pack.protected_paths`).
 
 from __future__ import annotations
 
+import os
+import re
 from dataclasses import asdict, dataclass
 from functools import cached_property
 from pathlib import Path
@@ -37,6 +49,7 @@ from figo.utils.io import fresh_dir, read_json, write_json_atomic, write_text_at
 
 STATE_DIR_NAME = ".figo"
 META_NAME = "pack.json"
+PROJECT_META_NAME = "project.json"
 SOURCE_NAME = "figure.svg"
 SPEC_NAME = "figure_spec.json"
 LAYOUT_NAME = "layout.json"
@@ -85,11 +98,25 @@ class Pack:
 
     @property
     def input_dir(self) -> Path:
+        """This figure's own inputs: its sketch and brief, not the shared paper."""
         return self.root / "input"
 
     @property
     def extracted_dir(self) -> Path:
+        """The extracted paper: a symlink to the project root for a project figure."""
         return self.root / "extracted"
+
+    @property
+    def paper_input_dir(self) -> Path:
+        """Where the paper file lives: the project root's input for a project figure."""
+        root = self.project_root
+        return root / "input" if root is not None else self.input_dir
+
+    @property
+    def shared_dirs(self) -> tuple[Path, ...]:
+        """Read-only project directories a tool may read through this figure's symlink."""
+        root = self.project_root
+        return (root / "extracted",) if root is not None else ()
 
     @property
     def pages_dir(self) -> Path:
@@ -219,11 +246,11 @@ class Pack:
     @property
     def pdf_path(self) -> Path:
         """The paper the agent reads; with a mask, the redacted copy."""
-        return self.input_dir / "paper.pdf"
+        return self.paper_input_dir / "paper.pdf"
 
     @property
     def idea_path(self) -> Path:
-        return self.input_dir / "idea.md"
+        return self.paper_input_dir / "idea.md"
 
     @property
     def sections_path(self) -> Path:
@@ -276,6 +303,17 @@ class Pack:
     @property
     def meta_path(self) -> Path:
         return self.root / META_NAME
+
+    @property
+    def project_root(self) -> Path | None:
+        """The project containing this figure pack, if it belongs to one."""
+        relative = self.meta.get("project")
+        return (self.root / relative).resolve() if relative else None
+
+    @property
+    def project(self) -> Project | None:
+        root = self.project_root
+        return Project.open(root) if root is not None and Project.is_project(root) else None
 
     @cached_property
     def history(self) -> RevisionHistory:
@@ -407,8 +445,9 @@ class Pack:
     @property
     def status(self) -> str:
         """Where the task stands, in the order a run moves through them:
-        ``new`` (no frozen spec), ``spec_ready`` (drawing not finished),
-        ``passed`` or ``needs_decision`` (the gate on the final figure), then
+        ``new`` (no frozen spec), ``spec_ready`` (spec frozen, SVG not
+        started), ``blueprint_ready`` (a chosen blueprint, no SVG), then
+        ``passed`` or ``needs_decision`` (the gate on the final figure), and
         ``accepted`` or ``rejected`` (the user's decision)."""
         if decision := self.decision:
             return "accepted" if decision["choice"] == "accept" else "rejected"
@@ -503,9 +542,19 @@ class Pack:
 
     @classmethod
     def create(
-        cls, root: Path, *, inputs: dict[str, Any], options: FigureOptions
+        cls,
+        root: Path,
+        *,
+        inputs: dict[str, Any],
+        options: FigureOptions,
+        project_root: Path | None = None,
     ) -> Pack:
-        """Lay out a new pack; the caller fills ``input/`` and ``extracted/``, then saves.
+        """Lay out a new pack; the caller fills its input and shared extraction, then saves.
+
+        With ``project_root`` the project's ``input/`` and ``extracted/`` are
+        made if needed, and this pack's ``extracted/`` is a symlink to the
+        project's extraction; the caller writes only the figure's own input,
+        assets, and notes.
 
         ``pack.json`` is written by the first :meth:`save`, so a creation that
         fails halfway leaves a directory that is not a pack and can be reused.
@@ -531,12 +580,163 @@ class Pack:
             "result": None,
             "decision": None,
         }
+        if project_root is not None:
+            project_root = project_root.resolve()
+            meta["project"] = os.path.relpath(project_root, root.resolve())
         pack = cls(root, meta)
-        for directory in (
-            pack.input_dir,
-            pack.extracted_dir,
-            pack.assets_dir,
-            pack.notes_dir,
-        ):
+        for directory in (pack.input_dir, pack.assets_dir, pack.notes_dir):
             directory.mkdir(parents=True, exist_ok=True)
+        if project_root is None:
+            pack.extracted_dir.mkdir(parents=True, exist_ok=True)
+        else:
+            # The paper is shared by every figure in the project. The link keeps
+            # the pack's existing ``extracted/...`` paths and lets a figure be
+            # opened without knowing where the project root is.
+            project_input = project_root / "input"
+            project_extracted = project_root / "extracted"
+            project_input.mkdir(parents=True, exist_ok=True)
+            project_extracted.mkdir(parents=True, exist_ok=True)
+            pack.extracted_dir.symlink_to(
+                os.path.relpath(project_extracted, pack.root),
+                target_is_directory=True,
+            )
         return pack
+
+
+class Project:
+    """One paper project: shared paper input and extraction, and the figure
+    packs under ``figures/``.
+
+    ``project.json`` is the index. Each figure remains a normal :class:`Pack`;
+    its ``extracted/`` is a symlink to the project's shared directory.
+    """
+
+    def __init__(self, root: Path, meta: dict[str, Any]) -> None:
+        self.root = root.resolve()
+        self.meta = meta
+
+    @staticmethod
+    def is_project(root: Path) -> bool:
+        return (root / PROJECT_META_NAME).is_file()
+
+    @classmethod
+    def open(cls, root: Path) -> Project:
+        meta_path = root / PROJECT_META_NAME
+        if not meta_path.is_file():
+            raise FileNotFoundError(f"not a Figo project (missing {meta_path})")
+        return cls(root, read_json(meta_path))
+
+    @classmethod
+    def create(cls, root: Path, *, source: dict[str, Any]) -> Project:
+        """Lay out a new project directory; figures are added as they are made."""
+        if root.exists():
+            raise FileExistsError(f"project directory already exists: {root}")
+        root.mkdir(parents=True)
+        project = cls(
+            root,
+            {
+                "figo": __version__,
+                "created_at": now(),
+                "source": source,
+                "figures": [],
+                "current": None,
+            },
+        )
+        project.input_dir.mkdir()
+        project.extracted_dir.mkdir()
+        project.figures_dir.mkdir()
+        project.save()
+        return project
+
+    @property
+    def meta_path(self) -> Path:
+        return self.root / PROJECT_META_NAME
+
+    @property
+    def input_dir(self) -> Path:
+        """The paper file shared by every figure: ``paper.pdf`` or ``idea.md``."""
+        return self.root / "input"
+
+    @property
+    def extracted_dir(self) -> Path:
+        """The paper extraction shared by every figure."""
+        return self.root / "extracted"
+
+    @property
+    def figures_dir(self) -> Path:
+        return self.root / "figures"
+
+    @property
+    def figures(self) -> list[dict[str, Any]]:
+        return list(self.meta.get("figures") or [])
+
+    @property
+    def current(self) -> dict[str, Any] | None:
+        name = self.meta.get("current")
+        return next((item for item in self.figures if item["id"] == name), None)
+
+    def figure_root(self, figure_id: str | None = None) -> Path:
+        item = self.current if figure_id is None else next(
+            (figure for figure in self.figures if figure["id"] == figure_id), None
+        )
+        if item is None:
+            raise KeyError(f"no figure {figure_id!r} in {self.root}")
+        return self.root / item["path"]
+
+    def add_figure(
+        self, pack_root: Path, *, figure_id: str, title: str = ""
+    ) -> dict[str, Any]:
+        """Register a figure pack, make it current, and save ``project.json``."""
+        existing = {item["id"] for item in self.figures}
+        if figure_id in existing:
+            raise ValueError(f"figure id already used: {figure_id}")
+        item = {
+            "id": figure_id,
+            "path": pack_root.resolve().relative_to(self.root).as_posix(),
+            "title": title,
+            "created_at": now(),
+        }
+        self.meta["figures"] = [*self.figures, item]
+        self.meta["current"] = figure_id
+        self.save()
+        return item
+
+    def save(self) -> None:
+        write_json_atomic(self.meta_path, self.meta)
+
+    def relative(self, path: Path) -> str:
+        return path.resolve().relative_to(self.root).as_posix()
+
+    @classmethod
+    def for_path(cls, path: Path) -> Project | None:
+        """The project for a project root, a figure pack, or a file inside one."""
+        path = path.resolve()
+        if path.is_file():
+            path = path.parent
+        for candidate in (path, *path.parents):
+            if cls.is_project(candidate):
+                return cls.open(candidate)
+            if Pack.is_pack(candidate):
+                parent = candidate.parent.parent
+                if cls.is_project(parent):
+                    return cls.open(parent)
+        return None
+
+
+def resolve_pack(path: Path) -> Pack:
+    """Open a figure pack, or the current figure of a project."""
+    if Pack.is_pack(path):
+        return Pack.open(path)
+    project = Project.for_path(path)
+    if project is None:
+        raise FileNotFoundError(f"not a Figo pack or project: {path}")
+    figure = project.current
+    if figure is None:
+        raise FileNotFoundError(f"the project has no figure: {project.root}")
+    return Pack.open(project.figure_root(figure["id"]))
+
+
+def figure_dir_name(title: str) -> str:
+    """A readable, stable directory name for one figure."""
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48].strip("-")
+    return f"fig-{slug or 'method'}"

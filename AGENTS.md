@@ -28,21 +28,26 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/canvas/`: the measuring environment: SVG parsing, the
   browser renderer (measurement and PDF printing), scene model, checks,
   diffs, overlays.
-- `figo/figure/`: the method-figure task: spec, the blueprint
-  (candidates, layout, pixel measurement, compile), style inputs (references,
-  favorites, built-in styles), each direction's exemplar set and its shared
-  style, the visual review, gate, the spec, style, and figure toolkits,
-  semantic edit operations, the draw.io export and its check against the
-  figure (`docs/drawio.md`), prompts and skills, the pipeline from
-  pack to delivery, the report, and the model-facing guides and template.
+- `figo/figure/`: the method-figure task: spec and clarifying questions,
+  the blueprint (candidates, layout, pixel measurement, compile), style inputs
+  (references, favorites, built-in styles), each direction's exemplar set and
+  its shared style, the visual review, gate, the spec, style, and figure
+  toolkits, semantic edit operations, the draw.io export and its check against
+  the figure (`docs/drawio.md`), prompts and skills, the project/pack pipeline
+  from input to the chosen blueprint, the report, and the model-facing guides
+  and template. The paper pipeline stops at the blueprint; editable SVG comes
+  from `/figo-edit`'s reconstruction.
 - `pi/`: the pi extension (TypeScript, loaded by pi without a build):
   `/figo-paper` runs the pipeline in a pi session with figo as its child process
   (`figo/planner/pi.py`); `/figo-<group>` and the chat model's `figo_command`
   tool run figo's other commands from its catalog. `pi/voice/` is a second,
   unrelated extension in the same package: pi-voice dictation (`alt+w`,
   `/dictate`), ported from cc-voice. See `docs/pi.md`.
-- `figo/figure/pack.py`: one directory per figure task (inputs, references,
-  extraction, spec, blueprint, layout, figure, exports, report, harness state).
+- `figo/figure/pack.py`: one project per paper (`project.json`) holding the
+  shared `input/` and `extracted/` and one or more figure packs
+  (`figures/fig-<slug>/pack.json`); a figure pack keeps its own input, spec,
+  blueprint, layout, SVG, exports, report, and harness state, and its
+  `extracted/` links to the project's shared extraction.
 - `figo/sources/`: PDF and idea extraction, masking, sketch crops.
 - `figo/assets/`: local assets, independent of the figure task: vector
   icons (the curated set in `icons/`, picked from a catalog that `figo icons
@@ -195,12 +200,14 @@ relevant skill when the task calls for it.
 | Write a handoff for the next session or for Claude Code (`/skill:handoff`) | [handoff](.agents/skills/handoff/SKILL.md) |
 | Search the web; drive a browser | `brave-search`, `browser-tools` (badlogic/pi-skills, MIT; `npm install` in the folder once; `brave-search` needs `BRAVE_API_KEY`; `browser-tools` patched to find Chrome on Linux) |
 | Find a skill for a task | [find-skills](.agents/skills/find-skills/SKILL.md) (vercel-labs/skills) |
+| Stress-test a plan or design, decision by decision (`/skill:grill-me`) | [grill-me](.agents/skills/grill-me/SKILL.md) |
 
 | Task (Claude Code: developing figo) | Skill |
 | --- | --- |
 | Extend the figure task's tools, checks, prompts, guides, or template | [add-task](.claude/skills/add-task/SKILL.md) |
 | Change the pi extension (`pi/`) or `figo/planner/pi.py` | [pi-extension](.claude/skills/pi-extension/SKILL.md) |
 | Select and run checks for a change and report evidence | [verify-change](.claude/skills/verify-change/SKILL.md) |
+| Stress-test a plan or design, decision by decision | [grill-me](.claude/skills/grill-me/SKILL.md) |
 | Design modules, prototype, write skills and prompts | `codebase-design`, `prototype`, `writing-for-agents` (Matt Pocock, MIT) |
 
 The product's own agent sessions follow the skills in

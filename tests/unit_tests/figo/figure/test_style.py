@@ -134,14 +134,17 @@ def test_liked_pictures_are_summarized_once_into_preferences(
     liked.mkdir(parents=True)
     (liked / "a.png").write_bytes(make_png(40, 30, (200, 220, 240)))
     asked: list[dict] = []
+    titles: list[str | None] = []
 
-    def consult(prompt: str, files) -> str:
+    def consult(prompt: str, files, *, title=None) -> str:
         asked.append(dict(files))
+        titles.append(title)
         return "Pale fills.\n  Thick outlines."
 
     assert refresh_liked_summary(consult) is True
     assert refresh_liked_summary(consult) is False  # unchanged: nothing asked again
     assert len(asked) == 1
+    assert titles == ["Style preferences"]
     assert preferences_text() == "Pale fills. Thick outlines."
 
     (liked / "b.png").write_bytes(make_png(40, 30, (240, 200, 200)))
@@ -159,7 +162,7 @@ def test_a_failing_or_missing_consultant_leaves_preferences_alone(
     (liked / "a.png").write_bytes(make_png(40, 30, (200, 220, 240)))
     (isolated_home / "preferences" / "preferences.md").write_text("old", "utf-8")
 
-    def broken(prompt: str, files) -> str:
+    def broken(prompt: str, files, *, title=None) -> str:
         raise RuntimeError("no model")
 
     assert refresh_liked_summary(broken) is False
