@@ -34,6 +34,21 @@ test("a silent run turns into waiting, and an event clears it", () => {
 	assert.match(seen.at(-1)!, /spec/);
 });
 
+test("an inactive line ignores steps and events", () => {
+	let now = 0;
+	const seen: (string | undefined)[] = [];
+	const line = new StatusLine((text) => seen.push(text), () => now);
+	line.step("x");
+	line.event();
+	line.tick();
+	assert.deepEqual(seen, []);
+
+	line.start("ask");
+	line.clear();
+	line.event();
+	assert.deepEqual(seen, ["figo · ask · 0s · $0.00 · /figo-stop", undefined]);
+});
+
 test("stopping the ticker stops the clock", (t) => {
 	t.mock.timers.enable({ apis: ["setInterval"] });
 	let ticks = 0;

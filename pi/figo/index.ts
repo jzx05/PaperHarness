@@ -521,8 +521,14 @@ export default function figo(pi: ExtensionAPI): void {
 			const question = args.trim();
 			if (!question) return ctx.ui.notify("Usage: /figo-ask <question>", "info");
 			const state = bridge ? taskState() : "No figure task is running.";
+			const standalone = !bridge;
 			const before = step;
-			status("answering your question");
+			if (standalone) {
+				statusLine.start("answering your question");
+				ticker.start();
+			} else {
+				status("answering your question");
+			}
 			try {
 				const reply = await answer(ctx, question, state, packRoot && join(packRoot, "notes", "brief.md"));
 				spent += reply.cost;
@@ -531,9 +537,14 @@ export default function figo(pi: ExtensionAPI): void {
 			} catch (error) {
 				ctx.ui.notify(`/figo-ask failed: ${error instanceof Error ? error.message : String(error)}`, "error");
 			} finally {
-				if (before) status(before);
-				else status(undefined);
-				statusLine.event();
+				if (standalone) {
+					ticker.stop();
+					status(undefined);
+				} else {
+					if (before) status(before);
+					else status(undefined);
+					statusLine.event();
+				}
 			}
 		},
 	});

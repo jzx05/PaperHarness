@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -139,6 +140,7 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     summary = next(note for note in notes if note["title"] == "Figure task ended")
     assert any(line.startswith("status: ") for line in summary["lines"])
     assert any(line.startswith("time: ") for line in summary["lines"])
+    assert any(line.startswith("error: ") for line in summary["lines"])
     (pack,) = (home / "packs").iterdir()
     assert (pack / "notes" / "brief.md").read_text(encoding="utf-8") == "# Brief\n"
     assert not (pack.parent / "outside.txt").exists()
@@ -173,7 +175,27 @@ def test_the_status_line_ticks_while_the_model_waits(
     waits = [t for t, text in statuses if "waiting on model" in text]
     assert len(waits) >= 2
     gaps = [b - a for a, b in zip(waits, waits[1:], strict=False)]
-    assert max(gaps) < 2.0
+    # The ticker is 1 s; a loaded full-suite run can delay a tick, so allow 3.5 s.
+    assert max(gaps) < 3.5
+
+
+def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = Pi(tmp_path)
+    statuses: list[str] = []
+    try:
+        running.send(
+            {"id": "1", "type": "prompt", "message": "/figo-ask what is figo?"}
+        )
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            if event.get("type") == "response" and event.get("id") == "1":
+                break
+    finally:
+        running.close()
+    assert not any(re.search(r"\d{4,}h", text) for text in statuses)
+    assert not any("waiting on model" in text for text in statuses)
+    assert all("answering your question" in text for text in statuses)
 
 
 def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811

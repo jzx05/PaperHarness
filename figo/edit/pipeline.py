@@ -54,12 +54,14 @@ def run(
         enter(events, "edit")
         try:
             summary.update(_revise(pack, asker, events, request))
+            summary["status"] = "edited" if summary.get("kept") else "no edits kept"
         finally:
             leave(events, "edit")
     if mode in (SVG, BOTH):
         enter(events, "reconstruct")
         try:
             summary.update(_reconstruct(pack, events))
+            summary["status"] = summary.get("svg_status") or "reconstructed"
         finally:
             leave(events, "reconstruct")
     return summary
@@ -101,4 +103,7 @@ def _reconstruct(pack: EditPack, events: Any) -> dict[str, Any]:
         "report": str(svg.report_path),
         "gate": {"passed": result["verdict"]["passed"],
                  "counts": result["verdict"].get("counts")},
+        "findings": [
+            item["message"] for item in result["verdict"].get("findings", [])[:3]
+        ],
     }  # fmt: skip
