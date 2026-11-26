@@ -33,6 +33,8 @@ const READ_TOOLS = ["read", "ls", "find", "grep"];
 const WRITE_TOOLS = ["write", "edit"];
 const KICKOFF = "figo-phase";
 const GATE = "figo-gate";
+/** Private: the user already chose Resume before `/figo-paper` switched sessions. */
+const RESUME = "--figo-resume";
 /** Session entry: the pack this session's task works on, and whether the task is
  * running. Written when the task opens and when figo exits while pi still runs; a
  * pi that quits mid-task cannot write, so the last entry still says running. */
@@ -74,6 +76,17 @@ function bullets(text: string): string {
 function piSession(root: string): string | undefined {
 	try {
 		return JSON.parse(readFileSync(join(root, "pack.json"), "utf-8")).pi_session;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Where a pack stands, for the /figo-paper picker: delivered, in progress, or set aside. */
+function packState(path: string): "passed" | "incomplete" | "archived" | undefined {
+	try {
+		const data = JSON.parse(readFileSync(join(path, "pack.json"), "utf-8"));
+		if (data.archived) return "archived";
+		return data.result ? "passed" : "incomplete";
 	} catch {
 		return undefined;
 	}
@@ -124,6 +137,8 @@ export default function figo(pi: ExtensionAPI): void {
 	let lastToolAt = 0;
 	/** The last gate verdict, so one pass is one transcript note. */
 	let lastGatePassed = false;
+	/** Whether figo ended with its own summary (a normal end, even when it exits 1). */
+	let summarized = false;
 	/** A pack whose task stopped with the pi that ran it; /figo-paper continues it. */
 	let paused: string | undefined;
 
@@ -216,6 +231,7 @@ export default function figo(pi: ExtensionAPI): void {
 	function notified(method: string, params: any): void {
 		if (!live) return;
 		if (method === "summary") {
+			summarized = true;
 			const lines = [`status: ${params.status}`, params.error, params.next, params.report && `report: ${params.report}`];
 			note(pi, { title: "Figure task ended", lines: lines.filter(Boolean) });
 		} else if (method === "event") {
@@ -357,6 +373,7 @@ export default function figo(pi: ExtensionAPI): void {
 		spent = 0;
 		lastGatePassed = false;
 		lastTool = "";
+		summarized = false;
 		ticker.stop();
 		statusLine.start(first);
 		step = first;
@@ -371,14 +388,25 @@ export default function figo(pi: ExtensionAPI): void {
 			ticker.stop();
 			if (packRoot) pi.appendEntry(TASK, { root: packRoot, running: false });
 			// The phase's tools are gone with figo: an agent still in its turn would
-			// only call tools that no longer exist.
-			if (midPhase && ui && !ui.isIdle()) ui.abort();
+			// only call tools that no longer exist. A failing abort must not stop the
+			// exit notes and the status clear below.
+			try {
+				if (midPhase && ui && !ui.isIdle()) ui.abort();
+			} catch {}
 			endDrawing();
 			if (stopping) {
 				const title = stopReason === "cancelled" ? "Cancelled" : task.forced ? "Stopped (forced)" : "Stopped";
 				note(pi, { title, lines: packRoot ? [`/${command} ${packRoot} continues from here`] : [] });
-			} else if (code !== 0) note(pi, { title: `figo failed (exit ${code})`, lines: task.tail() });
-			status(undefined);
+				status(undefined);
+			} else if (code !== 0 && !summarized) {
+				const cause = (task.tail(1)[0] ?? "no output").slice(0, 200);
+				const log = join(packRoot || ".", ".figo", "figo.log");
+				note(pi, { title: `figo failed (exit ${code})`, lines: [cause, `log: ${log}`] });
+				statusLine.step("error");
+				ticker.stop();
+			} else {
+				status(undefined);
+			}
 		});
 	}
 
@@ -407,27 +435,52 @@ export default function figo(pi: ExtensionAPI): void {
 		description: `Draw a method figure, or go on with a pack: ${USAGE}`,
 		handler: async (args, ctx) => {
 			ui = ctx;
-			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it.", "warning");
+			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it, then run this again.", "warning");
 			const typed = split(args);
-			const input = typed[0] ?? (await pickInput(ctx));
-			const options = typed.slice(1);
+			// A session switch reloads this extension: the marker carries the choice.
+			const resumePicked = typed.includes(RESUME);
+			const words = typed.filter((word) => word !== RESUME);
+			const input = words[0] ?? (await pickInput(ctx));
+			const figoOptions = words.slice(1);
 			if (!input) return;
 			// A picked path goes on as one argument, spaces and all.
-			if (!typed.length) args = `"${input}"`;
+			if (!words.length) args = `"${input}"`;
 			const path = resolve(ctx.cwd, input);
 			const resuming = existsSync(join(path, "pack.json"));
+			let carryOn = false;
+			if (resuming && resumePicked) {
+				carryOn = true;
+			} else if (resuming) {
+				const state = packState(path);
+				if (state === "passed") return ctx.ui.notify("This pack is already delivered.", "info");
+				const labels = state === "archived" ? ["Resume", "Start new"] : ["Resume", "Start new", "Archive"];
+				const choice = await ctx.ui.select("Continue this pack?", labels);
+				if (choice === undefined) return;
+				if (choice === "Archive") {
+					await archivePack(ctx, path);
+					return;
+				}
+				if (choice === "Start new") {
+					const fresh = unquote((await ctx.ui.input("Paper or idea"))?.trim() ?? "").trim();
+					if (!fresh) return;
+					recap = false;
+					start(["new", fresh, ...figoOptions], ctx.cwd);
+					return;
+				}
+				carryOn = true;
+			}
 			const previous = resuming ? piSession(path) : undefined;
 			const current = ctx.sessionManager.getSessionFile();
-			if (previous && previous !== current && existsSync(previous)) {
+			if (carryOn && previous && previous !== current && existsSync(previous)) {
 				// Go back to the session the pack ran in and run /figo-paper there, in
 				// the new runtime: this one is stale once the session switches.
 				const switched = await ctx.switchSession(previous, {
-					withSession: (next) => next.sendUserMessage(`/figo-paper ${args}`, { expandPromptTemplates: true }),
+					withSession: (next) => next.sendUserMessage(`/figo-paper ${args} ${RESUME}`, { expandPromptTemplates: true }),
 				});
 				if (!switched.cancelled) return;
 			}
-			recap = resuming && previous !== current;
-			start([...(resuming ? ["resume", path] : ["new", input]), ...options], ctx.cwd);
+			recap = carryOn && previous !== current;
+			start([...(carryOn ? ["resume", path] : ["new", input]), ...figoOptions], ctx.cwd);
 		},
 	});
 
@@ -435,7 +488,7 @@ export default function figo(pi: ExtensionAPI): void {
 		description: "Edit an image with gpt-image, or go on with an edit pack: /figo-edit <image | edit pack>",
 		handler: async (args, ctx) => {
 			ui = ctx;
-			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it.", "warning");
+			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it, then run this again.", "warning");
 			const typed = split(args);
 			const input = typed[0] ?? unquote((await ctx.ui.input("Image to edit (PNG or JPEG), or an edit pack"))?.trim() ?? "").trim();
 			if (!input) return;
@@ -447,7 +500,7 @@ export default function figo(pi: ExtensionAPI): void {
 		description: "Fill a prepared poster run until its gate passes (M11 prototype): /figo-poster <run folder>",
 		handler: async (args, ctx) => {
 			ui = ctx;
-			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it.", "warning");
+			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it, then run this again.", "warning");
 			const typed = split(args);
 			const input = typed[0] ?? unquote((await ctx.ui.input("Poster run folder"))?.trim() ?? "").trim();
 			if (!input) return;
