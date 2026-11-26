@@ -104,6 +104,7 @@ export default function figo(pi: ExtensionAPI): void {
 	let pack = "";
 	let spent = 0;
 	let stopping = false;
+	let stopReason: "stopped" | "cancelled" | undefined;
 	/** A resumed pack opened outside the session it ran in: show where it stands. */
 	let recap = false;
 	/** False once this session's runtime shuts down (quit, /reload, /new): pi and every
@@ -317,9 +318,22 @@ export default function figo(pi: ExtensionAPI): void {
 		}
 	}
 
+	/** Stop the figure task: ack first, then SIGINT, then SIGKILL if it lingers. */
+	function stopTask(reason: "stopped" | "cancelled"): void {
+		const task = bridge;
+		if (!task) return;
+		stopping = true;
+		stopReason = reason;
+		statusLine.step("stopping");
+		task.stop();
+		phase?.end({ error: "figo exited" });
+		if (ui && !ui.isIdle()) ui.abort();
+	}
+
 	/** Run figo as the task beside this session; `command` (figo-paper, figo-edit) continues it. */
 	function start(argv: string[], cwd: string, command = "figo-paper", first = "preparing the paper"): void {
 		stopping = false;
+		stopReason = undefined;
 		packRoot = pack = "";
 		spent = 0;
 		lastGatePassed = false;
@@ -341,9 +355,11 @@ export default function figo(pi: ExtensionAPI): void {
 			// only call tools that no longer exist.
 			if (midPhase && ui && !ui.isIdle()) ui.abort();
 			endDrawing();
+			if (stopping) {
+				const title = stopReason === "cancelled" ? "Cancelled" : task.forced ? "Stopped (forced)" : "Stopped";
+				note(pi, { title, lines: packRoot ? [`/${command} ${packRoot} continues from here`] : [] });
+			} else if (code !== 0) note(pi, { title: `figo failed (exit ${code})`, lines: task.tail() });
 			status(undefined);
-			if (stopping) note(pi, { title: "Stopped", lines: packRoot ? [`/${command} ${packRoot} continues from here`] : [] });
-			else if (code !== 0) note(pi, { title: `figo failed (exit ${code})`, lines: task.tail() });
 		});
 	}
 
@@ -449,11 +465,7 @@ export default function figo(pi: ExtensionAPI): void {
 			const task = bridge;
 			const running = [
 				...(task
-					? [{ label: `the figure task${pack ? ` on ${pack}` : ""}`, stop: () => {
-							stopping = true;
-							task.stop();
-							if (!ctx.isIdle()) ctx.abort();
-						} }]
+					? [{ label: `the figure task${pack ? ` on ${pack}` : ""}`, stop: () => stopTask("stopped") }]
 					: []),
 				...(await commands.stoppables(ctx)),
 			];

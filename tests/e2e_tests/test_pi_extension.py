@@ -169,6 +169,91 @@ def test_the_status_line_ticks_while_the_model_waits(
     assert max(gaps) < 2.0
 
 
+def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    # The first model reply is held back so the stop lands mid-run.
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    started = None
+    statuses, notes, exited = [], [], None
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+                if started is None and "spec" in event["statusText"]:
+                    started = time.monotonic()
+                    running.send(
+                        {
+                            "id": "stop",
+                            "type": "prompt",
+                            "message": "/figo-stop",
+                            "streamingBehavior": "steer",
+                        }
+                    )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event) and started is not None:
+                exited = time.monotonic() - started
+                break
+    finally:
+        running.close()
+    assert started is not None
+    assert any("stopping" in text for text in statuses)
+    assert any(note["title"] == "Stopped" for note in notes)
+    assert exited is not None and exited < 2.0
+
+
+def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    # The extension asks `figo commands` while loading; only the run ignores INT.
+    real = ROOT / ".venv" / "bin" / "figo"
+    script = tmp_path / "stubborn.sh"
+    script.write_text(
+        "\n".join(
+            [
+                "#!/bin/sh",
+                'case "$1" in',
+                f'  commands|choices) exec "{real}" "$@";;',
+                "esac",
+                "trap '' INT",
+                "sleep 30",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    running = Pi(tmp_path, env={"FIGO_BIN": str(script)})
+    started = None
+    notes = []
+    exited = None
+    try:
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                if "preparing the paper" in event["statusText"]:
+                    started = time.monotonic()
+                    running.send(
+                        {"id": "stop", "type": "prompt", "message": "/figo-stop"}
+                    )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event) and started is not None:
+                exited = time.monotonic() - started
+                break
+    finally:
+        running.close()
+    assert started is not None
+    assert any(note["title"] == "Stopped (forced)" for note in notes)
+    assert exited is not None and exited < 8.0
+
+
 def test_a_new_session_stops_the_task_and_pi_lives_on(pi: Pi) -> None:
     for event in pi.events():
         # Mid-phase, replace the session (as /new or /reload do).

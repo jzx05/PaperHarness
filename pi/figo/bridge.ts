@@ -20,6 +20,8 @@ export class Bridge {
 	private readonly log: string[] = [];
 	/** Resolves with the exit code once the child is gone (null when killed or never started). */
 	readonly exited: Promise<number | null>;
+	private forceTimer: ReturnType<typeof setTimeout> | undefined;
+	private forcedKill = false;
 
 	constructor(
 		command: string,
@@ -36,6 +38,10 @@ export class Bridge {
 		});
 		this.exited = new Promise((resolve) => {
 			const done = (code: number | null) => {
+				if (this.forceTimer !== undefined) {
+					clearTimeout(this.forceTimer);
+					this.forceTimer = undefined;
+				}
 				for (const waiting of this.pending.values()) waiting.reject(new Error("figo exited"));
 				this.pending.clear();
 				resolve(code);
@@ -61,9 +67,21 @@ export class Bridge {
 		return this.log.slice(-lines);
 	}
 
-	/** Interrupt the run the way Ctrl-C would: the pack keeps what it reached. */
-	stop(): void {
+	/** Whether the child had to be SIGKILLed after it ignored SIGINT. */
+	get forced(): boolean {
+		return this.forcedKill;
+	}
+
+	/** Interrupt the run the way Ctrl-C would; SIGKILL it if it does not go. */
+	stop(forceAfterMs = 5000): void {
 		this.child.kill("SIGINT");
+		if (this.forceTimer !== undefined) clearTimeout(this.forceTimer);
+		this.forceTimer = setTimeout(() => {
+			if (this.child.exitCode === null) {
+				this.forcedKill = true;
+				this.child.kill("SIGKILL");
+			}
+		}, forceAfterMs);
 	}
 
 	private send(message: unknown): void {
