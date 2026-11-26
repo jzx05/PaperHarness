@@ -856,6 +856,97 @@ def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> Non
     assert any(line.startswith("log: ") for line in note["lines"])
 
 
+def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = _paper(tmp_path, "--no-ask")
+    try:
+        running.until_figo_exits()
+        (pack,) = (home / "packs").iterdir()
+        running.send({"id": "h", "type": "prompt", "message": "/figo-history"})
+        note = None
+        for event in running.events():
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == "Figure packs"
+            ):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    line = next(line for line in note["lines"] if line.startswith(f"{pack.name}:"))
+    assert str(pack) in line
+
+
+def test_revise_saves_the_edited_spec_without_running(tmp_path: Path) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "pack.json").write_text("{}", encoding="utf-8")
+    spec = pack / "figure_spec.json"
+    spec.write_text('{"old": true}', encoding="utf-8")
+    running = Pi(tmp_path)
+    saved = False
+    try:
+        running.send({"id": "r", "type": "prompt", "message": f"/figo-revise {pack}"})
+        for event in running.events():
+            if event.get("method") == "editor":
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": '{"new": true}',
+                    }
+                )
+            elif event.get("method") == "confirm":
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "confirmed": False,
+                    }
+                )
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == "Spec saved"
+            ):
+                saved = True
+                break
+    finally:
+        running.close()
+    assert saved
+    assert spec.read_text(encoding="utf-8") == '{"new": true}'
+    backup = pack / ".figo" / "figure_spec.before-revise.json"
+    assert backup.read_text(encoding="utf-8") == '{"old": true}'
+
+
+def test_view_renders_the_current_figure(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = _paper(tmp_path, "--no-ask")
+    try:
+        running.until_figo_exits()
+        (pack,) = (home / "packs").iterdir()
+        (pack / "figure.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
+            '<rect width="20" height="20" fill="#ffffff"/>'
+            '<circle cx="10" cy="10" r="4" fill="#333333"/></svg>',
+            encoding="utf-8",
+        )
+        running.send({"id": "v", "type": "prompt", "message": f"/figo-view {pack}"})
+        note = None
+        for event in running.events():
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == f"Current figure: {pack.name}"
+            ):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    assert note["images"] and Path(note["images"][0]).is_file()
+
+
 @pytest.mark.parametrize(
     ("arguments", "error", "text"),
     [({"command": "memory list"}, False, "No memories yet"),
