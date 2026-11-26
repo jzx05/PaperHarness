@@ -11,7 +11,7 @@
 | 部分 | 内容 | 来源 |
 | --- | --- | --- |
 | 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`figo/figure/guides/image_look.md` |
-| 用户提示 | 方向提示、风格输入、契约、护栏、优先级，以及从 spec 生成的 `STRUCTURE` 段（见下） | `compose_prompt`、`structure_prompt` |
+| 用户提示 | 方向提示、风格输入、契约、护栏、优先级（见下） | `compose_prompt` |
 | 输入图 | 草图，或编辑时的父候选；本例无 | `_sketch(pack)` |
 | 参考图 | 风格参考（`--ref` 或收藏，本例无）加用户从这个方向的 5 张里选的 1 张参考图（可以不选），长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
 
@@ -31,14 +31,17 @@ anything in the brief and over any style asked for; a style decides how the
 figure looks, never what it shows.
 
 LESS TEXT, MORE DRAWING
-- Show every module and mechanism the brief names, and show what it does with
-  a picture rather than words: small illustrations and data glyphs (waveforms,
-  spectrograms, token grids, feature-map stacks, noise textures, heatmaps,
-  curves, image thumbnails, 3D blocks, icons) beside or inside the shapes.
-- Add such pictures freely wherever they make the figure richer and clearer:
-  a sample image by an image encoder, a small chart by a metric. Pictures may
+- Show every module and mechanism the brief names. Use a picture where it
+  clarifies one (a waveform, token grid, feature-map stack, noise texture,
+  heatmap, curve, image thumbnail, 3D block, or icon) beside or inside its
+  shape; a simple module may stay a shape with a short label. Focus the
+  richest drawings on the few parts the brief emphasizes.
+- Add pictures only for data, states, and mechanisms the brief names: a
+  sample image by an image encoder, a small chart for a metric. Pictures may
   be added; the structure may not: draw exactly the modules, steps, and
-  arrows the brief names, no more.
+  arrows the brief names, no more. Never invent a module, dataset, result,
+  label, formula, or number to make the figure richer; decoration must not
+  add meaning.
 - Text only names things: short labels, no sentences, no explanations, no
   notes, no titles or captions beyond a panel's short title.
 - Use formulas sparingly: only the few key symbols or one short equation the
@@ -127,11 +130,12 @@ Where looks differ, follow this order: the user's reference images, then the use
 按顺序（`compose_prompt`）：
 
 1. **草图重画句**：只有 `input/sketch.png` 时才有。
-2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`）。新规则下只写内容、版式、每个组件的画法、相对大小、位置、连接，每个组件约 20 到 30 词、上限 500 词，不写配色、深度、线条（用户自己要求的除外）。写法见 `image-prompt` 技能。
+2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`）。只写内容、版式、每个组件的画法、相对大小、位置、连接；完整方法图目标 700 到 800 词，上限 800，简单图可以更短，不要求每个组件都写满；不写配色、深度、线条（用户自己要求的除外）。写法见 `image-prompt` 技能。
 3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、`preferences.md`（`Standing preferences of the user: ...`，由 liked 图汇总，见 `figo/figure/preferences.py`）、`--style` 备注。
 4. **共享风格契约**：`The style below is shared by N method figures ...` 开头，随后是调色板、画法词汇、丰富度、质感、线条和文字，最后是护栏 "Take only the style ..."（`SET_GUARD`）。来自 `exemplars.json`；风格会话写契约时看得到 `preferences.md`，契约与它一致。
 5. **优先级一句话**（`PRECEDENCE`，仅有用户自己的风格时才加）：外观冲突时，用户的参考图，其次用户的偏好和备注，其次共享风格；任何风格都不改变图有哪些模块、箭头和标签，也不改变给出的规则。
-6. **`STRUCTURE` 段**（`structure_prompt`，每个候选都有）：从 `figure_spec.json` 自动生成，放在最后，列出每个组件一次（带 kind）、frames、以及 `source -> target` 的 connections；LaTeX 公式从标签里去掉，公式本身已经在前面的方向提示里用 Unicode 写出来。它专门压住长 prompt 容易丢的两件事：同一组件被画成两个，以及箭头接错对象。spec 的 `image_prompts` 不再重复这份清单。
+
+STRUCTURE 段不再发给生图模型；组件和连接只留在 `figure_spec.json` 里，供后面的 SVG 重建和门槛使用。
 
 ## 2026-11-24 的整理
 

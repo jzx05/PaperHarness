@@ -132,7 +132,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 
 - 无 agent 工具，是 harness 加用户对话。
 - 代码：`figo/figure/blueprint.py`（`make_candidates`、`screen`、`_edit`、`_redraw`、`choose_blueprint`、`compose_prompt`）；`figo/imagegen.py`（`generate_image`、`ImageSettings`；OpenAI 兼容 `/images/generations` 与 `/images/edits`，Gemini `generateContent`；`config.toml` 的 `[[image.models]]`、`[[image.fallbacks]]`）；`figo/ocr.py`（RapidOCR，进程内加锁）。
-- 过程：每个方向 × 每个模型并行出图（`ThreadPoolExecutor`，一次重试）；事件 `drawing`、`candidate`、`candidates`、`blueprint`。每个用户提示最后追加由 spec 自动生成的 `STRUCTURE` 段：每个组件一次、frames、`source -> target` 的 connections，防止长 prompt 重复组件或接错箭头。OCR 筛选把每张候选的文字与 spec 标签比较、列出多余文字，只标注、不淘汰。`choose_blueprint` 通过 `Asker` 让用户从前 4 张里选、输入反馈（对所选做图像编辑）、或选择重画。没有 asker 时取筛选后最好的一张（`chosen_by: default`）。
+- 过程：每个方向 × 每个模型并行出图（`ThreadPoolExecutor`，一次重试）；事件 `drawing`、`candidate`、`candidates`、`blueprint`。用户提示只含方向 prose、风格层和优先级，不再追加 STRUCTURE；组件和连接留在 `figure_spec.json`，供后面的 SVG 重建和门槛使用。OCR 筛选把每张候选的文字与 spec 标签比较、列出多余文字，只标注、不淘汰。`choose_blueprint` 通过 `Asker` 让用户从前 4 张里选、输入反馈（对所选做图像编辑）、或选择重画。没有 asker 时取筛选后最好的一张（`chosen_by: default`）。
 - 一次请求的完整输入（系统提示、五层用户提示、参考图）：[image-prompt-input.md](image-prompt-input.md)。
 - 依赖：httpx、图像模型接口（gpt-image 或 Gemini，key 在 `config.toml`）、`blueprint` extra（rapidocr、onnxruntime、OpenCV、Pillow、NumPy）。
 - 写入：`blueprint/candidates/<name>.{png,txt,json}`（图、发出的完整提示、来源与 OCR）、`blueprint/blueprint.png`、`blueprint/ocr.json`；`pack.json` 里的轮次、所选、`chosen_by`。

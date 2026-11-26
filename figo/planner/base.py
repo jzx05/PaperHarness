@@ -15,15 +15,27 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from figo.tools.base import ToolResult
 from figo.tools.toolkit import Toolkit
 
-#: Asks a fresh agent session one question about some files and returns its
-#: answer: ``consult(prompt, {"render.png": data, ...})``. The files are the
-#: only thing the session may read.
-Consult = Callable[[str, Mapping[str, bytes]], str]
+
+class Consult(Protocol):
+    """Asks a fresh agent session one question about some files and returns its
+    answer: ``consult(prompt, {"render.png": data, ...}, title=...)``.
+
+    ``title`` labels the answer in the front end; it defaults to the visual
+    review there. The files are the only thing the session may read.
+    """
+
+    def __call__(
+        self,
+        prompt: str,
+        files: Mapping[str, bytes],
+        *,
+        title: str | None = None,
+    ) -> str: ...
 
 
 @dataclass

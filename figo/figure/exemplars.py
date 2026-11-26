@@ -299,7 +299,7 @@ def choose_references(
             why="The shared style is written in the prompt either way; the picture "
             "shows it, and the model copies a lone picture's quirks too.",
             options=[
-                f"{number}: {exemplar_id} (cited by {support[number - 1]} traits) "
+                f"{exemplar_id} (cited by {support[number - 1]} traits) "
                 f"{image}"
                 for number, (exemplar_id, image) in enumerate(
                     zip(record["ids"], images, strict=True), 1
