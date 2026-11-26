@@ -67,10 +67,18 @@ def _packs() -> list[dict[str, str]]:
     root = packs_dir()
     files = list(root.glob("*/pack.json")) if root.is_dir() else []
     files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    return [
-        {"value": str(p.parent), "label": p.parent.name, "description": _stage(p)}
-        for p in files
-    ]
+    found = []
+    for path in files:
+        if read_json(path).get("archived"):
+            continue
+        found.append(
+            {
+                "value": str(path.parent),
+                "label": path.parent.name,
+                "description": _stage(path),
+            }
+        )
+    return found
 
 
 def _stage(path: Path) -> str:

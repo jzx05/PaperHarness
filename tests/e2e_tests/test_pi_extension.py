@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -106,15 +107,26 @@ def pi(tmp_path: Path, home: Path) -> Iterator[Pi]:
 
 
 def _figo_exited(event: dict) -> bool:
-    """The extension clears its status line once figo is gone."""
-    return event.get("method") == "setStatus" and "statusText" not in event
+    """The extension clears the run's status line once figo is gone."""
+    return (
+        event.get("method") == "setStatus"
+        and event.get("statusKey") == "figo-run"
+        and "statusText" not in event
+    )
 
 
 def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     tools: list[tuple[str, bool]] = []
+    statuses: list[str] = []
+    notes: list[dict] = []
     for event in pi.events():
         if event.get("type") == "tool_execution_end":
             tools.append((event["toolName"], event["isError"]))
+        if event.get("method") == "setStatus" and event.get("statusText"):
+            statuses.append(event["statusText"])
+        entry = event.get("entry") or {}
+        if entry.get("customType") == "figo-note":
+            notes.append(entry["data"])
         if _figo_exited(event):
             break
 
@@ -126,8 +138,17 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
         ("confirm_brief", False),
         ("write", True),
     ]
+    assert any("spec" in text for text in statuses)
+    assert any("reading a skill" in text for text in statuses)
+    assert any("confirming the brief" in text for text in statuses)
+    summary = next(note for note in notes if note["title"] == "Figure task ended")
+    assert any(line.startswith("status: ") for line in summary["lines"])
+    assert any(line.startswith("time: ") for line in summary["lines"])
+    assert any(line.startswith("error: ") for line in summary["lines"])
     (pack,) = (home / "packs").iterdir()
-    assert (pack / "notes" / "brief.md").read_text(encoding="utf-8") == "# Brief\n"
+    assert (pack / "notes" / "brief.md").read_text(
+        encoding="utf-8"
+    ) == "# Brief\n\n## Assumptions\n\n- None\n"
     assert not (pack.parent / "outside.txt").exists()
     (result,) = pack.glob(".figo/runs/*/result.json")
     record = json.loads(result.read_text(encoding="utf-8"))
@@ -135,6 +156,250 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     assert record["tool_calls"] == {"read_skill": 1, "confirm_brief": 1}
     assert record["gate_refusals"] >= 1
     assert record["planner_stats"]["model"] == "faux/script"
+
+
+def test_the_status_line_ticks_while_the_model_waits(
+    tmp_path: Path, home: Path
+) -> None:  # noqa: F811
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        statuses = []
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append((time.monotonic(), event["statusText"]))
+            if sum("waiting on model" in text for _, text in statuses) >= 2:
+                break
+    finally:
+        running.close()
+    waits = [t for t, text in statuses if "waiting on model" in text]
+    assert len(waits) >= 2
+    gaps = [b - a for a, b in zip(waits, waits[1:], strict=False)]
+    # The ticker is 1 s; a loaded full-suite run can delay a tick, so allow 3.5 s.
+    assert max(gaps) < 3.5
+
+
+def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = Pi(tmp_path)
+    notes: list[dict] = []
+    statuses: list[str] = []
+    dialogs: list[str] = []
+    try:
+        running.send({"id": "mode", "type": "prompt", "message": "/figo-mode auto"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+                if entry["data"]["title"] == "figo mode: auto":
+                    break
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            if event.get("method") in ("select", "input"):
+                dialogs.append(event["method"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event):
+                break
+        running.send({"id": "manual", "type": "prompt", "message": "/figo-mode manual"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+                if entry["data"]["title"] == "figo mode: manual":
+                    break
+    finally:
+        running.close()
+    assert any(note["title"] == "figo mode: auto" for note in notes)
+    auto_status = next(text for text in statuses if "auto mode on" in text)
+    manual_status = next(text for text in statuses if "manual mode on" in text)
+    assert "(f2 to cycle)" in auto_status
+    assert "(f2 to cycle)" in manual_status
+    assert not dialogs, "auto mode opened a dialog"
+    assert any(note["title"] == "Auto answer" for note in notes)
+
+
+def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = Pi(tmp_path)
+    statuses: list[str] = []
+    notes: list[dict] = []
+    try:
+        running.send(
+            {"id": "1", "type": "prompt", "message": "/figo-ask what is figo?"}
+        )
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if event.get("type") == "response" and event.get("id") == "1":
+                break
+    finally:
+        running.close()
+    assert not any(re.search(r"\d{4,}h", text) for text in statuses)
+    assert not any("waiting on model" in text for text in statuses)
+    assert any("answering your question" in text for text in statuses)
+    assert any("manual mode on" in text for text in statuses)
+    answer = next(note for note in notes if note["title"].startswith("/figo-ask"))
+    assert answer["lines"] == ["model: faux/script"]
+
+
+def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    # The first model reply is held back so the stop lands mid-run.
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    started = None
+    statuses, notes, exited = [], [], None
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+                if started is None and "spec" in event["statusText"]:
+                    started = time.monotonic()
+                    running.send(
+                        {
+                            "id": "stop",
+                            "type": "prompt",
+                            "message": "/figo-stop",
+                            "streamingBehavior": "steer",
+                        }
+                    )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event) and started is not None:
+                exited = time.monotonic() - started
+                break
+    finally:
+        running.close()
+    assert started is not None
+    assert any("stopping" in text for text in statuses)
+    assert any(note["title"] == "Stopped" for note in notes)
+    assert exited is not None and exited < 2.0
+
+
+def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    # The extension asks `figo commands` while loading; only the run ignores INT.
+    real = ROOT / ".venv" / "bin" / "figo"
+    script = tmp_path / "stubborn.sh"
+    script.write_text(
+        "\n".join(
+            [
+                "#!/bin/sh",
+                'case "$1" in',
+                f'  commands|choices) exec "{real}" "$@";;',
+                "esac",
+                "trap '' INT",
+                "sleep 30",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    running = Pi(tmp_path, env={"FIGO_BIN": str(script)})
+    started = None
+    notes = []
+    exited = None
+    try:
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                if "preparing the paper" in event["statusText"]:
+                    started = time.monotonic()
+                    running.send(
+                        {"id": "stop", "type": "prompt", "message": "/figo-stop"}
+                    )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event) and started is not None:
+                exited = time.monotonic() - started
+                break
+    finally:
+        running.close()
+    assert started is not None
+    assert any(note["title"] == "Stopped (forced)" for note in notes)
+    assert exited is not None and exited < 8.0
+
+
+def test_escape_asks_before_cancelling_and_keep_waiting_reopens(
+    tmp_path: Path, home: Path
+) -> None:  # noqa: F811
+    running = Pi(tmp_path)
+    waiting, statuses, notes = False, [], []
+    question_title = None
+    question_again = False
+    kept = False
+    try:
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+                waiting = waiting or "waiting for you" in event["statusText"]
+            if event.get("method") == "select":
+                title = event.get("title")
+                if title == "Cancel the whole run?":
+                    # First Escape: keep the run and reopen the same question.
+                    if not kept:
+                        kept = True
+                        value = "Keep waiting"
+                    else:
+                        value = "Cancel run"
+                    running.send(
+                        {
+                            "type": "extension_ui_response",
+                            "id": event["id"],
+                            "value": value,
+                        }
+                    )
+                else:
+                    if question_title is None:
+                        question_title = title
+                    elif title == question_title:
+                        question_again = True
+                    running.send(
+                        {
+                            "type": "extension_ui_response",
+                            "id": event["id"],
+                            "cancelled": True,
+                        }
+                    )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event):
+                break
+    finally:
+        running.close()
+    assert waiting
+    assert kept, "Escape did not ask before cancelling"
+    assert question_again, "Keep waiting did not reopen the question"
+    # The body note is written once, not again on the reopened dialog.
+    head = question_title.split("\n")[0]
+    assert sum(note["title"] == head for note in notes) <= 1
+    assert any(note["title"] == "Cancelled" for note in notes)
+    (pack,) = (home / "packs").iterdir()
+    assert not (pack / "figure_spec.json").exists()
 
 
 def test_a_new_session_stops_the_task_and_pi_lives_on(pi: Pi) -> None:
@@ -159,8 +424,11 @@ def test_a_long_question_keeps_its_dialog_short(tmp_path: Path, home: Path) -> N
     """confirm_brief asks with the whole brief; the dialog shows its first line."""
     pi = _paper(tmp_path)
     titles = []
+    waiting = False
     try:
         for event in pi.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                waiting = waiting or "waiting for you" in event["statusText"]
             if event.get("method") == "select":
                 titles.append(event["title"])
                 reply = {"id": event["id"], "value": event["options"][0]}
@@ -169,6 +437,7 @@ def test_a_long_question_keeps_its_dialog_short(tmp_path: Path, home: Path) -> N
                 break
     finally:
         pi.close()
+    assert waiting, "the status line never said it was waiting for the user"
     assert titles, "no question reached pi"
     assert titles[0].startswith(
         "Here is everything the figure will follow. Is it right?"
@@ -199,6 +468,19 @@ def test_resuming_a_pack_goes_back_to_its_session(tmp_path: Path, home: Path) ->
                 "message": f"/figo-paper {pack} --no-ask --stop-after-spec",
             }
         )
+        for event in pi.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                pi.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Resume",
+                    }
+                )
+                break
         pi.until_figo_exits()
         back = pi.call({"id": "s3", "type": "get_state"})["data"]
     finally:
@@ -226,6 +508,17 @@ def test_a_pack_without_its_session_opens_with_a_recap(
         )
         titles = []
         for event in pi.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                pi.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Resume",
+                    }
+                )
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
                 titles.append(entry["data"]["title"])
@@ -234,6 +527,166 @@ def test_a_pack_without_its_session_opens_with_a_recap(
     finally:
         pi.close()
     assert titles[0] == "Where this task stands"
+
+
+def test_starting_new_leaves_the_old_pack(tmp_path: Path, home: Path) -> None:
+    first = _paper(tmp_path, "--no-ask")
+    try:
+        first.until_figo_exits()
+    finally:
+        first.close()
+    (old,) = (home / "packs").iterdir()
+    before = (old / "pack.json").read_bytes()
+
+    running = Pi(tmp_path)
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {old} --no-ask --stop-after-spec",
+            }
+        )
+        for event in running.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Start new",
+                    }
+                )
+            elif event.get("method") == "input":
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": str(IDEA),
+                    }
+                )
+            if _figo_exited(event):
+                break
+    finally:
+        running.close()
+    assert (old / "pack.json").read_bytes() == before
+    assert len(list((home / "packs").iterdir())) == 2
+
+
+def test_archiving_from_the_picker_hides_the_pack(tmp_path: Path, home: Path) -> None:
+    first = _paper(tmp_path, "--no-ask")
+    try:
+        first.until_figo_exits()
+    finally:
+        first.close()
+    (pack,) = (home / "packs").iterdir()
+
+    running = Pi(tmp_path)
+    archived = False
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {pack} --no-ask",
+            }
+        )
+        for event in running.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Archive",
+                    }
+                )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                archived = archived or entry["data"]["title"] == "Pack archived"
+            if archived:
+                break
+    finally:
+        running.close()
+    data = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
+    assert data["archived"] is True
+
+
+def test_a_failed_figo_shows_one_line(tmp_path: Path, home: Path) -> None:
+    real = ROOT / ".venv" / "bin" / "figo"
+    script = tmp_path / "failing.sh"
+    script.write_text(
+        "\n".join(
+            [
+                "#!/bin/sh",
+                'case "$1" in',
+                f'  commands|choices) exec "{real}" "$@";;',
+                "esac",
+                "echo boom >&2",
+                "exit 1",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+
+    running = Pi(tmp_path, env={"FIGO_BIN": str(script)})
+    failed, statuses = None, []
+    try:
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                if entry["data"]["title"].startswith("figo failed"):
+                    failed = entry["data"]
+            if failed and any("error" in text for text in statuses):
+                break
+    finally:
+        running.close()
+    assert failed is not None
+    assert failed["title"] == "figo failed (exit 1)"
+    assert failed["lines"][0] == "boom"
+    assert failed["lines"][1].startswith("log:")
+
+
+def test_one_run_at_a_time(tmp_path: Path, home: Path) -> None:
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    warned = False
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        started = False
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                if not started:
+                    started = True
+                    running.send(
+                        {
+                            "id": "2",
+                            "type": "prompt",
+                            "message": f"/figo-paper {IDEA}",
+                            "streamingBehavior": "steer",
+                        }
+                    )
+            if event.get("method") == "notify":
+                warned = warned or "A figure task is running" in json.dumps(event)
+            if warned:
+                break
+    finally:
+        running.close()
+    assert warned
 
 
 def test_a_task_cut_off_by_quitting_pi_is_paused_and_its_pack_kept(
@@ -333,6 +786,165 @@ def test_figo_commands_run_from_pi_and_ask_before_acting(
         assert declined["lines"] == ["The user declined."]
     finally:
         pi.close()
+
+
+def test_status_while_running_shows_the_phase_and_cost(
+    tmp_path: Path, home: Path
+) -> None:  # noqa: F811
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    note = None
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        asked = False
+        for event in running.events():
+            if (
+                not asked
+                and event.get("method") == "setStatus"
+                and "spec" in event.get("statusText", "")
+            ):
+                asked = True
+                running.send(
+                    {
+                        "id": "s",
+                        "type": "prompt",
+                        "message": "/figo-status",
+                        "streamingBehavior": "steer",
+                    }
+                )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note" and entry["data"][
+                "title"
+            ].startswith("Figure status:"):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    assert "status: running" in note["lines"]
+    assert any(line.startswith("phase: ") for line in note["lines"])
+    assert any(line.startswith("time: ") for line in note["lines"])
+    assert any(line.startswith("agent cost: ") for line in note["lines"])
+    assert any(line.startswith("pack: ") for line in note["lines"])
+
+
+def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = _paper(tmp_path, "--no-ask")
+    try:
+        running.until_figo_exits()
+        (pack,) = (home / "packs").iterdir()
+        running.send({"id": "s", "type": "prompt", "message": f"/figo-status {pack}"})
+        note = None
+        for event in running.events():
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == f"Figure status: {pack.name}"
+            ):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    assert any(line.startswith("status: ") for line in note["lines"])
+    assert any(line.startswith("next: ") for line in note["lines"])
+    assert any(line.startswith("log: ") for line in note["lines"])
+
+
+def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = _paper(tmp_path, "--no-ask")
+    try:
+        running.until_figo_exits()
+        (pack,) = (home / "packs").iterdir()
+        running.send({"id": "h", "type": "prompt", "message": "/figo-history"})
+        note = None
+        for event in running.events():
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == "Figure packs"
+            ):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    line = next(line for line in note["lines"] if line.startswith(f"{pack.name}:"))
+    assert str(pack) in line
+
+
+def test_revise_saves_the_edited_spec_without_running(tmp_path: Path) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    (pack / "pack.json").write_text("{}", encoding="utf-8")
+    spec = pack / "figure_spec.json"
+    spec.write_text('{"old": true}', encoding="utf-8")
+    running = Pi(tmp_path)
+    saved = False
+    try:
+        running.send({"id": "r", "type": "prompt", "message": f"/figo-revise {pack}"})
+        for event in running.events():
+            if event.get("method") == "editor":
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": '{"new": true}',
+                    }
+                )
+            elif event.get("method") == "confirm":
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "confirmed": False,
+                    }
+                )
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == "Spec saved"
+            ):
+                saved = True
+                break
+    finally:
+        running.close()
+    assert saved
+    assert spec.read_text(encoding="utf-8") == '{"new": true}'
+    backup = pack / ".figo" / "figure_spec.before-revise.json"
+    assert backup.read_text(encoding="utf-8") == '{"old": true}'
+
+
+def test_view_renders_the_current_figure(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = _paper(tmp_path, "--no-ask")
+    try:
+        running.until_figo_exits()
+        (pack,) = (home / "packs").iterdir()
+        (pack / "figure.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
+            '<rect width="20" height="20" fill="#ffffff"/>'
+            '<circle cx="10" cy="10" r="4" fill="#333333"/></svg>',
+            encoding="utf-8",
+        )
+        running.send({"id": "v", "type": "prompt", "message": f"/figo-view {pack}"})
+        note = None
+        for event in running.events():
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == f"Current figure: {pack.name}"
+            ):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    assert note["images"] and Path(note["images"][0]).is_file()
 
 
 @pytest.mark.parametrize(

@@ -7,8 +7,6 @@ import { extname } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 
-/** A quick model for side answers (docs/pi.md); the selected model if the provider lacks it. */
-const SIDE_MODEL = "anthropic/claude-sonnet-5-5";
 /** Messages of the session a side answer may draw on, the latest ones. */
 const RECENT = 16;
 const ASK_SYSTEM = [
@@ -18,10 +16,21 @@ const ASK_SYSTEM = [
 ].join(" ");
 const IMAGES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 
-/** A model's answer and what it cost. */
+/** A model's answer, what it cost, and which model actually answered. */
 export interface Reply {
 	text: string;
 	cost: number;
+	model: string;
+	/** The configured side model was not available, so the selected one answered. */
+	fallback?: boolean;
+}
+
+/** `provider/id`, or a bare id in the selected provider. */
+export function parseModel(spec: string): { provider?: string; id: string } {
+	const split = spec.indexOf("/");
+	return split < 0
+		? { id: spec }
+		: { provider: spec.slice(0, split), id: spec.slice(split + 1) };
 }
 
 /** A file figo attaches to a consult, base64-encoded (figo/planner/pi.py). */
@@ -36,8 +45,14 @@ async function complete(
 	content: (TextContent | ImageContent)[],
 	options: { system?: string; model?: string } = {},
 ): Promise<Reply> {
-	const preferred = options.model && ctx.modelRegistry.find(ctx.model?.provider ?? "", options.model);
-	const model = preferred || ctx.model;
+	const wanted = options.model?.trim();
+	const parsed = wanted ? parseModel(wanted) : undefined;
+	const preferred = parsed
+		? parsed.provider
+			? ctx.modelRegistry.find(parsed.provider, parsed.id)
+			: ctx.modelRegistry.find(ctx.model?.provider ?? "", parsed.id)
+		: undefined;
+	const model = preferred ?? ctx.model;
 	if (!model) throw new Error("no model is selected");
 	const reply = await ctx.modelRegistry.complete(model, {
 		systemPrompt: options.system,
@@ -45,7 +60,12 @@ async function complete(
 	});
 	const text = reply.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("").trim();
 	if (!text && reply.errorMessage) throw new Error(reply.errorMessage);
-	return { text, cost: reply.usage?.cost?.total ?? 0 };
+	return {
+		text,
+		cost: reply.usage?.cost?.total ?? 0,
+		model: `${model.provider}/${model.id}`,
+		fallback: Boolean(wanted && !preferred),
+	};
 }
 
 /** The visual review: figo's prompt, then each file under its name (pictures as images). */
@@ -64,7 +84,9 @@ export function answer(ctx: ExtensionContext, question: string, state: string, b
 	const material = [state, `# The brief\n${read(brief) || "(not written yet)"}`, `# The session's latest messages\n${recent(ctx)}`];
 	return complete(ctx, [{ type: "text", text: question }], {
 		system: [ASK_SYSTEM, ...material].join("\n\n"),
-		model: SIDE_MODEL,
+		// Optional; the current model when unset. A missing configured model is
+		// visible in the note rather than silently changing the answer's source.
+		model: process.env.FIGO_SIDE_MODEL?.trim() || undefined,
 	});
 }
 

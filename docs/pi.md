@@ -42,7 +42,14 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-paper 2401.12345` | 新建任务。参数同 `figo new`：PDF、arXiv 编号、LaTeX 工程、idea（`.md`），后面可以跟 `figo new` 的选项，比如 `--aspect 16:9`、`--no-ask` |
 | `/figo-paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和画图过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、最新渲染图、下一步） |
 | `/figo-edit <图片 \| 编辑包>` | 以图编辑图（M10，[edit.md](edit.md)）：先问只改图、只转 SVG 还是改完再转。改图时问你改什么，agent 在 `plan` 阶段把要求整理成计划（不清楚就问你，复述和编号区域图给你确认），gpt-image 按计划画一张（没过检查自动重画），你决定保留还是丢弃；可以一轮接一轮改，也能撤销上一次。转 SVG 时由 agent 在 `reconstruct` 阶段照原图还原，全自动，结果在编辑包的 `svg/v<N>/`。给编辑包（`packs/<日期>-edit-<名字>`）就在最新版本上接着改 |
-| `/figo-ask <问题>` | 旁路提问：用另一个快速模型（Sonnet 5.5）立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它 |
+| `/figo-ask <问题>` | 旁路提问：默认用 pi 当前模型立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它。想换更快的模型就设 `FIGO_SIDE_MODEL=provider/model`（也可以只写 model id）；找不到时回退当前模型，note 里会写 `fallback` |
+| `/figo-mode [auto\|manual]` | 回答 figo 的问题：`auto` 直接采用推荐答案，并写一条 `Auto answer: 问题 → 答案`；`manual`（默认）等你回答。footer 一直显示模式：`manual` 是灰色 `⏸ manual mode on (f2 to cycle)`，`auto` 是黄色 `⏵⏵ auto mode on (f2 to cycle)`；`f2` 切换。选 `f2` 是因为 pi 没用它，SSH 下也能传，macOS 上不会像 Option 组合键那样被变成字符（`shift+tab` 已用于 thinking level）。`auto` 不自动执行 decide、archive 或 `/figo-stop`，也不绕过 gate |
+| `/figo-status [pack]` | 看任务在哪：运行中显示阶段、时长、agent cost、gate、最近 3 个事件、等你的问题、下一步和路径；没给 pack 时按当前 run → 当前会话暂停的 pack → 选择器。暂停或完成的 pack 从 `figo status --json` 读，只读，不跑 agent、不生图 |
+| `/figo-view [pack]` | 把当前 `figure.svg` 渲染成 PNG 贴进对话；只读，不开 agent、不生图。无参数的选择顺序同 `/figo-status`。`/figo-pack view` 也走同一条只读命令 |
+| `/figo-export [pack]` | 重新写已交付图的 PDF、PNG 和 draw.io；等同 `/figo-pack export`。没有交付图的 pack 会报错 |
+| `/figo-revise [pack]` | 打开 pack 的 `figure_spec.json` 编辑；保存前把旧 spec 备份到 `.figo/figure_spec.before-revise.json`，然后问你要不要立刻重跑。重跑会校验 spec，丢掉旧蓝本和画图；已交付的 pack 不能改。也可以先保存，之后再 `/figo-paper <pack>` |
+| `/figo-history` | 列出未归档的 pack、状态和路径；看细节用 `/figo-status` |
+| `/figo-notify [on\|off]` | 开关桌面通知（默认开，按会话）。只在等你回答、失败、完成时发；auto 自动答掉的问题和用户主动 stop 不发。WSL 走 Windows toast，Kitty 走 OSC 99，其他走 OSC 777，不支持时响铃 |
 | `/figo-stop` | 停下正在跑的：画图任务、后台命令、脱离 pi 跑的评测批次；同时有几个时让你选。素材包和评测都能接着跑 |
 | `/figo-pack` | 一个素材包：`check`（用门槛重新判）、`decide`（采用或不采用）、`favorite`（收藏图） |
 | `/figo-Editer` | 修改阶段用的 gpt-image 模型（`[[edit.models]]`）：`show`、`use`，和 `/figo-Imager` 一样 |
@@ -55,21 +62,22 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-doctor` | 检查环境 |
 | Enter（agent 工作时） | 插话：等当前这一轮回复和它的工具调用做完，交给下一轮。阶段的提示词要求 agent 先用一两句话回你，再继续任务 |
 | Alt+Enter | 留言：等整个阶段做完再交给 agent |
-| Esc | pi 原本的行为：打断 agent 正在做的事，任务还在。你可以插话，也可以让它继续 |
+| Esc | 在 figo 的问题对话框里：先弹 `Cancel the whole run?`；选 `Keep waiting` 回到同一问题，选 `Cancel run` 才停 run，Esc 不会当作推荐答案。其他时候是 pi 原本的行为：打断 agent 正在做的事，任务还在 |
 
 `/figo-pack` 到 `/figo-doctor` 这些命令（`pi/figo/commands.ts`）：
 
 - **命令从 figo 自己的目录生成**：`figo commands` 列出每组的操作、参数、候选从哪来、级别、是否后台（`figo/cli/catalog.py`，各组的定义和命令行写在一起，在 `figo/cli/groups/`）。扩展启动时读一次，按组注册成 `/figo-<组>`；命令行加了操作，pi 里自动有。
 - **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、研究名、记忆、题目……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。`batch run` 的 `--model` 默认是 pi 当前的模型。
 - **级别**：只读的直接执行；花钱、耗时、改数据的先弹确认框，写明后果和完整命令，拒绝就不执行。
-- **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，状态栏显示它日志的最后一行；`batch run` 用独立的进程组脱离 pi 运行，日志在 `evaluations/<研究名>/run.log`，进程号在 `run.pid`，`/figo-stop` 或 `/figo-batch stop` 能停它。
+- **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，footer 的 figo 行附上它日志的最后一行；`batch run` 用独立的进程组脱离 pi 运行，日志在 `evaluations/<研究名>/run.log`，进程号在 `run.pid`，`/figo-stop` 或 `/figo-batch stop` 能停它。
 - **模型也能用**：`figo_command` 工具让聊天里的模型调用同一套命令（比如你说"看看基线跑得怎样"），确认规则一样。画图阶段只开这个阶段自己的工具，不开它。
 
 一次任务里能看到这些：
-- 状态栏：`figo · 素材包 · 阶段 · 花费`；
-- 澄清问题：弹出选择框，Esc 采用推荐答案，也可以自己打字回答，或者选 Done 让剩下的都用推荐答案；
-- 出图进度：画候选时输入框上方实时列出每一张，画完打勾，失败写明原因（如 HTTP 429）；状态栏显示 `blueprint 2/4`，画完后汇总记进对话；
-- 蓝本候选：图片直接显示在对话里，挑一张，或者打字写修改意见；
+- footer：`⏸ manual mode on (f2 to cycle) · figo · 阶段 · 时长`，auto 时变黄；有后台命令时附上它的最后一行；终端标题同时显示阶段和时长；
+- 长跑通知：等你回答、失败、完成时各一次；`/figo-notify off` 关掉；
+- 澄清问题：弹出选择框，Esc 先问要不要取消整个 run，也可以自己打字回答，或者选 Done 让剩下的都用推荐答案；
+- 出图进度：画候选时输入框上方实时列出每一张，画完打勾，失败写明原因（如 HTTP 429）；footer 的 figo 行显示 `blueprint 2/4`，画完后汇总记进对话；
+- 蓝本候选：TUI 里弹出图片选择器；`↑↓` 移动，`1-9` 直接选，选中的候选图在旁边预览；`t` 打字写修改意见（如 `c2: 把编码器移到左边`），`d` 让剩下的都用推荐，Esc 取消。RPC 和没有图的问题仍用普通选择框；
 - 每个阶段结束后显示 gate 结果，最后显示导出的 PNG 和文件路径。
 
 ## 模型
@@ -114,7 +122,13 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
   - figo 在某个阶段中途意外退出时，扩展同时中断 agent 当前这一轮，免得它继续调用已经移除的工具。
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
-- **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入状态栏。评审只有 pi 提供。
+- **footer 和标题**：扩展用 `ctx.ui.setFooter` 换掉 pi 的 footer，保留 pwd/会话、token/context、model/thinking 三行，去掉 git 分支；figo 只占一行（模式和阶段/时长，后台命令附在行尾，窄屏先丢它）。终端标题在运行中显示 `figo · 阶段 · 时长`，等你回答、暂停、出错各有自己的标题，空闲恢复 pi 的标题。RPC 模式没有 footer/标题，继续用 `setStatus`，e2e 靠它。
+- **图片问题**：`ui.ts` 在 TUI 且问题带图时用 `PicturePicker`（`picker.ts`），只预览选中的候选；RPC、`reply=text` 和没有图的问题继续用 `select`/`input`，所以 e2e 不受影响。
+- **工具行**：figo 的工具和 `figo_command` 都有 `renderCall`/`renderResult`，对话里显示“figo 正在读技能/确认 brief”这样的动作和结果首行，不显示原始参数 JSON。`/figo-ask` 的 note 头一行写明实际回答的模型；`FIGO_SIDE_MODEL` 指定但不可用时标 `fallback`。
+- **交付命令**（D）：`figo view` 只读地把当前 `figure.svg` 渲染成 `.figo/view.png`；`/figo-view` 把这张图贴进对话。`/figo-export` 调已有的 `figo export` 重写交付文件。`/figo-revise` 用 pi 的编辑器打开 `figure_spec.json`，保存后问是否重跑；重跑仍走 `pipeline.adopt_user_spec`，校验失败就报错，校验通过就丢掉旧蓝本和画图。`/figo-history` 只列未归档 pack，详情走 `/figo-status`。
+- **通知**：扩展在 TUI 里发终端通知；只在等你回答（manual）、失败、完成时发，auto 自动答掉的问题和用户主动 stop 不发。`/figo-notify off` 关掉；RPC 模式不发，避免污染 JSON stdout。
+- **`/figo-status`**：运行中直接读扩展内存（阶段、时长、agent cost、最近 3 个事件、等待的问题），暂停或完成的 pack 调只读的 `figo --json status <pack>`（`figo/cli/groups/figure.py`）。cost 只算 planner/agent，不含图片模型。
+- **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 5 轮。每轮的意见作为一条记录显示在对话里，花费计入 `/figo-status` 和结束 summary。评审只有 pi 提供。
 
 ## 语音听写（pi-voice）
 
@@ -130,13 +144,17 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 ## 测试
 
 - `tests/unit_tests/figo/planner/test_pi.py`：用一个线程在一对管道上扮演扩展，检查请求和通知、断开后的失败、提问的答复，以及一个阶段里的工具调用、`guard`、`after_edit` 和 `before_stop`。
-- `tests/e2e_tests/test_pi_extension.py`：真实的 pi（RPC 模式）、真实的扩展、figo 子进程。模型是 `tests/fixtures/pi_scripted_model.ts` 里按脚本回复的假模型，不联网，也不花钱。检查四件事：figo 的工具能用；越出素材包的写入被拦下；gate 决定阶段什么时候结束；运行记录写对了。本机没装 pi 时自动跳过。
+- `tests/e2e_tests/test_pi_extension.py`：真实的 pi（RPC 模式）、真实的扩展、figo 子进程。模型是 `tests/fixtures/pi_scripted_model.ts` 里按脚本回复的假模型，不联网，也不花钱。检查 figo 的工具、路径拦截、gate、运行记录、Esc 确认、状态命令和通知开关。本机没装 pi 时自动跳过。
+- `tests/e2e_tests/test_pi_tui.py`：用 pty 启动真实 TUI，在一个临时 git 仓库里检查 footer 没有分支、F2 切模式、80 列下模式提示完整、开跑后 footer 出现 `figo ·`，以及工具行显示人话动作。没有 pty/pi/git 时跳过。
+- `tests/unit_tests/figo/cli/test_pack_view.py`：用假 renderer 测 `figo view` 写 PNG 和图片路径，不启动浏览器；`test_status.py` 覆盖 status 和 non-ASCII 路径。
+- pi e2e 的 `history`/`view`/`revise` 用例：在真实 pi 和真实浏览器里看 pack 列表、当前图，以及 revise 的编辑-保存-不重跑路径。
 - `pi/` 里运行 `npm install && npm run check` 做 TypeScript 类型检查。`node_modules` 不进 git。
-- `pi/` 里运行 `npm test`：pi-voice 的单元测试（`node:test`，不联网），覆盖音频处理、录音设备选择、两个网络请求和配置解析。快捷键和真实录音要在 pi 里手动验证。
+- `pi/` 里运行 `npm test`：扩展的状态、footer、标题、通知和 pi-voice 的单元测试（`node:test`，不联网）。真实快捷键和录音要在 pi 里手动验证。
 
 ## 下一步
 
-- 第二步要做的命令：
-  - `/revise`：改内容，重新冻结规格；
-  - `/view`：看当前的 SVG；
-  - `/export`：导出。
+- **A（长跑陪伴）**：footer、终端标题、通知、`/figo-status`、Esc 确认和 TUI smoke test；设计见 [2026-11-26-pi-long-run.md](superpowers/specs/2026-11-26-pi-long-run.md)。
+- **B（选图原生 UI）**：TUI 的候选图选择器，数字键、预览、`t` 打字、`d` 用推荐；已在 `picker.ts`。
+- **C（pi 原生整合）**：工具行的人话渲染、`FIGO_SIDE_MODEL`、`/figo-ask` 的实际模型标注。
+- **D（交付闭环）**：`/figo-view`、`/figo-export`、`/figo-revise`、`/figo-history`。
+- 还没做：生图模型单价和预算上限（Q4.C 只要显示、不确认）；等有可靠价格再加。
