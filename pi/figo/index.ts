@@ -161,12 +161,17 @@ export default function figo(pi: ExtensionAPI): void {
 		runStartedAt ? (Date.now() - runStartedAt) / 1000 : 0;
 
 	const MODE_STATUS = "figo-mode";
+	// F2 is free in pi, survives SSH, and is not composed into text on macOS.
+	// Shift+Tab belongs to pi's thinking level; Alt+M types a character on macOS
+	// unless Option is configured as Meta; Ctrl combos arrive as control codes.
+	const MODE_KEY = "f2";
 
 	/** Show the footer's mode indicator: gray manual, yellow auto. */
 	function showMode(ctx: ExtensionContext): void {
+		const hint = `(${MODE_KEY} to cycle)`;
 		const text = auto
-			? ctx.ui.theme.fg("warning", "⏵⏵ auto mode on (alt+m to cycle)")
-			: ctx.ui.theme.fg("dim", "⏸ manual mode on");
+			? ctx.ui.theme.fg("warning", `⏵⏵ auto mode on ${hint}`)
+			: ctx.ui.theme.fg("dim", `⏸ manual mode on ${hint}`);
 		ctx.ui.setStatus(MODE_STATUS, text);
 	}
 
@@ -559,7 +564,7 @@ export default function figo(pi: ExtensionAPI): void {
 			ctx.ui.notify("Usage: /figo-mode [auto|manual]", "info");
 		},
 	});
-	pi.registerShortcut("alt+m", {
+	pi.registerShortcut(MODE_KEY, {
 		description: "Toggle figo auto mode",
 		handler: (ctx) => setAuto(ctx, !auto),
 	});
