@@ -20,7 +20,10 @@ export interface Question {
 }
 
 /** The answer figo reads (BridgeAsker in figo/planner/pi.py). */
-export type Reply = { option: number; default?: boolean } | { text: string };
+export type Reply =
+	| { option: number; default?: boolean }
+	| { text: string }
+	| { cancel: true };
 
 /** A transcript entry the model never sees: a title, then lines, Markdown, or pictures. */
 export interface Note {
@@ -107,20 +110,19 @@ export async function ask(pi: ExtensionAPI, ctx: ExtensionContext, q: Question):
 	if (q.images.length) note(pi, { title: q.images.length > 1 ? "Candidates" : "Picture", images: q.images });
 	const reply = q.reply ?? "any";
 	const title = q.why ? `${head}\n${q.why}` : head;
-	const taken: Reply = { option: q.recommended, default: true };
 	if (reply === "text") {
 		const text = (await ctx.ui.input(title))?.trim();
-		return text ? { text } : taken;
+		return text ? { text } : { cancel: true };
 	}
 	const labels = q.options.map((option, i) => (i === q.recommended ? `${option}  (recommended)` : option));
 	const extra = reply === "any" ? [TYPE, DONE] : reply === "options_or_text" ? [TYPE] : [];
 	const choice = await ctx.ui.select(title, [...labels, ...extra]);
-	if (choice === undefined) return taken;
+	if (choice === undefined) return { cancel: true };
 	if (choice === DONE) return { text: "done" };
 	if (choice === TYPE) {
 		const typed = body ? await ctx.ui.editor(head) : await ctx.ui.input(head);
 		const text = typed?.trim();
-		return text ? { text } : taken;
+		return text ? { text } : { cancel: true };
 	}
 	return { option: labels.indexOf(choice) };
 }

@@ -254,6 +254,36 @@ def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:  # noqa
     assert exited is not None and exited < 8.0
 
 
+def test_escaping_a_question_cancels_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = Pi(tmp_path)
+    waiting, statuses, notes = False, [], []
+    try:
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+                waiting = waiting or "waiting for you" in event["statusText"]
+            if event.get("method") == "select":
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "cancelled": True,
+                    }
+                )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event):
+                break
+    finally:
+        running.close()
+    assert waiting
+    assert any(note["title"] == "Cancelled" for note in notes)
+    (pack,) = (home / "packs").iterdir()
+    assert not (pack / "figure_spec.json").exists()
+
+
 def test_a_new_session_stops_the_task_and_pi_lives_on(pi: Pi) -> None:
     for event in pi.events():
         # Mid-phase, replace the session (as /new or /reload do).
