@@ -42,7 +42,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-paper 2401.12345` | 新建任务。参数同 `figo new`：PDF、arXiv 编号、LaTeX 工程、idea（`.md`），后面可以跟 `figo new` 的选项，比如 `--aspect 16:9`、`--no-ask` |
 | `/figo-paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和画图过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、最新渲染图、下一步） |
 | `/figo-edit <图片 \| 编辑包>` | 以图编辑图（M10，[edit.md](edit.md)）：先问只改图、只转 SVG 还是改完再转。改图时问你改什么，agent 在 `plan` 阶段把要求整理成计划（不清楚就问你，复述和编号区域图给你确认），gpt-image 按计划画一张（没过检查自动重画），你决定保留还是丢弃；可以一轮接一轮改，也能撤销上一次。转 SVG 时由 agent 在 `reconstruct` 阶段照原图还原，全自动，结果在编辑包的 `svg/v<N>/`。给编辑包（`packs/<日期>-edit-<名字>`）就在最新版本上接着改 |
-| `/figo-ask <问题>` | 旁路提问：用另一个快速模型（Sonnet 5.5）立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它 |
+| `/figo-ask <问题>` | 旁路提问：默认用 pi 当前模型立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它。想换更快的模型就设 `FIGO_SIDE_MODEL=provider/model`（也可以只写 model id）；找不到时回退当前模型，note 里会写 `fallback` |
 | `/figo-mode [auto\|manual]` | 回答 figo 的问题：`auto` 直接采用推荐答案，并写一条 `Auto answer: 问题 → 答案`；`manual`（默认）等你回答。footer 一直显示模式：`manual` 是灰色 `⏸ manual mode on (f2 to cycle)`，`auto` 是黄色 `⏵⏵ auto mode on (f2 to cycle)`；`f2` 切换。选 `f2` 是因为 pi 没用它，SSH 下也能传，macOS 上不会像 Option 组合键那样被变成字符（`shift+tab` 已用于 thinking level）。`auto` 不自动执行 decide、archive 或 `/figo-stop`，也不绕过 gate |
 | `/figo-status [pack]` | 看任务在哪：运行中显示阶段、时长、agent cost、gate、最近 3 个事件、等你的问题、下一步和路径；没给 pack 时按当前 run → 当前会话暂停的 pack → 选择器。暂停或完成的 pack 从 `figo status --json` 读，只读，不跑 agent、不生图 |
 | `/figo-notify [on\|off]` | 开关桌面通知（默认开，按会话）。只在等你回答、失败、完成时发；auto 自动答掉的问题和用户主动 stop 不发。WSL 走 Windows toast，Kitty 走 OSC 99，其他走 OSC 777，不支持时响铃 |
@@ -120,6 +120,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
 - **footer 和标题**：扩展用 `ctx.ui.setFooter` 换掉 pi 的 footer，保留 pwd/会话、token/context、model/thinking 三行，去掉 git 分支；figo 只占一行（模式和阶段/时长，后台命令附在行尾，窄屏先丢它）。终端标题在运行中显示 `figo · 阶段 · 时长`，等你回答、暂停、出错各有自己的标题，空闲恢复 pi 的标题。RPC 模式没有 footer/标题，继续用 `setStatus`，e2e 靠它。
 - **图片问题**：`ui.ts` 在 TUI 且问题带图时用 `PicturePicker`（`picker.ts`），只预览选中的候选；RPC、`reply=text` 和没有图的问题继续用 `select`/`input`，所以 e2e 不受影响。
+- **工具行**：figo 的工具和 `figo_command` 都有 `renderCall`/`renderResult`，对话里显示“figo 正在读技能/确认 brief”这样的动作和结果首行，不显示原始参数 JSON。`/figo-ask` 的 note 头一行写明实际回答的模型；`FIGO_SIDE_MODEL` 指定但不可用时标 `fallback`。
 - **通知**：扩展在 TUI 里发终端通知；只在等你回答（manual）、失败、完成时发，auto 自动答掉的问题和用户主动 stop 不发。`/figo-notify off` 关掉；RPC 模式不发，避免污染 JSON stdout。
 - **`/figo-status`**：运行中直接读扩展内存（阶段、时长、agent cost、最近 3 个事件、等待的问题），暂停或完成的 pack 调只读的 `figo --json status <pack>`（`figo/cli/groups/figure.py`）。cost 只算 planner/agent，不含图片模型。
 - **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 3 轮。每轮的意见作为一条记录显示在对话里，花费计入 `/figo-status` 和结束 summary。评审只有 pi 提供。
