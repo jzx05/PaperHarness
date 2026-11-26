@@ -193,7 +193,7 @@ class Layout(Strict):
         description="The face of all text: serif (Termes, Times-like), latin-modern "
         "(Computer Modern), sans (Arimo, Arial-like), dejavu-sans (matplotlib's "
         "default), carlito (Calibri-like), or sans-modern (Inter). The figure task "
-        "keeps serif.",
+        "must keep serif; only a reconstruction chooses another face.",
     )
 
 
@@ -246,6 +246,13 @@ def layout_problems(
     """
     width, height = size
     problems = []
+    # The figure task's labels are the Roman face (Termes) by definition; only
+    # a reconstruction (no spec) chooses the face closest to its original's.
+    if spec is not None and layout.font != "serif":
+        problems.append(
+            f"the figure task sets every label in serif (Termes, the Roman face); "
+            f"font is {layout.font!r}, not 'serif'"
+        )
 
     def check_box(where: str, values: list[float]) -> None:
         item = box(values)

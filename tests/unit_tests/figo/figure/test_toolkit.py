@@ -227,6 +227,63 @@ def test_set_attributes_edits_by_id_and_keeps_identity(figure_toolkit) -> None:
     assert unknown.is_error
 
 
+def test_draw_arrow_snaps_the_ends_and_sizes_the_head(figure_toolkit) -> None:
+    toolkit = figure_toolkit(GOOD)
+    result = toolkit.execute_tool(
+        "draw_arrow",
+        {
+            "id": "edge-note",
+            "source": "node-a",
+            "target": "node-b",
+            "points": [[100, 115], [500, 115]],
+            "width": 3.0,
+        },
+    )
+    assert not result.is_error, result.data
+    # The ends sit on the frames; the head is five line widths long and wide.
+    assert result.data["points"] == [[170.0, 115.0], [390.0, 115.0]]
+    assert result.data["head"] == [15.0, 15.0]
+    source = toolkit.pack.read_source()
+    group = source.split('id="edge-note"', 1)[1].split("</g>", 1)[0]
+    assert 'ph-role="extra-edge"' in group
+    assert 'ph-from="node-a"' in group and 'ph-to="node-b"' in group
+    assert 'marker-end="url(#ph-arrow)"' in group
+    assert 'markerWidth="15"' in source and 'markerHeight="15"' in source
+
+
+def test_draw_arrow_does_not_shadow_an_existing_marker(figure_toolkit) -> None:
+    source = GOOD.replace(
+        ">",
+        '><defs><marker id="ph-arrow" markerWidth="4" markerHeight="4"></marker></defs>',
+        1,
+    )
+    toolkit = figure_toolkit(source)
+    result = toolkit.execute_tool(
+        "draw_arrow", {"id": "edge-note", "source": "node-a", "target": "node-b"}
+    )
+    assert not result.is_error, result.data
+    assert result.data["marker"] == "url(#ph-arrow-2)"
+    assert toolkit.pack.read_source().count('id="ph-arrow"') == 1
+
+
+def test_draw_arrow_rejects_a_non_edge_and_a_bad_route(figure_toolkit) -> None:
+    toolkit = figure_toolkit(GOOD)
+    wrong = toolkit.execute_tool(
+        "draw_arrow", {"id": "node-a", "source": "node-a", "target": "node-b"}
+    )
+    assert wrong.data["error"]["code"] == "not_an_edge"
+    short = toolkit.execute_tool(
+        "draw_arrow",
+        {
+            "id": "edge-note",
+            "source": "node-a",
+            "target": "node-b",
+            "points": [[100, 115]],
+        },
+    )
+    assert short.data["error"]["code"] == "bad_arrow"
+
+
 def test_hidden_labels_cover_the_spec_without_visible_text(figure_toolkit) -> None:
     # A node may show an icon instead of its name; ph-label carries the label.
     icon_only = GOOD.replace(

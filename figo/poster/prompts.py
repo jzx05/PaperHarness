@@ -66,7 +66,7 @@ def prompts(run: PosterPack) -> tuple[str, str]:
             "Once the gate passes, a reviewer reads the cards against `paper.md` and lists "
             "statements the paper does not support; rewrite them and stop again.",
             "`finish`, and ending your turn, are refused while findings remain, up to "
-            "three times; after {{rounds}} measurements the poster goes to the user as it "
+            "five times; after {{rounds}} measurements the poster goes to the user as it "
             "is, with its findings.",
         ],
         "Workflow": Numbered(

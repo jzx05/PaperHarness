@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Compact the current pi conversation into a handoff document so a fresh session, or Claude Code for development and tests, can continue the work. Use when the user says "handoff", is about to switch sessions, or wants to continue later or elsewhere.
+description: Compact the current conversation into a handoff document for a fresh session or for Claude Code development and tests.
 disable-model-invocation: true
 license: MIT (adapted from Matt Pocock's handoff; see LICENSE)
 ---
@@ -14,7 +14,7 @@ focus on; tailor the document to it.
 ## Where it goes
 
 - Work on one figure: `packs/<pack>/notes/handoff-<YYYYMMDD-HHMM>.md`.
-  Packs are git-ignored, and that is where the next session looks.
+  Write it there and give the path to the next session.
 - Work for the development side (a code fix, its tests, a refactor):
   `/tmp/figo-handoff-<YYYYMMDD-HHMM>.md`, written for Claude Code.
 
@@ -37,3 +37,6 @@ Print the path at the end.
 Reference what other files already hold (docs, `pack.json`, `report.md`,
 commits, diffs) by path instead of copying it. Redact API keys, relay
 tokens, and personal details.
+
+Done when every open item names a next action, every path resolves, and no
+key or token appears.

@@ -1,7 +1,0 @@
-[
-  {
-    "check": "export",
-    "severity": "error",
-    "message": "Fonts are not embedded in the PDF: ['']"
-  }
-]

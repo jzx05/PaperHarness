@@ -1,32 +1,33 @@
 # Figo
 
-**给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF）或一个讲清楚的 idea，得到一张**可编辑的 SVG 方法图**，并导出 PDF、PNG 和 draw.io 文件：
+**给自己用的论文方法图生成工具。** 输入一篇论文（arXiv 编号、LaTeX 工程或 PDF）或一个讲清楚的 idea，`/figo-paper` 先画出并让你挑一张整图作为**蓝本**；再用 `/figo-edit` 把蓝本重建成一张**可编辑的 SVG 方法图**，导出 PDF、PNG 和 draw.io 文件：
 
 1. 生图模型先画几张整图候选，你挑一张作蓝本；
-2. coding agent 在一个能测量、能判定的环境里，把蓝本逐个组件还原成 SVG；
+2. `/figo-edit` 让 coding agent 在一个能测量、能判定的环境里，把蓝本逐个组件重建为 SVG；
 3. 成败由一道硬门槛判定，agent 自己说"完成"不算数。
 
 <p align="center">
   <img src="docs/assets/example-2212.09561.png" alt="Figo 为论文 2212.09561 画的方法图" width="100%">
 </p>
-<p align="center"><sub>为 arXiv 2212.09561 画的图：最终交付的就是这张图的 SVG，每个框、箭头、文字都能单独编辑（素材包在 <code>packs/20261121-2212-09561/</code>）</sub></p>
+<p align="center"><sub>为 arXiv 2212.09561 画的图：最终交付的是这张图的 SVG，每个框、箭头、文字都能单独编辑（旧素材包在 <code>packs/.archive/</code>）</sub></p>
 
-## 现状（2026-11-22）
+## 现状（2026-11-26）
 
 | | |
 |---|---|
-| **能用** | 在 pi 里跑完整流程：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → agent 还原 SVG → 5 类硬门槛 → 导出 SVG/PDF/PNG/draw.io（[docs/drawio.md](docs/drawio.md)）。已经用真实论文跑通 4 篇（`packs/` 里那 4 个通过的素材包） |
-| **刚做好、等真实运行验证** | 编译器照蓝本放节点名、浏览器量字宽（刚编译完的门槛错误从 58 降到 28）；照 RPent 的三层执行记忆，通过的运行自动合并（[docs/memory.md](docs/memory.md)）；精选图标库和 `place-icons` 技能 |
+| **能用** | 在 pi 里跑通 `/figo-paper`：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → 蓝本报告（`blueprint_ready`）。之后 `/figo-edit <project>` 自动取蓝本、读 spec/brief/方法节选，重建 SVG 并走 5 类硬门槛，导出 SVG/PDF/PNG/draw.io（[docs/edit.md](docs/edit.md)） |
+| **刚做好、等真实运行验证** | 一个论文项目一个目录（`project.json`），`/figo-paper` 停在蓝本；`/figo-edit` 的项目输入和自动上下文；编译器照蓝本放节点名、浏览器量字宽；精选图标库和 `place-icons` 技能 |
 | **还没做** | PPTX 导出（M7）、修订和变体（M6）、基线批量评测（M8）、有无记忆的对比（M9） |
 
 里程碑见 [docs/roadmap.md](docs/roadmap.md)。
 
 ## 怎么工作
 
-- 论文只抽取一次，存成冻结的**素材包**。第一个 agent 会话读论文，写出**图规格**：组件、关系、分组、阅读方向、宽高比，每项都标出处，提交后冻结。
-- 生图模型按规格画出**候选**，OCR 比对标签，你挑一张作**蓝本**。
-- 第二个会话把蓝本解析成 `layout.json`，代码从像素测出颜色、线宽、字号，编译出初版 SVG；agent 再用渲染、检查、对比、语义编辑这些工具精修。
-- **硬门槛**检查五类：规格覆盖、版面、尺寸、素材、导出。门槛不过就打回，打回三次仍不过，交给你判定。
+- 一篇论文一个**项目**：论文只抽取一次，存成冻结的 **figure pack**。第一个 agent 会话读论文，写出**图规格**：组件、关系、分组、阅读方向、宽高比，每项都标出处，提交后冻结。
+- 同一项目可以加第二张图：`/figo-paper <project> --figure "名称"`，复用项目根的论文和抽取，只新建 figure pack。
+- 生图模型按规格画出**候选**，OCR 比对标签，你挑一张作**蓝本**；`/figo-paper` 到此交付蓝本和报告。
+- `/figo-edit` 的第二个会话把蓝本解析成 `layout.json`，代码从像素测出颜色、线宽、字号，编译出初版 SVG；agent 再用渲染、检查、对比、语义编辑这些工具精修。
+- **硬门槛**检查五类：规格覆盖、版面、尺寸、素材、导出。门槛不过就打回，打回五次仍不过，交给你判定。
 
 几条原则：
 - 以环境判定为准；
@@ -59,7 +60,7 @@ docker run -it --rm -v "$PWD":/work \
 
 - 仓库挂载在容器的 `/work`，在宿主机上改代码立即生效。数据都来自挂载的仓库，所以一定要带 `-v "$PWD":/work`。命令末尾不写 `pi` 就进容器的 shell。
 - 先建好 `~/.pi/agent/models.json` 再运行：挂载的文件不存在时，Docker 会在宿主机上建一个同名的空目录（属主 root），pi 读不到模型。
-- 挂载 `sessions`，pi 的会话留在宿主机上，容器退出后还在，`/figo-paper packs/<素材包>` 能切回原会话。
+- 挂载 `sessions`，pi 的会话留在宿主机上，容器退出后还在，`/figo-paper packs/paper/<项目>/figures/<figure>` 能切回原会话。
 - `-e` 把宿主机的环境变量传进容器：`COMMONSTACK_API_KEY` 是 `models.json` 引用的 key（换了中转就换成对应的变量名）；`PI_IMAGE_PROTOCOL=iterm2` 让 VS Code 终端显示图片（还要在 VS Code 设置里打开 `terminal.integrated.enableImages`），不用可以去掉。
 
 **不用 Docker**：Linux，Python ≥ 3.12。
@@ -79,7 +80,8 @@ pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 
 ```text
 /figo-paper 2302.03004                  # arXiv 编号、PDF、LaTeX 工程或 idea.md
-/figo-paper packs/<素材包>               # 接着跑停下的素材包
+/figo-paper packs/paper/<项目> --figure "训练流程"   # 给已有论文项目加一张图
+/figo-paper packs/paper/<项目>/figures/<figure>      # 接着跑停下的 figure
 ```
 
 其他命令都以 `/figo-` 开头，输入 `/figo-` 就能列出：
@@ -94,7 +96,7 @@ pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 | `/figo-library` | 范例库 |
 | `/figo-stop` | 停止 |
 
-花钱或改数据的命令会先弹框确认。结果在 `packs/<日期>-<名字>/report.md`。
+花钱或改数据的命令会先弹框确认。结果在 `packs/paper/<项目>/figures/<figure>/report.md`；独立编辑包在 `packs/edit/`。
 
 ## 开发
 
@@ -136,7 +138,7 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 | `library/` | 范例库：人工审过的别人的方法图和分析 |
 | `icons/` | 精选图标库（90 个概念，253 个图标） |
 | `memory/` | 执行记忆和证据 |
-| `packs/` | `.gitignore` 里列出的 7 个真实运行的素材包 |
+| `packs/paper/`、`packs/edit/` | 新的 paper 项目和独立编辑包；2026-11-26 前的旧 pack 仍在 `packs/` 根目录 |
 | `preferences/` | 收藏的风格参考图（每次运行都发给生图模型）；评测结果会放在 `evaluations/`，基线跑完才有 |
 
 **密钥不在仓库里**：`config.toml` 和 pi 的 `~/.pi/agent/models.json` 都要自己填，模板是 `config.example.toml` 和 `pi/models.example.json`。

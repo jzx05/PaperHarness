@@ -37,4 +37,10 @@ Exactly three sections:
 - Name objects by role ("the edge's label", "the panel title"), never by id
   or coordinates: the next figure has other ones.
 - Write what worked, as you checked it; leave out what you only tried.
+
+## Done
+
+Every failed check whose fix the guides do not already state has a
+`repair-<check>.md`; `family.md` and `task.md` exist only when there is a
+repeatable lesson.
 - Keep a recipe to a few steps.

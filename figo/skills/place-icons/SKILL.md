@@ -1,6 +1,6 @@
 ---
 name: place-icons
-description: Choose vector icons from the curated set and place them so they look like the blueprint's drawings - what to search for, how to pick from the sheet, color, size, and position. Use in the draw session before calling find_icons or place_icon.
+description: Choose vector icons from the curated set and place them so they look like the blueprint's drawings - what to search for, how to pick from the sheet, color, size, and position. Use in the draw session or a reconstruction before calling find_icons or place_icon.
 metadata:
   phases: draw, reconstruct
 ---
@@ -21,9 +21,9 @@ metadata:
 
 ## Search
 
-- Search with one to three words of the concept. `references/concepts.md`
-  (read it with `read_skill`, `file`) lists every concept in the set with
-  its search words: `frozen`, not `ice`; `retrieval`, not `lookup`.
+- Search with one to three words from the concept's row in
+  `references/concepts.md` (read it with `read_skill`, `file`); that file is
+  the source of truth for every concept's search words.
 - No hit or the wrong kind: try the concept's other words, fewer words, or a
   broader concept.
 

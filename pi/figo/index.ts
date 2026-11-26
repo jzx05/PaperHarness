@@ -46,7 +46,7 @@ const TASK = "figo-task";
 const INTERJECTIONS =
 	"The user can write to you while you work. When a message from the user arrives, " +
 	"answer it in a sentence or two first, then go on with the task.";
-const USAGE = "/figo-paper <arXiv ID | PDF | LaTeX project | idea.md | pack folder> [figo new options]";
+const USAGE = "/figo-paper <arXiv ID | PDF | LaTeX project | idea.md | project folder> [--figure NAME] [figo new options]";
 
 /** ``FIGO_BIN`` if set (the Docker image sets its own, since a mounted checkout
  * brings the host's .venv, whose scripts name the host's Python); else the
@@ -828,8 +828,11 @@ export default function figo(pi: ExtensionAPI): void {
 			}
 		}
 		const path = resolve(ctx.cwd, input);
-		if (!existsSync(join(path, "pack.json"))) {
-			ctx.ui.notify(`No pack at ${path}`, "warning");
+		if (
+			!existsSync(join(path, "pack.json")) &&
+			!existsSync(join(path, "project.json"))
+		) {
+			ctx.ui.notify(`No pack or project at ${path}`, "warning");
 			return undefined;
 		}
 		return path;

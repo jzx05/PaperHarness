@@ -58,7 +58,7 @@ def test_a_passing_figure_is_reviewed_before_the_agent_stops(figure_toolkit) -> 
     toolkit.execute_tool("render", {})
     refused = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
     assert refused.is_error and refused.data["error"]["code"] == "review"
-    assert "round 1 of 3" in refused.data["error"]["message"] and calls
+    assert "round 1 of 5" in refused.data["error"]["message"] and calls
     # Every point needs an answer, and a declined one its reason.
     assert "answer_review" in toolkit.before_stop()
     bad = toolkit.execute_tool(
@@ -136,7 +136,7 @@ def test_a_failing_reviewer_lets_the_agent_stop(figure_toolkit) -> None:
     toolkit.execute_tool("render", {})
     assert toolkit.before_stop() is None
     assert "relay down" in toolkit.pack.review_rounds[0]["error"]
-    assert MAX_REVIEW_ROUNDS == 3
+    assert MAX_REVIEW_ROUNDS == 5
 
 
 def test_a_reviewer_is_a_fresh_session_of_backends_that_offer_one() -> None:

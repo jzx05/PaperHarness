@@ -1,10 +1,12 @@
-"""The figure pipeline: from the user's inputs to a delivered, judged figure.
+"""The figure pipeline: from the user's inputs to a chosen blueprint.
 
 Each stage leaves its outcome in ``pack.json``, so ``resume`` continues where
 a run stopped (``docs/design.md`` §5):
 
-1. :func:`create_pack` copies the inputs and extracts the paper once.
-   Evaluation runs mask the paper's own method figure first.
+1. :func:`create_pack` creates a paper project, copies its shared paper and
+   extracts it once; :func:`add_figure` adds another figure to that project
+   without fetching or extracting again. Evaluation runs mask the paper's own
+   method figure first.
 2. :func:`write_spec`: the first agent session writes the spec, which is
    frozen once accepted. A spec the user gives or edits is validated and
    frozen instead (:func:`adopt_user_spec`). :func:`write_style` then
@@ -15,12 +17,9 @@ a run stopped (``docs/design.md`` §5):
    screens the candidates, and the user picks one or asks for edits
    (:mod:`figo.figure.blueprint`). The run stops if nothing could
    be drawn.
-4. :func:`draw`: the second agent session turns the blueprint into a layout,
-   which compiles into the first ``figure.svg``, and refines it under the gate.
-5. :func:`deliver` writes the exports (:mod:`figo.figure.export`), the
-   report, and the result; a figure that passed is copied into the paper
-   project. Otherwise the user decides
-   (:func:`decide`).
+4. :func:`deliver_blueprint` records the chosen blueprint and writes the
+   report; the paper line stops there. Editable SVG is made by ``/figo-edit``'s
+   reconstruction, which reuses :func:`deliver` and the canvas gate.
 """
 
 from __future__ import annotations
@@ -37,8 +36,7 @@ from figo.canvas.render import Renderer
 from figo.figure.blueprint import choose_blueprint, make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.export import copy_into_project, export_figure
-from figo.figure.gate import replay_context
-from figo.figure.pack import FigureOptions, Pack
+from figo.figure.pack import FigureOptions, Pack, Project, figure_dir_name
 from figo.figure.preferences import refresh_liked_summary
 from figo.figure.prompts import (
     draw_prompts,
@@ -46,7 +44,7 @@ from figo.figure.prompts import (
     style_prompts,
     with_skills,
 )
-from figo.figure.report import write_report
+from figo.figure.report import write_blueprint_report, write_report
 from figo.figure.review import ConsultReviewer, Reviewer
 from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.spec_tools import SpecTools
@@ -58,7 +56,6 @@ from figo.fonts.faces import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
 from figo.memory.keys import layout_of, paper_of
-from figo.memory.learn import learn
 from figo.memory.store import Memory, MemoryStore
 from figo.memory.tools import memory_section, select
 from figo.planner.base import Consult, Planner, build_planner
@@ -75,7 +72,8 @@ from figo.utils.clock import now
 from figo.utils.config import get_font_set_name, memory_dir, packs_dir
 from figo.utils.images import image_size
 from figo.utils.io import (
-    new_pack_dir,
+    fresh_dir,
+    read_json,
     write_bytes_atomic,
     write_json_atomic,
     write_text_atomic,
@@ -193,7 +191,7 @@ def create_pack(
             the spec session finds and crops it.
         spec: A spec the user wrote; it is frozen at once and no spec session runs.
         mask: Region of the paper to remove before anyone sees it (evaluation).
-        root: Pack directory; defaults to a new one under ``packs_dir()``.
+        root: Pack directory; defaults to a new project under ``packs/paper``.
         arxiv: The arXiv client; tests pass one with a mock transport.
         references: Style reference images (:func:`~figo.figure.style.add_reference`).
 
@@ -212,7 +210,17 @@ def create_pack(
         # Everything that can fail or wait on the network happens before the
         # pack directory exists.
         acquired = acquire(paper_input, Path(scratch), client=arxiv)
-        root = (root or new_pack_dir(packs_dir(), acquired.name)).resolve()
+        project: Project | None = None
+        figure_id: str | None = None
+        if root is None:
+            project = Project.create(
+                fresh_dir(packs_dir("paper"), acquired.name),
+                source={"kind": acquired.kind, **acquired.meta},
+            )
+            figure_id = figure_dir_name("method")
+            root = project.figures_dir / figure_id
+        else:
+            root = root.resolve()
         sketch_meta = None
         if sketch is not None:
             sketch_meta = {"kind": "image", "source": str(sketch.resolve())}
@@ -226,7 +234,12 @@ def create_pack(
             else None,
             "sketch": sketch_meta,
         }
-        pack = Pack.create(root, inputs=inputs, options=options)
+        pack = Pack.create(
+            root,
+            inputs=inputs,
+            options=options,
+            project_root=project.root if project is not None else None,
+        )
         logger.info("extracting %s into %s", acquired.meta["source"], root)
         paper = _extract(pack, acquired, mask)
     write_json_atomic(pack.sections_path, paper.to_dict())
@@ -236,10 +249,95 @@ def create_pack(
     for given in references:
         add_reference(pack, given)
     pack.save()
+    if project is not None and figure_id is not None:
+        project.add_figure(pack.root, figure_id=figure_id, title=paper.title)
     if spec is not None:
         shutil.copyfile(spec, pack.spec_path)
         adopt_user_spec(pack)
     return pack
+
+
+def add_figure(
+    project: Project,
+    *,
+    figure: str,
+    options: FigureOptions,
+    sketch: Path | None = None,
+    sketch_figure: str | None = None,
+    spec: Path | None = None,
+    references: Sequence[str] = (),
+) -> Pack:
+    """Add another figure to an existing project, reusing its paper and extraction.
+
+    The project root owns ``input/paper.pdf`` (or ``idea.md``) and ``extracted/``;
+    the new pack gets its own ``input/`` for the sketch and brief. Nothing is
+    fetched or extracted again.
+
+    Raises:
+        ValueError: If the project has no extraction, the figure name is empty,
+            or the sketch/spec inputs do not fit together.
+    """
+    title = figure.strip()
+    if not title:
+        raise ValueError("give the new figure a name, e.g. --figure 'training loop'")
+    source = project.meta.get("source") or {}
+    kind = source.get("kind", "pdf")
+    _check_inputs(
+        PaperInput(kind, path=None),
+        sketch=sketch,
+        sketch_figure=sketch_figure,
+        spec=spec,
+        mask=None,
+    )
+    for given in references:
+        parse_reference(given)
+    sections = project.extracted_dir / "sections.json"
+    if not sections.is_file():
+        raise ValueError(
+            f"the project has no shared extraction: {project.extracted_dir}"
+        )
+    paper = Paper.from_dict(read_json(sections))
+    figure_id = _unique_figure_id(project, figure_dir_name(title))
+    root = project.figures_dir / figure_id
+    sketch_meta = None
+    if sketch is not None:
+        sketch_meta = {"kind": "image", "source": str(sketch.resolve())}
+    elif sketch_figure:
+        sketch_meta = {"kind": "paper_figure", "hint": sketch_figure}
+    inputs = {
+        **source,
+        "kind": kind,
+        "mask": None,
+        "sketch": sketch_meta,
+        "title": paper.title,
+    }
+    pack = Pack.create(
+        root,
+        inputs=inputs,
+        options=options,
+        project_root=project.root,
+    )
+    logger.info("adding figure %s to %s", figure_id, project.root)
+    if sketch is not None:
+        write_bytes_atomic(pack.sketch_path, png_bytes(sketch))
+    for given in references:
+        add_reference(pack, given)
+    pack.save()
+    project.add_figure(pack.root, figure_id=figure_id, title=title)
+    if spec is not None:
+        shutil.copyfile(spec, pack.spec_path)
+        adopt_user_spec(pack)
+    return pack
+
+
+def _unique_figure_id(project: Project, base: str) -> str:
+    """A free ``fig-<slug>`` id, with a numeric suffix if the slug is taken."""
+    used = {item["id"] for item in project.figures}
+    candidate, index = base, 2
+    while candidate in used or (project.figures_dir / candidate).exists():
+        candidate = f"{base}-{index}"
+        index += 1
+    return candidate
 
 
 def _check_inputs(
@@ -370,29 +468,12 @@ def run(
         enter(events, "blueprint")
         make_blueprint(pack, spec, images, agent.asker, events=events)
         leave(events, "blueprint")
-    record = draw(pack, spec, agent, renderer, events=events, images=images)
     enter(events, "deliver")
-    deliver(pack, renderer, record)
-    if agent.learns and pack.result and pack.result.get("status") == "passed":
-        learned = learn(
-            MemoryStore(memory_dir()), pack, renderer, context_for=replay_context
-        )
-        logger.info(
-            "memory: %s updated, %s drafts archived", learned.updated, learned.archived
-        )
+    deliver_blueprint(pack)
     leave(events, "deliver")
     if events is not None:
         result = pack.result
-        events(
-            "result",
-            {
-                "status": result.get("status"),
-                "revision": result.get("revision"),
-                "exports": result.get("exports"),
-                "gate_passed": pack.gate_passed,
-                "copied_to": result.get("copied_to"),
-            },
-        )
+        events("result", {"status": result.get("status")})
     return pack.status
 
 
@@ -405,7 +486,9 @@ def progress(pack: Pack) -> dict[str, Any]:
         if latest is not None and "render.png" in latest.files
         else None
     )
-    if pack.result:
+    if pack.result.get("status") == "blueprint_ready":
+        upcoming = "the SVG reconstruction: `/figo-edit` on this project"
+    elif pack.result:
         upcoming = "nothing: the figure was delivered"
     elif not pack.spec_frozen:
         upcoming = "the spec session"
@@ -416,7 +499,7 @@ def progress(pack: Pack) -> dict[str, Any]:
     elif pack.chosen is None:
         upcoming = "the blueprint candidates"
     else:
-        upcoming = "the draw session"
+        upcoming = "the SVG reconstruction: `/figo-edit` on this project"
     shown = {
         "brief": pack.summary_path,
         "blueprint": pack.blueprint_path,
@@ -693,6 +776,25 @@ def record_session(pack: Pack, record: RunRecord) -> None:
 # ---------------------------------------------------------------------------
 # Delivery and decision
 # ---------------------------------------------------------------------------
+
+
+def deliver_blueprint(pack: Pack) -> dict[str, Any]:
+    """Stop a paper run at its chosen blueprint: record it and write the report."""
+    chosen = pack.blueprint.get("chosen")
+    if not chosen:
+        raise ValueError("no blueprint was chosen")
+    result = {
+        "status": "blueprint_ready",
+        "blueprint": chosen,
+        "image": pack.relative(pack.blueprint_path),
+        "verdict": None,
+        "exports": [],
+        "copied_to": None,
+        "delivered_at": now(),
+    }
+    pack.update(result=result)
+    write_blueprint_report(pack)
+    return result
 
 
 def deliver(pack: Pack, renderer: Renderer, record: RunRecord) -> None:

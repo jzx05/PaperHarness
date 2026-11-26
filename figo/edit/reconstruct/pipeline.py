@@ -20,6 +20,8 @@ delivers what it produced.
 
 from __future__ import annotations
 
+import shutil
+
 from figo.canvas.render import Renderer
 from figo.edit.pack import EditPack
 from figo.edit.reconstruct import session
@@ -71,6 +73,8 @@ def svg_pack(edit: EditPack) -> Pack:
     target = write_json_atomic(session.target_path(pack), lines)
     pack.update(target={"sha256": sha256(target.read_bytes())})
     start_source(pack, session.canvas_of((width, height)))
+    if edit.context_dir.is_dir():
+        shutil.copytree(edit.context_dir, pack.root / "context", dirs_exist_ok=True)
     return pack
 
 

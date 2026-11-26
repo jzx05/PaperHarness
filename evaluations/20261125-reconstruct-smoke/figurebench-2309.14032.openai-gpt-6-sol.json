@@ -1,0 +1,35 @@
+{
+  "judge": "openai/gpt-6-sol",
+  "repeats": 3,
+  "runs": [
+    {
+      "score": 89.0,
+      "differences": [
+        "The ACO microscope is replaced by a simpler, differently shaped icon.",
+        "The ellipsis marks indicating additional training instances and heuristic measures are missing.",
+        "Several diagrams and arrows have slightly different proportions and line weights.",
+        "Some labels are smaller or positioned differently within their panels."
+      ]
+    },
+    {
+      "score": 86.0,
+      "differences": [
+        "The pheromone and heuristic grids have fewer columns than in the original.",
+        "The ACO microscope is replaced by a simpler, smaller icon.",
+        "Small ellipsis marks in the DeepACO training section are missing.",
+        "Text is generally smaller and more tightly spaced, especially in the labels and bottom boxes.",
+        "Several arrows and dotted borders differ in thickness and dash pattern."
+      ]
+    },
+    {
+      "score": 85.0,
+      "differences": [
+        "Several labels and internal diagrams are smaller relative to their panels, making the redraw more compressed.",
+        "The expert-knowledge microscope icon is simplified and noticeably different.",
+        "The original's ellipsis marks beside the training examples and heuristic measures are missing.",
+        "Some arrows, borders, and colored grid cells differ in thickness or shade."
+      ]
+    }
+  ],
+  "score": 86.7
+}

@@ -1,6 +1,6 @@
 ---
 name: intent
-description: Settle what the figure must show by asking the user what only they know, then distill the answers and the input into the summary the spec follows; use it while writing figure_spec.json.
+description: Settle intent before the spec: interview the user about what only they know, then distill the answers and inputs into notes/brief.md, which the spec and image prompts follow. Use from the first clarifying question through confirm_brief, before writing figure_spec.json.
 metadata:
   phases: spec
 ---
@@ -21,6 +21,17 @@ how it should differ from the paper's own method figure, its aspect ratio and
 audience, its visual register. Each answer reshapes the tree; a branch the
 inputs already settle is not yours to ask.
 
+## No guessing
+
+Before asking, make a private coverage table for the fields that will enter
+`figure_spec.json`: every component, relation, label, formula, the aspect
+ratio, and every exclusion. Mark where each comes from: paper, idea, sketch,
+an answer, or guess.
+
+A guess that would change the figure becomes a question. If the user declines
+to settle it, keep it as an **Assumption** in `notes/brief.md`; never write a
+guessed value into the spec as if the input said it.
+
 ## What to ask
 
 - **Ask** what the user alone knows: which part of the method is the
@@ -29,14 +40,15 @@ inputs already settle is not yours to ask.
 - **Never ask** what the inputs answer. Component names, structure, section
   numbers, formulas: read them. Asking shows you did not read.
 - **Never ask** what you can decide. Shapes, colours, arrow weights, spacing:
-  your judgement, guided by the answers you do get.
+  your judgement, guided by the answers you do get. Content and composition
+  are not in that list: if the inputs leave them open, ask.
 - **A ready prompt or brief as input** states most of the figure. Ask about
   what it leaves open, where it contradicts itself or the method, and what
   it would cost to draw everything it lists; not about what it states.
 
 The test for every candidate question: would a different answer change a
-component, a relation, a label, the layout, or the image prompt? If not, drop
-it. One question, one decision. Give 2-4 likely answers, the one you
+component, a relation, a label, a formula, the aspect ratio, an exclusion, or
+the image prompt? If not, drop it. One question, one decision. Give 2-4 likely answers, the one you
 recommend first, and one line on why it matters.
 
 ## Rounds
@@ -46,8 +58,9 @@ recommend first, and one line on why it matters.
 2. Ask the frontier: every open decision whose prerequisites are settled,
    most consequential first.
 3. Each answer can open or close questions; recompute and ask the next round.
-4. Stop when every component, relation, label, and the aspect ratio can be
-   traced to the inputs or an answer: settled enough to draw, not everything
+4. Stop when every component, relation, label, formula, aspect ratio, and
+   exclusion can be traced to the inputs or an answer, and every remaining
+   guess is listed as an Assumption: settled enough to draw, not everything
    known. Never grind on one question.
 
 ## The aspect ratio
@@ -72,6 +85,8 @@ image prompts are written from:
   caption, formulas included.
 - **Composition**: reading direction, one panel per stage, the key module's
   zoom-in inset, aspect ratio.
+- **Assumptions**: each point the inputs left open and the user did not
+  settle, with the value the figure will use and why; empty if none.
 - **Drawing**: what each component is drawn as (a waveform, a token grid, a
   feature-map stack, an icon), so words stay few. A palette, depth, or line
   style only if the user asked for one, in their words; the style layer owns
@@ -84,6 +99,6 @@ say so. On a correction, rewrite the summary and show it again.
 
 ## When the user ends early
 
-Fill what is left from the inputs and your judgement, and say in the spec's
-`ref` fields where each unasked decision came from. An answer already given
-is the one that counts.
+Fill what is left from the inputs and your judgement; say in the spec's
+`ref` fields where each unasked decision came from, and list every remaining
+guess under Assumptions. An answer already given is the one that counts.

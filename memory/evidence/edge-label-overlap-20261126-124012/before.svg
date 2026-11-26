@@ -1,0 +1,568 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 515" width="1200" height="515" font-family="PH Termes, TeX Gyre Termes, Times New Roman, serif">
+  <defs>
+    <linearGradient id="priority-scale" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9ad90" /><stop offset="0.4" stop-color="#d2b6a8" /><stop offset="0.67" stop-color="#5ba4b3" /><stop offset="1" stop-color="#163566" /></linearGradient>
+    <style>@font-face{font-family:'PH Termes';font-weight:400;src:url('assets/fonts/texgyretermes-regular.ttf') format('truetype')}@font-face{font-family:'PH Termes';font-weight:700;src:url('assets/fonts/texgyretermes-bold.ttf') format('truetype')}</style>
+    <marker id="ph-arrow" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.5" markerHeight="9.5" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#262222" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-2" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="1.2" markerHeight="61" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#030403" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-3" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#000201" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-4" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11.7" markerHeight="10.7" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#020302" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-5" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="1.7" markerHeight="52.4" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#010102" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-6" viewBox="0 0 10 10" refX="4.7" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.1" markerHeight="9.1" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#1e1b1c" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-7" viewBox="0 0 10 10" refX="5.6" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.2" markerHeight="8.2" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#000000" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-8" viewBox="0 0 10 10" refX="8.6" refY="5" markerUnits="userSpaceOnUse" markerWidth="11.2" markerHeight="11.2" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#010101" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-9" viewBox="0 0 10 10" refX="6.7" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.3" markerHeight="9.3" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#242020" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-10" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.7" markerHeight="8.7" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#010101" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-11" viewBox="0 0 10 10" refX="4.3" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.2" markerHeight="9.2" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#1e1c1b" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-12" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.4" markerHeight="9.4" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#1d1c1d" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-13" viewBox="0 0 10 10" refX="2.2" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.3" markerHeight="8.8" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#1a1818" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-14" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="0.5" markerHeight="11.4" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#151314" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-15" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#121113" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-16" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#000213" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-17" viewBox="0 0 10 10" refX="3.4" refY="5" markerUnits="userSpaceOnUse" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#020203" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-18" viewBox="0 0 10 10" refX="2.2" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.6" markerHeight="9" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#040504" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-19" viewBox="0 0 10 10" refX="2.3" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.4" markerHeight="9.8" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#000100" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-20" viewBox="0 0 10 10" refX="1.7" refY="5" markerUnits="userSpaceOnUse" markerWidth="11.2" markerHeight="13.7" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#000100" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+    <marker id="ph-arrow-21" viewBox="0 0 10 10" refX="2.3" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.3" markerHeight="10.8" orient="auto-start-reverse" preserveAspectRatio="none">
+      <path fill="#010200" d="M 0 0 L 10 5 L 0 10 z" />
+    </marker>
+  <marker id="ph-arrow-22" viewBox="0 0 10 10" refX="5.1" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#171b20" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-23" viewBox="0 0 10 10" refX="8.3" refY="5" markerUnits="userSpaceOnUse" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-24" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-25" viewBox="0 0 10 10" refX="7.8" refY="5" markerUnits="userSpaceOnUse" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-26" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-27" viewBox="0 0 10 10" refX="6.1" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#444d71" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-28" viewBox="0 0 10 10" refX="3.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-29" viewBox="0 0 10 10" refX="5.9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.5" markerHeight="9.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#242020" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-30" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-31" viewBox="0 0 10 10" refX="3.1" refY="5" markerUnits="userSpaceOnUse" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-32" viewBox="0 0 10 10" refX="8.1" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-33" viewBox="0 0 10 10" refX="3.1" refY="5" markerUnits="userSpaceOnUse" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-34" viewBox="0 0 10 10" refX="6.7" refY="5" markerUnits="userSpaceOnUse" markerWidth="9.5" markerHeight="9.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#242020" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-35" viewBox="0 0 10 10" refX="5.2" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#1e1c1b" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-36" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#010101" d="M 0 0 L 10 5 L 0 10 z" /></marker></defs>
+  <rect x="0" y="0" width="1200" height="515" fill="#fffffe" />
+  <g id="group-qsrc" ph-role="group">
+    <rect x="0" y="0" width="1200" height="252.1" rx="29.9" fill="#fffffe" stroke="none" />
+    <g id="node-rgb-image" ph-role="node" ph-label="RGB Image">
+      <rect x="17" y="59.4" width="137.5" height="78.6" fill="none" stroke="none" />
+      <image id="illus-input" href="assets/blueprint/illus-input.png" x="14.8" y="57.1" width="142" height="83.2" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=39,149,375,217" />
+    </g>
+    <g id="node-referring-expression" ph-role="node" ph-label="Referring Expression">
+      <rect x="13" y="171.4" width="142.9" height="49.6" rx="7" fill="#f3f3f3" stroke="#040404" stroke-width="1" />
+    </g>
+    <g id="node-clip-image-encoder" ph-role="node" ph-label="Frozen CLIP Image Encoder">
+      <path d="M 199.2 58 L 343.6 70 L 343.6 120 L 199.2 132 Z" fill="#87c7c4" stroke="#101817" stroke-width="1.1" />
+    </g>
+    <g id="node-clip-text-encoder" ph-role="node" ph-label="Frozen CLIP Text Encoder">
+      <path d="M 199.2 147 L 343.6 159 L 343.6 208 L 199.2 220 Z" fill="#c8d5ef" stroke="#101117" stroke-width="1.1" />
+    </g>
+    <g id="node-query-priority" ph-role="node" ph-label="Query Priority&#10;$r_i = \operatorname{PctRank}(-v_i^\top e_q)$">
+      <rect x="373.8" y="34.8" width="174.8" height="177.6" rx="10" fill="#fee6db" stroke="#e9ad98" stroke-width="1.3" />
+      <g id="part-priority">
+        <rect id="part-priority-r1c1" x="401.5" y="67.4" width="19.3" height="10.3" fill="#113265" />
+        <rect id="part-priority-r1c2" x="420.8" y="67.4" width="9.8" height="10.3" fill="#214785" />
+        <rect id="part-priority-r1c3" x="430.7" y="67.4" width="9.8" height="10.3" fill="#315f9c" />
+        <rect id="part-priority-r1c4" x="440.5" y="67.4" width="9.8" height="10.3" fill="#417cb0" />
+        <rect id="part-priority-r1c5" x="450.4" y="67.4" width="9.8" height="10.3" fill="#4995b3" />
+        <rect id="part-priority-r1c6" x="460.2" y="67.4" width="9.8" height="10.3" fill="#69abb2" />
+        <rect id="part-priority-r1c7" x="470.1" y="67.4" width="9.5" height="10.3" fill="#aeb7b4" />
+        <rect id="part-priority-r1c8" x="479.5" y="67.4" width="9.8" height="10.3" fill="#f3bfa9" />
+        <rect id="part-priority-r1c9" x="489.4" y="67.4" width="4.9" height="10.3" fill="#f9b195" />
+        <rect id="part-priority-r1c10" x="494.3" y="67.4" width="5.7" height="10.3" fill="#f9b095" />
+        <rect id="part-priority-r2c1" x="401.5" y="77.8" width="19.3" height="10" fill="#163a6e" />
+        <rect id="part-priority-r2c2" x="420.8" y="77.8" width="9.8" height="10" fill="#143463" />
+        <rect id="part-priority-r2c3" x="430.7" y="77.8" width="9.8" height="10" fill="#244882" />
+        <rect id="part-priority-r2c4" x="440.5" y="77.8" width="9.8" height="10" fill="#3769a5" />
+        <rect id="part-priority-r2c5" x="450.4" y="77.8" width="9.8" height="10" fill="#458cb5" />
+        <rect id="part-priority-r2c6" x="460.2" y="77.8" width="9.8" height="10" fill="#5ca4b3" />
+        <rect id="part-priority-r2c7" x="470.1" y="77.8" width="9.5" height="10" fill="#8ab2b2" />
+        <rect id="part-priority-r2c8" x="479.5" y="77.8" width="9.8" height="10" fill="#cfb8aa" />
+        <rect id="part-priority-r2c9" x="489.4" y="77.8" width="4.9" height="10" fill="#fcdbc9" />
+        <rect id="part-priority-r2c10" x="494.3" y="77.8" width="5.7" height="10" fill="#fbddce" />
+        <rect id="part-priority-r3c1" x="401.5" y="87.7" width="19.3" height="10" fill="#26508c" />
+        <rect id="part-priority-r3c2" x="420.8" y="87.7" width="9.8" height="10" fill="#133466" />
+        <rect id="part-priority-r3c3" x="430.7" y="87.7" width="9.8" height="10" fill="#133466" />
+        <rect id="part-priority-r3c4" x="440.5" y="87.7" width="9.8" height="10" fill="#214785" />
+        <rect id="part-priority-r3c5" x="450.4" y="87.7" width="9.8" height="10" fill="#366aa4" />
+        <rect id="part-priority-r3c6" x="460.2" y="87.7" width="9.8" height="10" fill="#418cb1" />
+        <rect id="part-priority-r3c7" x="470.1" y="87.7" width="9.5" height="10" fill="#60a7b1" />
+        <rect id="part-priority-r3c8" x="479.5" y="87.7" width="9.8" height="10" fill="#a0b5b3" />
+        <rect id="part-priority-r3c9" x="489.4" y="87.7" width="4.9" height="10" fill="#f2c0ac" />
+        <rect id="part-priority-r3c10" x="494.3" y="87.7" width="5.7" height="10" fill="#f2c1ad" />
+        <rect id="part-priority-r4c1" x="401.5" y="97.7" width="19.3" height="10.3" fill="#3a78ad" />
+        <rect id="part-priority-r4c2" x="420.8" y="97.7" width="9.8" height="10.3" fill="#2a5393" />
+        <rect id="part-priority-r4c3" x="430.7" y="97.7" width="9.8" height="10.3" fill="#143464" />
+        <rect id="part-priority-r4c4" x="440.5" y="97.7" width="9.8" height="10.3" fill="#133261" />
+        <rect id="part-priority-r4c5" x="450.4" y="97.7" width="9.8" height="10.3" fill="#1f4179" />
+        <rect id="part-priority-r4c6" x="460.2" y="97.7" width="9.8" height="10.3" fill="#366ca6" />
+        <rect id="part-priority-r4c7" x="470.1" y="97.7" width="9.5" height="10.3" fill="#4d99b7" />
+        <rect id="part-priority-r4c8" x="479.5" y="97.7" width="9.8" height="10.3" fill="#6fadb3" />
+        <rect id="part-priority-r4c9" x="489.4" y="97.7" width="4.9" height="10.3" fill="#b5b7b2" />
+        <rect id="part-priority-r4c10" x="494.3" y="97.7" width="5.7" height="10.3" fill="#b2b4ae" />
+        <rect id="part-priority-r5c1" x="401.5" y="108.1" width="19.3" height="10.3" fill="#4b98b5" />
+        <rect id="part-priority-r5c2" x="420.8" y="108.1" width="9.8" height="10.3" fill="#3f7faf" />
+        <rect id="part-priority-r5c3" x="430.7" y="108.1" width="9.8" height="10.3" fill="#31619d" />
+        <rect id="part-priority-r5c4" x="440.5" y="108.1" width="9.8" height="10.3" fill="#244a87" />
+        <rect id="part-priority-r5c5" x="450.4" y="108.1" width="9.8" height="10.3" fill="#143668" />
+        <rect id="part-priority-r5c6" x="460.2" y="108.1" width="9.8" height="10.3" fill="#1a3d73" />
+        <rect id="part-priority-r5c7" x="470.1" y="108.1" width="9.5" height="10.3" fill="#3467a1" />
+        <rect id="part-priority-r5c8" x="479.5" y="108.1" width="9.8" height="10.3" fill="#4c9cb5" />
+        <rect id="part-priority-r5c9" x="489.4" y="108.1" width="4.9" height="10.3" fill="#7dafb3" />
+        <rect id="part-priority-r5c10" x="494.3" y="108.1" width="5.7" height="10.3" fill="#81b1b5" />
+        <rect id="part-priority-r6c1" x="401.5" y="118.4" width="19.3" height="10" fill="#7caeb4" />
+        <rect id="part-priority-r6c2" x="420.8" y="118.4" width="9.8" height="10" fill="#53a0b6" />
+        <rect id="part-priority-r6c3" x="430.7" y="118.4" width="9.8" height="10" fill="#4493b7" />
+        <rect id="part-priority-r6c4" x="440.5" y="118.4" width="9.8" height="10" fill="#3c7db1" />
+        <rect id="part-priority-r6c5" x="450.4" y="118.4" width="9.8" height="10" fill="#2d5a95" />
+        <rect id="part-priority-r6c6" x="460.2" y="118.4" width="9.8" height="10" fill="#143364" />
+        <rect id="part-priority-r6c7" x="470.1" y="118.4" width="9.5" height="10" fill="#133364" />
+        <rect id="part-priority-r6c8" x="479.5" y="118.4" width="9.8" height="10" fill="#3b7bb1" />
+        <rect id="part-priority-r6c9" x="489.4" y="118.4" width="4.9" height="10" fill="#54a1bb" />
+        <rect id="part-priority-r6c10" x="494.3" y="118.4" width="5.7" height="10" fill="#54a2ba" />
+        <rect id="part-priority-r7c1" x="401.5" y="128.4" width="19.3" height="10.3" fill="#dbbdac" />
+        <rect id="part-priority-r7c2" x="420.8" y="128.4" width="9.8" height="10.3" fill="#b1b5b0" />
+        <rect id="part-priority-r7c3" x="430.7" y="128.4" width="9.8" height="10.3" fill="#81b0b3" />
+        <rect id="part-priority-r7c4" x="440.5" y="128.4" width="9.8" height="10.3" fill="#5ca7b6" />
+        <rect id="part-priority-r7c5" x="450.4" y="128.4" width="9.8" height="10.3" fill="#4f9fb7" />
+        <rect id="part-priority-r7c6" x="460.2" y="128.4" width="9.8" height="10.3" fill="#3a7ab0" />
+        <rect id="part-priority-r7c7" x="470.1" y="128.4" width="9.5" height="10.3" fill="#204581" />
+        <rect id="part-priority-r7c8" x="479.5" y="128.4" width="9.8" height="10.3" fill="#143467" />
+        <rect id="part-priority-r7c9" x="489.4" y="128.4" width="4.9" height="10.3" fill="#34649f" />
+        <rect id="part-priority-r7c10" x="494.3" y="128.4" width="5.7" height="10.3" fill="#33649f" />
+        <rect id="part-priority-r8c1" x="401.5" y="138.7" width="19.3" height="10.7" fill="#fdc1aa" />
+        <rect id="part-priority-r8c2" x="420.8" y="138.7" width="9.8" height="10.7" fill="#fcdbce" />
+        <rect id="part-priority-r8c3" x="430.7" y="138.7" width="9.8" height="10.7" fill="#e4c2af" />
+        <rect id="part-priority-r8c4" x="440.5" y="138.7" width="9.8" height="10.7" fill="#aab9b6" />
+        <rect id="part-priority-r8c5" x="450.4" y="138.7" width="9.8" height="10.7" fill="#9ab7b4" />
+        <rect id="part-priority-r8c6" x="460.2" y="138.7" width="9.8" height="10.7" fill="#56a2b5" />
+        <rect id="part-priority-r8c7" x="470.1" y="138.7" width="9.5" height="10.7" fill="#4085af" />
+        <rect id="part-priority-r8c8" x="479.5" y="138.7" width="9.8" height="10.7" fill="#2c5896" />
+        <rect id="part-priority-r8c9" x="489.4" y="138.7" width="4.9" height="10.7" fill="#14356a" />
+        <rect id="part-priority-r8c10" x="494.3" y="138.7" width="5.7" height="10.7" fill="#15366a" />
+      </g>
+      <rect x="505.3" y="67.4" width="6.8" height="82" fill="url(#priority-scale)" stroke="#282527" stroke-width="0.7" />
+      <g id="part-colorbar" display="none">
+        <rect id="part-colorbar-r1c1" x="505.3" y="67.4" width="6.8" height="3.1" fill="#f7aa8d" />
+        <rect id="part-colorbar-r2c1" x="505.3" y="70.5" width="6.8" height="3.1" fill="#fba689" />
+        <rect id="part-colorbar-r3c1" x="505.3" y="73.6" width="6.8" height="2.7" fill="#f9a889" />
+        <rect id="part-colorbar-r4c1" x="505.3" y="76.3" width="6.8" height="3.4" fill="#f8ab8d" />
+        <rect id="part-colorbar-r5c1" x="505.3" y="79.7" width="6.8" height="2.7" fill="#f9ae92" />
+        <rect id="part-colorbar-r6c1" x="505.3" y="82.4" width="6.8" height="2.7" fill="#f8ae93" />
+        <rect id="part-colorbar-r7c1" x="505.3" y="85.1" width="6.8" height="2.7" fill="#f8ae93" />
+        <rect id="part-colorbar-r8c1" x="505.3" y="87.7" width="6.8" height="2.7" fill="#f8ad92" />
+        <rect id="part-colorbar-r9c1" x="505.3" y="90.4" width="6.8" height="2.7" fill="#f5ad93" />
+        <rect id="part-colorbar-r10c1" x="505.3" y="93.1" width="6.8" height="2.7" fill="#ecae95" />
+        <rect id="part-colorbar-r11c1" x="505.3" y="95.8" width="6.8" height="2.7" fill="#dcae9c" />
+        <rect id="part-colorbar-r12c1" x="505.3" y="98.5" width="6.8" height="2.7" fill="#d0b0a0" />
+        <rect id="part-colorbar-r13c1" x="505.3" y="101.2" width="6.8" height="2.7" fill="#c0b0a6" />
+        <rect id="part-colorbar-r14c1" x="505.3" y="103.8" width="6.8" height="2.7" fill="#b4b3aa" />
+        <rect id="part-colorbar-r15c1" x="505.3" y="106.5" width="6.8" height="2.7" fill="#a0b3b1" />
+        <rect id="part-colorbar-r16c1" x="505.3" y="109.2" width="6.8" height="40.2" fill="#3f78a9" />
+      </g>
+    </g>
+    <g id="node-residual-coverage" ph-role="node" ph-label="Selected-Set Residual Coverage">
+      <rect x="567" y="34.8" width="239.6" height="177.6" rx="10" fill="#e7edfb" stroke="#b5c2dd" stroke-width="1.4" />
+      <g stroke="#6d7886" stroke-width="0.65"><path d="M609 124 L632 82 L656 110 L694 72 M656 110 L679 88 M656 110 L673 133 M656 110 L694 147 M656 110 L718 137 M656 110 L746 121 M656 110 L768 94 M632 82 L739 75 M609 124 L679 88" fill="none" /></g>
+      <g fill="#278e95" stroke="#204f57" stroke-width="0.8"><circle cx="609" cy="124" r="5.5" /><circle cx="632" cy="82" r="5.5" /><circle cx="656" cy="110" r="5.5" /></g>
+      <g fill="#a5abb3" stroke="#737d89" stroke-width="0.7"><circle cx="679" cy="88" r="5" /><circle cx="673" cy="133" r="5" /></g>
+      <g fill="#fff" stroke="#cc8070" stroke-width="1.1"><circle cx="694" cy="72" r="5.3" /><circle cx="694" cy="147" r="5.3" /><circle cx="746" cy="121" r="5.3" /></g>
+      <g fill="#fff" stroke="#278e95" stroke-width="1.1"><circle cx="739" cy="75" r="5.3" /><circle cx="718" cy="137" r="5.3" /><circle cx="768" cy="94" r="5.3" /></g>
+      <circle cx="582" cy="161" r="5.5" fill="#278e95" stroke="#204f57" /><circle cx="582" cy="180" r="5.5" fill="#a5abb3" stroke="#737d89" /><circle cx="582" cy="198" r="5.5" fill="#fff" stroke="#cc8070" />
+    </g>
+    <g id="node-greedy-selection" ph-role="node" ph-label="Priority-Weighted Greedy Selection&#10;$R_i(S) = r_i^2 \cdot \delta(i,S)$">
+      <rect x="827.6" y="34.8" width="185.7" height="140.3" rx="10" fill="#e7e7ea" stroke="#646a75" stroke-width="1.4" />
+    </g>
+    <g id="node-selected-indices" ph-role="node" ph-label="Selected Indices">
+      <rect x="1062.5" y="60.9" width="111.8" height="118.8" fill="none" stroke="none" />
+    <image id="illus-index-scene" href="assets/blueprint/illus-index-scene.png" x="1062.5" y="60.9" width="111.8" height="118.8" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=39,149,375,217" />
+      <g id="part-selected-grid" transform="translate(1062.5 60.9) scale(4.658333 4.95)">
+        <rect width="24" height="24" fill="#e1e5e9" fill-opacity="0.64" />
+        <path d="M1 1h1v1h-1z M5 2h1v1h-1z M10 1h1v1h-1z M15 3h1v1h-1z M20 2h1v1h-1z M3 6h1v1h-1z M8 5h1v1h-1z M12 4h1v1h-1z M18 6h1v1h-1z M22 7h1v1h-1z M2 10h1v1h-1z M5 11h1v1h-1z M9 9h1v1h-1z M13 8h1v1h-1z M16 10h1v1h-1z M20 12h1v1h-1z M22 15h1v1h-1z M11 14h1v1h-1z M14 14h1v1h-1z M17 16h1v1h-1z M3 18h1v1h-1z M12 19h1v1h-1z M20 20h1v1h-1z M1 22h1v1h-1z M7 21h1v1h-1z M16 22h1v1h-1z" fill="#299ca2" />
+        <path d="M6 11h1v1h-1z M8 12h1v1h-1z M5 14h1v1h-1z M7 15h1v1h-1z M9 16h1v1h-1z M6 17h1v1h-1z M8 18h1v1h-1z M4 13h1v1h-1z M10 13h1v1h-1z M18 8h1v1h-1z M21 10h1v1h-1z M15 13h1v1h-1z M18 14h1v1h-1z M22 17h1v1h-1z M13 21h1v1h-1z" fill="#df8c78" />
+        <path d="M0 0H24 M0 1H24 M0 2H24 M0 3H24 M0 4H24 M0 5H24 M0 6H24 M0 7H24 M0 8H24 M0 9H24 M0 10H24 M0 11H24 M0 12H24 M0 13H24 M0 14H24 M0 15H24 M0 16H24 M0 17H24 M0 18H24 M0 19H24 M0 20H24 M0 21H24 M0 22H24 M0 23H24 M0 24H24 M0 0V24 M1 0V24 M2 0V24 M3 0V24 M4 0V24 M5 0V24 M6 0V24 M7 0V24 M8 0V24 M9 0V24 M10 0V24 M11 0V24 M12 0V24 M13 0V24 M14 0V24 M15 0V24 M16 0V24 M17 0V24 M18 0V24 M19 0V24 M20 0V24 M21 0V24 M22 0V24 M23 0V24 M24 0V24" fill="none" stroke="#76848c" stroke-width="0.055" />
+        <rect width="24" height="24" fill="none" stroke="#1b2230" stroke-width="0.25" />
+      </g>
+    </g>
+    <g id="node-native-visual-embeddings" ph-role="node" ph-label="Native Visual Embeddings">
+      <rect x="398.6" y="226.5" width="145.7" height="19.4" fill="none" stroke="none" />
+      <g id="part-native">
+        <rect id="part-native-r1c1" x="399.1" y="227.4" width="15.5" height="17.2" fill="#7ac4c3" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c2" x="415.7" y="227.4" width="14.8" height="17.2" fill="#7cc6c5" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c3" x="431.6" y="227.4" width="14.8" height="17.2" fill="#7bc5c5" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c4" x="447.5" y="227.4" width="15.1" height="17.2" fill="#78c3c3" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c5" x="463.8" y="227.4" width="15.1" height="17.2" fill="#7bc5c5" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c6" x="480.1" y="227.4" width="14.8" height="17.2" fill="#7ec7c5" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c7" x="496" y="227.4" width="15.1" height="17.2" fill="#79c4c4" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c8" x="512.3" y="227.4" width="15.1" height="17.2" fill="#7ac5c5" stroke="#000f0f" stroke-width="1.1" />
+        <rect id="part-native-r1c9" x="528.6" y="227.4" width="14.8" height="17.2" fill="#7fc6c5" stroke="#000f0f" stroke-width="1.1" />
+      </g>
+    </g>
+  </g>
+  <g id="group-dense-decoding" ph-role="group">
+    <rect x="0" y="363" width="1200" height="152" fill="#f3f7f1" stroke="none" />
+    <g id="node-segmentation-prompt" ph-role="node" ph-label="Segmentation Prompt">
+      <rect x="924.8" y="365.7" width="28.9" height="29.2" rx="4.7" fill="#bed2e7" stroke="#020305" stroke-width="1" />
+      <path d="M931 387 C945 387 936 371 947 371 L947 374 C940 373 947 390 931 390 Z" fill="#86d1cc" stroke="#101722" stroke-width="1" />
+    </g>
+    <g id="node-dense-image-encoder" ph-role="node" ph-label="Dense Image Encoder">
+      <path d="M 254.2 411.9 L 384.8 424.2 L 384.8 476.3 L 254.2 490 Z" fill="#bcdaca" stroke="#000501" stroke-width="1.1" />
+    </g>
+    <g id="node-dense-image-features" ph-role="node" ph-label="Dense Image Features">
+      <rect x="579.7" y="398.3" width="92.6" height="92.1" fill="none" stroke="none" />
+      <g id="part-features">
+        <polygon id="part-features-l1-front" points="605.9,398.5 672,398.5 672,466.2 605.9,466.2" fill="#cee5d8" stroke="#000500" stroke-width="1.3" stroke-linejoin="round" />
+        <polygon id="part-features-l2-front" points="599.5,404.6 665.6,404.6 665.6,472.2 599.5,472.2" fill="#cee5d8" stroke="#000500" stroke-width="1.3" stroke-linejoin="round" />
+        <polygon id="part-features-l3-front" points="593.1,410.7 659.2,410.7 659.2,478.3 593.1,478.3" fill="#cee5d9" stroke="#000500" stroke-width="1.3" stroke-linejoin="round" />
+        <polygon id="part-features-l4-front" points="586.7,416.8 652.8,416.8 652.8,484.4 586.7,484.4" fill="#cfe5d8" stroke="#000500" stroke-width="1.3" stroke-linejoin="round" />
+        <polygon id="part-features-l5-front" points="580.3,422.8 646.4,422.8 646.4,490.5 580.3,490.5" fill="#cfe5d9" stroke="#000500" stroke-width="1.3" stroke-linejoin="round" />
+      </g>
+    </g>
+    <g id="node-native-mask-decoder" ph-role="node" ph-label="Native Mask Decoder">
+      <rect x="872.3" y="414.9" width="133.9" height="68" rx="9" fill="#d9eace" stroke="#6c7a64" stroke-width="1.4" />
+    </g>
+    <g id="node-predicted-segmentation-mask" ph-role="node" ph-label="Predicted Segmentation Mask">
+      <rect x="1036.7" y="408.4" width="124.4" height="81" fill="none" stroke="none" />
+      <image id="illus-output" href="assets/blueprint/illus-output.png" x="1034.8" y="406.2" width="128.4" height="85.5" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=39,149,375,217" />
+      <path d="M1070.1 443.4 C1071 439 1090 438.8 1091.3 443.2 L1091.3 473 C1088 477 1073 477 1070.5 472 L1070.1 467 C1057 472 1054 447 1068.7 447 L1070.1 447 Z M1069.8 450 C1060 447 1060 467 1070.1 464 Z" fill="#ff797e" fill-opacity="0.64" fill-rule="evenodd" stroke="#f58e8e" stroke-width="0.6" />
+    </g>
+    <g id="extra-rgb" ph-role="extra">
+      <rect x="22.7" y="410" width="126.1" height="81.2" fill="none" stroke="none" />
+      <image id="illus-rgb-copy" href="assets/blueprint/illus-rgb-copy.png" x="22.3" y="409.6" width="126.9" height="82" preserveAspectRatio="none" ph-source="blueprint/blueprint.png#xywh=59,1069,335,214" />
+    </g>
+  </g>
+  <g id="group-early-exit" ph-role="group">
+    <rect x="0" y="252.9" width="1200" height="110.1" fill="#ecedf2" stroke="none" />
+    <g id="node-retained-native-visual-tokens" ph-role="node" ph-label="Retained Native Visual Tokens">
+      <rect x="1052.7" y="255.2" width="130.6" height="19.9" fill="none" stroke="none" />
+      <g id="part-retained">
+        <rect id="part-retained-r1c1" x="1053.6" y="256.5" width="14.8" height="17.2" fill="#24b9b9" stroke="#001d1e" stroke-width="1.1" />
+        <rect id="part-retained-r1c2" x="1069.5" y="256.5" width="15.5" height="17.2" fill="#25b4b5" stroke="#001d1e" stroke-width="1.1" />
+        <rect id="part-retained-r1c3" x="1086.2" y="256.5" width="14.8" height="17.2" fill="#24b3b3" stroke="#001d1e" stroke-width="1.1" />
+        <rect id="part-retained-r1c4" x="1102.1" y="256.5" width="15.5" height="17.2" fill="#25b8b8" stroke="#001d1e" stroke-width="1.1" />
+        <rect id="part-retained-r1c5" x="1118.8" y="256.5" width="14.8" height="17.2" fill="#26b9b9" stroke="#001d1e" stroke-width="1.1" />
+        <rect id="part-retained-r1c6" x="1134.7" y="256.5" width="15.5" height="17.2" fill="#41d1d1" stroke="#001d1e" stroke-width="1.1" />
+        <rect id="part-retained-r1c7" x="1151.3" y="256.5" width="14.8" height="17.2" fill="#3fd0d0" stroke="#001d1e" stroke-width="1.1" />
+        <rect id="part-retained-r1c8" x="1167.2" y="256.5" width="15.5" height="17.2" fill="#40d0d0" stroke="#001d1e" stroke-width="1.1" />
+      </g>
+    </g>
+    <g id="node-mllm-backbone" ph-role="node" ph-label="MLLM Backbone">
+      <rect x="174.3" y="311.2" width="589.2" height="26.7" fill="none" stroke="none" />
+       <path d="M174.3 324.5 H519.8" fill="none" stroke="#424d74" stroke-width="1.5" />
+      <g fill="#555e76" stroke="#151822" stroke-width="0.9">
+        <rect x="174.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="191.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="209.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="226.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="244.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="261.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="279.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="296.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="314.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="331.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="349.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="366.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="384.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="401.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="419.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="436.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="454.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="471.8" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="489.3" y="311.2" width="13" height="26.7" rx="2.5" /><rect x="506.8" y="311.2" width="13" height="26.7" rx="2.5" />
+      </g>
+      <g fill="#e0e1e1" stroke="#b8b8ba" stroke-width="1" stroke-dasharray="3 2">
+        <rect x="529" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="549" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="569" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="589" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="609" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="629" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="649" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="669" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="689" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="709" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="729" y="311.2" width="15" height="26.7" rx="2.5" /><rect x="749" y="311.2" width="14.5" height="26.7" rx="2.5" />
+      </g>
+    </g>
+    <g id="node-native-segmentation-readout" ph-role="node" ph-label="Native Segmentation Readout">
+      <rect x="872.3" y="285.9" width="133.4" height="68" rx="9" fill="#b5c2e6" stroke="#6875ae" stroke-width="1.5" />
+    </g>
+  </g>
+  <g id="edge-rgb-image-clip-image-encoder" ph-role="edge" ph-from="node-rgb-image" ph-to="node-clip-image-encoder">
+    <path d="M 156.1 94.3 L 191.7 94.3" fill="none" stroke="#262222" stroke-width="1.9" marker-end="url(#ph-arrow)" />
+  </g>
+  <g id="edge-rgb-image-native-visual-embeddings" ph-role="edge" ph-from="node-rgb-image" ph-to="node-native-visual-embeddings">
+    <path d="M 156.8 130 L 177 130 L 177 222 L 389 222 L 389 236 L 395.7 236" fill="none" stroke="#171b20" stroke-width="1.4" marker-end="url(#ph-arrow-22)" /></g>
+  <g id="edge-rgb-image-dense-image-encoder" ph-role="edge" ph-from="node-rgb-image" ph-to="node-dense-image-encoder">
+    <path d="M 15.2 139.5 L 3.5 139.5 L 3.5 408.5 L 159.1 408.5 L 159.1 448.3 L 251.3 448.3" fill="none" stroke="#000201" stroke-width="1.1" marker-end="url(#ph-arrow-3)" />
+  </g>
+  <g id="edge-referring-expression-clip-text-encoder" ph-role="edge" ph-from="node-referring-expression" ph-to="node-clip-text-encoder">
+    <path d="M 155.9 196.2 L 181.1 196.2 L 181.1 183.2 L 192.8 183.2" fill="none" stroke="#020302" stroke-width="1.6" marker-end="url(#ph-arrow-4)" />
+  </g>
+  <g id="edge-referring-expression-mllm-backbone" ph-role="edge" ph-from="node-referring-expression" ph-to="node-mllm-backbone">
+    <path d="M 13 210 L 9 210 L 9 324 L 173 324" fill="none" stroke="#252833" stroke-width="1.4" marker-end="url(#ph-arrow-32)" /></g>
+  <g id="edge-clip-image-encoder-query-priority" ph-role="edge" ph-from="node-clip-image-encoder" ph-to="node-query-priority">
+    <path d="M 343.1 94.3 L 357.6 94.3 L 357.6 124.9 L 368.9 124.9" fill="none" stroke="#1e1b1c" stroke-width="1.8" marker-end="url(#ph-arrow-6)" />
+  </g>
+  <g id="edge-clip-text-encoder-query-priority" ph-role="edge" ph-from="node-clip-text-encoder" ph-to="node-query-priority">
+    <path d="M 343.8 183.2 L 362.9 183.2 L 362.9 139.5 L 370.1 139.5" fill="none" stroke="#000000" stroke-width="1.6" marker-end="url(#ph-arrow-7)" />
+      <rect x="358.9" y="162" width="8" height="8" rx="1" fill="#c8d5ef" stroke="#626f9f" stroke-width="0.8" />
+  </g>
+  <g id="edge-clip-image-encoder-residual-coverage" ph-role="edge" ph-from="node-clip-image-encoder" ph-to="node-residual-coverage">
+    <path d="M 295.5 58 L 295.5 29.9 L 620 29.9 L 620 33.2" fill="none" stroke="#010101" stroke-width="2.2" marker-end="url(#ph-arrow-36)" /></g>
+  <g id="edge-query-priority-greedy-selection" ph-role="edge" ph-from="node-query-priority" ph-to="node-greedy-selection">
+    <path d="M 548.6 195 L 558 195 L 558 222 L 900 222 L 900 178.2" fill="none" stroke="#242020" stroke-width="1.9" marker-end="url(#ph-arrow-34)" /></g>
+  <g id="edge-residual-coverage-greedy-selection" ph-role="edge" ph-from="node-residual-coverage" ph-to="node-greedy-selection">
+    <path d="M 806.5 121.9 L 820.6 121.9" fill="none" stroke="#010101" stroke-width="1.7" marker-end="url(#ph-arrow-10)" />
+  </g>
+  <g id="edge-greedy-selection-residual-coverage" ph-role="edge" ph-from="node-greedy-selection" ph-to="node-residual-coverage">
+    <path d="M 930 34.8 L 930 22 L 760 22 L 760 30.5" fill="none" stroke="#1e1c1b" stroke-width="1.8" marker-end="url(#ph-arrow-35)" /></g>
+  <g id="edge-greedy-selection-selected-indices" ph-role="edge" ph-from="node-greedy-selection" ph-to="node-selected-indices">
+    <path d="M 1013.3 121.9 L 1055.4 121.9" fill="none" stroke="#1d1c1d" stroke-width="1.9" marker-end="url(#ph-arrow-12)" />
+  </g>
+  <g id="edge-selected-indices-retained-native-visual-tokens" ph-role="edge" ph-from="node-selected-indices" ph-to="node-retained-native-visual-tokens">
+    <path d="M 1174.3 164 L 1197 164 L 1197 212 L 1118.2 212 L 1118.2 250.5" fill="none" stroke="#252833" stroke-width="1.5" marker-end="url(#ph-arrow-26)" /></g>
+  <g id="edge-native-visual-embeddings-retained-native-visual-tokens" ph-role="edge" ph-from="node-native-visual-embeddings" ph-to="node-retained-native-visual-tokens">
+    <path d="M 543.4 236 L 1062 236 L 1062 249.7" fill="none" stroke="#252833" stroke-width="1.7" marker-end="url(#ph-arrow-30)" /></g>
+  <g id="edge-retained-native-visual-tokens-mllm-backbone" ph-role="edge" ph-from="node-retained-native-visual-tokens" ph-to="node-mllm-backbone">
+    <path d="M 1053.6 265 L 1040 265 L 1040 248 L 16 248 L 16 296 L 181 296 L 181 306.7" fill="none" stroke="#252833" stroke-width="1.3" marker-end="url(#ph-arrow-33)" /></g>
+  <g id="edge-mllm-backbone-native-segmentation-readout" ph-role="edge" ph-from="node-mllm-backbone" ph-to="node-native-segmentation-readout">
+<path d="M 519.8 311.2 L 519.8 301.2 L 787.9 301.2 L 787.9 324.2 L 869 324.2" fill="none" stroke="#444d71" stroke-width="1.7" marker-end="url(#ph-arrow-27)" />
+    <g id="extra-exit-state">
+      <rect x="800.9" y="309.4" width="29.2" height="29.5" rx="4.6" fill="#b4c0e5" stroke="#000105" stroke-width="1.1" />
+      <path d="M808 330 C823 330 812 314 824 314 L824 317 C816 316 826 333 808 333 Z" fill="#dde4fb" stroke="#101322" stroke-width="1" />
+    </g>
+  </g>
+  <g id="edge-native-segmentation-readout-segmentation-prompt" ph-role="edge" ph-from="node-native-segmentation-readout" ph-to="node-segmentation-prompt">
+    <path d="M 938.6 354.6 L 938.6 362" fill="none" stroke="#020203" stroke-width="1.9" marker-end="url(#ph-arrow-17)" />
+  </g>
+  <g id="edge-segmentation-prompt-native-mask-decoder" ph-role="edge" ph-from="node-segmentation-prompt" ph-to="node-native-mask-decoder">
+    <path d="M 938.6 394.9 L 938.6 408.3" fill="none" stroke="#040504" stroke-width="1.8" marker-end="url(#ph-arrow-18)" />
+  </g>
+  <g id="edge-dense-image-encoder-dense-image-features" ph-role="edge" ph-from="node-dense-image-encoder" ph-to="node-dense-image-features">
+    <path d="M 385.5 448.3 L 573.8 448.3" fill="none" stroke="#000100" stroke-width="1.9" marker-end="url(#ph-arrow-19)" />
+  </g>
+  <g id="edge-dense-image-features-native-mask-decoder" ph-role="edge" ph-from="node-dense-image-features" ph-to="node-native-mask-decoder">
+    <path d="M 672 448.3 L 863 448.3" fill="none" stroke="#000100" stroke-width="1.9" marker-end="url(#ph-arrow-20)" />
+  </g>
+  <g id="edge-native-mask-decoder-predicted-segmentation-mask" ph-role="edge" ph-from="node-native-mask-decoder" ph-to="node-predicted-segmentation-mask">
+    <path d="M 1006.1 448.3 L 1029.2 448.3" fill="none" stroke="#010200" stroke-width="2" marker-end="url(#ph-arrow-21)" />
+  </g>
+  <g id="layer-text">
+     <g id="label-grid-rows" ph-role="label" ph-owner="node-selected-indices"><text x="1042" y="74" font-size="13">24</text></g>
+     <g id="label-grid-cols" ph-role="label" ph-owner="node-selected-indices"><text x="1042" y="178" font-size="13">24</text></g>
+     <path d="M175 339.5 Q175 343 180 343 H508 Q519 343 519 339.5" fill="none" stroke="#252833" stroke-width="1.1" />
+     <path d="M529 339.5 Q529 343 534 343 H758 Q764 343 764 339.5" fill="none" stroke="#b8b8ba" stroke-width="1.1" stroke-dasharray="4 3" />
+    <text ph-owner="node-residual-coverage" x="592" y="163" font-size="16" dominant-baseline="middle">Selected points</text>
+    <text ph-owner="node-residual-coverage" x="592" y="182" font-size="16" dominant-baseline="middle">Redundant neighbors</text>
+    <text ph-owner="node-residual-coverage" x="592" y="200" font-size="15" dominant-baseline="middle">Complementary distant candidates</text>
+    <text ph-owner="node-query-priority" x="524" y="88" font-size="14">1</text><text ph-owner="node-query-priority" x="534" y="124" font-size="14">0</text>
+    <g id="label-qsrc" ph-role="title" ph-owner="group-qsrc">
+      <text x="3" y="18" font-size="24" fill="#000000" dominant-baseline="middle">(A) Query-Conditioned Set Residual Coverage</text>
+    </g>
+    <g id="label-dense-decoding" ph-role="title" ph-owner="group-dense-decoding">
+      <text x="26" y="395.5" font-size="26.5" fill="#000000" dominant-baseline="middle">(C) Dense Mask Decoding</text>
+    </g>
+    <g id="label-early-exit" ph-role="title" ph-owner="group-early-exit">
+      <text x="26" y="270" font-size="23.5" fill="#000002" dominant-baseline="middle">(B) Segmentation-Prompt Early Exit</text>
+    </g>
+    <text x="80.4" y="189.6" font-size="15.3" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="node-referring-expression">
+      <tspan x="80.4" dy="0">“the red mug</tspan>
+      <tspan x="80.4" dy="1.2em">beside the laptop”</tspan>
+    </text>
+    <text x="271.5" y="82.1" font-size="19.9" fill="#05090e" dominant-baseline="middle" text-anchor="middle" ph-owner="node-clip-image-encoder">
+      <tspan x="271.5" dy="0">Frozen CLIP ❄</tspan>
+      <tspan x="271.5" dy="1.2em">Image Encoder</tspan>
+    </text>
+    <text x="271.5" y="178.8" font-size="20" fill="#01030a" dominant-baseline="middle" text-anchor="middle" ph-owner="node-clip-text-encoder">
+      <tspan x="271.5" dy="0">Frozen CLIP ❄</tspan>
+      <tspan x="271.5" dy="1.2em">Text Encoder</tspan>
+    </text>
+    <text x="939" y="304.6" font-size="16.1" fill="#00000a" dominant-baseline="middle" text-anchor="middle" ph-owner="node-native-segmentation-readout">
+      <tspan x="939" dy="0">Native</tspan>
+      <tspan x="939" dy="1.2em">Segmentation</tspan>
+      <tspan x="939" dy="1.2em">Readout</tspan>
+    </text>
+    <text x="318.8" y="436.7" font-size="22.2" fill="#000300" dominant-baseline="middle" text-anchor="middle" ph-owner="node-dense-image-encoder">
+      <tspan x="318.8" dy="0">Dense Image</tspan>
+      <tspan x="318.8" dy="1.2em">Encoder</tspan>
+    </text>
+    <text x="939" y="435.4" font-size="22.2" fill="#000200" dominant-baseline="middle" text-anchor="middle" ph-owner="node-native-mask-decoder">
+      <tspan x="939" dy="0">Native Mask</tspan>
+      <tspan x="939" dy="1.2em">Decoder</tspan>
+    </text>
+    <text x="30" y="314" font-size="16" fill="#010101" dominant-baseline="middle" ph-owner="edge-referring-expression-mllm-backbone">Language input</text>
+    <text x="199" y="420" font-size="15" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-rgb-image-dense-image-encoder"><tspan x="199">Full RGB</tspan><tspan x="199" dy="1.2em">image</tspan></text>
+    <text x="915.4" y="199" font-size="18.7" fill="#010101" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-greedy-selection-residual-coverage">Updated selected set</text>
+    <text x="1149.2" y="227.5" font-size="20.3" fill="#000000" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-selected-indices-retained-native-visual-tokens">Gather</text>
+    <text x="815" y="294" font-size="17" fill="#000002" dominant-baseline="middle" text-anchor="middle" ph-owner="edge-mllm-backbone-native-segmentation-readout">Layer 20 exit</text>
+    <g id="label-image" ph-role="label">
+      <text x="35.1" y="44.6" font-size="22.1" fill="#000000" dominant-baseline="middle">RGB Image</text>
+    </g>
+    <g id="label-expression" ph-role="label">
+      <text x="18" y="158.4" font-size="17" fill="#000000" dominant-baseline="middle">Referring Expression</text>
+    </g>
+    <g id="label-query" ph-role="label">
+      <text x="399.8" y="51.7" font-size="23.8" fill="#040000" dominant-baseline="middle">Query Priority</text>
+    </g>
+    <g id="label-query-note" ph-role="label">
+      <text x="398.6" y="155.3" font-size="17.6" fill="#070000" dominant-baseline="middle">
+        <tspan x="398.6" dy="0">Reverse-similarity</tspan>
+        <tspan x="398.6" dy="1.2em">percentile</tspan>
+      </text>
+    </g>
+    <g id="label-residual" ph-role="label">
+      <text x="573" y="51.1" font-size="18.2" fill="#000004" dominant-baseline="middle">Selected-Set Residual Coverage</text>
+    </g>
+    <g id="label-greedy" ph-role="label">
+      <text x="843.1" y="48.5" font-size="22.8" fill="#000101" dominant-baseline="middle">
+        <tspan x="843.1" dy="0">Priority-Weighted</tspan>
+        <tspan x="843.1" dy="1.2em">Greedy Selection</tspan>
+      </text>
+    </g>
+    <g id="label-cycle" ph-role="label">
+      <text x="845.6" y="135.9" font-size="21.1" fill="#000000" dominant-baseline="middle">
+        <tspan x="845.6" dy="0">Select → Update</tspan>
+        <tspan x="845.6" dy="1.2em">Residual → Repeat</tspan>
+      </text>
+    </g>
+    <g id="label-selected" ph-role="label" ph-owner="node-selected-indices">
+      <text x="1051.8" y="46.4" font-size="20.9" fill="#000000" dominant-baseline="middle">Selected Indices</text>
+    </g>
+    <g id="label-budget" ph-role="label">
+      <text x="1022" y="196.5" font-size="15.1" fill="#d18b78" dominant-baseline="middle">Visual Tokens: 576 → 128</text>
+    </g>
+    <g id="label-native" ph-role="label">
+      <text x="199" y="239.5" font-size="16.5" fill="#000000" dominant-baseline="middle">Native Visual Embeddings</text>
+    </g>
+    <g id="label-retained" ph-role="label">
+      <text x="1054.8" y="287" font-size="20.4" fill="#000002" dominant-baseline="middle">
+        <tspan x="1054.8" dy="0">Retained Native</tspan>
+        <tspan x="1054.8" dy="1.2em">Visual Tokens</tspan>
+      </text>
+    </g>
+    <g id="label-backbone" ph-role="label">
+      <text x="335" y="296" font-size="21" fill="#000002" dominant-baseline="middle">MLLM Backbone</text>
+    </g>
+    <g id="label-exit" ph-role="label">
+      <text x="545" y="273.9" font-size="23" fill="#000002" dominant-baseline="middle">Fixed Early Exit: L20/32</text>
+    </g>
+    <g id="label-executed" ph-role="label">
+      <text x="280" y="353.5" font-size="17" fill="#000003" dominant-baseline="middle">Executed 1–20</text>
+    </g>
+    <g id="label-skipped" ph-role="label">
+      <text x="590" y="353.5" font-size="17" fill="#989798" dominant-baseline="middle">Skipped 21–32</text>
+    </g>
+    <g id="label-depth" ph-role="label">
+      <text x="400" y="354" font-size="17" fill="#000002" dominant-baseline="middle">LLM Depth: 32 → 20</text>
+    </g>
+    <g id="label-prompt" ph-role="label">
+      <text x="960" y="370" font-size="19" fill="#000001" dominant-baseline="middle">
+        <tspan x="960" dy="0">Segmentation</tspan>
+        <tspan x="960" dy="1.2em">Prompt</tspan>
+      </text>
+    </g>
+    <g id="label-dense-branch" ph-role="label">
+      <text x="350" y="397.7" font-size="20" fill="#000000" dominant-baseline="middle">Unchanged Dense Image Branch</text>
+    </g>
+    <g id="label-rgb-copy" ph-role="label">
+      <text x="38.1" y="505" font-size="20" fill="#000100" dominant-baseline="middle">RGB Image</text>
+    </g>
+    <g id="label-dense-features" ph-role="label">
+      <text x="538.9" y="504.2" font-size="19.8" fill="#000100" dominant-baseline="middle">Dense Image Features</text>
+    </g>
+    <g id="label-output" ph-role="label">
+      <text x="981" y="504.5" font-size="17.3" fill="#000100" dominant-baseline="middle">Predicted Segmentation Mask</text>
+    </g>
+    <g id="label-training" ph-role="label">
+      <text x="1099" y="14.2" font-size="17.5" fill="#000000" dominant-baseline="middle">Training-free</text>
+    </g>
+  <svg x="383" y="183" width="160.819" height="22.597" viewBox="-71.5517 -72 84.6414 11.893" overflow="visible" ph-formula="r_i = \operatorname{PctRank}(-v_i^\top e_q)" ph-owner="node-query-priority">
+<defs>
+<path id="ph-f5062334f834aa173-g0-29" d="M4.403487-.398506V-.657534C4.234122-.518057 4.11457-.468244 3.965131-.468244C3.73599-.468244 3.666252-.607721 3.666252-1.046077V-2.988792C3.666252-3.496887 3.616438-3.775841 3.476961-4.004981C3.267746-4.383562 2.839352-4.582814 2.231631-4.582814C1.723537-4.582814 1.24533-4.443337 .966376-4.214197C.71731-4.004981 .557908-3.716065 .557908-3.466999C.557908-3.237858 .747198-3.038605 .986301-3.038605S1.43462-3.237858 1.43462-3.457036C1.43462-3.496887 1.424658-3.5467 1.414695-3.616438C1.39477-3.706102 1.384807-3.785803 1.384807-3.855542C1.384807-4.124533 1.703611-4.343711 2.102117-4.343711C2.590286-4.343711 2.859278-4.054795 2.859278-3.516812V-2.909091C1.325031-2.291407 1.155666-2.211706 .727273-1.833126C.508095-1.633873 .368618-1.295143 .368618-.966376C.368618-.33873 .797011 .099626 1.414695 .099626C1.853051 .099626 2.261519-.109589 2.86924-.627646C2.919054-.099626 3.098381 .099626 3.506849 .099626C3.845579 .099626 4.054795-.019925 4.403487-.398506ZM2.859278-1.225405C2.859278-.916563 2.809465-.826899 2.600249-.697385C2.361146-.557908 2.082192-.478207 1.872976-.478207C1.524284-.478207 1.24533-.816936 1.24533-1.24533V-1.285181C1.24533-1.872976 1.653798-2.231631 2.859278-2.669988V-1.225405Z" />
+<path id="ph-f5062334f834aa173-g0-44" d="M4.104608-1.464508L3.965131-1.554172C3.486924-.856787 3.128269-.617684 2.560399-.617684C1.643836-.617684 1.016189-1.414695 1.016189-2.560399C1.016189-3.596513 1.564134-4.293898 2.371108-4.293898C2.729763-4.293898 2.859278-4.184309 2.958904-3.815691L3.01868-3.596513C3.098381-3.307597 3.277709-3.138232 3.496887-3.138232C3.755915-3.138232 3.965131-3.327522 3.965131-3.556663C3.965131-4.11457 3.267746-4.582814 2.430884-4.582814C1.96264-4.582814 1.484433-4.403487 1.085928-4.07472C.547945-3.626401 .249066-2.938979 .249066-2.11208C.249066-.826899 1.036115 .099626 2.141968 .099626C2.570361 .099626 2.948941-.039851 3.287671-.318804C3.58655-.557908 3.785803-.846824 4.104608-1.464508Z" />
+<path id="ph-f5062334f834aa173-g0-71" d="M5.031133 0V-.14944C4.592777-.179328 4.283935-.368618 3.865504-.876712L2.34122-2.809465L2.630137-3.078456C3.337484-3.73599 3.955168-4.194271 4.244085-4.273973C4.393524-4.313823 4.533001-4.333748 4.702366-4.333748H4.782067V-4.483188H2.749689V-4.343711C3.138232-4.333748 3.247821-4.293898 3.247821-4.154421C3.247821-4.07472 3.158157-3.935243 3.01868-3.815691L1.653798-2.600249V-6.784558L1.613948-6.804483L.368618-6.445828L.069738-6.366127V-6.206725C.199253-6.216687 .288917-6.22665 .388543-6.22665C.71731-6.22665 .816936-6.097136 .816936-5.618929V-.816936C.816936-.298879 .787049-.268991 .069738-.14944V0H2.400996V-.14944L2.201743-.159402C1.803238-.179328 1.653798-.318804 1.653798-.667497V-2.500623L3.048568-.637609L3.078456-.597758C3.098381-.56787 3.118306-.537983 3.148194-.508095C3.227895-.408468 3.257783-.348692 3.257783-.298879C3.257783-.209215 3.16812-.14944 3.048568-.14944H2.859278V0H5.031133Z" />
+<path id="ph-f5062334f834aa173-g0-78" d="M4.83188 0V-.14944C4.343711-.199253 4.224159-.318804 4.224159-.806974V-3.088418C4.224159-4.024907 3.785803-4.582814 3.048568-4.582814C2.590286-4.582814 2.281445-4.41345 1.603985-3.775841V-4.562889L1.534247-4.582814C1.046077-4.403487 .707347-4.293898 .159402-4.134496V-3.965131C.219178-3.995019 .318804-4.004981 .428394-4.004981C.707347-4.004981 .797011-3.855542 .797011-3.367372V-.896638C.797011-.328767 .687422-.18929 .179328-.14944V0H2.291407V-.14944C1.783313-.18929 1.633873-.308842 1.633873-.667497V-3.466999C2.11208-3.915318 2.331258-4.034869 2.660025-4.034869C3.148194-4.034869 3.387298-3.726027 3.387298-3.068493V-.986301C3.387298-.358655 3.257783-.18929 2.759651-.14944V0H4.83188Z" />
+<path id="ph-f5062334f834aa173-g0-84" d="M5.399751-4.79203C5.399751-5.210461 5.260274-5.589041 4.991283-5.877958C4.592777-6.316314 3.726027-6.595268 2.789539-6.595268H.159402V-6.405978C.896638-6.326276 .996264-6.22665 .996264-5.50934V-1.195517C.996264-.358655 .916563-.259029 .159402-.18929V0H2.948941V-.18929C2.161893-.219178 2.012453-.358655 2.012453-1.085928V-2.899128C2.271482-2.879203 2.440847-2.86924 2.699875-2.86924C3.476961-2.86924 4.014944-2.968867 4.443337-3.20797C5.041096-3.526775 5.399751-4.134496 5.399751-4.79203ZM4.313823-4.732254C4.313823-3.765878 3.726027-3.267746 2.580324-3.267746C2.381071-3.267746 2.241594-3.277709 2.012453-3.297634V-5.88792C2.012453-6.156912 2.082192-6.22665 2.351183-6.22665C3.696139-6.22665 4.313823-5.758406 4.313823-4.732254Z" />
+<path id="ph-f5062334f834aa173-g0-96" d="M6.56538 0V-.18929C6.1868-.219178 5.987547-.318804 5.69863-.657534L3.646326-3.178082C4.313823-3.307597 4.612702-3.427148 4.941469-3.696139C5.260274-3.955168 5.449564-4.373599 5.449564-4.841843C5.449564-5.270237 5.32005-5.638854 5.061021-5.927771C4.682441-6.336239 3.855542-6.595268 2.919054-6.595268H.169365V-6.405978C.916563-6.326276 1.016189-6.216687 1.016189-5.50934V-1.195517C1.016189-.368618 .916563-.249066 .169365-.18929V0H2.929016V-.18929C2.161893-.239103 2.032379-.368618 2.032379-1.085928V-3.048568L2.590286-3.068493L4.961395 0H6.56538ZM4.363636-4.861768C4.363636-4.363636 4.154421-3.945205 3.795766-3.755915C3.337484-3.496887 2.988792-3.437111 2.032379-3.417186V-5.867995C2.032379-6.146949 2.141968-6.22665 2.540473-6.22665C3.785803-6.22665 4.363636-5.798257 4.363636-4.861768Z" />
+<path id="ph-f5062334f834aa173-g0-106" d="M2.779577-.657534L2.650062-.767123C2.430884-.508095 2.271482-.418431 2.052304-.418431C1.683686-.418431 1.534247-.67746 1.534247-1.315068V-4.164384H2.540473V-4.483188H1.534247V-5.638854C1.534247-5.738481 1.514321-5.768369 1.464508-5.768369C1.404732-5.668742 1.334994-5.579078 1.265255-5.489415C.896638-4.941469 .557908-4.572852 .298879-4.423412C.18929-4.353674 .129514-4.293898 .129514-4.234122C.129514-4.204234 .139477-4.184309 .169365-4.164384H.697385V-1.165629C.697385-.328767 .996264 .099626 1.574097 .099626C2.072229 .099626 2.450809-.139477 2.779577-.657534Z" />
+<use id="ph-f5062334f834aa173-g2-9" xlink:href="#ph-f5062334f834aa173-g1-9" transform="scale(1.351352)" />
+<use id="ph-f5062334f834aa173-g2-10" xlink:href="#ph-f5062334f834aa173-g1-10" transform="scale(1.351352)" />
+<use id="ph-f5062334f834aa173-g2-30" xlink:href="#ph-f5062334f834aa173-g1-30" transform="scale(1.351352)" />
+<use id="ph-f5062334f834aa173-g2-473" xlink:href="#ph-f5062334f834aa173-g1-473" transform="scale(1.351352)" />
+<use id="ph-f5062334f834aa173-g2-484" xlink:href="#ph-f5062334f834aa173-g1-484" transform="scale(1.351352)" />
+<use id="ph-f5062334f834aa173-g2-488" xlink:href="#ph-f5062334f834aa173-g1-488" transform="scale(1.351352)" />
+<use id="ph-f5062334f834aa173-g2-3683" xlink:href="#ph-f5062334f834aa173-g1-3683" transform="scale(1.351352)" />
+<path id="ph-f5062334f834aa173-g1-9" d="M2.344407 1.046873C1.732502 .589788 1.408118-.62665 1.408118-1.599799V-2.086374C1.408118-3.059524 1.732502-4.275962 2.344407-4.733047L2.248566-4.851005C1.585055-4.349685 .884682-3.155365 .884682-2.086374V-1.599799C.884682-.530809 1.585055 .663511 2.248566 1.164831L2.344407 1.046873Z" />
+<path id="ph-f5062334f834aa173-g1-10" d="M2.049513-1.599799V-2.086374C2.049513-3.155365 1.341767-4.349685 .678256-4.851005L.589788-4.733047C1.19432-4.275962 1.526076-3.059524 1.526076-2.086374V-1.599799C1.526076-.62665 1.19432 .589788 .589788 1.046873L.678256 1.164831C1.341767 .663511 2.049513-.530809 2.049513-1.599799Z" />
+<path id="ph-f5062334f834aa173-g1-30" d="M4.275962-2.359151V-2.742513H.589788V-2.359151H4.275962ZM4.275962-.94366V-1.327023H.589788V-.94366H4.275962Z" />
+<path id="ph-f5062334f834aa173-g1-473" d="M3.037407-2.749886C3.037407-3.059524 2.816237-3.251205 2.447619-3.251205C1.386001-3.251205 .228543-2.04214 .228543-.928916C.228543-.331756 .62665 .081096 1.201693 .081096C1.725129 .081096 2.2928-.213798 2.727769-.715118L2.6393-.803586C2.108491-.368617 1.879949-.25066 1.555565-.25066C1.142714-.25066 .869937-.516064 .869937-.921543C.869937-1.032129 .884682-1.135342 .94366-1.371257L1.150086-1.400746C2.255938-1.555565 3.037407-2.115864 3.037407-2.749886ZM2.550832-2.79412C2.550832-2.565577 2.410758-2.300172 2.182215-2.079002C1.909438-1.82097 1.629289-1.688268 .995267-1.533448L1.120597-1.857832C1.371257-2.513971 1.91681-3.081641 2.2928-3.081641C2.447619-3.081641 2.550832-2.971056 2.550832-2.79412Z" />
+<path id="ph-f5062334f834aa173-g1-484" d="M3.037407-2.875216C3.037407-3.096386 2.897333-3.251205 2.690907-3.251205C2.521343-3.251205 2.322289-3.14062 2.130608-2.941567C1.828342-2.624556 1.533448-2.19696 1.415491-1.902066L1.312278-1.636661L1.703012-3.236461L1.680895-3.251205L.538181-3.052152V-2.926822C.766724-2.926822 1.046873-2.963684 1.046873-2.757258C1.046873-2.654045 1.046873-2.654045 .928916-2.152725L.331756 0H.892054C1.268044-1.238554 1.386001-1.533448 1.710385-2.079002C1.968417-2.528715 2.182215-2.772003 2.314917-2.772003C2.366524-2.772003 2.396013-2.742513 2.432875-2.66879C2.491853-2.54346 2.550832-2.506598 2.698279-2.506598C2.91945-2.506598 3.037407-2.6393 3.037407-2.875216Z" />
+<path id="ph-f5062334f834aa173-g1-488" d="M3.14062-2.816237C3.14062-3.052152 2.948939-3.251205 2.727769-3.251205C2.558205-3.251205 2.454992-3.155365 2.454992-3.000545C2.454992-2.882588 2.499226-2.79412 2.631928-2.676162C2.727769-2.587694 2.76463-2.528715 2.76463-2.454992C2.76463-2.108491 2.285428-1.297533 1.754619-.751979L1.526076-.516064C1.47447-1.511331 1.437608-1.924183 1.341767-2.410758C1.201693-3.206971 1.186948-3.251205 1.120597-3.251205C1.083735-3.251205 1.032129-3.243833 .97315-3.221716C.737235-3.170109 .486575-3.118503 .154819-3.066897V-2.971056C.235915-2.978428 .302266-2.978428 .37599-2.978428C.648767-2.978428 .737235-2.845726 .825703-2.2928C.914171-1.732502 1.002639-.656139 1.002639-.206426C1.002639-.066351 1.002639 .132702 1.06899 .132702C1.253299 .132702 1.91681-.619277 2.690907-1.69564C2.948939-2.064257 3.14062-2.536088 3.14062-2.816237Z" />
+<path id="ph-f5062334f834aa173-g1-1413" d="M1.983162-.759352L1.872576-.840448C1.526076-.420224 1.34914-.265405 1.209065-.265405C1.142714-.265405 1.076363-.317011 1.076363-.37599C1.076363-.493947 1.157459-.715118 1.209065-.862565L1.924183-3.236461L1.902066-3.251205C1.076363-3.111131 .914171-3.089014 .604533-3.066897V-2.948939C1.039501-2.941567 1.113224-2.91945 1.113224-2.772003C1.113224-2.713024 1.091107-2.587694 1.039501-2.447619L.648767-1.142714C.523437-.700373 .47183-.486575 .47183-.339128C.47183-.066351 .604533 .081096 .84782 .081096C1.22381 .081096 1.518704-.140075 1.983162-.759352ZM2.314917-4.33494C2.314917-4.548738 2.123236-4.74042 1.909438-4.74042C1.688268-4.74042 1.526076-4.578228 1.526076-4.349685C1.526076-4.11377 1.680895-3.958951 1.91681-3.958951C2.123236-3.958951 2.314917-4.128515 2.314917-4.33494Z" />
+<path id="ph-f5062334f834aa173-g1-1445" d="M3.98844-3.14062H3.398652L3.280695-2.79412C3.147992-3.133248 2.985801-3.251205 2.654045-3.251205C1.577682-3.251205 .280149-1.894693 .280149-.774096C.280149-.25066 .589788 .081096 1.105852 .081096C1.680895 .081096 2.049513-.184309 2.772003-1.127969L2.07163 1.002639C1.961044 1.297533 1.835715 1.363884 1.304906 1.393374V1.511331H3.258578V1.378629H3.125875C2.823609 1.378629 2.661417 1.304906 2.646673 1.19432C2.646673 1.172203 2.654045 1.142714 2.676162 1.083735L3.98844-3.14062ZM3.155365-2.646673C3.155365-2.034768 2.617183-1.010012 2.07163-.575043C1.857832-.405479 1.629289-.309639 1.430235-.309639C1.142714-.309639 .97315-.530809 .97315-.877309C.97315-1.422863 1.393374-2.233821 1.924183-2.727769C2.174843-2.956311 2.440247-3.089014 2.676162-3.089014C2.941567-3.089014 3.155365-2.88996 3.155365-2.646673Z" />
+<path id="ph-f5062334f834aa173-g1-3683" d="M4.275962-1.651406V-2.034768H.589788V-1.651406H4.275962Z" />
+<path id="ph-f5062334f834aa173-g1-3805" d="M4.275962-4.408664V-4.792026H.589788V-4.408664H2.241194V0H2.624556V-4.408664H4.275962Z" />
+</defs>
+<g id="ph-f5062334f834aa173-page1">
+<use x="-72.000004" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g2-484" />
+<use x="-68.124538" y="-61.618342" xlink:href="#ph-f5062334f834aa173-g1-1413" />
+<use x="-62.337432" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g2-30" />
+<use x="-52.994447" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g0-84" />
+<use x="-47.455222" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g0-44" />
+<use x="-43.031807" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g0-106" />
+<use x="-40.262194" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g0-96" />
+<use x="-33.617115" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g0-29" />
+<use x="-29.193701" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g0-78" />
+<use x="-24.21238" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g0-71" />
+<use x="-19.23106" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g2-9" />
+<use x="-15.265934" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g2-3683" />
+<use x="-8.690585" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g2-488" />
+<use x="-4.167538" y="-67.207977" xlink:href="#ph-f5062334f834aa173-g1-3805" />
+<use x="-4.267171" y="-61.072796" xlink:href="#ph-f5062334f834aa173-g1-1413" />
+<use x="1.19635" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g2-473" />
+<use x="5.619765" y="-61.618342" xlink:href="#ph-f5062334f834aa173-g1-1445" />
+<use x="10.32014" y="-63.830278" xlink:href="#ph-f5062334f834aa173-g2-10" />
+</g>
+</svg><svg x="842" y="94" width="160.377" height="23.52" viewBox="-72.1295 -72 76.3701 11.2" overflow="visible" ph-formula="R_i(S) = r_i^2 \cdot \delta(i,S)" ph-owner="node-greedy-selection">
+<defs>
+<use id="ph-f20901f693f6c2148-g1-9" xlink:href="#ph-f20901f693f6c2148-g0-9" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-10" xlink:href="#ph-f20901f693f6c2148-g0-10" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-13" xlink:href="#ph-f20901f693f6c2148-g0-13" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-30" xlink:href="#ph-f20901f693f6c2148-g0-30" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-460" xlink:href="#ph-f20901f693f6c2148-g0-460" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-461" xlink:href="#ph-f20901f693f6c2148-g0-461" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-484" xlink:href="#ph-f20901f693f6c2148-g0-484" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-493" xlink:href="#ph-f20901f693f6c2148-g0-493" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-1631" xlink:href="#ph-f20901f693f6c2148-g0-1631" transform="scale(1.351352)" />
+<use id="ph-f20901f693f6c2148-g1-3693" xlink:href="#ph-f20901f693f6c2148-g0-3693" transform="scale(1.351352)" />
+<path id="ph-f20901f693f6c2148-g0-9" d="M2.344407 1.046873C1.732502 .589788 1.408118-.62665 1.408118-1.599799V-2.086374C1.408118-3.059524 1.732502-4.275962 2.344407-4.733047L2.248566-4.851005C1.585055-4.349685 .884682-3.155365 .884682-2.086374V-1.599799C.884682-.530809 1.585055 .663511 2.248566 1.164831L2.344407 1.046873Z" />
+<path id="ph-f20901f693f6c2148-g0-10" d="M2.049513-1.599799V-2.086374C2.049513-3.155365 1.341767-4.349685 .678256-4.851005L.589788-4.733047C1.19432-4.275962 1.526076-3.059524 1.526076-2.086374V-1.599799C1.526076-.62665 1.19432 .589788 .589788 1.046873L.678256 1.164831C1.341767 .663511 2.049513-.530809 2.049513-1.599799Z" />
+<path id="ph-f20901f693f6c2148-g0-13" d="M1.437608-.095841C1.437608-.464458 1.179576-.751979 .84782-.751979C.589788-.751979 .412851-.582415 .412851-.331756C.412851-.095841 .582415 .044234 .84782 .044234C.892054 .044234 .94366 .036862 .987895 .029489C1.039501 .014745 1.046873 .014745 1.046873 .014745C1.105852 .014745 1.150086 .058979 1.150086 .117958C1.150086 .353873 .94366 .62665 .545554 .899426L.611905 1.039501C1.105852 .796214 1.437608 .3465 1.437608-.095841Z" />
+<path id="ph-f20901f693f6c2148-g0-30" d="M4.275962-2.359151V-2.742513H.589788V-2.359151H4.275962ZM4.275962-.94366V-1.327023H.589788V-.94366H4.275962Z" />
+<path id="ph-f20901f693f6c2148-g0-460" d="M4.33494-3.752525C4.33494-4.438153 3.796759-4.814143 2.801492-4.814143H.97315V-4.696185C1.282788-4.651951 1.31965-4.644579 1.400746-4.592973C1.452352-4.556111 1.496587-4.467643 1.496587-4.386547C1.496587-4.298079 1.467097-4.121142 1.408118-3.922089L.50132-.663511C.368617-.228543 .324383-.184309-.095841-.117958V0H1.703012V-.117958C1.245927-.176936 1.201693-.206426 1.201693-.464458C1.201693-.538181 1.216437-.611905 1.290161-.884682L1.703012-2.425502L2.182215-2.388641L3.089014 0H4.180121V-.117958C3.855738-.140075 3.708291-.265405 3.568216-.648767L2.882588-2.454992C3.450259-2.580322 3.693546-2.683535 3.958951-2.91945C4.202238-3.133248 4.33494-3.420769 4.33494-3.752525ZM3.560844-3.76727C3.560844-3.037407 3.089014-2.661417 2.16747-2.661417C2.034768-2.661417 1.975789-2.66879 1.79148-2.698279L2.270683-4.386547C2.314917-4.541366 2.410758-4.592973 2.646673-4.592973C3.258578-4.592973 3.560844-4.320196 3.560844-3.76727Z" />
+<path id="ph-f20901f693f6c2148-g0-461" d="M3.745153-4.917356H3.575589C3.472376-4.762537 3.406025-4.725675 3.243833-4.725675C3.147992-4.725675 3.059524-4.747792 2.904705-4.806771C2.749886-4.873122 2.506598-4.909983 2.278055-4.909983C1.511331-4.909983 .965778-4.401292 .965778-3.678801C.965778-3.280695 1.076363-3.066897 1.518704-2.595066C1.614544-2.499226 1.710385-2.396013 1.806225-2.285428L2.093747-1.975789C2.440247-1.614544 2.536088-1.422863 2.536088-1.105852C2.536088-.545554 2.130608-.12533 1.585055-.12533C.965778-.12533 .508692-.648767 .508692-1.371257C.508692-1.422863 .508692-1.452352 .523437-1.518704L.37599-1.533448L.12533 .110585H.258032C.309639-.058979 .390734-.132702 .538181-.132702C.619277-.132702 .72249-.103213 .921543-.036862C1.260671 .088468 1.459725 .132702 1.688268 .132702C2.536088 .132702 3.177482-.50132 3.177482-1.341767C3.177482-1.82097 3.01529-2.101119 2.344407-2.779375C1.673523-3.450259 1.614544-3.553472 1.614544-3.914717C1.614544-4.379174 1.924183-4.666696 2.425502-4.666696C2.698279-4.666696 2.91945-4.578228 3.074269-4.401292C3.243833-4.216983 3.302812-3.966323 3.317556-3.472376L3.450259-3.450259L3.745153-4.917356Z" />
+<path id="ph-f20901f693f6c2148-g0-484" d="M3.037407-2.875216C3.037407-3.096386 2.897333-3.251205 2.690907-3.251205C2.521343-3.251205 2.322289-3.14062 2.130608-2.941567C1.828342-2.624556 1.533448-2.19696 1.415491-1.902066L1.312278-1.636661L1.703012-3.236461L1.680895-3.251205L.538181-3.052152V-2.926822C.766724-2.926822 1.046873-2.963684 1.046873-2.757258C1.046873-2.654045 1.046873-2.654045 .928916-2.152725L.331756 0H.892054C1.268044-1.238554 1.386001-1.533448 1.710385-2.079002C1.968417-2.528715 2.182215-2.772003 2.314917-2.772003C2.366524-2.772003 2.396013-2.742513 2.432875-2.66879C2.491853-2.54346 2.550832-2.506598 2.698279-2.506598C2.91945-2.506598 3.037407-2.6393 3.037407-2.875216Z" />
+<path id="ph-f20901f693f6c2148-g0-493" d="M1.732502-.759352L1.636661-.840448C1.31965-.420224 1.157459-.265405 1.032129-.265405C.97315-.265405 .914171-.317011 .914171-.37599C.914171-.493947 .987895-.715118 1.032129-.862565L1.680895-3.236461L1.658778-3.251205C.914171-3.111131 .766724-3.089014 .479203-3.066897V-2.948939C.877309-2.941567 .94366-2.91945 .94366-2.772003C.94366-2.713024 .921543-2.587694 .877309-2.447619L.523437-1.142714C.405479-.700373 .361245-.486575 .361245-.339128C.361245-.066351 .479203 .081096 .700373 .081096C1.046873 .081096 1.312278-.140075 1.732502-.759352ZM2.034768-4.33494C2.034768-4.548738 1.865204-4.74042 1.666151-4.74042S1.31965-4.578228 1.31965-4.349685C1.31965-4.11377 1.459725-3.958951 1.673523-3.958951C1.865204-3.958951 2.034768-4.128515 2.034768-4.33494Z" />
+<path id="ph-f20901f693f6c2148-g0-1245" d="M3.929461-1.010012L3.818876-1.046873C3.523982-.62665 3.413397-.560298 3.052152-.560298H1.113224L2.477109-1.857832C3.199599-2.54346 3.509237-3.103758 3.509237-3.678801C3.509237-4.416036 2.853099-4.983707 2.012651-4.983707C1.562938-4.983707 1.142714-4.821515 .84782-4.526621C.582415-4.275962 .464458-4.040046 .324383-3.51661L.493947-3.479748C.818331-4.202238 1.113224-4.438153 1.673523-4.438153C2.351779-4.438153 2.816237-4.017929 2.816237-3.398652C2.816237-2.823609 2.440247-2.137981 1.761991-1.481842L.317011-.088468V0H3.479748L3.929461-1.010012Z" />
+<path id="ph-f20901f693f6c2148-g0-1413" d="M1.983162-.759352L1.872576-.840448C1.526076-.420224 1.34914-.265405 1.209065-.265405C1.142714-.265405 1.076363-.317011 1.076363-.37599C1.076363-.493947 1.157459-.715118 1.209065-.862565L1.924183-3.236461L1.902066-3.251205C1.076363-3.111131 .914171-3.089014 .604533-3.066897V-2.948939C1.039501-2.941567 1.113224-2.91945 1.113224-2.772003C1.113224-2.713024 1.091107-2.587694 1.039501-2.447619L.648767-1.142714C.523437-.700373 .47183-.486575 .47183-.339128C.47183-.066351 .604533 .081096 .84782 .081096C1.22381 .081096 1.518704-.140075 1.983162-.759352ZM2.314917-4.33494C2.314917-4.548738 2.123236-4.74042 1.909438-4.74042C1.688268-4.74042 1.526076-4.578228 1.526076-4.349685C1.526076-4.11377 1.680895-3.958951 1.91681-3.958951C2.123236-3.958951 2.314917-4.128515 2.314917-4.33494Z" />
+<path id="ph-f20901f693f6c2148-g0-1631" d="M4.040046-4.069536C4.150632-4.467643 3.774642-4.755164 3.066897-4.755164C2.484481-4.755164 1.961044-4.401292 1.857832-3.995812C1.784108-3.73778 1.82097-3.406025 1.990534-3.251205L2.491853-2.79412C1.806225-2.79412 .884682-2.241194 .656139-1.386001C.405479-.442341 .928916 .110585 1.784108 .110585C2.713024 .110585 3.531354-.442341 3.789387-1.415491C3.966323-2.056885 3.627195-2.595066 3.147992-3.074269L2.491853-3.715663C2.41813-3.789387 2.19696-4.010557 2.241194-4.165376C2.278055-4.298079 2.403385-4.511877 2.720396-4.511877C3.081641-4.511877 3.236461-4.312823 3.302812-4.121142C3.354418-3.951578 3.457631-3.796759 3.656684-3.796759C3.796759-3.796759 3.995812-3.8926 4.040046-4.069536ZM3.133248-1.341767C2.948939-.648767 2.521343-.088468 1.872576-.088468C1.363884-.088468 1.120597-.751979 1.268044-1.290161C1.459725-2.020023 2.049513-2.602439 2.698279-2.602439C2.79412-2.521343 3.280695-1.902066 3.133248-1.341767Z" />
+<path id="ph-f20901f693f6c2148-g0-3693" d="M1.415491-1.843087C1.415491-2.07163 1.231182-2.255938 1.002639-2.255938S.589788-2.07163 .589788-1.843087S.774096-1.430235 1.002639-1.430235S1.415491-1.614544 1.415491-1.843087Z" />
+</defs>
+<g id="ph-f20901f693f6c2148-page1">
+<use x="-72.000004" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-460" />
+<use x="-65.912831" y="-61.426663" xlink:href="#ph-f20901f693f6c2148-g0-1413" />
+<use x="-62.893361" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-9" />
+<use x="-58.928235" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-461" />
+<use x="-53.588259" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-10" />
+<use x="-46.855496" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-30" />
+<use x="-37.512511" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-484" />
+<use x="-33.128956" y="-67.016298" xlink:href="#ph-f20901f693f6c2148-g0-1245" />
+<use x="-33.637045" y="-60.881117" xlink:href="#ph-f20901f693f6c2148-g0-1413" />
+<use x="-26.21447" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-3693" />
+<use x="-21.290522" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-1631" />
+<use x="-15.014056" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-9" />
+<use x="-11.048929" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-493" />
+<use x="-8.020293" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-13" />
+<use x="-3.869051" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-461" />
+<use x="1.470924" y="-63.638598" xlink:href="#ph-f20901f693f6c2148-g1-10" />
+</g>
+</svg></g>
+</svg>

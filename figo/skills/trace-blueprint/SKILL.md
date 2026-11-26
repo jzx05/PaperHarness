@@ -11,8 +11,8 @@ The blueprint is a picture the user chose, or the image a reconstruction
 reproduces. You reproduce it as SVG: same arrangement, proportions, palette,
 and look, but crisp, editable, and passing the gate. Your prompt holds the
 file formats, the tools, and the gate; this skill is how to work. Two steps;
-the first decides most of the result. A draw session has a spec: also follow
-"With a spec" at the end.
+the first decides most of the result. A draw session has a spec: also read
+`references/with-a-spec.md` with `read_skill`.
 
 ## Step 1: the layout
 
@@ -47,8 +47,8 @@ the first decides most of the result. A draw session has a spec: also follow
      grid per run of boxes (an ellipsis between two rows makes two grids).
    - A picture: an `illustration` cropped as is, `inside` the node, extra, or
      group it belongs to. What counts as a picture depends on the task: see
-     "With a spec" below, or the reconstruction's own skill. Crop a picture
-     whole; a rich region is never flattened to a plain box.
+     `references/with-a-spec.md`, or the reconstruction's own skill. Crop a
+     picture whole; a rich region is never flattened to a plain box.
    - Other text worth keeping (a panel letter, callouts): a `label`.
    - An arrow: an `edge` with every bend in `points`, from where it leaves the
      source to its tip, at the angle drawn; `curve` where it bends smoothly,
@@ -117,23 +117,6 @@ Finish when the gate passes and the side-by-side shows the same figure.
 
 ## With a spec
 
-A draw session's spec decides the content; the blueprint, the structure.
-
-- Crop what is hard to redraw faithfully from an image model's drawing:
-  photos, plots, scatter diagrams, waveforms, noise, 3D objects, small
-  schematics with their own annotations. Grids, feature-map and layer
-  stacks, and databases are parts.
-
-- Match each spec component to the thing the blueprint draws for it: its
-  `node`; a frame around components is a spec `group`; a box the spec has no
-  component for is an `extra`.
-- An arrow the spec has no relation for is `extra`: keep it. Give
-  `label_box` only where the blueprint shows the relation's label; a label the
-  blueprint lacks is not drawn. A relation the blueprint shows without an
-  arrow (a part inside its stage, a card beside the next, an inset and its
-  module) is `implied`, not a new arrow.
-- In a crop, text the spec does not name stays in the picture; spec labels in
-  it are painted out and written as SVG text.
-- A spec component the blueprint omits goes in an empty spot near its
-  neighbors, never on a drawn box. A misspelled label keeps its box; the
-  compiler writes the spec's label.
+A draw session has a spec: read `references/with-a-spec.md` with `read_skill`
+before mapping nodes. A reconstruction has no spec and uses only the steps
+above.

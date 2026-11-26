@@ -113,12 +113,16 @@ def compose_prompt(
     style: StyleInputs | None = None,
     sketch: bool = False,
     exemplar: ExemplarInput | None = None,
+    structure: str = "",
 ) -> str:
     """The user prompt of one candidate: a request to redraw the sketch if there
-    is one, the spec's direction, the style (:mod:`figo.figure.style`),
-    then what to borrow from the direction's exemplar
-    (:mod:`figo.figure.exemplars`), whose picture follows the style
-    references. The rules live in :func:`system_prompt`."""
+    is one, the spec's direction, the style (:mod:`figo.figure.style`), what to
+    borrow from the direction's exemplar (:mod:`figo.figure.exemplars`), and
+    the exact structure the candidate must keep.
+
+    The structure comes last so the model reads the canonical components and
+    connections after the long style and exemplar passages. The rules live in
+    :func:`system_prompt`."""
     parts = []
     if sketch:
         parts.append(
@@ -130,7 +134,55 @@ def compose_prompt(
     parts += exemplar.lines if exemplar is not None else ()
     if exemplar is not None and exemplar.lines and style is not None and style.own:
         parts.append(PRECEDENCE)
+    if structure:
+        parts.append(structure)
     return "\n\n".join(parts)
+
+
+#: Inline LaTeX in a spec label. The image model sees plain text only; the
+#: formulas themselves are already in the prompt's prose.
+_FORMULA = re.compile(r"\$[^$]*\$")
+
+
+def _plain_label(text: str) -> str:
+    """A spec label without LaTeX, on one line, for the image model."""
+    return re.sub(r"\s+", " ", _FORMULA.sub("", text)).strip()
+
+
+def structure_prompt(spec: FigureSpec) -> str:
+    """The exact components, frames, and connections of one figure.
+
+    This is the part a long prose prompt can lose: the list makes each label
+    unique and each arrow's two ends explicit. Formulas stay out of the list;
+    they are already in the prose, written as Unicode for the image model.
+    """
+    labels = {
+        item.id: _plain_label(item.label) or item.id
+        for item in (*spec.components, *spec.groups)
+    }
+    lines = [
+        "STRUCTURE — exact and complete. Draw each component exactly once, even "
+        "when a frame, panel, or inset surrounds it; do not add, merge, or repeat one.",
+        "Components (each label once):",
+    ]
+    lines += [f"- {labels[c.id]} ({c.kind})" for c in spec.components]
+    if spec.groups:
+        lines += ["Frames:", *[f"- {labels[g.id]}" for g in spec.groups]]
+    if spec.relations:
+        lines.append("Connections (exactly these, in this direction):")
+        for relation in spec.relations:
+            edge = (
+                f"- {labels.get(relation.source, relation.source)} -> "
+                f"{labels.get(relation.target, relation.target)}"
+            )
+            if relation.label:
+                label = _plain_label(relation.label)
+                if label:
+                    edge += f' "{label}"'
+            if relation.kind != "flow":
+                edge += f" ({relation.kind})"
+            lines.append(edge)
+    return "\n".join(lines)
 
 
 def prompt_record(system: str, prompt: str) -> str:
@@ -354,6 +406,7 @@ def make_candidates(
     images = _sketch(pack)
     style = style_inputs(pack)
     exemplars = exemplar_inputs(pack)
+    structure = structure_prompt(spec)
     jobs = [(m, d) for m in settings.models for d in range(settings.directions)]
     logger.info("drawing %d candidate(s)", len(jobs))
     if events is not None:
@@ -371,6 +424,7 @@ def make_candidates(
                     style=style,
                     sketch=sketch,
                     exemplar=exemplars.for_prompt(direction),
+                    structure=structure,
                 ),
                 aspect_ratio=spec.aspect_ratio,
                 endpoints=settings.endpoints(model),

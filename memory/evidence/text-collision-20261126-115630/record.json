@@ -1,0 +1,36 @@
+{
+  "type": "repair",
+  "pack": "20261126-puhao-2",
+  "at": "2026-11-26T11:56:30+0800",
+  "code": "d4cf08d0f42f+dirty",
+  "model": "rayinai/gpt-6.1-sol",
+  "before": 1,
+  "after": 2,
+  "check": "text_collision",
+  "messages": [
+    "Texts 'Query Priority' and 'Query Priority' overlap.",
+    "Texts 'Selected-Set / Residual C' and 'Selected-Set Residual Cov' overlap.",
+    "Texts 'Priority-Weighted / Greed' and 'Priority-Weighted / Greed' overlap.",
+    "Texts 'Native / Segmentation / R' and 'Segmentation / Prompt' overlap.",
+    "Texts 'Segmentation / Prompt' and 'Native Mask / Decoder' overlap.",
+    "Texts 'Segmentation / Prompt' and 'S' overlap.",
+    "Texts 'Segmentation / Prompt' and 'Segmentation / Prompt' overlap.",
+    "Texts 'S' and 'Layer 20 exit' overlap."
+  ],
+  "ids": [
+    "label-query",
+    "node-query-priority",
+    "label-residual",
+    "node-residual-coverage",
+    "label-greedy",
+    "node-greedy-selection",
+    "node-native-segmentation-readout",
+    "node-segmentation-prompt",
+    "node-native-mask-decoder",
+    "extra-exit-state",
+    "label-prompt",
+    "edge-mllm-backbone-native-segmentation-readout"
+  ],
+  "tool": "edit",
+  "changed": 57
+}

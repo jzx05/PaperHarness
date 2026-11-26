@@ -45,7 +45,7 @@ from figo.canvas.measure import (
 from figo.canvas.svg import SVG_NS, serialize, sub_element, svg_number
 from figo.canvas.text_metrics import CAP_EM, ink_width_em
 from figo.figure import arrows, crops, shapes
-from figo.figure.arrows import Arrow, Markers, callout_lines, snap
+from figo.figure.arrows import DEFAULT_LINE, Arrow, Markers, callout_lines, snap
 from figo.figure.layers import TEXT_LAYER
 from figo.figure.layout import Layout, Scale, box, part_spec, shown, structure
 from figo.figure.naming import MATCH, place_name, share
@@ -61,8 +61,6 @@ ASSET_DIR = "assets/blueprint"
 #: Pixels around a block arrow's route searched for its traced shape, at
 #: least; three shaft widths when that is more.
 BLOCK_REACH = 24
-#: Arrow color when no line could be measured along a route.
-DEFAULT_LINE = "#4a5568"
 
 Point = tuple[float, float]
 
@@ -310,11 +308,16 @@ class _Compiler:
                 bold=text.bold, owner=node.id,
             )  # fmt: skip
         painted = [*pictures, *([text.block] if lines and text.block else [])]
-        if style.shape == "none" and painted:
+        if style.shape == "none":
             # A component drawn without a frame: the gate measures it by what
-            # it paints (canvas.svg._frame_of), so its arrows meet its
-            # pictures and text, not the empty box around them.
-            self.frames[node.id] = self.scale.box(reduce(BBox.union, painted))
+            # it paints (canvas.svg._frame_of), so its arrows meet its icons,
+            # pictures, and text, not the empty box around them. The layout
+            # knows no boxes for the icons the agent may draw later, so read
+            # the content's box from the blueprint's pixels too.
+            if content := self.pixels.content_box(box(node.box)):
+                painted.append(content)
+            if painted:
+                self.frames[node.id] = self.scale.box(reduce(BBox.union, painted))
         self.out.styles[node.id] = {**style.to_dict(), "text": text.to_dict()}
 
     def _caption(self, node: Any, found: list[TextBox], lines: list[str]) -> None:

@@ -1,0 +1,91 @@
+{
+ "font":"serif",
+ "nodes":[
+  {"id":"node-rgb-image","box":[40,150,372,214],"shape":"none","lines":[]},
+  {"id":"node-referring-expression","box":[34,448,378,128],"lines":["“the red mug","beside the laptop”"]},
+  {"id":"node-clip-image-encoder","box":[522,150,386,194],"lines":["Frozen CLIP ❄","Image Encoder"]},
+  {"id":"node-clip-text-encoder","box":[522,384,386,192],"lines":["Frozen CLIP ❄","Text Encoder"]},
+  {"id":"node-query-priority","box":[986,90,464,464],"lines":[]},
+  {"id":"node-residual-coverage","box":[1498,90,634,464],"lines":[]},
+  {"id":"node-greedy-selection","box":[2188,90,490,368],"lines":[]},
+  {"id":"node-selected-indices","box":[2806,158,296,312],"shape":"none","lines":[]},
+  {"id":"node-native-visual-embeddings","box":[1052,592,384,48],"shape":"none","lines":[]},
+  {"id":"node-retained-native-visual-tokens","box":[2780,668,344,48],"shape":"none","lines":[]},
+  {"id":"node-mllm-backbone","box":[460,812,1558,70],"shape":"none","lines":[]},
+  {"id":"node-native-segmentation-readout","box":[2304,746,352,178],"lines":["Native","Segmentation","Readout"]},
+  {"id":"node-segmentation-prompt","box":[2440,954,76,76],"lines":[]},
+  {"id":"node-dense-image-encoder","box":[670,1072,348,206],"lines":["Dense Image","Encoder"]},
+  {"id":"node-dense-image-features","box":[1532,1040,242,240],"shape":"none","lines":[]},
+  {"id":"node-native-mask-decoder","box":[2304,1082,352,178],"lines":["Native Mask","Decoder"]},
+  {"id":"node-predicted-segmentation-mask","box":[2734,1062,336,218],"shape":"none","lines":[]}
+ ],
+ "groups":[
+  {"id":"group-qsrc","box":[0,0,3168,658],"title_box":[8,4,1150,74]},
+  {"id":"group-early-exit","box":[0,660,3168,314],"title_box":[4,678,940,64]},
+  {"id":"group-dense-decoding","box":[0,986,3168,358],"title_box":[4,994,690,64]}
+ ],
+ "extras":[
+  {"id":"extra-expression","box":[74,788,284,128],"lines":["Referring","Expression"]},
+  {"id":"extra-rgb","box":[60,1072,332,208],"shape":"none","lines":[]},
+  {"id":"extra-exit-state","box":[2116,808,76,76],"lines":[]}
+ ],
+ "edges":[
+  {"source":"node-rgb-image","target":"node-clip-image-encoder","points":[[412,246],[522,246]]},
+  {"source":"node-rgb-image","target":"node-native-visual-embeddings","points":[[412,332],[452,332],[452,616],[1052,616]]},
+  {"source":"node-rgb-image","target":"node-dense-image-encoder","points":[[100,364],[16,364],[16,1066],[420,1066],[420,1170],[670,1170]],"label_box":[410,1090,240,72]},
+  {"source":"node-referring-expression","target":"node-clip-text-encoder","points":[[412,512],[478,512],[478,478],[522,478]]},
+  {"source":"node-referring-expression","target":"node-mllm-backbone","points":[[222,576],[222,766],[420,766],[420,847],[460,847]]},
+  {"source":"node-clip-image-encoder","target":"node-query-priority","points":[[908,246],[944,246],[944,326],[986,326]]},
+  {"source":"node-clip-text-encoder","target":"node-query-priority","points":[[908,478],[958,478],[958,364],[986,364]]},
+  {"source":"node-clip-image-encoder","target":"node-residual-coverage","points":[[780,164],[780,78],[1810,78],[1810,90]]},
+  {"source":"node-query-priority","target":"node-greedy-selection","points":[[1450,490],[1474,490],[1474,580],[2160,580],[2160,396],[2188,396]]},
+  {"source":"node-residual-coverage","target":"node-greedy-selection","points":[[2132,318],[2188,318]]},
+  {"source":"node-greedy-selection","target":"node-residual-coverage","points":[[2678,318],[2716,318],[2716,490],[2132,490]],"label_box":[2222,496,390,52]},
+  {"source":"node-greedy-selection","target":"node-selected-indices","points":[[2678,318],[2806,318]]},
+  {"source":"node-selected-indices","target":"node-retained-native-visual-tokens","points":[[2952,470],[2952,668]],"label_box":[2965,560,155,60]},
+  {"source":"node-native-visual-embeddings","target":"node-retained-native-visual-tokens","points":[[1436,616],[2738,616],[2738,692],[2780,692]]},
+  {"source":"node-retained-native-visual-tokens","target":"node-mllm-backbone","points":[[2780,702],[2738,702],[2738,758],[500,758],[500,812]]},
+  {"source":"node-mllm-backbone","target":"node-native-segmentation-readout","points":[[1378,812],[1378,786],[2080,786],[2080,846],[2304,846]],"label_box":[2020,742,265,53]},
+  {"source":"node-native-segmentation-readout","target":"node-segmentation-prompt","points":[[2478,924],[2478,954]]},
+  {"source":"node-segmentation-prompt","target":"node-native-mask-decoder","points":[[2478,1030],[2478,1082]]},
+  {"source":"node-dense-image-encoder","target":"node-dense-image-features","points":[[1018,1170],[1532,1170]]},
+  {"source":"node-dense-image-features","target":"node-native-mask-decoder","points":[[1774,1170],[2304,1170]]},
+  {"source":"node-native-mask-decoder","target":"node-predicted-segmentation-mask","points":[[2656,1170],[2734,1170]]}
+ ],
+ "labels":[
+  {"id":"label-image","text":"RGB Image","box":[90,84,270,60]},
+  {"id":"label-expression","text":"Referring Expression","box":[4,382,450,62]},
+  {"id":"label-query","text":"Query Priority","box":[1056,102,324,64]},
+  {"id":"label-query-note","text":"Reverse-similarity\npercentile","box":[1050,388,320,80]},
+  {"id":"label-residual","text":"Selected-Set Residual Coverage","box":[1506,104,620,58]},
+  {"id":"label-greedy","text":"Priority-Weighted\nGreedy Selection","box":[2220,104,420,116]},
+  {"id":"label-cycle","text":"Select → Update\nResidual → Repeat","box":[2234,330,398,112]},
+  {"id":"label-selected","text":"Selected Indices","box":[2774,94,350,58]},
+  {"id":"label-budget","text":"Visual Tokens: 576 → 128","box":[2722,492,438,44]},
+  {"id":"label-native","text":"Native Visual Embeddings","box":[516,594,530,56]},
+  {"id":"label-retained","text":"Retained Native\nVisual Tokens","box":[2784,730,330,96]},
+  {"id":"label-backbone","text":"MLLM Backbone","box":[950,748,400,52]},
+  {"id":"label-exit","text":"Fixed Early Exit: L20/32","box":[1440,688,538,58]},
+  {"id":"label-executed","text":"Executed 1–20","box":[758,914,290,50]},
+  {"id":"label-skipped","text":"Skipped 21–32","box":[1530,914,298,50]},
+  {"id":"label-depth","text":"LLM Depth: 32 → 20","box":[1084,916,430,56]},
+  {"id":"label-prompt","text":"Segmentation\nPrompt","box":[2524,938,270,100]},
+  {"id":"label-dense-branch","text":"Unchanged Dense Image Branch","box":[816,1010,722,56]},
+  {"id":"label-rgb-copy","text":"RGB Image","box":[100,1286,250,52]},
+  {"id":"label-dense-features","text":"Dense Image Features","box":[1424,1288,450,52]},
+  {"id":"label-output","text":"Predicted Segmentation Mask","box":[2606,1294,558,44]},
+  {"id":"label-training","text":"Training-free","box":[2904,10,246,52]}
+ ],
+ "illustrations":[
+  {"id":"illus-input","box":[40,150,372,214],"inside":"node-rgb-image"},
+  {"id":"illus-rgb-copy","box":[60,1072,332,208],"inside":"extra-rgb"},
+  {"id":"illus-output","box":[2734,1062,336,218],"inside":"node-predicted-segmentation-mask"}
+ ],
+ "parts":[
+  {"id":"part-priority","kind":"grid","rows":8,"cols":10,"box":[1060,176,260,214],"inside":"node-query-priority"},
+  {"id":"part-colorbar","kind":"grid","rows":16,"cols":1,"box":[1334,176,18,214],"inside":"node-query-priority"},
+  {"id":"part-native","kind":"grid","rows":1,"cols":9,"box":[1052,592,384,48],"inside":"node-native-visual-embeddings"},
+  {"id":"part-retained","kind":"grid","rows":1,"cols":8,"box":[2780,668,344,48],"inside":"node-retained-native-visual-tokens"},
+  {"id":"part-features","kind":"stack","layers":5,"style":"sheets","box":[1532,1040,242,240],"inside":"node-dense-image-features"}
+ ]
+}

@@ -73,6 +73,9 @@ class SceneObject:
     #: ``ph-from`` and ``ph-to``: the objects an edge connects.
     edge_from: str | None = None
     edge_to: str | None = None
+    #: Markers on the edge's drawn paths (``marker-start``/``marker-end``),
+    #: as ``url(#id)``; empty for other objects.
+    markers: list[str] = field(default_factory=list)
     #: First and last point of an edge's drawn path, in canvas coordinates.
     endpoints: tuple[tuple[float, float], tuple[float, float]] | None = None
     #: Points along an edge's drawn path, ends included, in canvas coordinates.

@@ -4,7 +4,7 @@ kind: repair
 key: text_collision
 status: candidate
 title: Fixing text_collision
-evidence: text-collision-20261121-092458, text-collision-20261121-092724, text-collision-20261123-150341, text-collision-20261124-161519
+evidence: text-collision-20261121-092458, text-collision-20261121-092724, text-collision-20261123-150341, text-collision-20261124-161519, text-collision-20261126-115630, text-collision-20261126-120432, text-collision-20261126-115630-2, text-collision-20261126-120432-2
 ---
 
 ## Applies when
@@ -31,3 +31,7 @@ The gate reports `text_collision` errors, such as:
 - `text-collision-20261121-092724`
 - `text-collision-20261123-150341`
 - `text-collision-20261124-161519`
+- `text-collision-20261126-115630`
+- `text-collision-20261126-120432`
+- `text-collision-20261126-115630-2`
+- `text-collision-20261126-120432-2`

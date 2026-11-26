@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from figo.figure.pack import resolve_pack
 from tests.unit_tests.conftest import TEST_CONFIG
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -106,6 +107,11 @@ def pi(tmp_path: Path, home: Path) -> Iterator[Pi]:
     running.close()
 
 
+def _figure(project: Path) -> Path:
+    """The current figure pack inside a project, or an old standalone pack."""
+    return resolve_pack(project).root
+
+
 def _figo_exited(event: dict) -> bool:
     """The extension clears the run's status line once figo is gone."""
     return (
@@ -145,7 +151,8 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     assert any(line.startswith("status: ") for line in summary["lines"])
     assert any(line.startswith("time: ") for line in summary["lines"])
     assert any(line.startswith("error: ") for line in summary["lines"])
-    (pack,) = (home / "packs").iterdir()
+    (project,) = (home / "packs" / "paper").iterdir()
+    pack = resolve_pack(project).root
     assert (pack / "notes" / "brief.md").read_text(
         encoding="utf-8"
     ) == "# Brief\n\n## Assumptions\n\n- None\n"
@@ -398,7 +405,8 @@ def test_escape_asks_before_cancelling_and_keep_waiting_reopens(
     head = question_title.split("\n")[0]
     assert sum(note["title"] == head for note in notes) <= 1
     assert any(note["title"] == "Cancelled" for note in notes)
-    (pack,) = (home / "packs").iterdir()
+    (project,) = (home / "packs" / "paper").iterdir()
+    pack = _figure(project)
     assert not (pack / "figure_spec.json").exists()
 
 
@@ -450,9 +458,10 @@ def test_resuming_a_pack_goes_back_to_its_session(tmp_path: Path, home: Path) ->
     try:
         pi.until_figo_exits()
         first = pi.call({"id": "s1", "type": "get_state"})["data"]
-        (pack,) = (home / "packs").iterdir()
+        (project,) = (home / "packs" / "paper").iterdir()
+        pack = resolve_pack(project).root
         recorded = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
-        # The session is named after the pack, and the pack knows its session.
+        # The session is named after the figure pack, and the pack knows its session.
         assert first["sessionName"] == f"figo · {pack.name}"
         assert recorded["pi_session"] == first["sessionFile"]
 
@@ -496,7 +505,8 @@ def test_a_pack_without_its_session_opens_with_a_recap(
         first.until_figo_exits()
     finally:
         first.close()
-    (pack,) = (home / "packs").iterdir()
+    (project,) = (home / "packs" / "paper").iterdir()
+    pack = _figure(project)
     pi = Pi(tmp_path, tmp_path / "sessions")
     try:
         pi.send(
@@ -535,7 +545,8 @@ def test_starting_new_leaves_the_old_pack(tmp_path: Path, home: Path) -> None:
         first.until_figo_exits()
     finally:
         first.close()
-    (old,) = (home / "packs").iterdir()
+    (old_project,) = (home / "packs" / "paper").iterdir()
+    old = _figure(old_project)
     before = (old / "pack.json").read_bytes()
 
     running = Pi(tmp_path)
@@ -572,7 +583,7 @@ def test_starting_new_leaves_the_old_pack(tmp_path: Path, home: Path) -> None:
     finally:
         running.close()
     assert (old / "pack.json").read_bytes() == before
-    assert len(list((home / "packs").iterdir())) == 2
+    assert len(list((home / "packs" / "paper").iterdir())) == 2
 
 
 def test_archiving_from_the_picker_hides_the_pack(tmp_path: Path, home: Path) -> None:
@@ -581,7 +592,8 @@ def test_archiving_from_the_picker_hides_the_pack(tmp_path: Path, home: Path) ->
         first.until_figo_exits()
     finally:
         first.close()
-    (pack,) = (home / "packs").iterdir()
+    (project,) = (home / "packs" / "paper").iterdir()
+    pack = _figure(project)
 
     running = Pi(tmp_path)
     archived = False
@@ -702,7 +714,8 @@ def test_a_task_cut_off_by_quitting_pi_is_paused_and_its_pack_kept(
         session = first.call({"id": "s", "type": "get_state"})["data"]["sessionFile"]
     finally:
         first.close()
-    (pack,) = (home / "packs").iterdir()
+    (project,) = (home / "packs" / "paper").iterdir()
+    pack = _figure(project)
     spec = pack / "figure_spec.json"
     before = spec.read_bytes() if spec.is_file() else None
 
@@ -837,8 +850,9 @@ def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> Non
     running = _paper(tmp_path, "--no-ask")
     try:
         running.until_figo_exits()
-        (pack,) = (home / "packs").iterdir()
-        running.send({"id": "s", "type": "prompt", "message": f"/figo-status {pack}"})
+        (project,) = (home / "packs" / "paper").iterdir()
+        pack = _figure(project)
+        running.send({"id": "s", "type": "prompt", "message": f"/figo-status {project}"})
         note = None
         for event in running.events():
             entry = event.get("entry") or {}
@@ -860,7 +874,8 @@ def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> 
     running = _paper(tmp_path, "--no-ask")
     try:
         running.until_figo_exits()
-        (pack,) = (home / "packs").iterdir()
+        (project,) = (home / "packs" / "paper").iterdir()
+        pack = _figure(project)
         running.send({"id": "h", "type": "prompt", "message": "/figo-history"})
         note = None
         for event in running.events():
@@ -874,7 +889,7 @@ def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> 
     finally:
         running.close()
     assert note is not None
-    line = next(line for line in note["lines"] if line.startswith(f"{pack.name}:"))
+    line = next(line for line in note["lines"] if line.startswith(f"{project.name}:"))
     assert str(pack) in line
 
 
@@ -924,20 +939,21 @@ def test_view_renders_the_current_figure(tmp_path: Path, home: Path) -> None:  #
     running = _paper(tmp_path, "--no-ask")
     try:
         running.until_figo_exits()
-        (pack,) = (home / "packs").iterdir()
+        (project,) = (home / "packs" / "paper").iterdir()
+        pack = _figure(project)
         (pack / "figure.svg").write_text(
             '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
             '<rect width="20" height="20" fill="#ffffff"/>'
             '<circle cx="10" cy="10" r="4" fill="#333333"/></svg>',
             encoding="utf-8",
         )
-        running.send({"id": "v", "type": "prompt", "message": f"/figo-view {pack}"})
+        running.send({"id": "v", "type": "prompt", "message": f"/figo-view {project}"})
         note = None
         for event in running.events():
             entry = event.get("entry") or {}
             if (
                 entry.get("customType") == "figo-note"
-                and entry["data"]["title"] == f"Current figure: {pack.name}"
+                and entry["data"]["title"] == f"Current figure: {project.name}"
             ):
                 note = entry["data"]
                 break

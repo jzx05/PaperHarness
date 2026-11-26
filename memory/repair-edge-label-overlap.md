@@ -4,7 +4,7 @@ kind: repair
 key: edge_label_overlap
 status: verified
 title: Fixing edge_label_overlap
-evidence: edge-label-overlap-20261121-092432, edge-label-overlap-20261123-121009, edge-label-overlap-20261124-112237, edge-label-overlap-20261124-161443
+evidence: edge-label-overlap-20261121-092432, edge-label-overlap-20261123-121009, edge-label-overlap-20261124-112237, edge-label-overlap-20261124-161443, edge-label-overlap-20261126-115953, edge-label-overlap-20261126-115953-2, edge-label-overlap-20261126-124012
 ---
 
 ## Applies when
@@ -30,3 +30,6 @@ The gate reports `edge_label_overlap` errors, such as:
 - `edge-label-overlap-20261123-121009`
 - `edge-label-overlap-20261124-112237`
 - `edge-label-overlap-20261124-161443`
+- `edge-label-overlap-20261126-115953`
+- `edge-label-overlap-20261126-115953-2`
+- `edge-label-overlap-20261126-124012`

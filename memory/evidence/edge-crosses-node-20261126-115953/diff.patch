@@ -1,0 +1,21 @@
+--- r004/figure.svg
++++ r005/figure.svg
+@@ -64,7 +64,7 @@
+     <marker id="ph-arrow-21" viewBox="0 0 10 10" refX="2.3" refY="5" markerUnits="userSpaceOnUse" markerWidth="8.3" markerHeight="10.8" orient="auto-start-reverse" preserveAspectRatio="none">
+       <path fill="#010200" d="M 0 0 L 10 5 L 0 10 z" />
+     </marker>
+-  <marker id="ph-arrow-22" viewBox="0 0 10 10" refX="5.1" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#171b20" d="M 0 0 L 10 5 L 0 10 z" /></marker></defs>
++  <marker id="ph-arrow-22" viewBox="0 0 10 10" refX="5.1" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#171b20" d="M 0 0 L 10 5 L 0 10 z" /></marker><marker id="ph-arrow-23" viewBox="0 0 10 10" refX="8.3" refY="5" markerUnits="userSpaceOnUse" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" preserveAspectRatio="none"><path fill="#252833" d="M 0 0 L 10 5 L 0 10 z" /></marker></defs>
+   <rect x="0" y="0" width="1200" height="515" fill="#fffffe" />
+   <g id="group-qsrc" ph-role="group">
+     <rect x="0" y="0" width="1200" height="252.1" rx="29.9" fill="#fffffe" stroke="none" />
+@@ -322,8 +322,7 @@
+     <path d="M 543.9 236 L 1037.1 236 L 1037.1 265.2 L 1053 265.2" fill="none" stroke="#151314" stroke-width="1.8" marker-end="url(#ph-arrow-14)" />
+   </g>
+   <g id="edge-retained-native-visual-tokens-mllm-backbone" ph-role="edge" ph-from="node-retained-native-visual-tokens" ph-to="node-mllm-backbone">
+-    <path d="M 1053 269 L 1037.1 269 L 1037.1 290.5 L 189.4 290.5 L 189.4 305.9" fill="none" stroke="#121113" stroke-width="1.3" marker-end="url(#ph-arrow-15)" />
+-  </g>
++    <path d="M 1053.6 267 L 1027 267 L 1027 248 L 163 248 L 163 308 L 180 308 L 180 310.1" fill="none" stroke="#252833" stroke-width="1.3" marker-end="url(#ph-arrow-23)" /></g>
+   <g id="edge-mllm-backbone-native-segmentation-readout" ph-role="edge" ph-from="node-mllm-backbone" ph-to="node-native-segmentation-readout">
+     <path d="M 522 311.1 L 522 301.2 L 787.9 301.2 L 787.9 324.2 L 868.5 324.2" fill="none" stroke="#000213" stroke-width="3.3" marker-end="url(#ph-arrow-16)" />
+   </g>

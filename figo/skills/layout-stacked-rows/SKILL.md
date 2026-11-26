@@ -1,6 +1,6 @@
 ---
 name: layout-stacked-rows
-description: Stacked-rows layout, full-width bands one above the other, such as training above inference or one band per data stream. Use when writing an image prompt in this layout, or tracing a blueprint drawn in it.
+description: Stacked-rows layout, full-width bands one above the other, such as training above inference or one band per data stream. Use when the method has two modes or parallel paths sharing modules, whether writing the image prompt or tracing the blueprint.
 metadata:
   phases: spec, draw, reconstruct
 ---
@@ -10,8 +10,7 @@ metadata:
 Two or three full-width bands, one above the other, each read left to right.
 Typical splits: training on top and inference below; one band per data
 stream or branch; a pre-training row feeding a downstream row. It fits a
-method with two modes, or parallel paths that share modules. Related
-figures: `find_exemplars` with `structure="stacked_rows"`.
+method with two modes, or parallel paths that share modules.
 
 ## In the image prompt
 

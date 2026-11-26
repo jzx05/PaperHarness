@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 
 from figo.figure.pack import FigureOptions, Pack
-from figo.figure.pipeline import create_pack
+from figo.figure.pipeline import add_figure, create_pack
 from figo.sources.paper import Mask, load_idea, split_markdown
+from figo.tools.file_tools import FileAccess
 from tests.unit_tests.helpers import TOY_PAPER, make_pdf
 
 PAGES = [
@@ -112,15 +113,83 @@ def test_a_sketch_image_is_stored_as_png(tmp_path: Path, renderer) -> None:
     assert pack.sketch["kind"] == "image"
 
 
-def test_packs_get_dated_names_under_the_home(isolated_home: Path) -> None:
+def test_a_new_pack_lives_in_a_paper_project(isolated_home: Path) -> None:
     first = create_pack(TOY_PAPER, options=FigureOptions())
     second = create_pack(TOY_PAPER, options=FigureOptions())
-    assert (
-        first.root.parent == second.root.parent == (isolated_home / "packs").resolve()
-    )
-    assert re.fullmatch(r"\d{8}-tinyloop", first.root.name)
-    assert second.root.name == first.root.name + "-2"
+    project = first.project
+    assert project is not None and first.root.parent == project.figures_dir
+    assert project.root.parent == (isolated_home / "packs" / "paper").resolve()
+    assert re.fullmatch(r"tinyloop", project.root.name)
+    assert second.project is not None
+    assert second.project.root.name == "tinyloop-2"
+    assert first.root.name == second.root.name == "fig-method"
+    assert project.current["id"] == "fig-method"
+    assert project.current["path"] == "figures/fig-method"
+    assert (project.input_dir / "idea.md").is_file()
+    assert (project.extracted_dir / "paper.md").is_file()
+    assert first.extracted_dir.is_symlink()
+    assert first.extracted_dir.resolve() == project.extracted_dir.resolve()
+    assert first.paper_path.resolve() == (project.extracted_dir / "paper.md")
+    assert first.input_dir != project.input_dir
+    assert not (first.input_dir / "idea.md").exists()
     assert Pack.open(first.root).status == "new"
+    from figo.figure.pack import resolve_pack
+
+    assert resolve_pack(project.root).root == first.root
+    assert resolve_pack(first.root).root == first.root
+
+
+def test_a_pdf_project_puts_the_paper_and_pages_in_the_project(
+    tmp_path: Path, isolated_home: Path
+) -> None:
+    pdf = make_pdf(tmp_path / "paper.pdf", PAGES)
+    pack = create_pack(pdf, options=FigureOptions())
+    project = pack.project
+    assert project is not None
+    assert pack.pdf_path == project.input_dir / "paper.pdf"
+    assert pack.pdf_path.is_file()
+    assert (project.extracted_dir / "pages" / "p1.png").is_file()
+    assert pack.pages_dir.resolve() == (project.extracted_dir / "pages").resolve()
+    assert pack.paper_path.resolve() == (project.extracted_dir / "paper.md")
+
+
+def test_a_second_figure_reuses_the_project_extraction(isolated_home: Path) -> None:
+    first = create_pack(TOY_PAPER, options=FigureOptions())
+    project = first.project
+    assert project is not None
+    marker = project.extracted_dir / "keep.txt"
+    marker.write_text("shared", encoding="utf-8")
+    second = add_figure(
+        project,
+        figure="training loop",
+        options=FigureOptions(),
+    )
+    assert second.root == project.figures_dir / "fig-training-loop"
+    assert second.project is not None and second.project.root == project.root
+    assert second.extracted_dir.resolve() == project.extracted_dir.resolve()
+    assert second.idea_path == first.idea_path
+    assert second.paper_path.resolve() == first.paper_path.resolve()
+    assert marker.read_text(encoding="utf-8") == "shared"
+    assert project.current["id"] == "fig-training-loop"
+    assert [item["id"] for item in project.figures] == ["fig-method", "fig-training-loop"]
+    assert second.input_dir != first.input_dir
+    # The paper is shared, but the sketch and brief stay with their figure.
+    assert not (second.input_dir / "idea.md").exists()
+
+
+def test_a_project_figure_reads_the_shared_extraction_without_writing_it(
+    isolated_home: Path,
+) -> None:
+    pack = create_pack(TOY_PAPER, options=FigureOptions())
+    access = FileAccess(
+        base_dir=pack.root,
+        read_roots=(pack.root, *pack.shared_dirs),
+        write_roots=(pack.root,),
+        protected=pack.protected_paths,
+    )
+    assert access.resolve("extracted/paper.md", write=False).is_file()
+    with pytest.raises(PermissionError):
+        access.resolve("extracted/paper.md", write=True)
 
 
 def test_the_pack_protects_inputs_and_state_and_tracks_status(make_pack) -> None:

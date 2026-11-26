@@ -33,7 +33,7 @@ export default function (pi: ExtensionAPI): void {
 		fauxAssistantMessage(fauxToolCall("read_skill", { name: "intent" }), { stopReason: "toolUse" }),
 		// One response that writes a file and has figo read it: the call order must hold.
 		fauxAssistantMessage(
-			[fauxToolCall("write", { path: "notes/brief.md", content: "# Brief\n" }), fauxToolCall("confirm_brief", {})],
+			[fauxToolCall("write", { path: "notes/brief.md", content: "# Brief\n\n## Assumptions\n\n- None\n" }), fauxToolCall("confirm_brief", {})],
 			{ stopReason: "toolUse" },
 		),
 		fauxAssistantMessage(fauxToolCall("write", { path: "../outside.txt", content: "no" }), { stopReason: "toolUse" }),
