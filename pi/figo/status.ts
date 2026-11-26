@@ -70,6 +70,13 @@ export class StatusLine {
 		this.tick();
 	}
 
+	/** A stop was asked for; the ticker must not turn this into "waiting on model". */
+	stop(): void {
+		if (!this.active) return;
+		this.state.stopping = true;
+		this.tick();
+	}
+
 	event(): void {
 		if (!this.active) return;
 		this.state.lastEventAt = this.now();
@@ -87,6 +94,22 @@ export class StatusLine {
 		if (!this.active) return;
 		this.state.cost = usd;
 		this.tick();
+	}
+
+	/** The line's fields for another surface (the footer); the ticker's waiting rule applies. */
+	snapshot(): { active: boolean; step: string; elapsedMs: number } {
+		if (!this.active) return { active: false, step: "", elapsedMs: 0 };
+		const now = this.now();
+		const waiting =
+			this.state.waiting ??
+			(now - this.state.lastEventAt > 5_000
+				? `waiting on ${waitingFor(this.state.step)}`
+				: undefined);
+		return {
+			active: true,
+			step: this.state.stopping ? "stopping" : (waiting ?? this.state.step),
+			elapsedMs: now - this.state.startedAt,
+		};
 	}
 
 	tick(): void {

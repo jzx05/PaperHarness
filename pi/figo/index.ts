@@ -22,8 +22,11 @@ import { Catalog } from "./catalog.ts";
 import { FigoCommands } from "./commands.ts";
 import { answer, type Attached, consult } from "./side.ts";
 import { describeTool, summaryNote } from "./events.ts";
+import { installFooter } from "./footer.ts";
+import { notify } from "./notify.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
-import { StatusLine, Ticker } from "./status.ts";
+import { formatElapsed, StatusLine, Ticker } from "./status.ts";
+import { formatTitle } from "./title.ts";
 import { ask, Drawing, note, type Progress, progressNote, type Question, type Reply, registerRenderers } from "./ui.ts";
 
 /** The checkout this extension lives in (pi/figo/index.ts → the repo root). */
@@ -140,19 +143,77 @@ export default function figo(pi: ExtensionAPI): void {
 	let lastToolAt = 0;
 	/** The last gate verdict, so one pass is one transcript note. */
 	let lastGatePassed = false;
+	let lastGate: boolean | undefined;
+	/** The last three events, for `/figo-status` while a run is active. */
+	const recentEvents: string[] = [];
 	/** Whether figo ended with its own summary (a normal end, even when it exits 1). */
 	let summarized = false;
 	/** A pack whose task stopped with the pi that ran it; /figo-paper continues it. */
 	let paused: string | undefined;
+	/** The pack of a run that ended with a crash, shown in the title until the next run. */
+	let failedPack = "";
+	/** Native notifications: on by default, session-scoped; each event is sent once. */
+	let notifyOn = true;
+	let notifiedWaiting = "";
+	let notifiedDone = false;
+	let notifiedFailure = false;
 
 	const statusLine = new StatusLine((text) => ui?.ui.setStatus("figo-run", text));
-	const ticker = new Ticker(1000, () => statusLine.tick());
+	/** The title last written, so a tool event that changes nothing is not a title write. */
+	let shownTitle = "";
+
+	/** pi's own title; the figo states replace it only while they are true. */
+	const baseTitle = () => {
+		const cwd = basename(ui?.cwd ?? process.cwd());
+		const session = pi.getSessionName();
+		return session ? `π - ${session} - ${cwd}` : `π - ${cwd}`;
+	};
+
+	/** The terminal title; setTitle is terminal-only, so RPC stays untouched. */
+	const updateTitle = () => {
+		if (ui?.mode !== "tui") return;
+		const snap = statusLine.snapshot();
+		// A silent model wait is a liveness detail for the footer; the title keeps
+		// the last real step so a glance still says which phase is running.
+		const display =
+			!asking && step && snap.step.startsWith("waiting on ") ? step : snap.step;
+		const next = formatTitle({
+			base: baseTitle(),
+			running: snap.active
+				? {
+						step: display,
+						elapsedMs: snap.elapsedMs,
+						stopping: stopping || snap.step === "stopping",
+						waiting: Boolean(asking),
+						pack: packRoot,
+					}
+				: undefined,
+			paused,
+			error: failedPack,
+		});
+		if (next === shownTitle) return;
+		shownTitle = next;
+		ui.ui.setTitle(next);
+	};
+
+	/** A native notice for a run the user may not be watching. TUI only: RPC stdout is JSON. */
+	const alert = (body: string) => {
+		if (!notifyOn || ui?.mode !== "tui") return;
+		notify(`figo · ${pack || "figure"}`, body);
+	};
+
+	const ticker = new Ticker(1000, () => {
+		// setStatus re-renders the footer; the title changes only when its text does.
+		statusLine.tick();
+		updateTitle();
+	});
 
 	/** Show a step, and keep the model's view of the task in sync. */
 	const status = (text: string | undefined) => {
 		step = text ?? "";
 		if (text === undefined) statusLine.clear();
 		else statusLine.step(text);
+		updateTitle();
 	};
 
 	const totalCost = () => spent + (phase?.stats.total_cost_usd ?? 0);
@@ -256,6 +317,7 @@ export default function figo(pi: ExtensionAPI): void {
 			pi.setSessionName(`figo · ${pack}`);
 			statusLine.event();
 			status(progress.status);
+			updateTitle();
 			if (recap) note(pi, progressNote(progress));
 		}
 		return { session_file: ui?.sessionManager.getSessionFile() };
@@ -265,6 +327,12 @@ export default function figo(pi: ExtensionAPI): void {
 		if (!live) return;
 		if (method === "summary") {
 			summarized = true;
+			if (params.error) failedPack = packRoot;
+			if (!stopping && !notifiedDone) {
+				notifiedDone = true;
+				const error = params.error ? ` — ${String(params.error).split("\n")[0]}` : "";
+				alert(`${params.status ?? "finished"}${error}`);
+			}
 			note(pi, summaryNote({
 				...params,
 				elapsed_s: params.elapsed_s ?? runElapsed(),
@@ -277,33 +345,57 @@ export default function figo(pi: ExtensionAPI): void {
 		}
 	}
 
+	/** Keep the last three user-visible events for `/figo-status`. */
+	function remember(text: string): void {
+		const one = text.replace(/\s+/g, " ").trim();
+		if (!one) return;
+		recentEvents.push(one);
+		if (recentEvents.length > 3) recentEvents.shift();
+	}
+
 	/** The pipeline's events worth a line in the transcript; tool calls show themselves. */
 	function shown(type: string, data: any): void {
-		if (type === "stage" && !data.done) status(data.stage);
-		else if (type === "tool") showTool(describeTool(data));
-		else if (type === "revision") {
-			status(`revision ${data.revision ?? "?"} ${data.passed ? "passed" : "failed"}`);
+		if (type === "stage" && !data.done) {
+			status(data.stage);
+			remember(`stage ${data.stage}`);
+		} else if (type === "tool") {
+			const action = describeTool(data);
+			showTool(action);
+			remember(action);
+		} else if (type === "revision") {
+			const text = `revision ${data.revision ?? "?"} ${data.passed ? "passed" : "failed"}`;
+			status(text);
+			remember(text);
 		} else if (type === "gate") {
 			const passed = Boolean(data.passed);
-			status(passed ? "gate passed" : `gate ${data.counts?.error ?? 0} errors`);
+			const text = passed ? "gate passed" : `gate ${data.counts?.error ?? 0} errors`;
+			status(text);
+			remember(text);
 			if (passed && !lastGatePassed) note(pi, { title: "Gate passed" });
 			lastGatePassed = passed;
+			lastGate = passed;
 		} else if (type === "reference") {
 			status("reference chosen");
+			remember("reference chosen");
 			if (data.image) note(pi, { title: "Reference chosen", lines: [data.image] });
 		} else if (type === "drawing") {
 			drawing = new Drawing(data.total, data.models, data.what);
+			remember(`drawing ${data.total} ${data.what}`);
 			showDrawing();
 		} else if (type === "candidate" && drawing) {
 			drawing.update(data);
 			showDrawing();
 		} else if (type === "candidates") endDrawing();
-		else if (type === "blueprint") note(pi, { title: `Blueprint: ${data.chosen}`, images: [join(packRoot, data.image)] });
-		else if (type === "session") {
+		else if (type === "blueprint") {
+			remember(`blueprint ${data.chosen}`);
+			note(pi, { title: `Blueprint: ${data.chosen}`, images: [join(packRoot, data.image)] });
+		} else if (type === "session") {
 			const gate = data.gate_passed === null ? "no gate" : data.gate_passed ? "gate passed" : "gate failed";
+			remember(`${data.phase} session ended`);
 			note(pi, { title: `${data.phase} session ended`, lines: [`${gate}, agent: ${data.agent ?? "did not finish"}`] });
 		} else if (type === "result") {
 			const pngs = (data.exports ?? []).filter((name: string) => name.endsWith(".png"));
+			remember(`figure ${data.status}`);
 			note(pi, { title: `Figure ${data.status}`, lines: (data.exports ?? []).map((name: string) => join(packRoot, name)), images: pngs.map((name: string) => join(packRoot, name)) });
 		}
 	}
@@ -356,13 +448,30 @@ export default function figo(pi: ExtensionAPI): void {
 		}
 		asking = question.question;
 		statusLine.waiting("waiting for you");
+		if (question.id !== notifiedWaiting) {
+			notifiedWaiting = question.id;
+			alert(`waiting for you: ${question.question.split("\n")[0]}`);
+		}
+		updateTitle();
 		try {
-			const reply = await ask(pi, ui!, question);
-			if ("cancel" in reply) stopTask("cancelled");
-			return reply;
+			// Escape asks before it throws away a long run; Keep waiting reopens the
+			// same question, without writing its body and pictures to the transcript
+			// a second time.
+			let first = true;
+			for (;;) {
+				const reply = await ask(pi, ui!, question, { notes: first });
+				first = false;
+				if (!("cancel" in reply)) return reply;
+				const choice = await ui!.ui.select("Cancel the whole run?", ["Keep waiting", "Cancel run"]);
+				if (choice === "Cancel run") {
+					stopTask("cancelled");
+					return reply;
+				}
+			}
 		} finally {
 			asking = undefined;
 			statusLine.event();
+			updateTitle();
 		}
 	}
 
@@ -403,7 +512,9 @@ export default function figo(pi: ExtensionAPI): void {
 		if (!task) return;
 		stopping = true;
 		stopReason = reason;
-		statusLine.step("stopping");
+		step = "stopping";
+		statusLine.stop();
+		updateTitle();
 		task.stop();
 		phase?.end({ error: "figo exited" });
 		if (ui && !ui.isIdle()) ui.abort();
@@ -417,12 +528,19 @@ export default function figo(pi: ExtensionAPI): void {
 		spent = 0;
 		runStartedAt = Date.now();
 		lastGatePassed = false;
+		lastGate = undefined;
+		recentEvents.length = 0;
 		lastTool = "";
 		summarized = false;
+		failedPack = "";
+		notifiedWaiting = "";
+		notifiedDone = false;
+		notifiedFailure = false;
 		ticker.stop();
 		statusLine.start(first);
 		step = first;
 		ticker.start();
+		updateTitle();
 		const task = new Bridge(figoCommand(), argv, cwd, { pack: opened, session, ask: asked, consult: reviewed }, notified);
 		bridge = task;
 		void task.exited.then((code) => {
@@ -447,7 +565,20 @@ export default function figo(pi: ExtensionAPI): void {
 				const cause = (task.tail(1)[0] ?? "no output").slice(0, 200);
 				const log = join(packRoot || ".", ".figo", "figo.log");
 				note(pi, { title: `figo failed (exit ${code})`, lines: [cause, `log: ${log}`] });
-				statusLine.step("error");
+				if (!stopping && !notifiedFailure) {
+					notifiedFailure = true;
+					alert(`failed: ${cause}`);
+				}
+				failedPack = packRoot;
+				if (ui?.mode === "tui") {
+					// The title carries `figo error`; the footer's figo line goes back
+					// to the mode, and the error card holds the cause.
+					status(undefined);
+				} else {
+					// RPC/headless has no title; keep the error on the status stream.
+					step = "error";
+					statusLine.step("error");
+				}
 				ticker.stop();
 			} else {
 				status(undefined);
@@ -569,6 +700,123 @@ export default function figo(pi: ExtensionAPI): void {
 		handler: (ctx) => setAuto(ctx, !auto),
 	});
 
+	pi.registerCommand("figo-notify", {
+		description: "Turn figo's desktop notifications on or off",
+		handler: async (args, ctx) => {
+			const word = args.trim().toLowerCase();
+			if (word && word !== "on" && word !== "off") {
+				return ctx.ui.notify("Usage: /figo-notify [on|off]", "info");
+			}
+			notifyOn = word ? word === "on" : !notifyOn;
+			ctx.ui.notify(`figo notifications ${notifyOn ? "on" : "off"}`, "info");
+		},
+	});
+
+	/** Read a paused or completed pack through the read-only CLI; no renderer, no model. */
+	async function loadPackStatus(path: string): Promise<any> {
+		const { stdout } = await runFigo(figoCommand(), ["--json", "status", path], {
+			cwd: ui?.cwd ?? process.cwd(),
+			encoding: "utf-8",
+		});
+		const line = String(stdout).trim().split("\n").at(-1) ?? "{}";
+		return (JSON.parse(line) as any).data ?? {};
+	}
+
+	/** Where the run in this pi session stands, from memory (fresher than disk). */
+	function runningStatus() {
+		const snap = statusLine.snapshot();
+		const lines = [
+			"status: running",
+			`phase: ${step || "starting"}`,
+			`time: ${formatElapsed(snap.elapsedMs)}`,
+			`agent cost: $${totalCost().toFixed(2)}`,
+			"next: the run is still going",
+		];
+		if (lastGate !== undefined) lines.push(`gate: ${lastGate ? "passed" : "failed"}`);
+		if (asking) lines.push(`waiting: ${asking.split("\n")[0]}`);
+		if (recentEvents.length) lines.push(`recent: ${recentEvents.join(" · ")}`);
+		lines.push(`pack: ${packRoot || "being created"}`);
+		if (packRoot) lines.push(`log: ${join(packRoot, ".figo", "figo.log")}`);
+		const session = ui?.sessionManager.getSessionFile();
+		if (session) lines.push(`session: ${session}`);
+		return { title: `Figure status: ${pack || "running"}`, lines };
+	}
+
+	/** A paused or completed pack, formatted from `figo status --json`. */
+	function idleStatus(info: any) {
+		const sessions = info.sessions ?? [];
+		const elapsed = sessions.reduce((sum: number, s: any) => sum + (s.elapsed_s ?? 0), 0);
+		const cost = sessions.reduce((sum: number, s: any) => sum + (s.cost_usd ?? 0), 0);
+		const lines = [`status: ${info.status}`, `next: ${info.next}`];
+		if (elapsed) lines.push(`time: ${formatElapsed(elapsed * 1000)}`);
+		if (cost) lines.push(`agent cost: $${cost.toFixed(2)}`);
+		for (const s of sessions) {
+			const gate = s.gate_passed == null ? "" : s.gate_passed ? ", gate passed" : ", gate failed";
+			const spent = s.cost_usd ? `, $${s.cost_usd.toFixed(2)}` : "";
+			lines.push(`${s.phase}: ${Math.round(s.elapsed_s ?? 0)}s${gate}${spent}`);
+		}
+		if (info.gate !== null && info.gate !== undefined) {
+			lines.push(`gate: ${info.gate ? "passed" : "failed"}`);
+		}
+		for (const finding of info.findings ?? []) lines.push(`finding: ${finding}`);
+		if (info.archived) lines.push("archived: yes");
+		for (const [label, value] of [
+			["brief", info.brief],
+			["blueprint", info.blueprint],
+			["render", info.render],
+			["spec", info.spec],
+			["report", info.report],
+			["figure", info.figure],
+			["log", info.log],
+			["session", info.pi_session],
+		]) {
+			if (value) lines.push(`${label}: ${value}`);
+		}
+		for (const path of info.exports ?? []) lines.push(`export: ${path}`);
+		const image = info.render ?? info.blueprint;
+		return {
+			title: `Figure status: ${basename(info.pack || packRoot)}`,
+			lines,
+			images: image ? [image] : undefined,
+		};
+	}
+
+	pi.registerCommand("figo-status", {
+		description: "Show where a figure task stands: /figo-status [pack]",
+		handler: async (args, ctx) => {
+			ui = ctx;
+			let input = unquote(args.trim());
+			if (!input) {
+				if (bridge && packRoot) input = packRoot;
+				else if (paused) input = paused;
+				else {
+					const packs = await catalog.choices("pack");
+					if (!packs.length) return ctx.ui.notify("No figure packs yet.", "info");
+					const labels = packs.map((p) => `${p.label}  ·  ${p.description}`);
+					const picked = await ctx.ui.select("Which pack?", labels);
+					if (picked === undefined) return;
+					input = packs[labels.indexOf(picked)].value;
+				}
+			}
+			const path = resolve(ctx.cwd, input);
+			if (!existsSync(join(path, "pack.json"))) {
+				return ctx.ui.notify(`No pack at ${path}`, "warning");
+			}
+			if (bridge && packRoot && resolve(packRoot) === path) {
+				note(pi, runningStatus());
+				return;
+			}
+			try {
+				note(pi, idleStatus(await loadPackStatus(path)));
+			} catch (error) {
+				ctx.ui.notify(
+					`/figo-status failed: ${error instanceof Error ? error.message : String(error)}`,
+					"error",
+				);
+			}
+		},
+	});
+
 	pi.registerCommand("figo-ask", {
 		description: "Ask about the figure task; a quick model answers without interrupting the agent",
 		handler: async (args, ctx) => {
@@ -580,6 +828,7 @@ export default function figo(pi: ExtensionAPI): void {
 			if (standalone) {
 				statusLine.start("answering your question");
 				ticker.start();
+				updateTitle();
 			} else {
 				status("answering your question");
 			}
@@ -594,10 +843,12 @@ export default function figo(pi: ExtensionAPI): void {
 				if (standalone) {
 					ticker.stop();
 					status(undefined);
+					updateTitle();
 				} else {
 					if (before) status(before);
 					else status(undefined);
 					statusLine.event();
+					updateTitle();
 				}
 			}
 		},
@@ -625,7 +876,13 @@ export default function figo(pi: ExtensionAPI): void {
 		// Manual is the default; its gray indicator also makes the mode visible
 		// before the first run. It is a text setStatus, never an empty clear.
 		showMode(ctx);
+		installFooter(ctx, () => ({
+			mode: auto ? "auto" : "manual",
+			...statusLine.snapshot(),
+		}));
 		paused = pausedPack(ctx);
+		failedPack = "";
+		updateTitle();
 		if (paused) {
 			note(pi, {
 				title: "Figure task paused",
@@ -636,6 +893,7 @@ export default function figo(pi: ExtensionAPI): void {
 	// A running task ends with the session: the child is stopped (the pack keeps
 	// what it reached), and nothing afterwards uses this runtime.
 	pi.on("session_shutdown", () => {
+		if (ui?.mode === "tui") ui.ui.setTitle(baseTitle());
 		live = false;
 		ui = undefined;
 		stopping = true;
@@ -707,6 +965,10 @@ export default function figo(pi: ExtensionAPI): void {
 				title: "Model request failed",
 				lines: ["pi's retries ran out; the phase is still open. Send `continue` to resume it."],
 			});
+			if (!stopping && !notifiedFailure) {
+				notifiedFailure = true;
+				alert("the model request failed; send `continue` to resume");
+			}
 			return;
 		}
 		const { reason } = await bridge.request("before_stop", {});

@@ -34,6 +34,22 @@ test("a silent run turns into waiting, and an event clears it", () => {
 	assert.match(seen.at(-1)!, /spec/);
 });
 
+test("the snapshot carries the same waiting step as the line", () => {
+	let now = 0;
+	const line = new StatusLine(() => {}, () => now);
+	assert.deepEqual(line.snapshot(), { active: false, step: "", elapsedMs: 0 });
+	line.start("spec");
+	now = 6_000;
+	line.tick();
+	assert.deepEqual(line.snapshot(), {
+		active: true,
+		step: "waiting on model",
+		elapsedMs: 6_000,
+	});
+	line.stop();
+	assert.equal(line.snapshot().step, "stopping");
+});
+
 test("an inactive line ignores steps and events", () => {
 	let now = 0;
 	const seen: (string | undefined)[] = [];

@@ -32,7 +32,7 @@ test("the summary is compact and keeps the top three findings", () => {
 		"status: passed",
 		"verdict: passed",
 		"time: 18m55s",
-		"cost: $0.77",
+		"agent cost: $0.77",
 		"report: packs/x/report.md",
 		"finding: a",
 		"finding: b",

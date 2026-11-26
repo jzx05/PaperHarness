@@ -146,7 +146,9 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     assert any(line.startswith("time: ") for line in summary["lines"])
     assert any(line.startswith("error: ") for line in summary["lines"])
     (pack,) = (home / "packs").iterdir()
-    assert (pack / "notes" / "brief.md").read_text(encoding="utf-8") == "# Brief\n"
+    assert (pack / "notes" / "brief.md").read_text(
+        encoding="utf-8"
+    ) == "# Brief\n\n## Assumptions\n\n- None\n"
     assert not (pack.parent / "outside.txt").exists()
     (result,) = pack.glob(".figo/runs/*/result.json")
     record = json.loads(result.read_text(encoding="utf-8"))
@@ -334,9 +336,14 @@ def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:  # noqa
     assert exited is not None and exited < 8.0
 
 
-def test_escaping_a_question_cancels_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_escape_asks_before_cancelling_and_keep_waiting_reopens(
+    tmp_path: Path, home: Path
+) -> None:  # noqa: F811
     running = Pi(tmp_path)
     waiting, statuses, notes = False, [], []
+    question_title = None
+    question_again = False
+    kept = False
     try:
         running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
         for event in running.events():
@@ -344,13 +351,33 @@ def test_escaping_a_question_cancels_the_run(tmp_path: Path, home: Path) -> None
                 statuses.append(event["statusText"])
                 waiting = waiting or "waiting for you" in event["statusText"]
             if event.get("method") == "select":
-                running.send(
-                    {
-                        "type": "extension_ui_response",
-                        "id": event["id"],
-                        "cancelled": True,
-                    }
-                )
+                title = event.get("title")
+                if title == "Cancel the whole run?":
+                    # First Escape: keep the run and reopen the same question.
+                    if not kept:
+                        kept = True
+                        value = "Keep waiting"
+                    else:
+                        value = "Cancel run"
+                    running.send(
+                        {
+                            "type": "extension_ui_response",
+                            "id": event["id"],
+                            "value": value,
+                        }
+                    )
+                else:
+                    if question_title is None:
+                        question_title = title
+                    elif title == question_title:
+                        question_again = True
+                    running.send(
+                        {
+                            "type": "extension_ui_response",
+                            "id": event["id"],
+                            "cancelled": True,
+                        }
+                    )
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
                 notes.append(entry["data"])
@@ -359,6 +386,11 @@ def test_escaping_a_question_cancels_the_run(tmp_path: Path, home: Path) -> None
     finally:
         running.close()
     assert waiting
+    assert kept, "Escape did not ask before cancelling"
+    assert question_again, "Keep waiting did not reopen the question"
+    # The body note is written once, not again on the reopened dialog.
+    head = question_title.split("\n")[0]
+    assert sum(note["title"] == head for note in notes) <= 1
     assert any(note["title"] == "Cancelled" for note in notes)
     (pack,) = (home / "packs").iterdir()
     assert not (pack / "figure_spec.json").exists()
@@ -748,6 +780,74 @@ def test_figo_commands_run_from_pi_and_ask_before_acting(
         assert declined["lines"] == ["The user declined."]
     finally:
         pi.close()
+
+
+def test_status_while_running_shows_the_phase_and_cost(
+    tmp_path: Path, home: Path
+) -> None:  # noqa: F811
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    note = None
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        asked = False
+        for event in running.events():
+            if (
+                not asked
+                and event.get("method") == "setStatus"
+                and "spec" in event.get("statusText", "")
+            ):
+                asked = True
+                running.send(
+                    {
+                        "id": "s",
+                        "type": "prompt",
+                        "message": "/figo-status",
+                        "streamingBehavior": "steer",
+                    }
+                )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note" and entry["data"][
+                "title"
+            ].startswith("Figure status:"):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    assert "status: running" in note["lines"]
+    assert any(line.startswith("phase: ") for line in note["lines"])
+    assert any(line.startswith("time: ") for line in note["lines"])
+    assert any(line.startswith("agent cost: ") for line in note["lines"])
+    assert any(line.startswith("pack: ") for line in note["lines"])
+
+
+def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = _paper(tmp_path, "--no-ask")
+    try:
+        running.until_figo_exits()
+        (pack,) = (home / "packs").iterdir()
+        running.send({"id": "s", "type": "prompt", "message": f"/figo-status {pack}"})
+        note = None
+        for event in running.events():
+            entry = event.get("entry") or {}
+            if (
+                entry.get("customType") == "figo-note"
+                and entry["data"]["title"] == f"Figure status: {pack.name}"
+            ):
+                note = entry["data"]
+                break
+    finally:
+        running.close()
+    assert note is not None
+    assert any(line.startswith("status: ") for line in note["lines"])
+    assert any(line.startswith("next: ") for line in note["lines"])
+    assert any(line.startswith("log: ") for line in note["lines"])
 
 
 @pytest.mark.parametrize(
