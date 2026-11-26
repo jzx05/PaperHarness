@@ -55,6 +55,17 @@ def test_figo_commands_and_choices_print_json(isolated_home, capsys) -> None:
         main(["choices", "nothing"])
 
 
+def test_archive_hides_a_pack_from_the_picker(isolated_home, make_pack, capsys) -> None:
+    pack = make_pack()
+    assert main(["--json", "archive", str(pack.root)]) == 0
+    data = json.loads((pack.root / "pack.json").read_text(encoding="utf-8"))
+    assert data["archived"] is True
+    capsys.readouterr()
+    assert main(["--json", "choices", "pack"]) == 0
+    choices = json.loads(capsys.readouterr().out)
+    assert str(pack.root) not in [choice["value"] for choice in choices]
+
+
 def test_a_command_reports_markdown_in_a_terminal_and_json_for_pi(
     isolated_home, capsys
 ) -> None:

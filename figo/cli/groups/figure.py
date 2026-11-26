@@ -1,8 +1,8 @@
-"""``figo new`` and ``figo resume``: run a pack to delivery.
+"""``figo new``, ``figo resume``, and ``figo status``: run or inspect a pack.
 
-pi runs these as ``/figo-paper`` (figo then speaks the bridge protocol, see
-:mod:`figo.planner.pi`); a terminal cannot run them. Exit codes report the
-environment's judgement,
+pi runs ``new`` and ``resume`` as ``/figo-paper`` (figo then speaks the bridge
+protocol, see :mod:`figo.planner.pi`); a terminal cannot run those. ``status``
+is read-only and works anywhere. Exit codes report the environment's judgement,
 never the agent's claim: 0 when the figure passed the gate (or the run stopped
 after the spec as asked), 1 otherwise.
 """
@@ -111,6 +111,12 @@ def register(commands: Any) -> None:
     _run_options(resume)
     resume.set_defaults(handler=_resume, runs_in_pi=True)
 
+    status = commands.add_parser(
+        "status", help="show where a pack stands, without running it"
+    )
+    status.add_argument("pack", type=Path)
+    status.set_defaults(handler=_status)
+
 
 def _run_options(parser: Any) -> None:
     """Options of commands that run agent sessions."""
@@ -198,6 +204,34 @@ def _resume(args: argparse.Namespace) -> int:
         return _run(args, pack, agent, renderer, images)
 
 
+def _status(args: argparse.Namespace) -> int:
+    """Read-only: the same progress a resume would show, plus the delivery."""
+    pack = Pack.open(args.pack)
+    progress = pipeline.progress(pack)
+    result = pack.result
+    verdict = result.get("verdict") or {}
+    info: dict[str, Any] = {
+        "pack": str(pack.root),
+        "status": pack.status,
+        "next": progress["next"],
+        "sessions": progress["sessions"],
+        "brief": progress.get("brief"),
+        "blueprint": progress.get("blueprint"),
+        "render": progress.get("render"),
+        "spec": str(pack.spec_path) if pack.spec_path.is_file() else None,
+        "report": str(pack.report_path) if pack.report_path.is_file() else None,
+        "figure": str(pack.source_path) if pack.source_path.is_file() else None,
+        "exports": [str(pack.root / name) for name in result.get("exports") or []],
+        "gate": verdict.get("passed"),
+        "findings": [item.get("message") for item in verdict.get("findings") or []][:3],
+        "log": str(pack.state_dir / "figo.log"),
+        "pi_session": pack.meta.get("pi_session"),
+        "archived": bool(pack.meta.get("archived")),
+    }
+    show(fields(info), info)
+    return 0
+
+
 def _run(
     args: argparse.Namespace,
     pack: Pack,
@@ -244,7 +278,12 @@ def _run(
 
 def _summary(pack: Pack, status: str) -> dict[str, Any]:
     """Where a run ended and what to do next."""
-    summary: dict[str, Any] = {"pack": str(pack.root), "status": status}
+    summary: dict[str, Any] = {
+        "pack": str(pack.root),
+        "status": status,
+        "elapsed_s": round(sum(s.get("elapsed_s") or 0 for s in pack.sessions), 1),
+        "cost_usd": round(sum(s.get("cost_usd") or 0 for s in pack.sessions), 4),
+    }
     if status == "new":
         summary["error"] = (
             f"the spec session ended without a frozen spec; see {pack.runs_dir}. "
@@ -266,6 +305,7 @@ def _summary(pack: Pack, status: str) -> dict[str, Any]:
             agent_finish=(result["agent_finish"] or {}).get("status"),
             blueprint=pack.chosen,
             copied_to=result["copied_to"],
+            findings=[item["message"] for item in verdict.get("findings", [])[:3]],
         )
         if status == "needs_decision":
             summary["next"] = (

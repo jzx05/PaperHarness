@@ -11,7 +11,7 @@
 
 import { readFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { AutocompleteItem } from "@earendil-works/pi-tui";
+import { Text, type AutocompleteItem } from "@earendil-works/pi-tui";
 import type { Action, Arg, Catalog, Choice, Group } from "./catalog.ts";
 import { split, unquote } from "./args.ts";
 import { detach, Job, type Outcome } from "./jobs.ts";
@@ -315,6 +315,31 @@ export class FigoCommands {
 					mimeType: "image/png",
 				}));
 				return { content: [{ type: "text" as const, text }, ...images], details: undefined, isError: outcome.code !== 0 && outcome.code !== null };
+			},
+			renderCall(args: any, theme, context) {
+				const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+				const rest = Array.isArray(args.args) ? args.args.join(" ") : "";
+				text.setText(
+					theme.fg("toolTitle", theme.bold("figo ")) +
+						theme.fg("muted", `${args.command ?? ""}${rest ? ` ${rest}` : ""}`),
+				);
+				return text;
+			},
+			renderResult(result, { expanded, isPartial }, theme, context) {
+				const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+				if (isPartial) {
+					text.setText(theme.fg("warning", "working…"));
+					return text;
+				}
+				const full = (result.content ?? [])
+					.flatMap((part: any) => (part.type === "text" && part.text ? [part.text] : []))
+					.join("\n")
+					.trim();
+				const line = full.split("\n")[0] || (context.isError ? "failed" : "done");
+				text.setText(
+					theme.fg(context.isError ? "error" : "dim", expanded ? full || line : line),
+				);
+				return text;
 			},
 		});
 	}
