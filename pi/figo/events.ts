@@ -39,6 +39,12 @@ export interface Summary {
 	gate?: { passed: boolean };
 	elapsed_s?: number;
 	cost_usd?: number;
+	error?: string;
+	next?: string;
+	exports?: string[];
+	figure?: string;
+	poster?: string;
+	image?: string;
 	report?: string;
 	findings?: string[];
 }
@@ -51,6 +57,14 @@ export function summaryNote(data: Summary): Note {
 		lines.push(`time: ${formatElapsed(data.elapsed_s * 1000)}`);
 	}
 	if (data.cost_usd !== undefined) lines.push(`cost: $${data.cost_usd.toFixed(2)}`);
+	if (data.error) lines.push(`error: ${data.error}`);
+	if (data.next) lines.push(`next: ${data.next}`);
+	const files = data.exports?.length
+		? data.exports
+		: [data.figure, data.poster, data.image].filter(
+				(path): path is string => Boolean(path),
+			);
+	if (files.length) lines.push(`files: ${files.join(", ")}`);
 	if (data.report) lines.push(`report: ${data.report}`);
 	for (const finding of (data.findings ?? []).slice(0, 3)) {
 		lines.push(`finding: ${finding}`);

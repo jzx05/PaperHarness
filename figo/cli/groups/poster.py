@@ -50,6 +50,7 @@ def _fill(args: argparse.Namespace) -> int:
     bridge.request("pack", {"pack": str(run.root), "progress": {"status": "filling"}})
     with open_renderer() as renderer:
         outcome = fill_session(run, renderer, events=bridge.event)
+    picture = run.revision(outcome["rounds"]) / "poster.png"
     summary = {
         "status": "passed" if outcome["passed"] else "failed",
         "run": str(run.root),
@@ -59,12 +60,12 @@ def _fill(args: argparse.Namespace) -> int:
         "cost_usd": round(
             (outcome.get("planner_stats") or {}).get("total_cost_usd") or 0, 4
         ),
+        "poster": str(picture),
         "next": f'`figo poster print "{run.root}"` prints it',
         "findings": outcome["findings"][:10],
     }
     if bridge is not None:
         bridge.notify("summary", summary)
-    picture = run.revision(outcome["rounds"]) / "poster.png"
     show(fields(summary), summary, images=[picture] if picture.is_file() else [])
     return 0 if outcome["passed"] else 1
 

@@ -2,6 +2,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { summaryNote } from "../events.ts";
 
+test("the summary keeps the reason, the next step, and the files", () => {
+	const note = summaryNote({
+		status: "new",
+		error: "the spec session ended without a frozen spec",
+		next: "run /figo-paper again",
+		exports: ["exports/figure.pdf", "exports/figure.png"],
+		findings: [],
+	});
+	assert.deepEqual(note.lines, [
+		"status: new",
+		"error: the spec session ended without a frozen spec",
+		"next: run /figo-paper again",
+		"files: exports/figure.pdf, exports/figure.png",
+	]);
+});
+
 test("the summary is compact and keeps the top three findings", () => {
 	const note = summaryNote({
 		status: "passed",

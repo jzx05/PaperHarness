@@ -47,6 +47,7 @@ function waitingFor(step: string): string {
 /** The status line's state machine; the extension gives it the setter. */
 export class StatusLine {
 	private state: StatusState = { step: "", startedAt: 0, lastEventAt: 0, cost: 0 };
+	private active = false;
 	private readonly set: (text: string | undefined) => void;
 	private readonly now: () => number;
 
@@ -57,33 +58,39 @@ export class StatusLine {
 
 	start(step: string): void {
 		const now = this.now();
+		this.active = true;
 		this.state = { step, startedAt: now, lastEventAt: now, cost: 0 };
 		this.tick();
 	}
 
 	step(text: string): void {
+		if (!this.active) return;
 		this.state.step = text;
 		this.state.waiting = undefined;
 		this.tick();
 	}
 
 	event(): void {
+		if (!this.active) return;
 		this.state.lastEventAt = this.now();
 		this.state.waiting = undefined;
 		this.tick();
 	}
 
 	waiting(text: string | undefined): void {
+		if (!this.active) return;
 		this.state.waiting = text;
 		this.tick();
 	}
 
 	cost(usd: number): void {
+		if (!this.active) return;
 		this.state.cost = usd;
 		this.tick();
 	}
 
 	tick(): void {
+		if (!this.active) return;
 		const now = this.now();
 		const waiting =
 			this.state.waiting ??
@@ -94,6 +101,7 @@ export class StatusLine {
 	}
 
 	clear(): void {
+		this.active = false;
 		this.state = { step: "", startedAt: 0, lastEventAt: 0, cost: 0 };
 		this.set(undefined);
 	}

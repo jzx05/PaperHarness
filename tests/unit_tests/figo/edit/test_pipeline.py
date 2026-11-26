@@ -1,47 +1,68 @@
-"""The edit flow announces its long steps before they run."""
+"""The edit flow announces its long steps and says where it ended."""
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from figo.edit import pipeline as edit_flow
-from figo.session.events import enter, leave
+
+
+def _events() -> list[tuple[str, dict]]:
+    return []
 
 
 def test_reconstruct_announces_its_stage(monkeypatch, tmp_path) -> None:
     seen: list[tuple[str, dict]] = []
 
     def reconstruct(pack, events):
-        enter(events, "reconstruct")
-        leave(events, "reconstruct")
-        return {}
+        return {"svg_status": "passed", "report": "r.md"}
 
     monkeypatch.setattr(edit_flow, "_reconstruct", reconstruct)
-    edit_flow.run(
+    summary = edit_flow.run(
         SimpleNamespace(root=tmp_path),
         asker=None,
         svg_only=True,
         events=lambda kind, data: seen.append((kind, data)),
     )
 
-    assert ("stage", {"stage": "reconstruct"}) in seen
-    assert ("stage", {"stage": "reconstruct", "done": True}) in seen
+    assert seen[0] == ("stage", {"stage": "reconstruct"})
+    assert seen[-1] == ("stage", {"stage": "reconstruct", "done": True})
+    assert summary["status"] == "passed"
 
 
 def test_revise_announces_its_stage(monkeypatch, tmp_path) -> None:
     seen: list[tuple[str, dict]] = []
 
     def revise(pack, asker, events, request):
-        enter(events, "edit")
-        leave(events, "edit")
-        return {}
+        return {"kept": 1, "image": "rounds/1/1.png"}
 
     monkeypatch.setattr(edit_flow, "_revise", revise)
-    edit_flow.run(
+    summary = edit_flow.run(
         SimpleNamespace(root=tmp_path),
         asker=None,
         events=lambda kind, data: seen.append((kind, data)),
     )
 
-    assert ("stage", {"stage": "edit"}) in seen
-    assert ("stage", {"stage": "edit", "done": True}) in seen
+    assert seen[0] == ("stage", {"stage": "edit"})
+    assert seen[-1] == ("stage", {"stage": "edit", "done": True})
+    assert summary["status"] == "edited"
+
+
+def test_a_failing_stage_is_still_closed(monkeypatch, tmp_path) -> None:
+    seen: list[tuple[str, dict]] = []
+
+    def reconstruct(pack, events):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(edit_flow, "_reconstruct", reconstruct)
+    with pytest.raises(RuntimeError, match="boom"):
+        edit_flow.run(
+            SimpleNamespace(root=tmp_path),
+            asker=None,
+            svg_only=True,
+            events=lambda kind, data: seen.append((kind, data)),
+        )
+
+    assert ("stage", {"stage": "reconstruct", "done": True}) in seen
