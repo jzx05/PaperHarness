@@ -350,6 +350,19 @@ def test_resuming_a_pack_goes_back_to_its_session(tmp_path: Path, home: Path) ->
                 "message": f"/figo-paper {pack} --no-ask --stop-after-spec",
             }
         )
+        for event in pi.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                pi.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Resume",
+                    }
+                )
+                break
         pi.until_figo_exits()
         back = pi.call({"id": "s3", "type": "get_state"})["data"]
     finally:
@@ -377,6 +390,17 @@ def test_a_pack_without_its_session_opens_with_a_recap(
         )
         titles = []
         for event in pi.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                pi.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Resume",
+                    }
+                )
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
                 titles.append(entry["data"]["title"])
@@ -385,6 +409,166 @@ def test_a_pack_without_its_session_opens_with_a_recap(
     finally:
         pi.close()
     assert titles[0] == "Where this task stands"
+
+
+def test_starting_new_leaves_the_old_pack(tmp_path: Path, home: Path) -> None:
+    first = _paper(tmp_path, "--no-ask")
+    try:
+        first.until_figo_exits()
+    finally:
+        first.close()
+    (old,) = (home / "packs").iterdir()
+    before = (old / "pack.json").read_bytes()
+
+    running = Pi(tmp_path)
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {old} --no-ask --stop-after-spec",
+            }
+        )
+        for event in running.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Start new",
+                    }
+                )
+            elif event.get("method") == "input":
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": str(IDEA),
+                    }
+                )
+            if _figo_exited(event):
+                break
+    finally:
+        running.close()
+    assert (old / "pack.json").read_bytes() == before
+    assert len(list((home / "packs").iterdir())) == 2
+
+
+def test_archiving_from_the_picker_hides_the_pack(tmp_path: Path, home: Path) -> None:
+    first = _paper(tmp_path, "--no-ask")
+    try:
+        first.until_figo_exits()
+    finally:
+        first.close()
+    (pack,) = (home / "packs").iterdir()
+
+    running = Pi(tmp_path)
+    archived = False
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {pack} --no-ask",
+            }
+        )
+        for event in running.events():
+            if (
+                event.get("method") == "select"
+                and event.get("title") == "Continue this pack?"
+            ):
+                running.send(
+                    {
+                        "type": "extension_ui_response",
+                        "id": event["id"],
+                        "value": "Archive",
+                    }
+                )
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                archived = archived or entry["data"]["title"] == "Pack archived"
+            if archived:
+                break
+    finally:
+        running.close()
+    data = json.loads((pack / "pack.json").read_text(encoding="utf-8"))
+    assert data["archived"] is True
+
+
+def test_a_failed_figo_shows_one_line(tmp_path: Path, home: Path) -> None:
+    real = ROOT / ".venv" / "bin" / "figo"
+    script = tmp_path / "failing.sh"
+    script.write_text(
+        "\n".join(
+            [
+                "#!/bin/sh",
+                'case "$1" in',
+                f'  commands|choices) exec "{real}" "$@";;',
+                "esac",
+                "echo boom >&2",
+                "exit 1",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+
+    running = Pi(tmp_path, env={"FIGO_BIN": str(script)})
+    failed, statuses = None, []
+    try:
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                if entry["data"]["title"].startswith("figo failed"):
+                    failed = entry["data"]
+            if failed and any("error" in text for text in statuses):
+                break
+    finally:
+        running.close()
+    assert failed is not None
+    assert failed["title"] == "figo failed (exit 1)"
+    assert failed["lines"][0] == "boom"
+    assert failed["lines"][1].startswith("log:")
+
+
+def test_one_run_at_a_time(tmp_path: Path, home: Path) -> None:
+    running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
+    warned = False
+    try:
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
+        started = False
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                if not started:
+                    started = True
+                    running.send(
+                        {
+                            "id": "2",
+                            "type": "prompt",
+                            "message": f"/figo-paper {IDEA}",
+                            "streamingBehavior": "steer",
+                        }
+                    )
+            if event.get("method") == "notify":
+                warned = warned or "A figure task is running" in json.dumps(event)
+            if warned:
+                break
+    finally:
+        running.close()
+    assert warned
 
 
 def test_a_task_cut_off_by_quitting_pi_is_paused_and_its_pack_kept(
