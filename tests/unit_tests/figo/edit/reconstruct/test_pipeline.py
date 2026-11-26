@@ -47,6 +47,7 @@ def test_the_image_is_reconstructed_in_its_own_face(
 ) -> None:
     out = run(tmp_path, layout(font="sans"), capsys, offline)
     assert out["code"] == 0 and out["svg_status"] == "passed"
+    assert Path(out["pack"]).parent == isolated_home / "packs" / "edit"
     svg = EditPack.open(Path(out["pack"]))
     root = svg.root / "svg" / "v0"
     assert out["svg_pack"] == str(root)

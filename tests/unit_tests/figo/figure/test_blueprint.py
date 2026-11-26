@@ -17,7 +17,6 @@ from figo.figure.blueprint import (
     compose_prompt,
     make_candidates,
     prompt_record,
-    structure_prompt,
     system_prompt,
 )
 from figo.figure.layout import Layout, layout_problems
@@ -474,39 +473,12 @@ def test_a_user_prompt_holds_the_direction_the_sketch_request_and_the_style() ->
     assert "font size" not in prompt.casefold()
 
 
-def test_the_structure_block_names_every_component_once_and_every_connection() -> None:
+def test_the_structure_block_is_not_sent_to_the_image_model() -> None:
     spec = FigureSpec.model_validate(DEMO_SPEC)
-    block = structure_prompt(spec)
-    assert block.startswith("STRUCTURE")
-    assert "each label once" in block.casefold()
-    for component in spec.components:
-        assert f"- {component.label} ({component.kind})" in block
-    labels = {item.id: item.label for item in (*spec.components, *spec.groups)}
-    for relation in spec.relations:
-        assert (
-            f"- {labels.get(relation.source, relation.source)} -> "
-            f"{labels.get(relation.target, relation.target)}"
-        ) in block
-    prompt = compose_prompt("A diagram.", structure=block)
-    assert prompt.endswith(block)
-
-
-def test_the_structure_block_leaves_latex_out_of_the_image_prompt() -> None:
-    data = json.loads(json.dumps(DEMO_SPEC))
-    data["components"][0]["label"] = "Observation $x_t$"
-    block = structure_prompt(FigureSpec.model_validate(data))
-    assert "Observation" in block
-    assert "$" not in block
-
-
-def test_a_candidate_prompt_ends_with_the_structure_from_its_spec(
-    make_pack, fake_image_model
-) -> None:
-    pack = make_pack(DEMO_SPEC)
-    spec = load_spec(pack.spec_path)
-    make_candidates(pack, spec, _settings())
-    assert fake_image_model
-    assert fake_image_model[0]["prompt"].endswith(structure_prompt(spec))
+    prompt = compose_prompt("A diagram.")
+    assert "STRUCTURE" not in prompt
+    assert "- Observation" not in prompt
+    assert spec.components  # the spec still exists for the later SVG gate
 
 
 def test_compiling_skips_labels_the_blueprint_lacks_and_ignores_misread_widths() -> (

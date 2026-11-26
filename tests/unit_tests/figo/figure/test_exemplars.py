@@ -210,7 +210,8 @@ def test_the_users_own_style_wins_over_the_shared_one(
     tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
     tools.induce_style([Induction(**_induction())])
     choose_references(pack, None)  # no asker: the recommended figure
-    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    spec = load_spec(pack.spec_path)
+    make_candidates(pack, spec, _settings())
     (call,) = fake_image_model
     assert "Where looks differ, follow this order" in call["prompt"]
     assert call["prompt"].rstrip().endswith("the rules you were given.")
@@ -390,6 +391,8 @@ def test_the_user_may_take_no_reference_picture(
     # Each figure's option names its picture by absolute path, to open it.
     for option, image in zip(question.options, question.images, strict=False):
         assert Path(image).is_absolute() and option.endswith(f" {image}")
+    # The picture picker numbers the rows; the option itself must not number again.
+    assert not question.options[0].startswith("1:")
     assert question.images[0].endswith("set-1-1.png")
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["reference"] is None
