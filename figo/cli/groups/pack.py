@@ -16,7 +16,7 @@ from figo.figure.pack import Pack
 
 PACK = Arg("pack", "Which pack?", source="pack")
 HELP = {
-    "pack": "one pack: check it with the gate, decide on it, export it, keep a favorite"
+    "pack": "one pack: check it, decide on it, export it, keep a favorite, or archive it"
 }
 ACTIONS = (
     Action("pack", "check", ("check",), "judge the pack's current figure.svg with the gate",
@@ -32,6 +32,8 @@ ACTIONS = (
            (PACK, Arg("candidate", "Which candidate? (none: the blueprint, else the figure)",
                       source="candidate", required=False)),
            level="confirm", effect="adds the image to preferences/ (style references)"),
+    Action("pack", "archive", ("archive",),
+           "hide a pack from the picker; its files stay where they are", (PACK,)),
 )  # fmt: skip
 
 
@@ -71,6 +73,12 @@ def register(commands: Any) -> None:
     )
     check.add_argument("pack", type=Path)
     check.set_defaults(handler=_check)
+
+    archive = commands.add_parser(
+        "archive", help="hide a pack from the picker; its files stay where they are"
+    )
+    archive.add_argument("pack", type=Path)
+    archive.set_defaults(handler=_archive)
 
 
 def _decide(args: argparse.Namespace) -> int:
@@ -148,3 +156,11 @@ def _check(args: argparse.Namespace) -> int:
     show("\n\n".join(filter(None, [head, findings])), summary,
          images=[render] if render.is_file() else [])  # fmt: skip
     return 0 if verdict.passed else 1
+
+
+def _archive(args: argparse.Namespace) -> int:
+    pack = Pack.open(args.pack)
+    pack.update(archived=True)
+    summary = {"pack": str(pack.root), "archived": True}
+    show(f"Archived {pack.root.name}; its files are unchanged.", summary)
+    return 0

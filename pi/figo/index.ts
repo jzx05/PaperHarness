@@ -9,9 +9,11 @@
 // (after_edit), and the agent may settle only when figo's gate lets it
 // (before_stop), each on one of pi's events.
 
+import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { split, unquote } from "./args.ts";
@@ -50,6 +52,8 @@ function figoCommand(): string {
 	const venv = join(ROOT, ".venv", "bin", "figo");
 	return existsSync(venv) ? venv : "figo";
 }
+
+const runFigo = promisify(execFile);
 
 /** The review's JSON array of points (figo/figure/review.py) as a Markdown list; any other answer as it is. */
 function bullets(text: string): string {
@@ -317,6 +321,19 @@ export default function figo(pi: ExtensionAPI): void {
 			if (before) status(before);
 			else status(undefined);
 			statusLine.event();
+		}
+	}
+
+	/** Hide a pack from the picker; its files stay where they are. */
+	async function archivePack(ctx: ExtensionContext, path: string): Promise<void> {
+		try {
+			await runFigo(figoCommand(), ["archive", path]);
+			note(pi, { title: "Pack archived", lines: [path] });
+		} catch (error) {
+			ctx.ui.notify(
+				`Could not archive ${path}: ${error instanceof Error ? error.message : String(error)}`,
+				"error",
+			);
 		}
 	}
 
