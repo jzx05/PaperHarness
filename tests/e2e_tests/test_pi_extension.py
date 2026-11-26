@@ -221,10 +221,12 @@ def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
     finally:
         running.close()
     assert any(note["title"] == "figo mode: auto" for note in notes)
-    assert any("auto mode on" in text for text in statuses)
+    auto_status = next(text for text in statuses if "auto mode on" in text)
+    manual_status = next(text for text in statuses if "manual mode on" in text)
+    assert "(f2 to cycle)" in auto_status
+    assert "(f2 to cycle)" in manual_status
     assert not dialogs, "auto mode opened a dialog"
     assert any(note["title"] == "Auto answer" for note in notes)
-    assert any("manual mode on" in text for text in statuses)
 
 
 def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:  # noqa: F811
