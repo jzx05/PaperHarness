@@ -56,7 +56,7 @@ export function summaryNote(data: Summary): Note {
 	if (data.elapsed_s !== undefined) {
 		lines.push(`time: ${formatElapsed(data.elapsed_s * 1000)}`);
 	}
-	if (data.cost_usd !== undefined) lines.push(`cost: $${data.cost_usd.toFixed(2)}`);
+	if (data.cost_usd !== undefined) lines.push(`agent cost: $${data.cost_usd.toFixed(2)}`);
 	if (data.error) lines.push(`error: ${data.error}`);
 	if (data.next) lines.push(`next: ${data.next}`);
 	const files = data.exports?.length

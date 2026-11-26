@@ -97,17 +97,26 @@ export function note(pi: ExtensionAPI, value: Note): void {
 const TYPE = "Type an answer…";
 const DONE = "Done: take the recommendations for the rest";
 
-/** Put one question to the user. Escape takes the recommendation.
+/** Put one question to the user. Escape returns `{cancel}`; the caller decides
+ * whether that cancels the run, and may reopen the question without showing
+ * the same transcript notes again.
  *
  * The dialog holds only the question's first paragraph: one taller than the
  * screen can be neither scrolled nor answered. What follows it (the brief to
  * confirm, say) goes into the transcript, which scrolls, and an answer to such
  * a question is typed in the multi-line editor. */
-export async function ask(pi: ExtensionAPI, ctx: ExtensionContext, q: Question): Promise<Reply> {
+export async function ask(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	q: Question,
+	options: { notes?: boolean } = {},
+): Promise<Reply> {
 	const [head, ...rest] = q.question.split(/\n\s*\n/);
 	const body = rest.join("\n\n").trim();
-	if (body) note(pi, { title: head, markdown: body });
-	if (q.images.length) note(pi, { title: q.images.length > 1 ? "Candidates" : "Picture", images: q.images });
+	if (options.notes !== false) {
+		if (body) note(pi, { title: head, markdown: body });
+		if (q.images.length) note(pi, { title: q.images.length > 1 ? "Candidates" : "Picture", images: q.images });
+	}
 	const reply = q.reply ?? "any";
 	const title = q.why ? `${head}\n${q.why}` : head;
 	if (reply === "text") {
