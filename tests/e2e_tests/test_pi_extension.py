@@ -107,8 +107,12 @@ def pi(tmp_path: Path, home: Path) -> Iterator[Pi]:
 
 
 def _figo_exited(event: dict) -> bool:
-    """The extension clears its status line once figo is gone."""
-    return event.get("method") == "setStatus" and "statusText" not in event
+    """The extension clears the run's status line once figo is gone."""
+    return (
+        event.get("method") == "setStatus"
+        and event.get("statusKey") == "figo-run"
+        and "statusText" not in event
+    )
 
 
 def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
@@ -182,10 +186,13 @@ def test_the_status_line_ticks_while_the_model_waits(
 def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:  # noqa: F811
     running = Pi(tmp_path)
     notes: list[dict] = []
+    statuses: list[str] = []
     dialogs: list[str] = []
     try:
         running.send({"id": "mode", "type": "prompt", "message": "/figo-mode auto"})
         for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
                 notes.append(entry["data"])
@@ -193,6 +200,8 @@ def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
                     break
         running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
         for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
             if event.get("method") in ("select", "input"):
                 dialogs.append(event["method"])
             entry = event.get("entry") or {}
@@ -200,11 +209,22 @@ def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
                 notes.append(entry["data"])
             if _figo_exited(event):
                 break
+        running.send({"id": "manual", "type": "prompt", "message": "/figo-mode manual"})
+        for event in running.events():
+            if event.get("method") == "setStatus" and event.get("statusText"):
+                statuses.append(event["statusText"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+                if entry["data"]["title"] == "figo mode: manual":
+                    break
     finally:
         running.close()
     assert any(note["title"] == "figo mode: auto" for note in notes)
+    assert any("auto mode on" in text for text in statuses)
     assert not dialogs, "auto mode opened a dialog"
     assert any(note["title"] == "Auto answer" for note in notes)
+    assert any("manual mode on" in text for text in statuses)
 
 
 def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:  # noqa: F811
@@ -223,7 +243,8 @@ def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) ->
         running.close()
     assert not any(re.search(r"\d{4,}h", text) for text in statuses)
     assert not any("waiting on model" in text for text in statuses)
-    assert all("answering your question" in text for text in statuses)
+    assert any("answering your question" in text for text in statuses)
+    assert any("manual mode on" in text for text in statuses)
 
 
 def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811

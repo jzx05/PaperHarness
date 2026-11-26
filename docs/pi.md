@@ -43,7 +43,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和画图过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、最新渲染图、下一步） |
 | `/figo-edit <图片 \| 编辑包>` | 以图编辑图（M10，[edit.md](edit.md)）：先问只改图、只转 SVG 还是改完再转。改图时问你改什么，agent 在 `plan` 阶段把要求整理成计划（不清楚就问你，复述和编号区域图给你确认），gpt-image 按计划画一张（没过检查自动重画），你决定保留还是丢弃；可以一轮接一轮改，也能撤销上一次。转 SVG 时由 agent 在 `reconstruct` 阶段照原图还原，全自动，结果在编辑包的 `svg/v<N>/`。给编辑包（`packs/<日期>-edit-<名字>`）就在最新版本上接着改 |
 | `/figo-ask <问题>` | 旁路提问：用另一个快速模型（Sonnet 5.5）立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它 |
-| `/figo-mode [auto\|manual]` | 回答 figo 的问题：`auto` 直接采用推荐答案，并写一条 `Auto answer: 问题 → 答案`；`manual`（默认）等你回答。`auto` 不自动执行 decide、archive 或 `/figo-stop`，也不绕过 gate |
+| `/figo-mode [auto\|manual]` | 回答 figo 的问题：`auto` 直接采用推荐答案，并写一条 `Auto answer: 问题 → 答案`；`manual`（默认）等你回答。footer 一直显示模式：`manual` 是灰色 `⏸ manual mode on`，`auto` 是黄色 `⏵⏵ auto mode on (alt+m to cycle)`；`alt+m` 切换（pi 的 `shift+tab` 已用于 thinking level）。`auto` 不自动执行 decide、archive 或 `/figo-stop`，也不绕过 gate |
 | `/figo-stop` | 停下正在跑的：画图任务、后台命令、脱离 pi 跑的评测批次；同时有几个时让你选。素材包和评测都能接着跑 |
 | `/figo-pack` | 一个素材包：`check`（用门槛重新判）、`decide`（采用或不采用）、`favorite`（收藏图） |
 | `/figo-Editer` | 修改阶段用的 gpt-image 模型（`[[edit.models]]`）：`show`、`use`，和 `/figo-Imager` 一样 |

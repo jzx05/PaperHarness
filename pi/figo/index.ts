@@ -145,7 +145,7 @@ export default function figo(pi: ExtensionAPI): void {
 	/** A pack whose task stopped with the pi that ran it; /figo-paper continues it. */
 	let paused: string | undefined;
 
-	const statusLine = new StatusLine((text) => ui?.ui.setStatus("figo", text));
+	const statusLine = new StatusLine((text) => ui?.ui.setStatus("figo-run", text));
 	const ticker = new Ticker(1000, () => statusLine.tick());
 
 	/** Show a step, and keep the model's view of the task in sync. */
@@ -159,6 +159,29 @@ export default function figo(pi: ExtensionAPI): void {
 	const refreshCost = () => statusLine.cost(totalCost());
 	const runElapsed = () =>
 		runStartedAt ? (Date.now() - runStartedAt) / 1000 : 0;
+
+	const MODE_STATUS = "figo-mode";
+
+	/** Show the footer's mode indicator: gray manual, yellow auto. */
+	function showMode(ctx: ExtensionContext): void {
+		const text = auto
+			? ctx.ui.theme.fg("warning", "⏵⏵ auto mode on (alt+m to cycle)")
+			: ctx.ui.theme.fg("dim", "⏸ manual mode on");
+		ctx.ui.setStatus(MODE_STATUS, text);
+	}
+
+	/** Switch auto/manual, update the indicator, and leave a transcript note. */
+	function setAuto(ctx: ExtensionContext, next: boolean): void {
+		ui = ctx;
+		auto = next;
+		showMode(ctx);
+		note(pi, {
+			title: `figo mode: ${auto ? "auto" : "manual"}`,
+			lines: auto
+				? ["Recommendations are taken automatically; decide/archive/stop still ask."]
+				: ["figo waits for your answers."],
+		});
+	}
 
 	/** Show a tool action; the same action inside 400 ms is one update. */
 	const showTool = (text: string) => {
@@ -529,16 +552,16 @@ export default function figo(pi: ExtensionAPI): void {
 		description: "Answer figo's questions automatically (auto) or wait for you (manual)",
 		handler: async (args, ctx) => {
 			const word = args.trim().toLowerCase();
-			if (!word) auto = !auto;
-			else if (word === "auto" || word === "manual") auto = word === "auto";
-			else return ctx.ui.notify("Usage: /figo-mode [auto|manual]", "info");
-			note(pi, {
-				title: `figo mode: ${auto ? "auto" : "manual"}`,
-				lines: auto
-					? ["Recommendations are taken automatically; decide/archive/stop still ask."]
-					: ["figo waits for your answers."],
-			});
+			if (!word) return setAuto(ctx, !auto);
+			if (word === "auto" || word === "manual") {
+				return setAuto(ctx, word === "auto");
+			}
+			ctx.ui.notify("Usage: /figo-mode [auto|manual]", "info");
 		},
+	});
+	pi.registerShortcut("alt+m", {
+		description: "Toggle figo auto mode",
+		handler: (ctx) => setAuto(ctx, !auto),
 	});
 
 	pi.registerCommand("figo-ask", {
@@ -594,6 +617,9 @@ export default function figo(pi: ExtensionAPI): void {
 
 	pi.on("session_start", (_event, ctx) => {
 		ui = ctx;
+		// Manual is the default; its gray indicator also makes the mode visible
+		// before the first run. It is a text setStatus, never an empty clear.
+		showMode(ctx);
 		paused = pausedPack(ctx);
 		if (paused) {
 			note(pi, {

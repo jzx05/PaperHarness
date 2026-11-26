@@ -40,6 +40,7 @@
 
 - `/figo-mode [auto|manual]`，默认 `manual`；按当前 pi 会话生效。
 - `auto`：figo 的每个询问都直接取推荐答案，不打开对话框；transcript 写一条 `Auto answer: <问题> → <答案>`，方便事后检查。`figo` 仍记录 `accepted_default`。
+- footer 一直显示模式：`manual` 是灰色 `⏸ manual mode on`，`auto` 是黄色 `⏵⏵ auto mode on (alt+m to cycle)`；`alt+m` 切换。pi 的 `shift+tab` 已用于 thinking level，所以不用它。
 - `auto` 不自动执行 `decide`、`archive`、`/figo-stop`，也不绕过 gate；这些始终是显式动作。
 - `manual`：当前行为，等待用户回答；Esc 取消 run。
 
