@@ -179,6 +179,34 @@ def test_the_status_line_ticks_while_the_model_waits(
     assert max(gaps) < 3.5
 
 
+def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:  # noqa: F811
+    running = Pi(tmp_path)
+    notes: list[dict] = []
+    dialogs: list[str] = []
+    try:
+        running.send({"id": "mode", "type": "prompt", "message": "/figo-mode auto"})
+        for event in running.events():
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+                if entry["data"]["title"] == "figo mode: auto":
+                    break
+        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
+        for event in running.events():
+            if event.get("method") in ("select", "input"):
+                dialogs.append(event["method"])
+            entry = event.get("entry") or {}
+            if entry.get("customType") == "figo-note":
+                notes.append(entry["data"])
+            if _figo_exited(event):
+                break
+    finally:
+        running.close()
+    assert any(note["title"] == "figo mode: auto" for note in notes)
+    assert not dialogs, "auto mode opened a dialog"
+    assert any(note["title"] == "Auto answer" for note in notes)
+
+
 def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:  # noqa: F811
     running = Pi(tmp_path)
     statuses: list[str] = []
