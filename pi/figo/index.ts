@@ -19,6 +19,7 @@ import { Bridge } from "./bridge.ts";
 import { Catalog } from "./catalog.ts";
 import { FigoCommands } from "./commands.ts";
 import { answer, type Attached, consult } from "./side.ts";
+import { describeTool } from "./events.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { StatusLine, Ticker } from "./status.ts";
 import { ask, Drawing, note, type Progress, progressNote, type Question, type Reply, registerRenderers } from "./ui.ts";
@@ -113,6 +114,11 @@ export default function figo(pi: ExtensionAPI): void {
 	/** What figo is doing (the status line's step), and the question waiting for the user. */
 	let step = "";
 	let asking: string | undefined;
+	/** The last tool action shown, to collapse repeats inside 400 ms. */
+	let lastTool = "";
+	let lastToolAt = 0;
+	/** The last gate verdict, so one pass is one transcript note. */
+	let lastGatePassed = false;
 	/** A pack whose task stopped with the pi that ran it; /figo-paper continues it. */
 	let paused: string | undefined;
 
@@ -128,6 +134,15 @@ export default function figo(pi: ExtensionAPI): void {
 
 	const refreshCost = () =>
 		statusLine.cost(spent + (phase?.stats.total_cost_usd ?? 0));
+
+	/** Show a tool action; the same action inside 400 ms is one update. */
+	const showTool = (text: string) => {
+		const now = Date.now();
+		if (text === lastTool && now - lastToolAt < 400) return;
+		lastTool = text;
+		lastToolAt = now;
+		status(text);
+	};
 
 	/** Register (again) one of figo's tools: a phase may describe a tool its own way. */
 	function register(tool: ToolSpec): void {
@@ -200,14 +215,26 @@ export default function figo(pi: ExtensionAPI): void {
 			note(pi, { title: "Figure task ended", lines: lines.filter(Boolean) });
 		} else if (method === "event") {
 			statusLine.event();
-			shown(params.type, params.data ?? {});
+			const data = params.data && typeof params.data === "object" ? params.data : {};
+			shown(params.type, { ...data, revision: params.revision });
 		}
 	}
 
 	/** The pipeline's events worth a line in the transcript; tool calls show themselves. */
 	function shown(type: string, data: any): void {
 		if (type === "stage" && !data.done) status(data.stage);
-		else if (type === "drawing") {
+		else if (type === "tool") showTool(describeTool(data));
+		else if (type === "revision") {
+			status(`revision ${data.revision ?? "?"} ${data.passed ? "passed" : "failed"}`);
+		} else if (type === "gate") {
+			const passed = Boolean(data.passed);
+			status(passed ? "gate passed" : `gate ${data.counts?.error ?? 0} errors`);
+			if (passed && !lastGatePassed) note(pi, { title: "Gate passed" });
+			lastGatePassed = passed;
+		} else if (type === "reference") {
+			status("reference chosen");
+			if (data.image) note(pi, { title: "Reference chosen", lines: [data.image] });
+		} else if (type === "drawing") {
 			drawing = new Drawing(data.total, data.models, data.what);
 			showDrawing();
 		} else if (type === "candidate" && drawing) {
@@ -295,6 +322,8 @@ export default function figo(pi: ExtensionAPI): void {
 		stopping = false;
 		packRoot = pack = "";
 		spent = 0;
+		lastGatePassed = false;
+		lastTool = "";
 		ticker.stop();
 		statusLine.start(first);
 		step = first;

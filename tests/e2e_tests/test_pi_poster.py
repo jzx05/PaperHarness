@@ -40,6 +40,7 @@ def test_poster_fills_a_card_in_pi(tmp_path: Path, home: Path) -> None:  # noqa:
 
     assert tools == [("write", False)]
     assert any("fill" in text for text in statuses)
+    assert any("gate passed" in text for text in statuses)
     history = json.loads((run / "history.json").read_text(encoding="utf-8"))
     assert history[-1]["side"] == {"a": 0, "b": 0}
     (result,) = run.glob("sessions/*/result.json")
