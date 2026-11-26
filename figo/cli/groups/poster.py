@@ -54,6 +54,11 @@ def _fill(args: argparse.Namespace) -> int:
         "status": "passed" if outcome["passed"] else "failed",
         "run": str(run.root),
         "rounds": outcome["rounds"],
+        "gate": {"passed": outcome["passed"]},
+        "elapsed_s": round(outcome["elapsed_s"], 1),
+        "cost_usd": round(
+            (outcome.get("planner_stats") or {}).get("total_cost_usd") or 0, 4
+        ),
         "next": f'`figo poster print "{run.root}"` prints it',
         "findings": outcome["findings"][:10],
     }

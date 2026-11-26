@@ -244,7 +244,12 @@ def _run(
 
 def _summary(pack: Pack, status: str) -> dict[str, Any]:
     """Where a run ended and what to do next."""
-    summary: dict[str, Any] = {"pack": str(pack.root), "status": status}
+    summary: dict[str, Any] = {
+        "pack": str(pack.root),
+        "status": status,
+        "elapsed_s": round(sum(s.get("elapsed_s") or 0 for s in pack.sessions), 1),
+        "cost_usd": round(sum(s.get("cost_usd") or 0 for s in pack.sessions), 4),
+    }
     if status == "new":
         summary["error"] = (
             f"the spec session ended without a frozen spec; see {pack.runs_dir}. "
@@ -266,6 +271,7 @@ def _summary(pack: Pack, status: str) -> dict[str, Any]:
             agent_finish=(result["agent_finish"] or {}).get("status"),
             blueprint=pack.chosen,
             copied_to=result["copied_to"],
+            findings=[item["message"] for item in verdict.get("findings", [])[:3]],
         )
         if status == "needs_decision":
             summary["next"] = (

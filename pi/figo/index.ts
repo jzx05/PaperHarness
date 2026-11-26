@@ -21,7 +21,7 @@ import { Bridge } from "./bridge.ts";
 import { Catalog } from "./catalog.ts";
 import { FigoCommands } from "./commands.ts";
 import { answer, type Attached, consult } from "./side.ts";
-import { describeTool } from "./events.ts";
+import { describeTool, summaryNote } from "./events.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { StatusLine, Ticker } from "./status.ts";
 import { ask, Drawing, note, type Progress, progressNote, type Question, type Reply, registerRenderers } from "./ui.ts";
@@ -120,6 +120,7 @@ export default function figo(pi: ExtensionAPI): void {
 	let packRoot = "";
 	let pack = "";
 	let spent = 0;
+	let runStartedAt = 0;
 	let stopping = false;
 	let stopReason: "stopped" | "cancelled" | undefined;
 	/** A resumed pack opened outside the session it ran in: show where it stands. */
@@ -152,8 +153,10 @@ export default function figo(pi: ExtensionAPI): void {
 		else statusLine.step(text);
 	};
 
-	const refreshCost = () =>
-		statusLine.cost(spent + (phase?.stats.total_cost_usd ?? 0));
+	const totalCost = () => spent + (phase?.stats.total_cost_usd ?? 0);
+	const refreshCost = () => statusLine.cost(totalCost());
+	const runElapsed = () =>
+		runStartedAt ? (Date.now() - runStartedAt) / 1000 : 0;
 
 	/** Show a tool action; the same action inside 400 ms is one update. */
 	const showTool = (text: string) => {
@@ -232,8 +235,11 @@ export default function figo(pi: ExtensionAPI): void {
 		if (!live) return;
 		if (method === "summary") {
 			summarized = true;
-			const lines = [`status: ${params.status}`, params.error, params.next, params.report && `report: ${params.report}`];
-			note(pi, { title: "Figure task ended", lines: lines.filter(Boolean) });
+			note(pi, summaryNote({
+				...params,
+				elapsed_s: params.elapsed_s ?? runElapsed(),
+				cost_usd: params.cost_usd ?? totalCost(),
+			}));
 		} else if (method === "event") {
 			statusLine.event();
 			const data = params.data && typeof params.data === "object" ? params.data : {};
@@ -371,6 +377,7 @@ export default function figo(pi: ExtensionAPI): void {
 		stopReason = undefined;
 		packRoot = pack = "";
 		spent = 0;
+		runStartedAt = Date.now();
 		lastGatePassed = false;
 		lastTool = "";
 		summarized = false;
