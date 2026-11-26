@@ -165,3 +165,20 @@ def test_a_failing_or_missing_consultant_leaves_preferences_alone(
     assert refresh_liked_summary(broken) is False
     assert refresh_liked_summary(None) is False
     assert preferences_text() == "old"
+
+
+def test_the_users_own_note_is_a_standing_preference_too(isolated_home: Path) -> None:
+    from figo.figure.style import preferences_text
+
+    folder = isolated_home / "preferences"
+    folder.mkdir()
+    (folder / "note.md").write_text(
+        "Different hues for neighboring modules.\n", encoding="utf-8"
+    )
+    # The note carries without a generated summary...
+    assert preferences_text() == "Different hues for neighboring modules."
+    # ...and follows one, which keeps its generated hash line out of the text.
+    (folder / "preferences.md").write_text(
+        "<!-- liked: abc -->\nPale fills.", encoding="utf-8"
+    )
+    assert preferences_text() == "Pale fills. Different hues for neighboring modules."
