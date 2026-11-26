@@ -293,7 +293,9 @@ export default function figo(pi: ExtensionAPI): void {
 		asking = question.question;
 		statusLine.waiting("waiting for you");
 		try {
-			return await ask(pi, ui!, question);
+			const reply = await ask(pi, ui!, question);
+			if ("cancel" in reply) stopTask("cancelled");
+			return reply;
 		} finally {
 			asking = undefined;
 			statusLine.event();
