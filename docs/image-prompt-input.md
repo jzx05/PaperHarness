@@ -42,8 +42,9 @@ LESS TEXT, MORE DRAWING
   arrows the brief names, no more. Never invent a module, dataset, result,
   label, formula, or number to make the figure richer; decoration must not
   add meaning.
-- Text only names things: short labels, no sentences, no explanations, no
-  notes, no titles or captions beyond a panel's short title.
+- Text only names things: component labels and short panel titles. No
+  sentences, explanations, status labels, annotation phrases, sublabels, or
+  font-size notes; leave anything else to the caption.
 - Use formulas sparingly: only the few key symbols or one short equation the
   brief names. Never fill the figure with equations, and never invent one.
   Write subscripts and superscripts properly; never show LaTeX source.
