@@ -102,3 +102,22 @@ def test_an_arrowhead_is_measured_and_the_line_stops_inside_it() -> None:
     assert end == 90.0  # 100 - (12 - 2)
     assert abs(float(marker.get("refX")) - 10 * (1 - 10 / 12)) < 0.05
     assert (marker.get("markerWidth"), marker.get("markerHeight")) == ("12", "8")
+
+
+def test_a_marker_name_already_in_defs_is_not_reused() -> None:
+    import xml.etree.ElementTree as ET
+
+    from figo.canvas.svg import sub_element
+    from figo.figure.arrows import Markers
+
+    root = ET.Element("svg")
+    defs = sub_element(root, "defs")
+    sub_element(defs, "marker", id="ph-arrow")
+    defs.append(ET.Comment("a note between definitions"))
+    marker = Markers(defs).ref("#000", (10.0, 10.0), "filled")
+    assert marker == "url(#ph-arrow-2)"
+    # The first marker keeps its id; the new one gets a free number.
+    assert [item.get("id") for item in defs if item.get("id")] == [
+        "ph-arrow",
+        "ph-arrow-2",
+    ]

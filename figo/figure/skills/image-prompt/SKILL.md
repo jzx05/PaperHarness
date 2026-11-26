@@ -42,14 +42,32 @@ wording; where an answer changed something, write only the new version.
 ## Describe the drawing
 
 Less text, more drawing, and enough detail that the image model has little
-to guess: about 20 to 30 words per component, so a figure of five parts
-needs far less than one of fifteen, and never more than 500 words in all.
-The detail goes into how the existing parts are
-drawn, never into more parts, labels, or formulas. Write short paragraphs in
-this order:
+to guess. A full method figure usually lands around 700 to 800 words; a
+simpler figure can be shorter. Do not pad to hit a count. The detail goes
+into how the existing parts are drawn, never into more parts, labels, or
+formulas.
 
-1. **The whole**: aspect ratio, layout, reading direction, what the eye
-   meets first.
+Visual detail is a suggestion, not a rule for every box. Consider a picture
+where the paper or brief gives something to show: a data glyph, a small
+state, a before/after, a texture, or a local relationship. Simple modules
+can stay as a shape with a short label. Pick one to three hero visuals for
+the mechanisms that matter most, and let the rest support them.
+
+Use only data, states, and relations the paper or brief supports. Never
+invent a module, dataset, result, label, formula, or number to make a panel
+richer. A visual treatment (a thumbnail, a heatmap, a texture) is fine when
+it depicts something already named; decoration must not add meaning.
+
+Creativity belongs in the composition and the drawing: choose the layout
+that fits the method, use insets, loops, mirrors, or a zoom-in where they
+clarify it, and let data change visibly along the flow. Do not add modules,
+arrows, or labels to be creative. The style layer still owns palette, depth,
+and finish.
+
+Write short paragraphs in this order:
+
+1. **The whole**: aspect ratio, layout, reading direction, the figure's
+   message, and what the eye meets first.
 2. **Each region in turn** (the main flow, an inset, a bottom strip): for
    each component its label as the spec names it, what is drawn (a waveform
    for audio, a token grid for a sequence, a stack of feature maps, a noise
@@ -59,15 +77,29 @@ this order:
 3. **The connections**: which part flows into which, what each labelled
    arrow says, and which paths are dashed (gradients, losses, auxiliary).
 4. **What is secondary**: the parts that should read as supporting, not as
-   the method.
+   the method, and what to leave out.
+
+A label is a short name, never a sentence. When a fact is a phrase from the
+paper, make it the data the figure shows (a speech bubble, a query card, a
+caption inside a data glyph), not a caption under a box. Put the visual
+richness in your prompt: a thumbnail, glyph, chart, token grid, or texture for
+each part that deserves one; more drawing does not mean more labels.
+
+Do not end with a checklist of global prohibitions such as "No title", "No
+claims", or "Only N equations". The system prompt already carries those rules;
+repeating them makes the prompt denser without changing the figure. A negative
+belongs in your prompt only when it is specific to this paper, this figure, or
+an explicit user request.
+
+Group titles name panels; they do not contain every part of the figure. Shared
+inputs, the decoder, and the output may sit outside every group. Do not make
+the prompt say that all content belongs to the A/B/C stages.
 
 ## Layouts and domain style
 
-Each direction is one of the four layouts most method figures use, and each
-has a skill that says how to prompt it: `layout-pipeline-inset`,
-`layout-stage-panels`, `layout-stacked-rows`, `layout-method-shaped`. Pick
-the ones that fit the method, best first, and read each one's skill before
-writing its prompt.
+Each direction is one of the four layouts most method figures use. Open its
+`layout-*` skill before writing the prompt; it says how to prompt that
+layout.
 
 Read the `style-*` skill of the paper's topic too: what papers of that kind
 draw. The user's own style wins over it.
@@ -92,13 +124,6 @@ arrow weight, typography, icon use, and density; note what differs between
 them and which to follow. Then describe that style in your own words in the
 image prompts. Never take their content: module names, text, data, or the
 method they show.
-
-## Shape of a prompt
-
-A few short paragraphs, in this order: the layout and reading direction;
-what the figure shows and its message; each component in reading order with
-its exact label and how it looks; what crosses between regions and the main
-arrows; what to leave out. Aim for clarity, not length.
 
 ## Done
 

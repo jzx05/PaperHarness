@@ -16,9 +16,12 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
 from figo.canvas.geometry import BBox
-from figo.canvas.svg import sub_element, svg_number
+from figo.canvas.svg import local_name, sub_element, svg_number
 
 Point = tuple[float, float]
+
+#: Arrow color when the source gives none.
+DEFAULT_LINE = "#4a5568"
 
 #: Arrowhead paths in the marker's 10 x 10 box, tip at (10, 5).
 HEADS = {
@@ -53,6 +56,28 @@ class Markers:
     def __init__(self, defs: ET.Element) -> None:
         self._defs = defs
         self._made: dict[tuple[str, float, str], str] = {}
+        # A figure may already carry markers (the compiler's, or one the
+        # template defines); a new name must not shadow any of them.
+        self._names = {
+            marker.get("id")
+            for marker in defs
+            if isinstance(marker.tag, str)
+            and local_name(marker.tag) == "marker"
+            and marker.get("id")
+        }
+
+    def _free_name(self) -> str:
+        """A marker id no element in ``defs`` uses, numbered after ``ph-arrow``."""
+        if "ph-arrow" not in self._names:
+            name = "ph-arrow"
+        else:
+            # The compiler numbers its later heads from 2; keep that shape.
+            index = 2
+            while f"ph-arrow-{index}" in self._names:
+                index += 1
+            name = f"ph-arrow-{index}"
+        self._names.add(name)
+        return name
 
     def ref(
         self, color: str, size: tuple[float, float], head: str, inset: float = 0.0
@@ -64,7 +89,7 @@ class Markers:
         inset = round(min(max(inset, 0.0), length), 1)
         key = (color, (length, width, inset), head)
         if key not in self._made:
-            name = "ph-arrow" if not self._made else f"ph-arrow-{len(self._made) + 1}"
+            name = self._free_name()
             self._made[key] = name
             # Sized in canvas units (userSpaceOnUse) rather than stroke widths,
             # which make a thick line's head huge; the 10 x 10 box stretches

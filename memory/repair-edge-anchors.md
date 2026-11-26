@@ -4,7 +4,7 @@ kind: repair
 key: edge_anchors
 status: candidate
 title: Fixing edge_anchors
-evidence: edge-anchors-20261123-120409, edge-anchors-20261124-112237, edge-anchors-20261124-121211
+evidence: edge-anchors-20261123-120409, edge-anchors-20261124-112237, edge-anchors-20261124-121211, edge-anchors-20261126-122037, edge-anchors-20261126-122037-2
 ---
 
 ## Applies when
@@ -26,3 +26,5 @@ Nodes with a visible frame shape. There, move the endpoint onto the drawn outlin
 - `edge-anchors-20261123-120409`
 - `edge-anchors-20261124-112237`
 - `edge-anchors-20261124-121211`
+- `edge-anchors-20261126-122037`
+- `edge-anchors-20261126-122037-2`

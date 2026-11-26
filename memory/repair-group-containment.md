@@ -2,9 +2,9 @@
 id: repair-group-containment
 kind: repair
 key: group_containment
-status: candidate
+status: verified
 title: Fixing group_containment
-evidence: group-containment-20261121-125400
+evidence: group-containment-20261121-125400, group-containment-20261126-115630, group-containment-20261126-115630-2
 ---
 
 ## Applies when
@@ -27,3 +27,5 @@ The gate reports `group_containment` errors, such as:
 ## Evidence
 
 - `group-containment-20261121-125400`
+- `group-containment-20261126-115630`
+- `group-containment-20261126-115630-2`

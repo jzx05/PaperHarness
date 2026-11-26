@@ -4,7 +4,7 @@ kind: repair
 key: text_overflow
 status: verified
 title: Fixing text_overflow
-evidence: text-overflow-20261121-125238, text-overflow-20261123-151258, text-overflow-20261123-223952, text-overflow-20261124-121944, text-overflow-20261124-161443
+evidence: text-overflow-20261121-125238, text-overflow-20261123-151258, text-overflow-20261123-223952, text-overflow-20261124-121944, text-overflow-20261124-161443, text-overflow-20261126-115630, text-overflow-20261126-115630-2
 ---
 
 ## Applies when
@@ -31,3 +31,5 @@ The gate reports `text_overflow` errors, such as:
 - `text-overflow-20261123-223952`
 - `text-overflow-20261124-121944`
 - `text-overflow-20261124-161443`
+- `text-overflow-20261126-115630`
+- `text-overflow-20261126-115630-2`

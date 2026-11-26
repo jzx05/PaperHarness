@@ -4,7 +4,7 @@ kind: family
 key: stacked_rows
 status: verified
 title: Drawing stacked_rows
-evidence: run-20261120-134523, run-20261121-091220, run-20261123-105000, run-20261124-121502, run-20261124-155953
+evidence: run-20261120-134523, run-20261121-091220, run-20261123-105000, run-20261124-121502, run-20261124-155953, run-20261126-114730, run-20261126-123135
 ---
 
 ## Applies when
@@ -30,3 +30,5 @@ Blueprints where every component's name sits inside its own box.
 - `run-20261123-105000`
 - `run-20261124-121502`
 - `run-20261124-155953`
+- `run-20261126-114730`
+- `run-20261126-123135`

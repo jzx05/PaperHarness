@@ -1,0 +1,8 @@
+10:43:40 INFO [figo.batch] figurebench/2309.14032: figo exited after 642 s
+11:18:02 INFO [figo.batch] paperbanana/test_187: stopped after 2702 s
+- study: /home/eren/codes/PaperHarness/evaluations/20261125-reconstruct-smoke2
+- items: 2
+- ran: ['figurebench/2309.14032', 'paperbanana/test_187']
+- stopped: True
+
+`/figo-batch report 20261125-reconstruct-smoke2` shows the results.

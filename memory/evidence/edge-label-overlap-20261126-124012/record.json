@@ -1,0 +1,19 @@
+{
+  "type": "repair",
+  "pack": "20261126-puhao-2-svg2",
+  "at": "2026-11-26T12:40:12+0800",
+  "code": "18a0e76f4531+dirty",
+  "model": "commonstack/anthropic/claude-opus-5-5",
+  "before": 33,
+  "after": 34,
+  "check": "edge_label_overlap",
+  "messages": [
+    "The label 'Updated selected set' of edge-greedy-selection-residual-coverage lies on edge-query-priority-greedy-selection."
+  ],
+  "ids": [
+    "edge-greedy-selection-residual-coverage",
+    "edge-query-priority-greedy-selection"
+  ],
+  "tool": "edit",
+  "changed": 2
+}

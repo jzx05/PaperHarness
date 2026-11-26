@@ -177,8 +177,12 @@ class Study:
             manifest["runs"][item_id] = run
             write_json_atomic(self.root / MANIFEST, manifest)
 
-    def pack(self, item_id: str) -> Path:
-        return packs_dir() / f"{self.name}-{item_id.replace('/', '-')}"
+    def pack(self, item_id: str, kind: str = "paper") -> Path:
+        name = f"{self.name}-{item_id.replace('/', '-')}"
+        path = packs_dir(kind) / name
+        legacy = packs_dir() / name
+        # Studies made before the task folders keep their runs at the root.
+        return path if path.exists() or not legacy.exists() else legacy
 
 
 def figure_pack(pack: Path) -> Path:
@@ -225,7 +229,7 @@ def run_study(
     done: list[str] = []
 
     def one(item: Item) -> None:
-        pack = study.pack(item.id)
+        pack = study.pack(item.id, "edit" if item.image is not None else "paper")
         if STOP.is_set() or finished(pack):
             return
         run = run_in_pi(item, pack, model, thinking)

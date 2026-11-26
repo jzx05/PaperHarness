@@ -38,8 +38,9 @@ from figo.utils.logging import get_logger
 
 logger = get_logger("review")
 
-#: Review rounds per figure; PaperBanana's scores rose up to three (§11).
-MAX_REVIEW_ROUNDS = 3
+#: Review rounds per figure. PaperBanana's scores kept rising to three (§11);
+#: five leaves room to clear major points without turning review into a loop.
+MAX_REVIEW_ROUNDS = 5
 #: Points one round may raise: the few that matter most.
 MAX_POINTS = 6
 

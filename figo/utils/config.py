@@ -24,9 +24,22 @@ def home_dir() -> Path:
     return Path(env).expanduser().resolve() if env else CHECKOUT
 
 
-def packs_dir() -> Path:
-    """Directory that holds one pack per task."""
-    return home_dir() / "packs"
+#: The task folders under ``packs/``; old packs stay directly in ``packs/``.
+PACK_KINDS = ("paper", "edit", "poster")
+
+
+def packs_dir(kind: str | None = None) -> Path:
+    """Directory that holds packs, by task kind (``paper``, ``edit``, ``poster``).
+
+    New packs go in ``packs/<kind>/``; ``kind=None`` is the root, which still
+    opens packs made before the task folders existed.
+    """
+    root = home_dir() / "packs"
+    if kind is None:
+        return root
+    if kind not in PACK_KINDS:
+        raise ValueError(f"unknown pack kind {kind!r}; choose from {PACK_KINDS}")
+    return root / kind
 
 
 def memory_dir() -> Path:

@@ -42,3 +42,8 @@ must earn its place.
 - Takeaway: one or two sentences a reader can repeat.
 - End a card with plain text, not a tinted callout: a callout at the bottom
   pokes into the card's padding.
+
+## Done
+
+Every bullet leads with its point, every number matches the spec, every
+claim is in `paper.md`, and no bullet repeats another card.

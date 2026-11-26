@@ -404,6 +404,13 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
             if line is not None:
                 obj.endpoints = line.ends
                 obj.route = list(line.points or line.ends or ())
+            obj.markers = [
+                marker
+                for info in infos
+                if obj.id in info.chain
+                for key in ("marker-start", "marker-end")
+                if (marker := info.element.get(key))
+            ]
 
 
 def _frame_of(

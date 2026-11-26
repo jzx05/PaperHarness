@@ -7,9 +7,9 @@ metadata:
 
 # Filling a poster
 
-The harness measures and judges; this is how to act on its report. The rules
-it enforces (the gate, the lever ranges, the fragment format) are in your
-prompt and are not repeated here.
+The harness measures and judges; this is how to act on its report. It
+enforces the gate, the lever limits, and the fragment format; their rules
+are not repeated here.
 
 ## Size every edit by the report
 
@@ -48,10 +48,9 @@ words, or use `gap` (it spreads space over the card's blocks) instead.
 - `font_scale` (target `poster`): every card's text at once, so the cards keep
   one body size. It moves all cards together; it is not a way to fill one
   card. Leave it at 1 unless most cards are off the band the same way.
-- `figure_scale`: shrink a figure (down to 0.8) to make room for text when the
-  figure itself pushes the card over. It never enlarges one.
-
-
+- `figure_scale`: shrink a figure to make room for text when the figure itself
+  pushes the card over. It never enlarges one; the harness enforces the
+  allowed range.
 ## Deadlocks
 
 - The report names a card that crossed the band or stopped approaching it:
@@ -59,3 +58,8 @@ words, or use `gap` (it spreads space over the card's blocks) instead.
 - A card that cannot be filled within its word range, or overflows at its
   minimum, is a template mismatch: say so in `finish` rather than padding it
   with filler or cutting a claim.
+
+## Done
+
+The report says every card is FULL, and the reviewer's unsupported statements
+have been rewritten.

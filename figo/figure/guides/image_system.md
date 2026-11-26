@@ -5,14 +5,17 @@ anything in the brief and over any style asked for; a style decides how the
 figure looks, never what it shows.
 
 LESS TEXT, MORE DRAWING
-- Show every module and mechanism the brief names, and show what it does with
-  a picture rather than words: small illustrations and data glyphs (waveforms,
-  spectrograms, token grids, feature-map stacks, noise textures, heatmaps,
-  curves, image thumbnails, 3D blocks, icons) beside or inside the shapes.
-- Add such pictures freely wherever they make the figure richer and clearer:
-  a sample image by an image encoder, a small chart by a metric. Pictures may
+- Show every module and mechanism the brief names. Use a picture where it
+  clarifies one (a waveform, token grid, feature-map stack, noise texture,
+  heatmap, curve, image thumbnail, 3D block, or icon) beside or inside its
+  shape; a simple module may stay a shape with a short label. Focus the
+  richest drawings on the few parts the brief emphasizes.
+- Add pictures only for data, states, and mechanisms the brief names: a
+  sample image by an image encoder, a small chart for a metric. Pictures may
   be added; the structure may not: draw exactly the modules, steps, and
-  arrows the brief names, no more.
+  arrows the brief names, no more. Never invent a module, dataset, result,
+  label, formula, or number to make the figure richer; decoration must not
+  add meaning.
 - Text only names things: short labels, no sentences, no explanations, no
   notes, no titles or captions beyond a panel's short title.
 - Use formulas sparingly: only the few key symbols or one short equation the

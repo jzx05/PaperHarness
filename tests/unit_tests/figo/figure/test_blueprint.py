@@ -14,6 +14,7 @@ from figo.figure.blueprint import (
     REDRAW,
     BlueprintError,
     choose_blueprint,
+    compose_prompt,
     make_candidates,
     prompt_record,
     system_prompt,
@@ -463,7 +464,6 @@ def test_side_by_side_puts_the_blueprint_left() -> None:
 
 
 def test_a_user_prompt_holds_the_direction_the_sketch_request_and_the_style() -> None:
-    from figo.figure.blueprint import compose_prompt
     from figo.figure.style import StyleInputs
 
     prompt = compose_prompt("A diagram.", style=StyleInputs(note="muted"), sketch=True)
@@ -471,6 +471,14 @@ def test_a_user_prompt_holds_the_direction_the_sketch_request_and_the_style() ->
     assert prompt.endswith("A diagram.\n\nStyle: muted")
     # Text sizes follow the image model; the prompt asks for none.
     assert "font size" not in prompt.casefold()
+
+
+def test_the_structure_block_is_not_sent_to_the_image_model() -> None:
+    spec = FigureSpec.model_validate(DEMO_SPEC)
+    prompt = compose_prompt("A diagram.")
+    assert "STRUCTURE" not in prompt
+    assert "- Observation" not in prompt
+    assert spec.components  # the spec still exists for the later SVG gate
 
 
 def test_compiling_skips_labels_the_blueprint_lacks_and_ignores_misread_widths() -> (

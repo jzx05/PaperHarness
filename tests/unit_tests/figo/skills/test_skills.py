@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from figo.figure.prompts import SKILLS_DIR, phase_skills, with_skills
 from figo.skills import CATALOG_CHARS, SHARED_DIR, SkillTools, catalog, load_skills
 from tests.unit_tests.helpers import GOOD
@@ -35,6 +37,8 @@ def test_an_oversized_catalog_keeps_the_names(tmp_path: Path) -> None:
         _skill(tmp_path, f"skill-{n:04d}", "spec")
     listed = catalog(load_skills(tmp_path, "spec"))
     assert "- `skill-0000`\n" in listed and "Use it for" not in listed
+    assert "Descriptions are omitted" in listed
+    assert "each with what it is for" not in listed
 
 
 def test_read_skill_reads_a_skill_and_its_files_only(tmp_path: Path) -> None:
@@ -44,7 +48,11 @@ def test_read_skill_reads_a_skill_and_its_files_only(tmp_path: Path) -> None:
     assert "Body." in tools.read_skill("layout-rows").data["text"]
     assert tools.read_skill("layout-rows", "references/more.md").data["text"] == "More."
     assert tools.read_skill("layout-rows", "../secret.md").is_error
+    assert tools.read_skill("layout-rows", "/etc/passwd").is_error
     assert tools.read_skill("nope").is_error
+    (tmp_path / "layout-rows" / "references" / "image.png").write_bytes(b"\x89PNG")
+    binary = tools.read_skill("layout-rows", "references/image.png")
+    assert binary.data["error"]["code"] == "not_text"
 
 
 def test_a_path_outside_the_skill_points_to_the_file_tool(tmp_path: Path) -> None:
@@ -57,6 +65,19 @@ def test_a_path_outside_the_skill_points_to_the_file_tool(tmp_path: Path) -> Non
     assert "file tool" in str(escaped.data)
     missing = tools.read_skill("trace", "references/none.md")
     assert missing.is_error and "no_file" in str(missing.data)
+
+
+def test_duplicate_skill_names_are_rejected(tmp_path: Path, monkeypatch) -> None:
+    import figo.skills as skills
+
+    shared, task = tmp_path / "shared", tmp_path / "task"
+    shared.mkdir()
+    task.mkdir()
+    _skill(shared, "same", "spec")
+    _skill(task, "same", "spec")
+    monkeypatch.setattr(skills, "SHARED_DIR", shared)
+    with pytest.raises(ValueError, match="duplicate skill names"):
+        skills.phase_skills(task, "spec")
 
 
 def test_the_figure_skills_are_listed_in_their_sessions(
@@ -74,7 +95,14 @@ def test_the_figure_skills_are_listed_in_their_sessions(
             "draw",
             "reconstruct",
         }, skill.name
-    assert {s.name for s in phase_skills("spec")} >= {"intent", "image-prompt"}
+    assert {s.name for s in phase_skills("spec")} >= {
+        "intent",
+        "image-prompt",
+        "layout-method-shaped",
+        "layout-pipeline-inset",
+        "layout-stacked-rows",
+        "layout-stage-panels",
+    }
     assert [s.name for s in phase_skills("style")] == ["induce-style", "read-exemplar"]
     assert {"trace-blueprint", "place-icons"} <= {s.name for s in phase_skills("draw")}
     # One mechanism for every backend: the catalog in the prompt, read_skill to load.
@@ -82,6 +110,13 @@ def test_the_figure_skills_are_listed_in_their_sessions(
     pack = make_pack()
     assert "read_skill" in SpecTools(pack=pack, paper=pack.paper()).tool_names()
     assert "read_skill" in figure_toolkit(GOOD).tool_names()
+
+
+def test_the_intent_skill_requires_a_source_for_every_spec_field() -> None:
+    intent = next(s for s in load_skills(SKILLS_DIR) if s.name == "intent")
+    text = (intent.path / "SKILL.md").read_text(encoding="utf-8")
+    assert "coverage table" in text
+    assert "**Assumptions**" in text
 
 
 def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
@@ -113,6 +148,26 @@ def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
         "layout-stage-panels",
     }  # fmt: skip
     names = [
-        s.name for d in (SKILLS_DIR, SHARED_DIR, EDIT_SKILLS) for s in load_skills(d)
+        s.name
+        for d in (SKILLS_DIR, SHARED_DIR, EDIT_SKILLS)
+        for s in load_skills(d)
     ]
+    assert len(names) == len(set(names))
+
+
+def test_the_poster_skills_are_listed_in_its_fill_session() -> None:
+    from figo.poster.toolkit import PHASE, SKILLS
+    from figo.skills import phase_skills as skills_for
+
+    every = load_skills(SKILLS)
+    assert {s.name: s.phases for s in every} == {
+        "poster-fill": (PHASE,),
+        "poster-writing": (PHASE,),
+    }
+    assert all(s.description for s in every)
+    assert {s.name for s in skills_for(SKILLS, PHASE)} == {
+        "poster-fill",
+        "poster-writing",
+    }
+    names = [s.name for d in (SKILLS_DIR, SHARED_DIR, SKILLS) for s in load_skills(d)]
     assert len(names) == len(set(names))

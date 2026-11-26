@@ -1,1 +1,0 @@
-{"type": "session", "data": {"turns_used": 9, "total_cost_usd": 0.26758810000000005, "usage": {"input": 20, "output": 6162, "cacheRead": 136806, "cacheWrite": 76899}, "model": "commonstack/anthropic/claude-sonnet-5-5", "session_file": "/home/xin/.pi/agent/sessions/--home-xin-codes-PaperHarness--/2026-11-21T01-07-41-127Z_01a1fba5-0fc6-705c-b7f2-f88d96a0eb2a.jsonl"}}

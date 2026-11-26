@@ -1,6 +1,6 @@
 ---
 name: layout-method-shaped
-description: Method-shaped layout, drawn in the method's own shape, a closed loop, mirrored branches, or a hub with spokes. Use when writing an image prompt for a method with such a shape, or tracing a blueprint drawn in it.
+description: Method-shaped layout, drawn in the method's own shape: a closed loop, mirrored branches, or a hub with spokes. Use when the method itself is a loop, branches, or a hub, whether writing the image prompt or tracing the blueprint.
 metadata:
   phases: spec, draw, reconstruct
 ---
@@ -9,8 +9,7 @@ metadata:
 
 The figure takes the shape of the method itself. It fits a method that has
 one of the three shapes below; with four directions, draw the shape the
-method comes closest to. Related figures: `find_exemplars` with
-`structure="method_shaped"`.
+method comes closest to.
 
 ## The shapes
 
