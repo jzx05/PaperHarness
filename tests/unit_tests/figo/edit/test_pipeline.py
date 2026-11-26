@@ -66,3 +66,18 @@ def test_a_failing_stage_is_still_closed(monkeypatch, tmp_path) -> None:
         )
 
     assert ("stage", {"stage": "reconstruct", "done": True}) in seen
+
+
+def test_an_edit_pack_from_a_figure_carries_the_paper_context(
+    make_pack, tmp_path
+) -> None:
+    from figo.edit.pack import EditPack
+    from tests.unit_tests.helpers import prepare_blueprint, spec_data
+
+    pack = make_pack(spec=spec_data())
+    prepare_blueprint(pack)
+    edit = EditPack.create_from_figure(pack, tmp_path, root=pack.root / "edits")
+    assert edit.versions[0]["image"] == "versions/v0.png"
+    assert (edit.context_dir / "figure_spec.json").is_file()
+    assert (edit.context_dir / "method.md").is_file()
+    assert edit.meta["context"]["source_pack"] == str(pack.root)

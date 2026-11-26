@@ -177,8 +177,8 @@ class Study:
             manifest["runs"][item_id] = run
             write_json_atomic(self.root / MANIFEST, manifest)
 
-    def pack(self, item_id: str) -> Path:
-        return packs_dir() / f"{self.name}-{item_id.replace('/', '-')}"
+    def pack(self, item_id: str, kind: str = "paper") -> Path:
+        return packs_dir(kind) / f"{self.name}-{item_id.replace('/', '-')}"
 
 
 def figure_pack(pack: Path) -> Path:
@@ -225,7 +225,7 @@ def run_study(
     done: list[str] = []
 
     def one(item: Item) -> None:
-        pack = study.pack(item.id)
+        pack = study.pack(item.id, "edit" if item.image is not None else "paper")
         if STOP.is_set() or finished(pack):
             return
         run = run_in_pi(item, pack, model, thinking)

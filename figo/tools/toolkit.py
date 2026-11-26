@@ -48,7 +48,7 @@ logger = get_logger("toolkit")
 #: How many times per session the gate sends the agent back to work. After
 #: that the agent may stop with the gate still failing, and the user decides
 #: (``docs/design.md`` §8).
-MAX_GATE_REFUSALS = 3
+MAX_GATE_REFUSALS = 5
 
 
 @dataclass

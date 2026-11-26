@@ -61,29 +61,13 @@ def test_a_figure_goes_from_idea_to_delivery(tmp_path: Path, cli, folder: str) -
         "--pack",
         root,
     )
-    assert status == 0 and out["status"] == "passed"
+    assert status == 0 and out["status"] == "blueprint_ready"
     pack = Pack.open(root)
-    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "draw"]
-    # The first draft was sent back once; the fixed one passed.
-    assert pack.meta["result"]["gate_refusals"] == 1
-    assert pack.meta["result"]["agent_finish"]["status"] == "success"
-    assert (root / "exports" / "figure.pdf").is_file() and (
-        root / "exports" / "figure.png"
-    ).is_file()
-    # The draw.io export, with its nodes and the connectors that join them.
-    drawio = (root / "exports" / "figure.drawio").read_text(encoding="utf-8")
-    assert 'id="node-critic"' in drawio and 'edge="1"' in drawio
-    assert "exports/figure.drawio" in pack.meta["result"]["exports"]
-    assert isinstance(pack.meta["result"]["drawio_warnings"], list)
+    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec"]
+    assert pack.meta["result"]["status"] == "blueprint_ready"
+    assert pack.blueprint_path.is_file()
     report = pack.report_path.read_text(encoding="utf-8")
-    assert "**Passed.**" in report and "| Coverage | pass |" in report
-    run_ids = [session["run_id"] for session in pack.meta["sessions"]]
-    assert [run_id.rsplit("-", 1)[-1] for run_id in run_ids] == ["spec", "draw"]
-    draw_run = pack.runs_dir / run_ids[1]
-    record = json.loads((draw_run / "result.json").read_text(encoding="utf-8"))
-    assert record["verdict"]["passed"] is True and record["revisions"]["created"] >= 2
-    prompt = (draw_run / "system_prompt.md").read_text(encoding="utf-8")
-    assert "node-critic" in prompt and "{{" not in prompt
+    assert "**Blueprint ready.**" in report and "`/figo-edit" in report
 
 
 def test_stop_after_spec_then_resume_with_the_users_edits(tmp_path: Path, cli) -> None:
@@ -108,65 +92,14 @@ def test_stop_after_spec_then_resume_with_the_users_edits(tmp_path: Path, cli) -
         "resume",
         root,
     )
-    assert status == 0 and out["status"] == "passed"
+    assert status == 0 and out["status"] == "blueprint_ready"
     pack = Pack.open(root)
     assert pack.meta["spec"]["by"] == "user"
-    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "draw"]
-    # A delivered pack is not run again.
+    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec"]
+    # A finished pack is not run again.
     with pytest.raises(SystemExit) as exited:
         main(["resume", str(root)])
     assert exited.value.code == 2
-
-
-def test_a_failing_figure_waits_for_the_users_decision(tmp_path: Path, cli) -> None:
-    flawed = [
-        {
-            "tool": "write_text_file",
-            "args": {"path": "figure.svg", "content_file": "v1.svg"},
-        }
-    ]
-    flawed += [{"tool": "finish", "args": {"status": "success", "summary": "done"}}] * 4
-    script = _script(tmp_path, spec=DEMO["spec"], draw=flawed)
-    root, target = tmp_path / "pack", tmp_path / "paper" / "fig" / "method.pdf"
-    status, out = cli(
-        script,
-        "new",
-        TOY_PAPER,
-        "--pack",
-        root,
-        "--copy-to",
-        target,
-    )
-    assert status == 1 and out["status"] == "needs_decision"
-    pack = Pack.open(root)
-    assert pack.meta["result"]["gate_refusals"] == 3
-    # Only a figure that passed is copied unasked.
-    assert not target.exists()
-    assert "Needs your decision" in pack.report_path.read_text(encoding="utf-8")
-    status, out = cli(
-        None, "decide", root, "accept", "--note", "good enough for a draft"
-    )
-    assert status == 0 and out["status"] == "accepted"
-    assert target.is_file() and out["copied_to"] == str(target.resolve())
-    report = Pack.open(root).report_path.read_text(encoding="utf-8")
-    assert "**accepted**: good enough for a draft" in report
-
-
-def test_a_figure_that_passes_is_copied_into_the_paper_project(
-    tmp_path: Path, cli
-) -> None:
-    target = tmp_path / "paper" / "figures" / "method.svg"
-    status, out = cli(
-        SCRIPT,
-        "new",
-        TOY_PAPER,
-        "--pack",
-        tmp_path / "pack",
-        "--copy-to",
-        target,
-    )
-    assert status == 0 and out["copied_to"] == str(target.resolve())
-    assert target.read_text(encoding="utf-8").startswith("<svg")
 
 
 def test_a_spec_the_user_gives_skips_the_spec_session(tmp_path: Path, cli) -> None:
@@ -183,7 +116,50 @@ def test_a_spec_the_user_gives_skips_the_spec_session(tmp_path: Path, cli) -> No
     assert status == 0
     pack = Pack.open(root)
     assert pack.meta["spec"]["by"] == "user"
-    assert [s["phase"] for s in pack.meta["sessions"]] == ["draw"]
+    assert pack.meta["result"]["status"] == "blueprint_ready"
+    assert [s["phase"] for s in pack.meta["sessions"]] == []
+
+
+def test_a_project_adds_a_second_figure_without_extracting_again(
+    tmp_path: Path, cli
+) -> None:
+    status, out = cli(
+        SCRIPT,
+        "new",
+        TOY_PAPER,
+        "--spec",
+        DEMO_DIR / "spec.json",
+        "--stop-after-spec",
+    )
+    assert status == 0 and out["status"] == "spec_ready"
+    first = Pack.open(Path(out["pack"]))
+    project = first.project
+    assert project is not None
+    extracted = project.extracted_dir / "paper.md"
+    before = extracted.read_text(encoding="utf-8")
+    status, out = cli(
+        SCRIPT,
+        "new",
+        project.root,
+        "--figure",
+        "training loop",
+        "--spec",
+        DEMO_DIR / "spec.json",
+        "--stop-after-spec",
+    )
+    assert status == 0 and out["status"] == "spec_ready"
+    second = Pack.open(Path(out["pack"]))
+    from figo.figure.pack import Project
+
+    current = Project.open(project.root)
+    assert second.root.name == "fig-training-loop"
+    assert second.extracted_dir.resolve() == current.extracted_dir.resolve()
+    assert extracted.read_text(encoding="utf-8") == before
+    assert current.current["id"] == "fig-training-loop"
+    assert [item["id"] for item in current.figures] == [
+        "fig-method",
+        "fig-training-loop",
+    ]
 
 
 def test_a_spec_session_without_a_spec_stops_the_run(tmp_path: Path, cli) -> None:
@@ -206,27 +182,7 @@ def test_a_spec_session_without_a_spec_stops_the_run(tmp_path: Path, cli) -> Non
         "resume",
         root,
     )
-    assert status == 0 and out["status"] == "passed"
-
-
-def test_check_judges_the_current_figure(tmp_path: Path, cli) -> None:
-    root = tmp_path / "pack"
-    cli(
-        SCRIPT,
-        "new",
-        TOY_PAPER,
-        "--pack",
-        root,
-    )
-    status, out = cli(None, "check", root)
-    assert status == 0 and out["passed"] is True
-    # A hand edit that breaks the figure is judged as a new revision.
-    pack = Pack.open(root)
-    pack.write_source(
-        pack.read_source().replace('ph-label="Critic"', 'ph-label="Judge"')
-    )
-    status, out = cli(None, "check", root)
-    assert status == 1 and out["classes"]["coverage"]["passed"] is False
+    assert status == 0 and out["status"] == "blueprint_ready"
 
 
 def test_usage_errors_exit_with_2(tmp_path: Path, capsys) -> None:

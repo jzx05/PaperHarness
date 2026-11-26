@@ -16,6 +16,7 @@ from typing import Any
 from figo.cli.catalog import Action, Arg
 from figo.cli.groups.image import entries, switch
 from figo.cli.output import fields, show, table
+from figo.figure.pack import Pack, Project
 from figo.utils.config import packs_dir
 from figo.utils.logging import setup_logging
 
@@ -36,7 +37,9 @@ def register(commands: Any) -> None:
         "edit", help="edit an image with gpt-image (in pi: /figo-edit)"
     )
     edit.add_argument(
-        "input", type=Path, help="a PNG or JPEG, or an edit pack to go on with"
+        "input",
+        type=Path,
+        help="a PNG or JPEG, an edit pack, or a paper project / figure pack",
     )
     edit.add_argument(
         "--request",
@@ -71,14 +74,37 @@ def register(commands: Any) -> None:
 def _edit(args: argparse.Namespace) -> int:
     from figo.edit.pack import EditPack
 
-    if EditPack.is_pack(args.input):
+    source_pack: Pack | None = None
+    project = Project.for_path(args.input)
+    if project is not None:
+        figure = project.current
+        if figure is None:
+            raise ValueError(f"the project has no figure yet: {project.root}")
+        source_pack = Pack.open(project.figure_root(figure["id"]))
+    elif Pack.is_pack(args.input):
+        source_pack = Pack.open(args.input)
+    if source_pack is not None:
+        if not source_pack.blueprint_path.is_file():
+            raise ValueError(f"the figure has no chosen blueprint: {source_pack.root}")
+        edit_root = source_pack.root / "edits"
+        pack = (
+            EditPack.open(edit_root)
+            if EditPack.is_pack(edit_root)
+            else EditPack.create_from_figure(
+                source_pack, packs_dir(), root=edit_root
+            )
+        )
+    elif EditPack.is_pack(args.input):
         pack = EditPack.open(args.input)
     elif (
         args.input.suffix.lower() in (".png", ".jpg", ".jpeg") and args.input.is_file()
     ):
-        pack = EditPack.create(args.input, packs_dir(), args.pack)
+        pack = EditPack.create(args.input, packs_dir("edit"), args.pack)
     else:
-        raise ValueError(f"give a PNG or JPEG file, or an edit pack: {args.input}")
+        raise ValueError(
+            "give a PNG or JPEG file, an edit pack, or a paper project / "
+            f"figure pack: {args.input}"
+        )
     setup_logging(args.log_level, pack.state_dir / "figo.log")
     from figo.edit.pipeline import run as run_edit
     from figo.planner.pi import BridgeAsker, connect
@@ -90,7 +116,7 @@ def _edit(args: argparse.Namespace) -> int:
         pack,
         asker=asker,
         events=events,
-        svg_only=args.svg_only,
+        svg_only=args.svg_only or source_pack is not None,
         request=args.request,
     )
     summary["next"] = f'`/figo-edit "{pack.root}"` edits it further'

@@ -1,6 +1,6 @@
 # 在 pi 里用 figo
 
-figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑完整个流程。你在这里回答澄清问题、看蓝本候选并挑选、看着 agent 画图，随时可以插话。`figo new` 等命令行子命令照常可用（`figo new`、`figo resume`、`figo edit`、`figo poster fill` 只能由扩展启动，在普通终端里直接跑会被拒绝）。
+figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑到选定蓝本；之后用 `/figo-edit <project>` 把蓝本重建成可编辑 SVG。你在这里回答澄清问题、看蓝本候选并挑选，随时可以插话。`figo new` 等命令行子命令照常可用（`figo new`、`figo resume`、`figo edit`、`figo poster fill` 只能由扩展启动，在普通终端里直接跑会被拒绝）。
 
 需求在 2026-11-19 定下：
 - 名字先叫 figo，扩展的命令是 `/figo-paper`；
@@ -40,8 +40,9 @@ figo doctor                               # 逐项自检，缺什么给出修复
 |---|---|
 | `/figo-paper` | 不带参数时让你选：接着跑一个没完成的素材包，或者输入论文、idea |
 | `/figo-paper 2401.12345` | 新建任务。参数同 `figo new`：PDF、arXiv 编号、LaTeX 工程、idea（`.md`），后面可以跟 `figo new` 的选项，比如 `--aspect 16:9`、`--no-ask` |
-| `/figo-paper packs/<素材包>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和画图过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、最新渲染图、下一步） |
-| `/figo-edit <图片 \| 编辑包>` | 以图编辑图（M10，[edit.md](edit.md)）：先问只改图、只转 SVG 还是改完再转。改图时问你改什么，agent 在 `plan` 阶段把要求整理成计划（不清楚就问你，复述和编号区域图给你确认），gpt-image 按计划画一张（没过检查自动重画），你决定保留还是丢弃；可以一轮接一轮改，也能撤销上一次。转 SVG 时由 agent 在 `reconstruct` 阶段照原图还原，全自动，结果在编辑包的 `svg/v<N>/`。给编辑包（`packs/<日期>-edit-<名字>`）就在最新版本上接着改 |
+| `/figo-paper packs/paper/<项目> --figure "名称"` | 给已有项目加一张图：复用项目根的论文和 `extracted/`，不重新获取或抽取，新建 `figures/fig-<slug>/` 并设为当前 figure。没有 `--figure` 时提示用法 |
+| `/figo-paper packs/paper/<项目>/figures/<figure>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和蓝本过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、下一步） |
+| `/figo-edit <图片 \| 编辑包 \| paper 项目 \| figure pack>` | 以图编辑图（M10，[edit.md](edit.md)）：先问只改图、只转 SVG 还是改完再转。给 paper 项目或 figure pack 时自动取选中的蓝本、把 spec/brief/方法节选复制进 `context/`，直接走重建，不需要 `--svg-only` 或 `--context`。改图时问你改什么，agent 在 `plan` 阶段把要求整理成计划（不清楚就问你，复述和编号区域图给你确认），gpt-image 按计划画一张（没过检查自动重画），你决定保留还是丢弃；可以一轮接一轮改，也能撤销上一次。转 SVG 时由 agent 在 `reconstruct` 阶段照原图还原，全自动，结果在编辑包的 `svg/v<N>/`。独立编辑包在 `packs/edit/<日期>-edit-<名字>/`，就在最新版本上接着改 |
 | `/figo-ask <问题>` | 旁路提问：默认用 pi 当前模型立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它。想换更快的模型就设 `FIGO_SIDE_MODEL=provider/model`（也可以只写 model id）；找不到时回退当前模型，note 里会写 `fallback` |
 | `/figo-mode [auto\|manual]` | 回答 figo 的问题：`auto` 直接采用推荐答案，并写一条 `Auto answer: 问题 → 答案`；`manual`（默认）等你回答。footer 一直显示模式：`manual` 是灰色 `⏸ manual mode on (f2 to cycle)`，`auto` 是黄色 `⏵⏵ auto mode on (f2 to cycle)`；`f2` 切换。选 `f2` 是因为 pi 没用它，SSH 下也能传，macOS 上不会像 Option 组合键那样被变成字符（`shift+tab` 已用于 thinking level）。`auto` 不自动执行 decide、archive 或 `/figo-stop`，也不绕过 gate |
 | `/figo-status [pack]` | 看任务在哪：运行中显示阶段、时长、agent cost、gate、最近 3 个事件、等你的问题、下一步和路径；没给 pack 时按当前 run → 当前会话暂停的 pack → 选择器。暂停或完成的 pack 从 `figo status --json` 读，只读，不跑 agent、不生图 |
@@ -78,7 +79,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 - 澄清问题：弹出选择框，Esc 先问要不要取消整个 run，也可以自己打字回答，或者选 Done 让剩下的都用推荐答案；
 - 出图进度：画候选时输入框上方实时列出每一张，画完打勾，失败写明原因（如 HTTP 429）；footer 的 figo 行显示 `blueprint 2/4`，画完后汇总记进对话；
 - 蓝本候选：TUI 里弹出图片选择器；`↑↓` 移动，`1-9` 直接选，选中的候选图在旁边预览；`t` 打字写修改意见（如 `c2: 把编码器移到左边`），`d` 让剩下的都用推荐，Esc 取消。RPC 和没有图的问题仍用普通选择框；
-- 每个阶段结束后显示 gate 结果，最后显示导出的 PNG 和文件路径。
+- 每个阶段结束后显示 gate 结果；`/figo-paper` 最后显示选中的蓝本、报告和下一步，`/figo-edit` 交付时显示 PNG 和文件路径。
 
 ## 模型
 
@@ -116,7 +117,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 
 - **阶段什么时候结束**：gate 放行之后，pi 进入 `agent_settled`，并且这次不是用户按 Esc 打断的。按 Esc 打断的那次不算结束，等你插话或者让它继续。
 - **会话和素材包互相记着**：`/figo-paper` 把 pi 会话命名为 `figo · <素材包>`，`/resume` 列表里一眼就能找到；figo 把会话文件的路径记进 `pack.json` 的 `pi_session`，接着跑时按它切回去。
-- **退出 pi 会带走任务**（2026-11-20）：figo 是 pi 的子进程，退出 pi、`/new` 或 `/reload` 都会结束正在跑的任务。重开这个会话（`pi --continue`、`/resume`）不会让任务接着跑，要输入 `/figo-paper packs/<素材包>`。为了不让人和模型误以为任务还在：
+- **退出 pi 会带走任务**（2026-11-20）：figo 是 pi 的子进程，退出 pi、`/new` 或 `/reload` 都会结束正在跑的任务。重开这个会话（`pi --continue`、`/resume`）不会让任务接着跑，要输入 `/figo-paper packs/paper/<项目>/figures/<figure>`。为了不让人和模型误以为任务还在：
   - 扩展在会话里记一条 `figo-task`（素材包路径和是否在跑）：任务开始时记"在跑"，figo 正常退出时记"停了"。pi 被关掉时写不进去，所以重开会话看到最后一条是"在跑"，就知道任务是被中断的。这时会话开头显示 "Figure task paused" 和接续命令，模型的系统提示也写明 figo 的工具不可用、要用户输入 `/figo-paper`。
   - 没有阶段在跑时，pi 自己的 `write`、`edit` 不能写进任何素材包（往上找到有 `pack.json` 的目录就算）。冻结的规格因此不会在任务之外被改动。
   - figo 在某个阶段中途意外退出时，扩展同时中断 agent 当前这一轮，免得它继续调用已经移除的工具。

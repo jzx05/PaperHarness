@@ -27,7 +27,7 @@ Figo 把 agent 和环境之间的契约收窄成一件事：**判定一律由 to
 | 规格和版本记录只读 | `tool_call`：路径走 `Toolkit.guard_edit`（写）和 `Toolkit.guard_read`（读），越界就拦下 |
 
 - 三处共用同一个 `FileAccess`：能写的只有 `figure.svg`、`assets/`、`notes/` 和冻结之前的规格；能读的只有素材包和绘图指南。读的限制也让测评运行拿不到素材包外面没遮过的原文。
-- `finish` 和 `agent_before_settle` 共用一个打回计数，一个会话最多打回三次（`MAX_GATE_REFUSALS`）。之后放行，素材包标"待你判定"。
+- `finish` 和 `agent_before_settle` 共用一个打回计数，一个会话最多打回五次（`MAX_GATE_REFUSALS`）。之后放行，素材包标"待你判定"。
 - `--allow-bash` 给 agent 开 Bash。Bash 不经过这些钩子，规则会变弱，一般不要开。
 
 ## 新增 planner

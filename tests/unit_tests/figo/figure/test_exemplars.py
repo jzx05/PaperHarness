@@ -263,16 +263,12 @@ def test_a_run_keeps_its_style_between_spec_and_drawing(
     assert "`induce-style`" in prompt and "{{" not in prompt
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["ids"] == PANELS
-    # A resumed run goes on to the drawing without a second style session.
+    # A resumed run goes on to the blueprint without a second style session.
     status = main(["--log-level", "WARNING", "--json", "resume", str(root)])  # fmt: skip
     capsys.readouterr()
     pack = Pack.open(root)
-    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "style", "draw"]
-    assert status == 0 and pack.result["status"] == "passed"
-    # Memory files the run under the set's structure, and the report names the set.
-    from figo.memory.keys import layout_of
-
-    assert layout_of(pack) == "stage_panels"
+    assert [s["phase"] for s in pack.meta["sessions"]] == ["spec", "style"]
+    assert status == 0 and pack.result["status"] == "blueprint_ready"
     report = pack.report_path.read_text(encoding="utf-8")
     assert "a set per direction" in report and "`a/panels-6`" in report
 
@@ -286,7 +282,8 @@ def test_without_reviewed_figures_there_is_no_style_session(
                    "--pack", str(root)])  # fmt: skip
     capsys.readouterr()
     pack = Pack.open(root)
-    assert status == 0 and [s["phase"] for s in pack.sessions] == ["spec", "draw"]
+    assert status == 0 and [s["phase"] for s in pack.sessions] == ["spec"]
+    assert pack.result["status"] == "blueprint_ready"
 
 
 def test_the_default_look_comes_only_when_no_style_does(
@@ -343,6 +340,15 @@ def test_the_style_session_sees_the_users_preferences(
     user = style_prompts(pack, spec, directions=1)[1]
     assert "Standing preferences of the user: Flat pastel boxes." in user
     assert "liked:" not in user
+
+
+def test_the_style_prompt_asks_for_five_exemplars(make_pack) -> None:
+    from figo.figure.prompts import style_prompts
+
+    pack = make_pack(DEMO_SPEC)
+    system, _ = style_prompts(pack, load_spec(pack.spec_path), directions=1)
+    assert "keep a set of 5 figures" in system
+    assert "at least 4, at most 8" in system
 
 
 def test_a_redraw_sends_the_reference_its_prompt_names(

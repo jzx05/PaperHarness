@@ -18,9 +18,10 @@
 
 ## 入口和交互
 
-- pi 里是 `/figo-edit <图 | 编辑包>`，对应 `figo edit`。代码在 `figo/edit/`，CLI 在 `figo/cli/groups/edit.py`。和 `/figo-paper` 一样，它要问你、要问 pi 的模型，所以由扩展当子进程启动（`index.ts` 里注册），不在 catalog 里；在普通终端里直接跑会被拒绝。
+- pi 里是 `/figo-edit <图 | 编辑包 | paper 项目 | figure pack>`，对应 `figo edit`。代码在 `figo/edit/`，CLI 在 `figo/cli/groups/edit.py`。和 `/figo-paper` 一样，它要问你、要问 pi 的模型，所以由扩展当子进程启动（`index.ts` 里注册），不在 catalog 里；在普通终端里直接跑会被拒绝。
+- **项目输入（2026-11-26）**：给一个含 `project.json` 的论文项目，`/figo-edit` 自动找当前 figure pack 和它选中的 `blueprint/blueprint.png`，把 `figure_spec.json`、`notes/brief.md`、论文方法节选复制进编辑包的 `context/`，然后直接走重建；不需要 `--svg-only` 或 `--context`。上下文只解释小模块和标签，blueprint 是唯一标准。
 - **交互式**：每一轮先弹出输入框问改什么（输入 `undo` 撤销上一次，留空或按 Esc 结束），再由 agent 整理成计划给你确认，最后挑候选。`--request` 代替第一轮的输入。
-- 一次编辑是一个编辑包，目录 `packs/<日期>-edit-<名字>/`，元数据是 `edit.json`（不是 `pack.json`，所以 figure 的命令和选择框不会把它当成方法图任务）：`versions/vN.png` 是各个版本（v0 是原图），`rounds/N/` 是每一轮的区域图、候选（贴回后的图和模型原样返回的图）和检查记录。
+- 一次编辑是一个编辑包，独立编辑包在 `packs/edit/<日期>-edit-<名字>/`（项目 figure 的编辑包在 `packs/paper/<项目>/figures/<figure>/edits/`），元数据是 `edit.json`（不是 `pack.json`，所以 figure 的命令和选择框不会把它当成方法图任务）：`versions/vN.png` 是各个版本（v0 是原图），`rounds/N/` 是每一轮的区域图、候选（贴回后的图和模型原样返回的图）和检查记录。
 
 ## 修改阶段（先做）
 
@@ -106,8 +107,9 @@ api_key = "..."
 - **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原，给批量评测用；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
 - **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
 - **会话**：一个 agent 阶段 `reconstruct`，全自动，不问你，也没有视觉评审（原图就是标准，评审看"好不好看"只会推着 agent 去改原图的设计）。agent 照原图写 `layout.json`（节点、分组、连线、裁图，和 `/figo-paper` 一样），`submit_layout` 从像素量出颜色、轮廓、圆角、字号、线宽，编译出 `figure.svg`，再精修。工具能自动可靠提取的只有文字，所以框和线由 agent 写，漏没漏靠下面的区域对比查。
+- **上下文**：如果编辑包来自 paper 项目，`context/` 里有 `figure_spec.json`、`brief.md`、`method.md`；reconstruct 和 revise 的计划会话都能读。它只用来理解小模块和标签，不能补组件、改布局或覆盖 blueprint。
 - **字体**：`layout.json` 的 `font` 选整张图的字体：`serif`（Termes，像 Times）、`sans`（Arimo，像 Arial）、`sans-modern`（Inter）。编译时换字体，按各自的大写字母高度（字体文件里读出来的 0.662、0.688、0.728）换算字号；draw.io 导出也跟着写 Times New Roman、Arial 或 Helvetica。方法图任务不写这个字段，照旧用 Termes。
-- **skill**：新写 `reconstruct-figure`（`figo/edit/skills/`）：照原图逐项还原、不"改进"、什么画什么裁、怎么读三条保真检查的结论。`trace-blueprint` 拆开：读图写 `layout.json` 的通用部分方法图和还原都列出（`phases: draw, reconstruct`），只和 spec 有关的规则挪到它最后的"With a spec"一节；`place-icons` 和四个 `layout-*` 也列给还原。这些两边共用的技能放在 `figo/skills/`（见 [skills.md](skills.md)）。
+- **skill**：新写 `reconstruct-figure`（`figo/edit/skills/`）：照原图逐项还原、不"改进"、什么画什么裁、怎么读三条保真检查的结论。`trace-blueprint` 拆开：读图写 `layout.json` 的通用部分方法图和还原都列出（`phases: draw, reconstruct`），只和 spec 有关的规则挪到 `references/with-a-spec.md`；`place-icons` 和四个 `layout-*` 也列给还原。这些两边共用的技能放在 `figo/skills/`（见 [skills.md](skills.md)）。
 
 ### 门槛
 
@@ -124,7 +126,7 @@ api_key = "..."
 
 **默认画，只裁图片**（2026-11-24 改）：第一次真实还原（一张 CDPruner 的方法图）里，agent 把 token 行、S\* 行、r 条、L 矩阵、图例色块共 12 块都裁成了图片：方法图的 `trace-blueprint` 本来就让它裁"token 网格、热力图、层堆叠"，对生图模型画的蓝本这是保住原样最好的办法，对还原却正相反，用户要的就是能改这些方块。而且按表示约定图片在箭头下面，箭头连到裁图里的框上，就直接从框中间穿过去；裁图边缘还切掉了半个字母。现在：
 
-- `trace-blueprint` 里"该裁什么"的清单挪进它的"With a spec"一节，只对方法图生效；`reconstruct-figure` 规定只有照片、自然图像、渲染的 3D 和密集的数据图可以裁，平面形状组成的一律画，箭头连到的框一律是节点。
+- `trace-blueprint` 里"该裁什么"的清单挪进它的 `references/with-a-spec.md`，只对方法图生效；`reconstruct-figure` 规定只有照片、自然图像、渲染的 3D 和密集的数据图可以裁，平面形状组成的一律画，箭头连到的框一律是节点。
 - 门槛加 `crop_structure`（上表）。重判那次运行，S\* 行、H_v\* 的 token 和右边色条三块被拦下；L 矩阵和图例不碰箭头和文字，靠 skill 规则管。
 - 网格、叠层、圆柱（2026-11-25 起合并为「零件」，见 [design.md](design.md) 的零件一节）：原来只给还原用的 `trace_grid` 改成两个阶段共用的 `trace_part`，代码在 `figo/figure/parts/`。行列数由 agent 自己数，工具不再数（自动计数常常被格子里的文字和描边带偏，反而干扰）；每个格子在哪由工具从像素里找（图像模型画的格子并不等距）。最常用的做法是直接写进 `layout.json` 的 `parts`，`submit_layout` 时编译器就画好。
 - 细看一块区域（2026-11-25，`figo/figure/detail_tools.py`，还原和 `/figo-paper` 的 draw 阶段都有）：整图缩小后，线宽、箭头、圆角、字号都看不清；放大一块区域比单纯调高 effort 准。`compare_region(region)` 把原图和最新渲染的同一块区域放大到同样大小并排（宽的上下叠，高的左右放），两边画同一套网格，刻度是画布单位，并列出区域里的对象；`measure_region(region, route)` 用编译器同一套测量（`Pixels`）读这块区域：主要颜色和占比、框住的边框（填充、描边色和宽、圆角、虚线）、文字（换算到图的字体的字号、大写字母高、粗细、颜色），给了 `route` 还量那条线（颜色、线宽、虚线、箭头长宽），都换算成画布单位、保留一位小数，可以直接写进 SVG。区域用原图像素 `[x, y, w, h]`，和 `read_blueprint`、区域类检查的写法一致。`trace-blueprint` 的精修步骤加了「逐区对照」：门的错误修完后，按第 1 步划分的区域逐个 `compare_region`，细节不对先 `measure_region` 量出数值再改。同一天顺手修了箭头头部的测量：箭头尖碰到同色的边框时，边框被当成头部的一部分，头部被判无效、用了默认大小；现在先跳过这段，头部宽度上限也从 5 倍线宽放到 9 倍（细线常配宽箭头，demo 的是 7 倍）。
@@ -149,7 +151,7 @@ api_key = "..."
 - **条目**：写成 `<测试集>/<id>`：`paperbanana/test_12`、`figurebench/2212.09561`，图取自各测试集 `test_meta.json` 的 `path_to_gt_image`。`figo batch run <研究名> --sample 15` 从两个测试集各挑 15 张：测试集的图没有版式标签，所以 PaperBanana 按四个主题轮流挑，FigureBench 随机挑；`--seed` 固定种子，同一个种子挑出同一批。也可以直接列出条目。
 - **每张报**（`figo batch report <研究名>`）：门槛过没过、哪类没过、被打回几次、用时、花费，加上还原自己量的四项（`figo.edit.reconstruct.gate.measures`，还原结束时写进素材包的 `fidelity`）：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例。
 - **裁判**（`figo batch report <研究名> --judge`）：配置里的裁判模型看原图和还原结果，按"像不像"打 0–100 分并列出最多五处差别，问三次取平均（`figo/evaluation/fidelity.py`）。和 PaperBanana 的参照对比协议不同：那个比的是"作为方法图谁更好"，这里只比忠实度。
-- 结果写在 `evaluations/<研究名>/`，素材包在 `packs/<研究名>-<测试集>-<id>/`。
+- 结果写在 `evaluations/<研究名>/`，素材包在 `packs/edit/<研究名>-<测试集>-<id>/`。
 
 ## 顺序
 

@@ -39,6 +39,10 @@ unchanged since, or cancelled. Then call `finish`.
 
 USER_PROMPT = """\
 The image: `{image}` ({width} x {height} px). Look at it before planning.
+When `context/` exists, `context/figure_spec.json`, `context/brief.md`, and
+`context/method.md` explain labels and small modules in the paper. They are
+reference only: the image decides what exists, where, and how it is drawn;
+never add, remove, or move something to match them.
 
 Its text, as OCR reads it, with boxes [x, y, w, h] in pixels:
 {lines}

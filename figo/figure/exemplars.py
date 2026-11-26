@@ -51,7 +51,9 @@ if TYPE_CHECKING:
     from figo.figure.pack import Pack
 
 #: Figures in one direction's set: fewer show no shared style, more make a
-#: contact sheet too small to read. The ``induce-style`` skill asks for six.
+#: contact sheet too small to read. The skill asks for five; a thin library
+#: may supply four, and eight is the ceiling.
+SET_TARGET = 5
 SET_SIZE = (4, 8)
 SET_PROMPT = (
     "The style below is shared by {count} method figures of this layout from "

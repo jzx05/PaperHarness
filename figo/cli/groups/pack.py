@@ -12,7 +12,7 @@ from typing import Any
 from figo.cli import args as types
 from figo.cli.catalog import Action, Arg
 from figo.cli.output import fields, show, table
-from figo.figure.pack import Pack
+from figo.figure.pack import resolve_pack
 
 PACK = Arg("pack", "Which pack?", source="pack")
 HELP = {
@@ -92,7 +92,7 @@ def register(commands: Any) -> None:
 def _decide(args: argparse.Namespace) -> int:
     from figo.figure import pipeline
 
-    pack = Pack.open(args.pack)
+    pack = resolve_pack(args.pack)
     copied = pipeline.decide(pack, args.choice, note=args.note, copy_to=args.copy_to)
     outcome = {"pack": str(pack.root), "status": pack.status,
                "copied_to": str(copied) if copied else None, "report": str(pack.report_path)}  # fmt: skip
@@ -103,7 +103,7 @@ def _decide(args: argparse.Namespace) -> int:
 def _favorite(args: argparse.Namespace) -> int:
     from figo.figure.style import add_favorite
 
-    kept = add_favorite(Pack.open(args.pack), args.candidate)
+    kept = add_favorite(resolve_pack(args.pack), args.candidate)
     show(f"Kept as a favorite: {kept}", {"favorite": str(kept)}, images=[kept])
     return 0
 
@@ -113,7 +113,7 @@ def _export(args: argparse.Namespace) -> int:
     from figo.figure.export import export_figure
     from figo.figure.report import write_report
 
-    pack = Pack.open(args.pack)
+    pack = resolve_pack(args.pack)
     revision = pack.result.get("revision")
     if revision is None:
         raise ValueError(f"{pack.root.name} has no delivered figure to export")
@@ -134,7 +134,7 @@ def _check(args: argparse.Namespace) -> int:
     from figo.figure import pipeline
     from figo.figure.spec import load_spec
 
-    pack = Pack.open(args.pack)
+    pack = resolve_pack(args.pack)
     if not pack.source_path.is_file():
         raise FileNotFoundError(f"{pack.root.name} has no figure.svg yet")
     spec = load_spec(pack.spec_path) if pack.spec_frozen else None
@@ -170,7 +170,7 @@ def _view(args: argparse.Namespace) -> int:
     from figo.canvas.render import open_renderer
     from figo.utils.io import write_bytes_atomic
 
-    pack = Pack.open(args.pack)
+    pack = resolve_pack(args.pack)
     if not pack.source_path.is_file():
         raise FileNotFoundError(f"{pack.root.name} has no figure.svg yet")
     source = pack.source_path.read_text(encoding="utf-8")
@@ -189,7 +189,7 @@ def _view(args: argparse.Namespace) -> int:
 
 
 def _archive(args: argparse.Namespace) -> int:
-    pack = Pack.open(args.pack)
+    pack = resolve_pack(args.pack)
     pack.update(archived=True)
     summary = {"pack": str(pack.root), "archived": True}
     show(f"Archived {pack.root.name}; its files are unchanged.", summary)

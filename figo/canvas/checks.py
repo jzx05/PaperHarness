@@ -17,6 +17,7 @@ and passes what they need in a subclass of :class:`CheckContext`.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -159,7 +160,8 @@ CHECKS: dict[str, tuple[str, Check]] = {}
 #: The canvas's own scene checks, in report order.
 SCENE_CHECKS = (
     "canvas_defined", "duplicate_ids", "semantic_ids", "unknown_roles",
-    "annotation_coverage", "edge_references", "edge_anchors", "node_overlap",
+    "annotation_coverage", "edge_references", "edge_anchors", "edge_markers",
+    "node_overlap",
     "text_overflow", "text_collision", "group_containment", "canvas_bounds",
     "edge_crosses_node", "edge_crosses_text", "edge_label_overlap",
     "edge_crossing", "edge_group_reentry", "edge_crosses_image", "text_over_image",
@@ -397,6 +399,26 @@ def _edge_anchors(scene: Scene, context: CheckContext) -> Iterable[Finding]:
                     "edge_anchors",
                     "warning",
                     f"{edge.id} {label}s {-offset:.0f} units inside {node}; the arrowhead may be hidden.",
+                    (edge.id,),
+                )
+
+
+#: The arrowheads the compiler draws: one marker per measured color and size.
+_COMPILER_MARKER = re.compile(r"url\(#ph-arrow(?:-\d+)?\)")
+
+
+@register_check("edge_markers", "layout")
+def _edge_markers(scene: Scene, context: CheckContext) -> Iterable[Finding]:
+    """A layout edge keeps the compiler's measured arrowhead, not a hand one."""
+    for edge in scene.by_role("edge"):
+        for marker in edge.markers:
+            if not _COMPILER_MARKER.fullmatch(marker.strip()):
+                yield Finding(
+                    "edge_markers",
+                    "error",
+                    f"{edge.id} uses its own arrowhead ({marker}); keep the compiler's "
+                    "measured arrow (ph-arrow), or redraw the edge with draw_arrow; "
+                    "do not write an arrow marker yourself.",
                     (edge.id,),
                 )
 

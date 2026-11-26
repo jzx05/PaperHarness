@@ -1,6 +1,6 @@
 ---
 name: find-skills
-description: Helps users discover and install agent skills when they ask questions like "how do I do X", "find a skill for X", "is there a skill that can...", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.
+description: Find or install a third-party skill from the open skills ecosystem. Use only when the user explicitly asks to find, install, or update a skill, or asks "is there a skill for X".
 ---
 
 # Find Skills
@@ -9,14 +9,8 @@ This skill helps you discover and install skills from the open agent skills ecos
 
 ## When to Use This Skill
 
-Use this skill when the user:
-
-- Asks "how do I do X" where X might be a common task with an existing skill
-- Says "find a skill for X" or "is there a skill for X"
-- Asks "can you do X" where X is a specialized capability
-- Expresses interest in extending agent capabilities
-- Wants to search for tools, templates, or workflows
-- Mentions they wish they had help with a specific domain (design, testing, deployment, etc.)
+Use this skill when the user explicitly asks to find, install, or update a
+skill, or asks whether a skill exists for a named task.
 
 ## What is the Skills CLI?
 
@@ -97,10 +91,11 @@ Learn more: https://skills.sh/vercel-labs/agent-skills/react-best-practices
 If the user wants to proceed, you can install the skill for them:
 
 ```bash
-npx skills add <owner/repo@skill> -g -y
+npx skills add <owner/repo@skill>
 ```
 
-The `-g` flag installs globally (user-level) and `-y` skips confirmation prompts.
+Add `-g` for a user-level install or `-y` to skip confirmation only when
+the user asks for it.
 
 ## Common Skill Categories
 

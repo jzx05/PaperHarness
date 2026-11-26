@@ -52,8 +52,9 @@ Every run of a comparison must differ only in what is being compared.
 - **Same agent and image side**: the same pi model (`/model`) and thinking
   level, and the same `[image]` table of `config.toml` (models, `size`,
   `quality`, `directions`). Record them, without keys.
-- **Same renderer**: `FIGO_BROWSER=chromium` (the Playwright build). Each
-  `result.json` records the browser version; check that they match.
+- **Same renderer**: `FIGO_BROWSER=chromium` (the Playwright build). Read
+  `summary.browser` from each revision in `.figo/revisions.json` and check
+  that they match.
 
 A run command, for the user to type:
 
@@ -67,12 +68,11 @@ A run command, for the user to type:
   per session.
 - Blueprint: the chosen candidate, its screening (labels found, missing,
   crowded), its prompt file.
-- Compile reach: errors and warnings of the first revision after
-  `submit_layout` against the final one; whether the agent refined the
+- Compile reach: errors and warnings of the revision whose `action` is
+  `submit_layout`, against the final one; whether the agent refined the
   compiled figure or rewrote it (a rewrite means compile or measurement
   missed something: say what).
-- Dropped streams (`the stream dropped for good` in `.figo/figo.log`), time,
-  tool calls, revisions, and cost. Cost is recorded, not judged.
+- Time, tool calls, revisions, and cost. Cost is recorded, not judged.
 - A run that fails before a figure (no image model, an image that could not
   be drawn after one retry) counts as failed; quote the error from
   `pack.json` → `blueprint.candidates`.

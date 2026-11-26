@@ -48,8 +48,8 @@ The detail goes into how the existing parts are
 drawn, never into more parts, labels, or formulas. Write short paragraphs in
 this order:
 
-1. **The whole**: aspect ratio, layout, reading direction, what the eye
-   meets first.
+1. **The whole**: aspect ratio, layout, reading direction, the figure's
+   message, and what the eye meets first.
 2. **Each region in turn** (the main flow, an inset, a bottom strip): for
    each component its label as the spec names it, what is drawn (a waveform
    for audio, a token grid for a sequence, a stack of feature maps, a noise
@@ -59,15 +59,18 @@ this order:
 3. **The connections**: which part flows into which, what each labelled
    arrow says, and which paths are dashed (gradients, losses, auxiliary).
 4. **What is secondary**: the parts that should read as supporting, not as
-   the method.
+   the method, and what to leave out.
+
+The harness appends an exact `STRUCTURE` block after your prompt: every
+component once, the frames, and the connections. Do not spend words repeating
+that list; describe how those parts are drawn and how they read, not how many
+times they occur.
 
 ## Layouts and domain style
 
-Each direction is one of the four layouts most method figures use, and each
-has a skill that says how to prompt it: `layout-pipeline-inset`,
-`layout-stage-panels`, `layout-stacked-rows`, `layout-method-shaped`. Pick
-the ones that fit the method, best first, and read each one's skill before
-writing its prompt.
+Each direction is one of the four layouts most method figures use. Open its
+`layout-*` skill before writing the prompt; it says how to prompt that
+layout.
 
 Read the `style-*` skill of the paper's topic too: what papers of that kind
 draw. The user's own style wins over it.
@@ -92,13 +95,6 @@ arrow weight, typography, icon use, and density; note what differs between
 them and which to follow. Then describe that style in your own words in the
 image prompts. Never take their content: module names, text, data, or the
 method they show.
-
-## Shape of a prompt
-
-A few short paragraphs, in this order: the layout and reading direction;
-what the figure shows and its message; each component in reading order with
-its exact label and how it looks; what crosses between regions and the main
-arrows; what to leave out. Aim for clarity, not length.
 
 ## Done
 

@@ -63,22 +63,53 @@ class Action:
 
 
 def _packs() -> list[dict[str, str]]:
-    """Packs, the latest first, each with where it stands."""
-    root = packs_dir()
-    files = list(root.glob("*/pack.json")) if root.is_dir() else []
-    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    found = []
-    for path in files:
-        if read_json(path).get("archived"):
-            continue
-        found.append(
-            {
-                "value": str(path.parent),
-                "label": path.parent.name,
-                "description": _stage(path),
-            }
-        )
-    return found
+    """Figure packs, latest first; a project appears through its current figure.
+
+    New paper packs live under ``packs/paper/``; packs made before the task
+    folders existed stay directly under ``packs/`` and remain selectable.
+    """
+    roots = (packs_dir(), packs_dir("paper"))
+    found: list[tuple[Path, dict[str, str]]] = []
+    for root in roots:
+        for path in root.glob("*/pack.json") if root.is_dir() else []:
+            if read_json(path).get("archived"):
+                continue
+            found.append(
+                (
+                    path,
+                    {
+                        "value": str(path.parent),
+                        "label": path.parent.name,
+                        "description": _stage(path),
+                    },
+                )
+            )
+        for path in root.glob("*/project.json") if root.is_dir() else []:
+            project = read_json(path)
+            current = project.get("current")
+            item = next(
+                (figure for figure in project.get("figures") or []
+                 if figure["id"] == current),
+                None,
+            )
+            if item is None:
+                continue
+            figure = path.parent / item["path"]
+            meta = figure / "pack.json"
+            if not meta.is_file() or read_json(meta).get("archived"):
+                continue
+            found.append(
+                (
+                    meta,
+                    {
+                        "value": str(figure),
+                        "label": path.parent.name,
+                        "description": _stage(meta),
+                    },
+                )
+            )
+    found.sort(key=lambda pair: pair[0].stat().st_mtime, reverse=True)
+    return [item for _, item in found]
 
 
 def _stage(path: Path) -> str:

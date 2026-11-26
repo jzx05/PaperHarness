@@ -2,7 +2,7 @@
 
 Layout::
 
-    <packs>/<YYYYMMDD>-edit-<name>/
+    <packs>/edit/<YYYYMMDD>-edit-<name>/
       edit.json         the versions, latest last, each with the round and the
                         attempt that made it; every round's request and how it
                         ended (kept, discarded, failed, cancelled)
@@ -25,11 +25,12 @@ commands and pickers never take an edit pack for one of theirs.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any
 
 from figo import __version__
-from figo.session.history import RevisionHistory
+from figo.session.history import RevisionHistory, sha256
 from figo.tools.file_tools import png_bytes
 from figo.utils.clock import now
 from figo.utils.io import new_pack_dir, read_json, write_bytes_atomic, write_json_atomic
@@ -79,6 +80,65 @@ class EditPack:
     def svg_dir(self, version: int) -> Path:
         """Where version ``version``'s reconstruction figure pack lives."""
         return self.root / "svg" / f"v{version}"
+
+    @property
+    def context_dir(self) -> Path:
+        """Read-only context copied from the paper pack, when there is one."""
+        return self.root / "context"
+
+    def add_context(self, source: Any) -> None:
+        """Copy the source figure's spec, brief, and method excerpt for reference.
+
+        The image remains the standard; this context explains names and small
+        modules that the image alone cannot spell out.
+        """
+        from figo.figure.pack import Pack
+
+        assert isinstance(source, Pack)
+        self.context_dir.mkdir(parents=True, exist_ok=True)
+        files: dict[str, str] = {}
+        for name, path in (
+            ("figure_spec.json", source.spec_path),
+            ("brief.md", source.summary_path),
+            ("method.md", source.paper_path),
+        ):
+            if not path.is_file():
+                continue
+            target = self.context_dir / name
+            shutil.copyfile(path, target)
+            files[name] = sha256(target.read_bytes())
+        paper = source.paper()
+        method = [
+            section for section in paper.sections
+            if any(
+                word in section.title.casefold()
+                for word in ("method", "approach", "proposed")
+            )
+        ]
+        if method:
+            text = "\n\n".join(
+                f"## {section.title}\n\n{section.text.strip()}" for section in method
+            )
+            (self.context_dir / "method.md").write_text(text + "\n", encoding="utf-8")
+            files["method.md"] = sha256(
+                (self.context_dir / "method.md").read_bytes()
+            )
+        self.meta["context"] = {"source_pack": str(source.root), "files": files}
+        self.save()
+
+    @classmethod
+    def create_from_figure(
+        cls, source: Any, parent: Path, *, root: Path | None = None
+    ) -> EditPack:
+        """An edit pack whose v0 is a figure pack's chosen blueprint, with context."""
+        from figo.figure.pack import Pack
+
+        assert isinstance(source, Pack)
+        if not source.blueprint_path.is_file():
+            raise FileNotFoundError(f"no blueprint in {source.root}")
+        pack = cls.create(source.blueprint_path, parent, root=root)
+        pack.add_context(source)
+        return pack
 
     @property
     def versions(self) -> list[dict[str, Any]]:

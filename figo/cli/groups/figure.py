@@ -19,7 +19,7 @@ from figo.cli import args as types
 from figo.cli.catalog import Action
 from figo.cli.output import fields, show
 from figo.figure import pipeline
-from figo.figure.pack import Pack
+from figo.figure.pack import Pack, Project, resolve_pack
 from figo.figure.pipeline import AgentOptions
 from figo.figure.style import MAX_REFERENCES, builtin_styles
 from figo.fonts import DEFAULT_FONT, FONT_SETS
@@ -40,7 +40,8 @@ def register(commands: Any) -> None:
         # A string, not a Path: an arXiv ID is not a file, and ``classify_input``
         # decides which it is (a path that exists always wins).
         help="a paper PDF, an arXiv ID or URL (2605.11987), a LaTeX project "
-        "(a folder, .zip, .tar.gz, or .tex), or an idea as .md or .txt",
+        "(a folder, .zip, .tar.gz, or .tex), an idea as .md or .txt, or an "
+        "existing project with --figure",
     )
     group = new.add_argument_group("figure")
     sketch = group.add_mutually_exclusive_group()
@@ -51,6 +52,11 @@ def register(commands: Any) -> None:
         "--sketch-figure",
         metavar="NAME",
         help="use this figure of the paper as the sketch, e.g. 'Fig. 2'",
+    )
+    group.add_argument(
+        "--figure",
+        metavar="NAME",
+        help="add this figure to an existing project; give the project folder as input",
     )
     group.add_argument(
         "--spec", type=Path, help="a figure_spec.json you wrote; skips the spec session"
@@ -183,22 +189,45 @@ def _new(args: argparse.Namespace) -> int:
     )
     agent = _agent(args)
     with open_renderer() as renderer:
-        pack = pipeline.create_pack(
-            args.input,
-            options=options,
-            sketch=args.sketch,
-            sketch_figure=args.sketch_figure,
-            spec=args.spec,
-            mask=args.mask,
-            root=args.pack,
-            references=args.ref,
-        )
+        path = Path(args.input).expanduser()
+        if Project.is_project(path):
+            if not args.figure:
+                raise ValueError(
+                    "this is a project; add a figure with --figure NAME, "
+                    "or use /figo-edit for its current figure"
+                )
+            if args.pack is not None:
+                raise ValueError("--pack cannot be used with a project; its figures are fixed")
+            if args.mask is not None:
+                raise ValueError("--mask cannot be used with an existing project")
+            pack = pipeline.add_figure(
+                Project.open(path),
+                figure=args.figure,
+                options=options,
+                sketch=args.sketch,
+                sketch_figure=args.sketch_figure,
+                spec=args.spec,
+                references=args.ref,
+            )
+        else:
+            if args.figure:
+                raise ValueError("--figure needs an existing project as input")
+            pack = pipeline.create_pack(
+                args.input,
+                options=options,
+                sketch=args.sketch,
+                sketch_figure=args.sketch_figure,
+                spec=args.spec,
+                mask=args.mask,
+                root=args.pack,
+                references=args.ref,
+            )
         return _run(args, pack, agent, renderer, images)
 
 
 def _resume(args: argparse.Namespace) -> int:
     images = ImageSettings.from_config(load_config())
-    pack = Pack.open(args.pack)
+    pack = resolve_pack(args.pack)
     agent = _agent(args, pack)
     with open_renderer() as renderer:
         return _run(args, pack, agent, renderer, images)
@@ -206,7 +235,7 @@ def _resume(args: argparse.Namespace) -> int:
 
 def _status(args: argparse.Namespace) -> int:
     """Read-only: the same progress a resume would show, plus the delivery."""
-    pack = Pack.open(args.pack)
+    pack = resolve_pack(args.pack)
     progress = pipeline.progress(pack)
     result = pack.result
     verdict = result.get("verdict") or {}
@@ -273,7 +302,7 @@ def _run(
     if bridge is not None:
         bridge.notify("summary", summary)
     show(fields(summary), summary)
-    return 0 if status in ("passed", "spec_ready") else 1
+    return 0 if status in ("passed", "blueprint_ready", "spec_ready") else 1
 
 
 def _summary(pack: Pack, status: str) -> dict[str, Any]:
@@ -293,6 +322,14 @@ def _summary(pack: Pack, status: str) -> dict[str, Any]:
         summary["next"] = (
             f"review {pack.spec_path.name} (edit it if needed), then run "
             f'`/figo-paper "{pack.root}"`'
+        )
+    elif status == "blueprint_ready":
+        target = pack.project_root or pack.root
+        summary.update(
+            report=str(pack.report_path),
+            blueprint=pack.chosen,
+            image=str(pack.blueprint_path),
+            next=f'`/figo-edit "{target}"` reconstructs the blueprint as SVG',
         )
     else:
         result = pack.result

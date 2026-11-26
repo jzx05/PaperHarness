@@ -197,6 +197,32 @@ class Pixels:
         """The pixels under ``item`` as a flat (n, 3) array."""
         return self._slice(item).reshape(-1, 3)
 
+    def content_box(self, item: BBox) -> BBox | None:
+        """The box of what is drawn inside ``item``: pixels unlike its dominant color.
+
+        A node drawn without a frame has no visible box; the arrows into it must
+        meet the icons, text, and pictures it paints, not the empty layout box
+        around them. The blueprint's dominant color in the region is its
+        background; everything far enough from it is content.
+        """
+        import numpy as np
+
+        x0, y0 = max(0, int(item.x)), max(0, int(item.y))
+        x1 = min(self.width, math.ceil(item.x2))
+        y1 = min(self.height, math.ceil(item.y2))
+        block = self.array[y0:y1, x0:x1]
+        if block.size == 0:
+            return None
+        flat = block.reshape(-1, 3)
+        background = dominant(flat)
+        mask = np.linalg.norm(flat - background, axis=1) > INK
+        if not mask.any():
+            return None
+        ys, xs = np.where(mask.reshape(block.shape[:2]))
+        return BBox(
+            x0 + xs.min(), y0 + ys.min(), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+        )  # fmt: skip
+
     def at(self, x: float, y: float) -> Any | None:
         ix, iy = int(round(x)), int(round(y))
         if 0 <= ix < self.width and 0 <= iy < self.height:

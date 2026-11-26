@@ -34,6 +34,62 @@ def write_report(pack: Pack) -> Path:
     return pack.report_path
 
 
+def write_blueprint_report(pack: Pack) -> Path:
+    """Write the report of a run that stops at the chosen blueprint."""
+    write_text_atomic(pack.report_path, render_blueprint_report(pack))
+    return pack.report_path
+
+
+def render_blueprint_report(pack: Pack) -> str:
+    """The report of a figure that has a blueprint and no SVG."""
+    spec = _spec(pack)
+    blueprint = pack.blueprint
+    chosen = blueprint.get("chosen")
+    target = pack.project_root or pack.root
+    parts = [
+        f"# {spec.title if spec else pack.paper().title}",
+        "**Blueprint ready.** The run stopped after choosing the blueprint; no SVG "
+        "was generated. Continue with `/figo-edit` on this project.",
+        "![The blueprint](blueprint/blueprint.png)",
+    ]
+    if chosen:
+        candidate = next(
+            (item for item in blueprint.get("candidates") or []
+             if item["name"] == chosen),
+            None,
+        )
+        by = {
+            "user": "you chose it",
+            "default": "taken as recommended; nobody chose",
+        }.get(blueprint.get("chosen_by") or "", "")
+        parts.append(
+            f"The blueprint is **{chosen}** ({by})."
+            + (f" {screening_line(candidate)}" if candidate else "")
+        )
+    candidates = blueprint.get("candidates") or []
+    if candidates:
+        lines = ["## Candidates", "", "| Candidate | Screening |", "|---|---|"]
+        for candidate in candidates:
+            note = (
+                screening_line(candidate).split(": ", 1)[-1]
+                if candidate.get("image")
+                else f"failed: {candidate.get('error')}"
+            )
+            lines.append(f"| {candidate['name']} | {table_cell(note)} |")
+        parts.append("\n".join(lines))
+    parts += [
+        _questions(pack),
+        _summary(pack),
+        _style(pack),
+        _spec_section(pack, spec) if spec else None,
+        _sessions(pack),
+        "## Next\n\n"
+        f'`/figo-edit "{target}"` turns this blueprint into editable SVG. '
+        "The reconstruction reads the paper context automatically.",
+    ]
+    return "\n\n".join(part for part in parts if part) + "\n"
+
+
 def render_report(pack: Pack) -> str:
     result = pack.result
     spec = _spec(pack)

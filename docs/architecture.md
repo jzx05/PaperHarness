@@ -55,42 +55,39 @@
 
 ## 一次运行的执行过程
 
-1. **创建素材包。** 先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有素材包目录，不留残缺），再在 `packs/` 下新建目录，复制输入。PDF 按章节抽出文字，每页渲染成图片，写入 `extracted/`；测评运行先把原方法图从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（测评运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
+1. **创建项目。** 先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有项目目录，不留残缺），再在 `packs/paper/` 下新建 `packs/paper/<论文>/`，写 `project.json`，并在 `figures/fig-method/` 建第一张图的 pack，复制输入。项目根共享论文文件和抽取：`input/paper.pdf`（或 `idea.md`）和 `extracted/` 只写一份；figure pack 的 `input/` 只放这张图的 `sketch.png` 和 `brief.json`，`extracted/` 是指向项目根的符号链接。PDF 按章节抽出文字，每页渲染成图片，写入项目根的 `extracted/`；测评运行先把原方法图从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（测评运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
 2. **规格会话。** 第一个 agent 会话读论文（文字和页面图片）和草图，写出 `figure_spec.json`，调用 `submit_spec`。校验通过就冻结：哈希写进 `pack.json`，文件变成只读。草图是论文里的某张图时，agent 先用 `use_paper_figure` 把它裁成 `input/sketch.png`。打开"写完规格先停下"时，运行到这里结束；你改过规格再 `resume`，harness 校验后按你的版本冻结。
 3. **候选和蓝本。** harness 把规格里每个版式方向的提示词接上结构约束，交给每个配置的生图模型（并行，失败重试一次）；完整提示词、图和出处写进 `blueprint/candidates/`。OCR 初筛后，你在 pi 的对话框里挑一张，或者写意见以图改图、选"重画"，直到选定；没人选时取推荐的那张。选定的复制成 `blueprint/blueprint.png`，OCR 结果写进 `blueprint/ocr.json`。一张都画不出来就报错停下。
-4. **绘图会话。** 第二个 agent 会话先看蓝本（`read_blueprint`），写 `layout.json`，用 `preview_layout` 核对，`submit_layout` 校验后冻结，并从像素测样式、编译出初版 `figure.svg`（冻结之前 `figure.svg` 对 agent 只读）。然后精修：
-   - agent 用自己的文件工具改 `figure.svg`，或者调用语义编辑工具。
-   - 每次改动之后，PostToolUse hook 调用 `capture()`：解析、渲染、测量、检查，记一个版本，再把没过的检查项和"蓝本 | 渲染"并排图反馈给 agent。
-   - agent 调用 `finish` 或想结束这一轮时，计算硬门槛：没过就打回，最多三次；第三次之后放行。
-5. **交付。** 对最终版本再算一次门槛，导出 `exports/figure.pdf`（就是门槛检查过的那份打印件）、`exports/figure.png` 和 `exports/figure.drawio`（[drawio.md](drawio.md)，用 draw.io 的查看器对比检查，差异写进报告），写 `report.md` 和 `pack.json` 的 `result`。门槛通过就复制进论文工程；没通过就标"待你判定"，用 `figo decide` 记下采用或不采用，采用后再复制。
+4. **蓝本交付。** 选定蓝本后，paper 线到此为止：写一份只讲蓝本的 `report.md`（候选、OCR 筛选、spec、问答），把 `result.status` 记为 `blueprint_ready`。不跑 draw，不生成 SVG、PDF 或 draw.io。
+5. **转向 SVG。** 用户对项目运行 `/figo-edit <project>`（或对某张图的 pack 运行），不需要 `--svg-only` 或 `--context`。`/figo-edit` 读取 `project.json` / `pack.json`，取选中的 blueprint，自动把 spec、brief、论文方法节选复制成编辑包的 `context/`，然后走 `reconstruct`：agent 照蓝本写 `layout.json`、编译 `figure.svg`、精修；最终 SVG 仍由硬门槛判定。上下文只解释小模块，蓝图是唯一标准。
 
-## 素材包布局
+## 项目布局
 
 ```text
-packs/<YYYYMMDD>-<slug>/
-├── input/                    原始输入：paper.pdf（测评时是遮过的副本）或 idea.md；sketch.png
-├── extracted/                抽取结果（冻结）：sections.json、paper.md、pages/pNN.png（PDF 来源）、figures/figNN.png（LaTeX 来源）
-├── figure_spec.json          图规格（冻结，哈希记在 pack.json）
-├── blueprint/                candidates/<名字>.png|.txt|.json（图、发出去的完整提示词、出处和 OCR 初筛）、
-│                             blueprint.png（选定的蓝本）、ocr.json、style.json（测出的样式）
-├── layout.json               蓝本的 scene graph（冻结，哈希记在 pack.json）
-├── figure.svg                唯一源码
-├── assets/                   SVG 引用的图片；blueprint/ 下是从蓝本裁出的插画
-├── notes/                    agent 自己的笔记
-├── exports/                  figure.pdf、figure.png、figure.drawio
-├── report.md                 最终报告：三栏判定、5 类门槛、规格、草图差异、蓝本和候选、各次会话
-├── pack.json                 元数据：输入、选项、规格哈希、候选和蓝本、layout 哈希、各次会话、结果、你的判定
-└── .figo/            harness 专用，agent 只读
-    ├── revisions/rNNN/       每个版本的源码快照、render.png、overlay.png、compare.png、scene.json、report.json，
-    │                         门槛判过的版本还有 print.pdf、export.json
-    ├── runs/<时间>-<阶段>/    result.json、trace.jsonl、transcript.jsonl、system_prompt.md、
-    │                         user_prompt.md、tools.json
-    └── figo.log
+packs/
+├── paper/<paper-slug>/          新的 paper 项目
+│   ├── project.json              项目索引：paper、figures、current
+│   ├── input/                    共享论文：paper.pdf（测评时是遮过的副本）或 idea.md
+│   ├── extracted/                共享抽取（冻结）：sections.json、paper.md、pages/pNN.png、
+│   │                             figures/figNN.png（LaTeX 来源）
+│   └── figures/
+│       └── fig-method/
+│           ├── input/            这一张图自己的输入：sketch.png、brief.json
+│           ├── extracted -> ../../extracted
+│           ├── figure_spec.json  图规格（冻结，哈希记在 pack.json）
+│           ├── blueprint/        candidates/、blueprint.png（选定的蓝本）、ocr.json、style.json
+│           ├── notes/            agent 自己的笔记（包括 brief.md）
+│           ├── report.md         paper 线到蓝本为止的报告
+│           ├── pack.json         这一张图的元数据：输入、选项、规格、蓝本、各次会话、结果
+│           └── edits/            /figo-edit 的编辑包（versions、rounds、context、svg/vN/）
+├── edit/<日期>-edit-<名字>/     独立的图片编辑包
+├── poster/<日期>-poster-<名字>/  poster 运行
+└── <旧 pack>/                    2026-11-26 前直接放在 packs/ 下的 pack，仍可读取
 ```
 
-agent 能写的只有 `figure.svg`（`layout.json` 冻结之后）、`assets/`、`notes/`，以及冻结之前的 `figure_spec.json` 和 `layout.json`；能读的只有素材包和绘图指南。`--allow-bash` 打开的 Bash 不受这条限制。
+每个 figure pack 内部保留原有的 `layout.json`、`figure.svg`、`assets/`、`exports/`、`.figo/`：这些是 `/figo-edit` 重建后的产物。paper 线只写 `figure_spec.json`、`blueprint/`、`notes/` 和 `report.md`，并把 `result.status` 记为 `blueprint_ready`。
 
-素材包的状态：`new`（还没有冻结的规格）→ `spec_ready` → `passed` 或 `needs_decision` → `accepted` 或 `rejected`。
+项目根也可以直接作为 `/figo-edit` 的输入，agent 会找到 `project.json` 里的当前 figure。项目里加第二张图用 `/figo-paper <project> --figure "名称"`，复用项目根的论文和 `extracted/`。
 
 ## 关键契约
 
@@ -98,7 +95,7 @@ agent 能写的只有 `figure.svg`（`layout.json` 冻结之后）、`assets/`�
 |---|---|
 | `@tool` | 由函数签名和 Google 风格 docstring 生成参数模型和 JSON Schema；`readonly=True` 的工具可以并发执行，调用后不采集 |
 | `Toolkit.execute_tool` | 参数严格校验；异常转成结构化错误；改动状态的工具独占执行，执行完调用 `observe` |
-| `Toolkit.stop_decision` | `finish` 和 Stop hook 共用的放行判断：门槛没过就打回并计数，满三次后放行 |
+| `Toolkit.stop_decision` | `finish` 和 Stop hook 共用的放行判断：门槛没过就打回并计数，满五次后放行 |
 | `Toolkit.guard_edit` / `guard_read` / `after_edit` / `before_stop` | 三个 hook 调用的入口；harness 自己的文件工具走同一套路径规则 |
 | `FigureToolkit.capture` | 解析、渲染、测量、检查，再记一个版本；工具调用和 PostToolUse hook 都会触发 |
 | `FigureToolkit.verdict` | 硬门槛：场景检查（含规格覆盖和尺寸）、规格是否被改过、打印 PDF 的导出检查 |

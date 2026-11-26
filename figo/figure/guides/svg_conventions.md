@@ -14,7 +14,10 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
   it draws a warning, which is fine when it clears a gate error.
 - Put reusable definitions (markers, gradients) in `<defs>`. The compiled
   figure defines its arrowheads (`#ph-arrow` first); use
-  `marker-end="url(#ph-arrow)"`. A compiled arrow's line stops inside its
+  `marker-end="url(#ph-arrow)"`. To add an arrow or redraw one after the
+  layout is frozen, call `draw_arrow`: it makes this marker from the line
+  width and snaps the ends to the frames, so do not write a marker yourself.
+  A compiled arrow's line stops inside its
   head and the marker reaches the tip: when you move an arrow's end, keep the
   line's end the same distance short of where the tip goes. Gradients (`linearGradient`) are welcome where
   the blueprint has them. Do not use `filter` (drop shadows, blur) or `pattern`
