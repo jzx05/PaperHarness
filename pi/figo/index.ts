@@ -10,7 +10,7 @@
 // (before_stop), each on one of pi's events.
 
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -747,12 +747,7 @@ export default function figo(pi: ExtensionAPI): void {
 
 	/** Read a paused or completed pack through the read-only CLI; no renderer, no model. */
 	async function loadPackStatus(path: string): Promise<any> {
-		const { stdout } = await runFigo(figoCommand(), ["--json", "status", path], {
-			cwd: ui?.cwd ?? process.cwd(),
-			encoding: "utf-8",
-		});
-		const line = String(stdout).trim().split("\n").at(-1) ?? "{}";
-		return (JSON.parse(line) as any).data ?? {};
+		return (await figoShown(["status", path])).data ?? {};
 	}
 
 	/** Where the run in this pi session stands, from memory (fresher than disk). */
@@ -814,27 +809,48 @@ export default function figo(pi: ExtensionAPI): void {
 		};
 	}
 
+	/** The pack a command works on: its argument, the running/paused one, or a picker. */
+	async function choosePack(ctx: ExtensionContext, args = ""): Promise<string | undefined> {
+		let input = unquote(args.trim());
+		if (!input) {
+			if (bridge && packRoot) input = packRoot;
+			else if (paused) input = paused;
+			else {
+				const packs = await catalog.choices("pack");
+				if (!packs.length) {
+					ctx.ui.notify("No figure packs yet.", "info");
+					return undefined;
+				}
+				const labels = packs.map((p) => `${p.label}  ·  ${p.description}`);
+				const picked = await ctx.ui.select("Which pack?", labels);
+				if (picked === undefined) return undefined;
+				input = packs[labels.indexOf(picked)].value;
+			}
+		}
+		const path = resolve(ctx.cwd, input);
+		if (!existsSync(join(path, "pack.json"))) {
+			ctx.ui.notify(`No pack at ${path}`, "warning");
+			return undefined;
+		}
+		return path;
+	}
+
+	/** Run a read-only `figo --json` command and return its `shown` object. */
+	async function figoShown(argv: string[]): Promise<any> {
+		const { stdout } = await runFigo(figoCommand(), ["--json", ...argv], {
+			cwd: ui?.cwd ?? process.cwd(),
+			encoding: "utf-8",
+		});
+		const line = String(stdout).trim().split("\n").at(-1) ?? "{}";
+		return JSON.parse(line);
+	}
+
 	pi.registerCommand("figo-status", {
 		description: "Show where a figure task stands: /figo-status [pack]",
 		handler: async (args, ctx) => {
 			ui = ctx;
-			let input = unquote(args.trim());
-			if (!input) {
-				if (bridge && packRoot) input = packRoot;
-				else if (paused) input = paused;
-				else {
-					const packs = await catalog.choices("pack");
-					if (!packs.length) return ctx.ui.notify("No figure packs yet.", "info");
-					const labels = packs.map((p) => `${p.label}  ·  ${p.description}`);
-					const picked = await ctx.ui.select("Which pack?", labels);
-					if (picked === undefined) return;
-					input = packs[labels.indexOf(picked)].value;
-				}
-			}
-			const path = resolve(ctx.cwd, input);
-			if (!existsSync(join(path, "pack.json"))) {
-				return ctx.ui.notify(`No pack at ${path}`, "warning");
-			}
+			const path = await choosePack(ctx, args);
+			if (!path) return;
 			if (bridge && packRoot && resolve(packRoot) === path) {
 				note(pi, runningStatus());
 				return;
@@ -847,6 +863,104 @@ export default function figo(pi: ExtensionAPI): void {
 					"error",
 				);
 			}
+		},
+	});
+
+	pi.registerCommand("figo-view", {
+		description: "Render the current figure.svg and show it: /figo-view [pack]",
+		handler: async (args, ctx) => {
+			ui = ctx;
+			const path = await choosePack(ctx, args);
+			if (!path) return;
+			try {
+				const shown = await figoShown(["view", path]);
+				const view = shown.data?.view ?? shown.images?.[0];
+				if (!view) throw new Error("figo did not return a view");
+				note(pi, { title: `Current figure: ${basename(path)}`, lines: [view], images: [view] });
+			} catch (error) {
+				ctx.ui.notify(
+					`/figo-view failed: ${error instanceof Error ? error.message : String(error)}`,
+					"error",
+				);
+			}
+		},
+	});
+
+	pi.registerCommand("figo-export", {
+		description: "Write the delivered figure's PDF, PNG, and draw.io again: /figo-export [pack]",
+		handler: async (args, ctx) => {
+			ui = ctx;
+			const path = await choosePack(ctx, args);
+			if (!path) return;
+			try {
+				const shown = await figoShown(["export", path]);
+				const data = shown.data ?? {};
+				const lines = (data.exports ?? []).map((item: string) => {
+					const file = item.startsWith("/") ? item : join(path, item);
+					return `export: ${file}`;
+				});
+				for (const warning of data.drawio_warnings ?? []) lines.push(`draw.io: ${warning}`);
+				note(pi, { title: `Exported ${basename(path)}`, lines: lines.length ? lines : ["nothing was written"] });
+			} catch (error) {
+				ctx.ui.notify(
+					`/figo-export failed: ${error instanceof Error ? error.message : String(error)}`,
+					"error",
+				);
+			}
+		},
+	});
+
+	pi.registerCommand("figo-revise", {
+		description: "Edit a pack's figure_spec.json and resume from it: /figo-revise [pack]",
+		handler: async (args, ctx) => {
+			ui = ctx;
+			if (bridge) {
+				return ctx.ui.notify("A figure task is running; /figo-stop ends it, then revise.", "warning");
+			}
+			const path = await choosePack(ctx, args);
+			if (!path) return;
+			if (packState(path) === "passed") {
+				return ctx.ui.notify("This pack is already delivered; start a new pack to change the figure.", "info");
+			}
+			const spec = join(path, "figure_spec.json");
+			if (!existsSync(spec)) {
+				return ctx.ui.notify("This pack has no frozen spec yet; run /figo-paper first.", "info");
+			}
+			const before = readFileSync(spec, "utf-8");
+			const edited = await ctx.ui.editor("Edit figure_spec.json", before);
+			if (edited === undefined || edited === before) return;
+			// Keep the previous frozen spec beside the pack; a revision discards
+			// the blueprint and drawing, so the old text is worth one file.
+			const backup = join(path, ".figo", "figure_spec.before-revise.json");
+			mkdirSync(dirname(backup), { recursive: true });
+			writeFileSync(backup, before, "utf-8");
+			writeFileSync(spec, edited, "utf-8");
+			const run = await ctx.ui.confirm(
+				"Run the revised spec?",
+				"figo will validate it, discard the old blueprint and drawing, and start the run again.",
+			);
+			if (!run) {
+				note(pi, {
+					title: "Spec saved",
+					lines: [spec, `previous: ${backup}`, `Run /figo-paper "${path}" when ready.`],
+				});
+				return;
+			}
+			recap = false;
+			start(["resume", path], ctx.cwd, "figo-paper", "adopting the revised spec");
+		},
+	});
+
+	pi.registerCommand("figo-history", {
+		description: "List figure packs and where they stand",
+		handler: async (_args, ctx) => {
+			ui = ctx;
+			const packs = await catalog.choices("pack");
+			if (!packs.length) return ctx.ui.notify("No figure packs yet.", "info");
+			note(pi, {
+				title: "Figure packs",
+				lines: packs.map((item) => `${item.label}: ${item.description || "no status"} — ${item.value}`),
+			});
 		},
 	});
 

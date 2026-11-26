@@ -1,4 +1,4 @@
-"""``figo check``, ``decide``, ``export``, and ``favorite``: one pack's verdict and outcome.
+"""``figo check``, ``view``, ``decide``, ``export``, and ``favorite``: one pack.
 
 pi shows them as ``/figo-pack <action>``, the pack picked first.
 """
@@ -16,10 +16,12 @@ from figo.figure.pack import Pack
 
 PACK = Arg("pack", "Which pack?", source="pack")
 HELP = {
-    "pack": "one pack: check it, decide on it, export it, keep a favorite, or archive it"
+    "pack": "one pack: check it, view it, decide on it, export it, keep a favorite, or archive it"
 }
 ACTIONS = (
     Action("pack", "check", ("check",), "judge the pack's current figure.svg with the gate",
+           (PACK,)),
+    Action("pack", "view", ("view",), "render the current figure.svg and show it",
            (PACK,)),
     Action("pack", "decide", ("decide",), "accept or reject a figure left for you to decide",
            (PACK, Arg("choice", "Accept or reject it?", options=("accept", "reject")),
@@ -73,6 +75,12 @@ def register(commands: Any) -> None:
     )
     check.add_argument("pack", type=Path)
     check.set_defaults(handler=_check)
+
+    view = commands.add_parser(
+        "view", help="render the pack's current figure.svg and show it"
+    )
+    view.add_argument("pack", type=Path)
+    view.set_defaults(handler=_view)
 
     archive = commands.add_parser(
         "archive", help="hide a pack from the picker; its files stay where they are"
@@ -156,6 +164,28 @@ def _check(args: argparse.Namespace) -> int:
     show("\n\n".join(filter(None, [head, findings])), summary,
          images=[render] if render.is_file() else [])  # fmt: skip
     return 0 if verdict.passed else 1
+
+
+def _view(args: argparse.Namespace) -> int:
+    from figo.canvas.render import open_renderer
+    from figo.utils.io import write_bytes_atomic
+
+    pack = Pack.open(args.pack)
+    if not pack.source_path.is_file():
+        raise FileNotFoundError(f"{pack.root.name} has no figure.svg yet")
+    source = pack.source_path.read_text(encoding="utf-8")
+    with open_renderer() as renderer:
+        output = renderer.render_svg(source, base_dir=pack.root, scale=2.0)
+    if output.error or output.png is None:
+        raise RuntimeError(output.error or "the figure could not be rendered")
+    view = pack.state_dir / "view.png"
+    write_bytes_atomic(view, output.png)
+    show(
+        f"Current figure: {view}",
+        {"pack": str(pack.root), "view": str(view)},
+        images=[str(view)],
+    )
+    return 0
 
 
 def _archive(args: argparse.Namespace) -> int:
