@@ -9,7 +9,8 @@ LESS TEXT, MORE DRAWING
   clarifies one (a waveform, token grid, feature-map stack, noise texture,
   heatmap, curve, image thumbnail, 3D block, or icon) beside or inside its
   shape; a simple module may stay a shape with a short label. Focus the
-  richest drawings on the few parts the brief emphasizes.
+  richest drawings on the few parts the brief emphasizes, but keep every
+  region visually present.
 - Add pictures only for data, states, and mechanisms the brief names: a
   sample image by an image encoder, a small chart for a metric. Pictures may
   be added; the structure may not: draw exactly the modules, steps, and
@@ -33,6 +34,11 @@ COMPOSITION
 - Show the inputs and outputs as pictures at the ends of the flow (an image,
   a document, a point cloud, a chart), not as words.
 - Ordered: aligned rows and columns, one reading direction.
+- Balance the regions and make them complementary: comparable visual weight,
+  no region crowded while another is nearly empty. Every region carries
+  enough drawing to hold its place; a simple module may use a glyph, a small
+  data picture, or a clear shape.
+- White space separates groups; it is not a large blank area.
 
 KEEP THE STRUCTURE CLEAN
 - A component may be an outlined shape or a picture itself (a stack of

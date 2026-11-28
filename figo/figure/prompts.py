@@ -334,9 +334,12 @@ def spec_prompts(
         "Rules": [
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
-            "Focused: the method's core, usually 5 to 15 components; the caption and the "
-            "text carry the rest. Show each one with drawing more than words: short "
-            "labels, few formulas. The `image-prompt` skill says how.",
+            "Focused: the spec holds the brief's `Must show` components (usually 5 "
+            "to 15); the caption and the text carry its `Supporting / left to caption` "
+            "parts. Do not force a terminal or decorative component into the figure "
+            "when it only crowds the composition. Show each kept component with "
+            "drawing more than words: short labels, few formulas. The `image-prompt` "
+            "skill says how.",
             "With a sketch, the sketch decides which parts the figure has and roughly where "
             "they sit; the paper supplies names and details. Where they disagree, follow "
             "the sketch and list the difference."

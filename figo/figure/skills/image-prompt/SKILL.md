@@ -51,7 +51,10 @@ Visual detail is a suggestion, not a rule for every box. Consider a picture
 where the paper or brief gives something to show: a data glyph, a small
 state, a before/after, a texture, or a local relationship. Simple modules
 can stay as a shape with a short label. Pick one to three hero visuals for
-the mechanisms that matter most, and let the rest support them.
+the mechanisms that matter most, and let the rest support them. Balance the
+regions: give every region enough drawing to hold its place; do not leave one
+region crowded and another nearly empty. White space separates groups; it is
+not a large blank area.
 
 Use only data, states, and relations the paper or brief supports. Never
 invent a module, dataset, result, label, formula, or number to make a panel
@@ -144,6 +147,6 @@ method they show.
 ## Done
 
 The prompts are done when each one opens with its layout, places every
-component of the summary in it with its exact label and what is drawn for
-it, says what crosses between its regions, and differs from the others only
-in layout.
+`Must show` component of the summary in it with its exact label and what is
+drawn for it, says what crosses between its regions, and differs from the
+others only in layout.
