@@ -19,5 +19,5 @@ PALETTE
 - Base colors (accents, outlines, small marks): #E64B35 #4DBBD5 #00A087 #3C5488 #F39B7F #8491B4 #91D1C2 #DC0000 #7E6148 #B09C85
 - Pastel fills (large shapes; text #222222): #F8C9C2 #CAEBF2 #B2E2DB #C4CCDB #FBE1D9 #DADEE8 #DEF1ED #F4B2B2 #D8D0C8 #E7E1DA
 - Neutral: #E4E6E9.
-- Use 5-8 of these hues; keep neighboring or sibling modules on different hues, a group's tint different in hue from its members, and text high-contrast on its fill.
+- Use 8-12 of these hues for large fills; up to 14 base hues for small marks, each paired with a label or a distinct shape.
 ```
