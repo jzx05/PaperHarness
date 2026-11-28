@@ -37,7 +37,6 @@ from figo.figure.blueprint import choose_blueprint, make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.export import copy_into_project, export_figure
 from figo.figure.pack import FigureOptions, Pack, Project, figure_dir_name
-from figo.figure.preferences import refresh_liked_summary
 from figo.figure.prompts import (
     draw_prompts,
     spec_prompts,
@@ -437,9 +436,6 @@ def run(
     # A missing or broken image configuration fails before any paid session.
     images = images or ImageSettings.from_config()
     enter(events, "prepare")
-    if pack.chosen is None:
-        # Before the first image request, which carries the summary.
-        refresh_liked_summary(agent.consultant())
     if pack.spec_frozen:
         adopt_user_spec(pack)
     else:

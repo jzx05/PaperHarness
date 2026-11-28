@@ -85,25 +85,6 @@ def _settings(directions: int = 1) -> ImageSettings:
     )  # fmt: skip
 
 
-def test_the_search_ignores_the_users_liked_pictures(
-    make_pack, tmp_path, isolated_home: Path
-) -> None:
-    """Liked figures come from the library, so ranking by them brought the same few
-    back every run: they only feed preferences.md (figo.figure.preferences)."""
-
-    def first() -> str:
-        tools = ExemplarTools(make_pack(DEMO_SPEC), _library(tmp_path), own_paper="",
-                           directions=1)  # fmt: skip
-        found = tools.find_exemplars("stage cards", structure="stage_panels")
-        return found.data["exemplars"][0]["id"]
-
-    before = first()
-    liked = isolated_home / "preferences" / "liked"
-    liked.mkdir(parents=True)
-    (liked / "mine.png").write_bytes(PNG)
-    assert first() == before
-
-
 def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) -> None:
     pack = make_pack(DEMO_SPEC)
     tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
@@ -336,11 +317,10 @@ def test_the_style_session_sees_the_users_preferences(
     assert "Standing preferences" not in style_prompts(pack, spec, directions=1)[1]
     (isolated_home / "preferences").mkdir(exist_ok=True)
     (isolated_home / "preferences" / "preferences.md").write_text(
-        "<!-- liked: ab12 -->\nFlat pastel boxes.", encoding="utf-8"
+        "Flat pastel boxes.", encoding="utf-8"
     )
     user = style_prompts(pack, spec, directions=1)[1]
     assert "Standing preferences of the user: Flat pastel boxes." in user
-    assert "liked:" not in user
 
 
 def test_the_style_prompt_asks_for_five_exemplars(make_pack) -> None:
