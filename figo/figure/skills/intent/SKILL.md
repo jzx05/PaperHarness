@@ -79,10 +79,14 @@ does not parse prose for you; an answer with a `field` binds the spec.
 image prompts are written from:
 
 - **Message**: what a reader must get in five seconds.
-- **Shows**: the core components and flows with their labels; the few key
-  symbols and at most one or two short equations, listed by name, which the
-  spec's labels then carry exactly; what the figure deliberately leaves to the
-  caption, formulas included.
+- **Shows**: split the components into `Must show` and `Supporting / left to
+  caption`. `Must show` holds the components and flows that carry the method,
+  with their labels; `Supporting / left to caption` names the terminal,
+  decorative, or redundant parts that would only crowd the composition. The
+  spec and the image prompts draw only `Must show`; the caption carries the
+  rest. Also list the few key symbols and at most one or two short equations,
+  by name, which the spec's labels then carry exactly; what the figure
+  deliberately leaves to the caption, formulas included.
 - **Composition**: reading direction, one panel per stage, the key module's
   zoom-in inset, aspect ratio.
 - **Assumptions**: each point the inputs left open and the user did not
@@ -96,6 +100,10 @@ image prompts are written from:
 Distill, do not transcribe: a long input is a wish list, and the summary keeps
 what the figure needs to be understood. Where an answer overrides the input,
 say so. On a correction, rewrite the summary and show it again.
+
+A component that adds a terminal glyph or tag without carrying a mechanism
+belongs in `Supporting / left to caption`. Propose that split when you show
+the brief; the user decides what is essential.
 
 ## When the user ends early
 
