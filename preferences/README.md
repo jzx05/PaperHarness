@@ -6,3 +6,7 @@
 - `preferences.md` is **written by hand** and carried by every image request
   as `Standing preferences of the user: ...`. It holds the palette and the
   rules for using it. Edit it whenever you like; the next run picks it up.
+- `palettes/` holds the palette card library: one Markdown card and one PNG
+  preview per palette. `python preferences/palettes/use.py --list` lists
+  them; `python preferences/palettes/use.py <name>` replaces the `PALETTE`
+  section of `preferences.md`. You can also copy a card's block by hand.
