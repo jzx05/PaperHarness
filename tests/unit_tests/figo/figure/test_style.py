@@ -46,7 +46,7 @@ def test_style_comes_from_references_then_favorites_then_a_preset(
     preferences.mkdir()
     (preferences / "preferences.md").write_text("No gradients.", encoding="utf-8")
     pack = make_pack(style_preset="line-art", style="muted")
-    # Nothing but the preset: its fragment, the standing preferences, the note.
+    # Nothing but the preset: its fragment and the standing preferences.
     inputs = style_inputs(pack)
     assert inputs.source == "preset" and not inputs.images
     lines = inputs.lines()
@@ -125,63 +125,14 @@ def test_the_command_line_takes_references_a_preset_and_favorites(
         main(["new", str(TOY_PAPER), "--ref", str(tmp_path / "missing.png")])
 
 
-def test_liked_pictures_are_summarized_once_into_preferences(
-    isolated_home: Path,
-) -> None:
-    from figo.figure.preferences import refresh_liked_summary
-
-    liked = isolated_home / "preferences" / "liked"
-    liked.mkdir(parents=True)
-    (liked / "a.png").write_bytes(make_png(40, 30, (200, 220, 240)))
-    asked: list[dict] = []
-    titles: list[str | None] = []
-
-    def consult(prompt: str, files, *, title=None) -> str:
-        asked.append(dict(files))
-        titles.append(title)
-        return "Pale fills.\n  Thick outlines."
-
-    assert refresh_liked_summary(consult) is True
-    assert refresh_liked_summary(consult) is False  # unchanged: nothing asked again
-    assert len(asked) == 1
-    assert titles == ["Style preferences"]
-    assert preferences_text() == "Pale fills. Thick outlines."
-
-    (liked / "b.png").write_bytes(make_png(40, 30, (240, 200, 200)))
-    assert refresh_liked_summary(consult) is True
-    assert len(asked[1]) == 2
-
-
-def test_a_failing_or_missing_consultant_leaves_preferences_alone(
-    isolated_home: Path,
-) -> None:
-    from figo.figure.preferences import refresh_liked_summary
-
-    liked = isolated_home / "preferences" / "liked"
-    liked.mkdir(parents=True)
-    (liked / "a.png").write_bytes(make_png(40, 30, (200, 220, 240)))
-    (isolated_home / "preferences" / "preferences.md").write_text("old", "utf-8")
-
-    def broken(prompt: str, files, *, title=None) -> str:
-        raise RuntimeError("no model")
-
-    assert refresh_liked_summary(broken) is False
-    assert refresh_liked_summary(None) is False
-    assert preferences_text() == "old"
-
-
-def test_the_users_own_note_is_a_standing_preference_too(isolated_home: Path) -> None:
-    from figo.figure.style import preferences_text
-
+def test_preferences_are_one_hand_written_file(isolated_home: Path) -> None:
     folder = isolated_home / "preferences"
     folder.mkdir()
-    (folder / "note.md").write_text(
-        "Different hues for neighboring modules.\n", encoding="utf-8"
-    )
-    # The note carries without a generated summary...
-    assert preferences_text() == "Different hues for neighboring modules."
-    # ...and follows one, which keeps its generated hash line out of the text.
+    assert preferences_text() == ""
     (folder / "preferences.md").write_text(
-        "<!-- liked: abc -->\nPale fills.", encoding="utf-8"
+        "Palette: #BEA5CC #9BB2DE #99CBC1.\n", encoding="utf-8"
     )
-    assert preferences_text() == "Pale fills. Different hues for neighboring modules."
+    assert preferences_text() == "Palette: #BEA5CC #9BB2DE #99CBC1."
+    # A leftover note from the old two-file layout is not read.
+    (folder / "note.md").write_text("Different hues.", encoding="utf-8")
+    assert preferences_text() == "Palette: #BEA5CC #9BB2DE #99CBC1."
