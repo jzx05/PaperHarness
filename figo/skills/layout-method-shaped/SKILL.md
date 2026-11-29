@@ -14,10 +14,11 @@ method comes closest to.
 ## The shapes
 
 - **Loop**: an agent and its environment, iterative refinement, a
-  generate-evaluate-update cycle. The stages sit around a ring or a U, with
-  one thick curved arrow closing the cycle and a label for what flows back
-  (feedback, reward, updated rules). Inputs enter the ring from outside; the
-  final output leaves it.
+  generate-evaluate-update cycle. The stages sit around a rectangle or a U,
+  with one thick return arrow running straight with right-angle bends to
+  close the cycle, carrying the spec's label for what flows back (feedback,
+  reward, updated rules) if it has one. Inputs enter the loop from outside;
+  the final output leaves it.
 - **Branches**: dual encoders, teacher and student, two modalities. The
   branches are mirrored, one above the other, in two hues, with the shared or
   merging module between them as the visual center.

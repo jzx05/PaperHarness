@@ -73,37 +73,48 @@ the user can type another. Read the answer into the closest allowed ratio:
 "wide single row, about 17.5 x 6.7 cm" is 21:9, "16:9" is 1.78. The harness
 does not parse prose for you; an answer with a `field` binds the spec.
 
+Weigh the ratio against how much the figure holds. The image model fills a
+canvas that is too large for its parts by enlarging them, so a few parts on
+a tall canvas come back as big, empty cards. With about six parts or fewer
+along a panel, row, or flow, recommend the widest allowed ratio that suits
+the layout (21:9 before 16:9); recommend a squarer one only when the parts
+stack deep or the figure is dense.
+
 ## The summary
 
 `notes/brief.md` is the figure as you distilled it, and what the spec and the
 image prompts are written from:
 
 - **Message**: what a reader must get in five seconds.
-- **Shows**: split the components into `Must show` and `Supporting / left to
-  caption`. `Must show` holds the components and flows that carry the method,
-  with their labels; `Supporting / left to caption` names the terminal,
-  decorative, or redundant parts that would only crowd the composition. The
-  spec and the image prompts draw only `Must show`; the caption carries the
-  rest. Also list the few key symbols and at most one or two short equations,
-  by name, which the spec's labels then carry exactly; what the figure
-  deliberately leaves to the caption, formulas included.
+- **Shows**: split the content into `Must show` and `Supporting / left to
+  caption`. `Must show` holds the components and flows that carry the
+  method, with their labels, and the mechanism that makes it new: what it
+  changes, and why that works, as far as the paper shows it. `Supporting`
+  names what would only crowd the figure: terminal tags, proofs and
+  derivations, hyperparameters, alternatives the paper mentions in passing.
+  The spec and the image prompts draw only `Must show`; the caption carries
+  the rest. Also list the few key symbols and at most one or two short
+  equations, by name, which the spec's labels then carry exactly.
 - **Composition**: reading direction, one panel per stage, the key module's
   zoom-in inset, aspect ratio.
 - **Assumptions**: each point the inputs left open and the user did not
   settle, with the value the figure will use and why; empty if none.
 - **Drawing**: what each component is drawn as (a waveform, a token grid, a
-  feature-map stack, an icon), so words stay few. A palette, depth, or line
-  style only if the user asked for one, in their words; the style layer owns
-  the look.
-- **Constraints**: what must or must not be shown or implied.
+  feature-map stack, an icon), and the small picture that shows the new
+  mechanism (a before/after pair, a few steps, the same input under two
+  transformations). Words stay few. A palette, depth, or line style only if
+  the user asked for one, in their words; the style layer owns the look.
+- **Constraints**: what must or must not be shown or implied, only where the
+  paper or the user makes it specific to this figure.
 
 Distill, do not transcribe: a long input is a wish list, and the summary keeps
 what the figure needs to be understood. Where an answer overrides the input,
 say so. On a correction, rewrite the summary and show it again.
 
-A component that adds a terminal glyph or tag without carrying a mechanism
-belongs in `Supporting / left to caption`. Propose that split when you show
-the brief; the user decides what is essential.
+The split decides how rich the figure can be. Cut what only labels or
+decorates; keep what explains. If the reason the method works leaves the
+figure, every panel shrinks to the same chain of boxes. Propose the split
+when you show the brief; the user decides what is essential.
 
 ## When the user ends early
 

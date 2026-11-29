@@ -10,6 +10,7 @@ import pytest
 from figo.figure.blueprint import make_candidates
 from figo.figure.spec import FigureSpec
 from figo.figure.style import (
+    PREFERENCES_HEADING,
     REFERENCE_PROMPT,
     add_favorite,
     add_reference,
@@ -52,7 +53,7 @@ def test_style_comes_from_references_then_favorites_then_a_preset(
     lines = inputs.lines()
     assert lines[0].startswith("Style (Line Art): No fills")
     assert lines[1:] == [
-        "Standing preferences of the user: No gradients.",
+        f"{PREFERENCES_HEADING}\n\nNo gradients.",
         "Style: muted",
     ]
     # A favorite outranks the preset.
@@ -136,3 +137,24 @@ def test_preferences_are_one_hand_written_file(isolated_home: Path) -> None:
     # A leftover note from the old two-file layout is not read.
     (folder / "note.md").write_text("Different hues.", encoding="utf-8")
     assert preferences_text() == "Palette: #BEA5CC #9BB2DE #99CBC1."
+
+
+def test_the_excluded_looks_name_a_finish_not_a_topic() -> None:
+    from figo.figure.style import look_violations
+
+    asked = look_violations(
+        "a tinted band, soft drop shadows, a 3D block, a glowing card, "
+        "and a curved arrow back to the planner"
+    )
+    assert [item.split(" (")[0] for item in asked] == [
+        "a tinted region", "a shadow", "a 3D block",
+        "a glossy or glowing finish", "a curved arrow",
+    ]  # fmt: skip
+    # Content that shares a word with a look is not a look.
+    assert (
+        look_violations(
+            "a 3D point cloud as input; dashed arrows carry gradients back; a "
+            "loss curve as a small chart"
+        )
+        == []
+    )

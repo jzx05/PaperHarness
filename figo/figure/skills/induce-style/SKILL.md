@@ -34,43 +34,43 @@ was thin). Read their analyses against the sheet, and open a figure with
 `view_exemplar` when the sheet is too small to judge a detail. If your
 prompt gives the user's standing preferences,
 the contract agrees with them: write what this set adds, never a trait
-that contradicts them. Go through the five parts of the contract, and for
+that contradicts them. Go through the four parts of the contract, and for
 each candidate trait write down which figures show it.
 
-- **palette**: three to eight hues with hex values, and what each one marks.
-  A close hue in another figure counts.
-- **vocabulary**: what each kind of thing is drawn as. Inputs and outputs
-  (photo cards, documents, waveforms), modules (3D blocks, rounded cards),
-  data (token strips, feature-map stacks, heatmaps), operations and losses
-  (small tags, icons on arrows).
-- **richness**: what drawing sits inside or beside a component, and how full
-  the shapes are, e.g. "every module card holds a small glyph of what it
-  computes". Never write a count of modules, panels, or arrows: those are
-  the spec's.
-- **finish**: dashed frames and corner radii; tinted zones, gradients, and
-  shadows only when the user's preferences allow them.
-- **lines_and_text**: outline and arrow weights and styles, label length,
-  and text size relative to the drawing.
+- **palette**: three to eight hues with hex values, and what each one marks
+  ("module fills", "loss accents", "one hue per class"). A close hue in
+  another figure counts. When the user's preferences fix the palette, this
+  part stays in the pack and the image model takes the user's hues instead.
+- **richness**: what drawing sits inside or beside a component, how full the
+  shapes are, and how large data pictures are next to the modules, e.g.
+  "every module holds a small glyph of what it computes; input thumbnails
+  are about half a module's height". Never write a count of modules,
+  panels, or arrows: those are the spec's.
+- **finish**: frame styles (solid, dashed) and how regions are set apart.
+- **lines_and_text**: outline and arrow weights, solid and dashed uses,
+  label length, and text size relative to the drawing.
 
 A trait goes in only if at least half the set shows it, rounded up.
 `induce_style` refuses one with fewer, and names it. When the set has no
 common hue or finish, the set is too mixed. Swap the outliers out rather
 than weakening the traits.
 
-## Fixed by the user
+## Fixed by the rules
 
-The user's standing preferences may fix the backdrop and arrows: white
-canvas, group interiors white or a very light neutral, and straight runs or
-right-angle elbows with no curves. Those are not traits to induce. Never
-write tinted zones, shadows, gradients, or curved arrows into `finish` or
-`lines_and_text` when the preferences exclude them.
+The image model is told the figure has a white canvas with white region
+interiors, flat fills, and arrows that run straight or bend at right angles.
+Those are not traits to induce, even when the whole set shows otherwise.
+`induce_style` refuses a trait that asks for a tinted region, a shadow, a
+gradient fill, a 3D block, a glossy or glowing finish, or a curved arrow;
+rewrite it without that look or drop it.
 
 ## The contract's reach
 
-The contract never names a reference's modules, labels, or method, nor this
-figure's components: the image prompt says what is drawn, the contract only
-how. You do not pick a picture for the image model: the user picks one
-figure of the set afterwards, or none.
+The contract says how the drawing looks, never what a part is drawn as: the
+image prompt already names each part and its picture. It never names a
+reference's modules, labels, or method, nor this figure's components. You do
+not pick a picture for the image model: the user picks one figure of the set
+afterwards, or none.
 
 ## Done
 

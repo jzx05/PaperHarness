@@ -19,6 +19,7 @@ from typing import Any
 from figo.figure.exemplars import Induction, keep, styles_missing
 from figo.figure.pack import Pack
 from figo.figure.prompts import phase_skills
+from figo.figure.style import look_violations
 from figo.library.search import search, search_pool
 from figo.library.sheet import contact_sheet
 from figo.library.store import Exemplar, Library
@@ -35,8 +36,9 @@ VIEW_SIDE = 1600
 
 
 def _set_problems(item: Induction, allowed: Mapping[str, Exemplar]) -> list[str]:
-    """Why a set is refused: unknown or repeated figures, mixed structures, or
-    a trait fewer than half of it show."""
+    """Why a set is refused: unknown or repeated figures, mixed structures, a
+    trait fewer than half of it show, or a trait asking for a look the figure
+    excludes."""
     if unknown := [i for i in item.ids if i not in allowed]:
         return [f"not in the library: {unknown}"]
     if len(set(item.ids)) < len(item.ids):
@@ -52,7 +54,6 @@ def _set_problems(item: Induction, allowed: Mapping[str, Exemplar]) -> list[str]
     traits = [(f"palette {s.hex}", s.evidence) for s in contract.palette] + [
         (f"{name} {t.what[:40]!r}", t.evidence)
         for name, group in (
-            ("vocabulary", contract.vocabulary),
             ("richness", contract.richness),
             ("finish", contract.finish),
             ("lines_and_text", contract.lines_and_text),
@@ -67,6 +68,24 @@ def _set_problems(item: Induction, allowed: Mapping[str, Exemplar]) -> list[str]
             problems.append(
                 f"{name}: shown by {shown} of {len(item.ids)} figures; a shared trait "
                 f"needs {needed}. Drop it or name the figures that show it."
+            )
+    # The image model is told the figure is white, flat, and straight-arrowed;
+    # a contract asking otherwise would contradict it in the same request.
+    texts = [(f"palette {s.hex}", s.role) for s in contract.palette] + [
+        (f"{name} {t.what[:40]!r}", t.what)
+        for name, group in (
+            ("richness", contract.richness),
+            ("finish", contract.finish),
+            ("lines_and_text", contract.lines_and_text),
+        )
+        for t in group
+    ]
+    for name, text in texts:
+        if found := look_violations(text):
+            problems.append(
+                f"{name}: asks for {', '.join(found)}, which the figure excludes "
+                "(white region interiors, flat fills, straight or right-angle "
+                "arrows). Rewrite it without that look, or drop it."
             )
     return problems
 
@@ -168,7 +187,7 @@ class ExemplarTools:
 
     @tool
     def induce_style(self, sets: list[Induction]) -> ToolResult:
-        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, vocabulary, richness, finish, lines_and_text). The user picks the reference picture afterwards.
+        """Keep each direction's set of exemplars and the style they share. Every trait names the figures that show it; one fewer than half the set shows is refused. Calling again replaces the whole choice. Each set holds `direction`, `ids`, `contract` (palette, richness, finish, lines_and_text). The user picks the reference picture afterwards.
 
         Args:
             sets: One per direction.

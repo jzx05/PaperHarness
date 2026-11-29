@@ -1,10 +1,10 @@
 # 生图模型的完整输入（blueprint 候选）
 
-一张 blueprint 候选发出去的时候，生图模型看到什么。下面用当前代码在真实 pack `packs/20261124-test-5` 的方向 1 上重建了一份完整输入（没有真的调用模型），逐层标出每段文字的来源。2026-11-24 以前，这份输入里同一件事被说好几遍还互相矛盾，改动的理由和做法见文末，决策记录在 [design.md](design.md) §10。
+一张 blueprint 候选发出去的时候，生图模型看到什么。下面用当前代码在真实 pack `packs/paper/test_6` 的方向 1 上重建了一份完整输入（没有真的调用模型），逐层标出每段文字的来源。2026-11-29 按两轮 grill 重整过一次，改动的理由和做法见文末，决策记录在 [design.md](design.md) §10。
 
 - 装配代码：`figo/figure/blueprint.py` 的 `compose_prompt`、`system_prompt`、`_draw`；`figo/figure/style.py`；`figo/figure/exemplars.py`；请求格式在 `figo/imagegen.py`。
-- 例子：模型 `gemini-3-pro-image-preview`，方向 1（`pipeline_with_inset`），比例 16:9。这个 pack 没有草图，没有 `--ref`，`preferences/` 根目录没有收藏的 `*.png`，没有 `--style`、`--style-preset`。
-- 两点与新规则的差别（这个 pack 是改动之前跑的）：方向提示是旧 spec 里冻结的，所以结尾还带着 "clean flat vector style, soft depth"，新的 spec 会话不再写这类词；契约里存着已删除的 `borrow`，读取时被忽略。
+- 例子：模型 `gemini-3-pro-image`，方向 1（`stage_panels`），比例 16:9。这个 pack 没有草图，没有 `--ref`，`preferences/` 根目录没有收藏的 `*.png`，没有 `--style`、`--style-preset`；`preferences.md` 是 Tableau 10 配色。
+- 与新规则的差别（这个 pack 是重整之前跑的）：方向提示只有 450 词，现在的 `submit_spec` 会退回它（15 个组件至少要 600 词）。
 
 ## 一次请求包含什么
 
@@ -21,63 +21,77 @@ gpt-image（`_openai`）没有系统提示字段，系统提示拼在用户提�
 
 ## 系统提示（原文）
 
-这个例子有风格输入（契约和偏好），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：扁平、白画布/浅中性分组、无阴影渐变、粉彩调色、"每个区域都画满"。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
+这个例子有风格输入（偏好和契约），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：只有一条默认配色（每个色相标一类部件、一个强调色）。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
 
 ```text
-You draw the method overview figure of a machine-learning paper, as an expert
-figure designer would for a top-venue publication. The user's brief describes
-the method and what the figure should show. Follow these rules over
-anything in the brief and over any style asked for; a style decides how the
-figure looks, never what it shows.
+You draw the method overview figure of a machine-learning paper, the way an
+expert designer would for a top-venue publication. The user prompt is the
+brief: the method, the layout, and what each part is drawn as. These rules
+come first; no brief or style overrides them. A style decides how the figure
+looks, never what it shows.
 
-LESS TEXT, MORE DRAWING
-- Show every module and mechanism the brief names. Use a picture where it
-  clarifies one (a waveform, token grid, feature-map stack, noise texture,
-  heatmap, curve, image thumbnail, 3D block, or icon) beside or inside its
-  shape; a simple module may stay a shape with a short label. Focus the
-  richest drawings on the few parts the brief emphasizes.
-- Add pictures only for data, states, and mechanisms the brief names: a
-  sample image by an image encoder, a small chart for a metric. Pictures may
-  be added; the structure may not: draw exactly the modules, steps, and
-  arrows the brief names, no more. Never invent a module, dataset, result,
-  label, formula, or number to make the figure richer; decoration must not
-  add meaning.
-- Text only names things: component labels and short panel titles. No
-  sentences, explanations, status labels, annotation phrases, sublabels, or
-  font-size notes; leave anything else to the caption.
-- Use formulas sparingly: only the few key symbols or one short equation the
-  brief names. Never fill the figure with equations, and never invent one.
-  Write subscripts and superscripts properly; never show LaTeX source.
+CONTENT
+- Draw every module, step, and arrow the brief names, and no others. Never
+  invent a module, dataset, result, label, formula, or number.
+- Make each part concrete: inside or beside it, draw what it holds or does,
+  as the brief or the paper states it (a token grid, a stack of feature
+  maps, a heatmap, a waveform, a short trajectory, a thumbnail, an icon). A
+  simple module may stay a shape with a short label.
+- Explain the key mechanism with a small picture: a before/after pair, a few
+  steps of a process, data changing along the flow. It sits inside or beside
+  the part it explains and adds no module and no label.
+- Give the richest drawing to the parts the brief stresses.
+
+TEXT
+- Text only names things: the component labels and short region titles,
+  spelled exactly as the brief writes them. No sentences, notes, status
+  words, sublabels, or arrow captions the brief does not name.
+- Formulas only where the brief names one, with real subscripts and
+  superscripts; never LaTeX source.
+- Every label stays readable at the printed width the brief gives. English
+  only.
 
 COMPOSITION
-- Compose the layout the brief names: side-by-side panels, stacked bands, a
-  main flow with a zoom-in inset, or the method's own shape (a loop,
-  mirrored branches, a hub). Each region is a framed area with its own short
-  title, unlettered unless the brief asks for (a), (b), (c). The frame is a
-  thin solid or dashed outline; its interior stays white or a very light
-  neutral (#F7F7F7), never a palette-hued fill.
-- An inset opens a module's internals only as far as the brief states them,
-  linked to the module by a callout or dashed lines.
-- Show the inputs and outputs as pictures at the ends of the flow (an image,
-  a document, a point cloud, a chart), not as words.
-- Ordered: aligned rows and columns, one reading direction.
+- Follow the layout the brief names: side-by-side panels, stacked bands, a
+  main flow with a zoom-in inset, or the method's own shape (a loop, mirrored
+  branches, a hub).
+- One reading direction; parts aligned in rows and columns.
+- A region has a short title and a thin outline, solid by default; a dashed
+  outline marks a scope such as training only. Letter regions (a), (b), (c)
+  only when the brief asks.
+- An inset opens a part only as far as the brief states, linked to it by a
+  dashed callout.
 
-KEEP THE STRUCTURE CLEAN
-- A component may be an outlined shape or a picture itself (a stack of
-  feature maps, a token strip, an image), with its label inside or directly
-  beside it; every text large enough to read when the figure is printed
-  about 17.5 cm wide.
-- Flat: simple fills, thin dark outlines, modest corner rounding; no shadows,
-  gradients, glossy cards, or layered depth.
-- Arrows flow cleanly: straight runs or right-angle elbows for every arrow,
-  including feedback and loops; never curves. Dashed for gradients, losses,
-  and auxiliary paths; they start and end on what they connect, never pass
-  through shapes, pictures, or text, and avoid crossing each other. Route
-  feedback and loops around nodes with orthogonal segments. Where placement
-  already says a flow (a part inside its stage, a module beside the next), an
-  arrow is not needed.
-- White canvas; group interiors stay white or a very light neutral. English
-  only, with the brief's names spelled exactly.
+SIZE AND DENSITY
+- Modules are the largest shapes. Input, output, and data pictures are
+  small, about half the height of the module they connect to or less, and
+  sit without a frame of their own unless the brief asks for a card.
+- Fill room with detail, not size: where a region has space, draw more
+  inside its parts (more cells, a few steps, a small glyph). Never enlarge a
+  shape or a picture to fill a gap.
+- Balance the regions: comparable visual weight, none crowded while another
+  is nearly empty. White space separates groups; it is never a large blank
+  area.
+
+LOOK
+- White canvas. Region interiors stay white or near-white; never fill a
+  region with a color.
+- Boxes are rectangles with square corners: modules, region frames, insets,
+  and data cards alike. A shape that carries meaning keeps it: a tapered
+  encoder, a round node, a database cylinder.
+- Flat: plain fills and thin dark outlines. No shadows, gradients, glow,
+  glossy surfaces, or 3D blocks. A stack of feature maps is drawn as offset
+  flat sheets.
+
+ARROWS
+- Every arrow runs straight or bends at right angles, feedback and loops
+  included; never a curve. Route a loop around the parts with right-angle
+  segments.
+- Solid for data flow; dashed for losses, gradients, and auxiliary paths.
+- An arrow starts and ends on the parts it connects, never crosses a shape,
+  a picture, or text, and avoids crossing other arrows. Where placement
+  already shows a flow (a part inside its stage, a module beside the next),
+  leave the arrow out.
 ```
 
 ## 用户提示（原文）
@@ -85,66 +99,86 @@ KEEP THE STRUCTURE CLEAN
 `compose_prompt` 的输出，各段之间空一行。
 
 ```text
-A 16:9 method-overview figure in a pipeline-with-inset layout, reading left to right. Main flow across the middle: a 'Degraded image x' photo card (rainy, hazy, blurred thumbnails stacked) feeds a blue encoder-decoder block stack labelled 'Any restoration backbone', whose convolution layers are tinted green and tagged 'MINIconv', and which ends in a clean 'Restored image' card. Above the main flow, an orange compact module 'Degradation query' takes the image and sends a one-hot badge 'Task ID t' with an arrow labelled 'selects embedding pair' down to the green layers. Two large zoom-in insets, linked by thin dotted callout lines: inset (b) 'MINIconv' shows two parallel stacks of T cards, 'Weight embedding pool' (thick cards) and 'Bias embedding pool' (thin cards), with only the t-th card of each glowing green and the rest greyed with small lock icons, both flowing into a 'Select, reshape, convolve hidden state h' conv symbol. Inset (c) 'Degradation query' shows the image cut into a patch grid, then 'Global/local MLP' with two arrows, 'global' to a 'Global MLP' and 'local' to a 'Local MLP' (tiny layer-stack icons), merging into 'Task ID t'. In a small dashed grey strip at the bottom, labelled 'Training only', a pair of embedding cards pulled toward an averaged card with a spring icon, 'ECR loss ℒ_ecr', plus 'Reconstruction loss ℒ_main' with a plus sign. Minimal text, clean flat vector style, soft depth.
+Draw a 16:9 method comparison for a printed width of 17.5 cm using a stage-panels layout. Three independent side-by-side panels read left to right: ‘Diffusion Policy’, ‘Our method’, ‘Equivariant Diffusion Policy’. Their processing flows downward, with comparable components aligned across columns. Give the middle panel a little more room. The immediate message is that our method changes the visual encoder while retaining the original standard diffusion backbone; the right baseline uses equivariant perception and denoising. These are alternative methods, so their panels have no interconnecting arrows.
 
-Standing preferences of the user: Use a clean white background with a restrained pastel palette of pale blues, greens, yellows, oranges, pinks, and grays. Draw modules as simple filled boxes, often grouped into softly tinted or dashed zones, and represent data with small grids, tokens, charts, thumbnails, or stacked shapes. Show operations through connecting paths between modules, with occasional simple symbols or compact labels. Keep the look mostly flat and diagrammatic, using layered or slightly dimensional shapes and subtle shadows sparingly; leave clear white gaps between groups while keeping the overall layout fairly compact.
+In the left panel, place ‘Image observation’ at the top as a generic manipulation-image thumbnail. Below it draw ‘CNN vision encoder’, a compact encoder silhouette with a small bank of generic feature tiles inside. Below the encoder put ‘Diffusion backbone’, a network block holding a trajectory-and-noise motif. Place ‘Noisy action’ as a small side-input card next to the backbone, containing a disordered trajectory glyph. Finish below with ‘Noise-free action’, an orderly short trajectory or pose sequence. The baseline input and action drawings leave the camera configuration and action coordinate frame unspecified.
 
-The style below is shared by 6 method figures of this layout from top-venue papers; one of them is attached. Draw this figure in it.
+In the middle panel, ‘Eye-in-hand image’ is a thumbnail card with a small camera attached to a gripper pictogram inside that card. Beneath it place ‘Equivariant CNN’, drawn with an ordered bank of orientation-sensitive feature tiles inside its encoder silhouette. Make these tiles the main visual explanation of symmetry-aware perception, without adding a separate feature box. Below sits ‘Diffusion backbone’, using the same shape and internal glyph as the left panel's ordinary backbone. Its side input ‘Noisy action (gripper frame)’ contains a disordered trajectory and a local coordinate triad attached to a gripper silhouette. The output ‘Noise-free action (gripper frame)’ below contains an orderly trajectory and the same gripper-anchored triad. The paired local references show that both actions use the gripper frame.
 
-Palette:
-- #dbe8f7: backbone/encoder fills
-- #fde8cf: query/module fills
-- #d9ead3: highlighted green parts
-- #e6e6e6: frozen/greyed and dashed zones
-- #e05a47: loss/accent marks
+In the right panel, the top ‘Image observation’ card contains generic manipulation imagery. It feeds ‘Equivariant vision encoder’, whose schematic encoder contains orientation-sensitive tiles related to the middle encoder's motif. Beneath it draw ‘Equivariant diffusion backbone’, a network block with orientation-sensitive feature structure as well as the denoising motif. A ‘Noisy action’ side card with a disordered trajectory enters this backbone. A ‘Noise-free action’ card beneath it shows an orderly trajectory. Leave the baseline camera and action frame unspecified.
 
-Drawing vocabulary:
-- Inputs and outputs are small photo thumbnails on white cards; modules are rounded rectangles with short labels
-- Encoder-decoder backbone drawn as trapezoid or stacked block shapes in pale blue
-- Zoom-in insets are larger rounded or dashed frames beside the main flow, joined to it by thin callout lines
-- Small icons mark state, such as lock or flame, with a legend-like tag
+In each panel, connect image to encoder, encoder to backbone, noisy action to backbone, and backbone to noise-free action. Keep these as separate observation-conditioning and noisy-action inputs to the backbone. The image card in the middle is the sole observation input. Treat the three trajectory outputs as essential endpoints of denoising, with no extra execution stage. Frame Averaging, proprioception, transformation proofs, performance claims, and training details remain in the caption or paper.
+
+The user's standing preferences:
+
+PALETTE
+- Start from this palette for the figure's main fills.
+- Base colors (accents, outlines, small marks): #4E79A7 #F28E2B #E15759 #76B7B2 #59A14F #EDC948 #B07AA1 #FF9DA7 #9C755F #BAB0AC
+- Pastel fills (large shapes; text #222222): #CAD7E5 #FBDDBF #F6CDCD #D6E9E8 #CDE3CA #FAEFC8 #E7D7E3 #FFE2E5 #E1D6CF #EAE7E6
+- Neutral: #E4E6E9.
+- Use 8-12 of these hues for large fills; up to 14 base hues for small marks, each paired with a label or a distinct shape.
+
+COLOR USE
+- Other colors are fine where the drawing needs them: dark #222222 text and outlines, and the colors inside pictures.
+- Neighboring or sibling modules take different hues; reuse a hue only for parts of the same kind. Text stays high-contrast on its fill.
+
+TEXT
+- Set text in a Roman serif face (Times-like); italic for mathematical identifiers.
+
+SHARED STYLE
+The look below is shared by 5 method figures of this layout from top-venue papers; one of them is attached. Draw this figure in that look.
 
 Richness:
-- Insets hold detailed mini-diagrams, such as layer stacks, small grids and token strips, not just text
+- Give each important processing shape a small internal schematic glyph or data motif so the computation is visible without long annotations.
 
 Finish:
-- Pale tinted rounded zones with dashed borders group parts; flat fills with at most a faint shadow
+- Keep the drawing flat with thin dark outlines, modest corner rounding, and clean white or very light neutral interiors.
+- Use restrained neutral outlines or dashed boundaries to separate detail regions while leaving generous white gaps around them.
 
 Lines and text:
-- Thin dark arrows with small arrowheads, dotted lines for callouts, short small sans-serif labels
+- Use sparse short labels in a Times-like serif face, with titles visibly larger or heavier than component labels.
+- Use thin solid connectors with small filled heads, routed as straight runs or right-angle elbows between aligned elements.
 
-Take only the style: draw exactly the modules, arrows, and labels this figure's brief names, no more, and never copy a reference's modules, labels, or text.
+Take only the look from these figures: never their modules, labels, or text.
 
-Where looks differ, follow this order: the user's reference images, then the user's preferences and style note, then the shared style above. No style changes which modules, arrows, and labels the figure has, or the rules you were given.```
+Where looks differ, follow this order: the user's reference images, then the user's preferences and style note, then the shared style above. No style changes which modules, arrows, and labels the figure has, or the rules you were given.
+```
 
 ## 参考图
 
-用户提示里说 "one of them is attached"：用户选的那 1 张，排在用户提示之后；选了“不选”时这句话没有 “one of them is attached”，也不发图。pack 里的 `exemplars/` 保存原图，送去生图时才缩小。
+用户提示里说 "one of them is attached"：用户选的那 1 张，排在用户提示之后；选了“不选”时这句话没有 "one of them is attached"，也不发图。pack 里的 `exemplars/` 保存原图，送去生图时才缩到长边 1600 px（`REFERENCE_SIDE`）。
 
 | 文件 | 库里的图 | 原始尺寸 | 发送尺寸 |
 | --- | --- | --- | --- |
-| `set-1-1.png` | `figurebench-dev/2405.14252` | 1867×1282 | 1600×1099 |
-| `set-1-3.png` | `figurebench-dev/2406.06039` | 9057×3371 | 1600×596 |
-
-（下面两张是这个例子当时的两张代表图，文档里的缩小版；现在每个方向只发用户选的 1 张。）
-
-![set-1-1](assets/image-input/set-1-1.png)
-
-![set-1-3](assets/image-input/set-1-3.png)
+| `set-1-5.png` | `figurebench-dev/2406.01062` | 2813×971 | 1600×552 |
 
 ## 用户提示各层的来源
 
 按顺序（`compose_prompt`）：
 
 1. **草图重画句**：只有 `input/sketch.png` 时才有。
-2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`）。只写内容、版式、每个组件的画法、相对大小、位置、连接；完整方法图目标 700 到 800 词，上限 800，简单图可以更短，不要求每个组件都写满；不写配色、深度、线条（用户自己要求的除外）。写法见 `image-prompt` 技能。
-3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、手写的 `preferences.md`（`Standing preferences of the user: ...`）、`--style` 备注。
-4. **共享风格契约**：`The style below is shared by N method figures ...` 开头，随后是调色板、画法词汇、丰富度、质感、线条和文字，最后是护栏 "Take only the style ..."（`SET_GUARD`）。来自 `exemplars.json`；风格会话写契约时看得到 `preferences.md`，契约与它一致。
+2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`），按 `image-prompt` 技能写：每个组件里面和旁边画什么、相对邻居多大、在哪、怎么连，新意机制画成一张小图；不写配色、质感、底色和箭头形状。完整方法图 700 到 800 词；`submit_spec` 退回每个组件不足 40 词（上限 600）、含被排除外观词、或 `labelled '…'` 里有 spec 没有的文字的方向提示。
+3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、手写的 `preferences.md`（独立一段，以 "The user's standing preferences:" 开头，内容是 PALETTE / COLOR USE / TEXT）、`--style` 备注。
+4. **共享风格契约**：`SHARED STYLE` 开头，随后是调色板、丰富度、质感、线条和文字，最后是护栏 "Take only the look ..."（`SET_GUARD`）。`preferences.md` 里有 hex 时调色板整段不发，一份请求只有一套调色板，哪个部件用哪个颜色由模型自己定。契约不写部件画成什么，那是方向提示的事。来自 `exemplars.json`；`induce_style` 拒收要求被排除外观的条目。
 5. **优先级一句话**（`PRECEDENCE`，仅有用户自己的风格时才加）：外观冲突时，用户的参考图，其次用户的偏好和备注，其次共享风格；任何风格都不改变图有哪些模块、箭头和标签，也不改变给出的规则。
 
-STRUCTURE 段不再发给生图模型；组件和连接只留在 `figure_spec.json` 里，供后面的 SVG 重建和门槛使用。
+STRUCTURE 段不发给生图模型；组件和连接只留在 `figure_spec.json` 里，供后面的 SVG 重建和门槛使用。
+
+## 2026-11-29 的整理
+
+`test_6` 的候选内容单薄、缩略图偏大；同一条规则在三层里各说一遍，还有两套调色板。对应的处理：
+
+| 问题 | 处理 |
+| --- | --- |
+| 白底、扁平、直角箭头在系统提示、偏好、契约里各说一遍 | 固定外观只在系统提示里说一次（LOOK、ARROWS 两段）；`preferences.md` 只剩配色、用色和字体 |
+| 一份请求里两套 hex；契约的画法词汇和方向提示重复、冲突（“缩略图带框”） | 用户给了配色时契约的调色板整段不发；画法词汇从契约里删除 |
+| 契约带回 band tints、extruded slabs | `induce_style` 按 `EXCLUDED_LOOKS` 拒收 |
+| 方向提示漏进 tint、3D block、circular arrow 和自编箭头文字 | `submit_spec` 按同一张表退回，并退回 spec 没有的 `labelled` 文字 |
+| 内容单薄：新意机制被剪进 caption，部件内部空着 | `Must show` 保留解释机制；系统提示要求每个部件画出内部内容，并用一张小图解释关键机制 |
+| 缩略图偏大：节点少、画布大，模型放大填空 | 系统提示新增 SIZE AND DENSITY（数据图约为模块高度一半、不单独套框、用细节填空）；方向提示写相对大小；节点少时推荐 21:9；方向提示不足 40 词/组件时退回 |
 
 ## 2026-11-24 的整理
+
 
 此前的一次请求里，外观有六个出处（系统提示、方向提示、偏好、契约、借鉴清单、参考图），互相矛盾，优先级不清，参考图还是原图直传。对应的处理：
 

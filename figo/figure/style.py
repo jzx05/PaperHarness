@@ -17,6 +17,7 @@ prompt, so a candidate's ``.txt`` shows exactly what was asked.
 
 from __future__ import annotations
 
+import re
 import shutil
 import tomllib
 from dataclasses import dataclass, replace
@@ -40,6 +41,41 @@ REFERENCE_PROMPT = (
     "conventions, palette, outline and arrow style, typography, and use of icons; "
     "never copy their content, labels, or text."
 )
+#: Looks the image system prompt excludes (``guides/image_system.md``: a white
+#: canvas, a flat finish, straight arrows). A style contract or an image prompt
+#: that asks for one contradicts the rules the image model gets, so the style
+#: and spec sessions send it back. The patterns name the look, not a word that
+#: also names content: "gradients" alone is a training signal, "3D" alone may be
+#: a point cloud.
+EXCLUDED_LOOKS = {
+    "a tinted region": r"\btint(?:s|ed)?\b",
+    "a shadow": r"\bshadows?\b",
+    "a gradient fill": (
+        r"\b(?:soft|subtle|light|smooth|linear|radial|colou?r) gradients?\b"
+        r"|\bgradients? (?:fills?|shading|backgrounds?)\b|\bgradient-filled\b"
+    ),
+    "a 3D block": (
+        r"\b3-?d (?:blocks?|slabs?|boxes|cubes?|cards?|modules?|shapes?)\b"
+        r"|\bextruded\b"
+    ),
+    "a glossy or glowing finish": r"\bglossy\b|\bglow(?:s|ing)?\b",
+    "a curved arrow": (
+        r"\b(?:curved|curving|arced|circular) "
+        r"(?:arrows?|links?|connectors?|lines?|paths?)\b"
+    ),
+}
+#: A hex color: a palette in the user's preferences.
+HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}\b")
+
+
+def look_violations(text: str) -> list[str]:
+    """The excluded looks ``text`` asks for, each as ``look ('words')``."""
+    found = []
+    for look, pattern in EXCLUDED_LOOKS.items():
+        match = re.search(pattern, text, flags=re.IGNORECASE)
+        if match:
+            found.append(f"{look} ({match.group(0)!r})")
+    return found
 
 
 @dataclass(frozen=True)
@@ -96,6 +132,22 @@ def preferences_text() -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
+#: How the standing preferences open in a prompt. The file is sectioned
+#: (``PALETTE``, ``COLOR USE``, ...), so it follows as a block of its own.
+PREFERENCES_HEADING = "The user's standing preferences:"
+
+
+def preferences_block(text: str) -> str:
+    """The standing preferences as a prompt paragraph."""
+    return f"{PREFERENCES_HEADING}\n\n{text}"
+
+
+def has_palette(text: str) -> bool:
+    """Whether the preferences fix the palette (they name hex colors), so a
+    shared style keeps only what each color marks."""
+    return bool(HEX_COLOR.search(text))
+
+
 @dataclass(frozen=True)
 class StyleInputs:
     """What one run's image requests carry about style."""
@@ -123,7 +175,7 @@ class StyleInputs:
         if self.preset is not None:
             lines.append(f"Style ({self.preset.title}): {self.preset.prompt}")
         if self.preferences:
-            lines.append(f"Standing preferences of the user: {self.preferences}")
+            lines.append(preferences_block(self.preferences))
         if self.note:
             lines.append(f"Style: {self.note}")
         return lines
