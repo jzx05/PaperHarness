@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field
 
 from figo.ask import Brief, DefaultAsker, Question
+from figo.figure.style import has_palette, preferences_text
 from figo.library.store import Library
 from figo.utils.images import scale_png
 from figo.utils.io import (
@@ -56,17 +57,16 @@ if TYPE_CHECKING:
 SET_TARGET = 5
 SET_SIZE = (4, 8)
 SET_PROMPT = (
-    "The style below is shared by {count} method figures of this layout from "
-    "top-venue papers; {attached}Draw this figure in it."
+    "SHARED STYLE\nThe look below is shared by {count} method figures of this "
+    "layout from top-venue papers{attached}. Draw this figure in that look."
 )
-ATTACHED = "one of them is attached. "
+ATTACHED = "; one of them is attached"
 #: What the user answers to take no reference picture.
 NO_REFERENCE = "None: no reference image"
 
+#: The system prompt already says what to draw; this guards the set's content.
 SET_GUARD = (
-    "Take only the style: draw exactly the modules, arrows, and labels this "
-    "figure's brief names, no more, and never copy a reference's modules, "
-    "labels, or text."
+    "Take only the look from these figures: never their modules, labels, or text."
 )
 #: Added when the user's own style comes with the request (``--ref`` or
 #: favorites, ``preferences.md``, ``--style``): where it speaks, it wins over
@@ -95,7 +95,9 @@ class Trait(BaseModel):
 class Swatch(BaseModel):
     hex: str = Field(pattern=r"^#[0-9a-fA-F]{6}$", description="e.g. #dbe8f7")
     role: str = Field(
-        min_length=3, description="What the color marks, e.g. 'stage fills'."
+        min_length=3,
+        description="What the color marks, e.g. 'stage fills', 'loss accents'; "
+        "never the color's own name, which the hex already gives.",
     )
     evidence: list[str] = Field(
         min_length=1,
@@ -105,26 +107,28 @@ class Swatch(BaseModel):
 
 
 class StyleContract(BaseModel):
-    """The style a set of figures shares, as the ``induce-style`` skill reads it."""
+    """The style a set of figures shares, as the ``induce-style`` skill reads it.
+
+    What each part is drawn as belongs to the image prompt, which names this
+    figure's parts; the contract says only how the drawing looks. A record
+    written before 2026-11-29 still holds ``vocabulary``, which is ignored.
+    """
 
     palette: list[Swatch] = Field(min_length=3, max_length=8)
-    vocabulary: list[Trait] = Field(
-        min_length=3,
-        description="What each kind of thing is drawn as: inputs and outputs, "
-        "modules, data, operations and losses.",
-    )
     richness: list[Trait] = Field(
         min_length=1,
-        description="What drawing sits inside or beside a component and how full the "
-        "shapes are; never a count of modules or panels.",
+        description="What drawing sits inside or beside a component, how full the "
+        "shapes are, and how large data pictures are next to modules; never a "
+        "count of modules or panels.",
     )
     finish: list[Trait] = Field(
-        min_length=1, description="Depth: zones, frames, gradients, shadows, corners."
+        min_length=1,
+        description="Frame styles (solid, dashed) and how regions are set apart.",
     )
     lines_and_text: list[Trait] = Field(
         min_length=1,
-        description="Outline and arrow weights and styles; label length and size "
-        "relative to the drawing.",
+        description="Outline and arrow weights, solid and dashed uses; label length "
+        "and size relative to the drawing.",
     )
 
 
@@ -169,10 +173,13 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
     exemplar a pack made before 2026-11-23 is not read: such a pack's
     candidates are drawn already. A direction whose ``reference`` is missing
     (not asked yet, or a pack that kept two representatives) or ``null`` (the
-    user took none) sends no picture."""
+    user took none) sends no picture. When the user's preferences fix the
+    palette, the contract's palette stays in the pack: the image model takes
+    the hues from the preferences and decides which part gets which."""
     if not pack.exemplars_path.is_file():
         return ExemplarInputs({})
     folder = pack.exemplars_dir
+    with_palette = not has_palette(preferences_text())
     return ExemplarInputs({
         record["direction"]: ExemplarInput(
             id=",".join(record["ids"]),
@@ -185,6 +192,7 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
                 StyleContract(**record["contract"]),
                 len(record["ids"]),
                 attached=bool(record.get("reference")),
+                with_palette=with_palette,
             ),
         )
         for record in read_json(pack.exemplars_path)
@@ -193,19 +201,24 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
 
 
 def _contract_lines(
-    contract: StyleContract, count: int, *, attached: bool = False
+    contract: StyleContract,
+    count: int,
+    *,
+    attached: bool = False,
+    with_palette: bool = True,
 ) -> tuple[str, ...]:
     """The contract as the image request reads it; the evidence stays in the pack."""
     sections = [
-        ("Palette", [f"{s.hex}: {s.role}" for s in contract.palette]),
-        ("Drawing vocabulary", [t.what for t in contract.vocabulary]),
+        ("Palette", [f"{s.hex}: {s.role}" for s in contract.palette])
+        if with_palette
+        else None,
         ("Richness", [t.what for t in contract.richness]),
         ("Finish", [t.what for t in contract.finish]),
         ("Lines and text", [t.what for t in contract.lines_and_text]),
     ]
     return (
         SET_PROMPT.format(count=count, attached=ATTACHED if attached else ""),
-        *(f"{title}:\n{_bullets(items)}" for title, items in sections),
+        *(f"{s[0]}:\n{_bullets(s[1])}" for s in sections if s is not None),
         SET_GUARD,
     )
 
@@ -299,8 +312,7 @@ def choose_references(
             why="The shared style is written in the prompt either way; the picture "
             "shows it, and the model copies a lone picture's quirks too.",
             options=[
-                f"{exemplar_id} (cited by {support[number - 1]} traits) "
-                f"{image}"
+                f"{exemplar_id} (cited by {support[number - 1]} traits) {image}"
                 for number, (exemplar_id, image) in enumerate(
                     zip(record["ids"], images, strict=True), 1
                 )
@@ -330,7 +342,6 @@ def _support(record: dict[str, Any]) -> list[int]:
     cited = [
         t.evidence
         for t in (
-            *contract.vocabulary,
             *contract.richness,
             *contract.finish,
             *contract.lines_and_text,

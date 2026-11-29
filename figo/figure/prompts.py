@@ -18,7 +18,7 @@ from figo.ask import MAX_QUESTIONS, load_brief, load_questions
 from figo.figure.exemplars import SET_SIZE, SET_TARGET
 from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
-from figo.figure.style import preferences_text, references_of
+from figo.figure.style import preferences_block, preferences_text, references_of
 from figo.imagegen import ImageSettings, parse_ratio
 from figo.prompt.render import Numbered, format_prompt
 from figo.skills import Skill, catalog
@@ -68,7 +68,7 @@ SPEC_EXAMPLE = {
     "sketch_differences": [],
     "image_prompts": [
         "A method-overview figure reading left to right: an 'Input image' card on the "
-        "left feeds a rounded frame titled 'Encoding' that holds ..."
+        "left feeds a frame titled 'Encoding' that holds ..."
     ],
 }
 
@@ -335,21 +335,21 @@ def spec_prompts(
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
             "Focused: the spec holds the brief's `Must show` components (usually 5 "
-            "to 15); the caption and the text carry its `Supporting / left to caption` "
-            "parts. Do not force a terminal or decorative component into the figure "
-            "when it only crowds the composition. Show each kept component with "
-            "drawing more than words: short labels, few formulas. The `image-prompt` "
-            "skill says how.",
+            "to 15); the caption carries its `Supporting` parts. Keep the mechanism "
+            "that makes the method new; cut what only labels or decorates.",
             "With a sketch, the sketch decides which parts the figure has and roughly where "
             "they sit; the paper supplies names and details. Where they disagree, follow "
             "the sketch and list the difference."
             if with_sketch
             else None,
-            "Image prompts are in English, written as the `image-prompt` skill says. The "
-            "image model also gets fixed rules (what to draw, little text, clean "
-            "structure) and a look from the style layer, so do not describe palette, "
-            "depth, finish, the backdrop, or arrow curvature yourself: say what each "
-            "part is drawn as, where it sits, and how it connects."
+            "Image prompts are in English, written as the `image-prompt` skill says: "
+            "for every component, what is drawn inside and beside it and how large it "
+            "is next to its neighbors, with the new mechanism as a small picture. The "
+            "image model gets the look elsewhere, so describe no palette, finish, "
+            "backdrop, or arrow shape. `submit_spec` returns a prompt with fewer than "
+            "40 words per component (at most 600 asked), one that asks for an "
+            "excluded look, or one that labels anything with words the spec does "
+            "not name."
             + (
                 " Write math in them as plain Unicode symbols (ŷ, z_t, ℒ, x²), never as "
                 "LaTeX, which the image model cannot typeset. Every formula of the spec's "
@@ -419,6 +419,8 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
         "pack": pack.root, "title": spec.title, "prompts": prompts,
         "directions": directions, "target": SET_TARGET,
         "low": SET_SIZE[0], "high": SET_SIZE[1],
+        # Through a variable: the user's file is never parsed as a template.
+        "preferences": preferences_block(preferences) if preferences else "",
     }  # fmt: skip
     system = {
         "Role": """
@@ -455,12 +457,12 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
             "that do. Leave out what only one or two show.",
             "The user's standing preferences, when given below, say what they like: "
             "the contract agrees with them and adds only what this set shows beyond "
-            "them.",
-            "The user's standing preferences also fix the backdrop and arrows: a white "
-            "canvas, group frames whose interiors stay white or a very light neutral "
-            "(no palette-hued group fill), and arrows that are straight runs or "
-            "right-angle elbows, never curves, including feedback and loops. Do not "
-            "put tinted zones, shadows, gradients, or curved arrows into the contract.",
+            "them. When they fix the palette, your palette stays in the pack and "
+            "the image model takes its hues from the preferences.",
+            "The image rules fix a white canvas with white region interiors, flat "
+            "fills, and straight or right-angle arrows; `induce_style` refuses a "
+            "trait that asks for a tinted region, a shadow, a gradient fill, a 3D "
+            "block, a glossy or glowing finish, or a curved arrow.",
         ],
         "Output discipline": DISCIPLINE,
     }
@@ -468,8 +470,8 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
         "Task": [
             "Figure: {{title}}",
             "The {{directions}} image prompt(s), numbered by direction:\n\n{{prompts}}",
-            f"Standing preferences of the user: {preferences}" if preferences else None,
         ],
+        "Preferences": "{{preferences}}" if preferences else None,
         "Begin": "Choose each direction's set, then keep the styles with `induce_style`.",
     }
     return format_prompt(system, variables=variables), format_prompt(

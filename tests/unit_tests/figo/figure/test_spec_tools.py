@@ -124,3 +124,37 @@ def test_a_paper_figure_is_cropped_as_the_sketch(tmp_path: Path) -> None:
         "use_paper_figure", {"page": 1, "box": [0, 0, 1, 1], "figure": "x"}
     )
     assert late.data["error"]["code"] == "spec_frozen"
+
+
+def test_a_thin_prompt_an_excluded_look_or_unnamed_text_is_returned(
+    make_pack,
+) -> None:
+    """The image model enlarges what a short prompt leaves vague, obeys a look
+    the image rules exclude, and draws every quoted label."""
+    pack = make_pack()
+    toolkit = _toolkit(pack)
+    thin = _write(
+        toolkit, spec_data(image_prompts=["An Encoder box feeds a Decoder box " * 3])
+    )
+    assert (
+        "image prompt 1 has 21 words for 2 components; write at least 80"
+        in (thin["error"]["message"])
+    )
+    good = spec_data()["image_prompts"][0]
+    looks = _write(
+        toolkit,
+        spec_data(
+            image_prompts=[
+                good + " The modules sit in a tinted band with a curved arrow back."
+            ]
+        ),
+    )["error"]["message"]
+    assert "a tinted region ('tinted')" in looks and "a curved arrow" in looks
+    texts = _write(
+        toolkit,
+        spec_data(image_prompts=[good + " The arrow is labelled 'latent bottleneck'."]),
+    )["error"]["message"]
+    assert "'latent bottleneck'" in texts
+    # A label the spec names, or a lone symbol, is fine.
+    named = good + " The arrow is labelled 'Decoder' and the input 'x'."
+    assert _write(toolkit, spec_data(image_prompts=[named]))["frozen"] is True

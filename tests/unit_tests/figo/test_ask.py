@@ -151,7 +151,8 @@ def test_an_unstated_aspect_ratio_must_be_asked(make_pack) -> None:
 
 
 def _confirmed_summary(
-    toolkit: SpecTools, text: str = "# Brief\n\nAll settled.\n\n## Assumptions\n\n- None\n"
+    toolkit: SpecTools,
+    text: str = "# Brief\n\nAll settled.\n\n## Assumptions\n\n- None\n",
 ) -> None:
     toolkit.pack.summary_path.write_text(text, encoding="utf-8")
     assert toolkit.execute_tool("confirm_brief", {}).data["confirmed"] is True
@@ -164,9 +165,7 @@ def test_the_spec_follows_a_summary_the_user_confirmed(make_pack) -> None:
     )
     replies = Replies("Also mention the critic.", "")
     toolkit = SpecTools(pack=pack, paper=pack.paper(), asker=replies)
-    spec = spec_data(
-        image_prompts=["A flat diagram: an Encoder box with an arrow to a Decoder box."]
-    )
+    spec = spec_data()
     toolkit.execute_tool(
         "write_text_file", {"path": "figure_spec.json", "content": json.dumps(spec)}
     )

@@ -62,7 +62,16 @@ def spec_data(**overrides: Any) -> dict[str, Any]:
         ],
         "relations": [{"source": "node-a", "target": "node-b", "ref": "s1"}],
         "image_prompts": [
-            "A flat diagram: an Encoder box with an arrow to a Decoder box, on white."
+            "A wide pipeline read left to right with two modules of equal height. "
+            "On the left, 'Encoder' is a rounded rectangle holding a short strip of "
+            "five input cells that narrows into three feature cells, showing the "
+            "input being compressed. On the right, 'Decoder' is a rounded rectangle "
+            "of the same size holding three feature cells that widen back into five "
+            "output cells, the mirror of the encoder's strip. A small input "
+            "thumbnail, half the height of the encoder, sits at the far left, and a "
+            "matching output thumbnail sits at the far right. One straight arrow "
+            "runs from the encoder to the decoder; short arrows join each thumbnail "
+            "to its module. The two modules are the largest shapes."
         ],
     }
     data.update(overrides)

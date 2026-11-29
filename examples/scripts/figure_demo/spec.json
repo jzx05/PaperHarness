@@ -62,6 +62,6 @@
   "sketch": "",
   "sketch_differences": [],
   "image_prompts": [
-    "A clean, flat method-overview diagram on a white background, reading left to right: a gray box labeled \"Observation\" feeds a dashed frame titled \"TinyLoop\" that holds three rounded boxes in a row, \"Encoder\" (light blue), \"Planner\" (light orange), and \"Critic\" (light green), joined by arrows. A dashed arrow labeled \"correction\" loops from Critic back to Planner below the boxes."
+    "A wide 3:1 pipeline read left to right. At the far left, 'Observation' is a small photo thumbnail of a tabletop scene, about half the height of the modules it feeds. A frame titled 'TinyLoop' holds the three modules in one row at equal height and width. 'Encoder' holds a short strip of five cells that narrows into three feature cells, the observation being compressed. 'Planner' holds a small sequence of three step tiles, each with an arrow glyph, the plan it proposes. 'Critic' holds a tick-and-cross pair beside the same three step tiles, one tile marked, showing the step it rejects. One arrow runs from the thumbnail into the encoder, then straight arrows join encoder to planner and planner to critic. A dashed arrow labelled \"correction\" leaves the bottom of the critic, runs left below the row with right-angle bends, and enters the bottom of the planner. The modules are the largest shapes; the thumbnail and the glyphs inside the modules stay small, and the free space inside each module goes to its cells and tiles."
   ]
 }

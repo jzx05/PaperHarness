@@ -42,6 +42,7 @@ from figo.ask import (
 from figo.figure.pack import Pack
 from figo.figure.prompts import phase_skills
 from figo.figure.spec import FigureSpec, extract_spec_formulas, load_spec
+from figo.figure.style import look_violations
 from figo.fonts import (
     get_font_set,
     normalize_latex,
@@ -49,6 +50,7 @@ from figo.fonts import (
     tex_available,
 )
 from figo.imagegen import ImageSettings, same_ratio
+from figo.ocr import words
 from figo.session.history import sha256
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools, crop_page
@@ -59,6 +61,63 @@ from figo.tools.toolkit import Toolkit, Verdict
 #: The brief section that makes an unresolved guess visible.
 ASSUMPTIONS_HEADING = re.compile(r"^##\s+assumptions\b", re.IGNORECASE)
 _ASSUMPTION_NONE = {"", "none", "n/a", "no assumptions", "无", "空"}
+#: Words an image prompt spends per spec component, up to the cap: enough to
+#: say what is drawn inside and beside each part and how large it is. Prompts
+#: of 450 words for 15 components (2026-11-29, test_6) drew large, empty cards.
+WORDS_PER_COMPONENT = 40
+MIN_PROMPT_WORDS_CAP = 600
+#: Text an image prompt asks the figure to carry: ``labelled 'X'``.
+LABELLED = re.compile(
+    r"\b(?:labell?ed|marked|tagged|captioned|titled)\s+"
+    r"[\"'‘“]([^\"'’”]{1,80})[\"'’”]",
+    re.IGNORECASE,
+)
+#: Letters a named text needs before it is checked; shorter ones are symbols.
+MIN_TEXT_LETTERS = 3
+
+
+def image_prompt_problems(spec: FigureSpec) -> list[str]:
+    """Why the image prompts would draw a poor blueprint: too short to say what
+    each part holds, a look the image rules exclude, or text the spec does not
+    name (the image model draws every quoted label it is given)."""
+    known = {
+        word
+        for text in [
+            spec.title,
+            *(c.label for c in spec.components),
+            *(g.label for g in spec.groups),
+            *(r.label or "" for r in spec.relations),
+        ]
+        for word in words(text)
+    }
+    need = min(WORDS_PER_COMPONENT * len(spec.components), MIN_PROMPT_WORDS_CAP)
+    problems = []
+    for number, prompt in enumerate(spec.image_prompts, 1):
+        count = len(prompt.split())
+        if count < need:
+            problems.append(
+                f"image prompt {number} has {count} words for "
+                f"{len(spec.components)} components; write at least {need}: what "
+                "is drawn inside and beside each part, and how large it is next "
+                "to its neighbors"
+            )
+        if found := look_violations(prompt):
+            problems.append(
+                f"image prompt {number} asks for {', '.join(found)}; the image "
+                "rules keep regions white, fills flat, and arrows straight or "
+                "right-angled. Describe what each part is drawn as, not its finish"
+            )
+        for text in LABELLED.findall(prompt):
+            said = words(text)
+            if sum(len(w) for w in said if not w.isdigit()) < MIN_TEXT_LETTERS:
+                continue
+            if sum(1 for w in said if w in known) < len(said) / 2:
+                problems.append(
+                    f"image prompt {number} puts the text {text!r} in the figure, "
+                    "which no component, group, or relation label of the spec "
+                    "names; draw it as a picture or leave it to the caption"
+                )
+    return problems
 
 
 def assumptions_in(text: str) -> list[str] | None:
@@ -145,6 +204,7 @@ class SpecTools(Toolkit):
         problems = [
             *self._input_problems(spec.aspect_ratio, spec.sketch),
             *self._formula_problems(spec),
+            *image_prompt_problems(spec),
         ]
         problems += self._aspect_question_problems()
         problems += self._summary_problems()

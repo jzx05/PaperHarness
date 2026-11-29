@@ -59,7 +59,7 @@ def test_candidates_keep_the_exact_prompt_and_their_screening(
     # Every request carries the fixed system prompt beside its user prompt.
     # This pack has a style note, so the look is the style's: no default look.
     assert {call["system"] for call in fake_image_model} == {system_prompt(styled=True)}
-    assert "LESS TEXT, MORE DRAWING" in system_prompt(styled=True)
+    assert "SIZE AND DENSITY" in system_prompt(styled=True)
     assert "DEFAULT LOOK" not in system_prompt(styled=True)
     assert "DEFAULT LOOK" in system_prompt(styled=False)
     # Without a sketch no input image goes along (the client adds a canvas).
@@ -541,4 +541,3 @@ def test_the_inset_direction_wins_a_near_tie() -> None:
     assert [c["name"] for c in _ranked([panels, inset])] == ["c2", "c1"]
     clearly_better = drawn("c1", 1, 0.99)
     assert _ranked([clearly_better, drawn("c2", 0, 0.80)])[0]["name"] == "c1"
-

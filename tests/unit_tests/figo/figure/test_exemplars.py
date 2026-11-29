@@ -14,6 +14,7 @@ from figo.figure.blueprint import make_candidates, screen
 from figo.figure.exemplars import Induction, choose_references
 from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, load_spec
+from figo.figure.style import PREFERENCES_HEADING
 from figo.figure.style_tools import ExemplarTools, StyleTools
 from figo.imagegen import ImageSettings
 from figo.library.store import Exemplar, Library
@@ -63,13 +64,8 @@ def _induction(direction: int = 1, **changes: Any) -> dict[str, Any]:
             {"hex": "#f6c26b", "role": "the loss tags", "evidence": half},
             {"hex": "#333333", "role": "outlines and text", "evidence": PANELS},
         ],
-        "vocabulary": [
-            _trait("inputs as fanned photo thumbnails", half),
-            _trait("modules as pale rounded cards", PANELS),
-            _trait("features as stacked feature maps", half),
-        ],
         "richness": [_trait("every card holds a small glyph of its output", half)],
-        "finish": [_trait("soft drop shadows under the cards", half)],
+        "finish": [_trait("dashed stage frames with generous corner rounding", half)],
         "lines_and_text": [_trait("thin dark arrows, labels of two words", half)],
         **changes.pop("contract", {}),
     }
@@ -100,8 +96,12 @@ def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) ->
     lonely = {"finish": [_trait("a thick black frame", PANELS[:2])]}
     assert "shown by 2 of 6 figures; a shared trait needs 3" in refusal(contract=lonely)
     assert "evidence ['a/loop'] is not in the set" in refusal(
-        contract={"finish": [_trait("soft shadows", [*PANELS[:3], "a/loop"])]}
+        contract={"finish": [_trait("dashed frames", [*PANELS[:3], "a/loop"])]}
     )
+    shadow = {"finish": [_trait("soft drop shadows under the cards", PANELS[:3])]}
+    assert "asks for a shadow" in refusal(contract=shadow)
+    curve = {"lines_and_text": [_trait("curved arrows for feedback", PANELS[:3])]}
+    assert "asks for a curved arrow" in refusal(contract=curve)
     assert "mixes structures" in refusal(ids=[*PANELS[:5], "a/loop"])
     assert "not in the library" in refusal(ids=[*PANELS[:5], "a/nope"])
     with pytest.raises(ValueError):  # too few to share anything
@@ -167,7 +167,7 @@ def test_each_direction_sends_its_own_contract_and_reference(
     )
     assert "- #dbe8f7: stage fills" in prompt
     assert "For this figure" not in prompt  # the prompt says what is drawn
-    assert "no more, and never copy" in prompt
+    assert "never their modules, labels, or text" in prompt
     # The figures' own text and the evidence stay out of the request.
     assert SECRET not in prompt and "a/panels" not in prompt
     # Without the user's own style, nothing overrides the shared one.
@@ -268,6 +268,29 @@ def test_without_reviewed_figures_there_is_no_style_session(
     assert pack.result["status"] == "blueprint_ready"
 
 
+def test_a_user_palette_keeps_the_shared_palette_out_of_the_request(
+    make_pack, tmp_path, fake_image_model, isolated_home
+) -> None:
+    """One request never names two palettes: with the user's hex colors in the
+    preferences, the image model takes those and decides which part gets which."""
+    (isolated_home / "preferences").mkdir(exist_ok=True)
+    (isolated_home / "preferences" / "preferences.md").write_text(
+        "PALETTE\n- Fills: #CAD7E5 #FBDDBF", encoding="utf-8"
+    )
+    pack = make_pack(DEMO_SPEC)
+    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    prompt = fake_image_model[0]["prompt"]
+    assert "#CAD7E5" in prompt and "#dbe8f7" not in prompt
+    assert "stage fills" not in prompt and "Palette:" not in prompt
+    assert "Richness:" in prompt and "Finish:" in prompt
+    # The pack keeps the set's palette.
+    (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
+    assert record["contract"]["palette"][0]["hex"] == "#dbe8f7"
+
+
 def test_the_default_look_comes_only_when_no_style_does(
     make_pack, tmp_path, fake_image_model
 ) -> None:
@@ -314,13 +337,13 @@ def test_the_style_session_sees_the_users_preferences(
 
     pack = make_pack(DEMO_SPEC)
     spec = load_spec(pack.spec_path)
-    assert "Standing preferences" not in style_prompts(pack, spec, directions=1)[1]
+    assert PREFERENCES_HEADING not in style_prompts(pack, spec, directions=1)[1]
     (isolated_home / "preferences").mkdir(exist_ok=True)
     (isolated_home / "preferences" / "preferences.md").write_text(
         "Flat pastel boxes.", encoding="utf-8"
     )
     user = style_prompts(pack, spec, directions=1)[1]
-    assert "Standing preferences of the user: Flat pastel boxes." in user
+    assert f"{PREFERENCES_HEADING}\n\nFlat pastel boxes." in user
 
 
 def test_the_style_prompt_asks_for_five_exemplars(make_pack) -> None:
@@ -392,8 +415,8 @@ def test_the_recommended_reference_is_the_one_most_traits_cite(
 ) -> None:
     pack = make_pack(DEMO_SPEC)
     # The first figures are cited by the base traits and by these as well.
-    contract = {"finish": [_trait("soft shadows", PANELS[:4]),
-                           _trait("pale zones", PANELS[:1] + PANELS[4:])]}  # fmt: skip
+    contract = {"finish": [_trait("dashed frames", PANELS[:4]),
+                           _trait("round corners", PANELS[:1] + PANELS[4:])]}  # fmt: skip
     result = ExemplarTools(
         pack, _library(tmp_path), own_paper="", directions=1
     ).induce_style([Induction(**_induction(contract=contract))])

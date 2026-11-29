@@ -121,7 +121,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 - 仅当库里有可用图且某方向还没有集合时运行（`write_style`）。
 - 代码：`style_tools.py`（`StyleTools`）、`exemplars.py`（`Induction`、`StyleContract`）、`figo/library/*`、`style.py`。
 - 工具：`find_exemplars`、`view_exemplar`、`compare_exemplars`、`induce_style`，加 `read_skill`（`induce-style`、`read-exemplar`）、基础文件工具和 `finish`。文件访问只读、没有可写根；`induce_style` 把每个方向的集合复制进 `exemplars/`。
-- `induce_style` 的入参形状：`sets[i] = {direction, ids, contract{palette, vocabulary, richness, finish, lines_and_text}}`。风格会话的提示词里带 `preferences.md`，契约与它一致。
+- `induce_style` 的入参形状：`sets[i] = {direction, ids, contract{palette, richness, finish, lines_and_text}}`（画法词汇 vocabulary 2026-11-29 删除：方向提示已写每个部件画成什么）。风格会话的提示词里带 `preferences.md`，契约与它一致；`preferences.md` 有配色时，契约的 palette 只存在 pack 里，不发给生图模型。
 - 写入：`exemplars/`、`exemplars.json`、`analysis.md`。
 - 风格会话结束后、blueprint 之前（`pipeline.run` 调 `choose_references`，不是 agent 的工具）：每个方向问用户一次，从这一组 5 张里选 1 张作参考图，或选 “None: no reference image”（选项多于 agent 提问的 4 个上限，所以 `Question` 放宽到 9 个，agent 写的问题仍限 4 个）。推荐项是被契约条目引用最多的那张；没有 asker（`--no-ask`）取推荐项。结果存进 `exemplars.json` 的 `reference`（文件名或 null），续跑不再问，重新 `induce_style` 会清掉。
 - 门：每个方向都有集合即通过。
