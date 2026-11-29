@@ -28,7 +28,9 @@ COMPOSITION
 - Compose the layout the brief names: side-by-side panels, stacked bands, a
   main flow with a zoom-in inset, or the method's own shape (a loop,
   mirrored branches, a hub). Each region is a framed area with its own short
-  title, unlettered unless the brief asks for (a), (b), (c).
+  title, unlettered unless the brief asks for (a), (b), (c). The frame is a
+  thin solid or dashed outline; its interior stays white or a very light
+  neutral (#F7F7F7), never a palette-hued fill.
 - An inset opens a module's internals only as far as the brief states them,
   linked to the module by a callout or dashed lines.
 - Show the inputs and outputs as pictures at the ends of the flow (an image,
@@ -45,10 +47,14 @@ KEEP THE STRUCTURE CLEAN
   feature maps, a token strip, an image), with its label inside or directly
   beside it; every text large enough to read when the figure is printed
   about 17.5 cm wide.
-- Arrows flow cleanly: straight or bent at right angles for data flow,
-  smoothly curved for feedback and loops; dashed for gradients, losses, and
-  auxiliary paths; they start and end on what they connect, never pass
-  through shapes, pictures, or text, and avoid crossing each other. Where
-  placement already says a flow (a part inside its stage, a module beside
-  the next), an arrow is not needed.
-- White background. English only, with the brief's names spelled exactly.
+- Flat: simple fills, thin dark outlines, modest corner rounding; no shadows,
+  gradients, glossy cards, or layered depth.
+- Arrows flow cleanly: straight runs or right-angle elbows for every arrow,
+  including feedback and loops; never curves. Dashed for gradients, losses,
+  and auxiliary paths; they start and end on what they connect, never pass
+  through shapes, pictures, or text, and avoid crossing each other. Route
+  feedback and loops around nodes with orthogonal segments. Where placement
+  already says a flow (a part inside its stage, a module beside the next), an
+  arrow is not needed.
+- White canvas; group interiors stay white or a very light neutral. English
+  only, with the brief's names spelled exactly.

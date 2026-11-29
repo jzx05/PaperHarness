@@ -47,7 +47,8 @@ each candidate trait write down which figures show it.
   the shapes are, e.g. "every module card holds a small glyph of what it
   computes". Never write a count of modules, panels, or arrows: those are
   the spec's.
-- **finish**: tinted zones, dashed frames, gradients, shadows, corner radii.
+- **finish**: dashed frames and corner radii; tinted zones, gradients, and
+  shadows only when the user's preferences allow them.
 - **lines_and_text**: outline and arrow weights and styles, label length,
   and text size relative to the drawing.
 
@@ -55,6 +56,14 @@ A trait goes in only if at least half the set shows it, rounded up.
 `induce_style` refuses one with fewer, and names it. When the set has no
 common hue or finish, the set is too mixed. Swap the outliers out rather
 than weakening the traits.
+
+## Fixed by the user
+
+The user's standing preferences may fix the backdrop and arrows: white
+canvas, group interiors white or a very light neutral, and straight runs or
+right-angle elbows with no curves. Those are not traits to induce. Never
+write tinted zones, shadows, gradients, or curved arrows into `finish` or
+`lines_and_text` when the preferences exclude them.
 
 ## The contract's reach
 

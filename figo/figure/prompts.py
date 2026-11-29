@@ -348,8 +348,8 @@ def spec_prompts(
             "Image prompts are in English, written as the `image-prompt` skill says. The "
             "image model also gets fixed rules (what to draw, little text, clean "
             "structure) and a look from the style layer, so do not describe palette, "
-            "depth, or finish yourself: say what each part is drawn as, where it sits, "
-            "and how it connects."
+            "depth, finish, the backdrop, or arrow curvature yourself: say what each "
+            "part is drawn as, where it sits, and how it connects."
             + (
                 " Write math in them as plain Unicode symbols (ŷ, z_t, ℒ, x²), never as "
                 "LaTeX, which the image model cannot typeset. Every formula of the spec's "
@@ -456,6 +456,11 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
             "The user's standing preferences, when given below, say what they like: "
             "the contract agrees with them and adds only what this set shows beyond "
             "them.",
+            "The user's standing preferences also fix the backdrop and arrows: a white "
+            "canvas, group frames whose interiors stay white or a very light neutral "
+            "(no palette-hued group fill), and arrows that are straight runs or "
+            "right-angle elbows, never curves, including feedback and loops. Do not "
+            "put tinted zones, shadows, gradients, or curved arrows into the contract.",
         ],
         "Output discipline": DISCIPLINE,
     }

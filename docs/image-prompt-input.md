@@ -21,7 +21,7 @@ gpt-image（`_openai`）没有系统提示字段，系统提示拼在用户提�
 
 ## 系统提示（原文）
 
-这个例子有风格输入（契约和偏好），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：深度（渐变、卡片叠层、投影、浅色分区）、粉彩调色、"每个区域都画满"。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
+这个例子有风格输入（契约和偏好），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：扁平、白画布/浅中性分组、无阴影渐变、粉彩调色、"每个区域都画满"。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
 
 ```text
 You draw the method overview figure of a machine-learning paper, as an expert
@@ -53,7 +53,9 @@ COMPOSITION
 - Compose the layout the brief names: side-by-side panels, stacked bands, a
   main flow with a zoom-in inset, or the method's own shape (a loop,
   mirrored branches, a hub). Each region is a framed area with its own short
-  title, unlettered unless the brief asks for (a), (b), (c).
+  title, unlettered unless the brief asks for (a), (b), (c). The frame is a
+  thin solid or dashed outline; its interior stays white or a very light
+  neutral (#F7F7F7), never a palette-hued fill.
 - An inset opens a module's internals only as far as the brief states them,
   linked to the module by a callout or dashed lines.
 - Show the inputs and outputs as pictures at the ends of the flow (an image,
@@ -65,13 +67,17 @@ KEEP THE STRUCTURE CLEAN
   feature maps, a token strip, an image), with its label inside or directly
   beside it; every text large enough to read when the figure is printed
   about 17.5 cm wide.
-- Arrows flow cleanly: straight or bent at right angles for data flow,
-  smoothly curved for feedback and loops; dashed for gradients, losses, and
-  auxiliary paths; they start and end on what they connect, never pass
-  through shapes, pictures, or text, and avoid crossing each other. Where
-  placement already says a flow (a part inside its stage, a module beside
-  the next), an arrow is not needed.
-- White background. English only, with the brief's names spelled exactly.
+- Flat: simple fills, thin dark outlines, modest corner rounding; no shadows,
+  gradients, glossy cards, or layered depth.
+- Arrows flow cleanly: straight runs or right-angle elbows for every arrow,
+  including feedback and loops; never curves. Dashed for gradients, losses,
+  and auxiliary paths; they start and end on what they connect, never pass
+  through shapes, pictures, or text, and avoid crossing each other. Route
+  feedback and loops around nodes with orthogonal segments. Where placement
+  already says a flow (a part inside its stage, a module beside the next), an
+  arrow is not needed.
+- White canvas; group interiors stay white or a very light neutral. English
+  only, with the brief's names spelled exactly.
 ```
 
 ## 用户提示（原文）

@@ -88,6 +88,22 @@ caption inside a data glyph), not a caption under a box. Put the visual
 richness in your prompt: a thumbnail, glyph, chart, token grid, or texture for
 each part that deserves one; more drawing does not mean more labels.
 
+## Fixed backdrop and arrows
+
+The user's standing preferences may fix the backdrop, depth, and arrow
+routing. Treat them as constraints, not style suggestions:
+
+- Group frames are outlines only; interiors stay white or a very light
+  neutral (#F7F7F7), never a palette-hued fill.
+- Every arrow is a straight run or a right-angle elbow; never a curve,
+  including feedback and loops. Route loops around nodes.
+- Keep the look flat: simple fills, thin dark outlines, modest rounding; no
+  shadows, gradients, glossy cards, or layered depth.
+- Align rows and columns; one reading direction.
+
+Do not describe a tinted zone, a shadow, a gradient, or a curved arrow that
+these rules exclude.
+
 ## Text budget
 
 The figure may carry only two kinds of text: component labels and short
