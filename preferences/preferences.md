@@ -1,9 +1,8 @@
 LOOK
-- White background.
-- Modules are simple filled boxes, often grouped into softly tinted or dashed zones.
+- White canvas. Group interiors stay white or a very light neutral (#F7F7F7); group frames are thin solid or dashed outlines, never palette-hued fills.
+- Flat and diagrammatic: simple filled boxes, thin dark outlines, modest corner rounding; no shadows, gradients, glossy cards, or layered depth.
 - Data is drawn as small grids, tokens, charts, thumbnails, or stacked shapes.
-- The look is mostly diagrammatic; use layered or slightly dimensional shapes and subtle shadows only sparingly.
-- Leave clear white gaps between groups while keeping the overall layout fairly compact.
+- Aligned rows and columns, one reading direction; leave clear white gaps between groups while keeping the overall layout fairly compact.
 
 PALETTE
 - Start from this palette for the figure's main fills.
@@ -14,7 +13,12 @@ PALETTE
 
 COLOR USE
 - Other colors are fine where the drawing needs them, such as white background, dark #222222 text and outlines, and the colors inside pictures.
-- Where you use these hues, keep them distinct: neighboring or sibling modules take different hues, a group's tint differs in hue from its members, and text stays high-contrast on its fill.
+- Group frames stay neutral (white or #F7F7F7) and are separated by outline or title, not by a palette-hued fill.
+- Where you use these hues, keep them distinct: neighboring or sibling modules take different hues; text stays high-contrast on its fill.
+
+ARROWS
+- Every arrow is a straight run or a right-angle elbow; never a curve, including feedback and loops. Route feedback and loops around nodes with orthogonal segments.
+- Solid arrows for data flow; dashed for losses, gradients, and auxiliary paths.
 
 TEXT
 - Set text in a Roman serif face (Times-like); use italic for mathematical identifiers.

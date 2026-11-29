@@ -18,4 +18,4 @@ The user's own style wins over this.
 - **Formulas**: these figures carry more equations than most; keep the one
   or two key ones the summary names, each beside the module it defines.
 - **Structure**: training above sampling is a common split; an iterative
-  sampling loop reads as a curved arrow back over the steps.
+  sampling loop reads as a right-angle arrow back over the steps.
