@@ -49,8 +49,8 @@ INHERITED = ("api", "model", "size", "quality")
 TIMEOUT_S = 300.0
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 #: Most candidates one run may draw: the choice is shown as one question with
-#: at most four options (``figo.ask.Question``).
-MAX_CANDIDATES = 4
+#: at most six options (``figo.ask.Question``).
+MAX_CANDIDATES = 6
 
 #: Resolution tiers a model may be configured with (``size`` in its
 #: ``[[image.models]]`` table). Gemini takes the tier as is; gpt-image takes a

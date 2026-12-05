@@ -248,8 +248,8 @@ def test_settings_list_the_models_and_refuse_what_cannot_run() -> None:
         ImageSettings.from_config({}, environ={})
     with pytest.raises(ValueError, match="no key"):
         ImageSettings.from_config(table, environ={})
-    table["image"]["directions"] = 3
-    with pytest.raises(ValueError, match="at most 4"):
+    table["image"]["directions"] = 4
+    with pytest.raises(ValueError, match="at most 6"):
         ImageSettings.from_config(table, environ={"MY_KEY": "k2"})
 
 
