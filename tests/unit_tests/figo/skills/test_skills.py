@@ -98,12 +98,17 @@ def test_the_figure_skills_are_listed_in_their_sessions(
     assert {s.name for s in phase_skills("spec")} >= {
         "intent",
         "image-prompt",
-        "layout-method-shaped",
         "layout-pipeline-inset",
         "layout-stacked-rows",
         "layout-stage-panels",
     }
-    assert [s.name for s in phase_skills("style")] == ["induce-style", "read-exemplar"]
+    # Method-shaped is not a direction the spec may write; tracing still uses it.
+    assert "layout-method-shaped" not in {s.name for s in phase_skills("spec")}
+    assert [s.name for s in phase_skills("style")] == [
+        "induce-style",
+        "read-exemplar",
+        "web-research",
+    ]
     assert {"trace-blueprint", "place-icons"} <= {s.name for s in phase_skills("draw")}
     # One mechanism for every backend: the catalog in the prompt, read_skill to load.
     assert "- `trace-blueprint`:" in with_skills("SYSTEM", "draw")

@@ -1,0 +1,135 @@
+"""The web research tools: parsing, searching, and fetching under notes/web/."""
+
+from __future__ import annotations
+
+import base64
+from pathlib import Path
+
+import httpx
+
+from figo.figure.web_tools import WebTools, parse_bing, parse_openalex
+
+OPENALEX = {
+    "results": [
+        {
+            "display_name": "Equivariant Diffusion Policy",
+            "publication_year": 2024,
+            "doi": "https://doi.org/10.1/edp",
+            "primary_location": {
+                "landing_page_url": "https://arxiv.org/abs/2407.01812",
+                "source": {"display_name": "arXiv"},
+            },
+            "best_oa_location": {"pdf_url": "https://arxiv.org/pdf/2407.01812"},
+        }
+    ]
+}
+
+#: A 1x1 PNG, enough for the image path of ``web_fetch``.
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+
+def _bing(url: str, title: str, snippet: str) -> str:
+    """One Bing result, linked through the base64 redirect Bing really returns."""
+    encoded = base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
+    return (
+        '<li class="b_algo">'
+        f'<h2><a target="_blank" href="https://www.bing.com/ck/a?!&amp;&amp;u=a1{encoded}'
+        f'&amp;ntb=1">{title}</a></h2>'
+        f'<p class="b_lineclamp2">{snippet}</p>'
+        "</li>"
+    )
+
+
+def _transport(
+    pages: str = "", *, content: bytes | None = None, media: str = "text/html"
+) -> httpx.MockTransport:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.openalex.org":
+            return httpx.Response(200, json=OPENALEX)
+        if request.url.host == "cn.bing.com":
+            return httpx.Response(200, text=pages)
+        if content is not None:
+            return httpx.Response(200, content=content, headers={"content-type": media})
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handle)
+
+
+def test_openalex_papers_keep_their_fields() -> None:
+    paper = parse_openalex(OPENALEX)[0]
+    assert paper.title == "Equivariant Diffusion Policy"
+    assert paper.year == 2024
+    assert paper.venue == "arXiv"
+    assert paper.url == "https://arxiv.org/abs/2407.01812"
+    assert paper.pdf == "https://arxiv.org/pdf/2407.01812"
+
+
+def test_bing_pages_are_unwrapped_and_cleaned() -> None:
+    markup = _bing(
+        "https://arxiv.org/abs/2407.01812", "EDP &amp; friends", "A <b>page</b>."
+    )
+    page = parse_bing(markup)[0]
+    assert page.url == "https://arxiv.org/abs/2407.01812"
+    assert page.title == "EDP & friends"
+    assert page.snippet == "A page."
+
+
+def test_search_asks_openalex_and_bing(make_pack) -> None:
+    tools = WebTools(
+        make_pack(),
+        transport=_transport(_bing("https://arxiv.org/abs/2407.01812", "EDP", "page")),
+    )
+    data = tools.web_search("equivariant diffusion").data
+    assert data["papers"][0]["title"] == "Equivariant Diffusion Policy"
+    assert data["pages"][0]["url"] == "https://arxiv.org/abs/2407.01812"
+    assert "warnings" not in data
+
+
+def test_kind_narrows_the_sources(make_pack) -> None:
+    tools = WebTools(make_pack(), transport=_transport())
+    assert "pages" not in tools.web_search("edp", kind="papers").data
+    assert "papers" not in tools.web_search("edp", kind="pages").data
+
+
+def test_a_failed_source_leaves_the_other(make_pack) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.openalex.org":
+            return httpx.Response(503)
+        return httpx.Response(200, text=_bing("https://example.com", "Page", "text"))
+
+    data = (
+        WebTools(make_pack(), transport=httpx.MockTransport(handle))
+        .web_search("edp")
+        .data
+    )
+    assert data["pages"][0]["url"] == "https://example.com"
+    assert data["warnings"] and "papers" in data["warnings"][0]
+
+
+def test_fetch_saves_a_page_and_returns_its_text(make_pack) -> None:
+    pack = make_pack()
+    markup = "<html><body><h1>Method</h1><script>var x = 1;</script></body></html>"
+    result = WebTools(pack, transport=_transport(content=markup.encode())).web_fetch(
+        "https://example.com/paper.html"
+    )
+    assert result.data["text"] == "Method"
+    path = Path(result.data["path"])
+    assert path.parent == pack.notes_dir / "web"
+    assert path.read_text(encoding="utf-8") == markup
+
+
+def test_fetch_shows_an_image(make_pack) -> None:
+    pack = make_pack()
+    result = WebTools(
+        pack, transport=_transport(content=PNG, media="image/png")
+    ).web_fetch("https://example.com/figure.png")
+    assert result.images == [PNG]
+    assert Path(result.data["path"]).suffix == ".png"
+    assert (pack.notes_dir / "web" / "figure.png").is_file()
+
+
+def test_fetch_refuses_a_non_http_url(make_pack) -> None:
+    result = WebTools(make_pack()).web_fetch("file:///etc/passwd")
+    assert result.data["error"]["code"] == "bad_url"

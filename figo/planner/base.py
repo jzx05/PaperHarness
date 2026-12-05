@@ -121,7 +121,12 @@ def content_blocks(result: ToolResult) -> list[dict[str, Any]]:
 
 
 def build_planner(
-    *, cwd: Path, run_dir: Path, phase: str, allow_bash: bool = False
+    *,
+    cwd: Path,
+    run_dir: Path,
+    phase: str,
+    allow_bash: bool = False,
+    allow_web: bool = False,
 ) -> Planner:
     """The planner for one agent phase: pi.
 
@@ -135,4 +140,5 @@ def build_planner(
         phase=phase,
         transcript_path=run_dir / "transcript.jsonl",
         allow_bash=allow_bash,
+        allow_web=allow_web,
     )

@@ -130,8 +130,16 @@ class AgentOptions:
         return PiPlanner.consultant()
 
     def planner_for(self, pack: Pack, run_dir: Path, phase: str) -> Planner:
+        # The spec and style sessions research the web (the `web-research`
+        # skill): related papers and their figures show how to draw the method.
+        # Their own tools are guarded; the spec session's shell is not, and the
+        # spec's freeze hash still catches a rewrite.
         return build_planner(
-            cwd=pack.root, run_dir=run_dir, phase=phase, allow_bash=self.allow_bash
+            cwd=pack.root,
+            run_dir=run_dir,
+            phase=phase,
+            allow_bash=self.allow_bash or phase == "spec",
+            allow_web=phase in ("spec", "style"),
         )
 
 

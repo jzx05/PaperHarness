@@ -311,11 +311,19 @@ export default function figo(pi: ExtensionAPI): void {
 	async function session(request: SessionRequest): Promise<SessionStats> {
 		request.tools.forEach(register);
 		const saved = pi.getActiveTools();
+		// The phases that research the web also get the user's MCP search servers.
+		const mcpTools = request.allow_web
+			? pi
+					.getAllTools()
+					.map((tool) => tool.name)
+					.filter((name) => name.startsWith("mcp__"))
+			: [];
 		pi.setActiveTools([
 			...request.tools.map((tool) => tool.name),
 			...READ_TOOLS,
 			...WRITE_TOOLS,
 			...(request.allow_bash ? ["bash"] : []),
+			...mcpTools,
 		]);
 		const current = (phase = new Phase(request));
 		statusLine.event();

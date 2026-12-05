@@ -10,7 +10,7 @@ metadata:
 The image model draws the blueprint the figure is reproduced from. Every
 request carries fixed rules beside your prompt: draw only the named parts,
 little text, small data pictures, a white and flat look, straight or
-right-angle arrows. The user's preferences add the palette and the font, and
+right-angle arrows. The user's preferences add the palette, and
 a style shared by figures of the layout adds the rest of the look. Your prompt
 is the brief: what this figure shows, how it is laid out, and what each part
 is drawn as. Leave the look to the rules and the style.
@@ -26,25 +26,37 @@ is drawn as. Leave the look to the rules and the style.
   constraints; the confirmed summary (`notes/brief.md`) is your source, not
   the input's wording.
 
-## Make every part concrete
+## Make every part vivid
 
-A part the prompt only names comes back as an empty box. For each component
-say what is drawn inside or beside it, taken from what the paper states:
+A part the prompt only names comes back as an empty box. Aim for a figure a
+reader understands from its pictures alone. For each component say what is
+drawn inside or beside it, taken from what the paper states, as concretely
+as you can see it:
 
+- inputs and outputs as real-looking pictures: not "an image" but "a
+  photo-like thumbnail of a robot arm above a table with three blocks"; not
+  "text input" but "a document page with a few highlighted lines"; a point
+  cloud, a rendered molecule, a waveform, a short video strip;
 - data as data: a token strip, a grid of cells, a stack of feature maps, a
-  heatmap, a waveform, a short trajectory, a point set, a photo thumbnail;
-- a module by what it does: a few cells changing color as they pass through,
-  orientation arrows on its feature tiles, a small graph inside a graph
-  network, a short chain of states inside an iterative block;
+  heatmap, a short trajectory, a point set, with its count, colors, and what
+  changes;
+- a module by what it does: a few cells changing color as they pass
+  through, orientation arrows on its feature tiles, a small graph inside a
+  graph network, a short chain of states inside an iterative block;
+- the data changing along the flow: say what the picture leaving each part
+  looks like, so the next part receives it (scattered dots, then a rough
+  line, then a clean curve);
 - the mechanism that makes the method new, as a small picture inside or
   beside the part it explains: a before/after pair, three steps of a
-  process, the same input under two transformations, data changing along the
-  flow. This is the richest drawing in the figure. It adds no module and no
-  label.
+  process, the same input under two transformations. This is the richest
+  drawing in the figure. It adds no module and no label;
+- where the paper states a part's internal steps, a small inset of those two
+  or three steps, linked by a dashed callout.
 
 Name the same motif for parts that are the same (two identical backbones get
 the same glyph) and a changed motif where the method changes something; the
-reader compares by looking.
+reader compares by looking. The summary's `Drawing` section already names
+these pictures; carry them over and make them more concrete, never fewer.
 
 ## Size every part
 
@@ -105,7 +117,7 @@ their words.
 
 ## Layouts and domain style
 
-Each direction is one of the four layouts most method figures use. Open its
+Each direction is one of the layouts most method figures use. Open its
 `layout-*` skill before writing the prompt. With several directions, the
 prompts share the content and differ only in layout.
 

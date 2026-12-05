@@ -117,6 +117,7 @@ def test_the_set_and_its_contract_are_kept_in_the_pack(make_pack, tmp_path) -> N
     pack = make_pack(DEMO_SPEC)
     library = _library(tmp_path)
     toolkit = StyleTools(pack=pack, library=library, own_paper="", directions=1)
+    assert {"web_search", "web_fetch"} <= set(toolkit.tool_names())
     assert not toolkit.verdict().passed
     assert "direction(s) 1 have no style" in toolkit.verdict().findings[0]["message"]
     result = toolkit.execute_tool("induce_style", {"sets": [_induction()]})

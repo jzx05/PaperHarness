@@ -158,3 +158,24 @@ def test_a_thin_prompt_an_excluded_look_or_unnamed_text_is_returned(
     # A label the spec names, or a lone symbol, is fine.
     named = good + " The arrow is labelled 'Decoder' and the input 'x'."
     assert _write(toolkit, spec_data(image_prompts=[named]))["frozen"] is True
+
+
+def test_the_spec_session_gets_a_shell_for_web_research(make_pack, monkeypatch) -> None:
+    """Only the spec session looks things up on the web by default."""
+    from figo.figure import pipeline
+
+    calls: list[dict] = []
+    monkeypatch.setattr(pipeline, "build_planner", lambda **kw: calls.append(kw))
+    pack = make_pack()
+    options = pipeline.AgentOptions()
+    for phase in ("spec", "style", "draw"):
+        options.planner_for(pack, pack.root, phase)
+    assert [c["allow_bash"] for c in calls] == [True, False, False]
+    assert [c["allow_web"] for c in calls] == [True, True, False]
+    system, _ = spec_prompts(pack, pack.paper(), may_ask=True)
+    assert "web-research" in pipeline.with_skills(system, "spec")
+
+
+def test_the_spec_session_registers_the_web_tools(make_pack) -> None:
+    toolkit = _toolkit(make_pack())
+    assert {"web_search", "web_fetch"} <= set(toolkit.tool_names())

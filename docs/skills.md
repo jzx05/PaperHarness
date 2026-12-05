@@ -42,7 +42,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 | 目录 | 类别 | 技能 | 阶段 |
 |---|---|---|---|
 | `figo/skills/`（共用） | 流程 | `trace-blueprint`（还原蓝本、修改 SVG）、`place-icons`（从精选图标库挑图标、定颜色大小位置；`references/concepts.md` 是概念清单，由 `figo icons curate` 按 `icons/concepts.json` 生成） | draw、reconstruct |
-| `figo/skills/`（共用） | 版式 | `layout-pipeline-inset`、`layout-stage-panels`、`layout-stacked-rows`、`layout-method-shaped` | spec、draw、reconstruct：规格阶段用来写提示词，绘图和还原阶段用来还原 |
+| `figo/skills/`（共用） | 版式 | `layout-pipeline-inset`、`layout-stage-panels`、`layout-stacked-rows`、`layout-method-shaped` | spec（前三个，用来写提示词）、draw、reconstruct；`layout-method-shaped` 只用于后两者 |
 | `figo/figure/skills/` | 流程 | `intent`（问清需求）、`image-prompt`（写生图提示词） | spec |
 | `figo/figure/skills/` | 流程 | `induce-style`（每个方向挑一组同版式的范例，归纳出它们共有的风格，写成风格契约）、`read-exemplar`（读懂一张范例图；`figo library analyze` 入库时也按它的 "Read" 一节分析） | style |
 | `figo/figure/skills/` | 流程 | `write-memory`（门槛错误清完后，把经验写进素材包的 `notes/memory/`，通过后合并进记忆） | draw |

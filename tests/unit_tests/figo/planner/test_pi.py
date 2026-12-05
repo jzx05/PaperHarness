@@ -151,11 +151,16 @@ def test_a_session_runs_tools_hooks_and_the_gate_through_pi(
     fake = FakePi(play)
     monkeypatch.setattr(pi, "_bridge", fake.bridge)
     planner = pi.PiPlanner(
-        cwd=root, phase="draw", transcript_path=tmp_path / "t.jsonl", allow_bash=False
+        cwd=root,
+        phase="draw",
+        transcript_path=tmp_path / "t.jsonl",
+        allow_bash=False,
+        allow_web=True,
     )
     result = planner.solve(system_prompt="sys", user_message="go", toolkit=toolkit)
 
     request = calls["request"]
+    assert request["allow_web"] is True
     assert (request["phase"], request["cwd"], request["user_message"]) == (
         "draw",
         str(root),

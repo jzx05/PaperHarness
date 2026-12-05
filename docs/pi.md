@@ -102,11 +102,11 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 
 - **Python 端**（`figo/planner/pi.py`）只是现有接口的新实现：`PiPlanner` 是默认 planner（另一个是离线回放的 `scripted`），`BridgeAsker` 是提问的实现之一（`--no-ask` 用 `DefaultAsker`）。流水线、断点续跑、gate 和运行记录都不改。
 - **协议独占 stdout**：通道建立时，figo 把文件描述符 1 复制一份留给协议，再把 fd 1 指向 stderr。这样任何 `print` 或第三方库的输出都只会进日志，不会弄坏协议。
-- **工具**：扩展用 `pi.registerTool` 把 figo 的工具注册成 pi 的原生工具，参数直接用 figo 给出的 JSON Schema。这些工具默认关闭，只在 figo 的阶段里打开。不走 MCP，也不改用户的 pi 配置。
+- **工具**：扩展用 `pi.registerTool` 把 figo 的工具注册成 pi 的原生工具，参数直接用 figo 给出的 JSON Schema。这些工具默认关闭，只在 figo 的阶段里打开。figo 自己的工具不走 MCP；spec 和 style 两个阶段另外打开用户配置的 MCP 搜索服务器（`mcp__*`），不改用户的 pi 配置。
 - **一个任务一个 pi 会话**：pi 换会话时会卸载并重载扩展，子进程会跟着断。所以每个阶段不另开会话，而是：
   - `context` 钩子只保留本阶段开始以后的消息；
   - `before_agent_start` 换成本阶段的系统提示词，整段替换，所以用户自己的 AGENTS.md 和技能不会混进来；
-  - `setActiveTools` 只开放本阶段的工具和 pi 自带的 `read`、`ls`、`find`、`grep`、`write`、`edit`。
+  - `setActiveTools` 只开放本阶段的工具和 pi 自带的 `read`、`ls`、`find`、`grep`、`write`、`edit`。spec 和 style 阶段另外打开 figo 的 `web_search`/`web_fetch`（下载落在 `notes/web/`，`web-research` 技能）和用户配置的 MCP 搜索工具（`mcp__*`）；spec 阶段还默认开放 `bash`（2026-11-29 起，`AgentOptions.planner_for`）。`bash` 不经过 `guard`，冻结的规格由哈希兜底。其他阶段仍要 `--allow-bash` 才有。
 - **三条强制规则**，见 [agents.md](agents.md)：
 
 | 规则 | pi 事件 | figo |

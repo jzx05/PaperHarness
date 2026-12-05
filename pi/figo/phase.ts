@@ -21,6 +21,8 @@ export interface SessionRequest {
 	system_prompt: string;
 	user_message: string;
 	allow_bash: boolean;
+	/** Start the user's MCP search servers for this phase. */
+	allow_web: boolean;
 	tools: ToolSpec[];
 }
 
