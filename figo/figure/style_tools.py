@@ -20,6 +20,7 @@ from figo.figure.exemplars import Induction, keep, styles_missing
 from figo.figure.pack import Pack
 from figo.figure.prompts import phase_skills
 from figo.figure.style import look_violations
+from figo.figure.web_tools import WebTools
 from figo.library.search import search, search_pool
 from figo.library.sheet import contact_sheet
 from figo.library.store import Exemplar, Library
@@ -250,6 +251,7 @@ class StyleTools(Toolkit):
             pack, library, own_paper=own_paper, directions=directions
         )
         self.add_tools(iter_tools(SkillTools(phase_skills("style"))))
+        self.add_tools(iter_tools(WebTools(pack)))
         self.add_tools(iter_tools(self.style))
 
     def verdict(self) -> Verdict:

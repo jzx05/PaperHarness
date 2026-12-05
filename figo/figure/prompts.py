@@ -334,6 +334,12 @@ def spec_prompts(
         "Rules": [
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
+            "Look things up: `web_search` finds related papers (OpenAlex) and pages "
+            "(Bing), `web_fetch` opens one and saves it under `notes/web/`, and "
+            "`bash` also has network access. Where the paper leaves open how a part "
+            "or a baseline looks, find related papers and their figures as the "
+            "`web-research` skill says, before guessing or asking. Content taken "
+            "from the web enters the spec only through a confirmed brief.",
             "Focused: the spec holds the brief's `Must show` components (usually 5 "
             "to 15); the caption carries its `Supporting` parts. Keep the mechanism "
             "that makes the method new; cut what only labels or decorates.",
@@ -358,10 +364,9 @@ def spec_prompts(
                 if formulas
                 else ""
             ),
-            "With more than one prompt, give each a different one of the four layout "
-            "skills (`layout-*`) and the same content, so the user compares layouts. "
-            "Pick the ones that fit the method, best first; with four prompts, use "
-            "all four."
+            "With more than one prompt, give each a different one of the layout skills "
+            "listed (`layout-*`) and the same content, so the user compares layouts. "
+            "Pick the ones that fit the method, best first."
             if directions > 1
             else None,
             "The image model receives the sketch as its input image, so the image prompt "
@@ -463,6 +468,9 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
             "fills, and straight or right-angle arrows; `induce_style` refuses a "
             "trait that asks for a tinted region, a shadow, a gradient fill, a 3D "
             "block, a glossy or glowing finish, or a curved arrow.",
+            "Web: when the library has no set for a direction, `web_search` and "
+            "`web_fetch` show how other papers draw that layout. A trait still "
+            "cites only the library figures in the set.",
         ],
         "Output discipline": DISCIPLINE,
     }

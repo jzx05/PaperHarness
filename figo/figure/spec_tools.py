@@ -43,6 +43,7 @@ from figo.figure.pack import Pack
 from figo.figure.prompts import phase_skills
 from figo.figure.spec import FigureSpec, extract_spec_formulas, load_spec
 from figo.figure.style import look_violations
+from figo.figure.web_tools import WebTools
 from figo.fonts import (
     get_font_set,
     normalize_latex,
@@ -175,6 +176,7 @@ class SpecTools(Toolkit):
         #: resumed session continues where the last one stopped.
         self._brief: Brief | None = None
         self.add_tools(iter_tools(PaperTools(paper)))
+        self.add_tools(iter_tools(WebTools(pack)))
         self.add_tools(iter_tools(SkillTools(phase_skills("spec"))))
         self.add_tool(self.submit_spec)
         if self.sketch_hint is not None:

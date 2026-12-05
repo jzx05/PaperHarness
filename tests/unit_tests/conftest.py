@@ -166,7 +166,14 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeBridge]:
         path = Path(script)
         bridge = FakeBridge(answers)
 
-        def build(*, cwd: Path, run_dir: Path, phase: str, allow_bash: bool = False):
+        def build(
+            *,
+            cwd: Path,
+            run_dir: Path,
+            phase: str,
+            allow_bash: bool = False,
+            allow_web: bool = False,
+        ):
             return FakePlanner(
                 path, phase=phase, transcript_path=run_dir / "transcript.jsonl"
             )

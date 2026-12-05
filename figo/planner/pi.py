@@ -190,12 +190,19 @@ class PiPlanner(Planner):
         return consult
 
     def __init__(
-        self, *, cwd: Path, phase: str, transcript_path: Path, allow_bash: bool
+        self,
+        *,
+        cwd: Path,
+        phase: str,
+        transcript_path: Path,
+        allow_bash: bool,
+        allow_web: bool = False,
     ) -> None:
         self._cwd = cwd
         self._phase = phase
         self._transcript_path = transcript_path
         self._allow_bash = allow_bash
+        self._allow_web = allow_web
 
     def solve(
         self,
@@ -213,6 +220,7 @@ class PiPlanner(Planner):
             "system_prompt": system_prompt,
             "user_message": user_message,
             "allow_bash": self._allow_bash,
+            "allow_web": self._allow_web,
             "tools": [
                 {"name": t.name, "description": t.description, "input_schema": t.input_schema}
                 for t in toolkit.list_tools()
