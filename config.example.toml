@@ -2,7 +2,7 @@
 # Every key below is optional unless marked required. See docs/design.md §16.
 
 [image]
-# Layout directions each image model draws; candidates = models x directions (at most 4).
+# Layout directions each image model draws; candidates = models x directions (at most 6).
 directions = 4
 # The figure's width/height, e.g. "16:9"; without it you are asked.
 aspect = "16:9"
