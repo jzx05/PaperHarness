@@ -1,0 +1,6 @@
+# Collected papers, sources and figures: large, and regenerable from the cache.
+data/
+
+__pycache__/
+*.pyc
+.pytest_cache/
