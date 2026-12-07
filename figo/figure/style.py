@@ -38,13 +38,14 @@ REFERENCE_SUFFIXES = (*IMAGE_SUFFIXES, ".pdf")
 #: How the model is told to use the reference images.
 REFERENCE_PROMPT = (
     "The attached reference image(s) show the wanted style. Match their layout "
-    "conventions, palette, outline and arrow style, typography, and use of icons; "
+    "conventions, palette, outline and arrow style, text size and weight, and use "
+    "of icons; "
     "never copy their content, labels, or text."
 )
 #: Looks the image system prompt excludes (``guides/image_system.md``: a white
-#: canvas, a flat finish, straight arrows). A style contract or an image prompt
-#: that asks for one contradicts the rules the image model gets, so the style
-#: and spec sessions send it back. The patterns name the look, not a word that
+#: canvas, a flat finish, square corners, straight arrows). A
+#: style contract or an image prompt that asks for one contradicts the rules
+#: the image model gets, so the style and spec sessions send it back. The patterns name the look, not a word that
 #: also names content: "gradients" alone is a training signal, "3D" alone may be
 #: a point cloud.
 EXCLUDED_LOOKS = {
@@ -62,6 +63,10 @@ EXCLUDED_LOOKS = {
     "a curved arrow": (
         r"\b(?:curved|curving|arced|circular) "
         r"(?:arrows?|links?|connectors?|lines?|paths?)\b"
+    ),
+    "rounded corners": (
+        r"\brounded (?:corners?|rectangles?|boxes|cards?|edges|frames?|panels?)\b"
+        r"|\bcorner radi(?:us|i)\b|\bpill-shaped\b"
     ),
 }
 #: A hex color: a palette in the user's preferences.

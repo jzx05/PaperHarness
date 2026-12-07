@@ -144,11 +144,11 @@ def test_the_excluded_looks_name_a_finish_not_a_topic() -> None:
 
     asked = look_violations(
         "a tinted band, soft drop shadows, a 3D block, a glowing card, "
-        "and a curved arrow back to the planner"
+        "a curved arrow back to the planner, and rounded cards"
     )
     assert [item.split(" (")[0] for item in asked] == [
         "a tinted region", "a shadow", "a 3D block",
-        "a glossy or glowing finish", "a curved arrow",
+        "a glossy or glowing finish", "a curved arrow", "rounded corners",
     ]  # fmt: skip
     # Content that shares a word with a look is not a look.
     assert (

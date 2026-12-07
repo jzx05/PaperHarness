@@ -7,13 +7,24 @@ looks, never what it shows.
 CONTENT
 - Draw every module, step, and arrow the brief names, and no others. Never
   invent a module, dataset, result, label, formula, or number.
-- Make each part concrete: inside or beside it, draw what it holds or does,
-  as the brief or the paper states it (a token grid, a stack of feature
-  maps, a heatmap, a waveform, a short trajectory, a thumbnail, an icon). A
-  simple module may stay a shape with a short label.
+- Draw, don't box. Show every part by what it is or does, as vividly as the
+  brief or the paper allows; a bare labeled box is the last resort.
+  - Inputs and outputs are concrete pictures: a photo-like thumbnail of the
+    scene, a robot arm, a rendered object, a document page, a point cloud, a
+    waveform; never an icon or a word where a picture can stand.
+  - Data is drawn as data: token strips, grids of cells, stacks of feature
+    maps, heatmaps, trajectories, point sets.
+  - A module shows what it does inside it: cells changing as they pass, a
+    small graph in a graph network, a short chain of states in an iterative
+    block.
+- Let the data change visibly along the flow: the picture leaving one part
+  is the picture entering the next, transformed (noisy to clean, coarse to
+  fine, scattered to aligned).
 - Explain the key mechanism with a small picture: a before/after pair, a few
-  steps of a process, data changing along the flow. It sits inside or beside
-  the part it explains and adds no module and no label.
+  steps of a process, the same input under two transformations. It sits
+  inside or beside the part it explains and adds no module and no label.
+- A part may open into a small inset of the two or three steps the paper
+  states for it, linked to it by a dashed callout.
 - Give the richest drawing to the parts the brief stresses.
 
 TEXT
@@ -22,16 +33,15 @@ TEXT
   words, sublabels, or arrow captions the brief does not name.
 - Formulas only where the brief names one, with real subscripts and
   superscripts; never LaTeX source.
-- Every label stays readable at the printed width the brief gives. English
-  only.
+- English only.
+- Every letter is set in a Roman serif face like Times, regular or bold.
 
 COMPOSITION
 - Follow the layout the brief names: side-by-side panels, stacked bands, a
   main flow with a zoom-in inset, or the method's own shape (a loop, mirrored
   branches, a hub).
 - One reading direction; parts aligned in rows and columns.
-- A region has a short title and a thin outline, solid by default; a dashed
-  outline marks a scope such as training only. Letter regions (a), (b), (c)
+- A region has a short title and an outline. Letter regions (a), (b), (c)
   only when the brief asks.
 - An inset opens a part only as far as the brief states, linked to it by a
   dashed callout.
@@ -48,14 +58,14 @@ SIZE AND DENSITY
   area.
 
 LOOK
-- White canvas. Region interiors stay white or near-white; never fill a
-  region with a color.
-- Boxes are rectangles with square corners: modules, region frames, insets,
-  and data cards alike. A shape that carries meaning keeps it: a tapered
-  encoder, a round node, a database cylinder.
-- Flat: plain fills and thin dark outlines. No shadows, gradients, glow,
-  glossy surfaces, or 3D blocks. A stack of feature maps is drawn as offset
-  flat sheets.
+- White canvas and white region interiors; never fill a region or the
+  background with a color or a gray.
+- Boxes are rectangles with sharp, square corners, never rounded: modules,
+  region frames, insets, and data cards alike. Their outlines may be thin or
+  bold, solid or dashed, as the style chooses. A shape that carries meaning
+  keeps it: a tapered encoder, a round node, a database cylinder.
+- Flat: plain fills. No shadows, gradients, glow, glossy surfaces, or 3D
+  blocks. A stack of feature maps is drawn as offset flat sheets.
 
 ARROWS
 - Every arrow runs straight or bends at right angles, feedback and loops
