@@ -23,7 +23,7 @@ that someone could redraw its style without seeing it:
    direction, what dominates and what is secondary, the margins.
 2. **Visual vocabulary**: what each kind of thing is drawn as. Inputs and
    outputs (a photo card, a document, a waveform), modules (trapezoids, 3D
-   blocks, rounded cards), data (token grids, feature stacks, heatmaps,
+   blocks, stacked cards), data (token grids, feature stacks, heatmaps,
    point clouds), operations and losses (small tags, icons on arrows).
 3. **Palette**: the few hues with rough hex values, what each one marks, how
    pale the fills are, where the one strong accent goes.
