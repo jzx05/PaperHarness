@@ -139,7 +139,8 @@ def _run_options(parser: Any) -> None:
     parser.add_argument(
         "--allow-bash",
         action="store_true",
-        help="give the agent a shell; the harness cannot guard it",
+        help="give every session a shell, not only the spec session (which always "
+        "has one for web research); the harness cannot guard it",
     )
     parser.add_argument(
         "--memory",

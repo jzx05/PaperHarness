@@ -12,8 +12,8 @@ which always hold.
   for hierarchies. Feedback loops may run against it, routed around nodes.
 - Align nodes on a grid; equal spacing between siblings; equal sizes for nodes
   of the same kind.
-- Group components of one stage or module in an outlined frame (interior white
-  or a very light neutral, no palette-hued fill) with a stage label.
+- Group components of one stage or module in an outlined frame with a white
+  interior and a stage label.
 - Leave at least 24 canvas units between frames and 16 units of margin inside
   the canvas edge.
 

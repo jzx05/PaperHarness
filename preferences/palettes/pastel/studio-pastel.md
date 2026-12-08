@@ -7,7 +7,7 @@
 
 **Pastel fills** (70% white): #E6DDEC #D9E2F2 #D8EBE7 #FFF9E7 #FBE7DA #F8E2E3
 
-**Neutral**: `#E4E6E9` · **Ink**: `#222222`
+**Background**: white · **Ink**: `#222222`
 
 The current default: row 2 fills, the same six hues in four depths.
 

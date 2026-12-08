@@ -127,8 +127,8 @@ class StyleContract(BaseModel):
     )
     lines_and_text: list[Trait] = Field(
         min_length=1,
-        description="Outline and arrow weights, solid and dashed uses; label length "
-        "and size relative to the drawing.",
+        description="Outline and arrow weights, solid and dashed uses; how long "
+        "labels are.",
     )
 
 
