@@ -162,6 +162,32 @@ def test_figurebench_dev_reads_caption_and_text_from_the_latex(
                                           since="2401", transport=hub) == 0  # fmt: skip
 
 
+def test_a_paperdata_folder_comes_in_kept_with_its_paper(tmp_path) -> None:
+    folder = tmp_path / "ccf"
+    (folder / "figures").mkdir(parents=True)
+    (folder / "figures" / "2601.00001v2-fig03.png").write_bytes(PNG)
+    paper = {"arxiv_id": "2601.00001v2", "title": "Paper X", "venue": "CVPR 2026",
+             "arxiv_url": "https://arxiv.org/abs/2601.00001v2", "license": "CC BY 4.0",
+             "method": "M" * 5000}  # fmt: skip
+    figure = {"id": "cvpr2026/2601.00001v2/fig03", "number": 3, "caption": "Overview of X.",
+              "image": "figures/2601.00001v2-fig03.png", "topic": "unknown",
+              "distinctions": ["Oral"]}  # fmt: skip
+    lost = {**figure, "id": "cvpr2026/2601.00001v2/fig04", "number": 4,
+            "image": "figures/2601.00001v2-fig04.png"}  # fmt: skip
+    manifest = {"papers": [paper], "figures": [figure, lost]}
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    library = Library(tmp_path / "library")
+    # The second figure has no image, so only the first comes in.
+    assert importers.import_paperdata(library, folder) == 1
+    exemplar = Library(library.root).get("ccf-a-2026/2601.00001v2-fig03")
+    assert exemplar.review == "keep" and exemplar.paper == "Paper X"
+    assert exemplar.caption == "Overview of X."
+    assert len(exemplar.text) == importers.TEXT_CHARS
+    # "unknown" is not a topic: labeling fills it in later.
+    assert exemplar.topics == [] and exemplar.origin["distinctions"] == ["Oral"]
+    assert library.image_path(exemplar.id).is_file()
+
+
 def test_figures_live_under_their_topic_and_move_with_it(tmp_path) -> None:
     library = Library(tmp_path / "lib")
     library.add(Exemplar("src/a", "Paper A", "caption"), PNG)

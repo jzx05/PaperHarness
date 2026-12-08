@@ -1,5 +1,5 @@
 """Filling the library: PaperBanana-Bench's reference split, FigureBench's
-development split, labeling, and analysis.
+development split, a paperdata collection, labeling, and analysis.
 
 PaperBanana-Bench (``dwzhu/PaperBananaBench`` on Hugging Face) splits its
 method diagrams into ``test`` (the benchmark, 292) and ``ref`` (the
@@ -16,6 +16,7 @@ from __future__ import annotations
 import io
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import httpx
@@ -43,6 +44,7 @@ TEXT_CHARS = 2400
 #: Figures labeled per question. Four fill a 2 x 2 sheet, each large enough
 #: that its structure is read from the drawing, not guessed from a thumbnail.
 LABEL_BATCH = 4
+
 
 def import_paperbanana_ref(
     library: Library, *, transport: httpx.BaseTransport | None = None
@@ -176,6 +178,52 @@ def _png(data: bytes) -> bytes:
     return buffer.getvalue()
 
 
+#: A collection made by ``paperdata/`` (2026 CCF-A conference papers whose
+#: method figures a person picked), read from its exported folder.
+PAPERDATA_SOURCE = "ccf-a-2026"
+
+
+def import_paperdata(library: Library, folder: Path) -> int:
+    """Add a paperdata collection: ``folder/manifest.json`` and its images.
+
+    paperdata is a separate project; figo reads only what it exports, never
+    its code. A person picked every figure in the manifest from a larger
+    gallery, so they come in kept. A topic the collector could not tell
+    (``unknown``) is left for :func:`label`. A missing image is skipped.
+    """
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    papers = {paper["arxiv_id"]: paper for paper in manifest["papers"]}
+    added = 0
+    for figure in manifest["figures"]:
+        path = folder / figure["image"]
+        if not path.is_file():
+            logger.warning("skipping %s: no image at %s", figure["id"], path)
+            continue
+        arxiv = figure["id"].split("/")[1]
+        paper = papers[arxiv]
+        topic = figure.get("topic") or ""
+        exemplar = Exemplar(
+            id=f"{PAPERDATA_SOURCE}/{arxiv}-fig{figure['number']:02d}",
+            paper=paper["title"],
+            caption=figure["caption"],
+            text=(paper.get("method") or "")[:TEXT_CHARS],
+            topics=[topic] if topic in TOPICS else [],
+            origin={
+                "dataset": "paperdata",
+                "venue": paper.get("venue", ""),
+                "arxiv": paper.get("arxiv_url", ""),
+                "license": paper.get("license", ""),
+                "distinctions": figure.get("distinctions") or [],
+                "proceedings": figure.get("proceedings_url") or "",
+            },
+            review="keep",
+        )
+        library.add(exemplar, _png(path.read_bytes()))
+        added += 1
+    library.save()
+    return added
+
+
 def label(library: Library, consult: Consult, *, relabel: bool = False) -> int:
     """Read each exemplar's structure, and its topics where it has none, with
     a model, in batches.
@@ -242,34 +290,44 @@ def analyze(
     *,
     ids: list[str] | None = None,
     redo: bool = False,
+    workers: int = 1,
 ) -> int:
     """Read how each kept figure is drawn, once, and store it; returns how many.
 
     ``instructions`` say what to read (the figure task's ``read-exemplar``
     skill supplies them), so the rule lives in one place. Only figures a
     person kept are read: the others are never used. One figure per
-    question, at full detail; a failed one is skipped and tried next time.
+    question, at full detail, ``workers`` questions at a time; a failed one
+    is skipped and tried next time.
     """
     pending = [
         e for e in library.usable()
         if (ids is None or e.id in ids) and (redo or not e.analysis)
     ]  # fmt: skip
-    done = 0
-    for exemplar in pending:
+    prompt = _analysis_prompt(instructions)
+
+    def read(exemplar: Exemplar) -> str:
         image = scale_png(
             library.image_path(exemplar.id).read_bytes(), max_side=ANALYSIS_SIDE
         )
-        try:
-            answer = consult(
-                _analysis_prompt(instructions), {"figure.jpg": jpeg(image)}
-            )
-        except Exception as exc:  # one failed figure must not cost the others
-            logger.warning("analyzing %s failed: %s", exemplar.id, exc)
-            continue
-        if answer.strip():
-            exemplar.analysis = answer.strip()
-            library.save()  # after every figure, so an interruption keeps the work
-            done += 1
+        return consult(prompt, {"figure.jpg": jpeg(image)})
+
+    done = 0
+    # The questions run in threads; only this thread touches the library, so
+    # each answer is stored and saved in turn and an interruption keeps them.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(read, e): e for e in pending}
+        for future in as_completed(futures):
+            exemplar = futures[future]
+            try:
+                answer = future.result()
+            except Exception as exc:  # one failed figure must not cost the others
+                logger.warning("analyzing %s failed: %s", exemplar.id, exc)
+                continue
+            if answer.strip():
+                exemplar.analysis = answer.strip()
+                library.save()
+                done += 1
     return done
 
 
