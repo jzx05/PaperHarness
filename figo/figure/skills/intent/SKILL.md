@@ -32,6 +32,10 @@ A guess that would change the figure becomes a question. If the user declines
 to settle it, keep it as an **Assumption** in `notes/brief.md`; never write a
 guessed value into the spec as if the input said it.
 
+A guess the web can settle (how a baseline is built, how a robot or a data
+type is usually drawn) is looked up first, with the `web-research` skill;
+ask the user what only they know.
+
 ## What to ask
 
 - **Ask** what the user alone knows: which part of the method is the
@@ -99,11 +103,15 @@ image prompts are written from:
   zoom-in inset, aspect ratio.
 - **Assumptions**: each point the inputs left open and the user did not
   settle, with the value the figure will use and why; empty if none.
-- **Drawing**: what each component is drawn as (a waveform, a token grid, a
-  feature-map stack, an icon), and the small picture that shows the new
-  mechanism (a before/after pair, a few steps, the same input under two
-  transformations). Words stay few. A palette, depth, or line style only if
-  the user asked for one, in their words; the style layer owns the look.
+- **Drawing**: for every `Must show` component, the picture that shows it,
+  as concretely as the paper allows: inputs and outputs as real-looking
+  thumbnails (the scene, the robot, the document), data as data (token
+  strips, feature maps, trajectories), modules by what happens inside them,
+  how the data looks when it leaves each part, and the small picture that
+  shows the new mechanism (a before/after pair, a few steps, the same input
+  under two transformations). The user reads this list when confirming and
+  can ask for more. A palette, depth, or line style only if the user asked
+  for one, in their words; the style layer owns the look.
 - **Constraints**: what must or must not be shown or implied, only where the
   paper or the user makes it specific to this figure.
 

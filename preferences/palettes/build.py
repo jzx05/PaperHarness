@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parent
 CHECKOUT = ROOT.parents[1]
 FONT_REG = CHECKOUT / "fonts" / "DejaVuSans.ttf"
 FONT_BOLD = CHECKOUT / "fonts" / "DejaVuSans-Bold.ttf"
-NEUTRAL = "#E4E6E9"
 INK = "#222222"
 WHITE = "#FFFFFF"
 CARD_W = 1400
@@ -441,9 +440,6 @@ def _block(card: dict[str, Any]) -> str:
                 "PALETTE",
                 "- Use this palette directly for the figure's main fills.",
                 f"- Fill colors: {base}",
-                f"- Neutral: {NEUTRAL}.",
-                "- Use 8-12 of these hues for large fills; up to 14 base hues for "
-                "small marks, each paired with a label or a distinct shape.",
             ]
         )
     if card["name"] == "studio-pastel":
@@ -467,9 +463,6 @@ def _block(card: dict[str, Any]) -> str:
             "- Start from this palette for the figure's main fills.",
             f"- Base colors (accents, outlines, small marks): {base}",
             f"- Pastel fills (large shapes; text {INK}): {pastel}",
-            f"- Neutral: {NEUTRAL}.",
-            "- Use 8-12 of these hues for large fills; up to 14 base hues for "
-            "small marks, each paired with a label or a distinct shape.",
         ]
     )
 
@@ -516,7 +509,7 @@ def _card_image(card: dict[str, Any], path: Path) -> None:
                 font=swatch_font,
                 fill="#374151",
             )
-    footer = f"Neutral {NEUTRAL}   ·   Ink {INK}   ·   " + (
+    footer = f"White background   ·   Ink {INK}   ·   " + (
         "already pastel; use as fills"
         if card.get("fills_only")
         else "base for accents, pastel for fills"
@@ -544,7 +537,7 @@ def _write_markdown(card: dict[str, Any], path: Path) -> None:
             "",
         ]
     lines += [
-        f"**Neutral**: `{NEUTRAL}` · **Ink**: `{INK}`",
+        f"**Background**: white · **Ink**: `{INK}`",
         "",
         card["note"],
         "",

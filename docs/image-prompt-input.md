@@ -33,13 +33,24 @@ looks, never what it shows.
 CONTENT
 - Draw every module, step, and arrow the brief names, and no others. Never
   invent a module, dataset, result, label, formula, or number.
-- Make each part concrete: inside or beside it, draw what it holds or does,
-  as the brief or the paper states it (a token grid, a stack of feature
-  maps, a heatmap, a waveform, a short trajectory, a thumbnail, an icon). A
-  simple module may stay a shape with a short label.
+- Draw, don't box. Show every part by what it is or does, as vividly as the
+  brief or the paper allows; a bare labeled box is the last resort.
+  - Inputs and outputs are concrete pictures: a photo-like thumbnail of the
+    scene, a robot arm, a rendered object, a document page, a point cloud, a
+    waveform; never an icon or a word where a picture can stand.
+  - Data is drawn as data: token strips, grids of cells, stacks of feature
+    maps, heatmaps, trajectories, point sets.
+  - A module shows what it does inside it: cells changing as they pass, a
+    small graph in a graph network, a short chain of states in an iterative
+    block.
+- Let the data change visibly along the flow: the picture leaving one part
+  is the picture entering the next, transformed (noisy to clean, coarse to
+  fine, scattered to aligned).
 - Explain the key mechanism with a small picture: a before/after pair, a few
-  steps of a process, data changing along the flow. It sits inside or beside
-  the part it explains and adds no module and no label.
+  steps of a process, the same input under two transformations. It sits
+  inside or beside the part it explains and adds no module and no label.
+- A part may open into a small inset of the two or three steps the paper
+  states for it, linked to it by a dashed callout.
 - Give the richest drawing to the parts the brief stresses.
 
 TEXT
@@ -48,8 +59,7 @@ TEXT
   words, sublabels, or arrow captions the brief does not name.
 - Formulas only where the brief names one, with real subscripts and
   superscripts; never LaTeX source.
-- Every label stays readable at the printed width the brief gives. English
-  only.
+- English only.
 
 COMPOSITION
 - Follow the layout the brief names: side-by-side panels, stacked bands, a
@@ -74,8 +84,8 @@ SIZE AND DENSITY
   area.
 
 LOOK
-- White canvas. Region interiors stay white or near-white; never fill a
-  region with a color.
+- White canvas and white region interiors; never fill a region or the
+  background with a color or a gray.
 - Boxes are rectangles with square corners: modules, region frames, insets,
   and data cards alike. A shape that carries meaning keeps it: a tapered
   encoder, a round node, a database cylinder.
@@ -158,7 +168,7 @@ Where looks differ, follow this order: the user's reference images, then the use
 
 1. **草图重画句**：只有 `input/sketch.png` 时才有。
 2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`），按 `image-prompt` 技能写：每个组件里面和旁边画什么、相对邻居多大、在哪、怎么连，新意机制画成一张小图；不写配色、质感、底色和箭头形状。完整方法图 700 到 800 词；`submit_spec` 退回每个组件不足 40 词（上限 600）、含被排除外观词、或 `labelled '…'` 里有 spec 没有的文字的方向提示。
-3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、手写的 `preferences.md`（独立一段，以 "The user's standing preferences:" 开头，内容是 PALETTE / COLOR USE / TEXT）、`--style` 备注。
+3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、手写的 `preferences.md`（独立一段，以 "The user's standing preferences:" 开头，内容是 PALETTE / COLOR USE）、`--style` 备注。
 4. **共享风格契约**：`SHARED STYLE` 开头，随后是调色板、丰富度、质感、线条和文字，最后是护栏 "Take only the look ..."（`SET_GUARD`）。`preferences.md` 里有 hex 时调色板整段不发，一份请求只有一套调色板，哪个部件用哪个颜色由模型自己定。契约不写部件画成什么，那是方向提示的事。来自 `exemplars.json`；`induce_style` 拒收要求被排除外观的条目。
 5. **优先级一句话**（`PRECEDENCE`，仅有用户自己的风格时才加）：外观冲突时，用户的参考图，其次用户的偏好和备注，其次共享风格；任何风格都不改变图有哪些模块、箭头和标签，也不改变给出的规则。
 

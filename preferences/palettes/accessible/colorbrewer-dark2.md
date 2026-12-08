@@ -7,7 +7,7 @@
 
 **Pastel fills** (70% white): #BBE2D6 #F4CFB3 #D6D4E8 #F8BFDC #D1E4BC #F8E6B3 #E4D6BB #D1D1D1
 
-**Neutral**: `#E4E6E9` · **Ink**: `#222222`
+**Background**: white · **Ink**: `#222222`
 
 Saturated; use the base for small marks and the pastel row for fills.
 
@@ -18,6 +18,4 @@ PALETTE
 - Start from this palette for the figure's main fills.
 - Base colors (accents, outlines, small marks): #1B9E77 #D95F02 #7570B3 #E7298A #66A61E #E6AB02 #A6761D #666666
 - Pastel fills (large shapes; text #222222): #BBE2D6 #F4CFB3 #D6D4E8 #F8BFDC #D1E4BC #F8E6B3 #E4D6BB #D1D1D1
-- Neutral: #E4E6E9.
-- Use 8-12 of these hues for large fills; up to 14 base hues for small marks, each paired with a label or a distinct shape.
 ```

@@ -48,7 +48,7 @@ each candidate trait write down which figures show it.
   panels, or arrows: those are the spec's.
 - **finish**: frame styles (solid, dashed) and how regions are set apart.
 - **lines_and_text**: outline and arrow weights, solid and dashed uses,
-  label length, and text size relative to the drawing.
+  and how long labels are.
 
 A trait goes in only if at least half the set shows it, rounded up.
 `induce_style` refuses one with fewer, and names it. When the set has no
