@@ -698,8 +698,6 @@ def draw_prompts(
                 else None,
                 "Compare the compiled figure with the blueprint; fix every error finding.",
                 "Bring the look closer to the blueprint, a few objects per edit.",
-                "Before `finish`, write `notes/memory/` as the `write-memory` skill "
-                "says; skip files with nothing repeatable.",
                 "Call `finish`.",
             ]
         ),

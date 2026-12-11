@@ -139,20 +139,6 @@ def _studies(running: bool = False) -> list[dict[str, str]]:
     return rows
 
 
-def _memories() -> list[dict[str, str]]:
-    from figo.memory.store import MemoryStore
-    from figo.utils.config import memory_dir
-
-    return [
-        {
-            "value": m.id,
-            "label": m.id,
-            "description": f"{m.kind}, {m.status}, {len(m.evidence)} evidence",
-        }
-        for m in MemoryStore(memory_dir()).all()
-    ]
-
-
 def _items() -> list[dict[str, str]]:
     meta = home_dir() / "devset" / "paperbanana" / "test_meta.json"
     if not meta.is_file():
@@ -215,7 +201,6 @@ SOURCES: dict[str, Callable[[str | None], list[dict[str, str]]]] = {
     "pack": lambda _: _packs(),
     "study": lambda _: _studies(),
     "running-study": lambda _: _studies(running=True),
-    "memory": lambda _: _memories(),
     "item": lambda _: _items(),
     "judge": lambda _: _judges(),
     "image-model": lambda _: _image_models(),

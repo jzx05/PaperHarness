@@ -5,7 +5,7 @@
 - pi 扩展与协议：[pi.md](pi.md)；planner 与三条强制规则：[agents.md](agents.md)
 - 分层、状态机、契约：[architecture.md](architecture.md)；决策理由：[design.md](design.md)
 - 表示契约：[representation.md](representation.md)；转 SVG 与编辑：[edit.md](edit.md)
-- 记忆：[memory.md](memory.md)；技能：[skills.md](skills.md)；检索：[retrieval.md](retrieval.md)；字体与公式：[fonts.md](fonts.md)
+- 技能：[skills.md](skills.md)；检索：[retrieval.md](retrieval.md)；字体与公式：[fonts.md](fonts.md)
 
 > **2026-11-26 调整：** `/figo-paper` 现在停在选定的 blueprint，`result.status` 是 `blueprint_ready`，只写蓝本报告，不再运行 draw、视觉评审或 SVG/PDF/draw.io 交付。paper 项目在 `packs/paper/<paper>/`，里面有 `project.json`、共享的 `input/` 和 `extracted/`，以及 `figures/fig-method/`。可编辑 SVG 统一由 `/figo-edit <project>` 的 `reconstruct` 生成，自动读取 `context/`；那条路径的门槛、精修和导出见 [edit.md](edit.md)。
 
@@ -143,7 +143,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 - 过程：`make_blueprint` 选定后，`deliver_blueprint` 把结果写进 `pack.json` 的 `result`：
   `status: "blueprint_ready"`、`blueprint`（候选名）、`image: "blueprint/blueprint.png"`、`verdict: null`、`exports: []`、`delivered_at`。
 - 报告：`report.md` 由 `pack.json` 和 spec 重建，含蓝本图、选中的候选和 OCR 筛选、候选表、问题、brief 摘要、风格、spec、会话，以及下一命令 `/figo-edit "<project>"`。报告里会写明“只做到蓝本，没有生成 SVG”。
-- 没有硬门槛、视觉评审、PDF/PNG/draw.io 导出，也不合并执行记忆；`pack.status` 变成 `blueprint_ready`，`figo new`/`figo resume` 的退出码按成功处理。
+- 没有硬门槛、视觉评审、PDF/PNG/draw.io 导出；`pack.status` 变成 `blueprint_ready`，`figo new`/`figo resume` 的退出码按成功处理。
 - 一张候选都画不出来时 `BlueprintError` 直接报错，不写 `blueprint_ready`。
 
 ### F. 转到 SVG
@@ -204,12 +204,12 @@ packs/paper/<paper-slug>/
 
 ## 7. 本文不覆盖
 
-`/figo-<group>` 其他命令（`pack`、`Imager`、`icons`、`memory`、`batch`、`eval`、`library`、`doctor`，见 [pi.md](pi.md)）、`figo eval` 评测、`figo icons build`、`pi/voice` 听写扩展。`/figo-edit` 的修改、重建、门槛和导出见 [edit.md](edit.md)。
+`/figo-<group>` 其他命令（`pack`、`Imager`、`icons`、`batch`、`eval`、`library`、`doctor`，见 [pi.md](pi.md)）、`figo eval` 评测、`figo icons build`、`pi/voice` 听写扩展。`/figo-edit` 的修改、重建、门槛和导出见 [edit.md](edit.md)。
 
 ## 8. 文档与代码的分歧
 
 以代码为准，下列各处未改动其他文档：
 
 1. `CLAUDE.md`、`AGENTS.md` 和 `README.md` 仍以“导出 PDF、PNG 和 PPTX”描述最终产品；paper 线现在只交付蓝本，PPTX 仍未实现（M7 计划），SVG/PDF/PNG 由 `/figo-edit` 产出。当前代码的 paper 线没有 PDF/PNG/draw.io 导出。
-2. `docs/architecture.md`「一次运行的执行过程」写了项目、蓝本和转 SVG，但还没有把 spec 的 `stop_after_spec`、style 的参考图问答和旧的记忆合并逐个展开。
+2. `docs/architecture.md`「一次运行的执行过程」写了项目、蓝本和转 SVG，但还没有把 spec 的 `stop_after_spec`和 style 的参考图问答逐个展开。
 3. `docs/architecture.md` 的项目目录树没有列 `references/` 和 `exemplars/`，`pack.py` 定义了它们。

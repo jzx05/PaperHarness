@@ -2,7 +2,7 @@
 
 Command groups (:mod:`figo.cli.groups`): ``new`` and ``resume`` run a pack
 (pi does, as ``/figo-paper``); ``status`` reads where one stands; ``check``,
-``decide``, ``favorite`` act on a pack; ``icons``, ``memory``, ``batch``,
+``decide``, ``favorite`` act on a pack; ``icons``, ``batch``,
 ``eval``, ``library``, and ``doctor``
 look after everything around runs. ``commands`` and ``choices`` describe them
 for the pi extension (:mod:`figo.cli.catalog`), which offers each group as

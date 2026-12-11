@@ -94,7 +94,6 @@ def run_session(
         },
         tool_calls=dict(toolkit.tool_counts),
         planner_stats=result.stats,
-        memory=toolkit.memory_snapshot(),
         code=code_version(),
     )
     write_run_record(run_dir / "result.json", record)

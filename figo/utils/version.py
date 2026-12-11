@@ -1,8 +1,8 @@
 """Which code ran: the checkout's commit, recorded with every agent session.
 
-Packs and memory evidence outlive the code that made them; a repair learned
-under old checks or an old representation can mislead. Recording the commit
-lets a reader (and ``figo memory``) tell which code a run used.
+Packs outlive the code that made them; a run made under old checks or an old
+representation can mislead. Recording the commit lets a reader tell which
+code a run used.
 """
 
 from __future__ import annotations

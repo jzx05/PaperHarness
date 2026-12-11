@@ -782,13 +782,6 @@ def test_figo_commands_run_from_pi_and_ask_before_acting(
         pytest.skip("pi is not installed")
     pi = Pi(tmp_path)
     try:
-        pi.send({"id": "1", "type": "prompt", "message": "/figo-memory list"})
-        (listed,) = _notes(pi, "/figo-memory list")
-        assert listed["markdown"].startswith("No memories yet")
-        # Pruning asks first; declined, nothing runs.
-        pi.send({"id": "2", "type": "prompt", "message": "/figo-memory prune repair-x"})
-        (declined,) = _notes(pi, "/figo-memory prune")
-        assert declined["lines"] == ["The user declined."]
         # The image models: listed with their keys hidden; switching asks first.
         pi.send({"id": "3", "type": "prompt", "message": "/figo-Imager show"})
         (models,) = _notes(pi, "/figo-Imager show")
@@ -965,7 +958,7 @@ def test_view_renders_the_current_figure(tmp_path: Path, home: Path) -> None:  #
 
 @pytest.mark.parametrize(
     ("arguments", "error", "text"),
-    [({"command": "memory list"}, False, "No memories yet"),
+    [({"command": "Imager show"}, False, "| 1 | test-image |"),
      ({"command": "pack check"}, True, "pack is required")],
 )  # fmt: skip
 def test_the_chat_model_runs_figo_commands_through_its_tool(

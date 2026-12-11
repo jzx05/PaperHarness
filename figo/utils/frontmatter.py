@@ -1,6 +1,6 @@
 """Markdown files that start with flat YAML front matter.
 
-Skills and memories share this shape::
+Skills use this shape::
 
     ---
     name: value

@@ -290,7 +290,7 @@ export class FigoCommands {
 			name: TOOL,
 			label: "figo",
 			description: [
-				"Run one of figo's commands and get its result: check packs, icons, repair memories, bench studies, the exemplar library, the environment.",
+				"Run one of figo's commands and get its result: check packs, icons, bench studies, the exemplar library, the environment.",
 				"Commands that cost money or change data ask the user first; a declined one returns so.",
 				"Commands:",
 				...usage,

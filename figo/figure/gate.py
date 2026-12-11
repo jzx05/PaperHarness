@@ -17,7 +17,6 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import reduce
-from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
@@ -36,7 +35,7 @@ from figo.canvas.svg import XLINK_NS, find_by_id, local_name
 from figo.figure.implied import implied_problem
 from figo.figure.layers import owned
 from figo.figure.pack import FROZEN, Pack
-from figo.figure.spec import FigureSpec, extract_spec_formulas, load_spec
+from figo.figure.spec import FigureSpec, extract_spec_formulas
 from figo.figure.structure import Structure
 from figo.fonts import (
     FORMULA_ID_PREFIX,
@@ -44,7 +43,6 @@ from figo.fonts import (
     normalize_latex,
     tex_available,
 )
-from figo.memory.evidence import SPEC
 
 #: Allowed relative deviation of the canvas aspect ratio from the spec's.
 ASPECT_TOLERANCE = 0.03
@@ -100,20 +98,6 @@ class FigureContext(CheckContext):
 def _figure(context: CheckContext) -> FigureContext:
     """The figure's part of ``context``; empty when another task runs the checks."""
     return context if isinstance(context, FigureContext) else FigureContext()
-
-
-def replay_context(folder: Path, check: str) -> FigureContext:
-    """The figure context for replaying memory evidence at ``folder``.
-
-    The frozen spec is read only for a check that reads it, and only when the
-    evidence kept one; an older spec format then fails this replay alone.
-    """
-    spec = (
-        load_spec(folder / SPEC)
-        if check in SPEC_CHECKS and (folder / SPEC).is_file()
-        else None
-    )
-    return FigureContext(base_dir=folder, spec=spec)
 
 
 @register_check("spec_coverage", "coverage")

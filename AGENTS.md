@@ -64,11 +64,6 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
-- `figo/memory/`: execution memory after RPent (`docs/memory.md`): repair,
-  layout-family, and paper records; the draw agent drafts into its pack's
-  inbox, a passed run merges automatically, a record's level is counted
-  from its evidence (repairs replayed by today's checks), and runs read
-  theirs by key (`read_memory`).
 - `figo/session/`: revision history, the run record, and the agent-session
   runner (stopping a run is pi's `/figo-stop`; there is no event file or
   stop flag).
@@ -135,7 +130,7 @@ disagreements with documentation instead of assuming either is correct.
   outside git (`config.example.toml` and `pi/models.example.json` are the
   templates). Since 2026-11-22 the private repository carries the data a
   collaborator needs: the dev set (`devset/`), the exemplar library
-  (`library/`), memory, evaluation results (they record the judge's model
+  (`library/`), evaluation results (they record the judge's model
   and route, never its key), favorites (`preferences/`), the packs
   `.gitignore` lists, and the locked environment (`uv.lock`, `docker/pi/`,
   `Dockerfile`). Other packs and `cache/` stay out of git.
