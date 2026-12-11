@@ -32,3 +32,29 @@ def test_lint_names_markup_text_and_image_problems(tmp_path: Path) -> None:
     assert any(f.startswith("line 6: leftover text 'TODO'") for f in findings)
     assert "line 4: image 'figures/missing.png' does not exist" in findings
     assert len(findings) == 5
+
+
+def test_lint_names_text_left_loose_in_the_page_frame(tmp_path: Path) -> None:
+    """Words sitting directly in the poster or a column belong to no box: the
+    tail of a comment whose opening was cut, for one. A header's or a figure
+    caption's words are in their own elements and pass."""
+    path = tmp_path / "poster.html"
+    path.write_text(
+        """<body><div data-measure-role="poster">
+<header><h1>Title</h1></header>
+<div data-measure-role="column">
+<figure><figcaption>The method.</figcaption></figure>
+<div data-measure-role="card" data-section="method"><p>Body.</p></div>
+</div>Ablation is optional. -->
+<div data-measure-role="column">
+DATASET (paste here)
+<div data-measure-role="card" data-section="takeaway"><p>End.</p></div>
+</div>
+</div></body>""",
+        encoding="utf-8",
+    )
+
+    assert lint_poster(path) == [
+        'line 6: text outside every card and header: "Ablation is optional. -->"',
+        'line 7: text outside every card and header: "DATASET (paste here)"',
+    ]

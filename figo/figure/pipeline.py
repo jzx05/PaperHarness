@@ -58,11 +58,10 @@ from figo.planner.base import Consult, Planner, build_planner
 from figo.session.events import enter, leave
 from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
-from figo.sources.acquire import Acquired, acquire
+from figo.sources.acquire import acquire, extract_paper
 from figo.sources.arxiv import ArxivClient
 from figo.sources.inputs import PaperInput, classify_input
-from figo.sources.latex_pack import render_figures
-from figo.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
+from figo.sources.paper import Mask, Paper
 from figo.tools.file_tools import IMAGE_SUFFIXES, png_bytes
 from figo.utils.clock import now
 from figo.utils.config import get_font_set_name, packs_dir
@@ -71,8 +70,6 @@ from figo.utils.io import (
     fresh_dir,
     read_json,
     write_bytes_atomic,
-    write_json_atomic,
-    write_text_atomic,
 )
 from figo.utils.logging import get_logger
 from figo.utils.placeholders import substitute_text
@@ -231,9 +228,12 @@ def create_pack(
             project_root=project.root if project is not None else None,
         )
         logger.info("extracting %s into %s", acquired.meta["source"], root)
-        paper = _extract(pack, acquired, mask)
-    write_json_atomic(pack.sections_path, paper.to_dict())
-    write_text_atomic(pack.paper_path, paper.to_markdown())
+        paper = extract_paper(
+            acquired,
+            input_dir=pack.paper_input_dir,
+            extracted_dir=pack.extracted_dir,
+            mask=mask,
+        )
     if sketch is not None:
         write_bytes_atomic(pack.sketch_path, png_bytes(sketch))
     for given in references:
@@ -356,38 +356,6 @@ def _check_inputs(
         sketch.suffix.lower() not in IMAGE_SUFFIXES or not sketch.is_file()
     ):
         raise ValueError(f"the sketch must be a PNG or JPEG file: {sketch}")
-
-
-def _extract(pack: Pack, acquired: Acquired, mask: Mask | None) -> Paper:
-    """Write the acquired paper into the pack's ``input/`` and ``extracted/``."""
-    if acquired.idea is not None:
-        shutil.copyfile(acquired.idea, pack.idea_path)
-        return load_idea(pack.idea_path)
-    latex = acquired.latex
-    if acquired.pdf is not None:
-        # With a mask, only the redacted copy enters the pack. A paper whose text
-        # comes from LaTeX needs the PDF for its page images only.
-        pdf_paper = extract_pdf(
-            acquired.pdf,
-            out_pdf=pack.pdf_path,
-            out_dir=pack.extracted_dir,
-            mask=mask,
-            with_text=latex is None,
-        )
-        paper = latex[0] if latex else pdf_paper
-        paper.pages = pdf_paper.pages
-        if acquired.record is not None:
-            paper.title = acquired.record.title
-            if not paper.authors:
-                paper.authors = [PaperAuthor(name) for name in acquired.record.authors]
-    else:
-        assert latex is not None
-        paper = latex[0]
-    if latex:
-        # The paper's own figures are not kept for an evaluation run: the method
-        # figure is the answer, and a file in the pack is a file the agent can read.
-        render_figures(paper, latex[1], pack.figures_dir, render=mask is None)
-    return paper
 
 
 # ---------------------------------------------------------------------------

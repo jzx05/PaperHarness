@@ -1,10 +1,11 @@
-"""``figo poster``: the poster task (M11, design §21); for now its fill phase.
+"""``figo poster``: the poster task (M11, design §21).
 
-``figo poster fill <run>`` runs the fill loop's agent on a prepared run
-directory (:mod:`figo.poster.pack`). It needs pi's agent, so it runs under pi
-(``/figo-poster``) and has no catalog action;
-``figo poster print <run>``
-prints the run's current poster to PDF.
+``figo poster new <paper>`` makes a poster pack for a paper (a PDF, an arXiv
+ID, a LaTeX project, or an existing paper project) and runs it: the brief
+session, the template the user picks, the fill session, and the PDF.
+``figo poster resume <pack>`` goes on where a pack stopped. Both need pi's
+agent and dialogs, so they run under pi (``/figo-poster``) and have no catalog
+action. ``figo poster print <pack>`` prints a pack's current poster to PDF.
 """
 
 from __future__ import annotations
@@ -23,66 +24,89 @@ ACTIONS: tuple = ()
 def register(commands: Any) -> None:
     poster = commands.add_parser("poster", help="the poster task (in pi: /figo-poster)")
     steps = poster.add_subparsers(dest="action", required=True)
-    fill = steps.add_parser(
-        "fill", help="fill a prepared poster run until its gate passes"
+    new = steps.add_parser("new", help="make a poster of a paper")
+    new.add_argument(
+        "input",
+        help="a paper PDF, an arXiv ID, a LaTeX project, or a paper project folder",
     )
-    fill.add_argument(
-        "run", type=Path, help="the run folder (template.html, cards/, ...)"
-    )
-    fill.set_defaults(handler=_fill, runs_in_pi=True)
+    _ask_flag(new)
+    new.set_defaults(handler=_new, runs_in_pi=True)
+    resume = steps.add_parser("resume", help="go on with a poster pack")
+    resume.add_argument("pack", type=Path, help="the poster pack folder")
+    _ask_flag(resume)
+    resume.set_defaults(handler=_resume, runs_in_pi=True)
     printed = steps.add_parser(
-        "print", help="print a poster run's current poster to PDF"
+        "print", help="print a poster pack's current poster to PDF"
     )
-    printed.add_argument("run", type=Path, help="the run folder")
+    printed.add_argument("pack", type=Path, help="the poster pack folder")
     printed.set_defaults(handler=_print)
 
 
-def _fill(args: argparse.Namespace) -> int:
-    from figo.canvas.render import open_renderer
+def _ask_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--no-ask",
+        action="store_true",
+        help="take every default (questions, template) instead of asking",
+    )
+
+
+def _new(args: argparse.Namespace) -> int:
+    from figo.poster.pipeline import create_pack
+
+    return _run(args, create_pack(args.input))
+
+
+def _resume(args: argparse.Namespace) -> int:
     from figo.poster.pack import PosterPack
-    from figo.poster.session import fill_session
 
-    run = PosterPack.open(args.run)
-    setup_logging(args.log_level, run.root / "figo.log")
-    from figo.planner.pi import connect
+    return _run(args, PosterPack.open(args.pack))
 
+
+def _run(args: argparse.Namespace, pack: Any) -> int:
+    from figo.ask import DefaultAsker
+    from figo.canvas.render import open_renderer
+    from figo.planner.pi import BridgeAsker, connect
+    from figo.poster import pipeline
+
+    setup_logging(args.log_level, pack.root / "figo.log")
     bridge = connect()
-    bridge.request("pack", {"pack": str(run.root), "progress": {"status": "filling"}})
-    with open_renderer() as renderer:
-        outcome = fill_session(run, renderer, events=bridge.event)
-    picture = run.revision(outcome["rounds"]) / "poster.png"
-    summary = {
-        "status": "passed" if outcome["passed"] else "failed",
-        "run": str(run.root),
-        "rounds": outcome["rounds"],
-        "gate": {"passed": outcome["passed"]},
-        "elapsed_s": round(outcome["elapsed_s"], 1),
-        "cost_usd": round(
-            (outcome.get("planner_stats") or {}).get("total_cost_usd") or 0, 4
-        ),
-        "poster": str(picture),
-        "next": f'`figo poster print "{run.root}"` prints it',
-        "findings": outcome["findings"][:10],
-    }
-    if bridge is not None:
-        bridge.notify("summary", summary)
+    # The extension names the pi session this pack runs in; a later
+    # `/figo-poster <pack>` goes back to it.
+    reply = bridge.request(
+        "pack", {"pack": str(pack.root), "progress": {"status": pack.status}}
+    )
+    if session := (reply or {}).get("session_file"):
+        pack.update(pi_session=session)
+    asker = DefaultAsker() if args.no_ask else BridgeAsker()
+    try:
+        with open_renderer() as renderer:
+            status = pipeline.run(
+                pack, asker=asker, renderer=renderer, events=bridge.event
+            )
+    except KeyboardInterrupt:
+        summary = {"pack": str(pack.root), "status": pack.status, "interrupted": True,
+                   "next": f'`/figo-poster "{pack.root}"` continues from here'}  # fmt: skip
+        show(fields(summary), summary)
+        return 130
+    summary = pipeline.summary(pack, status)
+    bridge.notify("summary", summary)
+    picture = Path(summary.get("poster", ""))
     show(fields(summary), summary, images=[picture] if picture.is_file() else [])
-    return 0 if outcome["passed"] else 1
+    return 0 if status == "passed" else 1
 
 
 def _print(args: argparse.Namespace) -> int:
     from figo.canvas.render import open_renderer
-    from figo.poster.fill import print_page
     from figo.poster.pack import PosterPack
+    from figo.poster.pipeline import print_page
 
-    run = PosterPack.open(args.run)
+    pack = PosterPack.open(args.pack)
     with open_renderer() as renderer:
-        output = print_page(run, renderer)
+        output = print_page(pack, renderer)
     if output.error:
         raise ValueError(f"printing failed: {output.error}")
-    pdf = run.save_pdf(output.pdf)
     summary = {
-        "pdf": str(pdf),
+        "pdf": str(pack.pdf),
         "pages": len(output.pages),
         "fits": output.fits_canvas(),
     }

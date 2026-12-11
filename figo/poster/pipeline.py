@@ -1,0 +1,334 @@
+"""The poster pipeline: from a paper to a filled, printed poster (design §21.3).
+
+Each stage leaves its outcome in the pack's ``pack.json``, so a resumed run
+goes on where the last one stopped:
+
+1. :func:`create_pack`: a poster pack in ``packs/poster/``, which extracts
+   the paper itself or, made from a paper project, links to its extraction;
+   :func:`prepare` crops the paper's figures into ``figures/`` and adds the
+   project's figo method figures.
+2. The brief session (:mod:`figo.poster.brief`): the agent asks the user what
+   only they know, has the summary confirmed, and freezes the spec and header.
+3. :func:`choose_template`: candidate combinations of template parts, each
+   composed with the spec's claims and rendered, are shown to the user, who
+   picks one or asks for another set. The chosen page is laid out for the
+   fill, with each card's word range from its measured area.
+4. The fill session (:mod:`figo.poster.fill`), then the page printed to PDF.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import shutil
+import tempfile
+from html import escape
+from pathlib import Path
+from typing import Any
+
+from figo.ask import Asker, Brief, Question
+from figo.figure.pack import Pack, Project
+from figo.poster import limits, templates
+from figo.poster.compile import compose
+from figo.poster.crops import crop_figures
+from figo.poster.measure import CardFill, print_poster, render_poster
+from figo.poster.pack import PosterPack
+from figo.poster.spec import PosterSpec, load_header, load_spec, placeholders
+from figo.session.events import Emit, enter, leave
+from figo.sources.acquire import acquire, extract_paper
+from figo.sources.inputs import classify_input
+from figo.sources.paper import Paper
+from figo.utils.config import packs_dir
+from figo.utils.io import fresh_dir, read_json, write_json_atomic
+from figo.utils.logging import get_logger
+
+logger = get_logger("poster")
+
+#: The last option of the template question: draw a new set instead.
+ANOTHER = "Show another set"
+#: The long edge of a preview the user picks from, px.
+PREVIEW_LONG_EDGE = 1600
+
+
+# ---------------------------------------------------------------------------
+# 1. The pack
+# ---------------------------------------------------------------------------
+
+
+def create_pack(source: Path | str) -> PosterPack:
+    """A new poster pack in ``packs/poster/``, for a paper: a PDF, an arXiv ID,
+    a LaTeX project, or a paper project, whose extraction and figo method
+    figures are reused.
+
+    Raises:
+        ValueError: If the input is an idea, or the paper has no PDF: the
+            poster's figures are cropped from its pages.
+    """
+    project = Project.for_path(Path(source)) if Path(source).exists() else None
+    if project is not None:
+        pack = PosterPack.create(
+            fresh_dir(packs_dir("poster"), project.root.name),
+            source={"kind": "project", "source": str(project.root)},
+            project_root=project.root,
+        )
+    else:
+        paper_input = classify_input(source)
+        if paper_input.kind == "idea":
+            raise ValueError("a poster needs a paper (PDF, arXiv ID, or LaTeX project)")
+        with tempfile.TemporaryDirectory(prefix="figo-") as scratch:
+            # Fetching and parsing happen before any directory exists.
+            acquired = acquire(paper_input, Path(scratch))
+            pack = PosterPack.create(
+                fresh_dir(packs_dir("poster"), acquired.name),
+                source={"kind": acquired.kind, **acquired.meta},
+            )
+            logger.info("extracting %s into %s", acquired.meta["source"], pack.root)
+            extract_paper(
+                acquired, input_dir=pack.input_dir, extracted_dir=pack.extracted_dir
+            )
+    if not pack.paper_pdf.is_file():
+        raise ValueError(
+            f"no paper PDF to crop the poster's figures from: {pack.paper_pdf}"
+        )
+    prepare(pack, project)
+    return pack
+
+
+def prepare(pack: PosterPack, project: Project | None) -> None:
+    """Fill ``figures/``: the paper's figures cropped from its pages, and the
+    paper project's figo method figures (their chosen blueprints);
+    ``index.json`` says what each file is."""
+    index = []
+    for crop in crop_figures(pack.paper_pdf):
+        name = f"fig{crop.label.split()[1]}.png"
+        (pack.figures / name).write_bytes(crop.png)
+        index.append({"file": name, "source": "paper", "label": crop.label,
+                      "page": crop.page, "caption": crop.caption})  # fmt: skip
+    for figure in project.figures if project is not None else []:
+        source = Pack.open(project.root / figure["path"]).blueprint_path
+        if source.is_file():
+            name = f"figo-{figure['id']}.png"
+            shutil.copyfile(source, pack.figures / name)
+            index.append({"file": name, "source": "figo",
+                          "label": f"figo method figure '{figure.get('title', figure['id'])}'"})  # fmt: skip
+    write_json_atomic(pack.figures / "index.json", index)
+
+
+# ---------------------------------------------------------------------------
+# 2-4. The run
+# ---------------------------------------------------------------------------
+
+
+def run(
+    pack: PosterPack, *, asker: Asker | None, renderer: Any, events: Emit | None = None
+) -> str:
+    """Take a pack from where it stands to a printed poster; its status.
+
+    Stops at ``new`` when the brief session ends without a frozen spec; a
+    delivered pack is left as it is.
+    """
+    from figo.poster.brief.session import brief_session
+    from figo.poster.fill.session import fill_session
+
+    if not pack.spec_frozen:
+        brief_session(pack, _paper(pack), asker=asker, events=events)
+        if not pack.spec_frozen:
+            return pack.status
+    if pack.meta.get("template") is None:
+        enter(events, "template")
+        choose_template(pack, renderer, asker, events=events)
+        leave(events, "template")
+    # A fill that ended short of its gate runs again from its cards on resume.
+    if not (pack.meta.get("fill") or {}).get("passed"):
+        outcome = fill_session(pack, renderer, events=events)
+        pdf = print_page(pack, renderer)
+        pack.update(fill={
+            "passed": outcome["passed"], "rounds": outcome["rounds"],
+            "findings": outcome["findings"][:5], "pdf": str(pack.pdf),
+            "fits_canvas": pdf.fits_canvas(),
+        })  # fmt: skip
+    return pack.status
+
+
+def print_page(pack: PosterPack, renderer: Any) -> Any:
+    """The current fragments and levers, composed and printed to ``poster.pdf``."""
+    page, _ = compose(pack.template, pack.fragments(), pack.levers(), pack.figures)
+    pack.page.write_text(page, encoding="utf-8")
+    pdf = print_poster(renderer, pack.page)
+    if pdf.pdf is not None:
+        pack.save_pdf(pdf.pdf)
+    return pdf
+
+
+def _paper(pack: PosterPack) -> Paper:
+    return Paper.from_dict(read_json(pack.extracted_dir / "sections.json"))
+
+
+# ---------------------------------------------------------------------------
+# 3. The template
+# ---------------------------------------------------------------------------
+
+
+def first_fragments(spec: PosterSpec) -> dict[str, str]:
+    """Each card's starting fragment: its figures, then its claims as written."""
+    out = {}
+    for section in spec.sections:
+        parts = [f'<figure><img src="figures/{escape(name)}" alt=""></figure>'
+                 for name in section.figures]  # fmt: skip
+        parts += [
+            f'<p data-spec-id="{c.id}">{escape(c.text)}</p>' for c in section.claims
+        ]
+        out[section.id] = "\n".join(parts)
+    return out
+
+
+def choose_template(
+    pack: PosterPack, renderer: Any, asker: Asker | None, *, events: Emit | None = None
+) -> None:
+    """Show candidate templates until the user picks one, then lay it out."""
+    spec = load_spec(pack.spec_path)
+    header = load_header(pack.header_path)
+    assert spec.orientation is not None  # submit_spec requires it
+    qr = {field: pack.write_qr(field.removesuffix("_url"), link)
+          for field in ("paper_url", "code_url")
+          if (link := getattr(header, field))}  # fmt: skip
+    values = placeholders(header, qr)
+    fragments = first_fragments(spec)
+    wide = _aspect(pack.figures / header.method_figure) >= limits.WIDE_METHOD_ASPECT
+    round_index = 0
+    while True:
+        round_index += 1
+        options = templates.candidates(
+            spec.orientation, {s.id for s in spec.sections},
+            wide_method=wide, logos=bool(header.logos), seed=round_index,
+        )  # fmt: skip
+        shown = [_preview(pack, renderer, parts, values, fragments, round_index, i)
+                 for i, parts in enumerate(options, 1)]  # fmt: skip
+        write_json_atomic(pack.previews_dir / f"{round_index}" / "previews.json", shown)
+        pick = _ask(pack, asker, shown, round_index)
+        if pick is not None:
+            break
+    chosen = shown[pick]
+    words = {card: tuple(r) for card, r in chosen["words"].items()}
+    parts = templates.Parts(**chosen["parts"])
+    pack.lay_out(parts.page(), values, words, fragments,
+                 {**chosen["parts"], "round": round_index, "preview": chosen["image"]})  # fmt: skip
+
+
+def _preview(
+    pack: PosterPack, renderer: Any, parts: templates.Parts, values: dict[str, str],
+    fragments: dict[str, str], round_index: int, number: int,
+) -> dict[str, Any]:  # fmt: skip
+    """Render one candidate with the spec's claims: its picture, and each card's
+    word range from its measured area."""
+    from PIL import Image
+
+    page = parts.page()
+    for key, value in values.items():
+        page = page.replace("{{" + key + "}}", value)
+    page, _ = compose(page, fragments, {}, pack.figures)
+    fonts = pack.root / "assets" / "fonts"
+    if not fonts.is_dir():
+        from figo.fonts.faces import FONTS_DIR
+
+        shutil.copytree(FONTS_DIR, fonts)
+    # The page links figures/ and assets/ relative to the pack's root.
+    path = pack.root / "preview.html"
+    path.write_text(page, encoding="utf-8")
+    try:
+        shot = render_poster(renderer, path)
+    finally:
+        path.unlink(missing_ok=True)
+    folder = pack.previews_dir / f"{round_index}"
+    folder.mkdir(parents=True, exist_ok=True)
+    image = Image.open(io.BytesIO(shot.png))
+    image.thumbnail((PREVIEW_LONG_EDGE, PREVIEW_LONG_EDGE))
+    name = folder / f"c{number}.png"
+    image.save(name)
+    words = {c.id: capacity(c) for c in shot.cards}
+    said = {
+        s.id: sum(len(c.text.split()) for c in s.claims)
+        for s in load_spec(pack.spec_path).sections
+    }
+    tight = sorted(
+        card for card, (_, high) in words.items() if said.get(card, 0) > high
+    )
+    return {
+        "name": f"c{number}", "parts": parts.__dict__, "label": parts.label(),
+        "image": str(name.relative_to(pack.root)), "words": words, "tight": tight,
+    }  # fmt: skip
+
+
+def capacity(card: CardFill) -> tuple[int, int]:
+    """A card's word range: its text area once the heading and figure are out."""
+    taken = sum(
+        b["bottom"] - b["top"] for b in card.blocks
+        if b["top"] is not None and b["element"].split(".")[0] in ("h2", "figure")
+    )  # fmt: skip
+    return templates.capacity(card.padding.w, card.padding.h - taken, card.line_px)
+
+
+def _ask(
+    pack: PosterPack, asker: Asker | None, shown: list[dict[str, Any]], round_index: int
+) -> int | None:
+    """The user's pick among ``shown``, or ``None`` for another set. Without an
+    asker, the first candidate whose cards hold the spec's claims."""
+    fits = [i for i, c in enumerate(shown) if not c["tight"]]
+    recommended = fits[0] if fits else 0
+    if asker is None:
+        return recommended
+    lines = [
+        f"{c['name']}: {c['label']}"
+        + (f" — too small for {', '.join(c['tight'])}" if c["tight"] else "")
+        for c in shown
+    ]
+    question = Question(
+        id=f"q-template-{round_index}",
+        question="Which template should the poster use? Pick one, or ask for another set.",
+        why="The cards' sizes, colours, and titlebar come from it; each card's word "
+        "range is set from its area.",
+        options=[*lines, ANOTHER],
+        recommended=recommended,
+        images=[str(pack.root / c["image"]) for c in shown],
+        reply="options_or_text",
+    )
+    answer = asker.ask(question, accepted=Brief())
+    if answer.option is not None and answer.option < len(shown):
+        return answer.option
+    return None
+
+
+def _aspect(path: Path) -> float:
+    from figo.utils.images import image_size
+
+    width, height = image_size(path)
+    return width / height if height else 0.0
+
+
+def summary(pack: PosterPack, status: str) -> dict[str, Any]:
+    """Where a run ended and what to do next."""
+    meta = pack.meta
+    sessions = meta.get("sessions", [])
+    out: dict[str, Any] = {
+        "pack": str(pack.root),
+        "status": status,
+        "elapsed_s": round(sum(s.get("elapsed_s") or 0 for s in sessions), 1),
+        "cost_usd": round(sum(s.get("cost_usd") or 0 for s in sessions), 4),
+    }
+    if status == "new":
+        out["error"] = (
+            "the brief session ended without a frozen spec; "
+            f'`/figo-poster "{pack.root}"` tries again'
+        )
+    elif status in ("passed", "needs_decision"):
+        fill = meta["fill"]
+        out.update(
+            gate={"passed": fill["passed"]}, rounds=fill["rounds"],
+            poster=str(pack.revision(fill["rounds"]) / "poster.png"),
+            exports=[fill["pdf"]], findings=fill["findings"],
+            template=json.dumps({k: v for k, v in meta["template"].items()
+                                 if k in ("layout", "style", "titlebar", "theme", "scan")}),
+            next=f"the PDF is {fill['pdf']}" if fill["passed"] else
+            f'`/figo-poster "{pack.root}"` fills it again from its cards',
+        )  # fmt: skip
+    return out

@@ -1,6 +1,7 @@
 """``/figo-poster`` in a real pi: the extension, figo as its child, a scripted model.
 
-The model writes one card; figo measures the poster on the write (pi's
+The pack is past its brief and template steps, so ``/figo-poster <pack>``
+resumes at the fill. The model writes one card; figo measures the poster on the write (pi's
 ``tool_result`` hook), the gate passes, and the phase ends when the model
 answers in text.
 """

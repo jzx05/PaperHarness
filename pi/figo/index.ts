@@ -84,12 +84,22 @@ function piSession(root: string): string | undefined {
 	}
 }
 
+/** The ``kind`` a pack's pack.json names (``poster``; a figure pack names none). */
+function packKind(path: string): string | undefined {
+	try {
+		const data = JSON.parse(readFileSync(join(path, "pack.json"), "utf-8"));
+		return data.kind ?? "figure";
+	} catch {
+		return undefined;
+	}
+}
+
 /** Where a pack stands, for the /figo-paper picker: delivered, in progress, or set aside. */
 function packState(path: string): "passed" | "incomplete" | "archived" | undefined {
 	try {
 		const data = JSON.parse(readFileSync(join(path, "pack.json"), "utf-8"));
 		if (data.archived) return "archived";
-		return data.result ? "passed" : "incomplete";
+		return data.result || data.fill?.passed ? "passed" : "incomplete";
 	} catch {
 		return undefined;
 	}
@@ -663,6 +673,7 @@ export default function figo(pi: ExtensionAPI): void {
 			// A picked path goes on as one argument, spaces and all.
 			if (!words.length) args = `"${input}"`;
 			const path = resolve(ctx.cwd, input);
+			if (packKind(path) === "poster") return ctx.ui.notify("This is a poster pack; /figo-poster goes on with it.", "info");
 			const resuming = existsSync(join(path, "pack.json"));
 			let carryOn = false;
 			if (resuming && resumePicked) {
@@ -714,14 +725,34 @@ export default function figo(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("figo-poster", {
-		description: "Fill a prepared poster run until its gate passes (M11 prototype): /figo-poster <run folder>",
+		description: "Make a poster of a paper, or go on with a poster pack: /figo-poster <PDF | arXiv ID | LaTeX project | project folder | poster pack> [--no-ask]",
 		handler: async (args, ctx) => {
 			ui = ctx;
 			if (bridge) return ctx.ui.notify("A figure task is running; /figo-stop ends it, then run this again.", "warning");
 			const typed = split(args);
-			const input = typed[0] ?? unquote((await ctx.ui.input("Poster run folder"))?.trim() ?? "").trim();
+			const resumePicked = typed.includes(RESUME);
+			const words = typed.filter((word) => word !== RESUME);
+			const input = words[0] ?? unquote((await ctx.ui.input("Paper (PDF, arXiv ID, LaTeX project) or poster pack"))?.trim() ?? "").trim();
 			if (!input) return;
-			start(["poster", "fill", resolve(ctx.cwd, input)], ctx.cwd, "figo-poster", "opening the poster");
+			if (!words.length) args = `"${input}"`;
+			const options = words.slice(1);
+			const path = resolve(ctx.cwd, input);
+			if (packKind(path) !== "poster") {
+				start(["poster", "new", input, ...options], ctx.cwd, "figo-poster", "preparing the paper");
+				return;
+			}
+			if (packState(path) === "passed" && !resumePicked) return ctx.ui.notify("This poster is already delivered.", "info");
+			const previous = piSession(path);
+			const current = ctx.sessionManager.getSessionFile();
+			if (!resumePicked && previous && previous !== current && existsSync(previous)) {
+				// Go back to the session the poster ran in; this runtime is stale once it switches.
+				const switched = await ctx.switchSession(previous, {
+					withSession: (next) => next.sendUserMessage(`/figo-poster ${args} ${RESUME}`, { expandPromptTemplates: true }),
+				});
+				if (!switched.cancelled) return;
+			}
+			recap = previous !== undefined && previous !== current;
+			start(["poster", "resume", path, ...options], ctx.cwd, "figo-poster", "opening the poster");
 		},
 	});
 

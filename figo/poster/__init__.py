@@ -3,16 +3,22 @@ paper2poster and paper2assets (MIT, ``reference/reel/``), held to Figo's rules:
 the browser measures, findings name the card and the amount, and every
 threshold lives in :mod:`figo.poster.limits`.
 
+Shared by both phases, at the root:
+
+- :mod:`~figo.poster.pack`: the poster pack (``packs/poster/<name>/``), and
+  every read and write of it.
+- :mod:`~figo.poster.spec`: the frozen poster spec and header.
 - :mod:`~figo.poster.crops`: a paper's figures cropped from its PDF pages.
-- :mod:`~figo.poster.spec`: the frozen poster spec.
-- :mod:`~figo.poster.pack`: a run directory and all reads and writes of its state.
-- :mod:`~figo.poster.create`: a new run from a paper and a template in ``templates/``.
+- :mod:`~figo.poster.templates`: the template parts and the candidates shown
+  to the user.
 - :mod:`~figo.poster.compile`: the page from the template, fragments, levers.
 - :mod:`~figo.poster.measure`: how full each card is, measured in the browser.
 - :mod:`~figo.poster.gate`: the findings, from measurements, lint, and spec.
-- :mod:`~figo.poster.fill`: one round of the fill loop.
-- :mod:`~figo.poster.feedback`: the report and pictures the agent sees.
-- :mod:`~figo.poster.faithful`: the review of the cards against the paper's text.
-- :mod:`~figo.poster.prompts`, :mod:`~figo.poster.toolkit`,
-  :mod:`~figo.poster.session`: the fill phase's prompts, tools, and runner.
+- :mod:`~figo.poster.pipeline`: from a paper to a printed poster.
+
+The two agent phases:
+
+- :mod:`~figo.poster.brief`: the user's answers, then the frozen spec.
+- :mod:`~figo.poster.fill`: the cards filled until the gate passes, with the
+  faithfulness review (:mod:`~figo.poster.fill.review`).
 """

@@ -26,10 +26,18 @@ from figo.sources.arxiv import (
     unpack_source,
 )
 from figo.sources.inputs import PaperInput
-from figo.sources.latex_pack import read_latex, text_is_usable
-from figo.sources.paper import Paper, pdf_title
+from figo.sources.latex_pack import read_latex, render_figures, text_is_usable
+from figo.sources.paper import (
+    Mask,
+    Paper,
+    PaperAuthor,
+    extract_pdf,
+    load_idea,
+    pdf_title,
+)
 from figo.sources.tex_project import LatexSourceError, TexProject
 from figo.utils.config import cache_dir
+from figo.utils.io import write_json_atomic, write_text_atomic
 from figo.utils.logging import get_logger
 
 logger = get_logger("acquire")
@@ -54,6 +62,57 @@ class Acquired:
     @property
     def text_from_latex(self) -> bool:
         return self.latex is not None
+
+
+def extract_paper(
+    acquired: Acquired,
+    *,
+    input_dir: Path,
+    extracted_dir: Path,
+    mask: Mask | None = None,
+) -> Paper:
+    """Write the acquired paper into ``input_dir`` and ``extracted_dir``, once.
+
+    ``input_dir`` gets ``paper.pdf`` (with a mask, only the redacted copy) or
+    ``idea.md``; ``extracted_dir`` gets ``sections.json``, ``paper.md``,
+    ``pages/``, and, from LaTeX, ``figures/``. Every task of a paper reads
+    this one extraction (a paper project's ``input/`` and ``extracted/``).
+    """
+    import shutil
+
+    if acquired.idea is not None:
+        idea = input_dir / "idea.md"
+        shutil.copyfile(acquired.idea, idea)
+        paper = load_idea(idea)
+    else:
+        latex = acquired.latex
+        if acquired.pdf is not None:
+            # A paper whose text comes from LaTeX needs the PDF for its page images only.
+            pdf_paper = extract_pdf(
+                acquired.pdf,
+                out_pdf=input_dir / "paper.pdf",
+                out_dir=extracted_dir,
+                mask=mask,
+                with_text=latex is None,
+            )
+            paper = latex[0] if latex else pdf_paper
+            paper.pages = pdf_paper.pages
+            if acquired.record is not None:
+                paper.title = acquired.record.title
+                if not paper.authors:
+                    paper.authors = [PaperAuthor(n) for n in acquired.record.authors]
+        else:
+            assert latex is not None
+            paper = latex[0]
+        if latex:
+            # The paper's own figures are not kept for an evaluation run: the method
+            # figure is the answer, and a file in the pack is one the agent can read.
+            render_figures(
+                paper, latex[1], extracted_dir / "figures", render=mask is None
+            )
+    write_json_atomic(extracted_dir / "sections.json", paper.to_dict())
+    write_text_atomic(extracted_dir / "paper.md", paper.to_markdown())
+    return paper
 
 
 def default_arxiv_client() -> ArxivClient:

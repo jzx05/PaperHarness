@@ -31,6 +31,10 @@ MATH_RE = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]|\$[^$]+\$", re.S)
 _HIDDEN = {"script", "style", "template", "noscript"}
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
          "source", "track", "wbr"}  # fmt: skip
+# The page's frame: text placed directly in one of these is in no box a reader
+# expects words in.
+_FRAME_TAGS = {"", "html", "body"}
+_FRAME_ROLES = {"poster", "column"}
 
 
 class _Poster(HTMLParser):
@@ -40,12 +44,17 @@ class _Poster(HTMLParser):
         self.cards: list[tuple[str, int]] = []
         self.images: list[tuple[str, int]] = []
         self.text: list[tuple[str, int]] = []
-        self._stack: list[str] = []
+        # Text whose own element is the page's frame (body, the poster, a
+        # column): no card, header, or figure holds it, so it is markup that
+        # leaked, e.g. the tail of a comment whose opening was cut.
+        self.loose: list[tuple[str, int]] = []
+        # Open elements: (tag, its data-measure-role or "").
+        self._stack: list[tuple[str, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: v or "" for k, v in attrs}
         line = self.getpos()[0]
-        role = a.get("data-measure-role")
+        role = a.get("data-measure-role", "")
         if role:
             self.roles.append((role, line))
             if role == "card":
@@ -53,16 +62,21 @@ class _Poster(HTMLParser):
         if tag == "img":
             self.images.append((a.get("src", ""), line))
         if tag not in _VOID:
-            self._stack.append(tag)
+            self._stack.append((tag, role))
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in self._stack:
-            while self._stack.pop() != tag:
+        if any(open_tag == tag for open_tag, _ in self._stack):
+            while self._stack.pop()[0] != tag:
                 pass
 
     def handle_data(self, data: str) -> None:
-        if data.strip() and not _HIDDEN.intersection(self._stack):
-            self.text.append((data, self.getpos()[0]))
+        if not data.strip() or _HIDDEN.intersection(t for t, _ in self._stack):
+            return
+        line = self.getpos()[0]
+        self.text.append((data, line))
+        parent, role = self._stack[-1] if self._stack else ("", "")
+        if parent in _FRAME_TAGS or role in _FRAME_ROLES:
+            self.loose.append((data, line))
 
 
 def lint_poster(html: Path) -> list[str]:
@@ -91,6 +105,8 @@ def lint_poster(html: Path) -> list[str]:
             out.append(
                 f"line {line}: leftover text '{match.group(0)}' in \"{_clip(data)}\""
             )
+    for data, line in parser.loose:
+        out.append(f'line {line}: text outside every card and header: "{_clip(data)}"')
     for src, line in parser.images:
         missing = _missing_image(src, html.parent)
         if missing:
@@ -108,6 +124,7 @@ def _missing_image(src: str, base: Path) -> str | None:
     path = Path(unquote(parts.path))
     path = path if path.is_absolute() else base / path
     return None if path.is_file() else f"'{src}' does not exist"
+
 
 class _Card(HTMLParser):
     """The visible words, list items, images, and spec-marked elements' text."""
@@ -161,7 +178,7 @@ def spec_findings(spec: PosterSpec, cards: dict[str, str]) -> list[str]:
         parser = _Card()
         parser.feed(cards[section.id])
         parser.close()
-        low, high = section.words
+        low, high = section.words or (0, parser.words)
         if parser.words < low:
             out.append(
                 f"{name} has {parser.words} words; the spec asks for at least {low} "
@@ -204,6 +221,7 @@ def spec_findings(spec: PosterSpec, cards: dict[str, str]) -> list[str]:
                     f"claims ({', '.join(sorted(known)) or 'none'})"
                 )
     return out
+
 
 def _clip(text: str, size: int = 60) -> str:
     text = " ".join(text.split())

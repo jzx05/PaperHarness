@@ -6,8 +6,8 @@ import re
 
 from figo.poster import limits
 from figo.poster.compile import ALLOWED_TAGS, template_classes
+from figo.poster.fill.toolkit import skills
 from figo.poster.pack import PosterPack
-from figo.poster.toolkit import skills
 from figo.prompt.render import Numbered, format_prompt
 from figo.skills import catalog
 
