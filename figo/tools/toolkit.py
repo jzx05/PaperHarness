@@ -155,18 +155,6 @@ class Toolkit:
         self.add_tools(iter_tools(FileTools(access)))
         self.add_tool(self.finish)
 
-    def memory_hints(self, findings: Iterable[Mapping[str, Any]]) -> list[str]:
-        """Lines naming memories for these findings' failing checks; none by default.
-
-        A task that keeps execution memory overrides this, so the base toolkit
-        does not depend on the memory subsystem.
-        """
-        return []
-
-    def memory_snapshot(self) -> dict[str, object] | None:
-        """Which memories this run could read, for the run record; none by default."""
-        return None
-
     # ------------------------------------------------------------------
     # Registration
     # ------------------------------------------------------------------
@@ -349,8 +337,7 @@ class Toolkit:
         return (
             "The gate has not passed, so you may not stop yet "
             f"(refusal {self.gate_refusals} of {MAX_GATE_REFUSALS}). Fix these "
-            "findings, then call finish:\n"
-            + "\n".join([findings_text(verdict), *self.memory_hints(verdict.findings)])
+            "findings, then call finish:\n" + findings_text(verdict)
         )
 
     def critique(self) -> str | None:
@@ -390,13 +377,11 @@ class Toolkit:
         may_stop, verdict = self.stop_decision()
         if not may_stop:
             assert verdict is not None
-            hints = self.memory_hints(verdict.findings)
             return tool_error(
                 "finish_refused",
                 f"The gate has not passed (refusal {self.gate_refusals} of "
                 f"{MAX_GATE_REFUSALS}). Fix the findings and render again.",
                 verdict=verdict.to_dict(limit=10),
-                **({"memory": hints} if hints else {}),
             )
         if (critique := self._critique_passed(verdict)) is not None:
             return tool_error("review", critique)

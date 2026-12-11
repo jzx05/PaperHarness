@@ -1,8 +1,0 @@
-{
-  "type": "run",
-  "pack": "20261123-2303-11052-3",
-  "at": "2026-11-23T11:50:33",
-  "code": "cb7cb26b49df",
-  "model": "commonstack/anthropic/claude-opus-5-5",
-  "run_id": "20261123-115033-draw"
-}

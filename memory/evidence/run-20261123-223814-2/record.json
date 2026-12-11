@@ -1,8 +1,0 @@
-{
-  "type": "run",
-  "pack": "20261123-tinyloop-2",
-  "at": "2026-11-23T22:38:14",
-  "code": "eef6e0a217cc+dirty",
-  "model": "commonstack/anthropic/claude-sonnet-5-5",
-  "run_id": "20261123-223814-draw"
-}

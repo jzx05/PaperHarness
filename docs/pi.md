@@ -56,7 +56,6 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-Editer` | 修改阶段用的 gpt-image 模型（`[[edit.models]]`）：`show`、`use`，和 `/figo-Imager` 一样 |
 | `/figo-Imager` | 生图模型：`show`（`config.toml` 里配了哪些、哪些在画、配置能不能用，不显示 key）、`use`（选哪些模型画蓝本候选，其余写 `enabled = false`，先问你） |
 | `/figo-icons` | 图标：`search`（检索精选库，带编号拼图）、`build`（建全库，后台）、`curate`（按清单生成精选库） |
-| `/figo-memory` | 修复配方：`list`、`extract`、`verify`（后台）、`publish`（[memory.md](memory.md)） |
 | `/figo-batch` | 评测：`run`（脱离 pi 独立运行，退出 pi 也不停）、`report`、`judge`（裁判打分，后台）、`stop` |
 | `/figo-eval` | 单张图和 PaperBanana 原图对比打分（后台） |
 | `/figo-library` | 范例库：`list`、`label`、`analyze`（后台）、`import`、`prune` |
@@ -68,7 +67,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 `/figo-pack` 到 `/figo-doctor` 这些命令（`pi/figo/commands.ts`）：
 
 - **命令从 figo 自己的目录生成**：`figo commands` 列出每组的操作、参数、候选从哪来、级别、是否后台（`figo/cli/catalog.py`，各组的定义和命令行写在一起，在 `figo/cli/groups/`）。扩展启动时读一次，按组注册成 `/figo-<组>`；命令行加了操作，pi 里自动有。
-- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、研究名、记忆、题目……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。`batch run` 的 `--model` 默认是 pi 当前的模型。
+- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、研究名、题目……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。`batch run` 的 `--model` 默认是 pi 当前的模型。
 - **级别**：只读的直接执行；花钱、耗时、改数据的先弹确认框，写明后果和完整命令，拒绝就不执行。
 - **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，footer 的 figo 行附上它日志的最后一行；`batch run` 用独立的进程组脱离 pi 运行，日志在 `evaluations/<研究名>/run.log`，进程号在 `run.pid`，`/figo-stop` 或 `/figo-batch stop` 能停它。
 - **模型也能用**：`figo_command` 工具让聊天里的模型调用同一套命令（比如你说"看看基线跑得怎样"），确认规则一样。画图阶段只开这个阶段自己的工具，不开它。

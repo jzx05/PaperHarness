@@ -43,7 +43,7 @@ def test_figo_commands_and_choices_print_json(isolated_home, capsys) -> None:
     assert main(["commands"]) == 0
     groups = json.loads(capsys.readouterr().out)
     assert [g["name"] for g in groups] == [
-        "pack", "Imager", "Editer", "icons", "memory", "batch", "eval", "library",
+        "pack", "Imager", "Editer", "icons", "batch", "eval", "library",
         "doctor",
     ]  # fmt: skip
     assert all(g["help"] and g["actions"] for g in groups)
@@ -69,8 +69,8 @@ def test_archive_hides_a_pack_from_the_picker(isolated_home, make_pack, capsys) 
 def test_a_command_reports_markdown_in_a_terminal_and_json_for_pi(
     isolated_home, capsys
 ) -> None:
-    assert main(["memory", "list"]) == 0
-    assert capsys.readouterr().out.startswith("No memories yet")
-    assert main(["--json", "memory", "list"]) == 0
+    assert main(["image", "show"]) == 0
+    assert capsys.readouterr().out.startswith("| number | model |")
+    assert main(["--json", "image", "show"]) == 0
     shown = json.loads(capsys.readouterr().out)
-    assert shown == {"markdown": shown["markdown"], "data": [], "images": []}
+    assert set(shown) == {"markdown", "data", "images"} and shown["images"] == []

@@ -54,9 +54,6 @@ from figo.fonts import get_font_set, tex_available
 from figo.fonts.faces import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
-from figo.memory.keys import layout_of, paper_of
-from figo.memory.store import Memory, MemoryStore
-from figo.memory.tools import memory_section, select
 from figo.planner.base import Consult, Planner, build_planner
 from figo.session.events import enter, leave
 from figo.session.run_record import RunRecord
@@ -68,7 +65,7 @@ from figo.sources.latex_pack import render_figures
 from figo.sources.paper import Mask, Paper, PaperAuthor, extract_pdf, load_idea
 from figo.tools.file_tools import IMAGE_SUFFIXES, png_bytes
 from figo.utils.clock import now
-from figo.utils.config import get_font_set_name, memory_dir, packs_dir
+from figo.utils.config import get_font_set_name, packs_dir
 from figo.utils.images import image_size
 from figo.utils.io import (
     fresh_dir,
@@ -103,20 +100,6 @@ class AgentOptions:
     #: blueprint; ``None`` runs without the ``ask_user`` tool and takes the
     #: best-screened candidate. A live object, so not a command-line value.
     asker: Asker | None = field(default=None, compare=False)
-    #: The memory folder the draw session reads; ``None`` is the live one,
-    #: ``<home>/memory``, which a passed run also learns into. An evaluation
-    #: passes a frozen copy, read only, so its runs stay comparable.
-    memory: Path | None = None
-
-    def memories(self, pack: Pack) -> list[Memory]:
-        """The records a draw session on ``pack`` may read (``memory.tools.select``)."""
-        store = MemoryStore(self.memory or memory_dir())
-        return select(store, layout_of(pack), paper_of(pack))
-
-    @property
-    def learns(self) -> bool:
-        """Whether a passed run merges what it taught into memory."""
-        return self.memory is None
 
     def reviewer(self) -> Reviewer | None:
         """The visual reviewer: a fresh session of the same agent, for backends
@@ -687,7 +670,6 @@ def figure_toolkit(
     events: Emit | None = None,
     reviewer: Reviewer | None = None,
     images: ImageSettings | None = None,
-    memory: Sequence[Memory] = (),
 ) -> FigureToolkit:
     """The drawing environment of a pack: tools, checks, and the gate.
 
@@ -695,7 +677,7 @@ def figure_toolkit(
     """
     if spec is not None:
         ensure_source(pack, spec)
-    toolkit = FigureToolkit(
+    return FigureToolkit(
         pack=pack,
         renderer=renderer,
         spec=spec,
@@ -705,8 +687,6 @@ def figure_toolkit(
         reviewer=reviewer,
         asset_model=images.models[0] if images and images.models else None,
     )
-    toolkit.use_memory(memory)
-    return toolkit
 
 
 def draw(
@@ -728,7 +708,6 @@ def draw(
         events=events,
         reviewer=agent.reviewer(),
         images=images,
-        memory=agent.memories(pack),
     )
     try:
         width, height = spec.canvas(CANVAS_WIDTH)
@@ -747,7 +726,7 @@ def draw(
             run_dir=run_dir,
             toolkit=toolkit,
             planner=planner,
-            system_prompt=with_skills(system + memory_section(toolkit.memory), "draw"),
+            system_prompt=with_skills(system, "draw"),
             user_message=user,
             events=events,
         )

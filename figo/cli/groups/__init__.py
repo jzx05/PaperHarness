@@ -15,9 +15,8 @@ from figo.cli.groups import (
     icons,
     image,
     library,
-    memory,
     pack,
     poster,
 )
 
-GROUPS = (figure, pack, image, edit, poster, icons, memory, evaluation, library, doctor)
+GROUPS = (figure, pack, image, edit, poster, icons, evaluation, library, doctor)

@@ -17,7 +17,7 @@
 |---|---|
 | **能用** | 在 pi 里跑通 `/figo-paper`：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → 蓝本报告（`blueprint_ready`）。之后 `/figo-edit <project>` 自动取蓝本、读 spec/brief/方法节选，重建 SVG 并走 5 类硬门槛，导出 SVG/PDF/PNG/draw.io（[docs/edit.md](docs/edit.md)） |
 | **刚做好、等真实运行验证** | 一个论文项目一个目录（`project.json`），`/figo-paper` 停在蓝本；`/figo-edit` 的项目输入和自动上下文；编译器照蓝本放节点名、浏览器量字宽；精选图标库和 `place-icons` 技能 |
-| **还没做** | PPTX 导出（M7）、修订和变体（M6）、基线批量评测（M8）、有无记忆的对比（M9） |
+| **还没做** | PPTX 导出（M7）、修订和变体（M6）、基线批量评测（M8） |
 
 里程碑见 [docs/roadmap.md](docs/roadmap.md)。
 
@@ -91,7 +91,6 @@ pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 | `/figo-pack` | 门槛重判、采用、收藏 |
 | `/figo-Imager` | 生图模型：查看、切换 |
 | `/figo-icons` | 图标库 |
-| `/figo-memory` | 执行记忆 |
 | `/figo-batch`、`/figo-eval` | 评测 |
 | `/figo-library` | 范例库 |
 | `/figo-stop` | 停止 |
@@ -119,14 +118,13 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 - **布线避开文字**：编译完剩下的 28 个门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/figure/arrows.py`，用 `compile_regression.py` 量。
 - **PPTX 导出**（M7）：python-pptx，SVG 的节点转成形状、边转成连接线，见 [roadmap](docs/roadmap.md#m7-pptx)。
 - **基线批量评测**（M8）：`/figo-batch run` 在 PaperBanana-Bench 上跑 20–30 条，`figo eval` 打分，见 [run-devset 技能](.agents/skills/run-devset/SKILL.md)。
-- **有无记忆的对比**（M9）：同一批论文分别用空的和攒下的记忆快照跑（`--memory`），见 [docs/memory.md](docs/memory.md)。
 - **查 `2302.04813`**：三个素材包都停在画图之前，原因不明，见 [diagnose-run 技能](.agents/skills/diagnose-run/SKILL.md)。
 
 ## 仓库里有什么
 
 | 代码 | |
 |---|---|
-| `figo/` | 核心：素材包、输入、生图、canvas 环境（解析、渲染、检查）、工具层、执行记忆、命令行 |
+| `figo/` | 核心：素材包、输入、生图、canvas 环境（解析、渲染、检查）、工具层、命令行 |
 | `figo/figure/` | 方法图任务：规格、蓝本、编译、门槛、两个会话的工具、提示词和技能、流水线 |
 | `pi/` | pi 扩展（TypeScript）：`/figo-paper` 和其他 `/figo-` 命令 |
 | `tests/`、`examples/` | 离线测试；离线演示和编译器回归脚本 |
@@ -137,7 +135,6 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 | `devset/` | 开发集：figurebench 和 PaperBanana-Bench 的论文 idea 和原图 |
 | `library/` | 范例库：人工审过的别人的方法图和分析 |
 | `icons/` | 精选图标库（90 个概念，253 个图标） |
-| `memory/` | 执行记忆和证据 |
 | `packs/paper/`、`packs/edit/` | 新的 paper 项目和独立编辑包；2026-11-26 前的旧 pack 仍在 `packs/` 根目录 |
 | `preferences/` | 收藏的风格参考图（每次运行都发给生图模型）；评测结果会放在 `evaluations/`，基线跑完才有 |
 
@@ -152,7 +149,6 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 | [docs/roadmap.md](docs/roadmap.md) | 里程碑 |
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
 | [docs/pi.md](docs/pi.md) | pi 扩展：安装、命令、协议 |
-| [docs/memory.md](docs/memory.md) | 执行记忆 |
 | [docs/retrieval.md](docs/retrieval.md) | 范例检索：目标、评测、配色匹配 |
 | [docs/drawio.md](docs/drawio.md) | draw.io 导出和检查 |
 | [docs/skills.md](docs/skills.md) | agent 读的技能 |

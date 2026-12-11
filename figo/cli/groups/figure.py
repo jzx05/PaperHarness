@@ -143,12 +143,6 @@ def _run_options(parser: Any) -> None:
         "has one for web research); the harness cannot guard it",
     )
     parser.add_argument(
-        "--memory",
-        type=Path,
-        help="read memories from this frozen folder, and learn nothing (an "
-        "evaluation); by default runs read <home>/memory and a passed run learns into it",
-    )
-    parser.add_argument(
         "--no-ask",
         action="store_true",
         help="answer the clarifying questions with their defaults instead of asking",
@@ -162,7 +156,6 @@ def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
     return AgentOptions(
         allow_bash=args.allow_bash,
         asker=_asker(args, no_ask),
-        memory=args.memory.resolve() if args.memory else None,
     )
 
 

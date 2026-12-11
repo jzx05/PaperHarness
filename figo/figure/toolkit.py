@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -58,8 +58,6 @@ from figo.figure.review import Review, Reviewer
 from figo.figure.revision_tools import RevisionTools
 from figo.figure.spec import FigureSpec
 from figo.imagegen import ImageModel
-from figo.memory.store import Memory
-from figo.memory.tools import MemoryTools
 from figo.session.history import Revision
 from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools
@@ -126,8 +124,6 @@ class FigureToolkit(Toolkit):
         self.pack = pack
         self.history = pack.history
         self.renderer = renderer
-        #: Published memories this session may read (:meth:`use_memory`).
-        self.memory: MemoryTools | None = None
         #: The checks, and what they read: the frozen spec, and the layout's
         #: targets once one is frozen. Another task (``/figo-edit``'s
         #: reconstruction) passes its own, held to another standard.
@@ -175,20 +171,6 @@ class FigureToolkit(Toolkit):
             self.add_tools(iter_tools(PaperTools(paper)))
         #: Revision holding the source this session started from.
         self.baseline = self.sync_baseline()
-
-    def use_memory(self, memories: Sequence[Memory]) -> None:
-        """Let the agent read ``memories``; failing findings with one name it.
-        Without any, ``read_memory`` is not registered."""
-        if memories:
-            self.memory = MemoryTools(memories)
-            self.add_tools(iter_tools(self.memory))
-
-    def memory_hints(self, findings: Iterable[Mapping[str, Any]]) -> list[str]:
-        """Lines naming the memories for these findings' failing checks."""
-        return self.memory.hints(findings) if self.memory is not None else []
-
-    def memory_snapshot(self) -> dict[str, object] | None:
-        return self.memory.snapshot() if self.memory is not None else None
 
     # ------------------------------------------------------------------
     # Measurement and revisions
@@ -374,8 +356,7 @@ class FigureToolkit(Toolkit):
                 return None
             revision = self.capture("edit", {"tool": "edit", "path": str(path)})
         report = self.structured(revision, "report.json")
-        hints = self.memory_hints(report["findings"]) if report else []
-        return "\n".join([feedback_text(revision, report), *hints])
+        return feedback_text(revision, report)
 
     def _measured(self, revision: Revision) -> bool:
         return "report.json" in revision.files
@@ -403,8 +384,6 @@ class FigureToolkit(Toolkit):
                 "objects_by_role": dict(roles),
             }
             data["report"] = CheckReport.from_dict(report).to_dict(limit=25)
-            if hints := self.memory_hints(report["findings"]):
-                data["memory"] = hints
         first = "compare.png" if "compare.png" in revision.files else "render.png"
         images = [
             self.history.read_bytes(revision.index, name)

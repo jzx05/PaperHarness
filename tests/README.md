@@ -15,7 +15,6 @@ tests/
 │       ├── figure/        # 规格和门槛、两个会话的工具集、流水线（经命令行，用回放 planner）
 │       ├── fonts/         # 字体集和公式
 │       ├── library/       # 范例库的导入、检索、评测
-│       ├── memory/        # 执行记忆
 │       ├── planner/       # planner、pi 通道（BridgeAsker、PiPlanner）
 │       ├── poster/        # 海报
 │       ├── session/

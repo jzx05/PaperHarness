@@ -1,8 +1,0 @@
-{
-  "type": "run",
-  "pack": "20261124-2303-11089",
-  "at": "2026-11-24T17:57:28",
-  "code": "9f4b090e4fbf",
-  "model": "commonstack/anthropic/claude-sonnet-5-5",
-  "run_id": "20261124-175728-draw"
-}

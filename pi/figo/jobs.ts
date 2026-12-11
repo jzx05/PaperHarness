@@ -34,7 +34,7 @@ export class Job {
 	readonly done: Promise<Outcome>;
 
 	constructor(
-		/** How pi names it: "/figo-memory verify". */
+		/** How pi names it: "/figo-batch run". */
 		readonly title: string,
 		figo: string,
 		argv: string[],

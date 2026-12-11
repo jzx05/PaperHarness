@@ -45,7 +45,6 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 | `figo/skills/`（共用） | 版式 | `layout-pipeline-inset`、`layout-stage-panels`、`layout-stacked-rows`、`layout-method-shaped` | spec（前三个，用来写提示词）、draw、reconstruct；`layout-method-shaped` 只用于后两者 |
 | `figo/figure/skills/` | 流程 | `intent`（问清需求）、`image-prompt`（写生图提示词） | spec |
 | `figo/figure/skills/` | 流程 | `induce-style`（每个方向挑一组同版式的范例，归纳出它们共有的风格，写成风格契约）、`read-exemplar`（读懂一张范例图；`figo library analyze` 入库时也按它的 "Read" 一节分析） | style |
-| `figo/figure/skills/` | 流程 | `write-memory`（门槛错误清完后，把经验写进素材包的 `notes/memory/`，通过后合并进记忆） | draw |
 | `figo/figure/skills/` | 领域风格 | `style-agent-reasoning`、`style-vision-perception`、`style-generative-learning`、`style-science-applications` | spec |
 | `figo/edit/skills/` | 流程 | `edit-plan`（把编辑请求问清、写成计划） | plan |
 | `figo/edit/skills/` | 流程 | `reconstruct-figure`（把图片还原成可编辑 SVG 的取舍） | reconstruct |
