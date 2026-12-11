@@ -73,3 +73,14 @@ OSCILLATION_WINDOW = 3
 # (what current Claude models read without downscaling), cards this wide.
 FULL_VIEW_LONG_EDGE = 2576
 CARD_VIEW_WIDTH = 1000
+
+# The template step (design §21.8): a card's word range from its area. One word
+# of body text takes about this many squared lines (calibrated on paper 001's
+# A0 portrait: ~125 px per word on a ~70 px line, 125 × 70 / 70² ≈ 1.8), and a
+# card holds this fraction of the words that would tile its text area: gaps
+# between blocks, bullets, and ragged line ends take the rest.
+WORD_AREA_LINES2 = 1.8
+CAPACITY_WORDS = (0.55, 0.85)
+# The portrait full layout's Method band spans the page; a figure narrower than
+# this aspect (width / height) would leave it half empty.
+WIDE_METHOD_ASPECT = 1.2

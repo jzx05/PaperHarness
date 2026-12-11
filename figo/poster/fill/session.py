@@ -5,9 +5,9 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from figo.poster.fill.prompts import prompts
+from figo.poster.fill.toolkit import PHASE, PosterToolkit
 from figo.poster.pack import PosterPack
-from figo.poster.prompts import prompts
-from figo.poster.toolkit import PHASE, PosterToolkit
 from figo.session.events import enter, leave
 
 
@@ -20,7 +20,7 @@ def fill_session(
     from figo.tools.file_tools import FILE_TOOLS
     from figo.utils.io import write_json_atomic, write_text_atomic
 
-    folder = run.new_session_dir()
+    folder = run.new_session_dir("fill")
     toolkit = PosterToolkit(
         run, renderer, consult=PiPlanner.consultant(),
         trace_path=folder / "trace.jsonl", events=events,
@@ -52,6 +52,8 @@ def fill_session(
         "elapsed_s": round(time.perf_counter() - started, 1),
         "tool_calls": dict(toolkit.tool_counts),
         "planner_stats": result.stats,
+        "session": str(folder),
     }
     write_json_atomic(folder / "result.json", outcome)
+    run.record_session("fill", outcome)
     return outcome

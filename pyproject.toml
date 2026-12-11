@@ -39,6 +39,8 @@ blueprint = [
 # The exemplar library: pyarrow reads the datasets it imports (parquet);
 # Pillow and NumPy store and measure the figures.
 library = ["pyarrow>=15", "pillow>=10", "numpy>=1.26"]
+# The poster's scan-to-read tiles: segno writes QR codes as PNG, no plot library.
+poster = ["segno>=1.6"]
 test = ["pytest>=8", "pytest-timeout>=2.3"]
 dev = ["figo[test]", "ruff>=0.6", "pre-commit>=3.7"]
 all = ["figo[render,pdf,latex,blueprint,library]"]

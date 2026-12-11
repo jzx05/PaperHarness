@@ -7,13 +7,8 @@
 
 
 <style>
-  /* Print canvas locked to ACL/NAACL/AAAI standard A0 portrait (33.1×46.8 in,
-     aspect 33.1/46.8 ≈ 0.708). `render_poster.py` reads this @page rule to
-     size the exported PDF; the on-screen .poster element below uses
-     aspect-ratio: 33.1/46.8 so the letterboxed browser view matches the
-     printed page exactly. */
   /* TeX Gyre Termes (a Times clone, the method figure's face), from the
-     checkout's fonts/ as TrueType; figo.poster.create copies the files named
+     checkout's fonts/ as TrueType; figo.poster.pack copies the files named
      here, so the page never depends on the system's fonts. Only regular and
      bold exist: CSS weight matching sets 600 and 800 in bold, never synthetic. */
   @font-face {
@@ -27,16 +22,34 @@
     src: url('assets/fonts/texgyretermes-bold.ttf') format('truetype');
   }
 
-  @page { size: 3178px 4494px; margin: 0; }
+  /* Print canvas locked to ICML/NeurIPS standard 60×36 in landscape (5:3).
+     `render_poster.py` reads this @page rule to size the exported PDF;
+     the on-screen .poster element below uses aspect-ratio: 5/3 so the
+     letterboxed browser view matches the printed page exactly. */
+
+
+
+
+
+
+  @page { size: 60in 36in; margin: 0; }
   :root {
-    --accent: #33415e;
-  --accent-ink: #ffffff;
-    --accent-soft: #e9ecf3;
+    --accent: #1d3a87;
+    --accent-soft: #e8edf7;
+    /* LIGHT default header (user default): a pale tint of the theme hue instead of
+       the deep saturated band, a dark same-hue title, and NO white chip behind the
+       logos. framed/simple still override these with their own --tb-*. The deep
+       --accent now survives only as h2/title text + thin rules — the dominant deep
+       colour band (blue/red/green) is hidden. */
+    --tb-bg: var(--accent-soft);
+    --tb-fg: #1b2331;
+    --tb-title-fg: var(--accent);
+    --tb-conf-fg: var(--accent);
+    --tb-sub-fg: #55617a;
+    --tb-divider: rgba(20, 30, 50, 0.16);
+    --tb-chip-bg: transparent;
+    --tb-chip-shadow: none;
     --callout: #ae2622;
-    /* Portrait Full Method rail. Keep its contrast independent of the card
-       style: compose_poster.py injects --accent-ink from the resolved theme. */
-    --method-title-bg: var(--accent);
-    --method-title-fg: var(--accent-ink, #ffffff);
     /* Highlight ring for the section currently being narrated (audio playback).
        Defaults to the red callout, but a JS hook at the end of <body> overrides it
        to CONTRAST the VI theme accent — blue VI (#1d3a87) -> red ring, red VI
@@ -44,18 +57,10 @@
        same-hue poster frame and stays legible on either theme. */
     --play-highlight: var(--callout);
     --play-highlight-red: #ae2622;
-    --play-highlight-blue: #33415e;
+    --play-highlight-blue: #1d3a87;
     --text: #1c1c1c;
     --muted: #555;
     --bg: #fafaf7;
-    /* LIGHT-DEFAULT header (parity with landscape layouts): the titlebar paints a
-       pale accent-soft tint with dark title text instead of a saturated accent
-       fill. A style CSS can override --tb-bg (simple -> transparent, framed -> #fff).
-       Set --tb-bg back to var(--accent) for the legacy dark filled band. */
-    --tb-bg: var(--accent-soft);
-    --tb-fg: #1b2331;
-    --tb-sub-fg: color-mix(in srgb, #1b2331 68%, transparent);
-    --tb-divider: color-mix(in srgb, var(--accent) 30%, transparent);
     --border: 4px solid var(--accent);
     /* Single highlight color used by inline emphasis (<strong>, .hi, .num) across
        ALL sections. A strong near-black (#111) so highlighted words read
@@ -69,7 +74,17 @@
        the cjk stack). Both halves picked so the rendered PDF / PPT needs
        ZERO font installation on any reviewer's machine.
 
-       --font-latin: TeX Gyre Termes, bundled above.
+       --font-latin policy: default ARIAL — cross-platform-safe, pre-installed on
+       Mac + Windows PowerPoint, so the exported .pptx needs ZERO font embedding.
+       Override by editing --font-latin below to any PPT-safe family:
+         Arial (default) · Calibri · Aptos · Cambria · "Times New Roman" ·
+         Verdana · Georgia · "Trebuchet MS"
+       To use INTER instead (bundled webfont, more editorial): set --font-latin to
+         Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Arial
+       AND run html2pptx's Inter embed (font_embedder.py) so the .pptx ships the
+       font. The 4 Inter @font-face blocks above stay defined but inert (browsers
+       lazy-load — an unused @font-face is never fetched), so the Inter override is
+       a one-line flip.
 
        --font-cjk is fixed at Microsoft YaHei primary:
          - "Microsoft YaHei"  → Windows default CJK sans
@@ -78,9 +93,8 @@
          If a poster has zero Chinese chars, --font-cjk is never consulted.
 
        Monospace stays as ui-monospace below — same OS-builtin rule. */
-    --font-latin: 'PH Termes', 'TeX Gyre Termes', 'Times New Roman', serif;
-    --font-cjk: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC";
-    --font-sans: var(--font-latin), var(--font-cjk), sans-serif;
+    --font-latin: 'PH Termes', serif;
+    --font-sans: var(--font-latin), serif;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -89,44 +103,42 @@
     color: var(--text);
     font-family: var(--font-sans);
   }
-  /* The poster's true physical canvas is 33.1in × 46.8in (`@page { size: 33.1in 46.8in }`
+  /* The poster's true physical canvas is 60in × 36in (`@page { size: 60in 36in }`
      above keeps PDF export aligned). On screen we FIT it to the browser window
      instead of showing it at literal CSS-inch size: `width: min(100vw, calc(100vh
-     * 33.1 / 46.8))` makes the poster as wide as the window allows while never letting
-     its 33.1:46.8 height exceed the window height — so the whole poster is visible with
+     * 5 / 3))` makes the poster as wide as the window allows while never letting
+     its 5:3 height exceed the window height — so the whole poster is visible with
      no scrolling, in BOTH normal and fullscreen view. Because every font/padding/
      gap inside is a `cqw`/`cqh` unit resolving against the poster's own box,
      scaling the box re-scales the whole layout proportionally — still 1:1 with the
-     printed PDF. Under print emulation the viewport IS the canvas (33.1×46.8in at
-     96ppi = 3178×4494px), so `min(100vw, …)` resolves to exactly 33.1in and the
-     exported PDF/PNG are byte-for-byte unchanged. */
+     printed PDF. Under print emulation the viewport IS the canvas (60×36in at
+     96ppi), so `min(100vw, …)` resolves to exactly 60in and the exported PDF/PNG
+     are byte-for-byte unchanged. */
   .poster {
-    /* Fixed physical canvas: 33.1×46.8in at 96ppi = 3178×4494px (A0 portrait,
-       ACL/NAACL/AAAI 2025 standard). The poster always lays out at this true
-       size; the #poster-stage controller at the end of <body> scales the WHOLE
-       element -- box AND content together --
+    /* Fixed physical canvas: 60x36in at 96ppi = 5760x3456px. The poster
+       always lays out at this true size; the #poster-stage controller at the
+       end of <body> scales the WHOLE element -- box AND content together --
        with one transform so it fits any window (normal or fullscreen) while
        staying pixel-identical to the printed PDF. Under print emulation the
-       viewport IS 3178×4494, so the computed scale is exactly 1 (identity)
+       viewport IS 5760x3456, so the computed scale is exactly 1 (identity)
        and the PDF/PNG export is byte-for-byte unchanged. */
-    width: 3178px;
-    height: 4494px;
+    width: 5760px;
+    height: 3456px;
     overflow: hidden;
     border: var(--border);
     /* container-type: size makes every `cqw` unit below resolve against the poster's
        OWN width, not the viewport. Without this, `vw`-based clamps hit their max
        ceiling at wildly different fractions of the canvas in the browser preview
-       (~1900px viewport → clamp at max) vs the print render (3178px viewport →
-       clamp ceiling is different relative to the poster) — same HTML, two
+       (~1900px viewport → clamp at max) vs the print render (5760px viewport →
+       clamp ceiling is 3× too small relative to the poster) — same HTML, two
        different-looking layouts. With cqw, fonts/paddings/gaps scale linearly
        with the poster element regardless of viewport. */
     container-type: size;
-    /* PORTRAIT R1 (2026-06-14): padding 38pt→30pt, gap 32pt→24pt. */
-    padding: 30pt;
+    padding: 52pt;
     display: flex;
     flex-direction: column;
-    gap: 24pt;
-    font-size: 36pt;
+    gap: 44pt;
+    font-size: 44pt;
     line-height: 1.45;
   }
   /* #poster-stage wraps .poster and reserves its SCALED footprint so the page
@@ -134,14 +146,14 @@
      this element's width/height to (scale x canvas) and applies the matching
      `transform: scale()` to .poster, so the box AND its content scale together
      to fit the window — in both normal and fullscreen view. On screen the
-     footprint equals the old `min(100vw, calc(100vh * 33.1/46.8))` box exactly;
-     the only change is that the content now rides along. Under print emulation the
-     viewport IS the 3178×4494 canvas, so scale resolves to 1 and the rendered
+     footprint equals the old `min(100vw, calc(100vh * 5/3))` box exactly; the
+     only change is that the content now rides along. Under print emulation the
+     viewport IS the 5760x3456 canvas, so scale resolves to 1 and the rendered
      PDF/PNG are byte-for-byte unchanged. */
   #poster-stage {
     position: relative;
-    width: 3178px;
-    height: 4494px;
+    width: 5760px;
+    height: 3456px;
     margin: 0 auto;
   }
   .poster {
@@ -150,272 +162,26 @@
     left: 0;
     transform-origin: top left;
   }
-  /* Portrait titlebar contract. Venue + QR form one utility rail; institution
-     marks get a separate tall rail so fit_logos measures a genuine 2-D packing
-     zone instead of the height of a single pre-fit logo row. Header partials
-     may mirror the two rails, but all three resources stay on one compact row
-     across pv1-pv5. */
-  .titlebar {
-    --portrait-meta-track: 292pt;
-    --portrait-inst-track: 570pt;
-    --portrait-edge-pad: 56pt;
-    background: var(--tb-bg, var(--accent));
-    color: var(--tb-fg, white);
-    padding: 32pt var(--portrait-edge-pad);
-    border-radius: 6px;
-    flex: 0 0 auto;
-    position: relative;
-    display: grid;
-    grid-template-columns: var(--portrait-meta-track) minmax(0, 1fr) var(--portrait-inst-track);
-    grid-template-areas: "mr tt ir";
-    align-items: stretch;
-    gap: 32pt;
-  }
-  /* Do not reserve a blank institution rail when no logo resolved. This also
-     remains true after fit_logos replaces the placeholder images with packed
-     row images that no longer carry the original `.logo` class. */
-  .titlebar:not(:has(.institution-rail img[src]:not([src=""]):not([src*="{{"]))) {
-    --portrait-inst-track: 0pt;
-  }
-  .titlebar .title-block {
-    grid-area: tt;
-    align-self: center;
-    text-align: center;
-    min-width: 0;
-  }
-  .titlebar h1 {
-    margin: 0 0 0.25em 0;
-    /* PORTRAIT R2: h1 92pt→72pt to keep long titles at 2 lines. */
-    font-size: 72pt;
-    line-height: 1.12;
-    letter-spacing: -0.01em;
-    font-weight: 800;
-  }
-  /* PORTRAIT R2: authors 44pt→36pt. */
-  .titlebar .authors { font-size: 36pt; opacity: 0.95; }
-  /* Contact slot hidden by default — the † on the corresponding author already
-     marks who to contact; the email line eats ~32pt of titlebar height that
-     belongs to the columns. Re-show by removing `display: none` if you need
-     the printed email for a specific run. */
-  .titlebar .contact { display: none; }
-  /* PORTRAIT R2: author-legend 30pt→24pt. */
-  .titlebar .author-legend { margin-top: 0.16em; font-size: 24pt; opacity: 0.78; letter-spacing: 0.02em; }
-  .titlebar .author-legend:empty { display: none; }
-  .titlebar .author-legend .institutes-line { margin-bottom: 0.1em; }
-  .titlebar .author-legend .institutes-line:empty { display: none; }
-  .titlebar .author-legend sup,
-  .titlebar .authors sup,
-  .titlebar .contact sup { font-size: 0.65em; vertical-align: super; line-height: 0; }
+  /* ---- Header (titlebar) ----
+     The titlebar's HTML + CSS are now a swappable HEADER partial
+     (assets/headers/<v>.html), injected at the HEADER hook in <body>
+     by references/compose_poster.py. The partial ships its own <style>, so
+     the old `.titlebar*` rules that lived here have moved out. The shared
+     `.titlebar.playing` narration ring stays below with the section rules. */
 
-  /* Venue and QR stay together in the Portrait-only meta rail. Moving the
-     divider to the rail keeps the two utilities visually bound as one unit. */
-  .titlebar .meta-rail {
-    grid-area: mr;
-    box-sizing: border-box;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    gap: 22pt;
-    /* Include the titlebar's outer edge padding in the visual rail.  Without
-       this extension, content can be mathematically centered in the grid
-       track but still look pulled toward the divider because the 56pt page-
-       edge gutter sits outside that track. */
-    margin-left: calc(-1 * var(--portrait-edge-pad));
-    padding: 0 14pt;
-    border-right: 2px solid var(--tb-divider, rgba(255, 255, 255, 0.35));
-  }
-  .titlebar .venue-badge {
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    text-align: center;
-    padding: 0;
-    border: 0;
-    min-width: 4em;
-    width: 100%;
-    max-width: 100%;
-  }
-  .titlebar .venue-badge .vb-venue {
-    /* PORTRAIT R2: vb-venue 88pt→64pt. */
-    font-size: 64pt;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.01em;
-  }
-  .titlebar .venue-badge .vb-year {
-    /* PORTRAIT R2: vb-year 44pt→32pt. */
-    font-size: 32pt;
-    font-weight: 600;
-    opacity: 0.9;
-    margin-top: 0.15em;
-    letter-spacing: 0.08em;
-  }
-  .titlebar .venue-badge .vb-tag {
-    font-size: 24pt;
-    font-weight: 700;
-    margin-top: 0.45em;
-    letter-spacing: 0.18em;
-    opacity: 0.85;
-    text-transform: uppercase;
-  }
-  .titlebar .venue-badge .vb-venue:empty,
-  .titlebar .venue-badge .vb-year:empty,
-  .titlebar .venue-badge .vb-tag:empty { display: none; }
-  .titlebar .venue-badge:not(:has(.vb-venue:not(:empty))):not(:has(.vb-year:not(:empty))) {
-    display: none;
-  }
-  /* The whole VENUE/YEAR/TAG stack is wrapped in <a class="vb-link"> so the
-     badge becomes a clickable link to the paper/code. Inherit the titlebar's
-     white text color and strip the default underline so it still reads as a
-     compact badge, not a hyperlink. When {{VENUE_LINK}} is empty, disable the
-     pointer affordance so it visibly behaves as static text. */
-  .titlebar .vb-link {
-    color: inherit;
-    text-decoration: none;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 100%;
-  }
-  .titlebar .vb-link:hover { opacity: 0.85; }
-  .titlebar .vb-link[href=""],
-  .titlebar .vb-link:not([href]) { pointer-events: none; cursor: default; }
-
-  /* Institution rail. The 570pt x >=450pt box is deliberately narrow and
-     tall: 4 square marks can settle into a 2x2 arrangement, while mixed
-     wordmarks/seals can use the packer's 1+3 or 1+2+1 shelves. It is a direct
-     titlebar grid item in every pv header, so fit_logos sees this full box. */
-  .titlebar .logo-block.institution-rail {
-    grid-area: ir;
-    box-sizing: border-box;
-    min-width: 0;
-    /* Keep enough 2-D area for fit_logos without making the brand rail set a
-       16-18% Header floor. The Full body was measured against this 450pt
-       packing zone, so preserve it to keep its four content bands stable. */
-    min-height: 450pt;
-    align-self: stretch;
-    justify-self: stretch;
-    display: flex; flex-direction: row;
-    align-items: center; justify-content: center;
-    gap: 14pt;
-    flex-wrap: wrap;
-    align-content: center;
-  }
-  .titlebar .logo-block .logo {
-    height: 110pt;
-    width: auto;
-    max-width: 200pt;
-    flex-shrink: 0;
-    background: white;
-    padding: 10pt 14pt;
-    border-radius: 8pt;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-    object-fit: contain;
-    display: block;
-  }
-  .titlebar .logo-block .logo:not([src]),
-  .titlebar .logo-block .logo[src=""],
-  .titlebar .logo-block .logo[src*="{{"] { display: none; }
-  .titlebar .logo-block:not(:has(.logo[src]:not([src=""]):not([src*="{{"]))) {
-    display: none;
-  }
-
-  /* Meta rail QR row. Each tile is a square white card with a "Paper" / "Code" label
-     beneath the QR — labels disambiguate the two destinations for a passerby
-     so they don't have to scan both to find out what each one points to.
-     QRs are sized at 132pt (~1.8in printed), which keeps two distinct links on
-     one row inside the 292pt meta rail while staying above the 1.5in scan floor.
-     Either tile can
-     be absent — the per-tile auto-hide rule drops a tile whose {{QR_*}}
-     placeholder didn't substitute, and the whole .qr-block auto-hides
-     when both tiles are gone. */
-  .titlebar .qr-block {
-    display: flex; flex-direction: row;
-    align-items: flex-start; justify-content: center;
-    gap: 14pt;
-    flex-wrap: nowrap;
-  }
-  .titlebar .qr-block .qr {
-    display: flex; flex-direction: column; align-items: center;
-    margin: 0; gap: 6pt;
-    flex-shrink: 0;
-  }
-  .titlebar .qr-block .qr-img {
-    box-sizing: border-box;
-    width: 132pt; height: 132pt;
-    background: white;
-    padding: 9pt;
-    border-radius: 9pt;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
-    object-fit: contain;
-    display: block;
-  }
-  .titlebar .qr-block .qr-label {
-    font-size: 24pt;
-    opacity: 0.95;
-    letter-spacing: 0.04em;
-    font-weight: 600;
-    /* Override the generic `figcaption` rule (var(--muted) gray + italic)
-       defined above — on the accent titlebar background these defaults blend
-       into the fill. Track --tb-fg so it stays crisp on both the pale-tint
-       light header and the legacy dark filled band. */
-    color: var(--tb-fg, white);
-    font-style: normal;
-  }
-  /* Per-tile auto-hide: drop a <figure class="qr"> whose QR <img> never got
-     a real `src` (placeholder still contains `{{`, or src is empty / absent).
-     Mirrors the .logo-block per-tile auto-hide above. */
-  .titlebar .qr-block .qr:has(.qr-img:not([src])),
-  .titlebar .qr-block .qr:has(.qr-img[src=""]),
-  .titlebar .qr-block .qr:has(.qr-img[src*="{{"]) { display: none; }
-  /* Whole-row auto-hide: collapse the QR row when no tile is visible. */
-  .titlebar .qr-block:not(:has(.qr-img[src]:not([src=""]):not([src*="{{"]))) {
-    display: none;
-  }
-
-  /* Columns row stretches to fill remaining height. PORTRAIT: 2 equal cols
-     instead of landscape's 4 cols (1fr 1.25fr 1.25fr 1fr). Each col is
-     ~1.5x narrower than a landscape col; sections must use that horizontal
-     space sparingly — prefer short bullet lines + tighter widgets. */
+  /* Columns row stretches to fill remaining height. Tune column ratios per content volume. */
   .columns {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    /* PORTRAIT R1: column gap 36pt→24pt. */
-    gap: 24pt;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 36pt;
     flex: 1 1 auto;
     min-height: 0;
-  }
-  /* 3-COLUMN ASYMMETRIC variant — used for the Results band in the
-     sandwich layout (Key Results | Ablation | Headline Numbers). Key
-     Results gets a wider (1.5fr) cell because it carries a table +
-     callout + conclusion; Ablation + Headline are narrower (1fr each).
-     The unbalanced grid breaks the monotony of stacked equal 2-col
-     bands. */
-  .columns.columns--3 {
-    grid-template-columns: 1.5fr 1fr 1fr;
-  }
-  /* Ablation is optional. Once its section is removed, collapse its empty unit
-     and redistribute the results band instead of leaving a dead third track. */
-  .columns.columns--3 > .col:not(:has(.section)) { display: none; }
-  .columns.columns--3:not(:has(.section[data-section="ablation-study"])) {
-    grid-template-columns: 1.55fr 1fr;
-  }
-  /* FULL-WIDTH band for a single section spanning the whole canvas
-     (used for the closing Takeaway punchline at the bottom of the
-     sandwich layout — no division, the takeaway sentence reads as the
-     poster's final word). */
-  .band-full {
-    flex: 0 0 auto;
   }
   .col {
     display: flex;
     flex-direction: column;
-    /* PORTRAIT R1: gap 28pt→20pt. */
-    gap: 20pt;
+    gap: 28pt;
     min-height: 0;
-    min-width: 0;
   }
   /* Sections share vertical space inside their column. The class `.section.grow` absorbs leftover space. */
   /* Each section is a positioning context so the per-section Listen button can float
@@ -432,47 +198,11 @@
      toggling between idle ("▶ Listen") and playing ("■ Listen") states. Without this,
      even small width changes (e.g. the symbol/colour swap on play) could nudge the
      heading text and ripple subtle reflow through the column. */
-  .section {
-    position: relative;
-    /* Was: solid white. Now: warm off-white from --bg so the card sits on a
-       background that already differs from the surrounding page. Combined with
-       the top accent stripe below, this drops the "wall of white cards" look
-       without breaking layout dimensions (CSS-only, no markup change). */
-    background: var(--bg);
-    /* Border picks up a faint tint of the section accent — sections feel
-       themed without screaming. */
-    border: 1px solid color-mix(in srgb, var(--section-accent, var(--accent)) 18%, #d8d8d4);
-    border-radius: 6px;
-    /* PORTRAIT FIX (2026-06-14): reduced from landscape's 32pt to 22pt. With
-       32pt padding on short portrait sections (Problem / Motivation ~500-700px
-       content height), fullRatio = content / (content + 2·pad) caps at ~0.93,
-       below the 0.94 FULL gate — staged_fill can't converge to FULL. 22pt
-       gives ~0.95+ ceiling with room to land in the FULL band. Portrait
-       sections also have less room per col than landscape so trimming the
-       padding reclaims real estate for content. */
-    /* PORTRAIT R1: section padding 22pt→18pt for tighter content fit. */
-    padding: 18pt;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-    /* Top edge gets a thin accent stripe via overflow-hidden + ::before. The
-       stripe lives INSIDE the border-box (the rounded corners clip it) so it
-       doesn't affect layout dimensions — fill loop measurements still match
-       what check_poster.py reports. */
-    overflow: hidden;
-  }
-  .section::before {
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 4px;
-    /* Slight gradient to add depth. */
-    background: linear-gradient(90deg,
-      var(--section-accent, var(--accent)),
-      color-mix(in srgb, var(--section-accent, var(--accent)) 70%, white));
-    pointer-events: none;
-  }
+  /* STYLE_CSS hook = the swappable STYLE layer (assets/styles/<style>.css):
+     :root theme vars + .section / .section::before / .section h2 visual
+     treatment. Injected by compose_poster.py. The structural section rules
+     (takeaway callout, .grow, .playing) stay below as shared base CSS. */
+  {{STYLE_CSS}}
   /* Takeaway is the poster's mic-drop. Treat it as a callout box: stronger
      tinted background + thicker left accent border, like a pull-quote in
      editorial design. Doesn't change card dimensions — bg color and a 6 px
@@ -503,15 +233,6 @@
     outline-offset: -3px;
     box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--play-highlight) 18%, transparent);
     transition: outline-color 0.2s, box-shadow 0.2s;
-  }
-  .section h2 {
-    margin: 0 0 0.45em 0;
-    font-size: 60pt;
-    line-height: 1.1;
-    font-weight: 800;
-    color: var(--accent);
-    border-bottom: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
-    padding-bottom: 0.25em;
   }
   .section p { margin: 0 0 0.5em 0; }
   .section ul { margin: 0; padding-left: 1.1em; }
@@ -648,159 +369,20 @@
      `min-height: 0` on the img, intrinsic image height bullies the caption out of the
      section's bounds — which is exactly the bug to avoid. */
   figure { margin: 0.5em 0 0 0; text-align: center; display: flex; flex-direction: column; align-items: center; flex: 1 1 auto; min-height: 0; overflow: hidden; }
-  figure img { flex: 1 1 auto; min-width: 0; min-height: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; border: 1px solid #e5e5e0; border-radius: 4px; background: white; }
+  figure img { flex: 1 1 auto; min-width: 0; min-height: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; border: 1px solid #e5e5e0; border-radius: var(--fig-img-radius, 4px); background: white; }
   figcaption { flex: 0 0 auto; font-size: 0.82em; color: var(--muted); margin-top: 0.35em; font-style: italic; max-width: 92%; line-height: 1.3; }
 
-  /* Method figure FLOOR. In Portrait Full the Method section sits inside the
-     full-width hero band. Without a reserved slot, an auto-sized hero can
-     settle at bullets+caption height before fit() expands the wide figure.
-     The 14cqh soft hint reserves that slot; fit() enforces the hard floor. */
-  .section[data-section="method"] > figure { min-height: 14cqh; max-height: 32cqh; }
-
-  /* PORTRAIT FULL — Method hero band. For papers whose Method figure is
-     horizontally WIDE (AR ≥ ~1.2: pipeline diagrams, encoder-decoder strips).
-     The Method section is the full-width second band, between the 2-col WHY
-     band and the 3-col evidence band, with bullets-left and figure-right
-     side-by-side. This unbinds the narrow-column + wide-figure trap. */
-  .method-hero {
-    flex: 0 0 auto;
-  }
-  /* SIDE-TITLE for the Method centerpiece (Portrait Full sandwich layout).
-     The h2 is an accent-filled rail on the LEFT. Only .method-title-label is
-     rotated; the Listen button remains horizontal in normal flow at the rail
-     foot, so it cannot inherit an upside-down transform or cover Method
-     content. The bullets + figure live in the right content column. */
-  .method-hero .section[data-section="method"] {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 28pt;
-    align-items: stretch;
-    position: relative;
-  }
-  .method-hero .section[data-section="method"] > h2 {
-    writing-mode: horizontal-tb;
-    transform: none;
-    font-size: 64pt;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--method-title-fg);
-    background: var(--method-title-bg);
-    margin: 0;
-    padding: 8pt 14pt;
-    border: 0;
-    border-radius: 6pt;
-    align-self: stretch;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    /* h2's normal ::before underline made no sense in vertical mode — kill it. */
-  }
-  .method-hero .section[data-section="method"] > h2::before { display: none; }
-  .method-hero .section[data-section="method"] > h2 .method-title-label {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    align-items: center;
-    justify-content: center;
-  }
-  /* The Method Listen control belongs to the title rail instead of floating
-     over the content grid. It stays readable across all themes and styles. */
-  .method-hero .section[data-section="method"] > h2 .listen-btn {
-    position: static;
-    writing-mode: horizontal-tb;
-    transform: none;
-    inset: auto;
-    z-index: auto;
-    flex: 0 0 auto;
-    margin-top: 12pt;
-    padding: 0.35em 0.65em;
-    white-space: nowrap;
-    font-size: 24pt;
-    letter-spacing: 0.02em;
-    line-height: 1;
-    text-transform: none;
-    color: var(--accent);
-    background: var(--method-title-fg);
-    border-color: var(--method-title-fg);
-  }
-  .method-hero .section[data-section="method"] > h2 .listen-btn:hover,
-  .method-hero .section[data-section="method"] > h2 .listen-btn.playing {
-    color: #ffffff;
-    background: var(--callout);
-    border-color: #ffffff;
-  }
-  .method-hero .section[data-section="method"] > .method-body {
-    display: grid;
-    /* FIGURE-LEFT, BULLETS-RIGHT (swapped 2026-06-16): the wide figure
-       (1.6fr) sits adjacent to the vertical METHOD title rule so the two
-       heaviest visual elements anchor the left; bullets (1fr) trail on
-       the right. DOM order is figure-then-bullets to match this visual
-       order (the method-text pseudo-section is still measured by slack.py
-       via its data-section attr, position-independent). */
-    grid-template-columns: 1.6fr 1fr;
-    gap: 24pt;
-    align-items: start;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .method-hero .section[data-section="method"] > .method-body > ul {
-    margin: 0;
-    align-self: start;
-  }
-
-  /* PSEUDO-SECTION (method-text) — visually transparent .section so the
-     staged-fill loop measures the bullets cell independently. No border /
-     background / padding / shadow / accent stripe (would compete with the
-     wrapping Method section visually). align-self: stretch makes its box
-     match the row height (driven by the figure cell), so slack.py's
-     fullRatio = bullets_content_h / row_h, and the loop knows to add
-     bullets when figure stretches the row taller than the bullets need. */
-  .method-hero .section.method-text {
-    background: none;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    box-shadow: none;
-    align-self: stretch;
-    overflow: visible;
-  }
-  .method-hero .section.method-text::before { display: none; }
-  .method-hero .section.method-text > ul { margin: 0; }
-
-  /* PSEUDO-SECTION (method-text) — visually transparent .section so the
-     staged-fill loop measures the bullets cell independently. No border /
-     background / padding / shadow / accent stripe (would compete with the
-     wrapping Method section visually). align-self: stretch makes its box
-     match the row height (driven by the figure cell), so slack.py's
-     fullRatio = bullets_content_h / row_h, and the loop knows to add
-     bullets when figure stretches the row taller than the bullets need. */
-  .method-hero .section.method-text {
-    background: none;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    box-shadow: none;
-    align-self: stretch;
-    overflow: visible;
-  }
-  .method-hero .section.method-text::before { display: none; }
-  .method-hero .section.method-text > ul { margin: 0; }
-  .method-hero .section[data-section="method"] > .method-body > figure {
-    margin: 0;
-    min-height: 0;
-    max-height: none;
-    width: 100%;
-    /* PORTRAIT FULL (2026-06-14): height auto + align-self:start so the
-       figure sizes to image-natural-AR × cell-width — no letterbox
-       whitespace between image and figcaption. The grid's align-items:
-       start (above) prevents the cell from stretching past content. */
-    align-self: start;
-  }
+  /* Method figure FLOOR. The half template currently always carries `.grow` on
+     the Method section (it's the only section in column 2), so the figure
+     normally gets the leftover column height naturally. But if a future edit
+     ever drops `.grow` (e.g., splitting Method's column into Method + another
+     section), the Method figure would collapse to a thumbnail because the
+     fit() script's vertical budget reads `section.bottom - figRect.top` and
+     an auto-sized section settles at bullets+caption height. The 14cqh soft
+     hint reserves the slot; the fit() script enforces a 24cqh hard floor.
+     Same rule as poster_full_template -- see that file for the longer
+     explanation of the FIG/NARROW symptom. */
+  .section[data-section="method"] > figure { min-height: 14cqh; }
 
   /* Density helpers — use these to *fill* a sparse section with real content, not padding. */
   /* Headline Numbers — "hero + supporting" layout:
@@ -831,13 +413,12 @@
     box-shadow: inset 0 0 32pt color-mix(in srgb, var(--accent) 6%, transparent),
                 0 2px 4px rgba(0,0,0,0.03);
   }
-  /* PORTRAIT R3: hero/stat fonts rescaled for portrait. */
-  .headline-hero .hero-val   { font-size: 120pt; color: var(--accent); font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .headline-hero .hero-val   { font-size: 160pt; color: var(--accent); font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .headline-hero mjx-container[jax="SVG"] { max-width: 100% !important; }
   .headline-hero mjx-container svg { max-width: 100% !important; height: auto !important; }
   .headline-hero .hero-val mjx-container[jax="SVG"] { font-size: 46% !important; }
-  .headline-hero .hero-label { font-size: 32pt; color: var(--text); font-weight: 600; line-height: 1.1; margin-top: 0.05em; }
-  .headline-hero .hero-note  { font-size: 24pt; color: var(--muted); font-style: italic; line-height: 1.15; }
+  .headline-hero .hero-label { font-size: 40pt; color: var(--text); font-weight: 600; line-height: 1.1; margin-top: 0.05em; }
+  .headline-hero .hero-note  { font-size: 30pt; color: var(--muted); font-style: italic; line-height: 1.15; }
   .headline-hero .supporting {
     display: flex;
     align-items: flex-start;
@@ -855,34 +436,31 @@
     gap: 0.05em;
     flex: 1 1 0;
     min-width: 0;
-    /* PORTRAIT FIX (2026-06-14): clip overlong .val text within the
-       cell instead of letting it bleed past the section's right edge.
-       Real production values (e.g. "28.4", "91.3", "+7.6") fit easily;
-       this only kicks in for very-long placeholders or unusually long
-       stats. */
-    overflow: hidden;
     /* No background on supporting tiles — they sit naked on the hero's
        gradient ground. The previous white-pad rectangle made the trio
        look like disjointed mini-cards. */
   }
-  .headline-hero .stat-mini .val { font-size: 56pt; color: var(--callout); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-  .headline-hero .stat-mini .lbl { font-size: 24pt; color: var(--muted); line-height: 1.2; margin-top: 0.2em;  min-height: 2.4em; /* ALIGN-FIX: reserve 2 lines so 1-line and 2-line labels occupy identical height -> the .val numbers above always line up. */ }
-  /* Compact left/right Headline Numbers (2026-07-04). See landscape layouts
-     for rationale: hero value on the LEFT, supporting stats stacked on the
-     RIGHT under a vertical divider, so the card reads dense instead of a wide
-     sparse row. Portrait-tuned sizes (narrower A0 columns). Additive — a hero
-     without `.hero-main` keeps the centered column layout. */
-  .headline-hero:has(.hero-main) { flex-direction: row; align-items: stretch; text-align: left; gap: 0.9em; }
+  .headline-hero .stat-mini .val { font-size: 72pt; color: var(--callout); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .headline-hero .stat-mini .lbl { font-size: 30pt; color: var(--muted); line-height: 1.2; margin-top: 0.2em;  min-height: 2.4em; /* ALIGN-FIX: reserve 2 lines so 1-line and 2-line labels occupy identical height -> the .val numbers above always line up. */ }
+  /* Compact left/right Headline Numbers (2026-07-04). The centered column
+     stacked the hero value over a full-width row of 3 supporting stats, which
+     read WIDE and SPARSE (three small numbers marooned across the whole card).
+     When the hero value is wrapped in `.hero-main` (current template), lay the
+     card out as hero-on-the-LEFT + supporting stats stacked on the RIGHT under
+     a vertical divider: denser, fills the box, and the right rail holds the
+     stats without stretching. Purely additive — a legacy hero without
+     `.hero-main` keeps the old centered column layout. */
+  .headline-hero:has(.hero-main) { flex-direction: row; align-items: stretch; text-align: left; gap: 1.1em; }
   .headline-hero .hero-main { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-  .headline-hero:has(.hero-main) .hero-val { font-size: 90pt; }
+  .headline-hero:has(.hero-main) .hero-val { font-size: 120pt; }
   .headline-hero:has(.hero-main) .supporting {
-    flex: 0 0 auto; flex-direction: column; width: auto; max-width: 46%;
-    margin-top: 0; padding-top: 0; padding-left: 0.8em;
+    flex: 0 0 auto; flex-direction: column; width: auto; max-width: 44%;
+    margin-top: 0; padding-top: 0; padding-left: 0.9em;
     border-top: none; border-left: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    justify-content: center; gap: 0.45em;
+    justify-content: center; gap: 0.5em;
   }
-  .headline-hero:has(.hero-main) .stat-mini { flex-direction: row; align-items: baseline; gap: 0.3em; text-align: left; }
-  .headline-hero:has(.hero-main) .stat-mini .val { font-size: 40pt; }
+  .headline-hero:has(.hero-main) .stat-mini { flex-direction: row; align-items: baseline; gap: 0.35em; text-align: left; }
+  .headline-hero:has(.hero-main) .stat-mini .val { font-size: 46pt; }
   .headline-hero:has(.hero-main) .stat-mini .lbl { min-height: 0; margin-top: 0; text-align: left; }
 
   .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 0.5em; }
@@ -897,13 +475,7 @@
   table.results tr.best td { color: var(--accent); font-weight: 800; background: var(--accent-soft); }
 
 
-  /* Narration controls. Align listen button to the top of the heading (not center) so
-     when h2 text wraps to two lines the button stays anchored at the first line instead of
-     drifting to the vertical middle and looking detached from the heading. */
   /* Heading is plain block flow now that the per-section Listen button is absolutely
-     positioned out of the heading row (see `.listen-btn`). We pad the right edge so
-     the title text never visually collides with the floating button when it's shown. */
-  .section h2 { padding-right: 5.5em; }
   /* Headline Numbers has no Listen button, so don't reserve right-edge padding —
      lets the heading sit on one line at narrow column widths. */
   .section[data-section="headline-numbers"] h2 { padding-right: 0; }
@@ -912,87 +484,14 @@
      (not `display: none`) on both kinds of Listen buttons because they're absolutely / fixed
      positioned: visibility keeps them out-of-flow either way, and avoiding `display` changes
      guarantees no layout recompute on the rest of the page when toggling. */
-  body:not(.show-listen) .listen-btn { visibility: hidden; }
-  body:not(.show-listen) .listen-all { visibility: hidden; }
-  .listen-btn {
-    position: absolute;
-    top: 32pt;
-    right: 32pt;
-    z-index: 5;
-    font-size: 0.7em;
-    font-weight: 600;
-    color: white;
-    background: var(--section-accent, var(--accent));
-    border: 1.5px solid white;
-    border-radius: 999px;
-    padding: 0.25em 0.7em;
-    cursor: pointer;
-    line-height: 1;
-    transition: background 0.15s;
-  }
-  .listen-btn:hover { background: var(--callout); }
-  .listen-btn.playing { background: var(--callout); }
-  .listen-btn::before { content: "\25B6  "; font-size: 0.85em; }
-  .listen-btn.playing::before { content: "\25A0  "; }
   /* "Listen to full narration" is anchored to the bottom-LEFT of the titlebar so it sits
      in the title region but stays out of normal flow. The smaller "Listen" pill (the
      opening-narration twin of every section's Listen pill) now lives in the TOP-RIGHT
-     of the titlebar. Sized to MATCH the per-section .listen-btn pill (same font-size,
-     padding, border-radius, accent fill, white pill border, ▶/■ iconography) so the
-     chrome reads as one consistent control vocabulary across the whole poster. Two
-     reasons it's out of flow:
-     (1) toggling the audio controls on/off with the "a" key must not reflow the titlebar;
-     (2) swapping between the idle "Full Listen" and playing "Stop" labels would otherwise
-     change the titlebar's measured height. Absolute positioning inside the titlebar takes
-     the button out of flow but keeps it visually tied to the title region. */
-  .listen-all {
-    position: absolute;
-    bottom: 32pt;
-    left: 48pt;
-    z-index: 100;
-    font-size: 42pt;         /* matches .listen-btn rendered size (0.7em of h2's 60pt) */
-    font-weight: 600;
-    background: var(--accent);
-    color: white;
-    border: 1.5px solid white;
-    border-radius: 999px;
-    padding: 0.25em 0.7em;   /* matches .listen-btn padding ratio for identical pill size */
-    cursor: pointer;
-    line-height: 1;
-    transition: background 0.15s;
-  }
-  .listen-all:hover { background: var(--callout); }
-  .listen-all.playing { background: var(--callout); color: white; }
-  .listen-all::before { content: "\25B6  "; font-size: 0.85em; }
-  .listen-all.playing::before { content: "\25A0  "; }
-  /* Title listen button — small companion to .listen-all that plays the
-     paper's opening narration (title + authors + one-sentence framing).
-     Sits in the titlebar's TOP-RIGHT corner, sized to MATCH the per-section
-     .listen-btn pill (same font-size, padding, border-radius, accent fill,
-     white pill border, ▶/■ play/stop iconography) so the chrome reads as one
-     consistent control vocabulary across the whole poster — the titlebar's
-     "Listen" pill is the opening-narration twin of every section's "Listen"
-     pill. Same audio engine (`play("title")`) so it inherits all the
-     pause/resume/state-clear logic. Hidden by the same `body:not(.show-listen)`
-     gate as the rest of the narration UI. */
-  body:not(.show-listen) .listen-title { visibility: hidden; }
   .listen-title {
     position: absolute;
     top: 32pt;
     right: 32pt;             /* top-right corner of the titlebar */
     z-index: 100;
-    font-size: 42pt;         /* matches .listen-btn rendered size (0.7em of h2's 60pt) */
-    font-weight: 600;
-    color: white;
-    background: var(--accent);
-    border: 1.5px solid white;
-    border-radius: 999px;
-    padding: 0.25em 0.7em;   /* matches .listen-btn padding ratio for identical pill size */
-    cursor: pointer;
-    line-height: 1;
-    transition: background 0.15s;
-  }
-  .listen-title:hover { background: var(--callout); }
   .listen-title.playing { background: var(--callout); }
   .listen-title::before { content: "\25B6  "; font-size: 0.85em; }
   .listen-title.playing::before { content: "\25A0  "; }
@@ -1032,7 +531,7 @@
     display: none;
     position: absolute;
     z-index: 9999;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: 'PH Termes', serif;
     font-weight: 700;
     line-height: 1.1;
     padding: calc(2pt * var(--dbg-scale, 1)) calc(5pt * var(--dbg-scale, 1));
@@ -1051,22 +550,12 @@
 
   /* Per-section bbox overlays. Two rectangles per section: the card box
      (the .section's border-box, drawn red) and the content bbox (union of
-     the section's children excluding chrome like .listen-btn/.dbg-badge,
-     drawn green). Each carries an (x, y, w, h) label in poster-local CSS
-     pixels — same coordinate system the `check_poster.py slack` JSON
-     reports, so what you see on screen matches what the staged-fill gate
-     reads. The whole overlay is pointer-events:none so it never blocks
-     audio controls or text selection. */
-  .dbg-bbox {
-    position: absolute; z-index: 9998; pointer-events: none;
-    box-sizing: border-box;
-  }
   .dbg-bbox-card    { border: 2px solid rgba(174,38,34,0.85); }
   .dbg-bbox-content { border: 2px dashed rgba(34,139,34,0.95); }
   .dbg-bbox-figure  { border: 2px dashed rgba(180,120,0,0.95); }
   .dbg-bbox-label {
     position: absolute; left: 0; top: -1.4em;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: 'PH Termes', serif;
     font-size: calc(6pt * var(--dbg-scale, 1)); font-weight: 700; line-height: 1.1;
     padding: calc(1pt * var(--dbg-scale, 1)) calc(3pt * var(--dbg-scale, 1)); border-radius: 2pt; white-space: nowrap;
     color: #fff;
@@ -1125,7 +614,7 @@
   /* P7: two-column compare — Theirs vs Ours. RULE: the rendered block
      MUST be wider than tall (width > height). Each .side max 2-3 short
      lines (≤ ~14 words). If content would push the block taller than
-     wide, use P12 highlight-table or P6 stat-strip instead. */
+     wide, use P12 highlight-table or P14 bento instead. */
   .p-vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.25em; align-items: start; }
   .p-vs .side { padding: 0.4em 0.45em; border-radius: 0.4em; background: #fafafa; border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); }
   .p-vs .side h4 { margin: 0 0 0.2em 0; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
@@ -1207,7 +696,7 @@
     border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
     border-radius: 0.4em;
     padding: 0.12em 0.7em; margin: 0.25em 0;
-    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-family: 'PH Termes', serif;
     font-size: 1.08em; text-align: center; flex-shrink: 0;
   }
   .p-eq .where { display: block; font-family: inherit; font-size: 0.5em; color: var(--muted); margin-top: 0.05em; font-style: italic; }
@@ -1295,227 +784,73 @@
      bottoms stay aligned. OFF during the staged-fill loop, so check_poster.py
      slack/polish measure the natural top-aligned layout and the 0.90 gate
      stays correct. No template CSS hook needed. */
-
-  /* STYLE_CSS hook = the swappable STYLE layer (assets/styles/<style>.css):
-     :root theme vars + .section / .section::before / .section h2 visual
-     treatment, injected LAST so it overrides the portrait base card CSS
-     above. Injected by compose_poster.py (portrait: STYLE axis only).
-     Note: a landscape style's .section padding (32pt) rides fine on the
-     0.90 FULL gate + render-time 0.98 expand. */
-  /* solid.css — the ORIGINAL 'solid' style layer (extracted verbatim).
-   Filled section cards on warm --bg, a thin tinted border, and a top
-   accent stripe (::before); h2 is an accent underline. Injected at the
-   STYLE_CSS hook by compose_poster.py. */
-:root { --fig-img-radius: 4px; --tb-chip-shadow: none; }
-  .section {
-    position: relative;
-    /* Was: solid white. Now: warm off-white from --bg so the card sits on a
-       background that already differs from the surrounding page. Combined with
-       the top accent stripe below, this drops the "wall of white cards" look
-       without breaking layout dimensions (CSS-only, no markup change). */
-    background: var(--bg);
-    /* Border picks up a faint tint of the section accent — sections feel
-       themed without screaming. */
-    border: 1px solid color-mix(in srgb, var(--section-accent, var(--accent)) 18%, #d8d8d4);
-    border-radius: 6px;
-    padding: 32pt;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-    /* Top edge gets a thin accent stripe via overflow-hidden + ::before. The
-       stripe lives INSIDE the border-box (the rounded corners clip it) so it
-       doesn't affect layout dimensions — fill loop measurements still match
-       what check_poster.py reports. */
-    overflow: hidden;
-  }
-  .section::before {
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 4px;
-    /* Slight gradient to add depth. */
-    background: linear-gradient(90deg,
-      var(--section-accent, var(--accent)),
-      color-mix(in srgb, var(--section-accent, var(--accent)) 70%, white));
-    pointer-events: none;
-  }
-  .section h2 {
-    margin: 0 0 0.45em 0;
-    font-size: 60pt;
-    line-height: 1.1;
-    font-weight: 800;
-    color: var(--accent);
-    border-bottom: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
-    padding-bottom: 0.25em;
-  }
-
-
-  /* PORTRAIT STYLE COMPATIBILITY. Shared style files are authored for the
-     wider Landscape canvas. Keep their card grammar while restoring Portrait's
-     tighter spacing and making the titlebar token contract fully effective. */
-  body[data-poster-orientation="portrait"] .titlebar {
-    background: var(--tb-bg, var(--accent-soft));
-    color: var(--tb-fg, var(--text));
-    border: var(--tb-border, none);
-    border-radius: var(--tb-radius, 6px);
-    box-shadow: var(--tb-shadow, none);
-  }
-  body[data-poster-orientation="portrait"] .titlebar h1 {
-    color: var(--tb-title-fg, var(--tb-fg, var(--text)));
-  }
-  body[data-poster-orientation="portrait"] .titlebar .authors,
-  body[data-poster-orientation="portrait"] .titlebar .author-legend,
-  body[data-poster-orientation="portrait"] .titlebar .contact {
-    color: var(--tb-sub-fg, var(--tb-fg, var(--text)));
-  }
-  body[data-poster-orientation="portrait"] .titlebar .logo,
-  body[data-poster-orientation="portrait"] .titlebar .qr-img {
-    background: var(--tb-chip-bg, #fff);
-    box-shadow: var(--tb-chip-shadow, 0 2px 8px rgba(0,0,0,.18));
-  }
-  body[data-poster-orientation="portrait"] .section { padding: 22pt; }
-  body[data-poster-style="simple"] .section { padding: 24pt 18pt 16pt; }
-  body[data-poster-style="left-bar"] .section { padding: 22pt 22pt 22pt 28pt; }
-  body[data-poster-style="legend-frame"] .section { padding: 40pt 22pt 22pt; }
-  body[data-poster-style="framed"] .section h2 {
-    margin-left: -22pt; margin-right: -22pt; padding-left: 22pt; padding-right: 22pt;
-  }
-  body[data-poster-orientation="portrait"] .method-hero .section.method-text {
-    padding: 0; background: none; border: none; border-radius: 0;
-    box-shadow: none; overflow: visible;
-  }
-  /* The Method side-title is structural, not a style banner. Reset Landscape
-     tag/framed treatments and keep a theme-aware contrast pair on the rail. */
-  body[data-poster-orientation="portrait"]
-    .method-hero .section[data-section="method"] > h2 {
-    writing-mode: horizontal-tb;
-    transform: none;
-    align-self: stretch;
-    margin: 0 !important;
-    padding: 8pt 14pt !important;
-    color: var(--method-title-fg) !important;
-    background: var(--method-title-bg) !important;
-    border: 0;
-    border-radius: 6pt;
-    box-shadow: none;
-  }
+  /* Scan-to-Read CSS lives in the chosen assets/scan/<variant>.html partial, composed
+     in at the SCAN_SECTION hook below (the --scan axis: aside | hero | contact |
+     directory | banner | twin | chips). Each partial keeps the .tq / .qr-img contract
+     fit_logos relies on, the empty-tile / no-QR auto-hide, and the v5 mutual-exclusion. */
+  /* WIDE-COLUMN RULE: 3col uses 1/3-width columns (~1.5x the 4-col layouts). A standalone
+     Scan-to-Read block here has far more horizontal room than its little content fills, so it
+     reads as empty — SUPPRESS it in the 3col layout. The QR lived only in this section, so a
+     3col poster intentionally carries NO QR (3col is figure-rich; the QR is secondary). */
+  .section[data-section="scan-to-read"] { display: none !important; }
   </style>
-<script id="paper2poster-composition" type="application/json">{"catalog":{"headers":["pv1","pv2","pv3","pv4","pv5"],"layouts":["full","half"],"styles":["elevated","framed","left-bar","legend-frame","neo-brutal","simple","solid","tag","tinted"],"themes":["blue","burgundy","green","mono","plum","purple","rust","slate","teal"]},"catalog_digest":"f25974508ec5f5797d750e61984ba47d86286d8869f9a1b96c82dc71dfbabfed","requested":{"header":"pv1","layout":"full","math":"katex","orientation":"portrait","scan":"aside","style":"solid","theme":"random"},"resolved":{"header":"pv1","layout":"full","math":"katex","orientation":"portrait","scan":null,"style":"solid","theme":"slate"},"sampler_version":4,"schema_version":"paper2poster.composition.v1","seed_sha256":"a2d3e0b0d383b4a97beec75d551fc5d295e01729f8483048596e7f641569b7e9","seed_source":"argument","variant_combination_space":null,"variant_index":null,"variant_joint_axes":[],"variant_seed_sha256":null}</script>
-<style>.stat-mini { height: auto !important; max-height: none !important; overflow: visible !important; }</style>
 </head>
-<body data-poster-orientation="portrait" data-poster-layout="full" data-poster-style="solid" data-poster-header="pv1" data-poster-theme="slate">
+<body>
 <!-- #poster-stage holds the scaled footprint; the controller IIFE at the end
      of <body> scales .poster (box + content together) to fit the window. -->
 <div id="poster-stage">
 <div class="poster" data-measure-role="poster">
 
-  
-<header class="titlebar pv1" data-section="title" data-header="pv1">
-  <div class="meta-rail" data-section="header-meta">
-    <div class="venue-badge">
-      <a class="vb-link" href="{{VENUE_LINK}}" target="_blank" rel="noopener">
-        <div class="vb-venue">{{VENUE_NAME}}</div>
-        <div class="vb-year">{{VENUE_YEAR}}</div>
-        <div class="vb-tag">{{VENUE_TAG}}</div>
-      </a>
-    </div>
-    </div>
+  {{HEADER}}
 
-  <div class="title-block">
-    <h1>{{TITLE}}</h1>
-    <div class="authors">{{AUTHORS}}</div>
-    <div class="author-legend">{{AUTHOR_LEGEND}}</div>
-    <div class="contact">{{CONTACT}}</div>
-  </div>
-
-  <div class="logo-block institution-rail" data-section="inst-logos">
-    
-    
-    
-    
-  </div>
-
-  
-</header>
-
-
-  
-  
-
-  
   <div class="columns">
-    <div class="col" data-measure-role="column">
-      <div class="section grow" data-section="problem" data-measure-role="card">
-        <h2>Problem </h2>
+
+    <!-- ★ 3-COLUMN figure-rich layout (poster_3col). Wider columns than the 4-col templates →
+         BIGGER figures. Selected when the poster carries > 3 figures .
+         Distribute figures across all three columns; the Method figure card stays the anchor. -->
+
+    <!-- Column 1: Problem, Motivation (+ optional teaser figure). -->
+    <div class="col" data-measure-role="column" >
+      <div class="section" data-section="problem" data-measure-role="card">
+<h2>Problem</h2>
 {{CARD:problem}}
 </div>
-    </div>
-    <div class="col" data-measure-role="column">
       <div class="section grow" data-section="motivation" data-measure-role="card">
-        <h2>Motivation </h2>
+<h2>Motivation</h2>
 {{CARD:motivation}}
 </div>
     </div>
-  </div>
 
-  
-  
-  <div class="method-hero" data-measure-role="column">
-    <div class="section grow" data-section="method" data-measure-skip="true">
-      <h2><span class="method-title-label">Method</span></h2>
-      <div class="method-body">
-        <figure><img src="{{METHOD_FIGURE}}" alt="wide"><figcaption>{{METHOD_CAPTION}}</figcaption></figure>
-        
-        <div class="section method-text" data-section="method-text" data-measure-role="card">
-{{CARD:method-text}}
+    <!-- Column 2 (centerpiece): Method + Method figure + KEY EQUATION. Dataset/Benchmark optional. -->
+    <div class="col" data-measure-role="column" >
+      <div class="section grow" data-section="method" data-measure-role="card">
+<h2>Method</h2>
+<figure><img src="{{METHOD_FIGURE}}" alt="half"><figcaption>{{METHOD_CAPTION}}</figcaption></figure>
+{{CARD:method}}
 </div>
-      </div>
+      
     </div>
-  </div>
 
-  
-  <div class="columns columns--3">
-    <div class="col" data-measure-role="column">
+    <!-- Column 3: Key Results (+ secondary figure), Headline Numbers, Takeaway. -->
+    <div class="col" data-measure-role="column" >
       <div class="section grow" data-section="key-result" data-measure-role="card">
-        <h2>Key Results </h2>
+<h2>Key Results</h2>
 {{CARD:key-result}}
 </div>
-    </div>
-    <div class="col" data-measure-role="column">
-      
-      <div class="section grow" data-section="ablation-study" data-measure-role="card">
-        <h2>Ablation Study </h2>
-{{CARD:ablation-study}}
-</div>
-    </div>
-    <div class="col" data-measure-role="column">
-      <div class="section grow" data-section="headline-numbers" data-measure-role="card">
-        <h2>Headline Numbers</h2>
+      <div class="section" data-section="headline-numbers" data-measure-role="card">
+<h2>Headline Numbers</h2>
 {{CARD:headline-numbers}}
 </div>
-    </div>
-  </div>
-
-  
-  <div class="band-full" data-measure-role="column">
-    <div class="section" data-section="takeaway" data-measure-role="card">
-      <h2>Takeaway </h2>
+      <div class="section" data-section="takeaway" data-measure-role="card">
+<h2>Takeaway</h2>
 {{CARD:takeaway}}
 </div>
+      {{SCAN_SECTION}}
+    </div>
+
   </div>
-
-  
 </div>
 </div>
-
-
-
-
-
-
-
-
 
 <script>
 // Resize each <figure> so its inner <img> fills the figure box edge-to-edge
@@ -1577,8 +912,8 @@
                   && fig.parentElement.classList.contains('method-horizontal');
     if (!inMethodRow && section) {
       const poster = section.closest('.poster');
-      const canvasH = poster ? poster.clientHeight : 4494;
-      const FIG_MIN_RATIO = 0.90;
+      const canvasH = poster ? poster.clientHeight : 3456;
+      const FIG_MIN_RATIO = {{FIG_MIN_RATIO}};
       // HARD floor: a figure never shrinks below FIG_MIN_RATIO fill on its
       // wider axis (width-fill height for non-Method; 24% canvas for Method).
       // NO column cap: a too-tight column OVERFLOWS instead, and the fill loop
@@ -1614,7 +949,7 @@
       const cs = getComputedStyle(cap);
       capH = cap.getBoundingClientRect().height + (parseFloat(cs.marginBottom) || 0);
     }
-    const availH = Math.max(1, budgetH - capH - capGap - 2, inMethod ? 0 : 0.91 * availW / arImg);
+    const availH = Math.max(1, budgetH - capH - capGap - 2);
     // AR-preserving contain fit: start at full width; if too tall, shrink to availH.
     let w = availW, h = w / arImg;
     if (h > availH) { h = availH; w = h * arImg; }
@@ -1690,20 +1025,20 @@
 // to fit the window, in both normal and fullscreen view. This is what makes
 // the on-screen preview match the printed PDF at any window size.
 //
-// The poster lays out at its true fixed canvas (3178x4494px = 33.1x46.8in @96ppi).
-// We compute scale = min(winW/3178, winH/4494) and apply `transform: scale()`
+// The poster lays out at its true fixed canvas (5760x3456px = 60x36in @96ppi).
+// We compute scale = min(winW/5760, winH/3456) and apply `transform: scale()`
 // to .poster, sizing #poster-stage to the scaled footprint so the page centers
 // with no scrollbars. Because the transform scales the rendered element, fonts,
 // padding, figures — everything — shrink as one locked unit; no reflow, so the
 // layout stays pixel-identical to the PDF.
 //
 // Print-safe by construction: under Chromium print emulation the viewport IS
-// 3178x4494, so scale === 1 (identity). render_poster.py / check_poster.py see
+// 5760x3456, so scale === 1 (identity). render_poster.py / check_poster.py see
 // the untransformed canvas and the PDF/PNG export is byte-for-byte unchanged.
 // render_poster.py's own 0.35x thumbnail transform is applied AFTER this (no
 // resize event fires to clobber it), so the PNG is unaffected too.
 (function () {
-  const CANVAS_W = 3178, CANVAS_H = 4494;  // 33.1x46.8in at 96ppi (A0 portrait)
+  const CANVAS_W = 5760, CANVAS_H = 3456;  // 60x36in at 96ppi
   const stage  = document.getElementById('poster-stage');
   const poster = stage && stage.querySelector('.poster');
   if (!stage || !poster) return;

@@ -1,52 +1,293 @@
-"""A poster run directory: its layout, and every read and write of its state.
+"""The poster pack: one poster task's directory, and every read and write of it.
 
-::
+Posters live beside the method figures' projects, not inside them::
 
-    template.html      frozen; each card's body is a {{CARD:<id>}} slot
-    assets/fonts/      the fonts the template names
-    poster_spec.json   frozen: what each card must say (figo.poster.spec)
-    paper.md           frozen: the paper's text, what every card's statement comes from
-    figures/           the paper's figures the cards may show
-    cards/<id>.html    the agent's fragments, the only files it writes
-    levers.json        {card: {lever: value}, "poster": {...}}, set through set_lever
-    poster.html        the page as last composed (for the browser, not the agent)
-    history.json       each round's per-card distance to FULL and state digest
-    revisions/NNN/     each round's fragments, levers, picture, measurements
-    faithfulness.json  the faithfulness reviews (figo.poster.faithful)
-    sessions/<stamp>/  one fill session: prompts, transcript, result
-    poster.pdf         the page as printed
+    <packs>/poster/<name>/
+      pack.json          the task: inputs, the frozen spec's hash, the template
+                         chosen, each session, the outcome
+      input/             the paper (paper.pdf), and brief.json: the user's
+                         answers (figo.ask)
+      extracted/         the paper as text, sections, and pages; made from
+                         input/ or, for a poster of a paper project, a link to
+                         the project's extraction (``project`` in pack.json)
+      notes/             questions.json, brief.md, and the agent's own notes
+      poster_spec.json   frozen at submit: what each card must say (figo.poster.spec);
+                         the harness adds each card's word range at the template step
+      header.json        frozen with it: the titlebar and the Method band
+      figures/           the paper's figures (cropped), the paper project's figo
+                         method figures, the user's logos, the QR tiles
+      previews/<n>/      the template candidates of round n, and previews.json
+      template.html      frozen at the template step; each card's body is a {{CARD:<id>}} slot
+      assets/fonts/      the fonts the template names
+      paper.md           frozen: the paper's text, what every card's statement comes from
+      cards/<id>.html    the fill agent's fragments, the only files it writes
+      levers.json        {card: {lever: value}, "poster": {...}}, set through set_lever
+      poster.html        the page as last composed (for the browser, not the agent)
+      history.json       each round's per-card distance to FULL and state digest
+      revisions/NNN/     each round's fragments, levers, picture, measurements
+      faithfulness.json  the faithfulness reviews (figo.poster.fill.review)
+      sessions/<stamp>-<phase>/  one agent session: prompts, transcript, result
+      poster.pdf         the page as printed
 """
 
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import os
+import re
 import shutil
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from figo import __version__
+from figo.fonts.faces import FONTS_DIR
 from figo.poster import limits
 from figo.poster.compile import POSTER, Levers, card_ids
 from figo.poster.spec import PosterSpec, load_spec
-from figo.utils.io import fresh_dir, write_bytes_atomic, write_json_atomic
+from figo.session.history import sha256
+from figo.utils.clock import now
+from figo.utils.io import (
+    fresh_dir,
+    read_json,
+    write_bytes_atomic,
+    write_json_atomic,
+    write_text_atomic,
+)
+
+META_NAME = "pack.json"
+KIND = "poster"
+# Header placeholders, e.g. {{TITLE}} and {{LOGO_1}}; card slots are {{CARD:<id>}}.
+PLACEHOLDER = re.compile(r"\{\{([A-Z_][A-Z0-9_]*)\}\}")
+# An image placeholder left empty names no file: the tag goes, and the template's
+# own rule hides whatever held it.
+_EMPTY_IMAGE = re.compile(r'<img\b[^>]*\bsrc=""[^>]*>')
+_FONT = re.compile(r"url\('assets/fonts/([^']+)'\)")
 
 
 @dataclass(frozen=True)
 class PosterPack:
     root: Path
 
+    @staticmethod
+    def is_pack(root: Path) -> bool:
+        path = root / META_NAME
+        return path.is_file() and read_json(path).get("kind") == KIND
+
     @classmethod
     def open(cls, root: Path) -> PosterPack:
         """Raises:
-        ValueError: If ``root`` lacks the template or the cards folder."""
+        ValueError: If ``root`` is not a poster pack."""
         root = root.resolve()
-        if not (root / "template.html").is_file() or not (root / "cards").is_dir():
-            raise ValueError(f"not a poster run (no template.html and cards/): {root}")
+        if not cls.is_pack(root):
+            raise ValueError(
+                f"not a poster pack (no {META_NAME} of kind poster): {root}"
+            )
         return cls(root)
 
-    # -- layout ---------------------------------------------------------
+    @classmethod
+    def create(
+        cls, root: Path, *, source: Mapping[str, Any], project_root: Path | None = None
+    ) -> PosterPack:
+        """Lay out a new pack in ``root``, which must not exist.
+
+        Without ``project_root`` the caller extracts the paper into ``input/``
+        and ``extracted/``; with it, ``extracted/`` links to that paper
+        project's extraction, which is reused, not redone.
+        """
+        root = root.resolve()
+        root.mkdir(parents=True)
+        for name in ("input", "notes", "figures"):
+            (root / name).mkdir()
+        meta = {
+            "figo": __version__,
+            "kind": KIND,
+            "created_at": now(),
+            "source": dict(source),
+        }
+        if project_root is None:
+            (root / "extracted").mkdir()
+        else:
+            project_root = project_root.resolve()
+            os.symlink(
+                os.path.relpath(project_root / "extracted", root), root / "extracted"
+            )
+            meta["project"] = os.path.relpath(project_root, root)
+        pack = cls(root)
+        pack.save(meta)
+        return pack
+
+    # -- the task's record ----------------------------------------------
+
+    @property
+    def meta_path(self) -> Path:
+        return self.root / META_NAME
+
+    @property
+    def meta(self) -> dict[str, Any]:
+        return read_json(self.meta_path)
+
+    def save(self, meta: dict[str, Any]) -> None:
+        write_json_atomic(self.meta_path, meta)
+
+    def update(self, **fields: Any) -> None:
+        """Set top-level fields of ``pack.json``."""
+        self.save({**self.meta, **fields})
+
+    @property
+    def project_root(self) -> Path | None:
+        """The paper project this poster reuses, if it was made from one."""
+        project = self.meta.get("project")
+        return (self.root / project).resolve() if project else None
+
+    @property
+    def input_dir(self) -> Path:
+        return self.root / "input"
+
+    @property
+    def paper_pdf(self) -> Path:
+        """The paper the figures are cropped from: the project's, or the pack's own."""
+        return (self.project_root or self.root) / "input" / "paper.pdf"
+
+    @property
+    def status(self) -> str:
+        """``new`` (no spec yet), ``spec_ready``, ``filling``, then the fill's
+        outcome: ``passed`` or ``needs_decision``."""
+        meta = self.meta
+        if (fill := meta.get("fill")) is not None:
+            return "passed" if fill.get("passed") else "needs_decision"
+        if meta.get("template") is not None:
+            return "filling"
+        return "spec_ready" if self.spec_frozen else "new"
+
+    def record_session(self, phase: str, outcome: Mapping[str, Any]) -> None:
+        """Keep one agent session's numbers in ``pack.json``."""
+        stats = outcome.get("planner_stats") or {}
+        entry = {"phase": phase, "at": now(), "elapsed_s": outcome.get("elapsed_s"),
+                 "cost_usd": stats.get("total_cost_usd"), "session": outcome.get("session")}  # fmt: skip
+        self.update(sessions=[*self.meta.get("sessions", []), entry])
+
+    # -- the brief (figo.tools.brief_tools.BriefPack) -------------------
+
+    @property
+    def extracted_dir(self) -> Path:
+        return self.root / "extracted"
+
+    @property
+    def notes_dir(self) -> Path:
+        return self.root / "notes"
+
+    @property
+    def questions_path(self) -> Path:
+        return self.notes_dir / "questions.json"
+
+    @property
+    def answers_path(self) -> Path:
+        return self.root / "input" / "brief.json"
+
+    @property
+    def summary_path(self) -> Path:
+        return self.notes_dir / "brief.md"
+
+    @property
+    def summary(self) -> dict[str, Any]:
+        return self.meta.get("summary") or {}
+
+    @property
+    def spec_path(self) -> Path:
+        return self.root / "poster_spec.json"
+
+    @property
+    def header_path(self) -> Path:
+        return self.root / "header.json"
+
+    @property
+    def spec_frozen(self) -> bool:
+        return self.meta.get("spec") is not None
+
+    def freeze_spec(self, *, by: str) -> str:
+        """Record the spec's and header's hash; from now on both are read-only
+        to the agent, and :meth:`spec_intact` compares with it."""
+        digest = self._spec_digest()
+        self.update(spec={"sha256": digest, "by": by, "frozen_at": now()})
+        return digest
+
+    def spec_intact(self) -> bool:
+        return self.spec_frozen and self._spec_digest() == self.meta["spec"]["sha256"]
+
+    def _spec_digest(self) -> str:
+        return sha256(self.spec_path.read_bytes() + self.header_path.read_bytes())
+
+    def brief_protected(self) -> tuple[Path, ...]:
+        """What the brief session may not write: everything but ``notes/`` and,
+        until frozen, the spec and the header."""
+        frozen = (self.spec_path, self.header_path) if self.spec_frozen else ()
+        return (
+            *frozen,
+            self.meta_path,
+            self.root / "input",
+            self.figures,
+            self.extracted_dir,
+        )
+
+    # -- the template step ----------------------------------------------
+
+    @property
+    def previews_dir(self) -> Path:
+        return self.root / "previews"
+
+    def lay_out(
+        self, page: str, header: Mapping[str, str], words: Mapping[str, tuple[int, int]],
+        fragments: Mapping[str, str], parts: Mapping[str, str | None],
+    ) -> None:  # fmt: skip
+        """Write the fill's inputs from the chosen template: the page with its
+        header filled, its fonts, the paper's text, each card's first fragment,
+        and each card's word range into the spec, which is frozen again.
+
+        Args:
+            page: The composed template (:func:`figo.poster.templates.page`).
+            header: A value for each of its ``{{NAME}}`` placeholders.
+            words: Each card's word range, by card id.
+            parts: The parts it was composed from, kept in ``pack.json``.
+
+        Raises:
+            ValueError: If the header lacks a placeholder of the page.
+        """
+        if missing := set(PLACEHOLDER.findall(page)) - set(header):
+            raise ValueError(f"the header lacks {', '.join(sorted(missing))}")
+        fonts = self.root / "assets" / "fonts"
+        fonts.mkdir(parents=True, exist_ok=True)
+        for name in sorted(set(_FONT.findall(page))):
+            shutil.copyfile(FONTS_DIR / name, fonts / name)
+        page = PLACEHOLDER.sub(lambda m: header[m.group(1)], page)
+        write_text_atomic(self.root / "template.html", _EMPTY_IMAGE.sub("", page))
+        shutil.copyfile(self.extracted_dir / "paper.md", self.root / "paper.md")
+        shutil.rmtree(self.cards_dir, ignore_errors=True)
+        self.cards_dir.mkdir()
+        for card, text in fragments.items():
+            (self.cards_dir / f"{card}.html").write_text(text + "\n", encoding="utf-8")
+        write_text_atomic(self.root / "levers.json", "{}\n")
+        raw = json.loads(self.spec_path.read_text(encoding="utf-8"))
+        for section in raw["sections"]:
+            if section["id"] in words:
+                section["words"] = list(words[section["id"]])
+        write_json_atomic(self.spec_path, raw)
+        self.freeze_spec(by="harness")
+        self.update(template={**parts, "chosen_at": now()})
+
+    def write_qr(self, name: str, link: str) -> str:
+        """A QR tile for ``link`` in ``figures/qr-<name>.png``; its page path."""
+        import segno
+
+        buffer = io.BytesIO()
+        segno.make(link, error="m").save(buffer, kind="png", scale=10, border=2)
+        path = f"figures/qr-{name}.png"
+        write_bytes_atomic(self.root / path, buffer.getvalue())
+        return path
 
     @property
     def cards_dir(self) -> Path:
@@ -61,9 +302,10 @@ class PosterPack:
         """Write the printed page; returns its path."""
         return write_bytes_atomic(self.pdf, data)
 
-    def new_session_dir(self) -> Path:
-        """A fresh ``sessions/<stamp>/`` for one fill session."""
-        folder = fresh_dir(self.root / "sessions", time.strftime("%Y%m%d-%H%M%S"))
+    def new_session_dir(self, phase: str) -> Path:
+        """A fresh ``sessions/<stamp>-<phase>/`` for one agent session."""
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        folder = fresh_dir(self.root / "sessions", f"{stamp}-{phase}")
         folder.mkdir(parents=True)
         return folder
 
@@ -102,8 +344,7 @@ class PosterPack:
         return card_ids(self.template)
 
     def spec(self) -> PosterSpec | None:
-        path = self.root / "poster_spec.json"
-        return load_spec(path) if path.is_file() else None
+        return load_spec(self.spec_path) if self.spec_path.is_file() else None
 
     # -- the agent's state ----------------------------------------------
 

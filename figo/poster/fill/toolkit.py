@@ -8,7 +8,7 @@ writes one response made) and the report comes back with it. Its tools here:
 
 The gate is the latest round's findings: the agent may not stop while any
 remain, up to the base toolkit's refusals or until the round budget is spent.
-Once it passes, the faithfulness review (:mod:`figo.poster.faithful`) reads
+Once it passes, the faithfulness review (:mod:`figo.poster.fill.review`) reads
 the cards against the paper before the agent may stop.
 """
 
@@ -18,15 +18,16 @@ from pathlib import Path
 from typing import Any
 
 from figo.poster import limits
-from figo.poster.faithful import Consult, Faithfulness
-from figo.poster.feedback import (
+from figo.poster.fill.feedback import (
+    FillRound,
     card_view,
     needs_attention,
     poster_view,
     region_view,
     report,
+    run_round,
 )
-from figo.poster.fill import FillRound, run_round
+from figo.poster.fill.review import Consult, Faithfulness
 from figo.poster.pack import PosterPack
 from figo.skills import SkillTools, phase_skills
 from figo.tools.base import ToolResult, tool, tool_error
@@ -34,7 +35,7 @@ from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
 PHASE = "poster-fill"
-SKILLS = Path(__file__).resolve().parent / "skills"
+SKILLS = Path(__file__).resolve().parents[1] / "skills"
 
 
 def skills() -> list[Any]:

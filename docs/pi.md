@@ -1,6 +1,6 @@
 # 在 pi 里用 figo
 
-figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑到选定蓝本；之后用 `/figo-edit <project>` 把蓝本重建成可编辑 SVG。你在这里回答澄清问题、看蓝本候选并挑选，随时可以插话。`figo new` 等命令行子命令照常可用（`figo new`、`figo resume`、`figo edit`、`figo poster fill` 只能由扩展启动，在普通终端里直接跑会被拒绝）。
+figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑到选定蓝本；之后用 `/figo-edit <project>` 把蓝本重建成可编辑 SVG。你在这里回答澄清问题、看蓝本候选并挑选，随时可以插话。`figo new` 等命令行子命令照常可用（`figo new`、`figo resume`、`figo edit`、`figo poster new`、`figo poster resume` 只能由扩展启动，在普通终端里直接跑会被拒绝）。
 
 需求在 2026-11-19 定下：
 - 名字先叫 figo，扩展的命令是 `/figo-paper`；
@@ -43,6 +43,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-paper packs/paper/<项目> --figure "名称"` | 给已有项目加一张图：复用项目根的论文和 `extracted/`，不重新获取或抽取，新建 `figures/fig-<slug>/` 并设为当前 figure。没有 `--figure` 时提示用法 |
 | `/figo-paper packs/paper/<项目>/figures/<figure>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和蓝本过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、下一步） |
 | `/figo-edit <图片 \| 编辑包 \| paper 项目 \| figure pack>` | 以图编辑图（M10，[edit.md](edit.md)）：先问只改图、只转 SVG 还是改完再转。给 paper 项目或 figure pack 时自动取选中的蓝本、把 spec/brief/方法节选复制进 `context/`，直接走重建，不需要 `--svg-only` 或 `--context`。改图时问你改什么，agent 在 `plan` 阶段把要求整理成计划（不清楚就问你，复述和编号区域图给你确认），gpt-image 按计划画一张（没过检查自动重画），你决定保留还是丢弃；可以一轮接一轮改，也能撤销上一次。转 SVG 时由 agent 在 `reconstruct` 阶段照原图还原，全自动，结果在编辑包的 `svg/v<N>/`。独立编辑包在 `packs/edit/<日期>-edit-<名字>/`，就在最新版本上接着改 |
+| `/figo-poster <论文 \| 海报包>` | 做一张论文海报（M11，design §21.3）：论文可以是 PDF、arXiv 编号、LaTeX 工程或 `packs/paper/` 下已有的论文项目（复用抽取和方法图），海报包建在 `packs/poster/<名字>/`。agent 先在 `brief` 阶段问你画布（竖版 A0 或横版）、方法那一格用哪张图（项目里有 Figo 方法图时）和论文里没有的链接，确认大纲后冻结规格；然后用图片选择器给你看 4 张模板预览，挑一张或选 `Show another set` 换一组；最后 `fill` 阶段全自动填满每张卡、过门槛、打印 PDF。给海报包时从停下的那一步接着跑，会先切回它原来的 pi 会话。后面可以跟 `--no-ask`（问题和模板都用推荐） |
 | `/figo-ask <问题>` | 旁路提问：默认用 pi 当前模型立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它。想换更快的模型就设 `FIGO_SIDE_MODEL=provider/model`（也可以只写 model id）；找不到时回退当前模型，note 里会写 `fallback` |
 | `/figo-mode [auto\|manual]` | 回答 figo 的问题：`auto` 直接采用推荐答案，并写一条 `Auto answer: 问题 → 答案`；`manual`（默认）等你回答。footer 一直显示模式：`manual` 是灰色 `⏸ manual mode on (f2 to cycle)`，`auto` 是黄色 `⏵⏵ auto mode on (f2 to cycle)`；`f2` 切换。选 `f2` 是因为 pi 没用它，SSH 下也能传，macOS 上不会像 Option 组合键那样被变成字符（`shift+tab` 已用于 thinking level）。`auto` 不自动执行 decide、archive 或 `/figo-stop`，也不绕过 gate |
 | `/figo-status [pack]` | 看任务在哪：运行中显示阶段、时长、agent cost、gate、最近 3 个事件、等你的问题、下一步和路径；没给 pack 时按当前 run → 当前会话暂停的 pack → 选择器。暂停或完成的 pack 从 `figo status --json` 读，只读，不跑 agent、不生图 |
