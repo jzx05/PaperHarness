@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import random
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from figo.poster import limits
 from figo.poster.compile import SLOT_RE
@@ -181,20 +182,38 @@ def cards(layout: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Parts:
-    """One combination of parts: what :func:`page` composes."""
+    """One combination of parts: what :func:`page` composes.
+
+    ``direction`` is the library layout whose induced look the combination
+    follows, when there is one; ``note`` says why a preferred part fell back.
+    Neither reaches the page.
+    """
 
     layout: str
     style: str
     titlebar: str
     theme: str
     scan: str | None = None
+    direction: str | None = None
+    note: str = ""
 
     def page(self) -> str:
-        return page(**asdict(self))
+        return page(
+            layout=self.layout,
+            style=self.style,
+            titlebar=self.titlebar,
+            theme=self.theme,
+            scan=self.scan,
+        )
 
     def label(self) -> str:
         scan = f" · scan {self.scan}" if self.scan else ""
-        return f"{self.layout} · {self.style} · {self.titlebar} · {self.theme}{scan}"
+        look = f" · look {self.direction}" if self.direction else ""
+        note = f" · {self.note}" if self.note else ""
+        return (
+            f"{self.layout} · {self.style} · {self.titlebar} · {self.theme}"
+            f"{scan}{look}{note}"
+        )
 
 
 def candidates(
@@ -205,6 +224,7 @@ def candidates(
     logos: bool,
     seed: int,
     count: int = 4,
+    prefer: dict[str, dict[str, Any]] | None = None,
 ) -> list[Parts]:
     """``count`` different combinations a poster with these sections can use.
 
@@ -214,6 +234,12 @@ def candidates(
     only the titlebars without a logo zone. Layouts are spread over the set
     first; style, titlebar, theme, and scan block are drawn from ``seed``, so a
     round's set is the same on every run and the next round's differs.
+
+    Args:
+        prefer: Per template layout, the parts an induced look prefers:
+            ``direction``, ``styles``, ``themes``, ``titlebars``
+            (:func:`figo.poster.style.parts.preferences`). A list that is empty
+            or matches nothing falls back to every part, and ``note`` says so.
 
     Raises:
         ValueError: If no layout of the orientation fits the sections.
@@ -230,17 +256,30 @@ def candidates(
     titlebars = [t for t in TITLEBARS[orientation] if logos or t in UNBRANDED_TITLEBARS]
     rng = random.Random(seed)
     out: list[Parts] = []
-    while len(out) < count:
+    # An induced look can leave fewer distinct combinations than ``count``:
+    # stop trying rather than spin, and show the ones there are.
+    for _ in range(count * 50):
+        if len(out) >= count:
+            break
         layout = layouts[len(out) % len(layouts)]
         scan = None
         if orientation == "landscape" and "{{SCAN_SECTION}}" in _layout_text(layout):
             scan = rng.choice(SCANS)
+        wanted = (prefer or {}).get(layout) or {}
+        style_pool = [s for s in wanted.get("styles", []) if s in styles(orientation)]
+        theme_pool = [t for t in wanted.get("themes", []) if t in THEMES]
+        titlebar_pool = [t for t in wanted.get("titlebars", []) if t in titlebars]
+        note = ""
+        if wanted and not (style_pool and theme_pool and titlebar_pool):
+            note = "no library match"
         parts = Parts(
             layout=layout,
-            style=rng.choice(styles(orientation)),
-            titlebar=rng.choice(titlebars),
-            theme=rng.choice(sorted(THEMES)),
+            style=rng.choice(style_pool or styles(orientation)),
+            titlebar=rng.choice(titlebar_pool or titlebars),
+            theme=rng.choice(theme_pool or sorted(THEMES)),
             scan=scan,
+            direction=wanted.get("direction"),
+            note=note,
         )
         if parts not in out:
             out.append(parts)

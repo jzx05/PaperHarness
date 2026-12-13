@@ -11,4 +11,8 @@ that fit a new figure, and the figure task hands them to the image model.
 
 Independent of the figure task: an exemplar is a picture with text, a
 source, and labels.
+
+Beside it, :mod:`.posters` keeps other papers' conference posters under
+``library/poster/``, labeled by orientation, layout, and topic, for the
+poster task.
 """

@@ -166,3 +166,126 @@ def test_the_user_picks_a_template_and_the_fill_prints_the_poster(
     assert summary["gate"] == {"passed": False}
     assert Path(summary["poster"]).is_file()
     assert summary["exports"] == [str(pack.pdf)]
+
+
+def _poster_library() -> None:
+    """Three portrait directions, two posters each, in the temp home's library."""
+    import io
+
+    from PIL import Image
+
+    from figo.library.posters import Poster, PosterLibrary
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (250, 500), "white").save(buffer, format="PNG")
+    png = buffer.getvalue()
+    library = PosterLibrary.default()
+    for layout in ("hero_band", "columns", "rows"):
+        for number in (1, 2):
+            library.add(
+                Poster(
+                    f"{layout}-{number}",
+                    f"Paper {layout} {number}",
+                    "We study a method.",
+                    "portrait",
+                    1000,
+                    2000,
+                    layout=layout,
+                    columns=2,
+                    topics=["generative_learning"],
+                    review="keep",
+                    analysis="**Page structure**: two columns under one title bar.",
+                ),
+                png,
+            )
+    library.save()
+
+
+def _style_set(direction: str) -> dict:
+    ids = [f"{direction}-1", f"{direction}-2"]
+    return {
+        "direction": direction,
+        "ids": ids,
+        "contract": {
+            "palette": [{"hex": "#8f2437", "role": "title bar", "evidence": ids}],
+            "chrome": {"value": "elevated", "evidence": ids},
+            "titlebar": {"value": "band", "evidence": ids},
+            "density": {"value": "balanced", "evidence": ids},
+            "figures": "One wide method figure under its card.",
+        },
+    }
+
+
+def test_the_look_comes_from_the_poster_library_and_guides_the_template(
+    tmp_path: Path, offline, renderer
+) -> None:
+    from figo.ask import Answer
+    from figo.poster import pipeline
+    from figo.poster.pipeline import create_pack
+    from figo.poster.style import contract
+
+    _poster_library()
+    pack = create_pack(_paper(tmp_path))
+    pack.spec_path.write_text(json.dumps(_spec(numbers=["78.8"])), encoding="utf-8")
+    pack.header_path.write_text(json.dumps(HEADER), encoding="utf-8")
+    pack.freeze_spec(by="agent")
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps({
+        "poster-style": [
+            {"tool": "find_posters", "args": {"query": "screening", "layout": "hero_band"}},
+            {"tool": "induce_style", "args": {"sets": [
+                _style_set(direction) for direction in ("hero_band", "columns", "rows")
+            ]}},
+            {"tool": "finish", "args": {"status": "success", "summary": "look kept"}},
+        ],
+        "poster-fill": [
+            {"tool": "render", "args": {"whole_poster": True}},
+            {"tool": "finish", "args": {"status": "success", "summary": "as is"}},
+        ],
+    }), encoding="utf-8")  # fmt: skip
+    offline(script)
+
+    class Asker:
+        def __init__(self) -> None:
+            self.questions = []
+
+        def ask(self, question, *, accepted):
+            self.questions.append(question)
+            return Answer(
+                question.id,
+                question.options[question.recommended],
+                option=question.recommended,
+            )
+
+    asker = Asker()
+    status = pipeline.run(pack, asker=asker, renderer=renderer)
+
+    # One pick per direction, then the template.
+    assert [q.id for q in asker.questions] == [
+        "q-reference-columns",
+        "q-reference-hero-band",
+        "q-reference-rows",
+        "q-template-1",
+    ]
+    assert all(len(q.images) == 2 for q in asker.questions[:3])
+    records = contract.load_style(pack)
+    assert [record["direction"] for record in records] == [
+        "columns",
+        "hero_band",
+        "rows",
+    ]
+    assert all(record["reference"] in record["images"] for record in records)
+    # The look picked the parts: elevated cards, the burgundy theme.
+    chosen = pack.meta["template"]
+    assert chosen["direction"] in ("hero_band", "columns", "rows")
+    assert chosen["style"] == "elevated" and chosen["theme"] == "burgundy"
+    # No logo zone in the titlebar to match the band: the fallback says so.
+    assert chosen["titlebar"] in ("pv6", "pv7") and chosen["note"] == "no library match"
+    shown = json.loads((pack.previews_dir / "1" / "previews.json").read_text())
+    assert all("look" in preview["label"] for preview in shown)
+    # The fill was told the look and may read the reference poster.
+    (prompt,) = pack.root.glob("sessions/*-fill/system_prompt.md")
+    text = prompt.read_text(encoding="utf-8")
+    assert "The look was induced from 2 real posters" in text
+    assert "Reference poster" in text
+    assert status == pack.status == "needs_decision"

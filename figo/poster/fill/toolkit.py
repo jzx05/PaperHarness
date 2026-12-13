@@ -17,7 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from figo.poster import limits
+from figo.poster import SKILLS, limits
 from figo.poster.fill.feedback import (
     FillRound,
     card_view,
@@ -35,7 +35,6 @@ from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
 PHASE = "poster-fill"
-SKILLS = Path(__file__).resolve().parents[1] / "skills"
 
 
 def skills() -> list[Any]:

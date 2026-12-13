@@ -14,7 +14,7 @@ tests/
 │       ├── evaluation/    # 批次、评测、裁判
 │       ├── figure/        # 规格和门槛、两个会话的工具集、流水线（经命令行，用回放 planner）
 │       ├── fonts/         # 字体集和公式
-│       ├── library/       # 范例库的导入、检索、评测
+│       ├── library/       # 范例库和海报库的导入、标注、检索、评测
 │       ├── planner/       # planner、pi 通道（BridgeAsker、PiPlanner）
 │       ├── poster/        # 海报
 │       ├── session/

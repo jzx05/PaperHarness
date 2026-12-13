@@ -37,9 +37,8 @@ from figo.poster.spec import PosterSpec, load_header, load_spec, placeholders
 from figo.session.events import Emit, enter, leave
 from figo.sources.acquire import acquire, extract_paper
 from figo.sources.inputs import classify_input
-from figo.sources.paper import Paper
 from figo.utils.config import packs_dir
-from figo.utils.io import fresh_dir, read_json, write_json_atomic
+from figo.utils.io import fresh_dir, write_json_atomic
 from figo.utils.logging import get_logger
 
 logger = get_logger("poster")
@@ -127,13 +126,29 @@ def run(
     Stops at ``new`` when the brief session ends without a frozen spec; a
     delivered pack is left as it is.
     """
+    from figo.library.posters import PosterLibrary
     from figo.poster.brief.session import brief_session
     from figo.poster.fill.session import fill_session
+    from figo.poster.style.contract import directions, styles_missing
+    from figo.poster.style.references import choose_references
+    from figo.poster.style.session import style_session
 
     if not pack.spec_frozen:
-        brief_session(pack, _paper(pack), asker=asker, events=events)
+        brief_session(pack, pack.paper(), asker=asker, events=events)
         if not pack.spec_frozen:
             return pack.status
+    spec = load_spec(pack.spec_path)
+    library = PosterLibrary.default()
+    offered = directions(library, spec.orientation or "portrait")
+    # The look, from real posters, per library layout; skipped when the library
+    # offers nothing (or a run already has every set).
+    if styles_missing(pack, offered):
+        enter(events, "style")
+        style_session(pack, library, events=events)
+        leave(events, "style")
+        if styles_missing(pack, offered):
+            return pack.status
+    choose_references(pack, asker, events)
     if pack.meta.get("template") is None:
         enter(events, "template")
         choose_template(pack, renderer, asker, events=events)
@@ -158,10 +173,6 @@ def print_page(pack: PosterPack, renderer: Any) -> Any:
     if pdf.pdf is not None:
         pack.save_pdf(pdf.pdf)
     return pdf
-
-
-def _paper(pack: PosterPack) -> Paper:
-    return Paper.from_dict(read_json(pack.extracted_dir / "sections.json"))
 
 
 # ---------------------------------------------------------------------------
@@ -195,12 +206,17 @@ def choose_template(
     values = placeholders(header, qr)
     fragments = first_fragments(spec)
     wide = _aspect(pack.figures / header.method_figure) >= limits.WIDE_METHOD_ASPECT
+    from figo.poster.style.contract import load_style
+    from figo.poster.style.parts import preferences
+
+    prefer = preferences(load_style(pack))
     round_index = 0
     while True:
         round_index += 1
         options = templates.candidates(
             spec.orientation, {s.id for s in spec.sections},
             wide_method=wide, logos=bool(header.logos), seed=round_index,
+            prefer=prefer,
         )  # fmt: skip
         shown = [_preview(pack, renderer, parts, values, fragments, round_index, i)
                  for i, parts in enumerate(options, 1)]  # fmt: skip
@@ -320,6 +336,10 @@ def summary(pack: PosterPack, status: str) -> dict[str, Any]:
             "the brief session ended without a frozen spec; "
             f'`/figo-poster "{pack.root}"` tries again'
         )
+    elif status == "spec_ready":
+        out["next"] = f'`/figo-poster "{pack.root}"` chooses the look, then a template'
+    elif status == "styled":
+        out["next"] = f'`/figo-poster "{pack.root}"` chooses a template from the look'
     elif status in ("passed", "needs_decision"):
         fill = meta["fill"]
         out.update(
