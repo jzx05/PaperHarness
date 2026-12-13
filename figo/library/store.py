@@ -1,6 +1,6 @@
-"""Where exemplars live: ``<home>/library/``, one PNG and one record each.
+"""Where exemplars live: ``<home>/library/paper/``, one PNG and one record each.
 
-    library/
+    library/paper/
       index.json                          every record, the search reads only this
       <topic>/<source>/<name>.png         the figure, under its primary topic
       unlabeled/<source>/<name>.png       a figure with no topic yet
@@ -36,8 +36,14 @@ UNLABELED = "unlabeled"
 
 
 def library_dir() -> Path:
-    """Where the user's library lives: ``<home>/library``."""
+    """Where the user's libraries live: ``<home>/library``, with ``paper/``
+    (method figures, this module) and ``poster/`` (:mod:`figo.library.posters`)."""
     return home_dir() / "library"
+
+
+def paper_dir() -> Path:
+    """Where the exemplar library of method figures lives: ``<home>/library/paper``."""
+    return library_dir() / "paper"
 
 
 #: A person's verdict on a figure; "" until reviewed.
@@ -92,7 +98,7 @@ class Library:
 
     @classmethod
     def default(cls) -> Library:
-        return cls(library_dir())
+        return cls(paper_dir())
 
     def __len__(self) -> int:
         return len(self._items)
