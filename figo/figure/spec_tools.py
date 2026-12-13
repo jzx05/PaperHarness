@@ -30,9 +30,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from figo.ask import Asker, Brief, load_questions
 from figo.figure.pack import Pack
 from figo.figure.prompts import phase_skills
+from figo.figure.research import FetchLog, OwnPaper, research_note
 from figo.figure.spec import FigureSpec, extract_spec_formulas, load_spec
 from figo.figure.style import look_violations
 from figo.figure.web_tools import WebTools
@@ -123,6 +126,7 @@ class SpecTools(Toolkit):
         images: ImageSettings | None = None,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
+        web: httpx.BaseTransport | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -143,7 +147,9 @@ class SpecTools(Toolkit):
             else None
         )
         self.add_tools(iter_tools(PaperTools(paper)))
-        self.add_tools(iter_tools(WebTools(pack)))
+        #: Every search and fetch, the evidence ``submit_spec`` reads.
+        self.research = FetchLog(pack.research_log_path)
+        self.add_tools(iter_tools(WebTools(pack, transport=web, log=self.research)))
         self.add_tools(iter_tools(SkillTools(phase_skills("spec"))))
         self.add_tool(self.submit_spec)
         if self.sketch_hint is not None:
@@ -185,15 +191,24 @@ class SpecTools(Toolkit):
         if problems:
             return tool_error("invalid_spec", "\n".join(problems))
         digest = self.pack.freeze_spec(by="agent")
-        return ToolResult(
-            data={
-                "frozen": True,
-                "sha256": digest,
-                "components": len(spec.components),
-                "relations": len(spec.relations),
-                "groups": len(spec.groups),
-            }
-        )
+        data: dict[str, Any] = {
+            "frozen": True,
+            "sha256": digest,
+            "components": len(spec.components),
+            "relations": len(spec.relations),
+            "groups": len(spec.groups),
+        }
+        # Research is asked for, not required: the note says when it was skipped.
+        note = research_note(self.pack.sources_path, self.research, own=self._own_paper())
+        if note is not None:
+            data["research"] = note
+        return ToolResult(data=data)
+
+    def _own_paper(self) -> OwnPaper:
+        """The paper being drawn, whose own pages are not research."""
+        inputs = self.pack.meta.get("inputs") or {}
+        arxiv = (inputs.get("arxiv") or {}).get("id") or inputs.get("source")
+        return OwnPaper(arxiv=str(arxiv or ""), title=self.pack.paper().title)
 
     @property
     def brief(self) -> Brief | None:

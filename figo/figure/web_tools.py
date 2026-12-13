@@ -31,6 +31,7 @@ import httpx
 from pydantic import Field
 
 from figo.figure.pack import Pack
+from figo.figure.research import MAX_FETCHES, MAX_SEARCHES, FetchLog
 from figo.tools.base import ToolResult, tool, tool_error
 from figo.tools.file_tools import IMAGE_SUFFIXES, FileAccess, png_bytes
 
@@ -159,13 +160,23 @@ class _WebError(Exception):
 
 
 class WebTools:
-    """``web_search`` and ``web_fetch``, writing only under ``notes/web/``."""
+    """``web_search`` and ``web_fetch``, writing only under ``notes/web/``.
+
+    With ``log``, each search and fetch is recorded there (the spec session's
+    evidence, :mod:`figo.figure.research`) and held to the session's budget;
+    the style session looks things up without either.
+    """
 
     def __init__(
-        self, pack: Pack, *, transport: httpx.BaseTransport | None = None
+        self,
+        pack: Pack,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        log: FetchLog | None = None,
     ) -> None:
         self._pack = pack
         self._transport = transport
+        self._log = log
         # The style session may write nowhere else; the web notes are still its
         # own scratch space, so the two are separate policies.
         self._access = FileAccess(
@@ -188,6 +199,14 @@ class WebTools:
             count: How many results per source, 1 to 20.
             kind: 'papers', 'pages', or 'all'.
         """
+        if self._log is not None:
+            if self._log.count("search") >= MAX_SEARCHES:
+                return tool_error(
+                    "search_budget",
+                    f"{MAX_SEARCHES} searches is this session's budget; open the best "
+                    "results you have with web_fetch, or write the spec from them.",
+                )
+            self._log.record("search", query)
         found: dict[str, Any] = {"query": query}
         problems: list[str] = []
         if kind in ("papers", "all"):
@@ -226,6 +245,12 @@ class WebTools:
         """
         if urlparse(url).scheme not in ("http", "https"):
             return tool_error("bad_url", f"not an http or https address: {url}")
+        if self._log is not None and self._log.count("fetch") >= MAX_FETCHES:
+            return tool_error(
+                "fetch_budget",
+                f"{MAX_FETCHES} pages is this session's budget; write the spec from "
+                "what you opened.",
+            )
         try:
             response = self._request(url)
         except _WebError as exc:
@@ -235,6 +260,9 @@ class WebTools:
             return tool_error("too_large", f"{url}: {len(body)} bytes")
         suffix = _suffix(response, url)
         path = self._save(body, name, url, suffix)
+        # Only a page that really came back counts as opened.
+        if self._log is not None:
+            self._log.record("fetch", url)
         data: dict[str, Any] = {
             "url": url,
             "path": str(path),
