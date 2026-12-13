@@ -57,6 +57,8 @@ ABSTRACT_CHARS = 2000
 #: that the columns are counted from the picture, not guessed.
 LABEL_BATCH = 4
 SHEET_CELL = 900
+#: Longest side of the image a poster's analysis is read from, px.
+ANALYSIS_SIDE = 1600
 #: Fewest posters of the asked topic before a search keeps only that topic.
 MIN_IN_TOPIC = 2
 
@@ -354,7 +356,7 @@ def analyze(
 
     def read(poster: Poster) -> str:
         return consult(
-            prompt, {"poster.jpg": library.image_path(poster.id).read_bytes()}
+            prompt, {"poster.jpg": _analysis_image(library.image_path(poster.id))}
         )
 
     done = 0
@@ -374,6 +376,15 @@ def analyze(
                 library.save()
                 done += 1
     return done
+
+
+def _analysis_image(path: Path) -> bytes:
+    """The stored poster as a JPEG at :data:`ANALYSIS_SIDE`, as the figure
+    library sends its figures: enough to read the layout and text, small
+    enough for a model's image limit."""
+    from figo.utils.images import jpeg, scale_png
+
+    return jpeg(scale_png(path.read_bytes(), max_side=ANALYSIS_SIDE))
 
 
 def _analysis_prompt(instructions: str) -> str:
