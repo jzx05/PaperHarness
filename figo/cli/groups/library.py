@@ -28,7 +28,9 @@ ACTIONS = (
     Action("library", "import", ("library", "import"), "add a source's figures",
            (Arg("source", "Which source?", options=SOURCES),
             Arg("--images", "figurebench-dev: its downloaded image folder; ccf-a-2026: "
-                "paperdata's exported folder", required=False)),
+                "paperdata's exported folder", required=False),
+            Arg("--select", "ccf-a-2026: the selection.json of picked figures",
+                required=False)),
            level="confirm", effect="adds the source's figures (a paperdata folder comes "
            "in kept; the others unreviewed)",
            background=True),
@@ -58,6 +60,11 @@ def register(commands: Any) -> None:
         type=Path,
         help="figurebench-dev: the folder of its downloaded images; ccf-a-2026: "
         "paperdata's exported folder (manifest.json and figures/)",
+    )
+    imported.add_argument(
+        "--select",
+        type=Path,
+        help="ccf-a-2026: a review page's selection.json; only its kept figures come in",
     )
     imported.add_argument(
         "--since",
@@ -155,7 +162,7 @@ def _library(args: argparse.Namespace) -> int:
         if args.source == "figurebench-dev":
             added = import_figurebench_dev(library, args.images, since=args.since or "")
         elif args.source == "ccf-a-2026":
-            added = import_paperdata(library, args.images)
+            added = import_paperdata(library, args.images, selection=args.select)
         else:
             added = import_paperbanana_ref(library)
         note = "" if args.source == "ccf-a-2026" else "; review them before use"

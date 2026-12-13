@@ -183,38 +183,62 @@ def _png(data: bytes) -> bytes:
 PAPERDATA_SOURCE = "ccf-a-2026"
 
 
-def import_paperdata(library: Library, folder: Path) -> int:
+def import_paperdata(
+    library: Library, folder: Path, *, selection: Path | None = None
+) -> int:
     """Add a paperdata collection: ``folder/manifest.json`` and its images.
 
     paperdata is a separate project; figo reads only what it exports, never
-    its code. A person picked every figure in the manifest from a larger
-    gallery, so they come in kept. A topic the collector could not tell
-    (``unknown``) is left for :func:`label`. A missing image is skipped.
+    its code. A person picked every figure that comes in, so they come in
+    kept: every figure in the manifest, or with ``selection`` (a review
+    page's ``selection.json``, ``{"kept": [figure id, ...]}``) only those.
+    Papers are keyed by ``paper_id`` (a conference id) or, in older exports,
+    ``arxiv_id``; the method text is the figure's own when it has one. A topic
+    the collector could not tell (``unknown``) is left for :func:`label`. A
+    missing image is skipped.
     """
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    papers = {paper["arxiv_id"]: paper for paper in manifest["papers"]}
+    papers = {
+        paper.get("paper_id") or paper["arxiv_id"]: paper
+        for paper in manifest["papers"]
+    }
+    figures = manifest["figures"]
+    if selection is not None:
+        kept = json.loads(selection.read_text(encoding="utf-8"))["kept"]
+        known = {figure["id"]: figure for figure in figures}
+        if unknown := [fid for fid in kept if fid not in known]:
+            raise ValueError(
+                f"{selection.name} names figures {folder.name} lacks: {unknown[:5]}"
+            )
+        figures = [known[fid] for fid in kept]
     added = 0
-    for figure in manifest["figures"]:
+    for figure in figures:
         path = folder / figure["image"]
         if not path.is_file():
             logger.warning("skipping %s: no image at %s", figure["id"], path)
             continue
-        arxiv = figure["id"].split("/")[1]
-        paper = papers[arxiv]
+        key = figure.get("paper_id") or figure["id"].split("/")[1]
+        paper = papers[key]
         topic = figure.get("topic") or ""
+        method = figure.get("method") or paper.get("method") or ""
         exemplar = Exemplar(
-            id=f"{PAPERDATA_SOURCE}/{arxiv}-fig{figure['number']:02d}",
+            id=f"{PAPERDATA_SOURCE}/{key}-fig{int(figure['number']):02d}",
             paper=paper["title"],
             caption=figure["caption"],
-            text=(paper.get("method") or "")[:TEXT_CHARS],
+            text=method[:TEXT_CHARS],
             topics=[topic] if topic in TOPICS else [],
             origin={
                 "dataset": "paperdata",
                 "venue": paper.get("venue", ""),
-                "arxiv": paper.get("arxiv_url", ""),
+                "arxiv": paper.get("arxiv_url") or "",
                 "license": paper.get("license", ""),
-                "distinctions": figure.get("distinctions") or [],
-                "proceedings": figure.get("proceedings_url") or "",
+                "distinctions": figure.get("distinctions")
+                or paper.get("distinctions")
+                or [],
+                "proceedings": figure.get("proceedings_url")
+                or figure.get("paper_pdf_url")
+                or paper.get("paper_pdf_url")
+                or "",
             },
             review="keep",
         )
