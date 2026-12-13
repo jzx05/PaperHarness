@@ -163,13 +163,16 @@ def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
 def test_the_poster_skills_are_listed_in_their_sessions() -> None:
     from figo.poster.brief.toolkit import PHASE as BRIEF
     from figo.poster.fill.toolkit import PHASE, SKILLS
+    from figo.poster.style.toolkit import PHASE as STYLE
     from figo.skills import phase_skills as skills_for
 
     every = load_skills(SKILLS)
     assert {s.name: s.phases for s in every} == {
         "poster-brief": (BRIEF,),
         "poster-fill": (PHASE,),
+        "poster-style": (STYLE,),
         "poster-writing": (PHASE,),
+        "read-poster": (STYLE,),
     }
     assert all(s.description for s in every)
     assert {s.name for s in skills_for(SKILLS, PHASE)} == {
@@ -177,5 +180,9 @@ def test_the_poster_skills_are_listed_in_their_sessions() -> None:
         "poster-writing",
     }
     assert {s.name for s in skills_for(SKILLS, BRIEF)} == {"poster-brief"}
+    assert {s.name for s in skills_for(SKILLS, STYLE)} == {
+        "poster-style",
+        "read-poster",
+    }
     names = [s.name for d in (SKILLS_DIR, SHARED_DIR, SKILLS) for s in load_skills(d)]
     assert len(names) == len(set(names))

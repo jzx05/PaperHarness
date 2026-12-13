@@ -1,4 +1,5 @@
-"""The labels exemplars are filed under: a topic and a structure.
+"""The labels exemplars are filed under: a topic and a structure; and a
+poster's layout (:data:`POSTER_LAYOUTS`).
 
 **Topics** are PaperBanana-Bench's four categories for now, which its data
 already carries, so importing it needs no topic labeling. A finer set of 17,
@@ -58,3 +59,18 @@ STRUCTURES = {
 assert set(get_args(Topic)) == set(TOPICS) and set(get_args(Structure)) == set(
     STRUCTURES
 )
+
+
+#: How a conference poster is laid out, read from the picture. The ids follow
+#: what the posters of ICLR and ICML 2026 do (2026-12-13): most stack cards in
+#: columns; the rest give the method figure a wide column or a full-width band
+#: (figo's poster layouts ``half`` and ``full``), or read in rows.
+PosterLayout = Literal["columns", "wide_center", "hero_band", "rows", "other"]
+POSTER_LAYOUTS = {
+    "columns": "columns of about equal width, cards stacked in each, read column by column",
+    "wide_center": "one column clearly wider than the others, holding the main figure",
+    "hero_band": "a full-width band, usually the method figure, with columns above or below it",
+    "rows": "horizontal rows of panels across the poster, read row by row",
+    "other": "none of the above",
+}
+assert set(get_args(PosterLayout)) == set(POSTER_LAYOUTS)

@@ -155,14 +155,24 @@ class PosterPack:
 
     @property
     def status(self) -> str:
-        """``new`` (no spec yet), ``spec_ready``, ``filling``, then the fill's
-        outcome: ``passed`` or ``needs_decision``."""
+        """``new``, ``spec_ready``, ``styled`` (the look is set and its reference
+        picked), ``filling``, then the fill's outcome: ``passed`` or
+        ``needs_decision``."""
         meta = self.meta
         if (fill := meta.get("fill")) is not None:
             return "passed" if fill.get("passed") else "needs_decision"
         if meta.get("template") is not None:
             return "filling"
-        return "spec_ready" if self.spec_frozen else "new"
+        if not self.spec_frozen:
+            return "new"
+        # A run whose library offered no directions goes straight to the template.
+        records = (
+            json.loads(self.style_path.read_text(encoding="utf-8"))
+            if (self.style_path.is_file())
+            else []
+        )
+        complete = bool(records) and all("reference" in record for record in records)
+        return "styled" if complete else "spec_ready"
 
     def record_session(self, phase: str, outcome: Mapping[str, Any]) -> None:
         """Keep one agent session's numbers in ``pack.json``."""
@@ -232,6 +242,8 @@ class PosterPack:
             self.root / "input",
             self.figures,
             self.extracted_dir,
+            self.style_path,
+            self.style_dir,
         )
 
     # -- the template step ----------------------------------------------
@@ -288,6 +300,22 @@ class PosterPack:
         path = f"figures/qr-{name}.png"
         write_bytes_atomic(self.root / path, buffer.getvalue())
         return path
+
+    def paper(self):
+        """The project's extraction: ``sections.json`` as a :class:`Paper`."""
+        from figo.sources.paper import Paper
+
+        return Paper.from_dict(read_json(self.extracted_dir / "sections.json"))
+
+    @property
+    def style_path(self) -> Path:
+        """Each direction's set and the look it shares (figo.poster.style)."""
+        return self.root / "style.json"
+
+    @property
+    def style_dir(self) -> Path:
+        """The copied posters, ``<direction>/<n>.jpg``; the user's pick is one."""
+        return self.root / "style"
 
     @property
     def cards_dir(self) -> Path:

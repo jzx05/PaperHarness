@@ -1,4 +1,5 @@
-"""``figo library``: fill, label, read, list, prune, and measure the exemplar library."""
+"""``figo library``: fill, label, read, list, prune, and measure the exemplar library,
+and fill, label, and list the poster library (``figo library poster``)."""
 
 from __future__ import annotations
 
@@ -13,7 +14,10 @@ from figo.cli.output import show, table
 
 SOURCES = ("paperbanana-ref", "figurebench-dev", "ccf-a-2026")
 JUDGE = Arg("--model", "Which judge reads?", source="judge", required=False)
-HELP = {"library": "the exemplar library: list, label, analyze, import, prune, eval"}
+HELP = {
+    "library": "the exemplar library: list, label, analyze, import, prune, eval; "
+    "and the poster library: poster-list, poster-label, poster-analyze, poster-import"
+}
 ACTIONS = (
     Action("library", "list", ("library", "list"),
            "count the figures by source, topic, structure, and review"),
@@ -40,12 +44,28 @@ ACTIONS = (
            "delete a source's figures that were not kept",
            (Arg("source", "Which source?", options=SOURCES),),
            level="confirm", effect="deletes the figures of that source not marked keep"),
+    Action("library", "poster-list", ("library", "poster", "list"),
+           "count the posters by orientation, layout, columns, and topic"),
+    Action("library", "poster-label", ("library", "poster", "label"),
+           "read each unlabeled poster's layout, columns, and topics with the judge",
+           (JUDGE,), level="confirm",
+           effect="one judge question per four unlabeled posters (paid)", background=True),
+    Action("library", "poster-analyze", ("library", "poster", "analyze"),
+           "read how each kept poster is drawn, once, with the judge",
+           (JUDGE,), level="confirm",
+           effect="one judge question per poster not yet read (paid)", background=True),
+    Action("library", "poster-import", ("library", "poster", "import"),
+           "add a paperdata folder's conference posters",
+           (Arg("--images", "paperdata's exported folder"),),
+           level="confirm", effect="adds the folder's posters, kept", background=True),
 )  # fmt: skip
 
 
 def register(commands: Any) -> None:
     library = commands.add_parser(
-        "library", help="the exemplar library: other papers' method figures"
+        "library",
+        help="the libraries: other papers' method figures (paper/) and "
+        "conference posters (poster/)",
     )
     actions = library.add_subparsers(dest="action", required=True)
     imported = actions.add_parser(
@@ -108,6 +128,50 @@ def register(commands: Any) -> None:
         help="delete a source's figures that were not kept (dropped or unreviewed)",
     )
     pruned.add_argument("source", help="e.g. paperbanana-ref")
+    poster = actions.add_parser(
+        "poster", help="the poster library: other papers' conference posters"
+    )
+    poster_actions = poster.add_subparsers(dest="poster_action", required=True)
+    poster_import = poster_actions.add_parser(
+        "import", help="add a paperdata folder's conference posters, kept"
+    )
+    poster_import.add_argument(
+        "--images", type=Path, required=True,
+        help="paperdata's exported folder (manifest.json and figures/)",
+    )  # fmt: skip
+    poster_import.add_argument(
+        "--source", default="ccf-a-2026", help="the id prefix (default: ccf-a-2026)"
+    )
+    poster_label = poster_actions.add_parser(
+        "label", help="read each poster's layout, columns, and topics with the judge"
+    )
+    poster_label.add_argument(
+        "--relabel", action="store_true", help="label every poster again"
+    )
+    poster_label.add_argument(
+        "--model", help="a judge in [[eval.judges]] (default: the first)"
+    )
+    poster_label.add_argument(
+        "--workers", type=int, default=1, help="questions in flight at once"
+    )
+    poster_analyzed = poster_actions.add_parser(
+        "analyze", help="read how each kept poster is drawn, once, with the judge"
+    )
+    poster_analyzed.add_argument(
+        "--id", action="append", help="only this poster (repeatable)"
+    )
+    poster_analyzed.add_argument(
+        "--redo", action="store_true", help="read posters again"
+    )
+    poster_analyzed.add_argument(
+        "--workers", type=int, default=1, help="questions in flight at once"
+    )
+    poster_analyzed.add_argument(
+        "--model", help="a judge in [[eval.judges]] (default: the first)"
+    )
+    poster_actions.add_parser(
+        "list", help="count the posters by orientation, layout, columns, and topic"
+    )
     library.set_defaults(handler=_library)
 
 
@@ -121,6 +185,8 @@ def _consult(model: str | None) -> Any:
 def _library(args: argparse.Namespace) -> int:
     from figo.library.store import Library
 
+    if args.action == "poster":
+        return _posters(args)
     library = Library.default()
     if args.action == "analyze":
         from figo.figure.prompts import SKILLS_DIR
@@ -205,4 +271,50 @@ def _library(args: argparse.Namespace) -> int:
             ]
             parts.append(table(rows, [name, "figures"]))
         show("\n\n".join(parts), {"figures": len(items), **counts})
+    return 0
+
+
+def _posters(args: argparse.Namespace) -> int:
+    from figo.library import posters
+
+    library = posters.PosterLibrary.default()
+    if args.poster_action == "import":
+        added = posters.import_posters(library, args.images, source=args.source)
+        show(f"Imported {added} posters into {library.root}.",
+             {"imported": added, "library": str(library.root)})  # fmt: skip
+    elif args.poster_action == "label":
+        done = posters.label(
+            library, _consult(args.model), relabel=args.relabel, workers=args.workers
+        )
+        waiting = sum(1 for p in library.all() if not p.layout)
+        show(f"Labeled {done} posters; {waiting} still unlabeled.",
+             {"labeled": done, "unlabeled": waiting})  # fmt: skip
+    elif args.poster_action == "analyze":
+        from figo.poster import SKILLS
+        from figo.skills import load_skills, section
+
+        # The poster task's skill says what to read, so the rule lives once.
+        (reader,) = [s for s in load_skills(SKILLS) if s.name == "read-poster"]
+        done = posters.analyze(
+            library,
+            _consult(args.model),
+            section(reader, "Read"),
+            ids=args.id,
+            redo=args.redo,
+            workers=args.workers,
+        )
+        show(f"Read {done} posters.", {"analyzed": done})
+    else:
+        items = library.all()
+        counts = {
+            "orientations": Counter(p.orientation for p in items),
+            "layouts": Counter(p.layout or "unlabeled" for p in items),
+            "columns": Counter(str(p.columns or "unlabeled") for p in items),
+            "topics": Counter(p.topics[0] if p.topics else "unlabeled" for p in items),
+        }
+        parts = [f"**{len(items)} posters**"]
+        for name, counter in counts.items():
+            rows = [{name: key, "posters": n} for key, n in counter.most_common()]
+            parts.append(table(rows, [name, "posters"]))
+        show("\n\n".join(parts), {"posters": len(items), **counts})
     return 0

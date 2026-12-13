@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from figo.ask import Asker, load_questions
-from figo.poster import templates
+from figo.poster import SKILLS, templates
 from figo.poster.pack import PosterPack
 from figo.poster.spec import (
     SECTIONS,
@@ -43,7 +43,6 @@ from figo.tools.file_tools import FileAccess
 from figo.tools.toolkit import Toolkit, Verdict
 
 PHASE = "poster-brief"
-SKILLS = Path(__file__).resolve().parents[1] / "skills"
 #: Questions the harness requires by id (see the module docstring).
 CANVAS_QUESTION = "q-canvas"
 METHOD_QUESTION = "q-method-figure"

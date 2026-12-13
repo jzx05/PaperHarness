@@ -80,6 +80,10 @@ disagreements with documentation instead of assuming either is correct.
   hand-picked list; `index.json` and `<set>/<name>.svg`, written by
   `figo icons curate`); the user's own `<set>/<name>.svg` go there too.
   Committed, like `library/`.
+- `library/`: two committed libraries: `paper/`, the exemplar library of
+  other papers' method figures by topic (`agent_reasoning`, ...), and
+  `poster/`, other papers' conference posters by orientation and layout
+  (`figo/library/`; `figo library` and `figo library poster`).
 - `vendor/drawio/`: draw.io's viewer (Apache-2.0), pinned by SHA-256, which
   draws the draw.io exports for their check; `README.md` says how to update it.
 - `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
@@ -129,8 +133,8 @@ disagreements with documentation instead of assuming either is correct.
   Keys live only in `config.toml` and pi's `~/.pi/agent/models.json`, both
   outside git (`config.example.toml` and `pi/models.example.json` are the
   templates). Since 2026-11-22 the private repository carries the data a
-  collaborator needs: the dev set (`devset/`), the exemplar library
-  (`library/`), evaluation results (they record the judge's model
+  collaborator needs: the dev set (`devset/`), the exemplar and poster
+  libraries (`library/paper/`, `library/poster/`), evaluation results (they record the judge's model
   and route, never its key), favorites (`preferences/`), the packs
   `.gitignore` lists, and the locked environment (`uv.lock`, `docker/pi/`,
   `Dockerfile`). Other packs and `cache/` stay out of git.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from figo.poster import limits
 from figo.poster.compile import ALLOWED_TAGS, template_classes
@@ -20,10 +21,13 @@ def prompts(run: PosterPack) -> tuple[str, str]:
     classes = sorted(
         c for c in template_classes(run.template) if not _INTERNAL_CLASS.match(c)
     )
+    look = _look(run)
     variables = {
         "run": run.root, "cards": ", ".join(run.cards), "rounds": limits.FILL_ROUNDS,
         "classes": ", ".join(classes), "tags": ", ".join(sorted(ALLOWED_TAGS)),
         "figures": ", ".join(sorted(p.name for p in run.figures.glob("*.png"))),
+        "look": look["text"], "direction": look["direction"],
+        "count": look["count"], "reference": look["reference"],
     }  # fmt: skip
     system = {
         "Role": """
@@ -45,6 +49,20 @@ def prompts(run: PosterPack) -> tuple[str, str]:
             'Mark the element that makes each claim with `data-spec-id="<claim id>"`.',
             "The template, the levers file, and `revisions/` are the harness's.",
         ],
+        "Look": [
+            "The look was induced from {{count}} real posters of the `{{direction}}` "
+            "layout and the template already carries it: {{look}} Write to it — how "
+            "much each card says, what leads a bullet — but change no style, and take "
+            "no words, figures, or findings from a poster.",
+            "Reference poster: `{{reference}}`; `read` it when a choice of text is "
+            "unclear."
+            if look["reference"]
+            else "The look was induced from {{count}} real posters of the `{{direction}}` "
+            "layout and the template already carries it: {{look}} Write to it, but "
+            "change no style.",
+        ]
+        if look["text"]
+        else None,
         "Feedback": [
             "After every write to a card, the harness composes the poster, measures it in "
             "the browser, and answers with a report: each card FULL or how many px of "
@@ -89,3 +107,21 @@ def prompts(run: PosterPack) -> tuple[str, str]:
         "\n\n".join([format_prompt(system, variables=variables), catalog(skills())]),
         format_prompt(user, variables=variables),
     )
+
+
+def _look(run: PosterPack) -> dict[str, Any]:
+    """The chosen direction's induced look, for the prompt; empty without one."""
+    from figo.poster.style.contract import load_style
+    from figo.poster.style.parts import look
+
+    records = load_style(run)
+    direction = (run.meta.get("template") or {}).get("direction")
+    record = next((r for r in records if r["direction"] == direction), None)
+    if record is None:
+        return {"text": "", "direction": "", "count": 0, "reference": None}
+    return {
+        "text": look(records, direction),
+        "direction": direction,
+        "count": len(record["ids"]),
+        "reference": record.get("reference"),
+    }

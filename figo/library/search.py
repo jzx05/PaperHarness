@@ -1,4 +1,4 @@
-"""Finding the exemplars that fit a new figure.
+"""Finding the exemplars or posters that fit a new figure or poster.
 
 Text first, then the labels. BM25 scores each exemplar's caption and method
 text against the query (the new figure's summary); exemplars of the asked
@@ -39,8 +39,8 @@ def search_pool(
 ) -> list[Exemplar]:
     """The figures a session may use: reviewed and kept, none from the excluded
     papers (the paper being drawn, so a benchmark run never sees its answer)."""
-    excluded = {_normal(title) for title in exclude_papers if title}
-    return [e for e in library.usable() if _normal(e.paper) not in excluded]
+    excluded = {normal_title(title) for title in exclude_papers if title}
+    return [e for e in library.usable() if normal_title(e.paper) not in excluded]
 
 
 def search(
@@ -66,8 +66,8 @@ def search(
         pool = in_topic if len(in_topic) >= MIN_IN_TOPIC else pool
     # The analysis says how a figure is drawn, so a query may ask for a look
     # ("pale cards with shadows") as well as for a method.
-    documents = [_tokens(f"{e.caption} {e.text} {e.analysis}") for e in pool]
-    scores = _bm25(_tokens(query), documents)
+    documents = [tokens(f"{e.caption} {e.text} {e.analysis}") for e in pool]
+    scores = bm25(tokens(query), documents)
     best = max(scores, default=0.0) or 1.0
     ranked = sorted(
         zip(pool, scores, strict=True),
@@ -86,7 +86,7 @@ def search(
     return text[:limit]
 
 
-def _bm25(query: list[str], documents: list[list[str]]) -> list[float]:
+def bm25(query: list[str], documents: list[list[str]]) -> list[float]:
     if not documents:
         return []
     average = sum(map(len, documents)) / len(documents) or 1.0
@@ -108,10 +108,10 @@ def _bm25(query: list[str], documents: list[list[str]]) -> list[float]:
     return scores
 
 
-def _tokens(text: str) -> list[str]:
+def tokens(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z][a-z0-9-]+", text.lower()) if w not in STOP]
 
 
-def _normal(title: str) -> str:
+def normal_title(title: str) -> str:
     """A title compared ignoring case, punctuation, and a ``.pdf`` suffix."""
     return re.sub(r"[^a-z0-9]+", " ", re.sub(r"\.pdf$", "", title.lower())).strip()

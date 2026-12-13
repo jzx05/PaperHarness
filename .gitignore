@@ -19,7 +19,7 @@ devset/paper2poster/posters/
 /workspaces/
 
 # Shared with collaborators since 2026-11-22 (the repository is private): the
-# dev set (devset/), favorites (preferences/), the exemplar library,
+# dev set (devset/), favorites (preferences/), the libraries (library/),
 # evaluation results, and the packs listed below, which the compiler's
 # regression comes from. Never in git: config.toml (API keys),
 # downloads (cache/), and other packs.

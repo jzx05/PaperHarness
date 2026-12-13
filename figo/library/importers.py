@@ -270,7 +270,7 @@ def label(library: Library, consult: Consult, *, relabel: bool = False) -> int:
         except Exception as exc:  # one failed batch must not cost the others
             logger.warning("labeling %s failed: %s", batch[0].id, exc)
             continue
-        for index, labels in _parse_labels(answer).items():
+        for index, labels in parse_labels(answer).items():
             if index >= len(batch):
                 continue
             exemplar = batch[index]
@@ -366,7 +366,7 @@ def _analysis_prompt(instructions: str) -> str:
     )
 
 
-def _parse_labels(answer: str) -> dict[int, dict]:
+def parse_labels(answer: str) -> dict[int, dict]:
     match = re.search(r"\{.*\}", answer, re.S)
     if not match:
         return {}

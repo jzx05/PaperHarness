@@ -19,6 +19,13 @@ Shared by both phases, at the root:
 The two agent phases:
 
 - :mod:`~figo.poster.brief`: the user's answers, then the frozen spec.
+- :mod:`~figo.poster.style`: each library layout's set of real posters and the
+  look they share, and the user's reference pick.
 - :mod:`~figo.poster.fill`: the cards filled until the gate passes, with the
   faithfulness review (:mod:`~figo.poster.fill.review`).
 """
+
+from pathlib import Path
+
+#: The poster task's skills (``read-poster``, the phases' own).
+SKILLS = Path(__file__).resolve().parent / "skills"
