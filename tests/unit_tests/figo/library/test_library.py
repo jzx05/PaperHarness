@@ -73,7 +73,9 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
         return httpx.Response(200, content=data)
 
     library = Library(tmp_path / "library")
-    added = importers.import_paperbanana_ref(library, transport=httpx.MockTransport(hub))
+    added = importers.import_paperbanana_ref(
+        library, transport=httpx.MockTransport(hub)
+    )
     assert added == 1 and requests[0].endswith(f"{pinned.revision}/{pinned.name}")
     exemplar = library.get("paperbanana-ref/ref_1")
     assert exemplar.topics == ["vision_perception"] and exemplar.paper == "Some Paper"
@@ -186,6 +188,47 @@ def test_a_paperdata_folder_comes_in_kept_with_its_paper(tmp_path) -> None:
     # "unknown" is not a topic: labeling fills it in later.
     assert exemplar.topics == [] and exemplar.origin["distinctions"] == ["Oral"]
     assert library.image_path(exemplar.id).is_file()
+
+
+def test_a_selection_brings_in_only_the_picked_figures_of_a_conference_export(
+    tmp_path,
+) -> None:
+    folder = tmp_path / "posters"
+    (folder / "figures").mkdir(parents=True)
+    for name in ("iclr-1-fig01", "iclr-1-fig02"):
+        (folder / "figures" / f"{name}.png").write_bytes(PNG)
+    paper = {"paper_id": "iclr-1", "title": "Paper Y", "venue": "ICLR 2026",
+             "arxiv_id": None, "arxiv_url": None, "distinctions": ["Poster"],
+             "paper_pdf_url": "https://proceedings.example/y.pdf"}  # fmt: skip
+    figures = [
+        {"id": f"iclr2026/iclr-1/fig0{n}", "paper_id": "iclr-1", "number": str(n),
+         "caption": f"Figure {n}.", "image": f"figures/iclr-1-fig0{n}.png",
+         "topic": "vision_perception", "method": f"Method text {n}."}
+        for n in (1, 2)
+    ]  # fmt: skip
+    manifest = {"papers": [paper], "figures": figures}
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    selection = tmp_path / "selection.json"
+    selection.write_text(
+        json.dumps({"kept": ["iclr2026/iclr-1/fig02"]}), encoding="utf-8"
+    )
+    library = Library(tmp_path / "library")
+
+    assert importers.import_paperdata(library, folder, selection=selection) == 1
+
+    exemplar = Library(library.root).get("ccf-a-2026/iclr-1-fig02")
+    assert exemplar.review == "keep" and exemplar.text == "Method text 2."
+    assert exemplar.topics == ["vision_perception"]
+    assert exemplar.origin["proceedings"] == "https://proceedings.example/y.pdf"
+    assert exemplar.origin["arxiv"] == "" and exemplar.origin["distinctions"] == [
+        "Poster"
+    ]
+    assert [e.id for e in Library(library.root).all()] == [exemplar.id]
+    selection.write_text(
+        json.dumps({"kept": ["iclr2026/iclr-9/fig01"]}), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="iclr-9"):
+        importers.import_paperdata(library, folder, selection=selection)
 
 
 def test_figures_live_under_their_topic_and_move_with_it(tmp_path) -> None:
