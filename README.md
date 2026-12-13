@@ -133,7 +133,7 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 | 数据（都提交了，仓库是私有的） | |
 |---|---|
 | `devset/` | 开发集：figurebench 和 PaperBanana-Bench 的论文 idea 和原图 |
-| `library/` | 范例库：人工审过的别人的方法图和分析 |
+| `library/` | `paper/`：范例库，人工审过的别人的方法图和分析，按主题分文件夹 |
 | `icons/` | 精选图标库（90 个概念，253 个图标） |
 | `packs/paper/`、`packs/edit/` | 新的 paper 项目和独立编辑包；2026-11-26 前的旧 pack 仍在 `packs/` 根目录 |
 | `preferences/` | 收藏的风格参考图（每次运行都发给生图模型）；评测结果会放在 `evaluations/`，基线跑完才有 |

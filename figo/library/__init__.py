@@ -4,8 +4,9 @@ A figure is easier to draw well when the image model sees how related
 papers drew theirs: PaperBanana gives its generator ten retrieved
 references, and swapping its reference pool for a larger one raised its
 score from 4.62 to 7.88 (``research/paperbanana_bench_2026-11.md``). The
-library stores such figures with their caption and method text, labeled
-by topic and structure (:mod:`.taxonomy`); :mod:`.search` finds the ones
+library (``library/paper/``) stores such figures with their caption and
+method text, labeled by topic and structure (:mod:`.taxonomy`);
+:mod:`.search` finds the ones
 that fit a new figure, and the figure task hands them to the image model.
 
 Independent of the figure task: an exemplar is a picture with text, a

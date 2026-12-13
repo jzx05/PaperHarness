@@ -1,11 +1,11 @@
 """Build the review page for the exemplar library.
 
-Reads ``library/index.json`` (PaperBananaBench's reference set and the
+Reads ``library/paper/index.json`` (PaperBananaBench's reference set and the
 figurebench dev set; never the test sets under ``devset/``), and writes
 ``manifest.js`` and one thumbnail per figure next to this file. Each card
 starts from the figure's current ``review`` in the index.
 
-    python library/review/build.py
+    python library/paper/review/build.py
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def main() -> None:
                 "category": ", ".join(record.get("topics") or []),
                 "structure": record.get("structure") or "",
                 "review": record.get("review") or "",
-                # The page sits in library/review/, so the figure is one level up.
+                # The page sits in library/paper/review/, so the figure is one level up.
                 "image": "../" + image.relative_to(LIBRARY).as_posix(),
                 "thumb": thumbnail(record, image),
             }

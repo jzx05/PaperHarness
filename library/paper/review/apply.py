@@ -1,6 +1,6 @@
-"""Write a review page's verdicts into ``library/index.json``.
+"""Write a review page's verdicts into ``library/paper/index.json``.
 
-    python library/review/apply.py selection.json
+    python library/paper/review/apply.py selection.json
 
 ``selection.json`` is what the page's "Save selection.json" button writes. Only
 the ``review`` field of known ids changes; unknown ids are skipped

@@ -213,7 +213,7 @@ def test_screening_counts_text_the_spec_does_not_name() -> None:
 def test_a_run_keeps_its_style_between_spec_and_drawing(
     tmp_path: Path, capsys, isolated_home: Path, offline
 ) -> None:
-    _library(isolated_home / "library")
+    _library(isolated_home / "library" / "paper")
     demo = json.loads((DEMO_DIR / "script.json").read_text(encoding="utf-8"))
     for steps in (demo["spec"], demo["draw"]):
         for step in steps:
