@@ -1,6 +1,6 @@
 ---
 name: web-research
-description: "Search the web for related papers and how their figures draw the method: baselines, the same task, the same data. Use whenever the paper leaves open how something looks or what a baseline contains, before guessing or asking the user."
+description: "Look up how other papers draw the same method, task, and things before writing the brief: the closest prior work or a baseline, and each concrete thing the figure shows. Use it in every spec session, first."
 metadata:
   phases: spec, style
 ---
@@ -12,18 +12,26 @@ papers, especially the baselines it compares with, show how their authors
 drew the same robots, data, and modules, and that is the best guide to a rich,
 recognizable figure.
 
-## When to search
+## What every spec session looks up
 
-- The paper names a baseline or an earlier method the figure shows (a
-  comparison panel, "the original X"): find that paper and look at its
-  method figure.
-- You are unsure how a part looks: the robot, the scene, the sensor, the
-  data (a point cloud, a trajectory, an equivariant feature map).
-- You want a picture idea for the key mechanism and the paper has no figure
-  of it.
+Before writing `notes/brief.md`, every time, even when the paper seems clear:
 
-Do not search for what the paper already states. Search before you ask the
-user a question the web can answer; ask what only the user knows.
+1. **The closest prior work or a baseline.** Find the paper the method builds
+   on or compares with, open its method figure, and look at it: how many
+   parts it draws, what is pictured inside each, how dense it is. This sets
+   the level of detail the image prompts ask for.
+2. **Each concrete thing the figure draws.** A robot, a sensor, a scene, a
+   kind of data (a point cloud, a trajectory, a feature map, a molecule):
+   find one real figure that draws it.
+3. **The key mechanism**, when the paper has no figure of it: one picture
+   idea from a related figure.
+
+Do not search for what the paper already states, and do not take the paper's
+own figure: what counts is how others drew it. Search before you ask the user
+a question the web can answer; ask what only the user knows.
+
+A session has 8 searches and 6 opened pages; choose the queries that answer
+the three points above.
 
 ## How
 
@@ -61,7 +69,12 @@ style contract still cites only the library figures in the set.
 
 ## Done
 
-Every baseline the figure draws has been looked up, every part you were
-unsure how to draw has a picture idea from a real figure or the paper, and
-every web fact the figure uses is in `notes/sources.md` and, if it is
-content, confirmed in the summary.
+`notes/sources.md` cites at least one other paper's figure or page that you
+opened with `web_fetch`; `submit_spec` notes it when none is. If nothing useful
+exists (no network, no related work), add a `## Searched` section that lists
+each query and why its results were not used.
+
+Every baseline the figure draws has been looked up, every concrete thing it
+draws has a picture idea from a real figure or the paper, and every web fact
+the figure uses is in `notes/sources.md` and, if it is content, confirmed in
+the summary.

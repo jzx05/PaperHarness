@@ -133,3 +133,35 @@ def test_fetch_shows_an_image(make_pack) -> None:
 def test_fetch_refuses_a_non_http_url(make_pack) -> None:
     result = WebTools(make_pack()).web_fetch("file:///etc/passwd")
     assert result.data["error"]["code"] == "bad_url"
+
+
+def test_a_logged_session_records_what_it_opened_and_stops_at_its_budget(
+    make_pack,
+) -> None:
+    from figo.figure.research import MAX_FETCHES, MAX_SEARCHES, FetchLog
+
+    pack = make_pack()
+    log = FetchLog(pack.research_log_path)
+    tools = WebTools(
+        pack, transport=_transport(content=PNG, media="image/png"), log=log
+    )
+    for n in range(MAX_SEARCHES):
+        assert "error" not in tools.web_search(f"query {n}").data
+    assert tools.web_search("one more").data["error"]["code"] == "search_budget"
+    for n in range(MAX_FETCHES):
+        assert "error" not in tools.web_fetch(f"https://example.com/f{n}.png").data
+    assert (
+        tools.web_fetch("https://example.com/x.png").data["error"]["code"]
+        == "fetch_budget"
+    )
+    assert log.count("search") == MAX_SEARCHES and log.count("fetch") == MAX_FETCHES
+    assert "https://example.com/f0.png" in log.fetched()
+    # A fetch that failed was never opened.
+    failed = WebTools(
+        make_pack(), transport=_transport(), log=FetchLog(pack.root / "other.jsonl")
+    )
+    assert (
+        failed.web_fetch("https://example.com/missing").data["error"]["code"]
+        == "fetch_failed"
+    )
+    assert FetchLog(pack.root / "other.jsonl").fetched() == set()

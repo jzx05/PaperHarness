@@ -186,6 +186,18 @@ class Pack:
         return self.root / "notes"
 
     @property
+    def sources_path(self) -> Path:
+        """What the spec session took from the web, one line per source
+        (``figo.figure.research``)."""
+        return self.notes_dir / "sources.md"
+
+    @property
+    def research_log_path(self) -> Path:
+        """Every search and fetch of the spec session, written by the web
+        tools only; the agent cannot write the harness state."""
+        return self.state_dir / "research.jsonl"
+
+    @property
     def exemplars_dir(self) -> Path:
         """The library figures chosen for the image requests, copied as sent:
         ``set-<direction>-<n>.png`` (``exemplar-<direction>.png`` in packs made

@@ -334,12 +334,14 @@ def spec_prompts(
         "Rules": [
             "Faithful: every component and relation comes from the paper, the idea, or the "
             "sketch. Invent nothing; use the paper's terms and symbols.",
-            "Look things up: `web_search` finds related papers (OpenAlex) and pages "
-            "(Bing), `web_fetch` opens one and saves it under `notes/web/`, and "
-            "`bash` also has network access. Where the paper leaves open how a part "
-            "or a baseline looks, find related papers and their figures as the "
-            "`web-research` skill says, before guessing or asking. Content taken "
-            "from the web enters the spec only through a confirmed brief.",
+            "Research first, every time: before the brief, look up how others drew "
+            "this method as the `web-research` skill says: the closest prior work or "
+            "a baseline's method figure, and each concrete thing the figure draws. "
+            "`web_search` finds papers (OpenAlex) and pages (Bing); `web_fetch` opens "
+            "one into `notes/web/`; `bash` also has network access. Cite what you "
+            "opened in `notes/sources.md`, or say under `## Searched` which queries "
+            "found nothing usable. Content taken from the web enters the spec only "
+            "through a confirmed brief.",
             "Focused: the spec holds the brief's `Must show` components (usually 5 "
             "to 15); the caption carries its `Supporting` parts. Keep the mechanism "
             "that makes the method new; cut what only labels or decorates.",

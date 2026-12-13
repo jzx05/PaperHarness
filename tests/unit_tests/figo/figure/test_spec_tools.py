@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx
+
 from figo.figure.pack import FigureOptions
 from figo.figure.pipeline import create_pack
 from figo.figure.prompts import spec_prompts
 from figo.figure.spec_tools import SpecTools
 from figo.imagegen import ImageSettings
 from figo.tools.toolkit import MAX_GATE_REFUSALS
+from tests.unit_tests.figo.figure.test_web_tools import PNG
 from tests.unit_tests.helpers import make_pdf, spec_data
 
 
@@ -179,3 +182,49 @@ def test_the_spec_session_gets_a_shell_for_web_research(make_pack, monkeypatch) 
 def test_the_spec_session_registers_the_web_tools(make_pack) -> None:
     toolkit = _toolkit(make_pack())
     assert {"web_search", "web_fetch"} <= set(toolkit.tool_names())
+
+
+def _web(request: httpx.Request) -> httpx.Response:
+    """Any page or figure the spec session opens: a small PNG."""
+    return httpx.Response(200, content=PNG, headers={"content-type": "image/png"})
+
+
+def test_a_spec_without_research_is_frozen_with_a_note(make_pack) -> None:
+    """Research is asked for, not required: the result says it was skipped."""
+    pack = make_pack()
+    accepted = _write(_toolkit(pack), spec_data())
+    assert accepted["frozen"] is True and "web-research" in accepted["research"]
+
+
+def test_an_opened_and_cited_figure_of_another_paper_needs_no_note(make_pack) -> None:
+    pack = make_pack()
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), web=httpx.MockTransport(_web))
+    other = "https://arxiv.org/html/2407.01812v1/fig1.png"
+    _note(toolkit, f"1. EDP — {other} — how the robot is drawn\n")
+    toolkit.execute_tool("web_fetch", {"url": other})
+    accepted = _write(toolkit, spec_data())
+    assert accepted["frozen"] is True and "research" not in accepted
+
+
+def test_the_papers_own_page_or_an_unopened_one_still_gets_the_note(make_pack) -> None:
+    pack = make_pack()
+    toolkit = SpecTools(pack=pack, paper=pack.paper(), web=httpx.MockTransport(_web))
+    title = "-".join(pack.paper().title.lower().split())
+    own = f"https://example.org/{title}.png"
+    toolkit.execute_tool("web_fetch", {"url": own})
+    unopened = "https://arxiv.org/html/2407.01812v1/fig1.png"
+    _note(toolkit, f"1. This paper — {own} — its figure\n2. EDP — {unopened} — robot\n")
+    assert "research" in _write(toolkit, spec_data())
+
+
+def test_a_recorded_fruitless_search_needs_no_note(make_pack) -> None:
+    pack = make_pack()
+    toolkit = _toolkit(pack)
+    _note(toolkit, "## Searched\n\n- tiny loop figure: nothing related (offline)\n")
+    assert "research" not in _write(toolkit, spec_data())
+
+
+def _note(toolkit: SpecTools, text: str) -> None:
+    toolkit.execute_tool(
+        "write_text_file", {"path": "notes/sources.md", "content": text}
+    )

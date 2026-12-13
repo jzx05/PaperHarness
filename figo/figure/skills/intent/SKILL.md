@@ -32,9 +32,10 @@ A guess that would change the figure becomes a question. If the user declines
 to settle it, keep it as an **Assumption** in `notes/brief.md`; never write a
 guessed value into the spec as if the input said it.
 
-A guess the web can settle (how a baseline is built, how a robot or a data
-type is usually drawn) is looked up first, with the `web-research` skill;
-ask the user what only they know.
+Look things up before the questions, with the `web-research` skill: how the
+closest prior work drew the method, and how each concrete thing is usually
+drawn. A guess the web can settle is settled there; ask the user what only
+they know.
 
 ## What to ask
 
