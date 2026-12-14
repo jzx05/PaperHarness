@@ -46,7 +46,7 @@
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
 docker build -t figo .            # 在代理后面：加 --network host --build-arg HTTPS_PROXY=http://<代理>
-cp config.example.toml config.toml                 # 填生图模型和裁判的 key
+cp config.example.toml config.toml                 # 填生图模型和看图模型的 key
 mkdir -p ~/.pi/agent/sessions
 cp -n pi/models.example.json ~/.pi/agent/models.json   # pi 用的模型；apiKey 写成 "$COMMONSTACK_API_KEY" 即从环境变量读
 export COMMONSTACK_API_KEY=<你的 key>              # 建议写进 ~/.bashrc
@@ -114,7 +114,7 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 
 ## 可以接手的活
 
-- **布线避开文字**：编译完剩下的门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/vector/arrows.py`；量这个的编译器回归脚本不在 main 上，在 `experiments` 分支。
+- **布线避开文字**：编译完剩下的门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/vector/arrows.py`。
 - **PPTX 导出**（M7）：python-pptx，SVG 的节点转成形状、边转成连接线，见 [roadmap](docs/roadmap.md#m7-pptx)。
 - **查 `2302.04813`**：三个素材包都停在画图之前，原因不明，见 [diagnose-run 技能](.agents/skills/diagnose-run/SKILL.md)。
 
@@ -137,7 +137,7 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 
 整理过的范例库和海报库以 Hugging Face 数据集发布，由 `figo library export <目录>` 生成。每张图的记录都注明它原本的许可，复用时以该许可为准。
 
-开发集、批量评测和会议论文收集工具 `paperdata` 不在 main 上，在 `experiments` 分支。
+范例库的图来自三个来源：[FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) 的 dev 划分、[PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench) 的 reference 划分，以及 `figo-ref`（从会议论文里挑出的图，从 paperdata 导出的文件夹导入）。`figo library import` 前两个按固定的提交下载，并用 SHA-256 校验（`figo/library/importers.py`、`figo/utils/hub.py`）。
 
 **密钥不在仓库里**：`config.toml` 和 pi 的 `~/.pi/agent/models.json` 都要自己填，模板是 `config.example.toml` 和 `pi/models.example.json`。
 

@@ -66,7 +66,7 @@ figo doctor                               # 逐项自检，缺什么给出修复
 `/figo-pack` 到 `/figo-doctor` 这些命令（`pi/figo/commands.ts`）：
 
 - **命令从 figo 自己的目录生成**：`figo commands` 列出每组的操作、参数、候选从哪来、级别、是否后台（`figo/cli/catalog.py`，各组的定义和命令行写在一起，在 `figo/cli/groups/`）。扩展启动时读一次，按组注册成 `/figo-<组>`；命令行加了操作，pi 里自动有。
-- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、裁判、候选……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。
+- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、看图模型、候选……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。
 - **级别**：只读的直接执行；花钱、耗时、改数据的先弹确认框，写明后果和完整命令，拒绝就不执行。
 - **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，footer 的 figo 行附上它日志的最后一行；`/figo-stop` 能停它。
 - **模型也能用**：`figo_command` 工具让聊天里的模型调用同一套命令（比如你说"看看范例库标了多少"），确认规则一样。画图阶段只开这个阶段自己的工具，不开它。
@@ -152,7 +152,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 
 ## 下一步
 
-- **A（长跑陪伴）**：footer、终端标题、通知、`/figo-status`、Esc 确认和 TUI smoke test；设计稿在 `experiments` 分支的 `docs/superpowers/specs/2026-11-26-pi-long-run.md`。
+- **A（长跑陪伴）**：footer、终端标题、通知、`/figo-status`、Esc 确认和 TUI smoke test。
 - **B（选图原生 UI）**：TUI 的候选图选择器，数字键、预览、`t` 打字、`d` 用推荐；已在 `picker.ts`。
 - **C（pi 原生整合）**：工具行的人话渲染、`FIGO_SIDE_MODEL`、`/figo-ask` 的实际模型标注。
 - **D（交付闭环）**：`/figo-view`、`/figo-export`、`/figo-revise`、`/figo-history`。

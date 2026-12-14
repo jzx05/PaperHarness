@@ -73,7 +73,7 @@ packages locked in `uv.lock`. The image is about 4.5 GB.
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
 docker build -t figo .
-cp config.example.toml config.toml                     # your image-model and judge keys
+cp config.example.toml config.toml                     # your image-model and vision-model keys
 mkdir -p ~/.pi/agent/sessions
 cp -n pi/models.example.json ~/.pi/agent/models.json   # the models pi uses
 docker run --rm -v "$PWD":/work figo figo doctor       # checks every prerequisite and prints fixes
@@ -148,15 +148,13 @@ human and agent contributors follow.
 
 ## Data
 
-The exemplar library takes figures from public sources:
+The exemplar library takes figures from three sources:
 [FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) (its
 dev split), [PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench)
-(its reference split), and a folder of conference papers' figures and posters
-exported by `paperdata` (the collection tool, which lives on the
-`experiments` branch together with the dev sets and the batch evaluation).
-`figo library import` downloads the first
-two at pinned commits, checked by SHA-256 (`figo/library/importers.py`,
-`figo/utils/hub.py`).
+(its reference split), and `figo-ref`, figures picked from conference papers
+and imported from a paperdata-exported folder. `figo library import`
+downloads the first two at pinned commits, checked by SHA-256
+(`figo/library/importers.py`, `figo/utils/hub.py`).
 
 The curated libraries (method figures and posters, labeled and analyzed) are
 published as a Hugging Face dataset, written by `figo library export <folder>`.

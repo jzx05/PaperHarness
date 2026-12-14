@@ -102,7 +102,7 @@ api_key = "..."
 
 ## 还原阶段
 
-把一张图忠实地还原成可编辑的 SVG，风格也沿用原图（2026-11-24 做好，用脚本代替 agent 跑通过，还没在 pi 里真实跑）。代码在 `figo/edit/reconstruct/`：`gate.py`（门槛和逼真度指标）、`prompts.py`（提示词）、`session.py`（会话）、`pipeline.py`（素材包和交付）；方法图那边只开了几个小口子，见下。
+把一张图忠实地还原成可编辑的 SVG，风格也沿用原图（2026-11-24 做好，用脚本代替 agent 跑通过，还没在 pi 里真实跑）。代码在 `figo/edit/reconstruct/`：`gate.py`（门槛和逼真度）、`prompts.py`（提示词）、`session.py`（会话）、`pipeline.py`（素材包和交付）；方法图那边只开了几个小口子，见下。
 
 - **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
 - **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
@@ -146,14 +146,12 @@ api_key = "..."
 - `start_source` 按画布尺寸起空白图；`record_session` 是公开的。
 - 报告认识 `image` 这种输入；`Layout.font` 和三套字体（`figo/fonts/faces.py` 的 `TEXT_FACES`）。
 
-## 逼真度指标
+## 逼真度
 
 还原结束时，代码量五项写进素材包 `pack.json` 的 `fidelity`（`figo.edit.reconstruct.gate.measures`），报告里引用；它们不是门槛的判定：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例、残差占比（渲染图和原图还不一样的格子占全图的比例）；报告里残差写成“第一轮 -> 结束时”。
-
-对一批图跑还原、用裁判模型按“像不像”打分的批量评测（`figo batch`、`figo/evaluation/`）不在 main 上，留在 `experiments` 分支。
 
 ## 顺序
 
 1. 修改阶段：计划会话、gpt-image 改图、贴回、配准、门槛、版本。先验证"生图模型局部修改加贴回"这个关键假设靠不靠谱。
-2. 还原阶段：目标清单、对照工具、`reconstruct-figure` skill、门槛、逼真度指标。
+2. 还原阶段：目标清单、对照工具、`reconstruct-figure` skill、门槛、逼真度。
 3. 修改阶段可以直接用在 `/figo-paper` 交付的图上（先渲染成 PNG）；这就是 M6 计划里的"修订"。

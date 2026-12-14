@@ -10,7 +10,7 @@ ResearchStudio-Reel's mechanisms.
 
 The project was repositioned on 2026-11-10. [docs/design.md](docs/design.md)
 records the decisions, and [docs/roadmap.md](docs/roadmap.md) the milestones
-(M0–M11; M8, the baseline evaluation, is not part of this repository's roadmap). M0–M2.1 are done (foundation, core loop, clarification; the M2
+(M0–M11). M0–M2.1 are done (foundation, core loop, clarification; the M2
 dashboard was deleted on 2026-11-20); M3 is partly done (LaTeX input); M3.5 (the image-model blueprint) and M4
 (style) are built and wait for a confirmed real run.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, testing, and
@@ -71,9 +71,10 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/session/`: revision history, the run record, and the agent-session
   runner (stopping a run is pi's `/figo-stop`; there is no event file or
   stop flag).
-- `figo/judge.py`: the judge, a vision model from `[[judges]]` in
-  `config.toml`, which `figo library label` /
-  `analyze`, `figo library poster label` / `analyze`, and `figo doctor` use.
+- `figo/judge.py`: the judge, the vision model (from `[[judges]]` in
+  `config.toml`) that the libraries use to label and
+  analyze figures (`figo library label` / `analyze`, `figo library poster
+  label` / `analyze`) and that `figo doctor` checks.
 - `figo/cli/`: the `figo` command. Each group in `cli/groups/` holds its
   parsers, handlers (reporting through `cli/output.py`: Markdown, or JSON
   with `--json`), and the actions pi offers (`cli/catalog.py`: level, effect,
@@ -98,10 +99,7 @@ disagreements with documentation instead of assuming either is correct.
   see [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,
   retrieval, roadmap. Docs are written in Chinese.
-- Not here: the experiments (the dev sets, `figo eval`, `figo batch`, the
-  `paperdata` collection tool, the research notes, and the process plans) live
-  on the `experiments` branch, and the ICML paper in its own repository.
-  ResearchStudio-Reel's reference code is not kept; its upstream is
+- ResearchStudio-Reel's reference code is not kept; its upstream is
   <https://github.com/microsoft/ResearchStudio> (MIT). Agent skills live in
   `.agents/skills/` (pi) and `.claude/skills/` (Claude Code).
 
@@ -155,8 +153,7 @@ disagreements with documentation instead of assuming either is correct.
   `tests/e2e_tests` for browser-dependent behavior.
   Never weaken a failing test to make a change pass.
 - Every run gets the full tool set and full observations. This is a
-  goal-oriented tool, not an ablation bench: don't add switches that hide
-  tools or feedback.
+  goal-oriented tool: don't add switches that hide tools or feedback.
 - Keep code lean and readable: modules with one job, plain names, direct
   control flow, no speculative options. Delete what the design no longer
   needs instead of keeping it behind a flag.

@@ -50,7 +50,7 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 | `figo/edit/skills/` | 流程 | `reconstruct-figure`（把图片还原成可编辑 SVG 的取舍） | reconstruct |
 | `figo/poster/skills/` | 流程 | `poster-fill`（按报告补内容或用手段）、`poster-writing`（海报文字怎么写） | poster-fill |
 
-四种版式来自对范例库 298 张参考图的统计（2026-11；当时的研究笔记已不在 main 上，留在 `experiments` 分支），这四种合计占 82%。领域风格同样来自那次统计，按 PaperBanana 的四个主题分别归纳。
+四种版式来自对范例库 298 张参考图的统计（2026-11），这四种合计占 82%。领域风格同样来自那次统计，按 PaperBanana 的四个主题分别归纳。
 
 ## 计划中的技能
 
