@@ -9,8 +9,8 @@ metadata:
 
 The image model draws the blueprint the figure is reproduced from. Every
 request carries fixed rules beside your prompt: draw only the named parts,
-little text, small data pictures, a white and flat look, straight or
-right-angle arrows. The user's preferences add the palette, and
+little text, small data pictures, flat fills and square corners, straight
+or right-angle arrows. The user's preferences add the palette, and
 a style shared by figures of the layout adds the rest of the look. Your prompt
 is the brief: what this figure shows, how it is laid out, and what each part
 is drawn as. Leave the look to the rules and the style.

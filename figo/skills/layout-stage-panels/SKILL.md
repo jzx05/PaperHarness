@@ -17,8 +17,8 @@ fits methods in distinct phases.
   left, in words (letters only if the user asked for them).
 - **Proportions**: panels share a height and a top edge; widths follow their
   content, and the panel holding the key module is the widest.
-- **Color**: one hue per panel, its very light tint as the panel's fill (or
-  white with a dashed border in that hue), reused for the panel's parts.
+- **Color**: one hue per panel, a light tint of it as the panel's fill,
+  reused for the panel's parts.
 - **Flow**: the arrows between panels are few and short, each stage's output
   into the next panel's input; inside a panel, the stage's own flow.
 - **Ends**: a panel may open with the data it takes and close with what it
