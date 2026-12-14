@@ -39,17 +39,17 @@
 
 | 组件 | 职责 | 代码 | 以后 |
 |---|---|---|---|
-| Pipeline | 把一个素材包从输入推到交付；每一步的结果写进 `pack.json`，中断后能接着跑 | `figure/pipeline.py`、`figure/report.py`、`cli/main.py` | M6 修订和变体 |
+| Pipeline | 把一个素材包从输入推到选定的蓝本；每一步的结果写进 `pack.json`，中断后能接着跑。SVG 的起稿、交付和你的决定在 `vector/pipeline.py` | `figure/pipeline.py`、`vector/pipeline.py`、`figure/report.py`、`cli/main.py` | M6 修订和变体 |
 | Pack | 一次任务一个目录：布局、元数据、状态、只读范围 | `figure/pack.py` | M2 并发读写 |
 | Input pipeline | 判断输入是什么；PDF 按节抽文字、每页渲染成图；LaTeX 工程读成章节、图注、作者和图片文件；arXiv 下载和缓存；遮挡运行（`figo new --mask`）时遮住论文里的一块区域，例如它自己的方法图；idea；草图 | `sources/`：`inputs.py`、`acquire.py`、`paper.py`、`tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_pack.py`、`arxiv.py` | M3 的嵌图和 PDF 精确裁图 |
 | Spec | 图规格的字段和校验；冻结后只读 | `figure/spec.py`、`figure/spec_tools.py` | — |
 | Image model | gpt-image（OpenAI 兼容，任意合法尺寸）和 Gemini（比例档位）两种接口；记下出处 | `imagegen.py` | M5 局部素材、透明背景 |
 | Blueprint | 候选：每个模型 × 每个版式方向各出一张，完整提示词存成 txt；OCR 初筛；挑选、以图改图、重画；选定的复制成 `blueprint.png` | `figure/blueprint.py`、`ocr.py` | M4 风格参考图作为输入图 |
-| Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具；细看一块区域的 `compare_region` / `measure_region`；零件（网格、叠层、圆柱）从像素量完画成矢量，`parts` 和 `trace_part` | `figure/layout.py`、`canvas/measure.py`、`figure/compile.py`、`figure/layout_tools.py`、`figure/detail_tools.py`、`figure/parts/` | 测渐变和阴影 |
+| Layout | 蓝本的 scene graph：结构和校验、从像素测样式、编译成初版 SVG、`read_blueprint` / `preview_layout` / `submit_layout` 三个工具；细看一块区域的 `compare_region` / `measure_region`；零件（网格、叠层、圆柱）从像素量完画成矢量，`parts` 和 `trace_part` | `vector/layout.py`、`canvas/measure.py`、`vector/compile.py`、`vector/layout_tools.py`、`vector/detail_tools.py`、`vector/parts/` | 测渐变和阴影 |
 | Session runner | 一次 agent 会话：写下 agent 收到的内容，跑 planner，计算结束时的门槛，写 `result.json` | `session/runner.py`、`session/run_record.py` | — |
 | Planner adapter | 驱动 agent：pi 用事件钩子执行三条强制规则 | `planner/` | — |
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |
-| Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/revision_tools.py`、`figure/object_tools.py`、`figure/gate.py` | M4 图标和评审 |
+| Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本区域对比）、硬门槛、"蓝本 \| 渲染"并排图 | `vector/toolkit.py`、`vector/revision_tools.py`、`vector/object_tools.py`、`vector/gate.py` | M4 图标和评审 |
 | Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/` | M7 PPTX |
 | Storage | 素材包、喜好库、风格库 | `packs/`、`preferences/` | M4 风格库 |
 
@@ -107,7 +107,7 @@ packs/
 
 | 目标 | 位置 |
 |---|---|
-| 新检查 | `figo/canvas/checks.py` 里用 `register_check(name, gate_class)` 注册，再加进 `FIGURE_CHECKS`；要读规格的检查放在 `figure/gate.py` |
+| 新检查 | `figo/canvas/checks.py` 里用 `register_check(name, gate_class)` 注册，再加进 `FIGURE_CHECKS`；要读素材包的检查放在 `vector/gate.py`，重建对照原图的检查放在 `edit/reconstruct/gate.py` |
 | 新 agent 后端 | `figo/planner/` 下实现 `Planner` 和 `from_context`，参照 `figo/planner/pi.py` |
 | 新输入类型 | `figo/sources/`，再在 `figure/pipeline.py` 的 `create_pack` 里接上 |
 | 新风格 | `styles/`（M4 定格式） |

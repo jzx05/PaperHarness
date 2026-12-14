@@ -250,7 +250,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **矢量图标**：`find_icons`、`place_icon`。2026-11-21 起运行时用仓库里的精选库 `icons/`（90 个 AI 方法图常用概念、253 个人工挑的图标），从全库（`figo icons build`，10 套约 3.6 万个，清洗后由浏览器验收）里挑出；`find_icons` 返回编号拼图供 agent 看图挑（design §10）。
 - **生成的图片**：`generate_asset`。gpt-image 要透明背景，其他模型的白底从边缘抠掉；OCR 查出文字就拒绝；裁掉空白边。
 - **出处**：`assets/provenance.json`，报告列出；门槛要求每个 `<image>` 是蓝本裁图、论文原图，或有记录的生成图片。
-- 代码在 `figo/assets/`（图标、去背景、生成、出处，和 figure 任务无关）和 `figure/asset_tools.py`（三个工具）。离线测试覆盖：去背景、图标的清洗和 id 作用域、建库验收（渐变保留、样式丢失被拒）、检索排序、Iconify 来源解析、有字拒绝、工具放置和记录、门槛。
+- 代码在 `figo/assets/`（图标、去背景、生成、出处，和 figure 任务无关）和 `vector/asset_tools.py`（三个工具）。离线测试覆盖：去背景、图标的清洗和 id 作用域、建库验收（渐变保留、样式丢失被拒）、检索排序、Iconify 来源解析、有字拒绝、工具放置和记录、门槛。
 - **没真实跑过**：中转站上 gpt-image 是否认 `background: "transparent"`；生成图片的效果。
 
 ## M10 以图编辑图（计划）

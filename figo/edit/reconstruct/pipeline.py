@@ -30,13 +30,7 @@ from figo.edit.pack import EditPack
 from figo.edit.reconstruct import session
 from figo.edit.reconstruct.gate import corrected
 from figo.figure.pack import FigureOptions, Pack
-from figo.figure.pipeline import (
-    AgentOptions,
-    Emit,
-    deliver,
-    record_session,
-    start_source,
-)
+from figo.figure.pipeline import AgentOptions, Emit
 from figo.figure.spec import load_spec
 from figo.ocr import TextBox, read_text
 from figo.session.history import sha256
@@ -44,6 +38,7 @@ from figo.session.run_record import RunRecord
 from figo.sources.paper import Paper
 from figo.utils.images import image_size
 from figo.utils.io import write_json_atomic, write_text_atomic
+from figo.vector.pipeline import deliver, start_source
 
 
 def svg_pack(edit: EditPack) -> Pack:
@@ -110,6 +105,6 @@ def reconstruct(
 ) -> RunRecord:
     """The reconstruct session, then delivery: exports and the report."""
     record = session.run(pack, agent, renderer, events=events)
-    record_session(pack, record)
+    pack.record_session(record)
     deliver(pack, renderer, record)
     return record

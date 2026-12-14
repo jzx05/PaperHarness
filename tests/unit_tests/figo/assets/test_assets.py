@@ -246,7 +246,7 @@ def test_an_iconify_set_gives_names_aliases_categories_and_its_license() -> None
 def test_the_tools_place_icons_and_pictures_and_record_their_source(
     figure_toolkit, tmp_path: Path, monkeypatch
 ) -> None:
-    from figo.figure import asset_tools
+    from figo.vector import asset_tools
 
     monkeypatch.setattr(asset_tools, "generate_image", _drawn(_shape_png()))
     local = tmp_path / "icons" / "mine"
@@ -305,8 +305,8 @@ def test_a_blueprint_region_is_placed_as_a_known_picture(
 ) -> None:
     import json
 
-    from figo.figure.pipeline import CANVAS_WIDTH, start_source
     from figo.figure.spec import FigureSpec
+    from figo.vector.pipeline import CANVAS_WIDTH, start_source
     from tests.unit_tests.helpers import DEMO_DIR, prepare_blueprint
 
     spec = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))

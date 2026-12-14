@@ -31,7 +31,7 @@ MAX_TEX_JOBS = 6
 TYPESET_SIZE = 10.0
 #: Every id in an embedded fragment starts with ``ph-f<key>-``. The key is that
 #: of the formula and its font set, so the gate can tell a typeset formula from
-#: a hand-drawn imitation by the ids alone (``figo.figure.gate``).
+#: a hand-drawn imitation by the ids alone (``figo.vector.gate``).
 FORMULA_ID_PREFIX = "ph-f"
 
 

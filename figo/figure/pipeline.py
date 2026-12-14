@@ -19,7 +19,7 @@ a run stopped (``docs/design.md`` §5):
    be drawn.
 4. :func:`deliver_blueprint` records the chosen blueprint and writes the
    report; the paper line stops there. Editable SVG is made by ``/figo-edit``'s
-   reconstruction, which reuses :func:`deliver` and the canvas gate.
+   reconstruction (:mod:`figo.vector`).
 """
 
 from __future__ import annotations
@@ -35,16 +35,14 @@ from figo.ask import Asker
 from figo.canvas.render import Renderer
 from figo.figure.blueprint import choose_blueprint, make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
-from figo.figure.export import copy_into_project, export_figure
 from figo.figure.pack import FigureOptions, Pack, Project, figure_dir_name
 from figo.figure.prompts import spec_prompts, style_prompts, with_skills
-from figo.figure.report import write_blueprint_report, write_report
+from figo.figure.report import write_blueprint_report
 from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.spec_tools import SpecTools
 from figo.figure.style import add_reference, parse_reference, preset
 from figo.figure.style_tools import StyleTools
 from figo.fonts import get_font_set, tex_available
-from figo.fonts.faces import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
 from figo.planner.base import Consult, Planner, build_planner
@@ -64,16 +62,8 @@ from figo.utils.io import (
     write_bytes_atomic,
 )
 from figo.utils.logging import get_logger
-from figo.utils.placeholders import substitute_text
 
 logger = get_logger("pipeline")
-
-TEMPLATE = Path(__file__).resolve().parent / "templates" / "blank.svg"
-#: Canvas width in SVG units; the height follows the spec's aspect ratio.
-#: Only proportions matter (the figure is scaled to its printed width), so
-#: any width works; 1200 gives the agent room for detail.
-CANVAS_WIDTH = 1200
-
 
 #: A live event channel: ``emit(type, data, **fields)``; under pi, the bridge's.
 Emit = Callable[[str, Any], None]
@@ -523,7 +513,7 @@ def write_spec(
         )
     finally:
         toolkit.close()
-    record_session(pack, record)
+    pack.record_session(record)
     return record
 
 
@@ -566,7 +556,7 @@ def write_style(
         )
     finally:
         toolkit.close()
-    record_session(pack, record)
+    pack.record_session(record)
     return record
 
 
@@ -593,45 +583,8 @@ def make_blueprint(
     return chosen
 
 
-def start_source(pack: Pack, canvas: tuple[int, int]) -> None:
-    """Start ``figure.svg`` from the blank template on a ``canvas`` of
-    (width, height) units, unless it exists, with the text face installed."""
-    install_fonts(pack.root)
-    if pack.source_path.is_file():
-        return
-    width, height = canvas
-    values = {
-        "canvas_width": width,
-        "canvas_height": height,
-        "font_family": FONT_FAMILY,
-        "font_face": font_face_css(),
-    }
-    template = TEMPLATE.read_text(encoding="utf-8")
-    pack.write_source(substitute_text(template, values, strict=True))
-
-
-def record_session(pack: Pack, record: RunRecord) -> None:
-    """Keep a one-line summary of the session in ``pack.json`` for the report."""
-    verdict = record.verdict or {}
-    summary = {
-        "phase": record.phase,
-        "run_id": record.run_id,
-        "planner": record.planner,
-        # The model asked for, else the one the agent reported using.
-        "model": record.model or record.planner_stats.get("model"),
-        "elapsed_s": record.elapsed_s,
-        "agent": (record.agent_finish or {}).get("status"),
-        "agent_error": record.agent_error,
-        "gate_passed": verdict.get("passed"),
-        "gate_refusals": record.gate_refusals,
-        "cost_usd": record.planner_stats.get("total_cost_usd"),
-        "code": record.code,
-    }
-    pack.update(sessions=[*pack.sessions, summary])
-
-
 # ---------------------------------------------------------------------------
-# Delivery and decision
+# Delivery
 # ---------------------------------------------------------------------------
 
 
@@ -652,83 +605,3 @@ def deliver_blueprint(pack: Pack) -> dict[str, Any]:
     pack.update(result=result)
     write_blueprint_report(pack)
     return result
-
-
-def deliver(pack: Pack, renderer: Renderer, record: RunRecord) -> None:
-    """Export the judged revision, record the result, write the report, and copy if passed."""
-    verdict = record.verdict or {"passed": False, "revision": None}
-    exports, drawio_warnings = export_figure(pack, renderer, verdict["revision"])
-    passed = bool(verdict["passed"])
-    result: dict[str, Any] = {
-        "status": "passed" if passed else "needs_decision",
-        "revision": verdict["revision"],
-        "verdict": verdict,
-        "agent_finish": record.agent_finish,
-        "agent_error": record.agent_error,
-        "gate_refusals": record.gate_refusals,
-        "exports": exports,
-        "drawio_warnings": drawio_warnings,
-        "copied_to": None,
-        "delivered_at": now(),
-    }
-    # Only a figure the gate passed goes into the paper project unasked; any
-    # other waits for the user's decision.
-    if passed and pack.options.copy_to:
-        result["copied_to"] = str(copy_into_project(pack, Path(pack.options.copy_to)))
-    pack.update(result=result)
-    slim_revisions(pack, verdict["revision"])
-    write_report(pack)
-
-
-#: Images a revision stores that its source renders again on demand.
-REVISION_IMAGES = {"render.png", "overlay.png", "compare.png"}
-
-
-def slim_revisions(pack: Pack, delivered: int | None) -> None:
-    """Keep the images of the revisions worth looking back at, and drop the rest.
-
-    A session records a revision for every edit, each with three images
-    (about 1.5 MB): a run of 30 edits left 50 MB. The images serve the agent
-    while it works; afterwards only a few states matter: the session's start,
-    the compiled layout, each state a residual round looked at
-    (:mod:`figo.edit.reconstruct.feedback`), and the delivered and final ones. Every revision keeps its source, scene, and report.
-    """
-    history = pack.history
-    revisions = history.all()
-    if not revisions:
-        return
-    keep = {revisions[0].index, revisions[-1].index}
-    keep |= {r.index for r in revisions if r.action in ("baseline", "submit_layout")}
-    keep |= {entry["revision"] for entry in pack.meta.get("residual_rounds") or []}
-    if delivered is not None:
-        keep.add(delivered)
-    freed = history.prune(REVISION_IMAGES, keep=keep)
-    logger.info("kept the images of %d of %d revisions (%.0f MB freed)",
-                len(keep), len(revisions), freed / 1e6)  # fmt: skip
-
-
-def decide(
-    pack: Pack, choice: str, *, note: str = "", copy_to: Path | None = None
-) -> Path | None:
-    """Record the user's decision on a delivered figure; accepting copies it into the paper project.
-
-    Returns:
-        Where the figure was copied, if it was.
-
-    Raises:
-        ValueError: If nothing was delivered yet.
-    """
-    if not pack.result:
-        raise ValueError(f"{pack.root.name} has no delivered figure to decide on yet")
-    target = copy_to or (Path(pack.options.copy_to) if pack.options.copy_to else None)
-    copied = copy_into_project(pack, target) if choice == "accept" and target else None
-    pack.update(
-        decision={
-            "choice": choice,
-            "note": note,
-            "copied_to": str(copied) if copied else None,
-            "decided_at": now(),
-        }
-    )
-    write_report(pack)
-    return copied

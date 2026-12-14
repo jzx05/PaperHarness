@@ -38,7 +38,7 @@ import re
 from dataclasses import asdict, dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from figo import __version__
 from figo.session.history import RevisionHistory, sha256
@@ -46,6 +46,9 @@ from figo.sources.paper import Paper
 from figo.utils.clock import now
 from figo.utils.config import run_stamp
 from figo.utils.io import fresh_dir, read_json, write_json_atomic, write_text_atomic
+
+if TYPE_CHECKING:
+    from figo.session.run_record import RunRecord
 
 STATE_DIR_NAME = ".figo"
 META_NAME = "pack.json"
@@ -230,7 +233,7 @@ class Pack:
 
     @property
     def figure_drawio_path(self) -> Path:
-        """The figure as a draw.io diagram (:mod:`figo.figure.drawio`)."""
+        """The figure as a draw.io diagram (:mod:`figo.vector.drawio.compile`)."""
         return self.exports_dir / "figure.drawio"
 
     def deliverable(self, suffix: str) -> Path | None:
@@ -524,6 +527,25 @@ class Pack:
         """Whether nothing is left to ask: the spec is frozen and unchanged, and
         the blueprint is chosen. A spec the user edited voids the blueprint."""
         return self.spec_frozen and self.intact("spec") and self.chosen is not None
+
+    def record_session(self, record: RunRecord) -> None:
+        """Keep a one-line summary of the session in ``pack.json`` for the report."""
+        verdict = record.verdict or {}
+        summary = {
+            "phase": record.phase,
+            "run_id": record.run_id,
+            "planner": record.planner,
+            # The model asked for, else the one the agent reported using.
+            "model": record.model or record.planner_stats.get("model"),
+            "elapsed_s": record.elapsed_s,
+            "agent": (record.agent_finish or {}).get("status"),
+            "agent_error": record.agent_error,
+            "gate_passed": verdict.get("passed"),
+            "gate_refusals": record.gate_refusals,
+            "cost_usd": record.planner_stats.get("total_cost_usd"),
+            "code": record.code,
+        }
+        self.update(sessions=[*self.sessions, summary])
 
     def update(self, **fields: Any) -> None:
         """Set top-level metadata fields and write ``pack.json``."""

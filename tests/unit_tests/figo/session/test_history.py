@@ -44,7 +44,7 @@ def test_missing_revisions_and_files(tmp_path: Path) -> None:
 
 
 def test_delivery_keeps_the_images_of_the_revisions_worth_seeing(make_pack) -> None:
-    from figo.figure.pipeline import REVISION_IMAGES, slim_revisions
+    from figo.vector.pipeline import REVISION_IMAGES, slim_revisions
 
     pack = make_pack()
     history = pack.history

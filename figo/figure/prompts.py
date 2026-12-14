@@ -487,28 +487,3 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
     return format_prompt(system, variables=variables), format_prompt(
         user, variables=variables
     )
-
-
-#: The layout format, shown to the reconstruction as one example (blueprint pixels).
-LAYOUT_EXAMPLE = {
-    "nodes": [
-        {"id": "node-image", "box": [40, 300, 260, 220],
-         "lines": ["Input", "image"]},
-        {"id": "node-encoder", "box": [520, 330, 300, 160]},
-    ],
-    "groups": [
-        {"id": "group-encoding", "box": [460, 220, 1100, 420],
-         "title_box": [490, 240, 260, 50]},
-    ],
-    "extras": [{"id": "extra-overview", "box": [880, 40, 260, 120]}],
-    "edges": [
-        {"source": "node-image", "target": "node-encoder",
-         "points": [[300, 410], [520, 410]]},
-        {"source": "group-encoding", "target": "node-caption",
-         "points": [[1560, 430], [1700, 430], [1700, 700]],
-         "label_box": [1710, 540, 180, 40]},
-    ],
-    "labels": [{"id": "label-panel-a", "text": "(a) Training", "box": [40, 40, 300, 50]}],
-    "illustrations": [{"id": "illus-photo", "box": [70, 360, 200, 140],
-                       "inside": "node-image"}],
-}  # fmt: skip

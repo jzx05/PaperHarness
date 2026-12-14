@@ -19,16 +19,17 @@ from figo.edit.reconstruct import PHASE
 from figo.edit.reconstruct.feedback import Residual
 from figo.edit.reconstruct.gate import ReconstructContext, measures
 from figo.edit.reconstruct.prompts import prompts
-from figo.figure.layout import Scale
 from figo.figure.pack import Pack
-from figo.figure.pipeline import CANVAS_WIDTH, AgentOptions, Emit
-from figo.figure.toolkit import FigureToolkit
+from figo.figure.pipeline import AgentOptions, Emit
 from figo.ocr import TextBox, load_ocr
 from figo.session.history import sha256
 from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
 from figo.skills import SkillTools, catalog, phase_skills
 from figo.utils.images import image_size
+from figo.vector.layout import Scale
+from figo.vector.pipeline import CANVAS_WIDTH
+from figo.vector.toolkit import FigureToolkit
 
 #: The figure task's scene checks, then the fidelity checks; the blueprint's
 #: region warnings stay, as hints of what else looks unlike the original.

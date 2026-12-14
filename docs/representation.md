@@ -1,6 +1,6 @@
 # 表示约定
 
-Figo 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph-*` 属性从源码中读出对象结构。2026-11-16 起属性名从 `data-ph-*` 改为 `ph-*`：浏览器和 SVG 解析器都照常读取，但它们不是标准属性，个别编辑器另存时可能丢掉（比如 Inkscape 的某些导出），所以交给 harness 检查的始终是 `figure.svg` 本身。旧素材包里 `data-ph-*` 的图不再被识别。面向 agent 的版本见 `figo/figure/guides/svg_conventions.md`，解析代码在 `figo/canvas/svg.py`。三处必须同步修改。
+Figo 的产物是源代码：方法图是 SVG。harness 依靠少量 `ph-*` 属性从源码中读出对象结构。2026-11-16 起属性名从 `data-ph-*` 改为 `ph-*`：浏览器和 SVG 解析器都照常读取，但它们不是标准属性，个别编辑器另存时可能丢掉（比如 Inkscape 的某些导出），所以交给 harness 检查的始终是 `figure.svg` 本身。旧素材包里 `data-ph-*` 的图不再被识别。面向 agent 的版本见 `figo/vector/guides/svg_conventions.md`，解析代码在 `figo/canvas/svg.py`。三处必须同步修改。
 
 ## 属性
 
@@ -58,17 +58,17 @@ diff 按 id 比较对象，只看对象**自身**的内容：属性、直属文�
 
 ## 蓝本和 layout
 
-- `layout.json` 是蓝本的 scene graph，坐标是蓝本的像素（`[x, y, w, h]`，原点在左上角），结构见 `figo/figure/layout.py`：`nodes`（蓝本画的每个组件一个，含形状和可见文字的分行）、`groups`（含标题框）、`edges`（起点、拐点、箭头尖，虚线，标签框）、`labels`（框外要保留的文字）、`illustrations`（要从蓝本裁出来的插画）。
-- 编译（`figo/figure/compile.py`）把它变成符合本约定的初版 SVG：坐标按"画布 ÷ 蓝本"横纵分别缩放；框贴在描边的中线上（SVG 的描边以几何为中线）；样式从像素里测（`figo/canvas/measure.py`）；公式不进文字，由 `place_formulas` 补。
+- `layout.json` 是蓝本的 scene graph，坐标是蓝本的像素（`[x, y, w, h]`，原点在左上角），结构见 `figo/vector/layout.py`：`nodes`（蓝本画的每个组件一个，含形状和可见文字的分行）、`groups`（含标题框）、`edges`（起点、拐点、箭头尖，虚线，标签框）、`labels`（框外要保留的文字）、`illustrations`（要从蓝本裁出来的插画）。
+- 编译（`figo/vector/compile.py`）把它变成符合本约定的初版 SVG：坐标按"画布 ÷ 蓝本"横纵分别缩放；框贴在描边的中线上（SVG 的描边以几何为中线）；样式从像素里测（`figo/canvas/measure.py`）；公式不进文字，由 `place_formulas` 补。
 - 裁出来的插画是 `<image id="illus-…" href="assets/blueprint/illus-….png" ph-source="blueprint/blueprint.png#xywh=x,y,w,h">`，`ph-source` 记录它来自蓝本的哪个像素区域。
 - 渐变可以用（`<defs>` 里的 `linearGradient`），解析时跳过 `<defs>`，不影响对象结构。`filter` 和 `pattern` 不行：Chromium 打印时会把它们栅格化，PDF 就不再是矢量的。
 - 关系的标签只在 layout 给了 `label_box`（蓝本上有这个标签）时才编译进去。
-- 节点的名字写在哪，照蓝本来（`figo/figure/naming.py`，2026-11-22）：
+- 节点的名字写在哪，照蓝本来（`figo/vector/naming.py`，2026-11-22）：
   - 框里的 OCR 文字有它的名字，就写在框里；
   - layout 的某个 `labels` 在框附近已经写了名字，框里就不再写；
   - 框外附近的 OCR 文字有它的名字，就写成这个节点自己的标注：`<g ph-role="label" ph-owner="节点">`。标注不算节点的文字，不受"字在框内"的检查，箭头也从它旁边经过。
 - 组的标题写成 `ph-role="title"`，归这个组所有。标题不是组的成员，包含检查不管它，因为蓝本常把标题写在面板边框上或者框外。
-- 编译完由浏览器量一遍（`figo/figure/fit.py`）：节点文字比框宽时，把字号缩小到放得下（最多缩到 60%），再挪回框内。编译器没有 Termes 的字宽数据，只能这样补。
+- 编译完由浏览器量一遍（`figo/vector/fit.py`）：节点文字比框宽时，把字号缩小到放得下（最多缩到 60%），再挪回框内。编译器没有 Termes 的字宽数据，只能这样补。
 - 这几条之前，4 个通过门槛的素材包重新编译后一共有 58 个门槛错误；之后是 28 个。剩下的大多要改布线：箭头避开文字、引线避开节点。
 
 ## 图标和生成的图片（M5）

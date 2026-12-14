@@ -3,7 +3,7 @@
 The agent writes ``figure_spec.json`` after reading the inputs and submits it;
 the harness validates it with :class:`FigureSpec`, records its hash, and makes
 it read-only. The draw session must cover it, and the gate checks that it does
-(``figo.figure.gate``):
+(``figo.vector.gate``):
 
 * every component is a node whose SVG ``id`` is the component's ``id`` and
   whose label (``ph-label``, else its own text) is the component's label;
@@ -22,7 +22,7 @@ under its ID or missing, whatever its visible text says.
 The spec holds the content only. The structure (which group holds which
 component, which group zooms into a module) depends on the drawing, so the
 frozen layout decides it once the blueprint is chosen
-(:mod:`figo.figure.structure`).
+(:mod:`figo.vector.structure`).
 """
 
 from __future__ import annotations
