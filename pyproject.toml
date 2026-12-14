@@ -140,6 +140,8 @@ banned-module-level-imports = [
 "figo/cli/{main,output}.py" = ["T20"]
 # The LaTeX reader is itself pylatexenc's use site; figo imports it lazily.
 "figo/sources/latex.py" = ["TID253"]
+# The web server is FastAPI's use site; `figo web` imports it lazily.
+"figo/web/server.py" = ["TID253"]
 # Tests and one-off scripts run with their extras installed and print to the
 # terminal.
 "{tests,examples,preferences}/**" = ["TID253", "T20"]
