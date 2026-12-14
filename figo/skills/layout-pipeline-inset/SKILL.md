@@ -2,7 +2,7 @@
 name: layout-pipeline-inset
 description: Pipeline-with-inset layout, a main flow with the novel module opened up in a larger inset. Use when the novelty sits in one module and the paper states its internals, whether writing the image prompt or tracing the blueprint.
 metadata:
-  phases: spec, draw, reconstruct
+  phases: spec, reconstruct
 ---
 
 # Layout: pipeline with an inset

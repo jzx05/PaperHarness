@@ -158,7 +158,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 
 ### G. 旧路径
 
-旧格式的 `packs/<YYYYMMDD>-<slug>/` 仍可读取；`pipeline.draw`、视觉评审和导出代码保留给旧 pack；`reconstruct` 复用其中的编译、门槛和导出机制，但 `/figo-paper` 不再调用。旧 pack 的 `/figo-export`、`figo decide` 等命令仍按原逻辑工作；新的 `blueprint_ready` pack 没有 `exports/`，`/figo-export` 会报没有交付图。
+旧格式的 `packs/<YYYYMMDD>-<slug>/` 仍可读取。绘图会话（`pipeline.draw`）和视觉评审在 2026-12-14 删除；编译、门槛和导出机制留给 `reconstruct` 用。旧 pack 的 `/figo-export`、`figo decide` 等命令仍按原逻辑工作；新的 `blueprint_ready` pack 没有 `exports/`，`/figo-export` 会报没有交付图。
 
 ## 5. 外部依赖总表
 

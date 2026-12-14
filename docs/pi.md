@@ -127,7 +127,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 - **交付命令**（D）：`figo view` 只读地把当前 `figure.svg` 渲染成 `.figo/view.png`；`/figo-view` 把这张图贴进对话。`/figo-export` 调已有的 `figo export` 重写交付文件。`/figo-revise` 用 pi 的编辑器打开 `figure_spec.json`，保存后问是否重跑；重跑仍走 `pipeline.adopt_user_spec`，校验失败就报错，校验通过就丢掉旧蓝本和画图。`/figo-history` 只列未归档 pack，详情走 `/figo-status`。
 - **通知**：扩展在 TUI 里发终端通知；只在等你回答（manual）、失败、完成时发，auto 自动答掉的问题和用户主动 stop 不发。`/figo-notify off` 关掉；RPC 模式不发，避免污染 JSON stdout。
 - **`/figo-status`**：运行中直接读扩展内存（阶段、时长、agent cost、最近 3 个事件、等待的问题），暂停或完成的 pack 调只读的 `figo --json status <pack>`（`figo/cli/groups/figure.py`）。cost 只算 planner/agent，不含图片模型。
-- **视觉评审也走 pi**（2026-11-19 起）：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看渲染图和 spec，最多 5 轮。每轮的意见作为一条记录显示在对话里，花费计入 `/figo-status` 和结束 summary。评审只有 pi 提供。
+- **看图咨询走 pi**：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看图回答：`/figo-edit` 修改阶段的看图检查、海报的忠实性审查都用它。花费计入 `/figo-status` 和结束 summary。只有 pi 提供。（2026-11-19 起原来也给方法图的视觉评审用，评审已于 2026-12-14 删除。）
 
 ## 语音听写（pi-voice）
 

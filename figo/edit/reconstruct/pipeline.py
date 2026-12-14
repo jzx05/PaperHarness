@@ -12,7 +12,8 @@ it. What differs from a figure task is what the figure answers to:
   with the spec's spelling and keeps the OCR's in ``ocr``;
 - the gate: the figure task's scene checks plus :mod:`figo.edit.reconstruct.gate`
   (every line written, every object in its place, no region missing);
-- no visual review: the original, not a reviewer's taste, is the standard;
+- once the gate passes, residual rounds (:mod:`figo.edit.reconstruct.feedback`)
+  point at what still looks unlike the original: it, not taste, is the standard;
 - the skills listed for the ``reconstruct`` phase, here and in the figure task.
 
 It asks the user nothing: the image decides every question. The session

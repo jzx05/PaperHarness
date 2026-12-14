@@ -4,7 +4,7 @@ Figo 把 agent 和环境之间的契约收窄成一件事：**判定一律由 to
 
 2026-11-25 起，planner 只剩 `pi`：`figo/planner/pi.py`，扩展与 figo 通过子进程的 stdin、stdout 通信。Claude Code、Codex、DeepSeek Harness 三个后端和 `scripted`（离线重放后端）都已删除；测试离线跑时用一个只存在于 `tests/` 的假 planner（`tests/unit_tests/fake_planner.py`）和一个假扩展通道，不占产品代码。原因见 [design.md](design.md) §19。
 
-一次运行有两个 agent 会话：规格会话和绘图会话（见 [architecture.md](architecture.md)），每个会话都新建一个 planner。所有 planner 都不设轮数、时长、花费上限，会话只在 agent 自己结束时停（design §5）。
+`/figo-paper` 有两个 agent 会话：规格会话和风格会话；可编辑 SVG 由 `/figo-edit` 的重建会话画（见 [architecture.md](architecture.md)）。每个会话都新建一个 planner。所有 planner 都不设轮数、时长、花费上限，会话只在 agent 自己结束时停（design §5）。
 
 ## planner
 
@@ -15,7 +15,7 @@ Figo 把 agent 和环境之间的契约收窄成一件事：**判定一律由 to
 - **通道**：扩展与 figo 通过子进程的 stdin、stdout 通信，每行一个 JSON 对象；工具注册成 pi 的原生工具，领域说明替换本阶段的系统提示词。细节见 [pi.md](pi.md)。
 - **不在 pi 里**：这几个命令都标了 `runs_in_pi`，在普通终端里（stdin 是 TTY）直接跑会被拒绝，提示去 pi 里用对应的斜杠命令。
 - **提问**：由用户在 pi 的对话框里回答（`BridgeAsker`）；`--no-ask` 取推荐答案（`DefaultAsker`）。
-- **视觉评审**：`PiPlanner.consultant()` 开一次性的评审会话，扩展用 pi 当前选中的模型看渲染图。
+- **看图咨询**：`PiPlanner.consultant()` 开一次性的咨询会话，扩展用 pi 当前选中的模型看图回答（修改阶段的看图检查、海报的忠实性审查）。
 - **运行记录**：`result.json` 里的 `model` 来自 planner 报告的统计（`planner_stats`）。
 
 ## 三条强制规则

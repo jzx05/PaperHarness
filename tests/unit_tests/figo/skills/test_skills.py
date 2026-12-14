@@ -8,7 +8,6 @@ import pytest
 
 from figo.figure.prompts import SKILLS_DIR, phase_skills, with_skills
 from figo.skills import CATALOG_CHARS, SHARED_DIR, SkillTools, catalog, load_skills
-from tests.unit_tests.helpers import GOOD
 
 
 def _skill(root: Path, name: str, phases: str, body: str = "Body.") -> None:
@@ -80,9 +79,7 @@ def test_duplicate_skill_names_are_rejected(tmp_path: Path, monkeypatch) -> None
         skills.phase_skills(task, "spec")
 
 
-def test_the_figure_skills_are_listed_in_their_sessions(
-    make_pack, figure_toolkit
-) -> None:
+def test_the_figure_skills_are_listed_in_their_sessions(make_pack) -> None:
     from figo.figure.spec_tools import SpecTools
 
     every = load_skills(SKILLS_DIR) + load_skills(SHARED_DIR)
@@ -92,7 +89,6 @@ def test_the_figure_skills_are_listed_in_their_sessions(
         assert skill.phases and set(skill.phases) <= {
             "spec",
             "style",
-            "draw",
             "reconstruct",
         }, skill.name
     assert {s.name for s in phase_skills("spec")} >= {
@@ -109,12 +105,10 @@ def test_the_figure_skills_are_listed_in_their_sessions(
         "read-exemplar",
         "web-research",
     ]
-    assert {"trace-blueprint", "place-icons"} <= {s.name for s in phase_skills("draw")}
     # One mechanism for every backend: the catalog in the prompt, read_skill to load.
-    assert "- `trace-blueprint`:" in with_skills("SYSTEM", "draw")
+    assert "- `intent`:" in with_skills("SYSTEM", "spec")
     pack = make_pack()
     assert "read_skill" in SpecTools(pack=pack, paper=pack.paper()).tool_names()
-    assert "read_skill" in figure_toolkit(GOOD).tool_names()
 
 
 def test_the_intent_skill_requires_a_source_for_every_spec_field() -> None:
@@ -125,9 +119,10 @@ def test_the_intent_skill_requires_a_source_for_every_spec_field() -> None:
 
 
 def test_the_icon_skill_reads_the_concepts_it_searches_by() -> None:
+    from figo.edit.reconstruct import session as reconstruct
     from figo.skills import SkillTools
 
-    tools = SkillTools(phase_skills("draw"))
+    tools = SkillTools(reconstruct.skills())
     concepts = tools.read_skill("place-icons", "references/concepts.md").data["text"]
     assert "| frozen | frozen, snowflake" in concepts
 

@@ -1,4 +1,4 @@
-"""The figure toolkit: the environment the draw session works in.
+"""The figure toolkit: the environment the reconstruction session works in.
 
 ``FigureToolkit`` turns a pack into an observable, judged environment:
 
@@ -6,7 +6,7 @@
   and measures it, the checks run, and the render, ID overlay, scene, and
   report are stored, with the blueprint and the render side by side
   (``compare.png``) once a blueprint was chosen.
-* Before the layout is frozen, the draw session reads the blueprint and
+* Before the layout is frozen, the session reads the blueprint and
   writes ``layout.json`` (:mod:`figo.figure.layout_tools`);
   ``submit_layout`` compiles the first ``figure.svg``, and only then may the
   agent edit it. Every tool that changes the source ends with a capture,
@@ -53,13 +53,10 @@ from figo.figure.layout_tools import LayoutTools, bind_frozen_layout
 from figo.figure.object_tools import ObjectTools
 from figo.figure.pack import Pack
 from figo.figure.parts.tools import PartTools
-from figo.figure.prompts import phase_skills
-from figo.figure.review import Review, Reviewer
 from figo.figure.revision_tools import RevisionTools
 from figo.figure.spec import FigureSpec
 from figo.imagegen import ImageModel
 from figo.session.history import Revision
-from figo.skills import SkillTools
 from figo.sources.paper import Paper, PaperTools
 from figo.tools.base import ToolResult, iter_tools
 from figo.tools.file_tools import FileAccess
@@ -90,8 +87,8 @@ class Measurement:
     error_kind: str | None = None
 
 
-#: A last word once the gate has passed, in place of the visual review (a
-#: reconstruction's residual rounds): the latest render (PNG) and its revision
+#: A last word once the gate has passed (a reconstruction's residual rounds,
+#: :mod:`figo.edit.reconstruct.feedback`): the latest render (PNG) and its revision
 #: number -> a message that sends the agent back, or ``None`` to let it stop.
 Critic = Callable[[bytes, int], str | None]
 
@@ -109,7 +106,6 @@ class FigureToolkit(Toolkit):
         render_scale: float = 2.0,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
-        reviewer: Reviewer | None = None,
         icons: IconLibrary | None = None,
         asset_model: ImageModel | None = None,
         checks: Sequence[str] | None = None,
@@ -164,12 +160,8 @@ class FigureToolkit(Toolkit):
             model=asset_model,
         )
         self.add_tools(iter_tools(assets))
-        #: Visual review rounds before the agent stops (``answer_review``).
-        self.review = Review(pack, reviewer)
-        #: Asked instead of the visual review once the gate passes, when set.
+        #: The last word once the gate passes (:data:`Critic`), when set.
         self.critic = critic
-        self.add_tools(iter_tools(self.review))
-        self.add_tools(iter_tools(SkillTools(phase_skills("draw"))))
         if pack.blueprint_path.is_file():
             layout = LayoutTools(self)
             self.add_tools(iter_tools(layout))
@@ -411,15 +403,13 @@ class FigureToolkit(Toolkit):
         return self.check_context.spec
 
     def critique(self) -> str | None:
-        """The critic's word on the latest render, or else the visual review,
-        once the gate has passed."""
+        """The critic's word on the latest render, once the gate has passed."""
         latest = self.history.latest()
-        if latest is None or "render.png" not in latest.files:
+        if self.critic is None or latest is None or "render.png" not in latest.files:
             return None
-        render = self.history.read_bytes(latest.index, "render.png")
-        if self.critic is not None:
-            return self.critic(render, latest.index)
-        return self.review.critique(render, self.spec, latest.index)
+        return self.critic(
+            self.history.read_bytes(latest.index, "render.png"), latest.index
+        )
 
     def verdict(self) -> Verdict:
         """The hard gate on the current source.

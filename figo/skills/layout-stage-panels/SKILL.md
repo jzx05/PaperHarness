@@ -2,7 +2,7 @@
 name: layout-stage-panels
 description: Stage-panels layout, two to four side-by-side framed panels, one per stage or part of the method. Use when the method has distinct stages or parts, whether writing the image prompt or tracing the blueprint.
 metadata:
-  phases: spec, draw, reconstruct
+  phases: spec, reconstruct
 ---
 
 # Layout: stage panels

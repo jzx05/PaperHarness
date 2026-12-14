@@ -86,10 +86,7 @@ def toolkit_for(
         check_context=ReconstructContext(base_dir=pack.root, lines=lines),
         critic=Residual(pack, canvas_of(size)),
     )  # fmt: skip
-    toolkit.add_tool(SkillTools(skills()).read_skill, replace_existing=True)
-    # No visual review: the original is the standard. Once the gate passes,
-    # the residual rounds point at what still looks unlike it instead.
-    toolkit.remove_tools(["answer_review"])
+    toolkit.add_tool(SkillTools(skills()).read_skill)
     return toolkit
 
 

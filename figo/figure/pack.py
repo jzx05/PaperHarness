@@ -507,11 +507,6 @@ class Pack:
         return self.meta.get("summary") or {}
 
     @property
-    def review_rounds(self) -> list[dict[str, Any]]:
-        """The visual review's rounds (``figure.review``), oldest first."""
-        return list((self.meta.get("review") or {}).get("rounds") or [])
-
-    @property
     def sessions(self) -> list[dict[str, Any]]:
         """One record per agent session, in order."""
         return list(self.meta.get("sessions") or [])

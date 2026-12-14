@@ -56,7 +56,7 @@
 
 - 区域外不再单独检查：贴回只取计划里的区域，区域外的像素一定是原图的。
 - 前两项是规则检查，看图模型只补规则查不了的部分：只在规则检查都通过后才问它，所以它推翻不了规则的失败；它没给出判定、漏答某一处，也算不过。用模型做门槛判定是"环境判断"原则的例外，只限这一项，原因是"计划有没有做到"没有规则可查。
-- 看图模型复用 M4 视觉评审的 `consult`（pi 当前的模型），不另配。
+- 看图模型用 pi 的 `consult`（pi 当前的模型），不另配。
 - 不过关就用同一份计划重画，最多重试 2 次。还是不过关时，问你：仍然保留（问题里写明第一条失败原因）、丢弃（推荐）、**按失败原因重新计划**（新一轮，要求里附上上次的复述和每条失败原因），或者直接输入纠正（新一轮，要求里附上你的纠正）。
 
 ### 保存
@@ -106,10 +106,10 @@ api_key = "..."
 
 - **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
 - **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
-- **会话**：一个 agent 阶段 `reconstruct`，全自动，不问你，也没有视觉评审（原图就是标准，评审看"好不好看"只会推着 agent 去改原图的设计）。agent 照原图写 `layout.json`（节点、分组、连线、裁图，和 `/figo-paper` 一样），`submit_layout` 从像素量出颜色、轮廓、圆角、字号、线宽，编译出 `figure.svg`，再精修。工具能自动可靠提取的只有文字，所以框和线由 agent 写，漏没漏靠下面的区域对比查。
+- **会话**：一个 agent 阶段 `reconstruct`，全自动，不问你，也没有评审（原图就是标准，评审看"好不好看"只会推着 agent 去改原图的设计）。agent 照原图写 `layout.json`（节点、分组、连线、裁图，和 `/figo-paper` 一样），`submit_layout` 从像素量出颜色、轮廓、圆角、字号、线宽，编译出 `figure.svg`，再精修。工具能自动可靠提取的只有文字，所以框和线由 agent 写，漏没漏靠下面的区域对比查。
 - **上下文**：如果编辑包来自 paper 项目，`context/` 里有 `figure_spec.json`、`brief.md`、`method.md`；reconstruct 和 revise 的计划会话都能读。它只用来理解小模块和标签，不能补组件、改布局或覆盖 blueprint。
 - **按规格纠正错字**（2026-12-14）：blueprint 仍是唯一标准，只有文字例外。生图模型常写错字，而规格是你确认过的，所以 `context/figure_spec.json` 存在时，冻结 `target.json` 前由代码逐行比对（`figo.edit.reconstruct.gate.corrected`）：整行和某个规格文字（标题、组件和分组标签、关系标签）的编辑距离大于 0、不超过 `recall_edits` 的预算，并且严格比其他规格文字都近，才改成规格的拼写，原文记在这一行的 `ocr` 字段。不到 3 个字母的行、带行内公式的规格文字不纠正；两个规格文字一样近时不纠正。`ocr.json` 保持 OCR 原样。纠正由代码在冻结时定，不交给 agent 判断，所以提示词、技能和门槛读的是同一份目标。只比整行，规格文字被拆成两行写时不纠正。
-- **残差轮**（2026-12-14，`figo/edit/reconstruct/feedback.py`）：门槛通过、agent 要结束时，把最新渲染图和原图逐格比较（`figo.canvas.regions.compare`，和区域检查同一套网格），把还不一样的区域（缺了、多了、颜色不同）按大小取前 3 个交回 agent，让它 `compare_region` 看、`measure_region` 量，再改；只是字形或原图纹理造成的差别可以不管。出现下面任一情况就停：没有区域；已发了 3 轮；这一轮的残差占比比上一轮降不到 10%；agent 在同一个修订上再次结束（它判定都是噪声）。每一轮（含停止的那轮）记进 `pack.json` 的 `residual_rounds`（修订号、残差占比、区域），结束时的残差占比记进 `fidelity.residual_share`，所以一次运行就能看出残差轮前后的差别。原图不动；它接在方法图任务的 `critique()` 上（`FigureToolkit` 的 `critic` 参数），取代还原里本来就没有的视觉评审。
+- **残差轮**（2026-12-14，`figo/edit/reconstruct/feedback.py`）：门槛通过、agent 要结束时，把最新渲染图和原图逐格比较（`figo.canvas.regions.compare`，和区域检查同一套网格），把还不一样的区域（缺了、多了、颜色不同）按大小取前 3 个交回 agent，让它 `compare_region` 看、`measure_region` 量，再改；只是字形或原图纹理造成的差别可以不管。出现下面任一情况就停：没有区域；已发了 3 轮；这一轮的残差占比比上一轮降不到 10%；agent 在同一个修订上再次结束（它判定都是噪声）。每一轮（含停止的那轮）记进 `pack.json` 的 `residual_rounds`（修订号、残差占比、区域），结束时的残差占比记进 `fidelity.residual_share`，所以一次运行就能看出残差轮前后的差别。原图不动；它接在门槛通过后的 `critique()` 上（`FigureToolkit` 的 `critic` 参数）。
 - **字体**：`layout.json` 的 `font` 选整张图的字体：`serif`（Termes，像 Times）、`sans`（Arimo，像 Arial）、`sans-modern`（Inter）。编译时换字体，按各自的大写字母高度（字体文件里读出来的 0.662、0.688、0.728）换算字号；draw.io 导出也跟着写 Times New Roman、Arial 或 Helvetica。方法图任务不写这个字段，照旧用 Termes。
 - **skill**：新写 `reconstruct-figure`（`figo/edit/skills/`）：照原图逐项还原、不"改进"、什么画什么裁、怎么读三条保真检查的结论。`trace-blueprint` 拆开：读图写 `layout.json` 的通用部分方法图和还原都列出（`phases: draw, reconstruct`），只和 spec 有关的规则挪到 `references/with-a-spec.md`；`place-icons` 和四个 `layout-*` 也列给还原。这些两边共用的技能放在 `figo/skills/`（见 [skills.md](skills.md)）。
 
@@ -128,10 +128,10 @@ api_key = "..."
 
 **默认画，只裁图片**（2026-11-24 改）：第一次真实还原（一张 CDPruner 的方法图）里，agent 把 token 行、S\* 行、r 条、L 矩阵、图例色块共 12 块都裁成了图片：方法图的 `trace-blueprint` 本来就让它裁"token 网格、热力图、层堆叠"，对生图模型画的蓝本这是保住原样最好的办法，对还原却正相反，用户要的就是能改这些方块。而且按表示约定图片在箭头下面，箭头连到裁图里的框上，就直接从框中间穿过去；裁图边缘还切掉了半个字母。现在：
 
-- `trace-blueprint` 里"该裁什么"的清单挪进它的 `references/with-a-spec.md`，只对方法图生效；`reconstruct-figure` 规定只有照片、自然图像、渲染的 3D 和密集的数据图可以裁，平面形状组成的一律画，箭头连到的框一律是节点。
+- `trace-blueprint` 里"该裁什么"的清单挪进它的 `references/with-a-spec.md`，只对方法图生效（2026-12-14 随绘图会话删除）；`reconstruct-figure` 规定只有照片、自然图像、渲染的 3D 和密集的数据图可以裁，平面形状组成的一律画，箭头连到的框一律是节点。
 - 门槛加 `crop_structure`（上表）。重判那次运行，S\* 行、H_v\* 的 token 和右边色条三块被拦下；L 矩阵和图例不碰箭头和文字，靠 skill 规则管。
 - 网格、叠层、圆柱（2026-11-25 起合并为「零件」，见 [design.md](design.md) 的零件一节）：原来只给还原用的 `trace_grid` 改成两个阶段共用的 `trace_part`，代码在 `figo/figure/parts/`。行列数由 agent 自己数，工具不再数（自动计数常常被格子里的文字和描边带偏，反而干扰）；每个格子在哪由工具从像素里找（图像模型画的格子并不等距）。最常用的做法是直接写进 `layout.json` 的 `parts`，`submit_layout` 时编译器就画好。
-- 细看一块区域（2026-11-25，`figo/figure/detail_tools.py`，还原和 `/figo-paper` 的 draw 阶段都有）：整图缩小后，线宽、箭头、圆角、字号都看不清；放大一块区域比单纯调高 effort 准。`compare_region(region)` 把原图和最新渲染的同一块区域放大到同样大小并排（宽的上下叠，高的左右放），两边画同一套网格，刻度是画布单位，并列出区域里的对象；`measure_region(region, route)` 用编译器同一套测量（`Pixels`）读这块区域：主要颜色和占比、框住的边框（填充、描边色和宽、圆角、虚线）、文字（换算到图的字体的字号、大写字母高、粗细、颜色），给了 `route` 还量那条线（颜色、线宽、虚线、箭头长宽），都换算成画布单位、保留一位小数，可以直接写进 SVG。区域用原图像素 `[x, y, w, h]`，和 `read_blueprint`、区域类检查的写法一致。`trace-blueprint` 的精修步骤加了「逐区对照」：门的错误修完后，按第 1 步划分的区域逐个 `compare_region`，细节不对先 `measure_region` 量出数值再改。同一天顺手修了箭头头部的测量：箭头尖碰到同色的边框时，边框被当成头部的一部分，头部被判无效、用了默认大小；现在先跳过这段，头部宽度上限也从 5 倍线宽放到 9 倍（细线常配宽箭头，demo 的是 7 倍）。
+- 细看一块区域（2026-11-25，`figo/figure/detail_tools.py`，还原用；原来 `/figo-paper` 的 draw 阶段也有，2026-12-14 随绘图会话删除）：整图缩小后，线宽、箭头、圆角、字号都看不清；放大一块区域比单纯调高 effort 准。`compare_region(region)` 把原图和最新渲染的同一块区域放大到同样大小并排（宽的上下叠，高的左右放），两边画同一套网格，刻度是画布单位，并列出区域里的对象；`measure_region(region, route)` 用编译器同一套测量（`Pixels`）读这块区域：主要颜色和占比、框住的边框（填充、描边色和宽、圆角、虚线）、文字（换算到图的字体的字号、大写字母高、粗细、颜色），给了 `route` 还量那条线（颜色、线宽、虚线、箭头长宽），都换算成画布单位、保留一位小数，可以直接写进 SVG。区域用原图像素 `[x, y, w, h]`，和 `read_blueprint`、区域类检查的写法一致。`trace-blueprint` 的精修步骤加了「逐区对照」：门的错误修完后，按第 1 步划分的区域逐个 `compare_region`，细节不对先 `measure_region` 量出数值再改。同一天顺手修了箭头头部的测量：箭头尖碰到同色的边框时，边框被当成头部的一部分，头部被判无效、用了默认大小；现在先跳过这段，头部宽度上限也从 5 倍线宽放到 9 倍（细线常配宽箭头，demo 的是 7 倍）。
 - 用像素判断"这块能不能画"不可靠：主要 8 种颜色占比，这次的裁图是 0.80–0.94，方法图里一张真照片也有 0.905，所以没有做成门槛。
 - 公式（f_φ、X_q 的下标和斜体）这一轮还没支持，还原里先写成纯文本。
 

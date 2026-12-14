@@ -7,7 +7,7 @@
 Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是**按需展开**：会话开始时只列出技能目录，agent 判断任务用得上哪个，再去读那个技能的全文。figo 照这个做，pi 里的每个 agent 会话共用一套：
 
 1. **技能目录**：一个技能一个文件夹，里面一个 `SKILL.md`。开头写 `name` 和 `description`，下面是正文。正文提到的附属文件（`references/`、`assets/`）放在同一个文件夹里。
-2. **按阶段列出**：`metadata.phases` 写明这个技能在哪个会话里列出，取值为 `spec`、`style`、`draw`、`plan`、`reconstruct`、`poster-fill` 中的一个或几个（`style` 会话为每个方向挑一组范例，见 [design.md](design.md) §9）。技能按归属分四个目录（2026-11-26）：只有方法图用的在 `figo/figure/skills/`；只有 `/figo-edit` 用的在 `figo/edit/skills/`（计划会话的 `edit-plan`、还原的 `reconstruct-figure`，[edit.md](edit.md)）；只有 `/figo-poster` 用的在 `figo/poster/skills/`（填充阶段的 `poster-fill`、`poster-writing`）；多个任务共用的（`trace-blueprint`、`place-icons`、四个 `layout-*`）在 `figo/skills/`，和加载器放在一起。一个会话列出本阶段的共用技能加本任务的技能；同一个名字只在一个目录里出现。`metadata` 是标准里留给各家客户端的字段。开发侧技能（`.agents/skills/`、`.claude/skills/`）不走这套加载器，不在本文范围。
+2. **按阶段列出**：`metadata.phases` 写明这个技能在哪个会话里列出，取值为 `spec`、`style`、`plan`、`reconstruct`、`poster-fill` 中的一个或几个（`draw` 随绘图会话在 2026-12-14 删除）（`style` 会话为每个方向挑一组范例，见 [design.md](design.md) §9）。技能按归属分四个目录（2026-11-26）：只有方法图用的在 `figo/figure/skills/`；只有 `/figo-edit` 用的在 `figo/edit/skills/`（计划会话的 `edit-plan`、还原的 `reconstruct-figure`，[edit.md](edit.md)）；只有 `/figo-poster` 用的在 `figo/poster/skills/`（填充阶段的 `poster-fill`、`poster-writing`）；多个任务共用的（`trace-blueprint`、`place-icons`、四个 `layout-*`）在 `figo/skills/`，和加载器放在一起。一个会话列出本阶段的共用技能加本任务的技能；同一个名字只在一个目录里出现。`metadata` 是标准里留给各家客户端的字段。开发侧技能（`.agents/skills/`、`.claude/skills/`）不走这套加载器，不在本文范围。
 3. **提示词里只放目录**：每个会话的系统提示词末尾附一份"技能目录"，列出本阶段技能的名字和描述（`figo/skills/__init__.py` 的 `catalog`）。
    - 目录超过 8,000 字符（Codex 的默认上限）时，去掉描述，只保留名字。
    - 触发规则照搬 Codex：任务符合某个技能的描述，就必须先完整读它再动手；几个都适用时，用最少的一组。
@@ -56,9 +56,9 @@ Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是
 
 | 类别 | 技能 | 阶段 | 什么时候做 |
 |---|---|---|---|
-| 数据小图画法 | 图片缩略图、token 网格、3D 特征堆叠、热力图和注意力、点云和 3D、曲线图、节点网络、文本片段和对话气泡、机器人和图标、分子和生物 | spec、draw：怎么在提示词里描述；在 SVG 里用矢量重画还是从蓝本裁图 | 范例库扩充后，每类有足够的例子时 |
+| 数据小图画法 | 图片缩略图、token 网格、3D 特征堆叠、热力图和注意力、点云和 3D、曲线图、节点网络、文本片段和对话气泡、机器人和图标、分子和生物 | spec、reconstruct：怎么在提示词里描述；在 SVG 里用矢量重画还是从蓝本裁图 | 范例库扩充后，每类有足够的例子时 |
 | 领域风格细分 | 按 CCF-A 的 17 个主题细分现在的四个领域风格 | spec | 范例库换用 17 个主题之后 |
-| 其他 | 公式排版、检索范例、回应视觉评审、修订 | 各阶段 | 现在散在提示词里，需要时再拆出来 |
+| 其他 | 公式排版、检索范例、修订 | 各阶段 | 现在散在提示词里，需要时再拆出来 |
 
 技能数量超过几十个、目录放不下时，再照 Codex 正在试验的做法加一步预选：按会话的条件（论文主题、选定的版式）先挑出候选，再列进目录。范例库的 BM25 检索可以复用。
 

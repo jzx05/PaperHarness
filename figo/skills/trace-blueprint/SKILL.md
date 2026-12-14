@@ -1,18 +1,17 @@
 ---
 name: trace-blueprint
-description: Turn the blueprint into layout.json and refine the compiled figure.svg until it looks like the blueprint and passes the gate; use it in the draw session and in a reconstruction.
+description: Turn the blueprint into layout.json and refine the compiled figure.svg until it looks like the blueprint and passes the gate; use it in a reconstruction.
 metadata:
-  phases: draw, reconstruct
+  phases: reconstruct
 ---
 
 # Trace the blueprint, then refine
 
-The blueprint is a picture the user chose, or the image a reconstruction
-reproduces. You reproduce it as SVG: same arrangement, proportions, palette,
-and look, but crisp, editable, and passing the gate. Your prompt holds the
-file formats, the tools, and the gate; this skill is how to work. Two steps;
-the first decides most of the result. A draw session has a spec: also read
-`references/with-a-spec.md` with `read_skill`.
+The blueprint is the image the reconstruction reproduces. You reproduce it as
+SVG: same arrangement, proportions, palette, and look, but crisp, editable,
+and passing the gate. Your prompt holds the file formats, the tools, and the
+gate; this skill is how to work. Two steps; the first decides most of the
+result.
 
 ## Step 1: the layout
 
@@ -46,9 +45,8 @@ the first decides most of the result. A draw session has a spec: also read
      sits, its colors, outline, corners, and depth. Box the whole part; one
      grid per run of boxes (an ellipsis between two rows makes two grids).
    - A picture: an `illustration` cropped as is, `inside` the node, extra, or
-     group it belongs to. What counts as a picture depends on the task: see
-     `references/with-a-spec.md`, or the reconstruction's own skill. Crop a
-     picture whole; a rich region is never flattened to a plain box.
+     group it belongs to. What counts as a picture: see `reconstruct-figure`.
+     Crop a picture whole; a rich region is never flattened to a plain box.
    - Other text worth keeping (a panel letter, callouts): a `label`.
    - An arrow: an `edge` with every bend in `points`, from where it leaves the
      source to its tip, at the angle drawn; `curve` where it bends smoothly,
@@ -114,9 +112,3 @@ sizes. Look at the side-by-side image after every change.
   by eye.
 
 Finish when the gate passes and the side-by-side shows the same figure.
-
-## With a spec
-
-A draw session has a spec: read `references/with-a-spec.md` with `read_skill`
-before mapping nodes. A reconstruction has no spec and uses only the steps
-above.

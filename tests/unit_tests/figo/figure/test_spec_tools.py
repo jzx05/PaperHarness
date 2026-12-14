@@ -171,10 +171,10 @@ def test_the_spec_session_gets_a_shell_for_web_research(make_pack, monkeypatch) 
     monkeypatch.setattr(pipeline, "build_planner", lambda **kw: calls.append(kw))
     pack = make_pack()
     options = pipeline.AgentOptions()
-    for phase in ("spec", "style", "draw"):
+    for phase in ("spec", "style"):
         options.planner_for(pack, pack.root, phase)
-    assert [c["allow_bash"] for c in calls] == [True, False, False]
-    assert [c["allow_web"] for c in calls] == [True, True, False]
+    assert [c["allow_bash"] for c in calls] == [True, False]
+    assert [c["allow_web"] for c in calls] == [True, True]
     system, _ = spec_prompts(pack, pack.paper(), may_ask=True)
     assert "web-research" in pipeline.with_skills(system, "spec")
 
