@@ -148,11 +148,11 @@ def test_a_thin_prompt_an_excluded_look_or_unnamed_text_is_returned(
         toolkit,
         spec_data(
             image_prompts=[
-                good + " The modules sit in a tinted band with a curved arrow back."
+                good + " The modules cast shadows, with a curved arrow back."
             ]
         ),
     )["error"]["message"]
-    assert "a tinted region ('tinted')" in looks and "a curved arrow" in looks
+    assert "a shadow ('shadows')" in looks and "a curved arrow" in looks
     texts = _write(
         toolkit,
         spec_data(image_prompts=[good + " The arrow is labelled 'latent bottleneck'."]),

@@ -57,12 +57,13 @@ than weakening the traits.
 
 ## Fixed by the rules
 
-The image model is told the figure has a white canvas with white region
-interiors, flat fills, and arrows that run straight or bend at right angles.
-Those are not traits to induce, even when the whole set shows otherwise.
-`induce_style` refuses a trait that asks for a tinted region, a shadow, a
-gradient fill, a 3D block, a glossy or glowing finish, or a curved arrow;
-rewrite it without that look or drop it.
+The image model is told to use flat fills, square corners, and arrows that
+run straight or bend at right angles. Those are not traits to induce, even
+when the whole set shows otherwise. `induce_style` refuses a trait that asks
+for a shadow, a gradient fill, a 3D block, a glossy or glowing finish, a
+rounded corner, or a curved arrow; rewrite it without that look or drop it.
+Region fills are the set's to decide: a pale tint behind a stage is a trait
+like any other, when half the set shows it.
 
 ## The contract's reach
 
