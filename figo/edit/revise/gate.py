@@ -3,7 +3,7 @@
 Two rule checks, then the judge:
 
 - **shift**: the model redrew the figure where it was. A small move is
-  corrected before pasting back (:func:`figo.edit.revise.canvas.align`); only a move
+  corrected before pasting back (:func:`figo.edit.revise.paste.align`); only a move
   past :data:`MAX_SHIFT` of the image's long side fails, since the model then
   redrew something else than this figure. Nothing outside the regions is
   checked: pasting back takes only the regions, so it cannot change.
@@ -25,7 +25,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from figo.edit.revise import canvas
+from figo.edit.revise import paste
 from figo.edit.revise.plan import Change, Plan
 from figo.ocr import TextBox, read_text, words
 from figo.planner.base import Consult
@@ -49,19 +49,19 @@ def gate(
     """The findings on one pasted edit: the rules, then the judge if they pass.
 
     ``before`` is the version's image, ``after`` the edit pasted into it, and
-    ``shift`` how far the model had moved the figure (:func:`canvas.shift`).
+    ``shift`` how far the model had moved the figure (:func:`paste.shift`).
     """
     findings = shift_findings(*shift, before.size)
     for change in plan.changes:
         findings += text_findings(
             change,
-            read_text(canvas.crop(before, change.box)),
-            read_text(canvas.crop(after, change.box)),
+            read_text(paste.crop(before, change.box)),
+            read_text(paste.crop(after, change.box)),
         )
     if findings:
         return findings
     marked = [
-        canvas.marked(image, plan.regions, plan.labels) for image in (before, after)
+        paste.marked(image, plan.regions, plan.labels) for image in (before, after)
     ]
     try:
         return judge(consult, plan, *marked)

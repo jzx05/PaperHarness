@@ -125,7 +125,7 @@ def _edit(args: argparse.Namespace) -> int:
 
 
 def _editer(args: argparse.Namespace) -> int:
-    from figo.edit.revise.settings import EditSettings
+    from figo.edit.revise.models import EditSettings
 
     if args.action == "use":
         switch(args.models, "edit", EditSettings.from_config)

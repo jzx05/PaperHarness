@@ -73,8 +73,8 @@ def _revise(
 ) -> dict[str, Any]:
     """The rounds of edits; what they kept."""
     from figo.edit import rounds
+    from figo.edit.revise.models import EditSettings
     from figo.edit.revise.session import plan_session
-    from figo.edit.revise.settings import EditSettings
     from figo.planner.pi import consult
 
     if asker is None:
