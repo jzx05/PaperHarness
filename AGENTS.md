@@ -67,8 +67,8 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/session/`: revision history, the run record, and the agent-session
   runner (stopping a run is pi's `/figo-stop`; there is no event file or
   stop flag).
-- `figo/judge.py`: the judge, a vision model from `[[eval.judges]]` in
-  `config.toml` (the key keeps its name), which `figo library label` /
+- `figo/judge.py`: the judge, a vision model from `[[judges]]` in
+  `config.toml`, which `figo library label` /
   `analyze`, `figo library poster label` / `analyze`, and `figo doctor` use.
 - `figo/cli/`: the `figo` command. Each group in `cli/groups/` holds its
   parsers, handlers (reporting through `cli/output.py`: Markdown, or JSON

@@ -10,7 +10,7 @@ from figo.cli import doctor
 from tests.unit_tests.conftest import TEST_CONFIG
 
 JUDGE = """
-[[eval.judges]]
+[[judges]]
 api = "openai"
 base_url = "https://judge.example/v1"
 model = "judge-model"
@@ -37,8 +37,19 @@ def test_the_judge_needs_a_key_of_its_own(
     assert key not in check.detail  # a key is never printed
 
 
-def test_without_a_judge_only_eval_is_affected(isolated_home: Path) -> None:
+def test_without_a_judge_only_the_libraries_are_affected(isolated_home: Path) -> None:
     assert doctor._judge().level == "warn"
+
+
+def test_the_old_judge_key_fails_with_how_to_fix_it(isolated_home: Path) -> None:
+    config = isolated_home / "config.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8")
+        + '\n[[eval.judges]]\napi = "openai"\nbase_url = "https://j/v1"\nmodel = "j"\n',
+        encoding="utf-8",
+    )
+    check = doctor._judge()
+    assert check.level == "fail" and "[[judges]]" in check.detail
 
 
 @pytest.mark.parametrize(("version", "level"), [("1.6.0", "ok"), ("1.5.2", "fail")])

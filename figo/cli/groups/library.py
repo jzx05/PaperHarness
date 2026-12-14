@@ -98,9 +98,7 @@ def register(commands: Any) -> None:
     labeled.add_argument(
         "--relabel", action="store_true", help="label every figure again"
     )
-    labeled.add_argument(
-        "--model", help="a judge in [[eval.judges]] (default: the first)"
-    )
+    labeled.add_argument("--model", help="a judge in [[judges]] (default: the first)")
     actions.add_parser(
         "list", help="count the figures by source, topic, structure, and review"
     )
@@ -113,9 +111,7 @@ def register(commands: Any) -> None:
     analyzed.add_argument(
         "--workers", type=int, default=1, help="questions in flight at once"
     )
-    analyzed.add_argument(
-        "--model", help="a judge in [[eval.judges]] (default: the first)"
-    )
+    analyzed.add_argument("--model", help="a judge in [[judges]] (default: the first)")
     pruned = actions.add_parser(
         "prune",
         help="delete a source's figures that were not kept (dropped or unreviewed)",
@@ -149,7 +145,7 @@ def register(commands: Any) -> None:
         "--relabel", action="store_true", help="label every poster again"
     )
     poster_label.add_argument(
-        "--model", help="a judge in [[eval.judges]] (default: the first)"
+        "--model", help="a judge in [[judges]] (default: the first)"
     )
     poster_label.add_argument(
         "--workers", type=int, default=1, help="questions in flight at once"
@@ -167,7 +163,7 @@ def register(commands: Any) -> None:
         "--workers", type=int, default=1, help="questions in flight at once"
     )
     poster_analyzed.add_argument(
-        "--model", help="a judge in [[eval.judges]] (default: the first)"
+        "--model", help="a judge in [[judges]] (default: the first)"
     )
     poster_actions.add_parser(
         "list", help="count the posters by orientation, layout, columns, and topic"
@@ -176,7 +172,7 @@ def register(commands: Any) -> None:
 
 
 def _consult(model: str | None) -> Any:
-    """The library's reader: the named judge of ``[[eval.judges]]``, else the first."""
+    """The library's reader: the named judge of ``[[judges]]``, else the first."""
     from figo.judge import Judge
 
     return Judge.from_config(model).consult
