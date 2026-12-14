@@ -7,9 +7,9 @@ Posters live beside the method figures' projects, not inside them::
                          chosen, each session, the outcome
       input/             the paper (paper.pdf), and brief.json: the user's
                          answers (figo.ask)
-      extracted/         the paper as text, sections, and pages; made from
-                         input/ or, for a poster of a paper project, a link to
-                         the project's extraction (``project`` in pack.json)
+      extracted/         the paper as text and sections (no page images); made
+                         from input/ or, for a poster of a paper project, a link
+                         to the project's extraction (``project`` in pack.json)
       notes/             questions.json, brief.md, and the agent's own notes
       poster_spec.json   frozen at submit: what each card must say (figo.poster.spec);
                          the harness adds each card's word range at the template step
