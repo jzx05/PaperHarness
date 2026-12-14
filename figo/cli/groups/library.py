@@ -131,6 +131,12 @@ def register(commands: Any) -> None:
         "posters with their records",
     )
     exported.add_argument("out", type=Path, help="the folder to write (replaced)")
+    exported.add_argument(
+        "--test",
+        type=Path,
+        help="a folder of PaperBanana-Bench's test split (its Parquet shards); it "
+        "ships as the `test` config",
+    )
     pulled = actions.add_parser(
         "pull",
         help="download the published dataset into both libraries (private: set "
@@ -252,7 +258,7 @@ def _library(args: argparse.Namespace) -> int:
         from figo.library.dataset import UPLOAD, export
         from figo.library.posters import PosterLibrary
 
-        counts = export(library, PosterLibrary.default(), args.out)
+        counts = export(library, PosterLibrary.default(), args.out, test=args.test)
         show(
             f"Wrote the dataset to {args.out}: {counts.get('figures', 0)} figures, "
             f"{counts.get('posters', 0)} posters. Upload it with "
