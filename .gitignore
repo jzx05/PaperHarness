@@ -21,8 +21,10 @@ coverage.xml
 /paperdata/
 /reference/
 
-# In git: favorites (preferences/) and the libraries (library/). Never in
-# git: config.toml (API keys), downloads (cache/), and packs.
+# In git: favorites (preferences/) and the exemplar library (library/paper/).
+# Never in git: config.toml (API keys), downloads (cache/), packs, and the
+# poster library, which travels in the dataset `figo library export` writes.
+/library/poster/
 /packs/*
 /cache/
 /config.toml

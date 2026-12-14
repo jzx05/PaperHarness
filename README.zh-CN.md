@@ -130,7 +130,7 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 
 | 数据 | |
 |---|---|
-| `library/` | `paper/`：范例库，人工审过的别人的方法图和分析，按主题分文件夹；`poster/`：海报库，别人的会议海报 |
+| `library/` | `paper/`：范例库，人工审过的别人的方法图和分析，按主题分文件夹；`poster/`：海报库，别人的会议海报（不进 git，随数据集分发） |
 | `icons/` | 精选图标库（90 个概念，253 个图标） |
 | `packs/paper/`、`packs/poster/`、`packs/edit/` | 按任务分：paper 项目（方法图）、海报包、独立编辑包 |
 | `preferences/` | 收藏的风格参考图（每次运行都发给生图模型） |
