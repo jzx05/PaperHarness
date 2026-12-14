@@ -1,5 +1,6 @@
 // Model calls beside the agent, with pi's own models: /figo-ask (a side question
-// about the task) and consult (figo's visual review). Neither enters the
+// about the task) and consult (figo's questions about images: the edit's
+// check, the poster's review). Neither enters the
 // agent's context; each answer is shown as a transcript note.
 
 import { readFileSync } from "node:fs";
@@ -68,7 +69,7 @@ async function complete(
 	};
 }
 
-/** The visual review: figo's prompt, then each file under its name (pictures as images). */
+/** A consult: figo's prompt, then each file under its name (pictures as images). */
 export function consult(ctx: ExtensionContext, prompt: string, files: Attached[]): Promise<Reply> {
 	return complete(ctx, [{ type: "text", text: prompt }, ...files.flatMap(attach)]);
 }

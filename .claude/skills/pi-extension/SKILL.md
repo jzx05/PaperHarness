@@ -14,10 +14,14 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
 
 | Concern | File |
 | --- | --- |
-| Commands (`/figo-paper`, `/figo-ask`, `/figo-stop`), pi event hooks, tool registration, status line | `pi/figo/index.ts` |
+| Commands that start, steer, and stop the task (`/figo-paper`, `/figo-edit`, `/figo-poster`, `/figo-ask`, `/figo-stop`, `/figo-mode`, `/figo-notify`) | `pi/figo/index.ts` |
+| The task beside the session: the child's requests and notices, tool registration, status line, title, notifications | `pi/figo/task.ts` (`FigureTask`) |
+| The run rules on pi's events (guard, after_edit, before_stop, a phase's prompt and context) | `pi/figo/rules.ts` |
+| `/figo-status`, `/figo-view`, `/figo-export`, `/figo-revise`, `/figo-history` | `pi/figo/pack-commands.ts` |
+| Which figo runs, read-only `figo --json` calls; what a pack's `pack.json` says | `pi/figo/cli.ts`, `pi/figo/packs.ts` |
 | The figo child process and its JSON-RPC | `pi/figo/bridge.ts` ↔ `figo/planner/pi.py` (`Bridge`, `connect`) |
-| One agent phase (spec, draw) in the open session | `pi/figo/phase.ts` ↔ `PiPlanner.solve` |
-| Side model calls (`/figo-ask`, the visual review `consult`) | `pi/figo/side.ts` ↔ `PiPlanner.consultant` |
+| One agent phase (the spec, a reconstruction, a poster phase) in the open session | `pi/figo/phase.ts` ↔ `PiPlanner.solve` |
+| Side model calls (`/figo-ask`, `consult`: the edit's check, the poster's review) | `pi/figo/side.ts` ↔ `PiPlanner.consultant` |
 | Questions, pictures, notes the user sees | `pi/figo/ui.ts` ↔ `BridgeAsker` |
 | `/figo-<group>` commands, pickers, confirmations, the `figo_command` tool | `pi/figo/commands.ts` ↔ `figo/cli/catalog.py`, `figo/cli/groups/` |
 | The catalog read from `figo commands`, choices from `figo choices` | `pi/figo/catalog.ts` |
@@ -48,7 +52,7 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
   `setActiveTools` opens only the phase's tools plus pi's file tools. The
   user's AGENTS.md and skills must not leak into a phase.
 - **Survive `/reload`, `/new`, and quit.** pi unloads the extension then: every
-  `ctx` it gave is stale (`live` in `index.ts`). Late messages and figo's exit
+  `ctx` it gave is stale (`live` in `task.ts`). Late messages and figo's exit
   must not touch them, and `/figo-paper packs/<pack>` must resume the run.
 - **One task, one pi session**, named `figo · <pack>`; `pack.json`'s
   `pi_session` points back to it.

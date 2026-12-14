@@ -1,9 +1,10 @@
-// One agent phase (spec or draw) inside the open pi session.
+// One agent phase (the spec, a reconstruction, a poster phase) inside the
+// open pi session.
 //
 // figo's `session` request starts a phase and is answered when it ends: the
 // agent has settled, and the gate (figo's before_stop) let it stop. While a
 // phase runs, the extension gives the model only this phase's context, prompt
-// and tools (index.ts).
+// and tools (rules.ts, task.ts).
 
 import { isAbsolute, resolve } from "node:path";
 

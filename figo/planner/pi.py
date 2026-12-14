@@ -10,7 +10,7 @@ the child's stdin and stdout, one JSON object per line. Either side may send:
 figo asks pi for ``session`` (run one agent phase in the open pi session;
 answered once the agent has settled and the gate let it stop), ``ask`` (one
 question for the user), and ``consult`` (one question to pi's model about some
-files: the visual review, the edit's region and judge; an optional
+files: the edit's region and judge, the poster's review; an optional
 ``title`` names the note pi shows the answer under), and notifies ``event`` (the run's progress, shown in pi)
 and ``summary`` (the run's outcome). During a session pi asks figo for
 ``call_tool``, ``guard`` (may pi's own file tools touch a path),
@@ -186,7 +186,7 @@ class PiPlanner(Planner):
 
     @classmethod
     def consultant(cls) -> Consult:
-        """A question pi answers with its selected model (the visual review)."""
+        """A question pi answers with its selected model about some files."""
         return consult
 
     def __init__(
@@ -246,7 +246,7 @@ def consult(
     """Ask pi's model one question about ``files``; its answer.
 
     The files travel base64-encoded, under the names the prompt uses; pi shows
-    the answer in the transcript under ``title`` (default: the visual review).
+    the answer in the transcript under ``title`` (default: a visual check).
     """
     attached = [
         {"name": name, "data": base64.b64encode(data).decode("ascii")}
