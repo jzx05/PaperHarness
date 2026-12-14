@@ -11,7 +11,8 @@ import { inPack, pausedPack } from "./packs.ts";
 import { type FigureTask, READ_TOOLS, WRITE_TOOLS } from "./task.ts";
 import { note } from "./ui.ts";
 
-const GATE = "figo-gate";
+/** The message the gate sends back when the agent may not stop yet (rendered in index.ts). */
+export const GATE = "figo-gate";
 /** Appended to a phase's prompt: the user may write while the agent works (Enter steers). */
 const INTERJECTIONS =
 	"The user can write to you while you work. When a message from the user arrives, " +
@@ -33,16 +34,14 @@ export function installRules(pi: ExtensionAPI, task: FigureTask): void {
 		// Manual is the default; its gray indicator also makes the mode visible
 		// before the first run. It is a text setStatus, never an empty clear.
 		task.showMode(ctx);
-		installFooter(ctx, () => ({
-			mode: task.auto ? "auto" : "manual",
-			...task.statusLine.snapshot(),
-		}));
+		installFooter(ctx, () => ({ mode: task.auto ? "auto" : "manual" }));
 		task.paused = pausedPack(ctx);
 		task.failedPack = "";
 		task.updateTitle();
 		if (task.paused) {
 			note(pi, {
 				title: "Figure task paused",
+				tone: "warning",
 				lines: [`It stopped when the pi running it closed. /figo-paper ${task.paused} continues it.`],
 			});
 		}
@@ -118,6 +117,7 @@ export function installRules(pi: ExtensionAPI, task: FigureTask): void {
 		if (event.outcome === "error") {
 			note(pi, {
 				title: "Model request failed",
+				tone: "error",
 				lines: ["pi's retries ran out; the phase is still open. Send `continue` to resume it."],
 			});
 			if (!task.stopping && !task.notifiedFailure) {

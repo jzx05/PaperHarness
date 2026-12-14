@@ -2,8 +2,8 @@
 
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
-import { type ExtensionAPI, type ExtensionContext, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
-import { Box, Image, Markdown, Text } from "@earendil-works/pi-tui";
+import { type ExtensionAPI, type ExtensionContext, getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
+import { type Component, Image, Markdown, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { PicturePicker, type PickerResult } from "./picker.ts";
 
 /** A question figo asks (figo.ask.Question). */
@@ -26,9 +26,18 @@ export type Reply =
 	| { text: string }
 	| { cancel: true };
 
-/** A transcript entry the model never sees: a title, then lines, Markdown, or pictures. */
+/** How a note reads at a glance: its rule and title take the tone's color.
+ * `quiet` is one dim line without a rule (an answer, a minor fact). */
+export type Tone = "info" | "success" | "warning" | "error" | "quiet";
+
+/** A transcript entry the model never sees: a title, then facts, lines, Markdown, or pictures. */
 export interface Note {
 	title: string;
+	tone?: Tone;
+	/** What the note records, for readers of the session file: `summary` is a run's outcome. */
+	kind?: "summary";
+	/** Label and value pairs, shown as two aligned columns. */
+	facts?: [string, string][];
 	lines?: string[];
 	markdown?: string;
 	images?: string[];
@@ -37,29 +46,69 @@ export interface Note {
 export const NOTE = "figo-note";
 /** Terminal rows a picture may take. */
 const IMAGE_ROWS = 16;
+/** Fact labels line up in a column at most this wide. */
+const LABEL_MAX = 14;
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const COLOR = { info: "accent", success: "success", warning: "warning", error: "error", quiet: "dim" } as const;
 
-export function registerRenderers(pi: ExtensionAPI): void {
-	pi.registerEntryRenderer<Note>(NOTE, (entry, _options, theme) => {
-		const note = entry.data;
-		if (!note) return undefined;
-		const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
-		box.addChild(new Text(theme.bold(theme.fg("accent", note.title))));
-		for (const line of note.lines ?? []) box.addChild(new Text(line));
-		if (note.markdown) box.addChild(new Markdown(note.markdown, 0, 0, getMarkdownTheme()));
-		for (const path of note.images ?? []) {
-			// The full path: where a terminal shows no picture, it still opens the file.
-			box.addChild(new Text(theme.fg("dim", path)));
+/** A note as a left rule in its tone's color, then its title, facts, text, and pictures. */
+export class NoteView implements Component {
+	private readonly note: Note;
+	private readonly theme: Theme;
+	private readonly markdown?: Markdown;
+	private readonly images: (Image | string)[];
+
+	constructor(note: Note, theme: Theme) {
+		this.note = note;
+		this.theme = theme;
+		if (note.markdown) this.markdown = new Markdown(note.markdown, 0, 0, getMarkdownTheme());
+		this.images = (note.images ?? []).map((path) => {
 			try {
 				const data = readFileSync(path).toString("base64");
 				const mime = MIME[extname(path).toLowerCase()] ?? "image/png";
-				box.addChild(new Image(data, mime, { fallbackColor: (s) => theme.fg("dim", s) }, { maxHeightCells: IMAGE_ROWS, filename: path }));
+				return new Image(data, mime, { fallbackColor: (s) => theme.fg("dim", s) }, { maxHeightCells: IMAGE_ROWS, filename: path });
 			} catch {
-				box.addChild(new Text(theme.fg("error", `cannot read ${path}`)));
+				return `cannot read ${path}`;
 			}
+		});
+	}
+
+	render(width: number): string[] {
+		const { note, theme } = this;
+		const tone = note.tone ?? "info";
+		if (tone === "quiet") return ["", ...wrapTextWithAnsi(` ${theme.fg("dim", note.title)}`, width)];
+		const inner = Math.max(10, width - 3);
+		const body: string[] = [theme.bold(theme.fg(COLOR[tone], note.title))];
+		const facts = note.facts ?? [];
+		const column = Math.min(LABEL_MAX, Math.max(0, ...facts.map(([label]) => visibleWidth(label))));
+		for (const [label, value] of facts) {
+			const pad = " ".repeat(Math.max(1, column - visibleWidth(label) + 2));
+			const wrapped = wrapTextWithAnsi(value, Math.max(10, inner - column - 2));
+			body.push(theme.fg("dim", label) + pad + (wrapped[0] ?? ""));
+			for (const more of wrapped.slice(1)) body.push(" ".repeat(column + 2) + more);
 		}
-		return box;
-	});
+		for (const line of note.lines ?? []) body.push(...wrapTextWithAnsi(line, inner));
+		if (this.markdown) body.push("", ...this.markdown.render(inner));
+		(note.images ?? []).forEach((path, index) => {
+			// The full path: where a terminal shows no picture, it still opens the file.
+			body.push(theme.fg("dim", path));
+			const image = this.images[index];
+			body.push(...(typeof image === "string" ? [theme.fg("error", image)] : image.render(inner)));
+		});
+		const rule = theme.fg(COLOR[tone], "│");
+		return ["", ...body.map((line) => ` ${rule} ${line}`)];
+	}
+
+	invalidate(): void {
+		this.markdown?.invalidate();
+		for (const image of this.images) if (typeof image !== "string") image.invalidate();
+	}
+}
+
+export function registerRenderers(pi: ExtensionAPI): void {
+	pi.registerEntryRenderer<Note>(NOTE, (entry, _options, theme) =>
+		entry.data ? new NoteView(entry.data, theme) : undefined,
+	);
 }
 
 /** Where a resumed pack stands (figo.figure.pipeline.progress). */
@@ -74,10 +123,10 @@ export interface Progress {
 
 /** The recap a resumed pack opens with: the sessions so far, the brief, the blueprint, the latest render. */
 export function progressNote(progress: Progress): Note {
-	const sessions = progress.sessions.map((s) => {
+	const sessions = progress.sessions.map((s): [string, string] => {
 		const gate = s.gate_passed == null ? "" : s.gate_passed ? ", gate passed" : ", gate failed";
 		const cost = s.cost_usd ? `, $${s.cost_usd.toFixed(2)}` : "";
-		return `${s.phase}: ${Math.round(s.elapsed_s ?? 0)} s${gate}${cost}`;
+		return [s.phase, `${Math.round(s.elapsed_s ?? 0)} s${gate}${cost}`];
 	});
 	let brief = "";
 	try {
@@ -85,7 +134,7 @@ export function progressNote(progress: Progress): Note {
 	} catch {}
 	return {
 		title: "Where this task stands",
-		lines: [`status: ${progress.status}`, ...sessions, `next: ${progress.next}`],
+		facts: [["status", progress.status.replace(/_/g, " ")], ...sessions, ["next", progress.next]],
 		markdown: brief || undefined,
 		images: [progress.blueprint, progress.render].filter((path): path is string => Boolean(path)),
 	};
@@ -98,6 +147,15 @@ export function note(pi: ExtensionAPI, value: Note): void {
 const TYPE = "Type an answer…";
 const DONE = "Done: take the recommendations for the rest";
 
+/** The answer as one transcript line, so the record shows what was decided. */
+function answered(pi: ExtensionAPI, q: Question, reply: Reply): Reply {
+	let text: string | undefined;
+	if ("option" in reply) text = q.options[reply.option];
+	else if ("text" in reply) text = reply.text === "done" ? DONE : reply.text.split("\n")[0].slice(0, 120);
+	if (text) note(pi, { title: `↳ ${text}`, tone: "quiet" });
+	return reply;
+}
+
 /** Put one question to the user. Escape returns `{cancel}`; the caller decides
  * whether that cancels the run, and may reopen the question without showing
  * the same transcript notes again.
@@ -105,12 +163,22 @@ const DONE = "Done: take the recommendations for the rest";
  * The dialog holds only the question's first paragraph: one taller than the
  * screen can be neither scrolled nor answered. What follows it (the brief to
  * confirm, say) goes into the transcript, which scrolls, and an answer to such
- * a question is typed in the multi-line editor. */
+ * a question is typed in the multi-line editor. Each answer is recorded as one
+ * quiet line under the question. */
 export async function ask(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	q: Question,
 	options: { notes?: boolean } = {},
+): Promise<Reply> {
+	return answered(pi, q, await dialog(pi, ctx, q, options));
+}
+
+async function dialog(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	q: Question,
+	options: { notes?: boolean },
 ): Promise<Reply> {
 	const [head, ...rest] = q.question.split(/\n\s*\n/);
 	const body = rest.join("\n\n").trim();
@@ -153,9 +221,9 @@ export async function ask(
 	return { option: labels.indexOf(choice) };
 }
 
-/** The candidates while the image models draw them (blueprints, or edits): one line each, live above the editor. */
+/** The candidates while the image models draw them (blueprints, or edits): one line each. */
 export class Drawing {
-	private readonly lines = new Map<string, string>();
+	private readonly lines = new Map<string, { ok: boolean; text: string }>();
 	private drawn = 0;
 	private readonly total: number;
 	private readonly models: string[];
@@ -171,11 +239,11 @@ export class Drawing {
 	update(event: { name: string; image?: string; attempt?: number; error?: string }): void {
 		if (event.image) {
 			this.drawn += 1;
-			this.lines.set(event.name, `✓ ${event.name} drawn`);
+			this.lines.set(event.name, { ok: true, text: `${event.name} drawn` });
 		} else {
 			// The endpoint's message can run long; its first line says enough.
 			const reason = (event.error ?? "").split("\n")[0].slice(0, 100);
-			this.lines.set(event.name, `✗ ${event.name} attempt ${event.attempt} failed: ${reason}`);
+			this.lines.set(event.name, { ok: false, text: `${event.name} attempt ${event.attempt} failed: ${reason}` });
 		}
 	}
 
@@ -183,7 +251,12 @@ export class Drawing {
 		return `${this.what} ${this.drawn}/${this.total}`;
 	}
 
-	render(): string[] {
-		return [`Drawing ${this.total} ${this.what} candidates with ${this.models.join(", ")}…`, ...this.lines.values()];
+	/** The heading, then one line per candidate; `paint` colors the marks. */
+	render(paint: (tone: "success" | "error" | "dim", text: string) => string = (_tone, text) => text): string[] {
+		const head = `Drawing ${this.total} ${this.what} candidates with ${this.models.join(", ")}…`;
+		const lines = [...this.lines.values()].map(({ ok, text }) =>
+			ok ? `${paint("success", "✓")} ${text}` : `${paint("error", "✗")} ${paint("dim", text)}`,
+		);
+		return [head, ...lines];
 	}
 }

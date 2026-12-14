@@ -35,14 +35,17 @@ test("an image question uses the picker and maps its result", async () => {
 	const picked = fake({ kind: "option", index: 1 });
 	assert.deepEqual(await ask(picked.pi, picked.ctx, question), { option: 1 });
 	assert.equal(picked.calls(), 1);
-	assert.deepEqual(picked.entries, [], "the picker shows the image itself");
+	// The picker shows the image itself; the transcript keeps only the answer.
+	assert.deepEqual(picked.entries, [{ title: "↳ second", tone: "quiet" }]);
 
 	const typed = fake({ kind: "type" });
 	assert.deepEqual(await ask(typed.pi, typed.ctx, question), { text: "typed" });
+	assert.deepEqual(typed.entries, [{ title: "↳ typed", tone: "quiet" }]);
 	const done = fake({ kind: "done" });
 	assert.deepEqual(await ask(done.pi, done.ctx, question), { text: "done" });
 	const cancel = fake({ kind: "cancel" });
 	assert.deepEqual(await ask(cancel.pi, cancel.ctx, question), { cancel: true });
+	assert.deepEqual(cancel.entries, [], "a cancelled question records no answer");
 });
 
 test("a text-only question keeps the select flow and writes the body note", async () => {
@@ -59,7 +62,8 @@ test("a text-only question keeps the select flow and writes the body note", asyn
 	assert.deepEqual(await ask(pi, ctx, { ...question, images: [] }), {
 		option: 1,
 	});
-	assert.deepEqual(entries, []);
+	assert.deepEqual(entries, [{ title: "↳ second", tone: "quiet" }]);
+	entries.length = 0;
 	assert.deepEqual(
 		await ask(pi, ctx, { ...question, images: [], question: "Head\n\nBody" }),
 		{ option: 1 },

@@ -1,4 +1,4 @@
-"""The real TUI: footer, branch hiding, and F2, through a pseudo-terminal.
+"""The real TUI: footer, branch hiding, F2, and the run strip, through a pseudo-terminal.
 
 RPC tests cannot see the footer or a shortcut. This one starts pi in TUI mode
 with the same scripted model, in a temporary git repository, and reads the
@@ -78,7 +78,10 @@ def test_tui_footer_hides_the_branch_and_f2_toggles(tmp_path: Path) -> None:
     subprocess.run(["git", "checkout", "-qb", "figo-test"], cwd=repo, check=True)
 
     master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+    # 40 rows: the scripted model makes its tool calls within milliseconds, and
+    # in a short terminal a row can scroll above the screen before pi draws a
+    # frame with it, so it would never reach the stream this test reads.
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 80, 0, 0))
     env = {
         key: value
         for key, value in os.environ.items()
@@ -88,7 +91,7 @@ def test_tui_footer_hides_the_branch_and_f2_toggles(tmp_path: Path) -> None:
         {
             "TERM": "xterm-256color",
             "COLUMNS": "80",
-            "LINES": "24",
+            "LINES": "40",
             "FIGO_HOME": str(home),
             "PI_SKIP_VERSION_CHECK": "1",
         }
@@ -110,29 +113,25 @@ def test_tui_footer_hides_the_branch_and_f2_toggles(tmp_path: Path) -> None:
     )
     os.close(slave)
     try:
-        seen = _wait_for(master, "manual mode on")
-        assert "manual mode on (f2 to cycle)" in seen
+        _wait_for(master, "manual mode · f2 to switch")
         os.write(master, b"\x1bOQ")
-        _wait_for(master, "auto mode on")
+        _wait_for(master, "auto mode · f2 to switch")
         os.write(master, b"\x1bOQ")
-        _wait_for(master, "manual mode on")
+        _wait_for(master, "manual mode · f2 to switch")
         idea = ROOT / "examples" / "papers" / "tinyloop.md"
         os.write(master, f"/figo-paper {idea} --no-ask --stop-after-spec".encode())
         time.sleep(0.3)
         os.write(master, b"\r")
-        # The separator is figo's custom footer; the built-in joins its statuses
-        # with a space. The newest frame must also be free of the branch.
-        running = _wait_for(master, "manual mode on (f2 to cycle) · figo ·")
+        # The tool row is the human action, not the tool name and raw arguments,
+        # and the newest frame must be free of the branch.
+        running = _wait_for(master, "figo reading a skill")
         assert "(figo-test)" not in running[-4000:], (
             "the footer still shows the git branch"
         )
-        # The tool row is the human action, not the tool name and raw arguments.
-        tools = running + (
-            ""
-            if "figo reading a skill" in running
-            else _wait_for(master, "figo reading a skill")
-        )
-        assert "figo reading a skill" in tools
+        # The run strip above the editor names the pack as project/figure; the
+        # TUI repaints only changed cells, so look for the label alone.
+        strip = running + _read(master, 2.0)
+        assert "tinyloop/fig-method" in strip
     finally:
         process.terminate()
         try:

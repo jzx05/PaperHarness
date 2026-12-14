@@ -221,8 +221,10 @@ export class FigoCommands {
 	/** An outcome as a note in the session: Markdown and pictures, or the error. */
 	private show(action: Action, outcome: Outcome): void {
 		const { shown, error } = outcome;
+		const failed = Boolean(error && outcome.code !== 0);
 		note(this.pi, {
-			title: error && outcome.code !== 0 ? `${title(action)} failed` : title(action),
+			title: failed ? `${title(action)} failed` : title(action),
+			tone: failed ? "error" : "info",
 			markdown: shown?.markdown || undefined,
 			lines: error ? [error] : undefined,
 			images: shown?.images,

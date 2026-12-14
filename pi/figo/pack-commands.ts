@@ -12,26 +12,24 @@ import { figoShown } from "./cli.ts";
 import { packState } from "./packs.ts";
 import { formatElapsed } from "./status.ts";
 import type { FigureTask } from "./task.ts";
-import { note } from "./ui.ts";
+import { type Note, note } from "./ui.ts";
 
 /** A paused or completed pack, formatted from `figo status --json`. */
-function idleStatus(info: any, fallback: string) {
+function idleStatus(info: any, fallback: string): Note {
 	const sessions = info.sessions ?? [];
 	const elapsed = sessions.reduce((sum: number, s: any) => sum + (s.elapsed_s ?? 0), 0);
 	const cost = sessions.reduce((sum: number, s: any) => sum + (s.cost_usd ?? 0), 0);
-	const lines = [`status: ${info.status}`, `next: ${info.next}`];
-	if (elapsed) lines.push(`time: ${formatElapsed(elapsed * 1000)}`);
-	if (cost) lines.push(`agent cost: $${cost.toFixed(2)}`);
+	const facts: [string, string][] = [["status", String(info.status).replace(/_/g, " ")], ["next", info.next]];
+	if (elapsed) facts.push(["time", formatElapsed(elapsed * 1000)]);
+	if (cost) facts.push(["agent cost", `$${cost.toFixed(2)}`]);
 	for (const s of sessions) {
 		const gate = s.gate_passed == null ? "" : s.gate_passed ? ", gate passed" : ", gate failed";
 		const spent = s.cost_usd ? `, $${s.cost_usd.toFixed(2)}` : "";
-		lines.push(`${s.phase}: ${Math.round(s.elapsed_s ?? 0)}s${gate}${spent}`);
+		facts.push([s.phase, `${Math.round(s.elapsed_s ?? 0)}s${gate}${spent}`]);
 	}
-	if (info.gate !== null && info.gate !== undefined) {
-		lines.push(`gate: ${info.gate ? "passed" : "failed"}`);
-	}
-	for (const finding of info.findings ?? []) lines.push(`finding: ${finding}`);
-	if (info.archived) lines.push("archived: yes");
+	if (info.gate !== null && info.gate !== undefined) facts.push(["gate", info.gate ? "passed" : "failed"]);
+	for (const finding of info.findings ?? []) facts.push(["finding", finding]);
+	if (info.archived) facts.push(["archived", "yes"]);
 	for (const [label, value] of [
 		["brief", info.brief],
 		["blueprint", info.blueprint],
@@ -42,13 +40,14 @@ function idleStatus(info: any, fallback: string) {
 		["log", info.log],
 		["session", info.pi_session],
 	]) {
-		if (value) lines.push(`${label}: ${value}`);
+		if (value) facts.push([label, value]);
 	}
-	for (const path of info.exports ?? []) lines.push(`export: ${path}`);
+	for (const path of info.exports ?? []) facts.push(["export", path]);
 	const image = info.render ?? info.blueprint;
 	return {
-		title: `Figure status: ${basename(info.pack || fallback)}`,
-		lines,
+		title: `Status of ${basename(info.pack || fallback)}`,
+		tone: info.gate === false ? "warning" : "info",
+		facts,
 		images: image ? [image] : undefined,
 	};
 }
@@ -113,7 +112,7 @@ export function registerPackCommands(pi: ExtensionAPI, task: FigureTask, catalog
 				const shown = await figoShown(["view", path], ctx.cwd);
 				const view = shown.data?.view ?? shown.images?.[0];
 				if (!view) throw new Error("figo did not return a view");
-				note(pi, { title: `Current figure: ${basename(path)}`, lines: [view], images: [view] });
+				note(pi, { title: `Current figure: ${basename(path)}`, images: [view] });
 			} catch (error) {
 				failed(ctx, "figo-view", error);
 			}
@@ -128,12 +127,14 @@ export function registerPackCommands(pi: ExtensionAPI, task: FigureTask, catalog
 			if (!path) return;
 			try {
 				const data = (await figoShown(["export", path], ctx.cwd)).data ?? {};
-				const lines = (data.exports ?? []).map((item: string) => {
-					const file = item.startsWith("/") ? item : join(path, item);
-					return `export: ${file}`;
-				});
-				for (const warning of data.drawio_warnings ?? []) lines.push(`draw.io: ${warning}`);
-				note(pi, { title: `Exported ${basename(path)}`, lines: lines.length ? lines : ["nothing was written"] });
+				const facts: [string, string][] = (data.exports ?? []).map((item: string): [string, string] => [
+					"export",
+					item.startsWith("/") ? item : join(path, item),
+				]);
+				for (const warning of data.drawio_warnings ?? []) facts.push(["draw.io", warning]);
+				note(pi, facts.length
+					? { title: `Exported ${basename(path)}`, tone: "success", facts }
+					: { title: `Nothing was written for ${basename(path)}`, tone: "warning" });
 			} catch (error) {
 				failed(ctx, "figo-export", error);
 			}
@@ -172,7 +173,7 @@ export function registerPackCommands(pi: ExtensionAPI, task: FigureTask, catalog
 			if (!run) {
 				note(pi, {
 					title: "Spec saved",
-					lines: [spec, `previous: ${backup}`, `Run /figo-paper "${path}" when ready.`],
+					facts: [["spec", spec], ["previous", backup], ["next", `/figo-paper "${path}" runs it`]],
 				});
 				return;
 			}
@@ -189,7 +190,7 @@ export function registerPackCommands(pi: ExtensionAPI, task: FigureTask, catalog
 			if (!packs.length) return ctx.ui.notify("No figure packs yet.", "info");
 			note(pi, {
 				title: "Figure packs",
-				lines: packs.map((item) => `${item.label}: ${item.description || "no status"} — ${item.value}`),
+				facts: packs.map((item): [string, string] => [item.label, `${item.description || "no status"}, ${item.value}`]),
 			});
 		},
 	});

@@ -1,4 +1,6 @@
 // The footer: pi's own three lines, minus the git branch, plus one figo line.
+// The figo line holds the mode; a running task shows itself in the run strip
+// above the editor (strip.ts), so the footer does not repeat it.
 //
 // pi exports FooterComponent but not the AgentSession it reads, and the
 // extension only has ExtensionContext. The adapter below supplies the six
@@ -8,29 +10,30 @@
 
 import { FooterComponent, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { formatElapsed } from "./status.ts";
 
-/** What the figo line shows; the status line owns the run fields. */
+/** What the figo line shows. */
 export interface FooterLineState {
 	mode: "manual" | "auto";
-	active: boolean;
-	step: string;
-	elapsedMs: number;
 }
 
 export interface FooterOptions {
 	job?: string;
 	others?: string[];
-	/** The terminal width; the job tail and other statuses are dropped before the figo line. */
+	/** The terminal width; the job tail and other statuses are dropped before the mode. */
 	width?: number;
 	/** Theme colors; the default is plain text, which the tests use. */
 	paint?: (style: "warning" | "dim", text: string) => string;
 }
 
-const MODE = {
-	manual: "⏸ manual mode on (f2 to cycle)",
-	auto: "⏵⏵ auto mode on (f2 to cycle)",
-};
+/** The key that switches the mode, and the indicator that says what it does.
+ * F2 is free in pi, survives SSH, and is not composed into text on macOS.
+ * Shift+Tab belongs to pi's thinking level; Alt+M types a character on macOS
+ * unless Option is configured as Meta; Ctrl combos arrive as control codes. */
+export const MODE_KEY = "f2";
+
+export function modeLabel(mode: "manual" | "auto"): string {
+	return mode === "auto" ? `⏵⏵ auto mode · ${MODE_KEY} to switch` : `⏸ manual mode · ${MODE_KEY} to switch`;
+}
 
 /** Control characters become spaces; the footer is one line. */
 function clean(text: string): string {
@@ -40,21 +43,17 @@ function clean(text: string): string {
 		.trim();
 }
 
-/** The figo line: mode, then the running phase and time, then a job, then other statuses. */
+/** The figo line: the mode, then a background command's job, then other statuses. */
 export function figoLine(state: FooterLineState, options: FooterOptions = {}): string {
 	const { job, others = [], width = 100, paint = (_style, text) => text } = options;
-	let line = paint(state.mode === "auto" ? "warning" : "dim", MODE[state.mode]);
-	if (state.active) {
-		const step = clean(state.step) || "working";
-		line += paint("dim", ` · figo · ${step} · ${formatElapsed(state.elapsedMs)}`);
-	}
+	let line = paint(state.mode === "auto" ? "warning" : "dim", modeLabel(state.mode));
 	const add = (text: string) => {
 		if (visibleWidth(line + text) <= width) line += text;
 	};
 	const tail = job && clean(job);
-	if (tail) add(paint("dim", ` · ${tail}`));
+	if (tail) add(paint("dim", `   ${tail}`));
 	// Other extensions' statuses are trusted and may carry their own colors.
-	for (const text of others) add(` ${text}`);
+	for (const text of others) add(`   ${text}`);
 	return line;
 }
 

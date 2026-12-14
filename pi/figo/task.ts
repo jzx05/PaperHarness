@@ -4,21 +4,23 @@
 //
 // One task runs at a time. Its handlers answer figo's requests (`pack`,
 // `session`, `ask`, `consult`) and notices (`summary`, `event`); the run rules
-// on pi's events are in rules.ts, the commands in index.ts and packs.ts.
+// on pi's events are in rules.ts, the commands in index.ts and pack-commands.ts.
 
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Bridge } from "./bridge.ts";
 import { figoCommand } from "./cli.ts";
 import { describeTool, summaryNote } from "./events.ts";
+import { modeLabel } from "./footer.ts";
 import { notify } from "./notify.ts";
 import { TASK } from "./packs.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { type Attached, consult } from "./side.ts";
 import { formatElapsed, StatusLine, Ticker } from "./status.ts";
+import { addStage, renderStrip, type Stage } from "./strip.ts";
 import { formatTitle } from "./title.ts";
-import { ask, Drawing, note, type Progress, progressNote, type Question, type Reply } from "./ui.ts";
+import { ask, Drawing, type Note, note, type Progress, progressNote, type Question, type Reply } from "./ui.ts";
 
 /** pi's own file tools a phase may use; every path passes figo's guard. */
 export const READ_TOOLS = ["read", "ls", "find", "grep"];
@@ -26,10 +28,6 @@ export const WRITE_TOOLS = ["write", "edit"];
 /** The message that starts a phase; rendered as one line (index.ts). */
 export const KICKOFF = "figo-phase";
 const MODE_STATUS = "figo-mode";
-// F2 is free in pi, survives SSH, and is not composed into text on macOS.
-// Shift+Tab belongs to pi's thinking level; Alt+M types a character on macOS
-// unless Option is configured as Meta; Ctrl combos arrive as control codes.
-export const MODE_KEY = "f2";
 
 /** A consult's answer as Markdown: a JSON array of points (``severity``,
  * ``point``) becomes a list; any other answer stays as it is. */
@@ -95,6 +93,8 @@ export class FigureTask {
 
 	private runStartedAt = 0;
 	private stopReason: "stopped" | "cancelled" | undefined;
+	/** The stages the run has entered, for the run strip. */
+	private readonly stages: Stage[] = [];
 	/** The candidates being drawn, until the user is asked to pick one. */
 	private drawing: Drawing | undefined;
 	/** The last tool action shown, to collapse repeats inside 400 ms. */
@@ -112,7 +112,11 @@ export class FigureTask {
 	/** The title last written, so a tool event that changes nothing is not a title write. */
 	private shownTitle = "";
 
-	constructor(private readonly pi: ExtensionAPI) {}
+	private readonly pi: ExtensionAPI;
+
+	constructor(pi: ExtensionAPI) {
+		this.pi = pi;
+	}
 
 	/** pi's own title; the figo states replace it only while they are true. */
 	baseTitle(): string {
@@ -173,10 +177,9 @@ export class FigureTask {
 
 	/** Show the footer's mode indicator: gray manual, yellow auto. */
 	showMode(ctx: ExtensionContext): void {
-		const hint = `(${MODE_KEY} to cycle)`;
 		const text = this.auto
-			? ctx.ui.theme.fg("warning", `⏵⏵ auto mode on ${hint}`)
-			: ctx.ui.theme.fg("dim", `⏸ manual mode on ${hint}`);
+			? ctx.ui.theme.fg("warning", modeLabel("auto"))
+			: ctx.ui.theme.fg("dim", modeLabel("manual"));
 		ctx.ui.setStatus(MODE_STATUS, text);
 	}
 
@@ -186,10 +189,10 @@ export class FigureTask {
 		this.auto = next;
 		this.showMode(ctx);
 		note(this.pi, {
-			title: `figo mode: ${this.auto ? "auto" : "manual"}`,
-			lines: this.auto
-				? ["Recommendations are taken automatically; decide/archive/stop still ask."]
-				: ["figo waits for your answers."],
+			title: this.auto
+				? "Auto mode: figo takes its recommendations; decide, archive, and stop still ask."
+				: "Manual mode: figo waits for your answers.",
+			tone: "quiet",
 		});
 	}
 
@@ -207,23 +210,63 @@ export class FigureTask {
 	}
 
 	/** Where the run in this pi session stands, from memory (fresher than disk). */
-	runningStatus(): { title: string; lines: string[] } {
+	runningStatus(): Note {
 		const snap = this.statusLine.snapshot();
-		const lines = [
-			"status: running",
-			`phase: ${this.step || "starting"}`,
-			`time: ${formatElapsed(snap.elapsedMs)}`,
-			`agent cost: $${this.totalCost().toFixed(2)}`,
-			"next: the run is still going",
+		const facts: [string, string][] = [
+			["status", "running"],
+			["step", this.step || "starting"],
+			["time", formatElapsed(snap.elapsedMs)],
+			["agent cost", `$${this.totalCost().toFixed(2)}`],
 		];
-		if (this.lastGate !== undefined) lines.push(`gate: ${this.lastGate ? "passed" : "failed"}`);
-		if (this.asking) lines.push(`waiting: ${this.asking.split("\n")[0]}`);
-		if (this.recentEvents.length) lines.push(`recent: ${this.recentEvents.join(" · ")}`);
-		lines.push(`pack: ${this.packRoot || "being created"}`);
-		if (this.packRoot) lines.push(`log: ${join(this.packRoot, ".figo", "figo.log")}`);
+		if (this.lastGate !== undefined) facts.push(["gate", this.lastGate ? "passed" : "failed"]);
+		if (this.asking) facts.push(["waiting", this.asking.split("\n")[0]]);
+		if (this.recentEvents.length) facts.push(["recent", this.recentEvents.join(", ")]);
+		facts.push(["pack", this.packRoot || "being created"]);
+		if (this.packRoot) facts.push(["log", join(this.packRoot, ".figo", "figo.log")]);
 		const session = this.ui?.sessionManager.getSessionFile();
-		if (session) lines.push(`session: ${session}`);
-		return { title: `Figure status: ${this.pack || "running"}`, lines };
+		if (session) facts.push(["session", session]);
+		return { title: `Status of ${this.pack || "the figure task"}`, facts };
+	}
+
+	/** The pack as `project/figure` (a figure pack's folder is `<project>/figures/<figure>`). */
+	private packLabel(): string {
+		if (!this.packRoot) return "";
+		const parent = dirname(this.packRoot);
+		return basename(parent) === "figures"
+			? `${basename(dirname(parent))}/${this.pack}`
+			: this.pack;
+	}
+
+	/** The run strip above the editor (strip.ts); it reads the task on every frame. */
+	private showStrip(): void {
+		const ui = this.ui;
+		if (ui?.mode !== "tui") return;
+		ui.ui.setWidget("figo", (_tui, theme) => ({
+			render: (width: number) => {
+				const snap = this.statusLine.snapshot();
+				const paint = (style: string, text: string) =>
+					style === "bold" ? theme.bold(text) : theme.fg(style as "accent", text);
+				return renderStrip(
+					{
+						pack: this.packLabel(),
+						stages: this.stages,
+						step: this.asking ? "waiting for you" : snap.step,
+						elapsedMs: snap.elapsedMs,
+						cost: this.totalCost(),
+						waiting: Boolean(this.asking),
+						stopping: this.stopping,
+						drawing: this.drawing?.render(paint).slice(1),
+					},
+					width,
+					paint,
+				);
+			},
+			invalidate() {},
+		}));
+	}
+
+	private hideStrip(): void {
+		this.ui?.ui.setWidget("figo", undefined);
 	}
 
 	/** Run figo as the task beside this session; `command` (figo-paper, figo-edit) continues it. */
@@ -242,11 +285,13 @@ export class FigureTask {
 		this.notifiedWaiting = "";
 		this.notifiedDone = false;
 		this.notifiedFailure = false;
+		this.stages.length = 0;
 		this.ticker.stop();
 		this.statusLine.start(first);
 		this.step = first;
 		this.ticker.start();
 		this.updateTitle();
+		this.showStrip();
 		const task = new Bridge(
 			figoCommand(),
 			argv,
@@ -302,15 +347,20 @@ export class FigureTask {
 			if (midPhase && this.ui && !this.ui.isIdle()) this.ui.abort();
 		} catch {}
 		this.endDrawing();
+		this.hideStrip();
 		if (this.stopping) {
 			const title =
 				this.stopReason === "cancelled" ? "Cancelled" : task.forced ? "Stopped (forced)" : "Stopped";
-			note(pi, { title, lines: packRoot ? [`/${command} ${packRoot} continues from here`] : [] });
+			note(pi, {
+				title,
+				tone: "warning",
+				lines: packRoot ? [`/${command} ${packRoot} continues from here`] : [],
+			});
 			this.status(undefined);
 		} else if (code !== 0 && !this.summarized) {
 			const cause = (task.tail(1)[0] ?? "no output").slice(0, 200);
 			const log = join(packRoot || ".", ".figo", "figo.log");
-			note(pi, { title: `figo failed (exit ${code})`, lines: [cause, `log: ${log}`] });
+			note(pi, { title: `figo failed (exit ${code})`, tone: "error", lines: [cause], facts: [["log", log]] });
 			if (!this.notifiedFailure) {
 				this.notifiedFailure = true;
 				this.alert(`failed: ${cause}`);
@@ -468,9 +518,12 @@ export class FigureTask {
 	/** The pipeline's events worth a line in the transcript; tool calls show themselves. */
 	private shown(type: string, data: any): void {
 		const { pi, packRoot } = this;
-		if (type === "stage" && !data.done) {
-			this.status(data.stage);
-			this.remember(`stage ${data.stage}`);
+		if (type === "stage") {
+			addStage(this.stages, data.stage, Boolean(data.done));
+			if (!data.done) {
+				this.status(data.stage);
+				this.remember(`stage ${data.stage}`);
+			}
 		} else if (type === "tool") {
 			const action = describeTool(data);
 			this.showTool(action);
@@ -484,13 +537,13 @@ export class FigureTask {
 			const text = passed ? "gate passed" : `gate ${data.counts?.error ?? 0} errors`;
 			this.status(text);
 			this.remember(text);
-			if (passed && !this.lastGatePassed) note(pi, { title: "Gate passed" });
+			if (passed && !this.lastGatePassed) note(pi, { title: "Gate passed", tone: "success" });
 			this.lastGatePassed = passed;
 			this.lastGate = passed;
 		} else if (type === "reference") {
 			this.status("reference chosen");
 			this.remember("reference chosen");
-			if (data.image) note(pi, { title: "Reference chosen", lines: [data.image] });
+			if (data.image) note(pi, { title: "Reference chosen", facts: [["image", data.image]] });
 		} else if (type === "drawing") {
 			this.drawing = new Drawing(data.total, data.models, data.what);
 			this.remember(`drawing ${data.total} ${data.what}`);
@@ -503,24 +556,29 @@ export class FigureTask {
 			this.remember(`blueprint ${data.chosen}`);
 			note(pi, { title: `Blueprint: ${data.chosen}`, images: [join(packRoot, data.image)] });
 		} else if (type === "session") {
-			const gate = data.gate_passed === null ? "no gate" : data.gate_passed ? "gate passed" : "gate failed";
+			const gate = data.gate_passed === null ? "none" : data.gate_passed ? "passed" : "failed";
 			this.remember(`${data.phase} session ended`);
-			note(pi, { title: `${data.phase} session ended`, lines: [`${gate}, agent: ${data.agent ?? "did not finish"}`] });
+			note(pi, {
+				title: `${data.phase} session ended`,
+				tone: data.gate_passed === false ? "warning" : "info",
+				facts: [["gate", gate], ["agent", data.agent ?? "did not finish"]],
+			});
 		} else if (type === "result") {
 			const exports: string[] = data.exports ?? [];
 			const pngs = exports.filter((name) => name.endsWith(".png"));
 			this.remember(`figure ${data.status}`);
 			note(pi, {
-				title: `Figure ${data.status}`,
-				lines: exports.map((name) => join(packRoot, name)),
+				title: `Figure ${String(data.status).replace(/_/g, " ")}`,
+				tone: data.status === "passed" ? "success" : "warning",
+				facts: exports.map((name): [string, string] => ["file", join(packRoot, name)]),
 				images: pngs.map((name) => join(packRoot, name)),
 			});
 		}
 	}
 
+	/** The candidates show in the run strip; the step counts them. */
 	private showDrawing(): void {
 		if (!this.drawing) return;
-		this.ui?.ui.setWidget("figo", this.drawing.render());
 		this.status(this.drawing.progress);
 	}
 
@@ -529,15 +587,14 @@ export class FigureTask {
 		if (!this.drawing) return;
 		note(this.pi, { title: "Candidates", lines: this.drawing.render().slice(1) });
 		this.drawing = undefined;
-		this.ui?.ui.setWidget("figo", undefined);
 	}
 
 	private async asked(question: Question): Promise<Reply> {
 		if (this.auto) {
 			const answer = question.options[question.recommended] ?? question.options[0];
 			note(this.pi, {
-				title: "Auto answer",
-				lines: [`${question.question.split("\n")[0]} → ${answer}`],
+				title: `↳ auto: ${answer} (${question.question.split("\n")[0]})`,
+				tone: "quiet",
 			});
 			return { option: question.recommended, default: true };
 		}
@@ -582,7 +639,7 @@ export class FigureTask {
 			this.refreshCost();
 			note(this.pi, {
 				title: title ?? "Visual check",
-				lines: [`model: ${reply.model}`],
+				facts: [["model", reply.model]],
 				markdown: bullets(reply.text),
 			});
 			return reply.text;
