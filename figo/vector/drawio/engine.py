@@ -1,6 +1,6 @@
 """draw.io's own engine, in the renderer's Chromium (``docs/drawio.md``).
 
-draw.io's viewer (``vendor/drawio/``, pinned by version and SHA-256) carries
+draw.io's viewer (``figo/vector/drawio/viewer/``, pinned by version and SHA-256) carries
 draw.io's graph engine. Running it lets figo ask draw.io itself where things
 go instead of re-deriving its rules: :func:`attach_labels` hangs each edge's
 label on the edge with draw.io's own geometry (``engine.js``),
@@ -9,8 +9,9 @@ it, and :func:`render` draws a whole export, as
 :mod:`figo.vector.drawio.compare` compares it with the figure.
 
 diagrams.net serves only its current viewer and MathJax build, at addresses
-without a version, so the checkout keeps copies: every clone works offline, at the same
-version. ``vendor/drawio/README.md`` says how to move to a newer one.
+without a version, so the package keeps copies: every install works offline,
+at the same version. ``figo/vector/drawio/viewer/README.md`` says how to move
+to a newer one.
 """
 
 from __future__ import annotations
@@ -27,7 +28,6 @@ from pathlib import Path
 from figo.canvas.geometry import BBox
 from figo.canvas.render import Renderer
 from figo.session.history import sha256
-from figo.utils.config import CHECKOUT
 from figo.vector.drawio.style import fmt
 
 #: The style key :mod:`figo.vector.drawio.compile` marks an edge's label with.
@@ -42,7 +42,7 @@ class Viewer:
     sha256: str
 
 
-VENDOR = CHECKOUT / "vendor" / "drawio"
+VENDOR = Path(__file__).resolve().parent / "viewer"
 VIEWER = Viewer(
     version="32.7.5",
     path=VENDOR / "viewer-static.min.js",
@@ -68,7 +68,7 @@ def viewer_script(viewer: Viewer = VIEWER) -> Path:
     if sha256(viewer.path.read_bytes()) != viewer.sha256:
         raise ValueError(
             f"{viewer.path} is not version {viewer.version}: its SHA-256 differs "
-            "from the pin in figo/vector/drawio/engine.py (vendor/drawio/README.md)"
+            "from the pin in figo/vector/drawio/engine.py (figo/vector/drawio/viewer/README.md)"
         )
     return viewer.path
 

@@ -73,12 +73,17 @@ where = ["."]
 include = ["figo*"]
 
 [tool.setuptools.package-data]
-"figo" = ["py.typed"]
+"figo" = ["py.typed", "config.example.toml"]
+# The bundled text faces and their licenses, so an installed figo can embed
+# them without the checkout (figo/fonts/faces.py reads this folder).
+"figo.fonts" = ["data/*"]
 "figo.figure" = ["guides/*.md", "skills/*/SKILL.md", "skills/*/references/*.md", "styles.toml"]
-"figo.vector" = ["guides/*.md", "templates/*", "drawio/*.js"]
+"figo.vector" = ["guides/*.md", "templates/*"]
+# draw.io's viewer and its MathJax, pinned by SHA-256 in engine.py.
+"figo.vector.drawio" = ["*.js", "viewer/*"]
 "figo.skills" = ["*/SKILL.md", "*/references/*.md"]
 "figo.edit" = ["skills/*/SKILL.md", "skills/*/references/*.md"]
-"figo.poster" = ["skills/*/SKILL.md", "templates/*/template.html", "templates/README.md"]
+"figo.poster" = ["skills/*/SKILL.md", "templates/*.md", "templates/*/*", "templates/*/*/*"]
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]

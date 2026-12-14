@@ -34,7 +34,7 @@ from figo.poster.crops import crop_figures
 from figo.poster.measure import CardFill, print_poster, render_poster
 from figo.poster.pack import PosterPack
 from figo.poster.spec import PosterSpec, load_header, load_spec, placeholders
-from figo.session.events import Emit, enter, leave
+from figo.session.events import Emit, enter, leave, plan
 from figo.sources.acquire import acquire, extract_paper
 from figo.sources.inputs import classify_input
 from figo.utils.config import packs_dir
@@ -200,12 +200,13 @@ def run(
     from figo.poster.style.references import choose_references
     from figo.poster.style.session import style_session
 
+    library = PosterLibrary.default()
+    plan(events, ["brief", "style", "template", "fill"], _done(pack, library))
     if not pack.spec_frozen:
         brief_session(pack, pack.paper(), asker=asker, events=events)
         if not pack.spec_frozen:
             return pack.status
     spec = load_spec(pack.spec_path)
-    library = PosterLibrary.default()
     offered = directions(library, spec.orientation or "portrait")
     # The look, from real posters, per library layout; skipped when the library
     # offers nothing (or a run already has every set).
@@ -234,6 +235,25 @@ def run(
 
             prune_style(pack)
     return pack.status
+
+
+def _done(pack: PosterPack, library: Any) -> list[str]:
+    """The stages of :func:`run` the pack already has."""
+    from figo.poster.style.contract import directions, styles_missing
+
+    done: list[str] = []
+    if pack.spec_frozen:
+        done.append("brief")
+        spec = load_spec(pack.spec_path)
+        if not styles_missing(
+            pack, directions(library, spec.orientation or "portrait")
+        ):
+            done.append("style")
+    if pack.meta.get("template") is not None:
+        done.append("template")
+    if (pack.meta.get("fill") or {}).get("passed"):
+        done.append("fill")
+    return done
 
 
 def print_page(pack: PosterPack, renderer: Any) -> Any:

@@ -13,7 +13,7 @@ from typing import Any
 
 from figo.ask import Asker, Brief, Question
 from figo.edit.pack import EditPack
-from figo.session.events import enter, leave
+from figo.session.events import enter, leave, plan
 
 #: What ``/figo-edit`` does to the image, asked first.
 EDIT, SVG, BOTH = (
@@ -51,6 +51,10 @@ def run(
     """Do what the user chose; the summary the CLI shows."""
     mode = SVG if svg_only else ask_mode(asker)
     summary: dict[str, Any] = {"pack": str(pack.root)}
+    plan(
+        events,
+        {EDIT: ["edit"], SVG: ["reconstruct"], BOTH: ["edit", "reconstruct"]}[mode],
+    )
     if mode in (EDIT, BOTH):
         enter(events, "edit")
         try:

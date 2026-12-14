@@ -9,15 +9,15 @@ from typing import Any
 from figo.cli.catalog import Action
 from figo.cli.output import show, table
 
-HELP = {"doctor": "check what this checkout needs before a run"}
+HELP = {"doctor": "check what this install needs before a run"}
 ACTIONS = (
-    Action("doctor", "", ("doctor",), "check what this checkout needs before a run"),
+    Action("doctor", "", ("doctor",), "check what this install needs before a run"),
 )
 
 
 def register(commands: Any) -> None:
     doctor = commands.add_parser(
-        "doctor", help="check what this checkout needs before a run"
+        "doctor", help="check what this install needs before a run"
     )
     doctor.set_defaults(handler=_doctor)
 

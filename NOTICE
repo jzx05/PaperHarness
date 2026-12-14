@@ -6,14 +6,14 @@ This product is licensed under the Apache License, Version 2.0 (LICENSE).
 It includes or adapts the following third-party works, each under its own
 license, which sits beside it in this repository:
 
-- draw.io viewer and draw.io's MathJax build (vendor/drawio/):
+- draw.io viewer and draw.io's MathJax build (figo/vector/drawio/viewer/):
   Apache License 2.0, (c) JGraph Ltd and The MathJax Consortium.
 - The poster templates and parts of the poster task (figo/poster/) are
   ported from ResearchStudio-Reel's paper2poster and paper2assets
   (github.com/microsoft/ResearchStudio): MIT License.
-- Fonts (fonts/): TeX Gyre Termes and Latin Modern (GUST Font License),
-  Arimo, Carlito, and Inter (SIL Open Font License 1.1), DejaVu Sans
-  (Bitstream Vera license). See fonts/README.md.
+- Fonts (figo/fonts/data/): TeX Gyre Termes and Latin Modern (GUST Font
+  License), Arimo, Carlito, and Inter (SIL Open Font License 1.1), DejaVu Sans
+  (Bitstream Vera license). See figo/fonts/data/README.md.
 - Icons (icons/): curated from Tabler, Material Design Icons, Fluent Emoji,
   Lucide, IconPark, Carbon, Health Icons, Logos, Simple Icons, and Bioicons,
   under MIT, Apache-2.0, ISC, CC0-1.0, CC-BY-3.0, and CC-BY-4.0. Each icon's

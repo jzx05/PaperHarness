@@ -46,7 +46,7 @@
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
 docker build -t figo .            # 在代理后面：加 --network host --build-arg HTTPS_PROXY=http://<代理>
-cp config.example.toml config.toml                 # 填生图模型和看图模型的 key
+cp figo/config.example.toml config.toml                 # 填生图模型和看图模型的 key
 mkdir -p ~/.pi/agent/sessions
 cp -n pi/models.example.json ~/.pi/agent/models.json   # pi 用的模型；apiKey 写成 "$COMMONSTACK_API_KEY" 即从环境变量读
 export COMMONSTACK_API_KEY=<你的 key>              # 建议写进 ~/.bashrc
@@ -71,7 +71,7 @@ docker run -it --rm -v "$PWD":/work \
 uv sync --all-extras                       # 按 uv.lock 装成同样的版本（或 pip install -e ".[all,test]"）
 .venv/bin/playwright install chromium      # 渲染和测量用的浏览器
 sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation fonts-texgyre fonts-texgyre-math   # 公式
-cp config.example.toml config.toml && .venv/bin/figo doctor
+cp figo/config.example.toml config.toml && .venv/bin/figo doctor
 ```
 
 pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.md)）。
@@ -139,13 +139,14 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 
 范例库的图来自三个来源：[FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) 的 dev 划分、[PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench) 的 reference 划分，以及 `figo-ref`（从会议论文里挑出的图，从 paperdata 导出的文件夹导入）。`figo library import` 前两个按固定的提交下载，并用 SHA-256 校验（`figo/library/importers.py`、`figo/utils/hub.py`）。
 
-**密钥不在仓库里**：`config.toml` 和 pi 的 `~/.pi/agent/models.json` 都要自己填，模板是 `config.example.toml` 和 `pi/models.example.json`。
+**密钥不在仓库里**：`config.toml` 和 pi 的 `~/.pi/agent/models.json` 都要自己填，模板是 `figo/config.example.toml` 和 `pi/models.example.json`。
 
 ## 文档
 
 | 文档 | 内容 |
 |---|---|
-| [docs/design.md](docs/design.md) | 定位和全部设计决策 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | English 架构概览（中文见 `docs/architecture.zh-CN.md`） |
+| [docs/design.md](docs/design.md) | 定位和全部设计决策（中文见 `docs/design.zh-CN.md`） |
 | [docs/architecture.md](docs/architecture.md) | 组件、数据流、素材包布局 |
 | [docs/roadmap.md](docs/roadmap.md) | 里程碑 |
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
