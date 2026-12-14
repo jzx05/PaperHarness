@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import asdict
 from pathlib import Path
 
 import httpx
 
-from figo.figure.web_tools import WebTools, parse_bing, parse_openalex
+from figo.figure.web_tools import WebTools, page_figures, parse_bing, parse_openalex
 
 OPENALEX = {
     "results": [
@@ -165,3 +166,55 @@ def test_a_logged_session_records_what_it_opened_and_stops_at_its_budget(
         == "fetch_failed"
     )
     assert FetchLog(pack.root / "other.jsonl").fetched() == set()
+
+
+#: The shape of an arXiv HTML page: a <base>, a figure with two subfigures and
+#: one caption, a single-image figure, and an icon outside any figure.
+ARXIV_PAGE = """<html><head><base href="/html/2312.12337v4/"></head><body>
+<img src="/static/logo.svg" width="24" height="24" alt="arXiv">
+<figure id="S3.F2" class="ltx_figure">
+  <figure class="ltx_subfigure"><img src="x2.png" alt=""></figure>
+  <figure class="ltx_subfigure"><img src="x3.png" alt=""></figure>
+  <figcaption>Figure 2: <span>Overview</span> of pixelSplat &amp; its encoder.</figcaption>
+</figure>
+<figure id="S4.F3"><img src="data:image/png;base64,AAAA"><img src="x4.png">
+  <figcaption>Figure 3: Results.<script>track()</script></figcaption></figure>
+</body></html>"""
+
+
+def test_page_figures_lists_each_figure_with_absolute_urls_and_its_caption() -> None:
+    figures = page_figures(ARXIV_PAGE, "https://arxiv.org/html/2312.12337v4")
+    assert [asdict(f) for f in figures] == [
+        {
+            "id": "S3.F2",
+            "images": [
+                "https://arxiv.org/html/2312.12337v4/x2.png",
+                "https://arxiv.org/html/2312.12337v4/x3.png",
+            ],
+            "caption": "Figure 2: Overview of pixelSplat & its encoder.",
+        },
+        {
+            "id": "S4.F3",
+            "images": ["https://arxiv.org/html/2312.12337v4/x4.png"],
+            "caption": "Figure 3: Results.",
+        },
+    ]
+
+
+def test_a_page_without_figures_lists_its_larger_images() -> None:
+    page = """<html><body><img src="icon.png" width="32"><img src="teaser.jpg"
+    alt="Teaser: the robot sees the scene" width="1200"></body></html>"""
+    (figure,) = page_figures(page, "https://project.github.io/demo/")
+    assert figure.images == ["https://project.github.io/demo/teaser.jpg"]
+    assert figure.caption == "Teaser: the robot sees the scene"
+    assert figure.id is None
+
+
+def test_fetch_returns_the_pages_figures(make_pack) -> None:
+    result = WebTools(
+        make_pack(), transport=_transport(content=ARXIV_PAGE.encode())
+    ).web_fetch("https://arxiv.org/html/2312.12337v4")
+    assert [f["id"] for f in result.data["figures"]] == ["S3.F2", "S4.F3"]
+    assert result.data["figures"][1]["images"] == [
+        "https://arxiv.org/html/2312.12337v4/x4.png"
+    ]
