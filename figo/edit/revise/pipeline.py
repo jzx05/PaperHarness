@@ -3,7 +3,7 @@ is pasted back and checked.
 
 :func:`draw` draws one edit and, while it fails the checks, draws it again
 from the same plan, up to :data:`RETRIES` more times, the enabled models in
-turn. The pixels are :mod:`figo.edit.revise.canvas`'s, the verdict is
+turn. The pixels are :mod:`figo.edit.revise.paste`'s, the verdict is
 :func:`figo.edit.revise.gate.gate`'s; this module keeps every attempt in the
 round's folder, failures too::
 
@@ -27,7 +27,7 @@ import httpx
 
 from figo.edit import Emit
 from figo.edit.pack import RoundRecord
-from figo.edit.revise import canvas, gate
+from figo.edit.revise import gate, paste
 from figo.edit.revise.gate import Finding
 from figo.edit.revise.plan import Plan
 from figo.imagegen import ImageModel, generate_image
@@ -88,8 +88,8 @@ def draw(
     transport: httpx.BaseTransport | None = None,
 ) -> Edit:
     """Draw and check the edit ``plan`` asks for; files go to ``folder``."""
-    surface = canvas.canvas_for(image.width, image.height)
-    canvas_png = encode_png(canvas.on_canvas(image, surface))
+    surface = paste.canvas_for(image.width, image.height)
+    canvas_png = encode_png(paste.on_canvas(image, surface))
     prompt = compose_prompt(plan)
     # The canvas is the version's own image unless it had to be scaled or padded.
     if (surface.width, surface.height) != image.size:
@@ -116,7 +116,7 @@ def draw(
             edit = Edit(None, [Finding("model", f"no image: {result.error}")], attempt)
         else:
             raw = write_bytes_atomic(folder / f"{attempt}-raw.png", result.png)
-            pasted, shift = canvas.paste_back(
+            pasted, shift = paste.paste_back(
                 image, open_rgb(result.png), surface, plan.regions
             )
             path = write_bytes_atomic(folder / f"{attempt}.png", encode_png(pasted))

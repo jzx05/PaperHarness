@@ -17,10 +17,10 @@ from figo.ask import Asker, Brief, Question
 from figo.edit import Emit
 from figo.edit.pack import EditPack
 from figo.edit.revise import pipeline
+from figo.edit.revise.models import EditSettings
 from figo.edit.revise.pipeline import Edit
 from figo.edit.revise.plan import Plan
 from figo.edit.revise.session import Planner
-from figo.edit.revise.settings import EditSettings
 from figo.planner.base import Consult
 from figo.utils.images import open_rgb
 
