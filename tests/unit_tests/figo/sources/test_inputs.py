@@ -15,7 +15,7 @@ import pytest
 
 from figo.figure import pipeline
 from figo.figure.pack import FigureOptions, Pack
-from figo.sources.acquire import acquire
+from figo.sources.acquire import acquire, folder_name
 from figo.sources.arxiv import ArxivClient, ArxivError
 from figo.sources.inputs import classify_input
 from figo.sources.paper import Mask, Paper
@@ -530,3 +530,57 @@ def test_a_folder_holding_one_idea_file_is_that_idea(tmp_path: Path) -> None:
     (project / "main.tex").write_text("\\documentclass{article}", encoding="utf-8")
     (project / "notes.md").write_text("# notes\n", encoding="utf-8")
     assert classify_input(project).kind == "latex"
+
+
+@pytest.mark.parametrize(
+    ("title", "arxiv", "name"),
+    [
+        # A short name before the colon is the paper's name.
+        (
+            "pixelSplat: 3D Gaussian Splats from Image Pairs for Scalable "
+            "Generalizable 3D Reconstruction",
+            "2312.12337",
+            "pixelsplat-2312.12337",
+        ),
+        ("Segment Anything - A Foundation Model", None, "segment-anything"),
+        # No short name: the first words, and a slash cannot make a subfolder.
+        (
+            "4D Gaussian Splatting for Real-Time Dynamic Scene Rendering",
+            None,
+            "4d-gaussian-splatting-for-real-time",
+        ),
+        ("Lift3D: Foundation Policy / 3D Manipulation?", None, "lift3d"),
+        # Letters of any script stay.
+        (
+            "基于扩散模型的机器人操作策略：一种新方法",
+            None,
+            "基于扩散模型的机器人操作策略",
+        ),
+        # No title: the input's own name, once.
+        ("", "2212.09561", "2212.09561"),
+    ],
+)
+def test_a_project_folder_is_named_for_its_paper(
+    title: str, arxiv: str | None, name: str
+) -> None:
+    assert folder_name(title, fallback=arxiv or "x", arxiv=arxiv) == name
+
+
+def test_an_idea_is_named_for_its_title_not_a_section_heading(tmp_path: Path) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    item = tmp_path / "test_3"
+    item.mkdir()
+    (item / "method.md").write_text(
+        "# 3 Method\n\nWe predict 4DGS.\n", encoding="utf-8"
+    )
+    assert acquire(classify_input(item / "method.md"), scratch).name == "test-3"
+    titled = tmp_path / "idea.md"
+    titled.write_text("# TinyLoop: A Training Loop\n\nText.\n", encoding="utf-8")
+    assert acquire(classify_input(titled), scratch).name == "tinyloop"
+    named = tmp_path / "4DGT Learning a 4D Gaussian Transformer.md"
+    named.write_text("# 3 Method\n\nText.\n", encoding="utf-8")
+    assert (
+        acquire(classify_input(named), scratch).name
+        == "4dgt-learning-a-4d-gaussian-transformer"
+    )
