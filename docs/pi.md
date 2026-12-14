@@ -1,159 +1,161 @@
-# 在 pi 里用 figo
+# Using figo from pi
 
-figo 的终端界面建在 [pi](https://pi.dev)（`@earendil-works/pi-coding-agent`）上：在 pi 里输入 `/figo-paper <论文>`，就在当前会话里跑到选定蓝本；之后用 `/figo-edit <project>` 把蓝本重建成可编辑 SVG。你在这里回答澄清问题、看蓝本候选并挑选，随时可以插话。`figo new` 等命令行子命令照常可用（`figo new`、`figo resume`、`figo edit`、`figo poster new`、`figo poster resume` 只能由扩展启动，在普通终端里直接跑会被拒绝）。
+figo's terminal interface is built on [pi](https://pi.dev) (`@earendil-works/pi-coding-agent`): type `/figo-paper <paper>` in pi and it runs in the current session up to the chosen blueprint; afterwards `/figo-edit <project>` rebuilds that blueprint as editable SVG. You answer the clarifying questions here, look at the blueprint candidates and pick one, and can interject at any point. The command-line subcommands such as `figo new` keep working as usual (though `figo new`, `figo resume`, `figo edit`, `figo poster new` and `figo poster resume` can only be started by the extension; run directly in an ordinary terminal they are refused).
 
-需求在 2026-11-19 定下：
-- 名字先叫 figo，扩展的命令是 `/figo-paper`；
-- 每个阶段的上下文是新的，但留在同一个窗口里；
-- 插话随时都可以；
-- 用 pi 当前选中的模型；
-- 界面是英文；
-- VS Code 终端显示图片要两步：设置里打开 `terminal.integrated.enableImages`，再设环境变量 `PI_IMAGE_PROTOCOL=iterm2`（pi 默认不在 VS Code 里开图片，这是它留的官方开关）；显示不了时，对话里给出图片的完整路径，点开即可；
-- dashboard 已于 2026-11-20 删除，pi 是唯一入口（见 [design.md](design.md) §19）。
+The requirements were settled on 2026-11-19:
+- the name is figo, and the extension's command is `/figo-paper`;
+- each phase gets fresh context but stays in the same window;
+- you can interject at any time;
+- the model pi currently has selected is the one used;
+- the interface is in English;
+- showing images in VS Code's terminal takes two steps: turn on `terminal.integrated.enableImages` in the settings, then set the environment variable `PI_IMAGE_PROTOCOL=iterm2` (pi does not show images in VS Code by default; this is the official switch it leaves for it). When an image cannot be displayed, the chat gives its full path, which you can click open;
+- the dashboard was deleted on 2026-11-20, so pi is the only entry point (see [design.md](design.md) §19).
 
-## 安装
+## Installation
 
-pi 扩展就在本仓库的 `pi/` 目录里，不发 npm。别人拿到代码后的完整步骤：
+The pi extension lives in this repository's `pi/` directory and is not published to npm. The full steps for someone who has just got the code:
 
 ```bash
 git clone <repo> && cd <repo>
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[render,pdf,latex,blueprint,library]"
 playwright install chromium
-cp config.example.toml config.toml        # 填自己的 key
-pi install ./pi                           # 把扩展注册给 pi：本地路径，不复制
-figo doctor                               # 逐项自检，缺什么给出修复命令
+cp figo/config.example.toml config.toml    # fill in your own keys
+pi install ./pi                           # register the extension with pi: a local path, nothing is copied
+figo doctor                               # check item by item; what is missing comes with the command that fixes it
 ```
 
-- `pi install ./pi` 把本地路径记进 `~/.pi/agent/settings.json`。pi 直接从这个目录加载扩展，改完代码在 pi 里输入 `/reload` 就生效。
-- 扩展按自己所在的位置找到仓库：设了环境变量 `FIGO_BIN` 就用它（Docker 镜像设成 `/opt/venv/bin/figo`，因为挂载进来的仓库可能带着宿主机的 `.venv`，里面的脚本写死了宿主机的 Python 路径）；否则有 `.venv/bin/figo` 就用它，没有就用 PATH 里的 `figo`（比如 conda 环境）。扩展和 Python 来自同一份 checkout，版本不会错开。
-- `figo doctor` 检查这几项：`config.toml`、生图模型、评审模型（它的 key 不能和生图模型相同）、浏览器、pi 的版本（固定为 1.6.0，不一致时报错），以及扩展是否已经注册。
-- **pi 固定在 1.6.0**（2026-11-23，此前是 1.5.2）：扩展依赖的事件（`agent_before_settle`、`tool_call` 等）会随 pi 版本变，所以只用测过的版本。`pi/package.json` 的 `devDependencies` 和 `peerDependencies` 都写死 1.6.0（`docker/pi` 的锁文件同步），`figo doctor` 按它比对。本机另外两处：`~/.bashrc` 设 `PI_SKIP_VERSION_CHECK=1`，不再提示新版本；`~/.pi/agent/settings.json` 的 `selfUpdateCommand` 换成一条只报错的命令，误敲 `pi update` 也不会升级。要升级时：先在 `pi/` 里装新版本的类型、跑完 `tsc` 和 e2e，再改 pin 和这两处。
+- `pi install ./pi` records the local path in `~/.pi/agent/settings.json`. pi loads the extension straight from this directory, so after changing code, type `/reload` in pi and the change takes effect.
+- The extension finds the repository from its own location: if the environment variable `FIGO_BIN` is set it uses that (the Docker image sets it to `/opt/venv/bin/figo`, because a mounted checkout may carry the host's `.venv`, whose scripts hard-code the host's Python path); otherwise it uses `.venv/bin/figo` if that exists, and failing that the `figo` on `PATH` (a conda environment, say). The extension and Python come from the same checkout, so their versions cannot drift apart.
+- `figo doctor` checks these items: `config.toml`, the image models, the judge model (whose key must differ from the image model's), the browser, pi's version (pinned to 1.6.0; a mismatch is an error), and whether the extension is registered.
+- **pi is pinned to 1.6.0** (2026-11-23; it was 1.5.2 before): the events the extension depends on (`agent_before_settle`, `tool_call` and the rest) change between pi versions, so only the tested version is used. Both `devDependencies` and `peerDependencies` in `pi/package.json` hard-code 1.6.0 (the lock file under `docker/pi/` keeps in step), and `figo doctor` compares against it. Two more settings on this machine: `~/.bashrc` sets `PI_SKIP_VERSION_CHECK=1`, so no new-version notice appears; and `selfUpdateCommand` in `~/.pi/agent/settings.json` is replaced with a command that only reports an error, so an accidental `pi update` upgrades nothing. To upgrade: first install the new version's types in `pi/`, run `tsc` and the e2e tests, then change the pin and these two settings.
 
-## 用法
+## Usage
 
-| 命令 | 作用 |
+| Command | Purpose |
 |---|---|
-所有命令都以 `/figo-` 开头（2026-11-21 起，原来的 `/paper`、`/ask`、`/stop` 改名），输入 `/figo-` 就能列出全部。
+Every command starts with `/figo-` (since 2026-11-21; the old `/paper`, `/ask` and `/stop` were renamed), and typing `/figo-` lists them all.
 
-| 命令 | 作用 |
+| Command | Purpose |
 |---|---|
-| `/figo-paper` | 不带参数时让你选：接着跑一个没完成的素材包，或者输入论文、idea |
-| `/figo-paper 2401.12345` | 新建任务。参数同 `figo new`：PDF、arXiv 编号、LaTeX 工程、idea（`.md`），后面可以跟 `figo new` 的选项，比如 `--aspect 16:9`、`--no-ask` |
-| `/figo-paper packs/paper/<项目> --figure "名称"` | 给已有项目加一张图：复用项目根的论文和 `extracted/`，不重新获取或抽取，新建 `figures/fig-<slug>/` 并设为当前 figure。没有 `--figure` 时提示用法 |
-| `/figo-paper packs/paper/<项目>/figures/<figure>` | 从断点接着跑，等同于 `figo resume`。会先切回这个任务原来所在的 pi 会话，之前的问答和蓝本过程都还在；找不到原会话时，就在当前会话里跑，开头显示一份进度摘要（各阶段用时、brief、蓝本、下一步） |
-| `/figo-edit <图片 \| 编辑包 \| paper 项目 \| figure pack>` | 以图编辑图（M10，[edit.md](edit.md)）：先问只改图、只转 SVG 还是改完再转。给 paper 项目或 figure pack 时自动取选中的蓝本、把 spec/brief/方法节选复制进 `context/`，直接走重建，不需要 `--svg-only` 或 `--context`。改图时问你改什么，agent 在 `plan` 阶段把要求整理成计划（不清楚就问你，复述和编号区域图给你确认），gpt-image 按计划画一张（没过检查自动重画），你决定保留还是丢弃；可以一轮接一轮改，也能撤销上一次。转 SVG 时由 agent 在 `reconstruct` 阶段照原图还原，全自动，结果在编辑包的 `svg/v<N>/`。独立编辑包在 `packs/edit/<日期>-edit-<名字>/`，就在最新版本上接着改 |
-| `/figo-poster <论文 \| 海报包>` | 做一张论文海报（M11，design §21.3）：论文可以是 PDF、arXiv 编号、LaTeX 工程或 `packs/paper/` 下已有的论文项目（复用抽取和方法图），海报包建在 `packs/poster/<名字>/`。agent 先在 `brief` 阶段问你画布（竖版 A0 或横版）、方法那一格用哪张图（项目里有 Figo 方法图时）和论文里没有的链接，确认大纲后冻结规格；接着 `style` 阶段按朝向的每个版式方向从海报库取一组真实会议海报（`library/poster/`）归纳共同风格，你为每个方向挑一张参考海报；然后用图片选择器给你看 4 张跟着这套风格挑零件的模板预览，挑一张或选 `Show another set` 换一组；最后 `fill` 阶段全自动填满每张卡、过门槛、打印 PDF。给海报包时从停下的那一步接着跑，会先切回它原来的 pi 会话；海报库为空时跳过风格那一步。后面可以跟 `--no-ask`（问题和模板都用推荐） |
-| `/figo-ask <问题>` | 旁路提问：默认用 pi 当前模型立刻回答，材料是任务状态、brief 和会话最近的消息；回答只记在对话里，不进 agent 的上下文，也不打断它。想换更快的模型就设 `FIGO_SIDE_MODEL=provider/model`（也可以只写 model id）；找不到时回退当前模型，note 里会写 `fallback` |
-| `/figo-mode [auto\|manual]` | 回答 figo 的问题：`auto` 直接采用推荐答案，并写一条 `Auto answer: 问题 → 答案`；`manual`（默认）等你回答。footer 一直显示模式：`manual` 是灰色 `⏸ manual mode on (f2 to cycle)`，`auto` 是黄色 `⏵⏵ auto mode on (f2 to cycle)`；`f2` 切换。选 `f2` 是因为 pi 没用它，SSH 下也能传，macOS 上不会像 Option 组合键那样被变成字符（`shift+tab` 已用于 thinking level）。`auto` 不自动执行 decide、archive 或 `/figo-stop`，也不绕过 gate |
-| `/figo-status [pack]` | 看任务在哪：运行中显示阶段、时长、agent cost、gate、最近 3 个事件、等你的问题、下一步和路径；没给 pack 时按当前 run → 当前会话暂停的 pack → 选择器。暂停或完成的 pack 从 `figo status --json` 读，只读，不跑 agent、不生图 |
-| `/figo-view [pack]` | 把当前 `figure.svg` 渲染成 PNG 贴进对话；只读，不开 agent、不生图。无参数的选择顺序同 `/figo-status`。`/figo-pack view` 也走同一条只读命令 |
-| `/figo-export [pack]` | 重新写已交付图的 PDF、PNG 和 draw.io；等同 `/figo-pack export`。没有交付图的 pack 会报错 |
-| `/figo-revise [pack]` | 打开 pack 的 `figure_spec.json` 编辑；保存前把旧 spec 备份到 `.figo/figure_spec.before-revise.json`，然后问你要不要立刻重跑。重跑会校验 spec，丢掉旧蓝本和画图；已交付的 pack 不能改。也可以先保存，之后再 `/figo-paper <pack>` |
-| `/figo-history` | 列出未归档的 pack、状态和路径；看细节用 `/figo-status` |
-| `/figo-notify [on\|off]` | 开关桌面通知（默认开，按会话）。只在等你回答、失败、完成时发；auto 自动答掉的问题和用户主动 stop 不发。WSL 走 Windows toast，Kitty 走 OSC 99，其他走 OSC 777，不支持时响铃 |
-| `/figo-stop` | 停下正在跑的：画图任务、后台命令；同时有几个时让你选。素材包能接着跑 |
-| `/figo-pack` | 一个素材包：`check`（用门槛重新判）、`decide`（采用或不采用）、`favorite`（收藏图） |
-| `/figo-Editer` | 修改阶段用的 gpt-image 模型（`[[edit.models]]`）：`show`、`use`，和 `/figo-Imager` 一样 |
-| `/figo-Imager` | 生图模型：`show`（`config.toml` 里配了哪些、哪些在画、配置能不能用，不显示 key）、`use`（选哪些模型画蓝本候选，其余写 `enabled = false`，先问你） |
-| `/figo-icons` | 图标：`search`（检索精选库，带编号拼图）、`build`（建全库，后台）、`curate`（按清单生成精选库） |
-| `/figo-library` | 范例库：`list`、`label`、`analyze`（后台）、`import`、`prune`；海报库：`poster-list`、`poster-label`（后台）、`poster-analyze`（后台）、`poster-import` |
-| `/figo-doctor` | 检查环境 |
-| Enter（agent 工作时） | 插话：等当前这一轮回复和它的工具调用做完，交给下一轮。阶段的提示词要求 agent 先用一两句话回你，再继续任务 |
-| Alt+Enter | 留言：等整个阶段做完再交给 agent |
-| Esc | 在 figo 的问题对话框里：先弹 `Cancel the whole run?`；选 `Keep waiting` 回到同一问题，选 `Cancel run` 才停 run，Esc 不会当作推荐答案。其他时候是 pi 原本的行为：打断 agent 正在做的事，任务还在 |
+| `/figo-paper` | With no argument, asks you to choose: continue an unfinished pack, or enter a paper or an idea |
+| `/figo-paper 2401.12345` | Start a new task. Arguments as for `figo new`: a PDF, an arXiv ID, a LaTeX project, an idea (`.md`), optionally followed by `figo new`'s options such as `--aspect 16:9` and `--no-ask` |
+| `/figo-paper packs/paper/<project> --figure "name"` | Add a figure to an existing project: reuses the paper and `extracted/` at the project root instead of acquiring or extracting again, creates `figures/fig-<slug>/` and makes it the current figure. Without `--figure` it prints the usage |
+| `/figo-paper packs/paper/<project>/figures/<figure>` | Resume from where it stopped, the same as `figo resume`. It first switches back to the pi session this task originally ran in, where the earlier questions and blueprint work are still there; if that session cannot be found it runs in the current one and starts with a progress summary (time per phase, the brief, the blueprint, the next step) |
+| `/figo-edit <image \| edit pack \| paper project \| figure pack>` | Edit an image (M10, [edit.md](edit.md)): it first asks whether to revise the image only, only convert it to SVG, or revise and then convert. Given a paper project or a figure pack it takes the chosen blueprint itself and copies the spec, brief and method excerpt into `context/`, then goes straight to reconstructing, with no need for `--svg-only` or `--context`. For a revision it asks what should change, and in the `plan` phase the agent turns that into a plan (asking you when something is unclear, and showing you a restatement and a numbered region image to confirm); gpt-image draws one image from the plan (redrawn automatically when it fails the checks) and you decide whether to keep or discard it. You can go round after round, and undo the previous one. For an SVG conversion the agent recreates the image in the `reconstruct` phase, fully automatically, with the result in the edit pack's `svg/v<N>/`. A standalone edit pack lives in `packs/edit/<date>-edit-<name>/` and each revision builds on the latest version |
+| `/figo-poster <paper \| poster pack>` | Make a poster for a paper (M11, design §21.3): the paper can be a PDF, an arXiv ID, a LaTeX project, or a paper project already under `packs/paper/` (whose extraction and method figure are reused); the poster pack is created in `packs/poster/<name>/`. In the `brief` phase the agent asks you about the canvas (portrait A0 or landscape), which figure fills the method cell (when the project has a Figo method figure) and the links the paper does not contain, and freezes the spec once you confirm the outline; next, in the `style` phase, it takes a set of real conference posters from the poster library (`library/poster/`) for each layout direction of that orientation and induces their shared style, and you pick one reference poster for each direction; it then shows you, in an image picker, four template previews whose parts are picked to follow that style—pick one, or choose `Show another set` for another set; finally the `fill` phase fills every card automatically, passes the gate and prints the PDF. Given a poster pack it resumes from the step where it stopped, first switching back to its original pi session; when the poster library is empty the style step is skipped. It can be followed by `--no-ask` (take the recommended answers and template) |
+| `/figo-ask <question>` | A side question: by default answered at once with pi's current model, from the task state, the brief and the session's most recent messages; the answer is only recorded in the chat, never enters the agent's context, and does not interrupt it. For a faster model, set `FIGO_SIDE_MODEL=provider/model` (a bare model id works too); when it cannot be found it falls back to the current model and the note says `fallback` |
+| `/figo-mode [auto\|manual]` | How figo's questions get answered: `auto` takes the recommended answer directly and leaves one quiet line in the chat, `↳ auto: <answer> (<question>)`; `manual` (the default) waits for you. The footer always shows the mode: `manual` in gray is `⏸ manual mode · f2 to switch`, `auto` in yellow is `⏵⏵ auto mode · f2 to switch`; `f2` switches. `f2` was chosen because pi does not use it, it travels over SSH, and on macOS it is not turned into a character the way Option combinations are (`shift+tab` already belongs to thinking level). `auto` does not run decide or archive or `/figo-stop` by itself, and does not bypass the gate |
+| `/figo-status [pack]` | Where the task stands: while it runs, the phase, elapsed time, agent cost, gate, the last 3 events, the question waiting for you, the next step and the path; with no pack given it goes current run → the pack paused by this session → a chooser. A paused or finished pack is read through `figo status --json`; read-only, no agent, no image generation |
+| `/figo-view [pack]` | Renders the current `figure.svg` to PNG and posts it into the chat; read-only, starts no agent, draws nothing. With no argument the choice order is the same as `/figo-status`. `/figo-pack view` goes through the same read-only command |
+| `/figo-export [pack]` | Rewrites the PDF, PNG and draw.io of a delivered figure; the same as `/figo-pack export`. A pack with no delivered figure is an error |
+| `/figo-revise [pack]` | Opens the pack's `figure_spec.json` for editing; before saving it backs the old spec up to `.figo/figure_spec.before-revise.json`, then asks whether to rerun at once. The rerun validates the spec and throws away the old blueprint and drawing; a delivered pack cannot be changed. You can also just save and run `/figo-paper <pack>` later |
+| `/figo-history` | Lists unarchived packs with their status and path; for detail use `/figo-status` |
+| `/figo-notify [on\|off]` | Turns desktop notifications on or off (on by default, per session). They fire only when a question waits for you, on failure and on completion; questions `auto` answered and runs you stopped yourself send nothing. WSL goes through a Windows toast, Kitty through OSC 99, anything else through OSC 777, and a bell when unsupported |
+| `/figo-stop` | Stops what is running: a drawing task, a background command; when several are running it asks you to choose. The pack can be resumed |
+| `/figo-pack` | One pack: `check` (judge again with the gate), `decide` (adopt or not), `favorite` (favorite the figure) |
+| `/figo-Editer` | The gpt-image models the revise stage uses (`[[edit.models]]`): `show`, `use`, the same as `/figo-Imager` |
+| `/figo-Imager` | The image models: `show` (which are configured in `config.toml`, which are drawing, whether the configuration works—keys are never shown), `use` (choose which models draw blueprint candidates and set the rest to `enabled = false`, asking you first) |
+| `/figo-icons` | Icons: `search` (search the curated set, with a numbered montage), `build` (build the whole catalog, in the background), `curate` (generate the curated set from the checklist) |
+| `/figo-library` | The exemplar library: `list`, `label`, `analyze` (background), `import`, `prune`; the poster library: `poster-list`, `poster-label` (background), `poster-analyze` (background), `poster-import` |
+| `/figo-doctor` | Check the environment |
+| Enter (while the agent works) | Interject: the current reply and its tool calls finish, then it goes to the next turn. A phase's prompt requires the agent to answer you in a sentence or two first, then carry on with the task |
+| Alt+Enter | Leave a note: delivered to the agent when the whole phase is done |
+| Esc | In a figo question dialog: asks `Cancel the whole run?` first; `Keep waiting` returns to the same question, and only `Cancel run` stops the run—Esc is never taken as the recommended answer. Everywhere else it is pi's own behavior: it interrupts what the agent is doing, and the task lives on |
 
-`/figo-pack` 到 `/figo-doctor` 这些命令（`pi/figo/commands.ts`）：
+The commands from `/figo-pack` to `/figo-doctor` (`pi/figo/commands.ts`):
 
-- **命令从 figo 自己的目录生成**：`figo commands` 列出每组的操作、参数、候选从哪来、级别、是否后台（`figo/cli/catalog.py`，各组的定义和命令行写在一起，在 `figo/cli/groups/`）。扩展启动时读一次，按组注册成 `/figo-<组>`；命令行加了操作，pi 里自动有。
-- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、看图模型、候选……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。
-- **级别**：只读的直接执行；花钱、耗时、改数据的先弹确认框，写明后果和完整命令，拒绝就不执行。
-- **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，footer 的 figo 行附上它日志的最后一行；`/figo-stop` 能停它。
-- **模型也能用**：`figo_command` 工具让聊天里的模型调用同一套命令（比如你说"看看范例库标了多少"），确认规则一样。画图阶段只开这个阶段自己的工具，不开它。
+- **Commands are generated from figo's own catalog**: `figo commands` lists each group's actions, arguments, where the choices come from, its level and whether it runs in the background (`figo/cli/catalog.py`; each group's definition sits with its command line, under `figo/cli/groups/`). The extension reads it once at startup and registers it by group as `/figo-<group>`; add an action to the command line and pi has it automatically.
+- **Arguments**: typed after the command the way you would on the command line; Tab completes action names and choices (packs, image models, candidates …, listed by `figo choices <source>`). A required one that is missing opens a dialog: where choices exist you pick them (multi-select picks them one at a time, or you type them all at once), and where there are none you type the value.
+- **Level**: read-only ones run straight away; ones that cost money, take time or change data open a confirmation first, spelling out the consequences and the full command, and are not run if you decline.
+- **How they run**: figo runs as `figo --json ...` and prints one JSON object (Markdown, data, image paths), which is written into the chat as one record. Only one background command runs at a time, and the footer carries its log's last line; `/figo-stop` stops it.
+- **The model can use them too**: the `figo_command` tool lets the chat model call the same commands (when you say "how many has the exemplar library labelled", say), with the same confirmation rules. A drawing phase exposes only its own tools, not this one.
 
-一次任务里能看到这些：
-- footer：`⏸ manual mode on (f2 to cycle) · figo · 阶段 · 时长`，auto 时变黄；有后台命令时附上它的最后一行；终端标题同时显示阶段和时长；
-- 长跑通知：等你回答、失败、完成时各一次；`/figo-notify off` 关掉；
-- 澄清问题：弹出选择框，Esc 先问要不要取消整个 run，也可以自己打字回答，或者选 Done 让剩下的都用推荐答案；
-- 出图进度：画候选时输入框上方实时列出每一张，画完打勾，失败写明原因（如 HTTP 429）；footer 的 figo 行显示 `blueprint 2/4`，画完后汇总记进对话；
-- 蓝本候选：TUI 里弹出图片选择器；`↑↓` 移动，`1-9` 直接选，选中的候选图在旁边预览；`t` 打字写修改意见（如 `c2: 把编码器移到左边`），`d` 让剩下的都用推荐，Esc 取消。RPC 和没有图的问题仍用普通选择框；
-- 每个阶段结束后显示 gate 结果；`/figo-paper` 最后显示选中的蓝本、报告和下一步，`/figo-edit` 交付时显示 PNG 和文件路径。
+A task shows you these:
+- footer: the mode alone, `⏸ manual mode · f2 to switch`, yellow in auto; a background command appends its log's last line; the terminal title shows the phase and the elapsed time as well;
+- the run strip: while a task runs, two lines above the input box carry the pack (project and figure), the elapsed time and the agent's cost, the trail of stages seen (`✓` done, `●` current, `◆` waiting for you, `■` stopping), and the candidates being drawn;
+- long-run notifications: one when a question waits for you, one on failure and one on completion; `/figo-notify off` turns them off;
+- clarifying questions: a selection dialog pops up; Esc first asks whether to cancel the whole run; you can also type an answer yourself, or pick Done to take the recommended answer for everything that remains;
+- drawing progress: while candidates are drawn each one is listed live above the input box, ticked when it finishes, with the reason written out on failure (HTTP 429, say); the run strip shows `blueprint 2/4`, and a summary is recorded in the chat afterwards;
+- blueprint candidates: an image picker in the TUI; `↑↓` move, `1-9` picks directly, the selected candidate previews alongside; `t` types a change note (such as `c2: move the encoder to the left`), `d` takes the recommendation for the rest, Esc cancels. RPC and questions without images still use the ordinary selection dialog;
+- the gate's verdict after each phase; `/figo-paper` ends with the chosen blueprint, the report and the next step, and `/figo-edit` shows the PNG and file paths on delivery.
 
-## 模型
+## Models
 
-pi 用的模型配在 `~/.pi/agent/models.json`，不在仓库里。2026-11-19 定下：先只配中转站 `commonstack` 上的 Claude Opus、Sonnet 和 Haiku 5.5，走 `anthropic-messages` 协议；默认用 Opus 5.5，在 pi 里用 `/model` 切换。中转站上的其他厂商模型走 OpenAI 兼容接口，每家的思考参数格式不同，逐个测过再加。生图模型不变，仍按 `config.toml` 的 `[[image.models]]`。
+The models pi uses are configured in `~/.pi/agent/models.json`, not in the repository. Settled on 2026-11-19: at first configure only Claude Opus, Sonnet and Haiku 5.5 on the `commonstack` relay, over the `anthropic-messages` protocol; Opus 5.5 is the default, switched with `/model` in pi. Other vendors' models on the relay go through the OpenAI-compatible interface, and since each vendor formats its thinking parameters differently, they are added one at a time after testing. The image models are unchanged and still come from `[[image.models]]` in `config.toml`.
 
-## 架构
+## Architecture
 
-Python 仍是流水线的主控，pi 只是它的前端。扩展把 figo 作为子进程启动：`figo new|resume …`。两边通过子进程的 stdin 和 stdout 通信，每行一个 JSON 对象，双方都可以发请求和通知。
+Python is still the pipeline's driver; pi is only its front end. The extension starts figo as a child process: `figo new|resume …`. The two sides talk over the child's stdin and stdout, one JSON object per line, and either side can send requests and notifications.
 
 ```
-pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
-  /figo-paper → 启动子进程            ─────▶   pipeline.run(...)（不改）
-  ask → 弹出选择框               ◀─────   BridgeAsker（一种 Asker）
-  session → 跑一个 agent 阶段    ◀─────   PiPlanner（一个 planner 后端）
-  工具调用 → call_tool            ─────▶   toolkit.execute_tool
-  read/write/edit → guard、after_edit ──▶ 路径规则、记版本
-  agent 要停 → before_stop        ─────▶   gate
-  状态栏、图片                   ◀─────   事件（状态、图片、进度）
+pi (TUI, pi/figo/index.ts)                 figo (Python child process)
+  /figo-paper → start the child process  ──▶   pipeline.run(...) (unchanged)
+  ask → open a selection dialog          ──◀   BridgeAsker (an Asker)
+  session → run an agent phase           ──◀   PiPlanner (a planner backend)
+  tool call → call_tool                  ──▶   toolkit.execute_tool
+  read/write/edit → guard, after_edit    ──▶   path rules, record a version
+  agent wants to stop → before_stop      ──▶   gate
+  status line, images                    ──◀   events (status, images, progress)
 ```
 
-- **Python 端**（`figo/planner/pi.py`）只是现有接口的新实现：`PiPlanner` 是默认 planner（另一个是离线回放的 `scripted`），`BridgeAsker` 是提问的实现之一（`--no-ask` 用 `DefaultAsker`）。流水线、断点续跑、gate 和运行记录都不改。
-- **协议独占 stdout**：通道建立时，figo 把文件描述符 1 复制一份留给协议，再把 fd 1 指向 stderr。这样任何 `print` 或第三方库的输出都只会进日志，不会弄坏协议。
-- **工具**：扩展用 `pi.registerTool` 把 figo 的工具注册成 pi 的原生工具，参数直接用 figo 给出的 JSON Schema。这些工具默认关闭，只在 figo 的阶段里打开。figo 自己的工具不走 MCP；spec 和 style 两个阶段另外打开用户配置的 MCP 搜索服务器（`mcp__*`），不改用户的 pi 配置。
-- **一个任务一个 pi 会话**：pi 换会话时会卸载并重载扩展，子进程会跟着断。所以每个阶段不另开会话，而是：
-  - `context` 钩子只保留本阶段开始以后的消息；
-  - `before_agent_start` 换成本阶段的系统提示词，整段替换，所以用户自己的 AGENTS.md 和技能不会混进来；
-  - `setActiveTools` 只开放本阶段的工具和 pi 自带的 `read`、`ls`、`find`、`grep`、`write`、`edit`。spec 和 style 阶段另外打开 figo 的 `web_search`/`web_fetch`（下载落在 `notes/web/`，`web-research` 技能）和用户配置的 MCP 搜索工具（`mcp__*`）；spec 阶段还默认开放 `bash`（2026-11-29 起，`AgentOptions.planner_for`）。`bash` 不经过 `guard`，冻结的规格由哈希兜底。其他阶段仍要 `--allow-bash` 才有。
-- **三条强制规则**，见 [agents.md](agents.md)：
+- **The Python side** (`figo/planner/pi.py`) is only a new implementation of the existing interfaces: `PiPlanner` is the default planner (the other is the offline replay `scripted`), and `BridgeAsker` is one implementation of asking (`--no-ask` uses `DefaultAsker`). The pipeline, resuming, the gate and the run record are unchanged.
+- **The protocol owns stdout**: when the channel is set up, figo duplicates file descriptor 1 for the protocol and points fd 1 at stderr. That way any `print` or third-party library output only reaches the log and can never corrupt the protocol.
+- **Tools**: the extension registers figo's tools as pi's native tools with `pi.registerTool`, using the JSON Schema figo gives directly. These tools are off by default and only switched on inside a figo phase. figo's own tools do not go through MCP; the spec and style phases additionally open the user's configured MCP search servers (`mcp__*`) without touching the user's pi configuration.
+- **One task, one pi session**: changing pi's session unloads and reloads the extension, which kills the child process. So instead of opening a new session per phase:
+  - the `context` hook keeps only the messages from after this phase started;
+  - `before_agent_start` swaps in this phase's system prompt as a whole-block replacement, so the user's own AGENTS.md and skills cannot leak in;
+  - `setActiveTools` exposes only this phase's tools plus pi's own `read`, `ls`, `find`, `grep`, `write`, `edit`. The spec and style phases additionally open figo's `web_search`/`web_fetch` (downloads land in `notes/web/`, `web-research` skill) and the user's configured MCP search tools (`mcp__*`); the spec phase also opens `bash` by default (since 2026-11-29, `AgentOptions.planner_for`). `bash` does not go through `guard`; the frozen spec is covered by its hash instead. Other phases still need `--allow-bash`.
+- **Three enforced rules**, see [agents.md](agents.md):
 
-| 规则 | pi 事件 | figo |
+| Rule | pi event | figo |
 |---|---|---|
-| 只能读写允许的路径 | `tool_call`：先把相对路径改成素材包里的绝对路径，再问 `guard`，越界就拦下 | `Toolkit.guard_read`、`guard_edit` |
-| 改后自动采集 | `tool_result`：`write`、`edit` 成功后调用 `after_edit`，把反馈附在结果后面 | `Toolkit.after_edit` |
-| 门槛不过就打回 | `agent_before_settle`：调用 `before_stop`，有意见就作为消息发回并继续 | `Toolkit.before_stop` |
+| Only the allowed paths may be read and written | `tool_call`: first turns a relative path into an absolute one inside the pack, then asks `guard`, blocking anything out of bounds | `Toolkit.guard_read`, `guard_edit` |
+| Collect automatically after an edit | `tool_result`: after a successful `write` or `edit`, calls `after_edit` and appends its feedback to the result | `Toolkit.after_edit` |
+| Send back when the gate fails | `agent_before_settle`: calls `before_stop`; with findings, sends them back as a message and continues | `Toolkit.before_stop` |
 
-- **阶段什么时候结束**：gate 放行之后，pi 进入 `agent_settled`，并且这次不是用户按 Esc 打断的。按 Esc 打断的那次不算结束，等你插话或者让它继续。
-- **会话和素材包互相记着**：`/figo-paper` 把 pi 会话命名为 `figo · <素材包>`，`/resume` 列表里一眼就能找到；figo 把会话文件的路径记进 `pack.json` 的 `pi_session`，接着跑时按它切回去。
-- **退出 pi 会带走任务**（2026-11-20）：figo 是 pi 的子进程，退出 pi、`/new` 或 `/reload` 都会结束正在跑的任务。重开这个会话（`pi --continue`、`/resume`）不会让任务接着跑，要输入 `/figo-paper packs/paper/<项目>/figures/<figure>`。为了不让人和模型误以为任务还在：
-  - 扩展在会话里记一条 `figo-task`（素材包路径和是否在跑）：任务开始时记"在跑"，figo 正常退出时记"停了"。pi 被关掉时写不进去，所以重开会话看到最后一条是"在跑"，就知道任务是被中断的。这时会话开头显示 "Figure task paused" 和接续命令，模型的系统提示也写明 figo 的工具不可用、要用户输入 `/figo-paper`。
-  - 没有阶段在跑时，pi 自己的 `write`、`edit` 不能写进任何素材包（往上找到有 `pack.json` 的目录就算）。冻结的规格因此不会在任务之外被改动。
-  - figo 在某个阶段中途意外退出时，扩展同时中断 agent 当前这一轮，免得它继续调用已经移除的工具。
-- **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
-- **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
-- **footer 和标题**：扩展用 `ctx.ui.setFooter` 换掉 pi 的 footer，保留 pwd/会话、token/context、model/thinking 三行，去掉 git 分支；figo 只占一行（模式和阶段/时长，后台命令附在行尾，窄屏先丢它）。终端标题在运行中显示 `figo · 阶段 · 时长`，等你回答、暂停、出错各有自己的标题，空闲恢复 pi 的标题。RPC 模式没有 footer/标题，继续用 `setStatus`，e2e 靠它。
-- **图片问题**：`ui.ts` 在 TUI 且问题带图时用 `PicturePicker`（`picker.ts`），只预览选中的候选；RPC、`reply=text` 和没有图的问题继续用 `select`/`input`，所以 e2e 不受影响。
-- **工具行**：figo 的工具和 `figo_command` 都有 `renderCall`/`renderResult`，对话里显示“figo 正在读技能/确认 brief”这样的动作和结果首行，不显示原始参数 JSON。`/figo-ask` 的 note 头一行写明实际回答的模型；`FIGO_SIDE_MODEL` 指定但不可用时标 `fallback`。
-- **交付命令**（D）：`figo view` 只读地把当前 `figure.svg` 渲染成 `.figo/view.png`；`/figo-view` 把这张图贴进对话。`/figo-export` 调已有的 `figo export` 重写交付文件。`/figo-revise` 用 pi 的编辑器打开 `figure_spec.json`，保存后问是否重跑；重跑仍走 `pipeline.adopt_user_spec`，校验失败就报错，校验通过就丢掉旧蓝本和画图。`/figo-history` 只列未归档 pack，详情走 `/figo-status`。
-- **通知**：扩展在 TUI 里发终端通知；只在等你回答（manual）、失败、完成时发，auto 自动答掉的问题和用户主动 stop 不发。`/figo-notify off` 关掉；RPC 模式不发，避免污染 JSON stdout。
-- **`/figo-status`**：运行中直接读扩展内存（阶段、时长、agent cost、最近 3 个事件、等待的问题），暂停或完成的 pack 调只读的 `figo --json status <pack>`（`figo/cli/groups/figure.py`）。cost 只算 planner/agent，不含图片模型。
-- **看图咨询走 pi**：`PiPlanner.consultant` 通过通道发 `consult` 请求，扩展用 pi 当前选中的模型看图回答：`/figo-edit` 修改阶段的看图检查、海报的忠实性审查都用它。花费计入 `/figo-status` 和结束 summary。只有 pi 提供。（2026-11-19 起原来也给方法图的视觉评审用，评审已于 2026-12-14 删除。）
+- **When a phase ends**: once the gate lets it through, pi reaches `agent_settled` and this time was not interrupted by the user's Esc. An Esc interruption does not count as the end; it waits for you to interject or tell it to go on.
+- **Session and pack remember each other**: `/figo-paper` names the pi session `figo · <pack>`, so it is easy to spot in the `/resume` list; figo records the session file's path in `pack.json`'s `pi_session` and switches back to it when resuming.
+- **Quitting pi takes the task with it** (2026-11-20): figo is pi's child process, so quitting pi, `/new` or `/reload` ends a running task. Reopening that session (`pi --continue`, `/resume`) does not restart it; you have to type `/figo-paper packs/paper/<project>/figures/<figure>`. So that neither you nor the model mistakes the task for still running:
+  - the extension records a `figo-task` entry in the session (the pack path and whether it is running): "running" when the task starts, "stopped" when figo exits normally. It cannot be written when pi is closed, so if the last entry you see is "running" when you reopen the session, you know the task was interrupted. The session then opens with "Figure task paused" and the resume command, and the model's system prompt says figo's tools are unavailable and asks the user to type `/figo-paper`.
+  - while no phase is running, pi's own `write` and `edit` cannot write into any pack (found by walking up to the directory that holds a `pack.json`). The frozen spec therefore cannot be changed outside a task.
+  - when figo exits unexpectedly in the middle of a phase, the extension also interrupts the agent's current turn, so it does not go on calling tools that have been removed.
+- **Run record**: `result.json` is written as usual, with the planner recorded as `pi`. `planner_stats` holds the model (`provider/id`), the number of turns, token usage, cost and the pi session file. The full conversation lives in pi's own session file.
+- **Outside a phase**: with no agent phase running, pi is ordinary pi. If a task is still going, the end of the system prompt carries the task state (the pack, the current step, drawing progress, the questions waiting for you), so asking it "what is it doing now" gets an honest answer.
+- **Footer, strip and title**: the extension replaces pi's footer with `ctx.ui.setFooter`, keeping the pwd/session, token/context and model/thinking lines and dropping the git branch; figo's line in it carries only the mode, plus a background command's last line. The running state lives in a two-line strip above the editor instead: the pack (project and figure), time and cost, the stage trail (`✓` done, `●` current, `◆` waiting for you, `■` stopping) and the candidates being drawn. The terminal title shows `figo · phase · elapsed time` while running, has a title of its own for waiting, paused and error, and returns to pi's title when idle. RPC mode has no footer or title and keeps using `setStatus`, which the e2e tests rely on.
+- **Questions with images**: in the TUI, and when a question carries an image, `ui.ts` uses `PicturePicker` (`picker.ts`), previewing only the selected candidate; RPC, `reply=text` and questions without images keep using `select`/`input`, so the e2e tests are unaffected.
+- **Notes**: every line figo writes into the chat — an answer, a verdict, the run summary — is a note with a left rule in its outcome's color and its facts as aligned label/value rows; the run summary takes its outcome as its title and has kind `summary`. Each answer leaves a `↳ ...` line.
+- **Tool lines**: figo's tools and `figo_command` both have `renderCall`/`renderResult`, so the chat shows the action and the first line of the result ("figo is reading a skill", "figo is confirming the brief") rather than the raw argument JSON. The note of `/figo-ask` names the model that actually answered on its first line; when `FIGO_SIDE_MODEL` is set but unavailable it is marked `fallback`.
+- **Delivery commands** (D): `figo view` renders the current `figure.svg` to `.figo/view.png` read-only; `/figo-view` posts that image into the chat. `/figo-export` calls the existing `figo export` to rewrite the delivered files. `/figo-revise` opens `figure_spec.json` in pi's editor and asks whether to rerun once it is saved; the rerun still goes through `pipeline.adopt_user_spec`, failing with an error when validation fails and discarding the old blueprint and drawing when it passes. `/figo-history` lists unarchived packs only, with details through `/figo-status`.
+- **Notifications**: the extension raises terminal notifications in the TUI, only when a question waits for you (manual), on failure and on completion; questions `auto` answered and runs you stopped yourself send none. `/figo-notify off` turns them off; RPC mode sends none, to keep the JSON stdout clean.
+- **`/figo-status`**: while running it reads the extension's memory directly (phase, elapsed time, agent cost, the last 3 events, the waiting question); a paused or finished pack calls the read-only `figo --json status <pack>` (`figo/cli/groups/figure.py`). Cost counts the planner/agent only, not the image models.
+- **Vision consultations go through pi**: `PiPlanner.consultant` sends a `consult` request over the channel, and the extension answers with pi's current model looking at the image: the revise stage's vision check in `/figo-edit` and the poster's faithfulness review both use it. The cost counts in `/figo-status` and the closing summary. Only pi provides it. (Since 2026-11-19 it was also used for the method figure's visual review; that review was deleted on 2026-12-14.)
 
-## 语音听写（pi-voice）
+## Voice dictation (pi-voice)
 
-`pi/voice/` 是同一个 pi 包里的第二个扩展，和 figo 无关：说话，识别出的文字插进 pi 的输入框光标处，不会自动发送，你检查、修改后自己按 Enter。它是 Claude Code 插件 [cc-voice](https://github.com/jzx05/cc-voice) 的移植，`audio.ts`、`recorder.ts`、`text.ts` 原样复制过来，`service.ts`、`i18n.ts` 有改动（文件头写明来源 commit），改其中一边时记得同步另一边。
+`pi/voice/` is a second extension in the same pi package, unrelated to figo: you speak, and the transcribed text is inserted at the cursor in pi's input box; it is not sent automatically, so you check and edit it and press Enter yourself. It is a port of the Claude Code plugin [cc-voice](https://github.com/jzx05/cc-voice): `audio.ts`, `recorder.ts` and `text.ts` are copied verbatim, `service.ts` and `i18n.ts` are modified (their file headers name the source commit), and a change on one side should be mirrored on the other.
 
-- **用法**：按 `alt+w` 开始录音，再按一次停止并转写；`/dictate` 效果相同。录音时输入框上方显示时长和提示，`/dictate cancel` 丢弃这段录音，`/dictate retry` 重新转写上一段，`/dictate test` 录 3 秒并报告录音设备、音量和识别结果，`/dictate config` 显示当前配置和 key 的来源。到 `max_seconds` 自动停止。
-- **配置**：`~/.pi/agent/pi-voice.json`（设了 `PI_CODING_AGENT_DIR` 时在那个目录下），字段都可以省略，名字和默认值与 cc-voice 的插件选项相同：`shortcut`（默认 `alt+w`）、`asr_base_url`、`asr_model`、`language`、`hotwords`（字符串或数组）、`device`、`max_seconds`、`fix_enabled`、`fix_base_url`、`fix_model`、`fix_extra_body`。改完 `/reload` 生效。
-- **key**：识别服务的 key 依次取 `PI_VOICE_API_KEY`、`CC_VOICE_API_KEY`、JSON 里的 `asr_api_key`；修正步骤的 key 依次取 `PI_VOICE_FIX_API_KEY`、`CC_VOICE_FIX_API_KEY`、`CC_TRANSLATE_API_KEY`、`fix_api_key`。建议只用环境变量，不把 key 写进文件。
-- **依赖**：Linux 上的 `parecord`（pulseaudio-utils，PipeWire 也能用）或 `arecord`（alsa-utils）。容器里没有录音设备，按键只会提示找不到录音程序。
-- **和 cc-voice 的差别**：pi 的扩展跑在 Node 里，WAV 直接写文件，用 `fetch` 上传，不再经过 `base64` 和 curl；快捷键由扩展自己注册，所以没有 `/dictate setup`。pi 不告诉扩展光标在哪，所以"两个拉丁词之间补空格"按光标在末尾判断；结果超过 10 行或 1000 字时，pi 会把它折叠成一个粘贴标记。
-- **界面语言**：`language` 为 `auto` 或 `zh…` 时提示用中文，否则用英文。这是对"产品文字用英文"的例外，因为这是个人用的听写工具。
+- **Usage**: press `alt+w` to start recording and again to stop and transcribe; `/dictate` does the same. While recording, the input box shows the duration and a hint above it. `/dictate cancel` discards the recording, `/dictate retry` transcribes the last one again, `/dictate test` records 3 seconds and reports the recording device, the volume and the transcription, and `/dictate config` shows the current configuration and where the key came from. Recording stops by itself at `max_seconds`.
+- **Configuration**: `~/.pi/agent/pi-voice.json` (or in the directory `PI_CODING_AGENT_DIR` names, when it is set); every field is optional, and the names and defaults are the same as cc-voice's plugin options: `shortcut` (default `alt+w`), `asr_base_url`, `asr_model`, `language`, `hotwords` (a string or an array), `device`, `max_seconds`, `fix_enabled`, `fix_base_url`, `fix_model`, `fix_extra_body`. `/reload` applies a change.
+- **Keys**: the transcription service's key comes in this order from `PI_VOICE_API_KEY`, `CC_VOICE_API_KEY` and `asr_api_key` in the JSON; the correction step's from `PI_VOICE_FIX_API_KEY`, `CC_VOICE_FIX_API_KEY`, `CC_TRANSLATE_API_KEY` and `fix_api_key`. Prefer environment variables, and keep keys out of the file.
+- **Dependencies**: on Linux, `parecord` (pulseaudio-utils; PipeWire works too) or `arecord` (alsa-utils). A container has no recording device, so the key press only reports that no recorder was found.
+- **Differences from cc-voice**: pi's extensions run in Node, so the WAV is written straight to a file and uploaded with `fetch`, with no `base64` or curl; the shortcut is registered by the extension itself, so there is no `/dictate setup`. pi does not tell the extension where the cursor is, so "put a space between two Latin words" is decided on the assumption that the cursor is at the end; when the result is longer than 10 lines or 1000 characters, pi folds it into a paste marker.
+- **Interface language**: when `language` is `auto` or `zh…` the hints are in Chinese, otherwise in English. This is an exception to "product text in English", because this is a personal dictation tool.
 
-## 测试
+## Tests
 
-- `tests/unit_tests/figo/planner/test_pi.py`：用一个线程在一对管道上扮演扩展，检查请求和通知、断开后的失败、提问的答复，以及一个阶段里的工具调用、`guard`、`after_edit` 和 `before_stop`。
-- `tests/e2e_tests/test_pi_extension.py`：真实的 pi（RPC 模式）、真实的扩展、figo 子进程。模型是 `tests/fixtures/pi_scripted_model.ts` 里按脚本回复的假模型，不联网，也不花钱。检查 figo 的工具、路径拦截、gate、运行记录、Esc 确认、状态命令和通知开关。本机没装 pi 时自动跳过。
-- `tests/e2e_tests/test_pi_tui.py`：用 pty 启动真实 TUI，在一个临时 git 仓库里检查 footer 没有分支、F2 切模式、80 列下模式提示完整、开跑后 footer 出现 `figo ·`，以及工具行显示人话动作。没有 pty/pi/git 时跳过。
-- `tests/unit_tests/figo/cli/test_pack_view.py`：用假 renderer 测 `figo view` 写 PNG 和图片路径，不启动浏览器；`test_status.py` 覆盖 status 和 non-ASCII 路径。
-- pi e2e 的 `history`/`view`/`revise` 用例：在真实 pi 和真实浏览器里看 pack 列表、当前图，以及 revise 的编辑-保存-不重跑路径。
-- `pi/` 里运行 `npm install && npm run check` 做 TypeScript 类型检查。`node_modules` 不进 git。
-- `pi/` 里运行 `npm test`：扩展的状态、footer、标题、通知和 pi-voice 的单元测试（`node:test`，不联网）。真实快捷键和录音要在 pi 里手动验证。
+- `tests/unit_tests/figo/planner/test_pi.py`: a thread plays the extension over a pair of pipes and checks requests and notifications, failure after a disconnect, answers to questions, and the tool calls, `guard`, `after_edit` and `before_stop` inside one phase.
+- `tests/e2e_tests/test_pi_extension.py`: the real pi (RPC mode), the real extension, a figo child process. The model is a fake that replies from a script in `tests/fixtures/pi_scripted_model.ts`, with no network and no cost. It checks figo's tools, path blocking, the gate, the run record, Esc confirmation, the status command and the notification switch. It is skipped automatically when pi is not installed on the machine.
+- `tests/e2e_tests/test_pi_tui.py`: starts the real TUI under a pty and, in a temporary git repository, checks that the footer has no branch, that F2 cycles the mode, that the mode hint fits in 80 columns, that `figo ·` appears in the footer once a run starts, and that tool lines show the action in plain words. Skipped without pty/pi/git.
+- `tests/unit_tests/figo/cli/test_pack_view.py`: a fake renderer tests `figo view` writing the PNG and the image path without starting a browser; `test_status.py` covers status and non-ASCII paths.
+- the pi e2e `history`/`view`/`revise` cases: look at the pack list, the current image, and revise's edit–save–no-rerun path in real pi with a real browser.
+- run `npm install && npm run check` in `pi/` for TypeScript type checking. `node_modules` is not in git.
+- run `npm test` in `pi/`: unit tests (`node:test`, offline) for the extension's state, footer, title and notifications, and for pi-voice. Real shortcuts and recording have to be verified by hand in pi.
 
-## 下一步
+## Next steps
 
-- **A（长跑陪伴）**：footer、终端标题、通知、`/figo-status`、Esc 确认和 TUI smoke test。
-- **B（选图原生 UI）**：TUI 的候选图选择器，数字键、预览、`t` 打字、`d` 用推荐；已在 `picker.ts`。
-- **C（pi 原生整合）**：工具行的人话渲染、`FIGO_SIDE_MODEL`、`/figo-ask` 的实际模型标注。
-- **D（交付闭环）**：`/figo-view`、`/figo-export`、`/figo-revise`、`/figo-history`。
-- 还没做：生图模型单价和预算上限（Q4.C 只要显示、不确认）；等有可靠价格再加。
+- **A (long-run companionship)**: footer, terminal title, notifications, `/figo-status`, Esc confirmation and the TUI smoke test.
+- **B (native image picking)**: the TUI candidate picker with number keys, preview, `t` for typing and `d` for the recommendation; already in `picker.ts`.
+- **C (native pi integration)**: plain-word rendering of tool lines, `FIGO_SIDE_MODEL`, and the actual-model label on `/figo-ask`.
+- **D (closing the delivery loop)**: `/figo-view`, `/figo-export`, `/figo-revise`, `/figo-history`.
+- Not done yet: image-model unit prices and a budget cap (Q4.C only displays them, no confirmation); add them once there are reliable prices.

@@ -1,32 +1,32 @@
-# 范例检索
+# Exemplar retrieval
 
-风格会话用 `find_exemplars` 从范例库里给每个方向挑一组图（[design.md](design.md) §9）。这份文档记录检索的目标、试过的做法和改进计划。
+The style session uses `find_exemplars` to pick a set of figures for each direction from the exemplar library ([design.md](design.md) §9). This document records what retrieval aims at, the approaches that were tried, and the plans for improving it.
 
-## 目标
+## Goals
 
-检索结果按下面的优先级排序：
+Retrieval results are ranked by these priorities:
 
-1. **同版式**：`structure` 和方向的版式一致。
-2. **画得好**：精致、丰富、文字少。
-3. **风格一致**：配色和画法接近 agent 想要的样子，同一组图彼此接近。
-4. **同主题**：最好讲的也是相近的方法，但只作参考。
+1. **Same layout**: `structure` matches the direction's layout.
+2. **Well drawn**: refined, rich, little text.
+3. **Consistent style**: the colours and drawing approach are close to what the agent is after, and the figures in a set are close to each other.
+4. **Same topic**: ideally it also covers a similar method, but only as a reference.
 
-主题放在最后，是因为风格会话借的是画法，不是内容（PaperBanana 也发现，版式匹配比主题匹配更有用）。FigureForge 的检索以主题为主（CLIP 和 BM25 匹配论文标题、摘要），和我们的目标不同，所以没有照搬。
+Topic comes last because the style session borrows the drawing approach, not the content (PaperBanana found the same: matching on layout is more useful than matching on topic). FigureForge's retrieval is topic-first (CLIP and BM25 matching paper titles and abstracts), a different goal from ours, so it was not copied.
 
-## 试过、放弃的：看图模型打分（2026-11-23）
+## Tried and dropped: scoring by a vision model (2026-11-23)
 
-想法是让看图模型给每张图打一个"画得好不好"的固定分数（精致度、丰富度、可读性各 1 到 5 分），检索时作为加分。放弃的原因是这个分数区分不了图：库里的图都是人工留下来的好图，彼此在"画得好"上差别不大，打出来的分数几乎都挤在同一两档；而你判断能不能用，看的是风格合不合这条查询，一个不看查询的固定分数抓不到这一点。代码和分数都删了。
+The idea was to have a vision model give each figure a fixed "how well drawn" score (1 to 5 each for refinement, richness and legibility) to add during retrieval. It was dropped because the score cannot tell the figures apart: everything in the library is a good figure someone kept by hand, so they differ little in "how well drawn", and the scores crowd into the same one or two bands; what you judge by is whether the style fits this particular query, and a fixed score that never looks at the query cannot capture that. Both the code and the scores were deleted.
 
-## 试过、放弃的：按你喜欢的图匹配配色（2026-11-23 接入，2026-11-24 删除）
+## Tried and dropped: matching palettes to the figures you liked (added 2026-11-23, deleted 2026-11-24)
 
-- **做法**：`preferences/liked/` 里你喜欢的图，用调色板（12 个色相 × 浅色和鲜艳两档，共 24 个占比）和库里每张图的调色板比距离，再和文字排名按 RRF 融合（权重 0.5）。调色板对"你喜不喜欢"只有微弱的区分力；明暗、留白、墨迹、边缘密度、描边粗细也都试过，更弱。
-- **为什么删**：喜欢的图本来就来自范例库，离自己的配色距离是 0，会被稳定地排到最前。最近两个真实运行里，各方向的集合都混进了 `liked/` 里的原图（如 `2406.04339`、`ref_13`），各方向风格趋同。
-- **现在**：`find_exemplars` 只按文字和版式排（`search()` 没有 `liked` 参数）。`liked/` 已删除；`preferences/preferences.md` 由用户手写。`figo library index` 和库里的 `palette` 字段还在，没有任何排序用它。
+- **Approach**: figures you liked in `preferences/liked/` were compared by palette (12 hues × light and vivid, 24 shares in all) against every figure's palette in the library, then fused with the text ranking via RRF (weight 0.5). The palette barely distinguishes "do you like it"; lightness, whitespace, ink, edge density and stroke width were tried too and were even weaker.
+- **Why it was deleted**: the liked figures come from the exemplar library in the first place, so their distance to their own palette is 0 and they were reliably ranked first. In two recent real runs, each direction's set picked up the original figures from `liked/` (such as `2406.04339` and `ref_13`), and the directions' styles converged.
+- **Now**: `find_exemplars` ranks on text and layout only (`search()` has no `liked` argument). `liked/` has been deleted; `preferences/preferences.md` is written by the user by hand. `figo library index` and the library's `palette` field remain, and nothing ranks by them.
 
-## 以后可以做的
+## Possible later
 
-每一层都要有明确的理由才加：
+Each later layer needs a clear reason before it is added:
 
-1. **建议组**：风格会话里，按调色板给出一组彼此接近的图。
-2. **两路 BM25**：内容（图注、方法段落）和画法（分析）分开检索，再用 RRF 融合。
-3. **图像向量**：只有调色板不够用时，才加 ONNX 图像向量（onnxruntime 已经装好）。
+1. **Suggested set**: in the style session, offer a set of figures close to one another by palette.
+2. **Two-way BM25**: retrieve content (captions, method paragraphs) and drawing approach (the analysis) separately, then fuse with RRF.
+3. **Image vectors**: add ONNX image vectors (onnxruntime is already installed) only once the palette alone is not enough.

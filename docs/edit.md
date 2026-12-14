@@ -1,157 +1,158 @@
-# 以图编辑图（M10）
+# Editing an image (M10)
 
-2026-11-24 定。修改阶段和还原阶段都已经做好（`figo/edit/`）；还原阶段只用脚本跑通过，还没在 pi 里真实跑。
+Decided 2026-11-24. The revise stage and the reconstruct stage are both built (`figo/edit/`); the reconstruct stage has only been run through scripts, not yet for real in pi.
 
-`/figo-edit` 是和 `/figo-paper` 并列的第二个入口：输入**一张现成的图**（PNG 或 JPEG），先按修改意见改图，再把图忠实地还原成可编辑的 SVG。两步都可以单独跑，产物是 PNG，需要时再加 SVG。
+`/figo-edit` is the second entry point beside `/figo-paper`: you give it **an existing image** (PNG or JPEG), it revises the image according to your instructions, then reproduces the image faithfully as an editable SVG. Either step can run on its own; the artifact is a PNG, with the SVG added when you want it.
 
-它和 `/figo-paper` 的区别：
+How it differs from `/figo-paper`:
 
 | | `/figo-paper` | `/figo-edit` |
 |---|---|---|
-| 输入 | 论文或 idea | 一张图，不接收论文 |
-| 目标 | 设计一张新图 | 改一张已有的图，或者把它还原成矢量 |
-| 生图模型 | 按提示词画候选，再从中挑一张当蓝本 | 只在修改阶段用，而且只改用户选中的区域 |
-| 规格 | spec agent 写好后冻结 | 没有 spec，由工具从原图提取目标清单后冻结 |
-| 风格 | 风格参考、喜好库 | 沿用原图的风格 |
+| Input | A paper or an idea | An image; it does not take a paper |
+| Goal | Design a new figure | Revise an existing image, or reproduce it as vector art |
+| Image models | Draw candidates from prompts, one of which becomes the blueprint | Used in the revise stage only, and only on the regions the user selected |
+| Spec | Written by the spec agent, then frozen | No spec; the tools extract a target list from the original image and freeze that |
+| Style | Style references, favorites | Carried over from the original image |
 
-`--sketch` 也接收一张图，但它只是交给生图模型的参考，模型会重新画一张，所以不能保证和原图一致。`/figo-edit` 才是以原图为准。
+`--sketch` also takes an image, but it is only a reference handed to the image model, which draws a new image, so it cannot be guaranteed to match. `/figo-edit` is the one that holds to the original.
 
-## 入口和交互
+## Entry points and interaction
 
-- pi 里是 `/figo-edit <图 | 编辑包 | paper 项目 | figure pack>`，对应 `figo edit`。代码在 `figo/edit/`，CLI 在 `figo/cli/groups/edit.py`。和 `/figo-paper` 一样，它要问你、要问 pi 的模型，所以由扩展当子进程启动（`index.ts` 里注册），不在 catalog 里；在普通终端里直接跑会被拒绝。
-- **项目输入（2026-11-26）**：给一个含 `project.json` 的论文项目，`/figo-edit` 自动找当前 figure pack 和它选中的 `blueprint/blueprint.png`，把 `figure_spec.json`、`notes/brief.md`、论文方法节选复制进编辑包的 `context/`，然后直接走重建；不需要 `--svg-only` 或 `--context`。上下文只解释小模块和标签，blueprint 是唯一标准。
-- **交互式**：每一轮先弹出输入框问改什么（输入 `undo` 撤销上一次，留空或按 Esc 结束），再由 agent 整理成计划给你确认，最后挑候选。`--request` 代替第一轮的输入。
-- 一次编辑是一个编辑包，独立编辑包在 `packs/edit/<日期>-edit-<名字>/`（项目 figure 的编辑包在 `packs/paper/<项目>/figures/<figure>/edits/`），元数据是 `edit.json`（不是 `pack.json`，所以 figure 的命令和选择框不会把它当成方法图任务）：`versions/vN.png` 是各个版本（v0 是原图），`rounds/N/` 是每一轮的区域图、候选（贴回后的图和模型原样返回的图）和检查记录。
+- In pi it is `/figo-edit <image | edit pack | paper project | figure pack>`, corresponding to `figo edit`. The code is in `figo/edit/` and the CLI in `figo/cli/groups/edit.py`. Like `/figo-paper` it has to ask you questions and to ask pi's model, so the extension starts it as a child process (registered in `index.ts`) and it is not in the catalog; run directly in an ordinary terminal it is refused.
+- **Project input (2026-11-26)**: given a paper project with a `project.json`, `/figo-edit` finds the current figure pack and its chosen `blueprint/blueprint.png` itself, copies `figure_spec.json`, `notes/brief.md` and the paper's method excerpt into the edit pack's `context/`, then goes straight to reconstruction; neither `--svg-only` nor `--context` is needed. The context only explains small modules and labels; the blueprint is the only standard.
+- **Interactive**: each round first opens an input box asking what to change (type `undo` to undo the previous round; leave it empty or press Esc to finish), then the agent turns that into a plan for you to confirm, and finally you pick a candidate. `--request` replaces the input of the first round.
+- One edit is one edit pack. A standalone edit pack lives in `packs/edit/<date>-edit-<name>/` (a project figure's edit pack lives in `packs/paper/<project>/figures/<figure>/edits/`), and its metadata is `edit.json` (not `pack.json`, so the figure commands and dialogs do not mistake it for a method-figure task): `versions/vN.png` are the versions (v0 is the original), and `rounds/N/` holds that round's region image, candidates (the pasted-back image and the image exactly as the model returned it) and check record.
 
-## 修改阶段（先做）
+## Revise stage (built first)
 
-在 PNG 上按你的要求改图，只改计划里的区域，其余像素不动。每一轮是"要求 → 计划 → 生图 → 保留或丢弃"。代码在 `figo/edit/`。改图阶段在 `revise/`：`plan.py`（计划及其校验）、`plan_tools.py`（计划会话的工具）、`prompts.py`（提示词）、`session.py`（计划会话的运行）、`paste.py`（发给生图模型的画布、贴回、对齐）、`gate.py`（门）、`pipeline.py`（生图、贴回、检查）、`models.py`（生图模型）。
-计划会话能看见：`view_region` 放大一块区域（网格按图片像素标），`measure_region` 从像素量这块区域的填充、描边、圆角、字号，`diff_region` 在回炉时显示上一次画的和之前那张图的差异。画失败时（2026-11-25 起）会自动回炉一次：把失败的图、检查发现一起交回计划会话，agent 改一轮计划、用户重新确认、再画一次；还失败就把选择交回用户。这样用上的是 agent 读反馈改方案的能力，而不是让它看同一个计划换模型重试。整个流程在根上的 `pipeline.py`（先问做什么，再按顺序跑），和你的问答在根上的 `rounds.py`，编辑包在 `pack.py`。
+Changes the image according to your instructions, touching only the planned regions and leaving every other pixel alone. Each round is "request → plan → draw → keep or discard". The code is in `figo/edit/`. The revise stage is in `revise/`: `plan.py` (the plan and its validation), `plan_tools.py` (the plan session's tools), `prompts.py` (prompts), `session.py` (running the plan session), `paste.py` (the canvas sent to the image model, pasting back, alignment), `gate.py` (the gate), `pipeline.py` (drawing, pasting back, checking), `models.py` (the image models).
 
-1. **要求**：figo 弹出输入框，你用自己的话写要改什么（输入 `undo` 撤销上一次，留空结束）。
-2. **计划**（2026-11-24 改：原来是问一次模型定区域，现在是 agent 会话，和 `/figo-paper` 的 spec 阶段同一套机制）：pi 里开一个 `plan` 阶段，agent 看图、读 OCR 出的文字和位置、读前几轮已保留修改的复述，写出 `rounds/N/plan.json`：
-   - `request`：你的原话，由 figo 先写好，agent 不能改；
-   - `summary`：agent 的复述，写明它替你定下的每个细节（颜色值、大小、位置），尤其是你没说的；
-   - `style`：原图的风格，每处修改都要和它一致；
-   - `changes`：每处修改一项，各有 `target`（元素）、`region`（只包住这个元素的框）、`edit`（给生图模型的具体英文：颜色值、相对大小、位置、新加内容的样式）、`new_text`（要写出的字）、`keep`（区域里必须保留的字）。一句话改两个元素就拆成两项，两个区域之间的东西（比如箭头）不会被放开。
+The plan session can see: `view_region`, to zoom into a region (its grid is labelled in image pixels); `measure_region`, to measure the region's fill, stroke, corner radius and font size from pixels; and `diff_region`, to show, on a retry, how the last drawing differs from the image before it. When a drawing fails (since 2026-11-25) it automatically goes back once: the failed image and the check findings go back to the plan session, the agent revises the plan, the user confirms again, and it draws again; if that fails too, the choice goes back to you. This uses the agent's ability to read feedback and change its approach, rather than having it retry the same plan on another model. The whole flow is in the root `pipeline.py` (asks what to do, then runs the steps in order), your questions and answers in the root `rounds.py`, and the edit pack in `pack.py`.
 
-   计划和问题**一律用英文**，不管你用什么语言提要求（2026-11-24 定：对话框里的文字全部是英文，和 figo 其他部分一致）；它们既给你看，又拼进生图提示词，混进中文会让提示词中英混杂。门槛拒绝 `summary`、`style`、每处的 `target` 和 `edit` 以及问题里出现中日韩文字。
+1. **Request**: figo opens an input box; you write what to change in your own words (type `undo` to undo the previous round; leave it empty to finish).
+2. **Plan** (changed 2026-11-24: it used to ask the model once to fix the regions; it is now an agent session, the same mechanism as `/figo-paper`'s spec phase): in pi a `plan` phase opens; the agent looks at the image, reads the OCR'd text and its position, reads the restatements of the previous rounds' kept edits, and writes `rounds/N/plan.json`:
+   - `request`: your own words, written by figo first and unchangeable by the agent;
+   - `summary`: the agent's restatement, naming every detail it decided for you (colour values, sizes, positions), above all the ones you did not give;
+   - `style`: the original image's style, which every change has to match;
+   - `changes`: one entry per change, each with `target` (the element), `region` (a box that holds only this element), `edit` (the concrete English for the image model: colour values, relative size, position, the style of anything new), `new_text` (the words to write) and `keep` (the words the region must keep). One sentence that changes two elements becomes two entries, and whatever lies between the two regions (an arrow, say) is not released.
 
-   agent 没懂、或者你的话不够清楚时，用 `ask_user` 问你，把模糊的词换成具体选项（"浅红 #F4A0A0，和其他浅色框一致"）；问"是哪个元素"时可以附上它用 `preview_regions` 画的编号框图。`preview_regions` 也是它确认前自己检查区域的工具。最后 `confirm_plan` 给你看：对话框里是区域图的路径，复述在对话记录里，区域图也会显示。你可以确认、取消，或者输入纠正，agent 改好再给你确认。怎么问、怎么写计划在 skill `edit-plan` 里（`figo/edit/skills/`，只有 `plan` 阶段列出它）。
-3. **生图**：只用 gpt-image 系列，走 `images/edits`，**不附 mask**（2026-11-24 改：附了 mask，中转站的 gpt-image 就看不到 mask 下面原来的内容，只能在那里重新画，没法改颜色；一次把绿色 Decoder 改成深蓝的请求，三次都画成了黑块，还有一次被拒绝，说图里找不到绿色的 Decoder。同样的请求去掉 mask 就改对了）。模型会重画整张图，但贴回只取计划里的区域，区域外照样不变。原图先缩放到 API 接受的像素范围，再向右、向下补边到宽高都是 16 的倍数（长宽比超过 3:1 时补到 3:1），补边颜色取原图边缘的中位色；生成后按记下的位置裁掉补边、缩回原尺寸。提示词由代码从计划拼出（`revise.compose_prompt`）：先说只改列出的内容、其余保持原样，再写 `style`、逐条写 `changes` 的 `edit`、列出所有 `keep` 的字。每轮**只画 1 张**（2026-11-24 改：原来并行出 2 张，但同一份计划画出的两张几乎一样，多一张只多花钱）；没过检查就用同一份计划重画，最多再画 2 次，启用多个模型时轮流用。pi 里显示进度，和画蓝本候选时一样：通过检查打 ✓，某次没通过就打 ✗ 并写出原因。
-4. **贴回**：先按测出的偏移把模型的图挪回原位，再只取每个区域里的像素贴回原图，区域外的像素和原图完全一样。gpt-image 重画时整张图的颜色会偏一点（白色变成 253），直接贴回会在区域边上露出一圈淡框，所以先按区域边缘一圈里两张图的中位色差把编辑结果整体校正（差超过 24 级就不校正，当成真的改动），再在区域内侧 6 px 里羽化。
-5. **保留或丢弃**：问你要不要保留这张（问题里写着图的路径），保留就成为新版本。
+   The plan and the questions are **always in English**, whatever language you asked in (decided 2026-11-24: all text in the dialogs is English, consistent with the rest of figo); they are shown to you and also spliced into the image prompt, where Chinese would make the prompt a mix of languages. The gate rejects CJK characters in `summary`, in `style`, in each entry's `target` and `edit`, and in the questions.
 
-### 门槛
+   When the agent does not understand, or your words are not clear enough, it asks you with `ask_user`, turning a vague word into a concrete option ("light red #F4A0A0, matching the other light boxes"); when the question is "which element is it", it can attach the numbered region image it drew with `preview_regions`. `preview_regions` is also the tool it uses to check the regions itself before confirming. Finally `confirm_plan` shows you the plan: the region image's path in the dialog, the restatement in the transcript, and the region image displayed. You can confirm, cancel, or type a correction for the agent to fix before asking again. How to ask and how to write the plan are in the `edit-plan` skill (`figo/edit/skills/`; only the `plan` phase lists it).
+3. **Draw**: gpt-image models only, through `images/edits`, with **no mask attached** (changed 2026-11-24: with a mask attached, the relay's gpt-image cannot see what is under the mask and can only redraw it, never change its colour; one request to turn a green Decoder dark blue came out as black blocks three times and was once refused for having no green Decoder in the image. The same request without the mask came out right). The model redraws the whole image, but pasting back takes only the planned regions, so everything outside them stays as it was. The original is first scaled into the pixel range the API accepts, then padded on the right and bottom to a multiple of 16 in both dimensions (padded to 3:1 when the aspect ratio is wider than that), with the padding colour taken from the median of the original's edge; after generation, the padding is cropped away at the recorded position and the image is scaled back. The prompt is composed by code from the plan (`revise.compose_prompt`): first that only the listed contents change and the rest stays as it is, then `style`, then each change's `edit` in turn, then all the `keep` words. Each round draws **only 1 image** (changed 2026-11-24: two used to be drawn in parallel, but the two drawn from the same plan were nearly identical, so the second only cost more); a failed check redraws with the same plan, at most 2 more times, rotating through the models when several are enabled. pi shows progress the way it does for blueprint candidates: a ✓ when a check passes, and a ✗ with the reason when one does not.
+4. **Paste back**: first the model's image is shifted back into place by the measured offset, then only the pixels inside each region are taken back into the original, so pixels outside the regions are exactly the original's. When gpt-image redraws, the whole image's colours drift slightly (white becomes 253), and pasting back directly leaves a faint frame around each region, so the edit is first corrected as a whole by the median colour difference between the two images along a ring at the region's edge (no correction when the difference is over 24 levels, which counts as a real change), then feathered 6 px inside the region.
+5. **Keep or discard**: asks whether to keep this one (the question carries the image's path); keeping it makes a new version.
 
-计划阶段（agent 结束会话前）：`plan.json` 格式对、`request` 没改、至少一处修改、编号是 c1、c2……、每个区域在图里且有面积（超出时写明超出哪条边多少 px）、`keep` 里的字在 OCR 结果里找得到；你确认过，而且确认后没再改。你取消了也算结束。
+### The gate
 
-每次画出的图：
+In the plan phase (before the agent ends the session): `plan.json` is well-formed, `request` is unchanged, there is at least one change, the ids run c1, c2 …, every region lies in the image and has area (when it does not, the finding says which edge it passes and by how many px), and the `keep` words can be found in the OCR result; you confirmed it, and did not change anything after confirming. Your cancel also ends it.
 
-| 检查 | 规则 | 失败时的结论（例） |
+Every drawn image:
+
+| Check | Rule | Verdict on failure (example) |
 |---|---|---|
-| 配准 | 模型把整张图挪了位置时，先按测出的偏移挪回来再贴回；只有偏移超过图片长边的 2% 才算失败，说明它画的已经不是这张图了（2026-11-24 改：原来超过 2 px 就失败，太严，几 px 的偏移挪回来就好） | "the image model moved the figure by (+40.0, +0.0) px; at most 16 px (2% of its long side) is corrected" |
-| 文字 | 逐处修改：`keep` 的字还在，`new_text` 写出来了，区域里其他字没丢（`edit` 里提到的字除外） | "c2: the text 'Decoder' is gone" |
-| 看图模型 | 逐处修改回答做到没有，没做到要指明哪个元素、哪里不对 | "c2: The flame icon is outside the Encoder box." |
+| Alignment | When the model moved the whole image, it is shifted back by the measured offset before pasting; only an offset past 2% of the image's long side counts as a failure, meaning what it drew is no longer this image (changed 2026-11-24: it used to fail past 2 px, which was too strict—a few px of offset is fine once shifted back) | "the image model moved the figure by (+40.0, +0.0) px; at most 16 px (2% of its long side) is corrected" |
+| Text | Per change: the `keep` words are still there, the `new_text` is written, and no other text in the region is lost (except words the `edit` names) | "c2: the text 'Decoder' is gone" |
+| Judge | Per change, whether it was done; when not, which element and what is wrong | "c2: The flame icon is outside the Encoder box." |
 
-- 区域外不再单独检查：贴回只取计划里的区域，区域外的像素一定是原图的。
-- 前两项是规则检查，看图模型只补规则查不了的部分：只在规则检查都通过后才问它，所以它推翻不了规则的失败；它没给出判定、漏答某一处，也算不过。用模型做门槛判定是"环境判断"原则的例外，只限这一项，原因是"计划有没有做到"没有规则可查。
-- 看图模型用 pi 的 `consult`（pi 当前的模型），不另配。
-- 不过关就用同一份计划重画，最多重试 2 次。还是不过关时，问你：仍然保留（问题里写明第一条失败原因）、丢弃（推荐）、**按失败原因重新计划**（新一轮，要求里附上上次的复述和每条失败原因），或者直接输入纠正（新一轮，要求里附上你的纠正）。
+- Nothing outside the regions is checked separately: pasting back takes only the planned regions, so pixels outside them are always the original's.
+- The first two are rule checks, and the judge only fills in what the rules cannot check: it is asked only after the rule checks pass, so it can never overturn a rule's failure; no verdict from it, or a change it fails to answer, also counts as a failure. Using a model to decide a gate is the exception to "the environment judges", limited to this one check, because "was the plan carried out" has no rule to check it.
+- The judge uses pi's `consult` (pi's current model) and is not configured separately.
+- On failure it redraws with the same plan, at most 2 retries. If that fails too, it asks you: keep it anyway (the question states the first failure reason), discard (recommended), **replan from the failure reasons** (a new round, with the request carrying the previous restatement and each failure reason), or type a correction direct (a new round, with the request carrying your correction).
 
-### 保存
+### Saving
 
-每一轮的东西都留在 `rounds/N/`，失败的也留：
+Everything from a round stays in `rounds/N/`, failures included:
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `plan.json`、`questions.json` | agent 写的计划和问题（agent 只能写这两个文件） |
-| `round.json` | figo 的记录：每个问题的回答、每次对计划的回答（`yes` 带上所确认计划的哈希，`cancel`，或纠正的原话）、每次画图（模型、耗时、偏移、检查结论） |
-| `regions.png` | 编号区域图 |
-| `request/prompt.txt` | 实际发给生图模型的提示词；图片要缩放或补边时另存 `canvas.png`，否则发的就是当前版本的图 |
-| `<第几次>-raw.png`、`<第几次>.png` | 每次画图时模型原样返回的图、贴回后的图，重画时编号递增，不覆盖 |
+| `plan.json`, `questions.json` | The plan and questions the agent wrote (the agent may write only these two files) |
+| `round.json` | figo's record: the answer to each question, each answer to the plan (`yes` with the hash of the plan confirmed, `cancel`, or the correction verbatim), and each drawing (model, elapsed time, offset, check verdicts) |
+| `regions.png` | The numbered region image |
+| `request/prompt.txt` | The prompt actually sent to the image model; when the image had to be scaled or padded, `canvas.png` is saved alongside, otherwise what was sent is the current version's image |
+| `<n>-raw.png`, `<n>.png` | The image as the model returned it and the image after pasting back, for the n-th drawing of that round; the number goes up on redraws, nothing is overwritten |
 
-计划会话的提示词、工具和记录是 figo 自己的状态，放在 `.figo/runs/round<N>-plan/`，和方法图任务的 `.figo/runs/` 一样。
+The plan session's prompts, tools and record are figo's own state, kept in `.figo/runs/round<N>-plan/`, the same as the method-figure task's `.figo/runs/`.
 
-`edit.json` 的 `rounds` 只记每一轮的要求和结果（`kept`、`discarded`、`failed`、`cancelled`）；`versions` 记每个版本来自哪一轮、哪一次画图。
+`edit.json`'s `rounds` records only each round's request and outcome (`kept`, `discarded`, `failed`, `cancelled`); `versions` records which round and which drawing each version came from.
 
-### 版本
+### Versions
 
-每次修改存成一个新版本，下一次修改基于最新版本，可以退回任意一版。还原阶段不在每次修改后都跑，只对定稿跑一次。
+Each edit is saved as a new version, the next edit builds on the latest version, and you can go back to any version. The reconstruct stage does not run after every edit—only once, on the final version.
 
-### 配置
+### Configuration
 
-修改阶段的模型单独配，和画蓝本的 `[[image.models]]` 分开：
+The revise stage's models are configured separately, apart from the blueprint's `[[image.models]]`:
 
 ```toml
 [[edit.models]]
-api = "openai"                  # 只支持 gpt-image 系列
+api = "openai"                  # gpt-image models only
 base_url = "https://.../v1"
 model = "gpt-image-..."
 api_key = "..."
 ```
 
-`api` 默认就是 `openai`，可以不写；写成别的会报错。pi 里用 `/figo-Editer` 查看和切换（和管蓝本模型的 `/figo-Imager` 并列），命令行是 `figo editer show|use`。没配 gpt-image 时，`/figo-edit` 一开始就报错，说明去哪里配，不悄悄换成别的模型。
+`api` is `openai` by default and can be omitted; anything else is an error. In pi, `/figo-Editer` shows and switches them (beside `/figo-Imager` for the blueprint models), and the command line is `figo editer show|use`. With no gpt-image configured, `/figo-edit` fails at the start, saying where to configure one, rather than quietly switching to another model.
 
-### 实测
+### Real runs
 
-2026-11-24，中转站上的 `gpt-image-2.6-sunburst`：
+2026-11-24, `gpt-image-2.6-sunburst` on the relay:
 
-- 第一版（问一次模型定区域）在 pi 里真实跑过：一句话"Input 变红、Encoder 上加火焰图标"，定出的区域把两个框和中间的箭头一起框了进去；结果正确，但区域边上有一圈淡框。
-- 现在的版本没在 pi 里跑过；用脚本代替计划会话、真实调用生图模型跑了一轮同样的要求：两处修改各一个区域，箭头不再被放开，淡框没有了；一张候选第一次遇到中转站 504，重画后通过。看出两个问题：模型把两个框画高了一点，区域下边把圆角切平（那次的区域是手写的，下边只留了几 px）；"Encoder" 文字被往下挪了一点，文字检查查不出来，要靠看图模型（那次用了替身）。
+- The first version (asking the model once to fix the regions) ran for real in pi: for the one sentence "make Input red and add a flame icon on the Encoder", the regions it fixed enclosed both boxes together with the arrow between them; the result was correct, but each region had a faint frame at its edge.
+- The current version has not been run in pi; a script stood in for the plan session and really called the image model on the same request: two changes, each with its own region, the arrow no longer released, and no faint frames; one candidate hit a 504 from the relay the first time and passed on the redraw. Two problems showed: the model drew both boxes a little taller and the region's bottom edge cut the rounded corners flat (the regions that time were written by hand, with only a few px of margin at the bottom); and the "Encoder" text was moved down a little, which the text check cannot detect and only the judge can catch (a stand-in was used that time).
 
-## 还原阶段
+## Reconstruct stage
 
-把一张图忠实地还原成可编辑的 SVG，风格也沿用原图（2026-11-24 做好，用脚本代替 agent 跑通过，还没在 pi 里真实跑）。代码在 `figo/edit/reconstruct/`：`gate.py`（门槛和逼真度）、`prompts.py`（提示词）、`session.py`（会话）、`pipeline.py`（素材包和交付）；方法图那边只开了几个小口子，见下。
+Reproduces an image faithfully as an editable SVG, in the original's style (built 2026-11-24; run through a script in place of the agent, not yet for real in pi). The code is in `figo/edit/reconstruct/`: `gate.py` (the gate and fidelity), `prompts.py` (prompts), `session.py` (the session), `pipeline.py` (the pack and delivery); the method-figure side gained only a few small openings, listed below.
 
-- **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
-- **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
-- **会话**：一个 agent 阶段 `reconstruct`，全自动，不问你，也没有评审（原图就是标准，评审看"好不好看"只会推着 agent 去改原图的设计）。agent 照原图写 `layout.json`（节点、分组、连线、裁图，和 `/figo-paper` 一样），`submit_layout` 从像素量出颜色、轮廓、圆角、字号、线宽，编译出 `figure.svg`，再精修。工具能自动可靠提取的只有文字，所以框和线由 agent 写，漏没漏靠下面的区域对比查。
-- **上下文**：如果编辑包来自 paper 项目，`context/` 里有 `figure_spec.json`、`brief.md`、`method.md`；reconstruct 和 revise 的计划会话都能读。它只用来理解小模块和标签，不能补组件、改布局或覆盖 blueprint。
-- **按规格纠正错字**（2026-12-14）：blueprint 仍是唯一标准，只有文字例外。生图模型常写错字，而规格是你确认过的，所以 `context/figure_spec.json` 存在时，冻结 `target.json` 前由代码逐行比对（`figo.edit.reconstruct.gate.corrected`）：整行和某个规格文字（标题、组件和分组标签、关系标签）的编辑距离大于 0、不超过 `recall_edits` 的预算，并且严格比其他规格文字都近，才改成规格的拼写，原文记在这一行的 `ocr` 字段。不到 3 个字母的行、带行内公式的规格文字不纠正；两个规格文字一样近时不纠正。`ocr.json` 保持 OCR 原样。纠正由代码在冻结时定，不交给 agent 判断，所以提示词、技能和门槛读的是同一份目标。只比整行，规格文字被拆成两行写时不纠正。
-- **残差轮**（2026-12-14，`figo/edit/reconstruct/feedback.py`）：门槛通过、agent 要结束时，把最新渲染图和原图逐格比较（`figo.canvas.regions.compare`，和区域检查同一套网格），把还不一样的区域（缺了、多了、颜色不同）按大小取前 3 个交回 agent，让它 `compare_region` 看、`measure_region` 量，再改；只是字形或原图纹理造成的差别可以不管。出现下面任一情况就停：没有区域；已发了 3 轮；这一轮的残差占比比上一轮降不到 10%；agent 在同一个修订上再次结束（它判定都是噪声）。每一轮（含停止的那轮）记进 `pack.json` 的 `residual_rounds`（修订号、残差占比、区域），结束时的残差占比记进 `fidelity.residual_share`，所以一次运行就能看出残差轮前后的差别。原图不动；它接在门槛通过后的 `critique()` 上（`FigureToolkit` 的 `critic` 参数）。
-- **字体**：`layout.json` 的 `font` 选整张图的字体：`serif`（Termes，像 Times）、`sans`（Arimo，像 Arial）、`sans-modern`（Inter）。编译时换字体，按各自的大写字母高度（字体文件里读出来的 0.662、0.688、0.728）换算字号；draw.io 导出也跟着写 Times New Roman、Arial 或 Helvetica。方法图任务不写这个字段，照旧用 Termes。
-- **skill**：新写 `reconstruct-figure`（`figo/edit/skills/`）：照原图逐项还原、不"改进"、什么画什么裁、怎么读三条保真检查的结论。`trace-blueprint` 拆开：读图写 `layout.json` 的通用部分方法图和还原都列出（`phases: draw, reconstruct`），只和 spec 有关的规则挪到 `references/with-a-spec.md`；`place-icons` 和四个 `layout-*` 也列给还原。这些两边共用的技能放在 `figo/skills/`（见 [skills.md](skills.md)）。
+- **Entry**: `/figo-edit` first asks what to do: revise the image only, convert to SVG only, or revise and then convert. If you choose conversion, it reconstructs the latest version once the edits are done. `figo edit <image> --svg-only` asks nothing and goes straight to reconstructing; offline tests use `tests/unit_tests/fake_planner.py`'s replay planner.
+- **Pack**: the edit pack's `svg/v<N>/` is a real method-figure pack, where N is the version reconstructed. The input type is `image`, with no paper; the original is the `blueprint/blueprint.png`, the OCR'd text lines are written to `blueprint/ocr.json`, and the same set is frozen as `blueprint/target.json` (its hash recorded in `pack.json`'s `target`; any change is an error). Revision history, run record, exports (PDF, PNG, draw.io) and report all follow the method figure's.
+- **Session**: one agent phase, `reconstruct`, fully automatic, asking you nothing and with no review (the original is the standard, and a review looking at "is it pretty" would only push the agent to change the original's design). The agent writes `layout.json` from the original (nodes, groups, connections, crops, the same as `/figo-paper`); `submit_layout` measures colours, outlines, corner radii, font sizes and line widths from pixels, compiles `figure.svg`, and then refines it. Text is the only thing the tools can extract automatically and reliably, so the agent writes the boxes and lines, and anything missed is caught by the region comparison below.
+- **Context**: when the edit pack came from a paper project, `context/` holds `figure_spec.json`, `brief.md` and `method.md`; both the reconstruct session and the revise plan session can read them. They are only for understanding small modules and labels—they cannot add components, change the layout or override the blueprint.
+- **Correcting misspellings against the spec** (2026-12-14): the blueprint is still the only standard, with text the single exception. Image models often misspell, and the spec is what you confirmed, so when `context/figure_spec.json` exists, code compares each line before freezing `target.json` (`figo.edit.reconstruct.gate.corrected`): only when the line's edit distance to some spec text (a title, a component or group label, a relation label) is greater than 0, within the `recall_edits` budget, and strictly closer than to every other spec text, is it changed to the spec's spelling, with the original recorded in that line's `ocr` field. Lines shorter than 3 letters and spec texts containing inline math are not corrected; when two spec texts are equally close, nothing is corrected. `ocr.json` keeps the OCR as it was. The correction is fixed by code at freeze time and never left to the agent, so the prompts, skills and gate all read the same target. Only whole lines are compared; a spec text split across two lines is not corrected.
+- **Residual rounds** (2026-12-14, `figo/edit/reconstruct/feedback.py`): when the gate passes and the agent wants to stop, the latest render is compared cell by cell with the original (`figo.canvas.regions.compare`, the same grid as the region checks), and the regions still different (missing, extra, different colour) are handed back to the agent, the 3 largest by size, to look at with `compare_region`, measure with `measure_region` and fix; differences that are only glyph shapes or the original's texture can be ignored. It stops on any of: no regions; 3 rounds already sent; this round's residual share not falling by 10% from the previous one; the agent settling again on the same revision (its judgement that all is noise). Each round (including the one it stopped on) is recorded in `pack.json`'s `residual_rounds` (revision number, residual share, regions), and the residual share at the end in `fidelity.residual_share`, so one run shows the difference the residual rounds made. The original is not touched; this hangs off `critique()` after the gate passes (`FigureToolkit`'s `critic` argument).
+- **Fonts**: `layout.json`'s `font` selects the whole figure's typeface: `serif` (Termes, like Times), `sans` (Arimo, like Arial), `sans-modern` (Inter). Compiling switches the typeface and converts font sizes by each face's cap height (0.662, 0.688 and 0.728, read from the font files); the draw.io export writes Times New Roman, Arial or Helvetica to match. The method-figure task does not write this field and keeps using Termes.
+- **Skill**: a new `reconstruct-figure` (`figo/edit/skills/`): reproduce the original item by item without "improving" it, what to draw versus crop, and how to read the three fidelity checks' verdicts. `trace-blueprint` was split: the general part of reading the image and writing `layout.json` is listed for both the method figure and reconstruction (`phases: draw, reconstruct`), and the rules that concern only the spec moved to `references/with-a-spec.md`; `place-icons` and the four `layout-*` skills are listed for reconstruction too. These shared skills live in `figo/skills/` (see [skills.md](skills.md)).
 
-### 门槛
+### The gate
 
-方法图的 21 项场景检查照常（重叠、文字溢出、连线端点等），再加四项，都是 error：
+The method figure's 21 scene checks hold as usual (overlaps, text overflow, arrow ends and so on), plus four more, all errors:
 
-| 检查 | 规则 |
+| Check | Rule |
 |---|---|
-| `text_recall` | `target.json` 的每行文字，SVG 里都要有一个 `<text>` 写着它（去掉大小写和空格后，允许差一个字符），而且在原位置附近（画布长边的 2% 以内）；裁图里的字不算 |
-| `original_position` | 布局里每个节点和分组，四条边各自离原图位置不超过画布宽或高的 2% |
-| `original_regions` | 原图画了东西、SVG 没有的区域，超过画布面积的 0.5% |
-| `crop_structure` | 原图的一块裁图里有箭头的端点（离裁图边缘 10% 以内的不算，那是连到它边框的箭头），或有 `target.json` 的某行文字 |
+| `text_recall` | Every line of text in `target.json` has a `<text>` in the SVG writing it (one character may differ, after ignoring case and spaces), near its original position (within 2% of the canvas's long side); text inside a crop does not count |
+| `original_position` | Every node and group in the layout has each of its four edges within 2% of the canvas's width or height of where it was in the original |
+| `original_regions` | No region the original draws is missing from the SVG by more than 0.5% of the canvas's area |
+| `crop_structure` | A crop of the original holds no arrow ends (ones within 10% of the crop's edge do not count—they are arrows connecting to its frame) and no line of text from `target.json` |
 
-文字召回只认 `<text>`，所以把带字的大块整个裁进去会被挡住；没有文字的照片区域可以整块裁，不设面积上限。
+Text recall only recognizes `<text>`, so cropping a labelled block whole is blocked; a photo region with no text can be cropped whole, with no area limit.
 
-**默认画，只裁图片**（2026-11-24 改）：第一次真实还原（一张 CDPruner 的方法图）里，agent 把 token 行、S\* 行、r 条、L 矩阵、图例色块共 12 块都裁成了图片：方法图的 `trace-blueprint` 本来就让它裁"token 网格、热力图、层堆叠"，对生图模型画的蓝本这是保住原样最好的办法，对还原却正相反，用户要的就是能改这些方块。而且按表示约定图片在箭头下面，箭头连到裁图里的框上，就直接从框中间穿过去；裁图边缘还切掉了半个字母。现在：
+**Draw by default, crop only pictures** (changed 2026-11-24): in the first real reconstruction (a CDPruner method figure) the agent cropped 12 blocks as images—the token row, the S\* row, the r bars, the L matrix and the legend swatches. The method figure's `trace-blueprint` already tells it to crop "token grids, heatmaps, layer stacks", which is the best way to keep a blueprint drawn by an image model intact but exactly the opposite of what reconstruction wants, since what the user wants is to be able to edit those blocks. And by the representation contract images sit under arrows, so an arrow connecting to a box inside a crop went straight through the middle of the box; the crop's edge also cut half a letter. Now:
 
-- `trace-blueprint` 里"该裁什么"的清单挪进它的 `references/with-a-spec.md`，只对方法图生效（2026-12-14 随绘图会话删除）；`reconstruct-figure` 规定只有照片、自然图像、渲染的 3D 和密集的数据图可以裁，平面形状组成的一律画，箭头连到的框一律是节点。
-- 门槛加 `crop_structure`（上表）。重判那次运行，S\* 行、H_v\* 的 token 和右边色条三块被拦下；L 矩阵和图例不碰箭头和文字，靠 skill 规则管。
-- 网格、叠层、圆柱（2026-11-25 起合并为「零件」，见 [design.md](design.md) 的零件一节）：原来只给还原用的 `trace_grid` 改成两个阶段共用的 `trace_part`，代码在 `figo/vector/parts/`。行列数由 agent 自己数，工具不再数（自动计数常常被格子里的文字和描边带偏，反而干扰）；每个格子在哪由工具从像素里找（图像模型画的格子并不等距）。最常用的做法是直接写进 `layout.json` 的 `parts`，`submit_layout` 时编译器就画好。
-- 细看一块区域（2026-11-25，`figo/vector/detail_tools.py`，还原用；原来 `/figo-paper` 的 draw 阶段也有，2026-12-14 随绘图会话删除）：整图缩小后，线宽、箭头、圆角、字号都看不清；放大一块区域比单纯调高 effort 准。`compare_region(region)` 把原图和最新渲染的同一块区域放大到同样大小并排（宽的上下叠，高的左右放），两边画同一套网格，刻度是画布单位，并列出区域里的对象；`measure_region(region, route)` 用编译器同一套测量（`Pixels`）读这块区域：主要颜色和占比、框住的边框（填充、描边色和宽、圆角、虚线）、文字（换算到图的字体的字号、大写字母高、粗细、颜色），给了 `route` 还量那条线（颜色、线宽、虚线、箭头长宽），都换算成画布单位、保留一位小数，可以直接写进 SVG。区域用原图像素 `[x, y, w, h]`，和 `read_blueprint`、区域类检查的写法一致。`trace-blueprint` 的精修步骤加了「逐区对照」：门的错误修完后，按第 1 步划分的区域逐个 `compare_region`，细节不对先 `measure_region` 量出数值再改。同一天顺手修了箭头头部的测量：箭头尖碰到同色的边框时，边框被当成头部的一部分，头部被判无效、用了默认大小；现在先跳过这段，头部宽度上限也从 5 倍线宽放到 9 倍（细线常配宽箭头，demo 的是 7 倍）。
-- 用像素判断"这块能不能画"不可靠：主要 8 种颜色占比，这次的裁图是 0.80–0.94，方法图里一张真照片也有 0.905，所以没有做成门槛。
-- 公式（f_φ、X_q 的下标和斜体）这一轮还没支持，还原里先写成纯文本。
+- the "what to crop" list in `trace-blueprint` moved into its `references/with-a-spec.md` and applies to the method figure only (deleted with the drawing session on 2026-12-14); `reconstruct-figure` says only photos, natural images, rendered 3D and dense data plots may be cropped, anything built from flat shapes is always drawn, and any box an arrow connects to is always a node.
+- the gate gained `crop_structure` (the table above). Re-judging that run, three blocks were blocked: the S\* row, the H_v\* tokens and the colour bar on the right; the L matrix and the legend touch no arrows or text and are left to the skill's rules.
+- grids, stacks and cylinders (merged into "parts" since 2026-11-25, see the parts section of [design.md](design.md)): `trace_grid`, until then reconstruction-only, became `trace_part`, shared by both stages, with the code in `figo/vector/parts/`. The agent counts the rows and columns itself and the tool no longer does (automatic counting is often thrown off by the text and strokes in the cells, which gets in the way); where each cell is, the tool finds from pixels (the cells an image model draws are not evenly spaced). The commonest way is to write them straight into `layout.json`'s `parts`, and the compiler draws them at `submit_layout`.
+- looking closely at a region (2026-11-25, `figo/vector/detail_tools.py`, for reconstruction; the drawing phase of `/figo-paper` had it too until it was deleted with the drawing session on 2026-12-14): once the whole image is scaled down, line widths, arrows, corner radii and font sizes are unreadable, and zooming into a region is more accurate than simply raising effort. `compare_region(region)` scales the same region of the original and of the latest render to the same size and puts them side by side (wide ones stacked, tall ones side by side), draws the same grid on both with ticks in canvas units, and lists the objects in the region; `measure_region(region, route)` reads the region with the compiler's own measurements (`Pixels`): the main colours and their shares, the boxes it encloses (fill, stroke colour and width, corner radius, dashes), the text (font size converted to the figure's typeface, cap height, weight, colour), and, given a `route`, that line too (colour, line width, dashes, arrowhead length and width), all converted to canvas units and rounded to one decimal, ready to be written into the SVG. A region is `[x, y, w, h]` in the original's pixels, the same form as `read_blueprint` and the region checks. The refinement steps of `trace-blueprint` gained "compare region by region": once the gate's errors are fixed, `compare_region` each region from step 1's division, and where a detail is wrong, `measure_region` it and only then fix it. The same day also fixed the arrowhead measurement: when the tip touched a frame of the same colour, the frame became part of the head, the head was judged invalid and the default size used; the run is now skipped, and the head width's upper bound went from 5 to 9 times the line width (thin lines often carry wide heads; the demo's is 7).
+- judging "can this be drawn" from pixels is unreliable: the share of the 8 main colours was 0.80–0.94 for this crop, and a real photo in the method figure had 0.905, so it was not made a gate.
+- formulas (f_φ, X_q's subscript and italics) are not supported this round and are written as plain text in the reconstruction.
 
-方法图那边的漂移和区域 warning 在还原里换成上面的 error（区域 warning 还留着，提示颜色不同之类的地方）。
+The method figure's drift and region warnings become the errors above in reconstruction (the region warning stays, flagging things like different colours).
 
-### 方法图那边改了什么
+### What changed on the method-figure side
 
-2026-12-14 起，图到 SVG 的工具链只服务还原，不再有按 spec 画的分支：
+Since 2026-12-14 the image-to-SVG tool chain serves reconstruction only; there is no longer a branch that draws from the spec:
 
-- `layout_problems` 和编译器不读 spec：节点的名字取 `lines` 或框里 OCR 读到的字，分组标题取 `title_box` 里的字，连线标签取 `label_box` 里的字。
-- `FigureToolkit` 必须传入检查列表和检查上下文，还原在 `toolkit_for` 里给出。
-- `start_source` 按画布尺寸起空白图；`record_session` 是公开的。
-- 报告认识 `image` 这种输入；`Layout.font` 和三套字体（`figo/fonts/faces.py` 的 `TEXT_FACES`）。
+- `layout_problems` and the compiler do not read the spec: a node's name comes from `lines` or from the text OCR'd inside its box, a group's title from the text in its `title_box`, and a connection's label from the text in its `label_box`.
+- `FigureToolkit` must be given the check list and the check context, which reconstruction supplies in `toolkit_for`.
+- `start_source` starts a blank figure at the canvas size; `record_session` is public.
+- The report knows the `image` input; `Layout.font` and the three typefaces (`TEXT_FACES` in `figo/fonts/faces.py`).
 
-## 逼真度
+## Fidelity
 
-还原结束时，代码量五项写进素材包 `pack.json` 的 `fidelity`（`figo.edit.reconstruct.gate.measures`），报告里引用；它们不是门槛的判定：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例、残差占比（渲染图和原图还不一样的格子占全图的比例）；报告里残差写成“第一轮 -> 结束时”。
+When the reconstruction ends, code measures five quantities into the pack's `pack.json` under `fidelity` (`figo.edit.reconstruct.gate.measures`), and the report cites them; they do not decide the gate: text recall (the share of the original's text lines written as SVG text near their place), element position (the share of nodes and groups with every edge within 2%), the number of crops, the share of the canvas covered by crops, and the residual share (the share of the whole figure whose cells still differ between the render and the original); the report writes the residual as "first round -> end".
 
-## 顺序
+## Order
 
-1. 修改阶段：计划会话、gpt-image 改图、贴回、配准、门槛、版本。先验证"生图模型局部修改加贴回"这个关键假设靠不靠谱。
-2. 还原阶段：目标清单、对照工具、`reconstruct-figure` skill、门槛、逼真度。
-3. 修改阶段可以直接用在 `/figo-paper` 交付的图上（先渲染成 PNG）；这就是 M6 计划里的"修订"。
+1. Revise stage: the plan session, gpt-image editing, pasting back, alignment, the gate, versions. First verify whether "an image model's local edit plus pasting back" is a sound key assumption.
+2. Reconstruct stage: the target list, the comparison tools, the `reconstruct-figure` skill, the gate, fidelity.
+3. The revise stage can be used directly on the figure `/figo-paper` delivers (after rendering it to PNG); this is the "revision" in M6's plan.

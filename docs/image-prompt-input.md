@@ -1,27 +1,27 @@
-# 生图模型的完整输入（blueprint 候选）
+# The image model's complete input (a blueprint candidate)
 
-一张 blueprint 候选发出去的时候，生图模型看到什么。下面用当前代码在真实 pack `packs/paper/test_6` 的方向 1 上重建了一份完整输入（没有真的调用模型），逐层标出每段文字的来源。2026-11-29 按两轮 grill 重整过一次，改动的理由和做法见文末，决策记录在 [design.md](design.md) §10。
+What the image model sees when a blueprint candidate goes out. Below is a complete input rebuilt by the current code on direction 1 of the real pack `packs/paper/test_6` (the model itself was not called), with the source of each piece of text marked layer by layer. It was reorganized once on 2026-11-29 after two rounds of grilling; the reasons and what changed are at the end, and the decisions are recorded in [design.md](design.md) §10.
 
-- 装配代码：`figo/figure/blueprint.py` 的 `compose_prompt`、`system_prompt`、`_draw`；`figo/figure/style.py`；`figo/figure/exemplars.py`；请求格式在 `figo/imagegen.py`。
-- 例子：模型 `gemini-3-pro-image`，方向 1（`stage_panels`），比例 16:9。这个 pack 没有草图，没有 `--ref`，`preferences/` 根目录没有收藏的 `*.png`，没有 `--style`、`--style-preset`；`preferences.md` 是 Tableau 10 配色。
-- 与新规则的差别（这个 pack 是重整之前跑的）：方向提示只有 450 词，现在的 `submit_spec` 会退回它（15 个组件至少要 600 词）。
+- Assembly code: `compose_prompt`, `system_prompt` and `_draw` in `figo/figure/blueprint.py`; `figo/figure/style.py`; `figo/figure/exemplars.py`; the request format is in `figo/imagegen.py`.
+- Example: model `gemini-3-pro-image`, direction 1 (`stage_panels`), 16:9. This pack has no sketch, no `--ref`, no favorited `*.png` at the root of `preferences/`, and no `--style` or `--style-preset`; `preferences.md` holds the Tableau 10 palette.
+- Difference from the new rules (this pack ran before the reorganization): the direction prompt is only 450 words, and today's `submit_spec` would reject it (15 components need at least 600 words).
 
-## 一次请求包含什么
+## What one request contains
 
-| 部分 | 内容 | 来源 |
+| Part | Contents | Source |
 | --- | --- | --- |
-| 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`figo/figure/guides/image_look.md` |
-| 用户提示 | 方向提示、风格输入、契约、护栏、优先级（见下） | `compose_prompt` |
-| 输入图 | 草图，或编辑时的父候选；本例无 | `_sketch(pack)` |
-| 参考图 | 风格参考（`--ref` 或收藏，本例无）加用户从这个方向的 5 张里选的 1 张参考图（可以不选），长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
+| System prompt | Content and structure rules; plus the default look when there is no style input at all | `figo/figure/guides/image_system.md`, `figo/figure/guides/image_look.md` |
+| User prompt | Direction prompt, style inputs, contract, guard, precedence (see below) | `compose_prompt` |
+| Input image | The sketch, or the parent candidate when editing; none in this example | `_sketch(pack)` |
+| Reference image | Style references (`--ref` or favorites, none here) plus the 1 reference image the user picked from this direction's 5 (picking none is allowed), long side scaled to 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
 
-Gemini 的请求体（`_gemini`）：`systemInstruction` 放系统提示；`contents` 里一条 `user` 消息，`parts` 依次是用户提示文字、输入图、参考图（PNG，`inline_data`）；`generationConfig` 指定只出图、`aspectRatio` 和 `imageSize`。
+Gemini's request body (`_gemini`): `systemInstruction` carries the system prompt; `contents` holds one `user` message whose `parts` are, in order, the user prompt text, the input image, and the reference images (PNG, `inline_data`); `generationConfig` asks for an image and nothing else, with `aspectRatio` and `imageSize`.
 
-gpt-image（`_openai`）没有系统提示字段，系统提示拼在用户提示前面，中间空一行；有输入图或参考图时走 `/images/edits`（multipart，`image` 字段按输入图、参考图的顺序重复），没有输入图时先铺一张空白画布，并在提示前加一句 "The attached image is a blank white canvas ..."。
+gpt-image (`_openai`) has no system-prompt field, so the system prompt is put in front of the user prompt with one blank line between them; with an input or reference image it goes through `/images/edits` (multipart, the `image` field repeated in the order input image, then reference images), and with no input image it first lays down a blank canvas and adds a sentence in front of the prompt: "The attached image is a blank white canvas ...".
 
-## 系统提示（原文）
+## The system prompt (verbatim)
 
-这个例子有风格输入（偏好和契约），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：只有一条默认配色（每个色相标一类部件、一个强调色）。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
+This example has style input (preferences and contract), so there is no `DEFAULT LOOK` section. With no style input at all, the end of the system prompt also gets `figo/figure/guides/image_look.md`: a single default palette (one class of part per hue, plus one accent color). Editing a candidate (the user gave feedback) does not add the default look; the parent candidate already has its own.
 
 ```text
 You draw the method overview figure of a machine-learning paper, the way an
@@ -104,9 +104,9 @@ ARROWS
   leave the arrow out.
 ```
 
-## 用户提示（原文）
+## The user prompt (verbatim)
 
-`compose_prompt` 的输出，各段之间空一行。
+`compose_prompt`'s output, with one blank line between the sections.
 
 ```text
 Draw a 16:9 method comparison for a printed width of 17.5 cm using a stage-panels layout. Three independent side-by-side panels read left to right: ‘Diffusion Policy’, ‘Our method’, ‘Equivariant Diffusion Policy’. Their processing flows downward, with comparable components aligned across columns. Give the middle panel a little more room. The immediate message is that our method changes the visual encoder while retaining the original standard diffusion backbone; the right baseline uses equivariant perception and denoising. These are alternative methods, so their panels have no interconnecting arrows.
@@ -154,51 +154,51 @@ Take only the look from these figures: never their modules, labels, or text.
 Where looks differ, follow this order: the user's reference images, then the user's preferences and style note, then the shared style above. No style changes which modules, arrows, and labels the figure has, or the rules you were given.
 ```
 
-## 参考图
+## Reference image
 
-用户提示里说 "one of them is attached"：用户选的那 1 张，排在用户提示之后；选了“不选”时这句话没有 "one of them is attached"，也不发图。pack 里的 `exemplars/` 保存原图，送去生图时才缩到长边 1600 px（`REFERENCE_SIDE`）。
+The user prompt says "one of them is attached": the 1 image the user picked goes after the user prompt; when the user picks "none", that sentence loses "one of them is attached" and no image is sent. The pack's `exemplars/` keeps the original, and it is scaled to a long side of 1600 px only when sent to the image model (`REFERENCE_SIDE`).
 
-| 文件 | 库里的图 | 原始尺寸 | 发送尺寸 |
+| File | Figure in the library | Original size | Sent size |
 | --- | --- | --- | --- |
 | `set-1-5.png` | `figurebench-dev/2406.01062` | 2813×971 | 1600×552 |
 
-## 用户提示各层的来源
+## Where each layer of the user prompt comes from
 
-按顺序（`compose_prompt`）：
+In order (`compose_prompt`):
 
-1. **草图重画句**：只有 `input/sketch.png` 时才有。
-2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`），按 `image-prompt` 技能写：每个组件里面和旁边画什么、相对邻居多大、在哪、怎么连，新意机制画成一张小图；不写配色、质感、底色和箭头形状。完整方法图 700 到 800 词；`submit_spec` 退回每个组件不足 40 词（上限 600）、含被排除外观词、或 `labelled '…'` 里有 spec 没有的文字的方向提示。
-3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、手写的 `preferences.md`（独立一段，以 "The user's standing preferences:" 开头，内容是 PALETTE / COLOR USE）、`--style` 备注。
-4. **共享风格契约**：`SHARED STYLE` 开头，随后是调色板、丰富度、质感、线条和文字，最后是护栏 "Take only the look ..."（`SET_GUARD`）。`preferences.md` 里有 hex 时调色板整段不发，一份请求只有一套调色板，哪个部件用哪个颜色由模型自己定。契约不写部件画成什么，那是方向提示的事。来自 `exemplars.json`；`induce_style` 拒收要求被排除外观的条目。
-5. **优先级一句话**（`PRECEDENCE`，仅有用户自己的风格时才加）：外观冲突时，用户的参考图，其次用户的偏好和备注，其次共享风格；任何风格都不改变图有哪些模块、箭头和标签，也不改变给出的规则。
+1. **Sketch redraw line**: only when `input/sketch.png` exists.
+2. **Direction prompt**: the image prompt the agent wrote for this direction in the spec session (`image_prompts` in `figure_spec.json`), written to the `image-prompt` skill: what is drawn inside and beside each component, how large it is relative to its neighbors, where it sits, how it connects, and the novel mechanism as a small picture; no colors, finish, background or arrow shapes. A complete method figure runs 700 to 800 words; `submit_spec` rejects a direction prompt that gives under 40 words per component (the requirement caps at 600), contains an excluded look term, or has text in `labelled '…'` that the spec does not have.
+3. **Style input**: the reference-image sentence (with `--ref` or favorites), the `--style-preset` snippet, the hand-written `preferences.md` (its own block starting with "The user's standing preferences:", holding PALETTE / COLOR USE), and the `--style` note.
+4. **Shared style contract**: starts with `SHARED STYLE`, then palette, richness, finish, lines and text, and ends with the guard "Take only the look ..." (`SET_GUARD`). When `preferences.md` has hex values, the palette block is not sent at all—one request carries one palette, and which part takes which color is left to the model. The contract does not say what a part is drawn as; that is the direction prompt's job. It comes from `exemplars.json`; `induce_style` refuses entries that ask for an excluded look.
+5. **One line of precedence** (`PRECEDENCE`, added only when the user has styles of their own): when looks conflict, the user's reference images come first, then the user's preferences and note, then the shared style; no style changes which modules, arrows and labels the figure has, or the rules that were given.
 
-STRUCTURE 段不发给生图模型；组件和连接只留在 `figure_spec.json` 里，供后面的 SVG 重建和门槛使用。
+The STRUCTURE section is not sent to the image model; components and connections stay only in `figure_spec.json`, for the later SVG reconstruction and the gate.
 
-## 2026-11-29 的整理
+## The 2026-11-29 cleanup
 
-`test_6` 的候选内容单薄、缩略图偏大；同一条规则在三层里各说一遍，还有两套调色板。对应的处理：
+`test_6`'s candidates were thin and their thumbnails oversized; the same rule was stated once in each of three layers, and there were two palettes. What was done about it:
 
-| 问题 | 处理 |
+| Problem | Fix |
 | --- | --- |
-| 白底、扁平、直角箭头在系统提示、偏好、契约里各说一遍 | 固定外观只在系统提示里说一次（LOOK、ARROWS 两段）；`preferences.md` 只剩配色、用色和字体 |
-| 一份请求里两套 hex；契约的画法词汇和方向提示重复、冲突（“缩略图带框”） | 用户给了配色时契约的调色板整段不发；画法词汇从契约里删除 |
-| 契约带回 band tints、extruded slabs | `induce_style` 按 `EXCLUDED_LOOKS` 拒收 |
-| 方向提示漏进 tint、3D block、circular arrow 和自编箭头文字 | `submit_spec` 按同一张表退回，并退回 spec 没有的 `labelled` 文字 |
-| 内容单薄：新意机制被剪进 caption，部件内部空着 | `Must show` 保留解释机制；系统提示要求每个部件画出内部内容，并用一张小图解释关键机制 |
-| 缩略图偏大：节点少、画布大，模型放大填空 | 系统提示新增 SIZE AND DENSITY（数据图约为模块高度一半、不单独套框、用细节填空）；方向提示写相对大小；节点少时推荐 21:9；方向提示不足 40 词/组件时退回 |
+| White background, flat rendering and right-angle arrows were each stated three times: in the system prompt, the preferences and the contract | The fixed look is stated once, in the system prompt (the LOOK and ARROWS sections); `preferences.md` keeps only colors, color use and the typeface |
+| Two sets of hex in one request; the contract's drawing vocabulary repeated and conflicted with the direction prompt ("thumbnail with a frame") | When the user supplies a palette, the contract's palette block is not sent at all; the drawing vocabulary is removed from the contract |
+| The contract brought back band tints and extruded slabs | `induce_style` rejects them per `EXCLUDED_LOOKS` |
+| Direction prompts leaked tints, 3D blocks, circular arrows and invented arrow captions | `submit_spec` rejects them against the same table, and also rejects `labelled` text the spec does not have |
+| Thin content: the novel mechanism cut down into the caption, parts left empty inside | `Must show` keeps the mechanism explained; the system prompt asks for content inside every part and one small picture for the key mechanism |
+| Oversized thumbnails: few nodes on a large canvas, so the model enlarges to fill | The system prompt gains SIZE AND DENSITY (data pictures about half the height of their module, no frame of their own, gaps filled with detail); direction prompts state relative sizes; 21:9 is recommended when nodes are few; a direction prompt under 40 words per component is rejected |
 
-## 2026-11-24 的整理
+## The 2026-11-24 cleanup
 
 
-此前的一次请求里，外观有六个出处（系统提示、方向提示、偏好、契约、借鉴清单、参考图），互相矛盾，优先级不清，参考图还是原图直传。对应的处理：
+An earlier request took its look from six places (system prompt, direction prompt, preferences, contract, borrow list, reference images) that contradicted each other, with no clear precedence, and it passed reference images through as originals. What was done about it:
 
-| 问题 | 处理 |
+| Problem | Fix |
 | --- | --- |
-| 同一件事说好几遍 | 外观归风格层：系统提示只留内容和结构规则；默认外观放进 `image_look.md`，只在没有任何风格输入时才加；删除借鉴清单（`borrow`），方向提示已经说了每个组件画成什么 |
-| 方向提示自带风格词 | `image-prompt` 和 `intent` 技能、spec 会话提示词都改成只描述画法，不描述外观 |
-| 互相矛盾（渐变阴影与扁平、"没有空白"与留白） | 渐变、阴影、深度、"画满"移到默认外观；风格会话看得到偏好，契约与它一致 |
-| 优先级不清 | `PRECEDENCE` 一句话给出顺序；系统提示开头收窄为"这些规则高于 brief 和任何风格，风格只决定怎么画，不决定画什么" |
-| 参考图原图直传 | 参考图缩到长边 1600 px（`REFERENCE_SIDE`）；2026-11-24 起每个方向由用户选 1 张或不选，pack 里仍存原图 |
-| 约束总量大 | 方向提示加详细了，但外观只剩一处出处，系统提示约 2650 字符，用户提示约 3500 字符 |
+| The same thing said several times | The look belongs to the style layer: the system prompt keeps only content and structure rules; the default look moves into `image_look.md` and is added only when there is no style input at all; the borrow list (`borrow`) is deleted, since the direction prompt already says what each component is drawn as |
+| Direction prompts carried look words of their own | The `image-prompt` and `intent` skills and the spec session's prompts now describe only the drawing, not the look |
+| Contradictions (gradient shadows against flat, "no white space" against white space) | Gradients, shadows, depth and "fill it up" move to the default look; the style session sees the preferences, and the contract agrees with them |
+| Unclear precedence | `PRECEDENCE` gives the order in one line; the opening of the system prompt narrows to "these rules come before the brief and any style; a style decides how a figure is drawn, never what it shows" |
+| Reference images passed through as originals | Reference images are scaled to a long side of 1600 px (`REFERENCE_SIDE`); since 2026-11-24 the user picks 1 per direction or none, and the pack still keeps the original |
+| A large total constraint | The direction prompt gained detail, but the look now comes from one place: the system prompt is about 2650 characters, the user prompt about 3500 |
 
-生图效果有没有好转，要等新的真实运行确认。
+Whether the images got better has to wait for a new real run.

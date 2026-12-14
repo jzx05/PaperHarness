@@ -1,547 +1,553 @@
-# 设计决策
+# Design decisions
 
-> **2026-11-26 调整：** `/figo-paper` 现在停在选定的 blueprint，只交付 blueprint PNG、OCR 提示和报告，不再运行 draw、视觉评审、PDF/draw.io。可编辑 SVG 统一由 `/figo-edit` 的 `reconstruct` 生成；它会自动读取项目里的 spec、brief 和论文方法节选作为上下文，但 blueprint 是唯一标准；唯一的例外是文字：和规格文字只差一两个字符的行按规格纠正（2026-12-14，见 [edit.md](edit.md)）。下文 §5 的还原闭环、硬门槛和导出描述适用于 `reconstruct` 和旧 pack。
+> **2026-11-26 change:** `/figo-paper` now stops at the chosen blueprint and delivers only the blueprint PNG, the OCR hints, and the report; it no longer runs draw, visual review, or PDF/draw.io. Editable SVG is produced uniformly by `/figo-edit`'s `reconstruct`, which automatically reads the project's spec, brief, and excerpt of the paper's method section as context, but the blueprint is the only standard; the one exception is text: lines that differ from the spec text by only one or two characters are corrected to the spec (2026-12-14, see [edit.md](edit.md)). The reconstruction loop, hard gate, and export description in §5 below apply to `reconstruct` and to older packs.
 
-本文记录 2026-11-10 定位调整的结论，经过 8 轮逐项讨论确定；同一天又讨论了 3 轮 M1 的细节，结论也写进了本文。2026-11-16 又讨论了 4 轮，把生图从"快速版"升为版式蓝本（blueprint），改动集中在 §5、§7、§8、§10、§11，实施见 roadmap 的 M3.5。标明"现状"的内容以代码为准；其余是 v1 的目标设计，实施顺序见 [roadmap.md](roadmap.md)，组件和数据流见 [architecture.md](architecture.md)。旧定位（面向论文发表的消融研究平台）下的设计已经作废，见 §19。
+This document records the conclusions of the 2026-11-10 repositioning, settled over 8 rounds of item-by-item discussion; 3 more rounds that same day covered M1's details, and those conclusions are here too. On 2026-11-16 a further 4 rounds promoted image generation from a "quick version" to the layout blueprint, with the changes concentrated in §5, §7, §8, §10, and §11; implementation is roadmap's M3.5. Where something is marked "current state", the code is authoritative; the rest is v1's target design, with the implementation order in [roadmap.md](roadmap.md) and the components and data flow in [architecture.md](architecture.md). The design under the old positioning (an ablation-research platform for paper publication) is void; see §19.
 
-## 1. 定位
+## 1. Positioning
 
-**Figo 是一个给自己用的论文方法图生成工具。** 输入一篇论文（PDF、arXiv 编号或 LaTeX 工程），或者一个讲清楚的 idea，还可以附一张初步框架图。生图模型先画出几张整图候选，你挑一张（可以写意见让它再改）作为**蓝本**；coding agent 再把蓝本逐个组件还原成可编辑的 SVG，版式尽量跟蓝本走，由环境检查线条交叉等问题，导出 PDF、PNG 和 PPTX。
+**Figo is a paper method figure generator for its author's own use.** The input is a paper (PDF, arXiv ID, or LaTeX project), or a clearly stated idea, optionally with a rough framework sketch. The image model first draws several whole-figure candidates; you pick one (you can write comments and have it revised) as the **blueprint**; a coding agent then reconstructs the blueprint component by component as an editable SVG, following the blueprint's layout as closely as it can, with the environment checking for crossed lines and other problems, and exports PDF, PNG, and PPTX.
 
-- **蓝本优先（2026-11-16）。** 好看靠生图模型，可编辑和正确靠 SVG 和门槛。工作重心是两件事：让生图模型画出更好看的图，以及让 SVG 尽量无损、美观、自动地还原蓝本。目标是尽量一致，不卡死像素级的一致。
+- **Blueprint first (2026-11-16).** Good looks come from the image model; editability and correctness come from SVG and the gate. The work centers on two things: getting the image model to draw better-looking figures, and getting the SVG to reproduce the blueprint as losslessly, attractively, and automatically as possible. The goal is close agreement, not pixel-exact sameness.
 
-- **工具优先。** 目标是在真实论文上稳定地出图。研究主张不在当前范围内，等工具在足够多的论文上跑通、看清失败模式之后再考虑。
-- **目标导向。** 按 Harness VLA 的思路组织：agent 负责规划，一组固定的成熟工具负责执行，成败由环境判定，不看 agent 自己怎么说。
-- **生产级的质量标准，只供个人使用。** 不开源、不分发、不商业化。选型只看好不好用，不考虑许可证。
-- **跨平台支持。** 主要在 Linux 上使用，只依赖 pip 能装的库和 Playwright 自带的 Chromium。
-- **产品全英文。** 界面、意图问题、报告、给模型的提示词、图里的文字都用英文。项目文档仍用中文。
-- **v1 只做方法图。** 方法图是 paper2assets 产出的第一种素材。paper2poster 暂停，poster 任务的代码在 M1 删除；2026-11-24 定下重写的设计（§21，M11），还没开始排期。
+- **Tools first.** The goal is to produce figures reliably on real papers. Research claims are out of scope for now; they come up once the tool has run on enough papers and the failure modes are clear.
+- **Goal-oriented.** Organized along Harness VLA's lines: the agent plans, a fixed set of mature tools executes, and the environment decides success or failure, not what the agent says about itself.
+- **Production-grade quality, personal use only.** Not open source, not distributed, not commercialized. Choices are made purely on whether something works well, with no regard for licenses.
+- **Cross-platform support.** Used mainly on Linux, depending only on pip-installable libraries and Playwright's bundled Chromium.
+- **The product is all English.** The interface, intent questions, reports, prompts to the models, and text inside figures are all English. Project documentation stays Chinese.
+- **v1 does method figures only.** The method figure is the first asset type paper2assets produces. paper2poster is paused, and the poster task's code was deleted in M1; a rewrite was decided on 2026-11-24 (§21, M11) but has not been scheduled.
 
-## 2. 验收标准
+## 2. Acceptance criteria
 
-用三篇入门论文（§17）验收：
+Validated on three starter papers (§17):
 
-| 项 | 标准 |
+| Item | Criterion |
 |---|---|
-| 可用性（主标准） | 3 篇里至少 2 篇的方法图，手改 15 分钟以内就愿意直接放进投稿论文 |
-| 门槛通过率 | 每篇跑 3 次，9 次里至少 8 次自动通过硬门槛 |
-| 时间 | 每张图不超过 20 分钟 |
-| 费用 | 每次都记录，不作为验收条件 |
-| 盲评 | 和论文原图做盲评对比，只记录结果，不设目标 |
+| Usability (primary) | For at least 2 of the 3 papers, you would put the method figure into a submission after no more than 15 minutes of hand edits |
+| Gate pass rate | 3 runs per paper: at least 8 of the 9 runs pass the hard gate automatically |
+| Time | No more than 20 minutes per figure |
+| Cost | Recorded every run; not an acceptance condition |
+| Blind comparison | A blind comparison against the paper's own figure; results recorded only, no target |
 
-## 3. 从 Harness VLA 借什么
+## 3. What we borrow from Harness VLA
 
-参照 [Harness VLA](https://arxiv.org/abs/2607.08448)（论文）和 [RPent](https://github.com/RLinf/RPent)（实现）。本机有一份 RPent，在 `Desktop\科研项目\RPent`。
+Following [Harness VLA](https://arxiv.org/abs/2607.08448) (the paper) and [RPent](https://github.com/RLinf/RPent) (the implementation). There is a local copy of RPent at `Desktop\科研项目\RPent`.
 
 | Harness VLA | Figo |
 |---|---|
-| 现成 coding agent 当 planner | pi（2026-11-20 起唯一的真实后端，见 §14） |
-| 解析型 primitive：少而固定，agent 不能扩充 | 渲染、测量、检查、版本对比、语义编辑、导出。都封装成熟工具：Chromium/Playwright、PyMuPDF、pylatexenc、python-pptx |
-| 模型型 primitive：冻结的 VLA，可重试 | 冻结的生图模型（gpt-image、Gemini）：画整图候选作为蓝本，以及代码画不好的局部素材（§10） |
-| 观测：RGB-D | 渲染图、ID 叠加图、对象场景、检查报告 |
-| 成败以仿真器的 `terminated` 为准 | 成败以硬门槛为准（§8）；agent 调用 `finish` 只是声明 |
-| 任务记忆和全局记忆 | 不做（2026-12-11 撤掉，见 §19）。喜好库由用户手动维护（§9） |
+| A ready-made coding agent as the planner | pi (the only real backend since 2026-11-20, see §14) |
+| Parsing primitives: few and fixed, and the agent cannot extend them | Render, measure, check, version diff, semantic edit, export. All wrap mature tools: Chromium/Playwright, PyMuPDF, pylatexenc, python-pptx |
+| Model primitives: a frozen VLA, retryable | Frozen image models (gpt-image, Gemini): drawing whole-figure candidates as the blueprint, plus local assets code cannot draw well (§10) |
+| Observation: RGB-D | Rendered images, ID overlays, the object scene, check reports |
+| Success is the simulator's `terminated` | Success is the hard gate (§8); the agent calling `finish` is only a claim |
+| Task memory and global memory | Not done (removed 2026-12-11, see §19). The favorites library is maintained by hand (§9) |
 
-另外直接参照 RPent 的实现：planner 适配层的结构。
+RPent's implementation is also followed directly: the structure of the planner adapter layer.
 
-## 4. 从 ResearchStudio-Reel 借什么
+## 4. What we borrow from ResearchStudio-Reel
 
-[Reel](https://arxiv.org/abs/2607.04438) 把论文做成海报、视频和博客，它自己不生成方法图。v1 借鉴它的 7 个机制：
+[Reel](https://arxiv.org/abs/2607.04438) turns papers into posters, videos, and blog posts; it does not generate method figures itself. v1 borrows 7 of its mechanisms:
 
-| Reel 的机制 | 在 Figo 里 |
+| Reel's mechanism | In Figo |
 |---|---|
-| 素材包只抽一次，冻结后各处共用 | paper2assets 产出统一的素材包；以后恢复 paper2poster 时直接读它 |
-| 测量后给出精确差值 | 检查结果写明差多少，比如"箭头终点离节点还差 40 单位""文字超出框 12 px" |
-| 只返回出问题的源码片段 | agent 不必整份读写 SVG |
-| 版式 × 风格 × 主题的组合 | 方法图的风格预设：版式 × 配色 × 字体 × 线宽和圆角（§9） |
-| 全新上下文的子 agent 独立复核 | 曾经是视觉评审（2026-12-14 删除，见 §11）；现在 `/figo-edit` 修改阶段的看图检查、海报的忠实性审查用它 |
-| 防振荡规则 | 按测得的差值决定改多少；同一处来回翻转就把改动幅度减半；同一个改动不重复做 |
-| 交付门禁 | 硬门槛，而且由程序强制执行（§8） |
+| The asset pack is extracted once, frozen, and shared everywhere | paper2assets produces one asset pack; when paper2poster returns it reads that directly |
+| Measure first, then report exact deltas | Check results state how far off things are, e.g. "the arrow end is 40 units away from the node", "text overflows the box by 12 px" |
+| Return only the source fragments at fault | The agent doesn't need to read and write the whole SVG |
+| Layout × style × theme combinations | Method-figure style presets: layout × palette × typeface × stroke width and corner radius (§9) |
+| A fresh-context sub-agent reviews independently | It used to be the visual review (deleted 2026-12-14, see §11); now `/figo-edit`'s revise-stage image check and the poster faithfulness review use it |
+| Anti-oscillation rules | How much to change is decided by the measured delta; flip-flopping on the same spot halves the change size; the same change is never made twice |
+| A delivery gate | A hard gate, and enforced by the program (§8) |
 
-Reel 有几处不足，正是 Figo 要补的：
+Reel has a few shortcomings, and they are exactly the ones Figo exists to close:
 
-- **最终检查太弱。** 它只检查 4 个文件存在、并且超过一定大小（`paper2poster/scripts/utils/deliverables.py:45`）。填充达标只写在指令里，最终检查并不查；"填满"的阈值在文档和代码里也不一致。
-- **不读本地 LaTeX。** 用 `--images` 传入的本地原图图注为空，选图脚本永远不会用它们。
-- **依赖系统软件。** 它依赖 poppler、fontconfig、LibreOffice；html2pptx 还会往用户目录装字体、改字体配置。Figo 只接受 LibreOffice（装在 Docker 镜像里，§15），poppler 用 PyMuPDF 代替，字体随仓库打包。
+- **The final check is too weak.** It only checks that 4 files exist and exceed a certain size (`paper2poster/scripts/utils/deliverables.py:45`). "Filled enough" is only stated in the instructions and the final check never verifies it, and the threshold for "full" disagrees between the docs and the code.
+- **No local LaTeX.** Figures passed in with `--images` get empty captions, so the figure-selection script never uses them.
+- **System software dependencies.** It depends on poppler, fontconfig, and LibreOffice; html2pptx even installs fonts into the user's home directory and edits fontconfig. Figo accepts LibreOffice only (installed in the Docker image, §15), replaces poppler with PyMuPDF, and ships its fonts with the repository.
 
-Reel 原版只作参考，不在仓库里，产品里不调用它的脚本；上游是 <https://github.com/microsoft/ResearchStudio>（MIT）。
+Reel's original is reference only: it is not in the repository and the product never calls its scripts. Upstream is <https://github.com/microsoft/ResearchStudio> (MIT).
 
-## 5. 一次运行
+## 5. A run
 
 ```text
-输入 ──────── 论文 PDF 或 idea 文字 · 可选：初步框架图（草图）、宽度和宽高比、一句风格说明
+input ───────── paper PDF or idea text · optional: rough sketch, width and aspect ratio, a one-line style note
   │
   ▼
-素材包 ─────── 抽取一次后冻结：按章节的文字、每页的页面图片（遮挡运行时遮住论文里的一块区域，如它自己的方法图）
-  │
+asset pack ──── extracted once and frozen: text by section, page images (a masked run covers a region of the
+  │             paper, e.g. its own method figure)
   ▼
-任务书和图规格 ── agent 读论文和草图、问清只有你知道的事后写出：组件 · 关系 · 分组 · 阅读方向 · 宽高比 ·
-  │               生图提示词（每个版式方向一条），每项标出处；写完即冻结
+brief and spec ─ the agent reads the paper and sketch, asks about what only you know, then writes: components ·
+  │              relations · groups · reading direction · aspect ratio · image prompts (one per layout
+  │              direction), each item with its source; frozen on write
   ▼
-候选 ───────── 每个配置的生图模型 × 每个版式方向各出一张；发出去的完整提示词逐张存成 .txt
-  │             OCR 初筛：和规格的标签比对，标出错字和漏掉的组件，只作标注
+candidates ──── one from each configured image model × layout direction; the full prompt as sent is saved per
+  │             image as .txt. OCR prescreen: compared against the spec's labels, flagging misspellings and
+  │             missing components; annotation only
   ▼
-挑选 ───────── 你在 pi 里挑一张；也可以写意见，以图改图再出一版，直到你点头 → 蓝本
-  │
+choice ──────── you pick one in pi; you can also write comments and have it redrawn from the image until you
+  │             approve → blueprint
   ▼
-还原闭环 ───── agent 把蓝本解析成 scene graph（layout.json：节点、边、分组、插画），核对后冻结；
-  │             代码从像素里测出颜色、线宽、字号，编译出初版 figure.svg；agent 再精修
-  │             程序强制执行三条规则：改后自动采集（附蓝本和渲染的并排图）· 门槛不过就打回 · 规格、蓝本、layout 和版本记录只读
+reconstruction loop ─ the agent parses the blueprint into a scene graph (layout.json: nodes, edges, groups,
+  │                   illustrations), verifies it, then freezes it; code measures colors, stroke widths, and
+  │                   font sizes from pixels and compiles a first figure.svg; the agent then refines it. The
+  │                   program enforces three rules: auto-capture after every change (with a "blueprint |
+  │                   render" side-by-side) · a failed gate sends it back · spec, blueprint, layout, and
+  │                   revision log are read-only
   ▼
-硬门槛 ─────── 不过就打回还原闭环，最多五次；仍不过就停下，标为"待你判定"
-  │
+hard gate ────── fails → back to the reconstruction loop, at most five times; still failing → stop, marked
+  │              "awaiting your decision"
   ▼
-导出与交付 ─── SVG · PDF · PNG · 蓝本和全部候选 · 最终报告；门槛通过或你采用后，复制到论文工程里指定的路径
-  │
+export and delivery ── SVG · PDF · PNG · blueprint and all candidates · final report; after the gate passes or
+  │                    you adopt it, copied to the path you name in the paper project
   ▼
-修订 / 变体 ── 写修改意见再跑一轮；或者把 1–3 个变体并排比较，挑一个（M6）
+revisions / variants ── write revision comments and run another round; or compare 1–3 variants side by side
+                        and pick one (M6)
 ```
 
-**三条强制规则。** 它们对应 Harness VLA 的"动作执行完，环境自动采集状态"和"成败由环境判定"。pi 用事件钩子实现（见 [agents.md](agents.md)、[pi.md](pi.md)）：
+**Three enforced rules.** They correspond to Harness VLA's "the environment captures state automatically once an action finishes" and "the environment decides success". pi implements them with event hooks (see [agents.md](agents.md), [pi.md](pi.md)):
 
-1. **改后自动采集**（`tool_result`）：agent 每改一次 `figure.svg`，就自动渲染、检查、记一个版本，再把没过的检查项和"蓝本 | 渲染"左右并排图反馈给 agent。
-2. **门槛不过就打回**（`agent_before_settle`）：agent 想结束时计算硬门槛。没过就不让它停，把没过的项发回给它，最多打回五次。第五次之后仍不过，运行停下，标为"待你判定"，由你决定采用还是不采用。
-3. **规格和版本记录只读**（`tool_call`）：拦截对已冻结的 `figure_spec`、已冻结的 `layout.json`、`blueprint/`、`.figo/`，以及素材包里输入和抽取结果的修改。
+1. **Auto-capture after a change** (`tool_result`): every time the agent changes `figure.svg`, figo renders, checks, and records a revision automatically, then feeds back the failing checks and a "blueprint | render" side-by-side image.
+2. **A failed gate sends back** (`agent_before_settle`): when the agent wants to stop, the hard gate is computed. If it fails, the agent isn't allowed to stop; the failing items go back to it, up to five times. If it still fails after the fifth, the run stops, marked "awaiting your decision", and you decide whether to adopt it.
+3. **The spec and the revision log are read-only** (`tool_call`): intercepts writes to the frozen `figure_spec`, the frozen `layout.json`, `blueprint/`, `.figo/`, and to the input and extraction results in the asset pack.
 
-**上限。** M1 先不设上限：花费、时长、轮数、工具调用次数都不限，运行只在 agent 自己结束时停下。上限以后再加。
+**Caps.** M1 sets none for now: no limit on spend, duration, turns, or tool calls, and a run stops only when the agent ends it. Caps come later.
 
-## 6. 输入与任务书
+## 6. Input and the brief
 
-所有输入都先整理成同一份任务书（brief），后面的流程只认任务书：
+Every input is first turned into the same brief, and the rest of the flow knows only that brief:
 
-| 输入 | 处理方式 |
+| Input | Handling |
 |---|---|
-| 论文 PDF（M1） | PyMuPDF 2.1 按章节抽文字，每页渲染成页面图片。agent 文字和图片都能看，包括论文里已有的图 |
-| idea 文字（M1） | 一段 Markdown 描述，直接当作方法描述 |
-| 初步框架图（M1，可选） | 你手头的草图：可以单独给一张图片，也可以是论文 PDF 里的某张图（agent 找出来，在报告里注明是哪张） |
-| LaTeX 工程（M3） | 文件夹、`.zip`、`.tar.gz` 或 `.tex`。pylatexenc 解析章节、摘要、标题和图环境（图注、标签、图片文件）；`\input` 和作者自己的宏由我们自己的代码展开；数学保留成 LaTeX；每张图渲染成 `extracted/figures/figNN.png`；作者和单位按两类常见模板的写法抽取，占位作者丢弃。细节见 roadmap M3 |
-| arXiv 编号（M3，暂缓） | 从 `export.arxiv.org` 取元数据，下载 PDF 和 LaTeX 源码，源码按上一行处理；没有源码就用 PDF 的文字。下载按带版本号的编号缓存在 `cache/arxiv/`。网络不稳时重试，仍失败就报错；办法是自己下载源码包当 LaTeX 工程交进来 |
+| Paper PDF (M1) | PyMuPDF 2.1 extracts text by section and renders each page as a page image. The agent can see both text and images, including figures already in the paper |
+| Idea text (M1) | A Markdown description, used directly as the method description |
+| Rough framework sketch (M1, optional) | The sketch you have: a standalone image, or a figure from the paper PDF (the agent finds it and names which one in the report) |
+| LaTeX project (M3) | A folder, `.zip`, `.tar.gz`, or `.tex`. pylatexenc parses sections, abstract, title, and figure environments (captions, labels, image files); `\input` and the author's own macros are expanded by our own code; math is kept as LaTeX; each figure is rendered to `extracted/figures/figNN.png`; authors and affiliations are extracted the way two common templates write them, and placeholder authors are dropped. Details in roadmap M3 |
+| arXiv ID (M3, deferred) | Fetch metadata from `export.arxiv.org`, download the PDF and the LaTeX source, and handle the source as in the row above; without source, use the PDF's text. Downloads are cached by versioned ID under `cache/arxiv/`. Retry on a flaky network, and error out if it still fails; the workaround is to download the source package yourself and hand it in as a LaTeX project |
 
-- **任务书的内容**：方法描述、这张图要表达什么（图注或意图）、尺寸和宽高比、风格说明。这正好对应 PaperBanana-Bench 的输入格式（方法节、图注、宽高比），高级用户也可以自己写任务书。
-- **草图的用法**：自己做图时手头总有一张初步框架图，不会从零开始，所以草图是正式输入。
-  - 草图决定画哪些部分、大致怎么摆，论文文字补全名称和细节。
-  - 两者对不上时以草图为准，并在报告里逐条列出，由你判断。
-  - 生图模型拿草图当输入图（以图改图）生成候选；草图和选中的蓝本版式冲突时，以蓝本为准。
-  - 没有草图时，只根据论文文字来画。
-- **图里嵌的示例图片优先用论文自己的图**（M3），也就是 LaTeX 源码里的图片文件，或者从 PDF 精确裁出的图。只有输入是 idea、手头没有真图时，才允许生成，并在最终报告里列出来。**现状**：LaTeX 输入已经把论文的图片文件渲染进素材包让 agent 看；按区域裁出局部、嵌进图并记录出处还没做。
-- **EPS 原图**需要 Ghostscript（属于系统软件），所以遇到 EPS 就退回从 PDF 裁图。**现状**：遇到 EPS 只记下原因，不渲染；从 PDF 裁图的退路还没做。
-- **版面特别难处理的 PDF**，以后可以接 MinerU（模型能从 ModelScope 下载）。v1 不做。
-- **遮挡运行**（`figo new --mask PAGE:L,T,R,B`）：把页面上指定的区域（例如论文自己的方法图，要从头重画它时）从 PDF 里删掉，文字、图片、线条一起，素材包里只留删过的副本。论文的其他部分照常能看。日常使用不遮。论文来自 LaTeX 或 arXiv 时，遮挡运行不把论文的图片文件放进素材包，只留图注。
+- **What the brief holds**: method description, what the figure should convey (caption or intent), size and aspect ratio, style note. This matches PaperBanana-Bench's input format (method section, caption, aspect ratio), and advanced users can write the brief themselves.
+- **How the sketch is used**: when you draw your own figures you always have a rough framework sketch on hand and never start from nothing, so the sketch is a first-class input.
+  - The sketch decides which parts are drawn and roughly how they are arranged; the paper text fills in names and details.
+  - Where the two disagree, the sketch wins, and the disagreements are listed item by item in the report for you to judge.
+  - The image model takes the sketch as an input image (image-to-image) when generating candidates; where the sketch and the chosen blueprint's layout conflict, the blueprint wins.
+  - With no sketch, the figure is drawn from the paper text alone.
+- **Illustrative pictures embedded in the figure prefer the paper's own figures** (M3): the image files in the LaTeX source, or figures cropped precisely from the PDF. Generation is allowed only when the input is an idea and no real figure exists, and generated ones are listed in the final report. **Current state**: LaTeX input already renders the paper's image files into the asset pack for the agent to see; cropping out a region, embedding it in the figure, and recording its provenance is not built yet.
+- **EPS originals** need Ghostscript (system software), so EPS falls back to cropping from the PDF. **Current state**: EPS is only noted with its reason, not rendered; the crop-from-PDF fallback is not built yet.
+- **PDFs with especially hard layouts** could later go through MinerU (the model downloads from ModelScope). Not in v1.
+- **Masked run** (`figo new --mask PAGE:L,T,R,B`): deletes the given region of a page (for example the paper's own method figure, when you are redrawing it from scratch) from the PDF, text and images and lines together, and keeps only the redacted copy in the asset pack. The rest of the paper stays visible as usual. Daily use doesn't mask. When the paper comes from LaTeX or arXiv, a masked run keeps the paper's image files out of the asset pack and keeps only the captions.
 
-## 7. 图规格（figure_spec）
+## 7. The figure spec (figure_spec)
 
-动手画之前，agent 先根据任务书（和草图）写出结构化的图规格：
+Before drawing anything, the agent writes a structured figure spec from the brief (and the sketch):
 
-- **组件**：ID、标签、类型；
-- **关系**：起点、终点、标签；
-- **分组**（只有名字）和**阅读方向**；
-- **宽高比**：任务书给了就照抄；没给时由 agent 按内容提出；
-- **出处**：每一项都标明来自论文的哪一节、idea 的哪一句，或者草图；
-- **草图和论文的差异**：逐条列出，进最终报告。
+- **Components**: ID, label, kind;
+- **Relations**: source, target, label;
+- **Groups** (names only) and the **reading direction**;
+- **Aspect ratio**: copied when the brief gives one; otherwise proposed by the agent from the content;
+- **Source**: every item names the paper section, the idea sentence, or the sketch it comes from;
+- **Sketch/paper differences**: listed item by item and carried into the final report.
 
-agent 同时写出给生图模型的提示词：每个版式方向一条，方向之间要拉开差距，从四种常用版式里挑（§10），方向数由 `config.toml` 定（§10）。规格写完就冻结，记下哈希，运行期间只读。硬门槛对照它检查"每个组件和关系都画出来了，标签一致"。
+The agent writes the image-model prompts at the same time: one per layout direction, the directions kept well apart, chosen from four common layouts (§10), with the number of directions set in `config.toml` (§10). The spec is frozen once written, its hash recorded, and read-only for the rest of the run. The hard gate checks against it that "every component and relation is drawn and the labels match".
 
-- **规格只冻结内容，结构由蓝本定**（2026-11-18 定）：规格写在生图之前，不知道蓝本最后画成什么样。真实运行里，规格把三个组件归进同一个分组，蓝本却把它们画在两处；蓝本画了阶段概览框和放大插图，规格里没有对应的组件。agent 为了同时满足冻结的规格和蓝本，只好把组件挪到蓝本里错误的物体上，或者删掉蓝本画的模块，还原就不保真。所以分两次冻结：规格冻结内容（组件、标签、公式、关系、分组的名字）；选定蓝本后，`layout.json` 冻结结构（谁属于哪个分组按框的包含关系算；`zooms` 写放大插图放大的是哪个模块；`extras` 是蓝本画了、规格里没有的框）。门槛的归属检查按冻结的 layout 判断；放大插图里的部件和它放大的模块在关系端点上等价（`vector/structure.py`）。
+- **The spec freezes content only; the blueprint fixes structure** (decided 2026-11-18): the spec is written before image generation and cannot know how the blueprint will come out. In a real run the spec put three components in one group while the blueprint drew them in two places; the blueprint drew a stage-overview box and a magnified inset, with no counterpart in the spec. To satisfy both the frozen spec and the blueprint, the agent could only move components onto the wrong objects or delete modules the blueprint drew, and the reconstruction lost fidelity. So there are two freezes: the spec freezes content (components, labels, formulas, relations, group names); after the blueprint is chosen, `layout.json` freezes structure (which group a component belongs to is computed from box containment; `zooms` records which module a magnified inset magnifies; `extras` are boxes the blueprint drew that the spec does not have). The gate's membership check follows the frozen layout; a part inside a magnified inset and the module it magnifies are equivalent as relation endpoints (`vector/structure.py`).
 
-- **澄清先于规格（M2.1）。** 写规格之前，agent 先问清只有你知道的需求：图要强调什么、和论文原图比要不要改结构、宽高比、给谁看。规则是 grilling 那套按轮提问：每题 2–4 个选项加推荐答案，答一个再问下一个，问到"规格的每一项都能追溯到论文或你的回答"为止；每一项标来源，输入没回答、又会改变图的必须问，用户不定的写进总结的 Assumptions；不问论文能读出的事实，也不问 agent 自己能定的事（形状、配色、间距）。
-  - **问完先总结、再确认**（2026-11-16 定）：问题问完后，agent 把输入和全部回答合并成 `notes/brief.md`，逐条列出图要遵循的需求（信息、内容、版式和宽高比、外观、科学约束、排除项、假设），每条标来源。回答覆盖输入，并注明。再用 `confirm_brief` 在 pi 里给你看：回车确认，打字纠正，纠正后改完再给你看。规格和生图提示词照确认后的总结写，不照原稿的字面。`submit_spec` 要求总结已确认、确认后没改过；总结里的假设还要用户单独接受，否则拒绝。`--no-ask` 时自动确认，报告注明"未经确认"。总结全文进报告。
-  - 问题先写进 `notes/questions.json`，再逐题经 `ask_user` 推到 pi 的对话框；每答一题原子写入 `input/brief.json`，中断后 `resume` 续问。
-  - **宽高比没说清就必须问**（2026-11-16 定）：命令行没给 `--aspect`、`config.toml` 的 `[image] aspect` 也空着时，宽高比一定作为澄清问题问你，哪怕输入里写了"大约 3:1"，也只是作为推荐选项；没问过，`submit_spec` 就拒绝。
-  - **宽高比只能取生图模型画得出的档位**（2026-11-17 定）：`[image] aspects` 列出可选的比例，配了 Gemini 时默认是它的全部档位（1:1、2:3、3:2、3:4、4:3、4:5、5:4、9:16、16:9、21:9）。提问的选项从这里挑最合适的几个，`why` 里列出全部；`--aspect` 和规格里的比例不在列表里（误差 1% 以内算在）就拒绝。原因：真实运行里规格定了 3:1，Gemini 最宽只画 21:9，蓝本横纵分别缩放差了 27%，编译出的初版文字和形状全变形。你中途输入 `done` 结束提问的除外；不能提问的运行由 agent 自己定。
-  - 答案里绑定字段的（目前只有宽高比）是硬约束：`submit_spec` 拒绝不一致的规格。改答案走 `resume`，重新冻结并作废旧的候选和蓝本。
-  - `--no-ask` 取默认答案，报告注明未参与澄清。
-- **为什么冻结**：如果 agent 能改规格，它可以删掉难画的组件来过门槛。冻结也顺带堵上了现在"空白模板也能通过检查"的漏洞。
-- **用户自带规格**：启动时直接给出规格，agent 就不再生成。
-- **写完规格先停下**：打开这个开关后，运行写完规格就停下。你改好之后，再按这份规格接着跑。默认关闭，全自动跑完；人工调试时打开。
+- **Clarification before the spec (M2.1).** Before writing the spec, the agent asks about the needs only you know: what the figure should emphasize, whether the structure should change from the paper's own figure, the aspect ratio, and who it is for. The rules are grilling's, one round at a time: 2–4 options plus a recommended answer per question, one answer then the next question, until "every item in the spec traces back to the paper or to your answer"; each item is marked with its source, anything the input doesn't answer and that would change the figure must be asked, and what you leave open goes into the summary's Assumptions; facts the paper can answer are not asked, nor is anything the agent can decide itself (shape, colors, spacing).
+  - **Summarize, then confirm** (decided 2026-11-16): once the questions are done, the agent merges the input and all the answers into `notes/brief.md`, listing item by item the requirements the figure must follow (information, content, layout and aspect ratio, appearance, scientific constraints, exclusions, assumptions), each with its source. Answers override the input, and say so. It then shows you the result with `confirm_brief` in pi: Enter confirms, typing corrects, and a correction is shown again after the fix. The spec and image prompts are written from the confirmed summary, not literally from the original text. `submit_spec` requires the summary to have been confirmed and left unchanged since; assumptions in the summary also need your separate acceptance, or it refuses. With `--no-ask` the summary is confirmed automatically and the report notes it was "not confirmed". The full summary goes into the report.
+  - Questions are first written to `notes/questions.json`, then pushed one at a time to pi's dialog through `ask_user`; each answer is written atomically to `input/brief.json`, and `resume` continues the questioning after an interruption.
+  - **An unstated aspect ratio must be asked** (decided 2026-11-16): when the command line gives no `--aspect` and `config.toml`'s `[image] aspect` is empty, the aspect ratio is always asked as a clarification question, even if the input says something like "about 3:1", which then only becomes a recommended option; if it was never asked, `submit_spec` refuses.
+  - **The aspect ratio can only be a tier the image model can draw** (decided 2026-11-17): `[image] aspects` lists the allowed ratios, and with Gemini configured it defaults to all of its tiers (1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9). The options offered are the most suitable few from that list, with all of them listed in `why`; a ratio not on the list (within 1% error counts as on it) in `--aspect` or the spec is refused. Why: in a real run the spec set 3:1 while Gemini draws at most 21:9, the blueprint's horizontal and vertical scales differed by 27%, and every character and shape in the compiled first version was distorted. The exception is when you type `done` to end the questioning; a run that cannot ask lets the agent decide.
+  - An answer that binds a field (currently only the aspect ratio) is a hard constraint: `submit_spec` refuses an inconsistent spec. Changing an answer goes through `resume`, which re-freezes and invalidates the old candidates and blueprint.
+  - `--no-ask` takes the default answers, and the report notes that you did not take part in clarification.
+- **Why freeze**: if the agent could change the spec, it could delete hard-to-draw components to get past the gate. Freezing also closes the hole where "an empty template passes the check".
+- **User-supplied spec**: when the spec is given at startup, the agent no longer generates one.
+- **Stop after the spec**: with this switch on, the run stops once the spec is written. Once you have fixed it up, the run continues from your spec. Off by default, for fully autonomous runs; on for manual debugging.
 
-**任务书的四要素**（方法描述、图要表达什么、尺寸和宽高比、风格说明）由 M2.1 的澄清确定：你在 New Task 里预填的照用，没填的由 agent 问出。
+**The brief's four elements** (method description, what the figure should convey, size and aspect ratio, style note) are settled by M2.1's clarification: what you pre-fill in New Task is used as is, and the agent asks for the rest.
 
-**字段**（M1 定稿，`figo/figure/spec.py`；写错键名或多写键都算错，不会被悄悄忽略）：
+**Fields** (finalized in M1, `figo/figure/spec.py`; a misspelled or extra key is an error and is not silently ignored):
 
-| 字段 | 内容 |
+| Field | Contents |
 |---|---|
-| `title` | 这张图表达什么，一句话 |
-| `reading_direction` | `left-to-right`、`top-to-bottom`、`right-to-left`、`bottom-to-top`、`radial` |
-| `aspect_ratio` | 画布宽 ÷ 高，1/3 到 3 之间，且是 `[image] aspects` 里的一档；你用 `--aspect` 或 `[image] aspect` 给了，就必须照抄 |
-| `components[]` | `id`（`node-` 开头，就是 SVG 里节点的 id）、`label`、`kind`（input、output、module、operation、data、loss、other）、`ref`（出处）、`note`（图标、形状、符号等画法提示）。归属不写在这里，由 layout 定 |
-| `relations[]` | `source`、`target`（组件或分组的 id）、`label`、`kind`（flow、feedback、optional）、`ref` |
-| `groups[]` | `id`（`group-` 开头）、`label`、`ref`：命名的阶段或模块。它的框、成员和是否是放大插图由 layout 定 |
-| `sketch` | 草图从哪来；没有草图时留空 |
-| `sketch_differences[]` | 草图和论文对不上的地方，逐条 |
-| `image_prompts[]` | 给生图模型的英文提示词，每个版式方向一条；条数必须等于配置的方向数。harness 发出去时再接上固定的结构约束（§10） |
+| `title` | What this figure conveys, in one sentence |
+| `reading_direction` | `left-to-right`, `top-to-bottom`, `right-to-left`, `bottom-to-top`, `radial` |
+| `aspect_ratio` | Canvas width ÷ height, between 1/3 and 3, and one of `[image] aspects`; if you gave one with `--aspect` or `[image] aspect`, it must be copied exactly |
+| `components[]` | `id` (starts with `node-`, and is the node's id in the SVG), `label`, `kind` (input, output, module, operation, data, loss, other), `ref` (source), `note` (drawing hints such as icon, shape, symbol). Membership is not written here; the layout decides it |
+| `relations[]` | `source`, `target` (a component or group id), `label`, `kind` (flow, feedback, optional), `ref` |
+| `groups[]` | `id` (starts with `group-`), `label`, `ref`: a named stage or module. Its box, its members, and whether it is a magnified inset are decided by the layout |
+| `sketch` | Where the sketch came from; empty with no sketch |
+| `sketch_differences[]` | Where the sketch and the paper disagree, item by item |
+| `image_prompts[]` | English prompts for the image model, one per layout direction; the count must equal the configured number of directions. The harness appends the fixed structural constraints when it sends them (§10) |
 
-- 自带规格用 `--spec`；写完规格先停下用 `--stop-after-spec`，改好后 `Figo resume`，harness 校验你的版本再冻结。
-- 草图是论文里的图时，agent 用 `use_paper_figure` 把它裁成 `input/sketch.png`，并在 `sketch` 里写明是哪张。
+- A supplied spec uses `--spec`; stop-after-spec uses `--stop-after-spec`, then `Figo resume` after you fix it up, and the harness validates your version before freezing.
+- When the sketch is a figure from the paper, the agent crops it to `input/sketch.png` with `use_paper_figure` and names which figure it is in `sketch`.
 
-## 8. 硬门槛
+## 8. Hard gate
 
-2026-12-14 起，SVG 只由重建画（`/figo-edit`），门槛的标准是原图：按规格画的那一支（规格覆盖、宽高比、`implied` 关系、公式检查、相对 layout 的偏移 warning）随绘图会话删除，见 §19。"完成"由下面几类检查判定（2026-11-16 删去了"可读性"）：
+Since 2026-12-14, SVG is drawn only by reconstruction (`/figo-edit`) and the gate's standard is the original image: the spec-driven branch (spec coverage, aspect ratio, `implied` relations, formula checks, offset warnings against the layout) was deleted with the drawing session, see §19. "Done" is decided by the following kinds of checks (2026-11-16 removed "readability"):
 
-| 类别 | 检查内容 |
+| Kind | What is checked |
 |---|---|
-| 忠实（重建） | 原图的每行文字都写成了原位附近的 SVG 文字（`text_recall`），每个节点和分组都在原位（`original_position`），原图画了的区域都在（`original_regions`），裁图里没有箭头端点和文字（`crop_structure`），见 [edit.md](edit.md)；冻结的 `layout.json` 和目标文字在运行中没被改过 |
-| 版面 | 节点不重叠，文字不出框，文字之间不互相压，箭头两端落在框上并且方向正确，组内节点不出组，内容不出画布；**边不穿过两端以外的节点，边不穿过文字，边的标签不压别的线和框**（2026-11-16 新增）；**边不穿过不属于两端的图片**（2026-11-18 新增）|
-| 素材 | 引用的文件都存在；生成素材都有出处记录（模型、提示词、随机种子）；用 OCR（RapidOCR）检查，生成素材里不能有文字，文字一律由 SVG 写 |
-| 导出 | PDF 正好一页，尺寸等于画布，是矢量图而不是整张位图，字体已嵌入；PPTX 的检查见 M7 |
+| Fidelity (reconstruction) | every line of text in the original is written as SVG text near its original position (`text_recall`), every node and group is in its original position (`original_position`), every region the original drew is present (`original_regions`), crops contain no arrow ends or text (`crop_structure`), see [edit.md](edit.md); the frozen `layout.json` and the target text were not changed during the run |
+| Layout | nodes don't overlap, text stays inside its box, text doesn't cover other text, arrow ends land on boxes with the right direction, grouped nodes stay inside their group, content stays on the canvas; **edges don't pass through nodes other than their two ends, edges don't pass through text, and edge labels don't cover other lines or boxes** (added 2026-11-16); **edges don't pass through pictures that are not one of their two ends** (added 2026-11-18) |
+| Assets | every referenced file exists; generated assets all have a provenance record (model, prompt, seed); checked with OCR (RapidOCR), generated assets must contain no text — all text is written by the SVG |
+| Export | the PDF is exactly one page, its size equals the canvas, it is vector rather than one big bitmap, and fonts are embedded; the PPTX checks are in M7 |
 
-- **几何数据全部来自浏览器的实测。** 必须有浏览器，没有就直接报错，不再保留"凭源码估算位置"的兜底。现有的 15 项配图检查归到"版面"和"素材"两类里继续用。
-- **只记 warning、不进门槛的版面项**：文字压在不相干的图片上；图片画在它覆盖的箭头或文字之后（图层顺序，见 representation.md）；边和边交叉（有些交叉没法避免，蓝本本身也可能有）；同一条边反复进出同一个组；还有**区域对比**（2026-11-18 加，`canvas/regions.py`）：渲染图和蓝本都缩到约 48 格宽的网格，每格看"这里有没有画东西"（边缘密度）和颜色，各留一格容差，一边画了另一边附近没有、或颜色差得远的格子连成区域，列出最大的 3 个。它抓的是 layout 没点名的问题：散点图被画成空框、模块被删、多出重复的节点。"像不像"交给 warning 和你，门槛只管"对不对"。
-- **"内容占满画布 90%"已删除**（2026-11-16）。版式跟蓝本走，蓝本留白就照着留白；重建的 `original_position` 把每个对象钉在原位。
-- **修订运行**另加一条保持性检查：修改意见里没提到的对象应该保持不变，变化太大的记 warning（§13）。
-- **门槛不过就打回，最多五次。** 第五次之后仍不过，运行停下，交付最新一版，标为"待你判定"。报告分三栏：agent 说了什么、门槛判了什么、你怎么定。
-- **现状**：`verdict()` 只检查缺陷，空白模板也能通过；`finish` 拒绝两次后就放行。M1 改。
+- **All geometry comes from the browser's measurements.** A browser is required; without one the run errors out, and the "estimate positions from the source" fallback is gone. The existing 15 figure checks keep working inside the "layout" and "assets" kinds.
+- **Layout items that only record warnings and stay out of the gate**: text sitting on an unrelated picture; a picture drawn after the arrows or text it covers (layer order, see representation.md); edge-edge crossings (some crossings can't be avoided, and the blueprint itself may have them); the same edge entering and leaving the same group repeatedly; and **region comparison** (added 2026-11-18, `canvas/regions.py`): both the render and the blueprint are shrunk to a grid about 48 cells wide, and each cell is asked "is anything drawn here" (edge density) and what its color is, with one cell of tolerance; cells where one side drew and the other has nothing nearby, or where colors differ sharply, are merged into regions, and the largest 3 are listed. It catches what the layout didn't name: a scatter plot drawn as an empty box, a deleted module, duplicated nodes. "Does it look alike" is left to warnings and to you; the gate only handles "is it right".
+- **"Content fills 90% of the canvas" is deleted** (2026-11-16). The layout follows the blueprint, and blank space in the blueprint is reproduced as blank space; reconstruction's `original_position` pins every object in place.
+- **Revision runs** add one preservation check: objects the revision comments don't mention should stay unchanged, and large changes are recorded as warnings (§13).
+- **A failed gate sends back, up to five times.** Still failing after the fifth, the run stops, delivers the latest version, and marks it "awaiting your decision". The report has three columns: what the agent said, what the gate decided, what you decided.
+- **Current state**: `verdict()` only checks defects, so an empty template passes too; `finish` is let through after two refusals. M1 fixes this.
 
-- **字号不设下限**（2026-11-16 定）：原来的"可读性"一类（印刷后不低于 6 pt）删除。字号完全按蓝本还原：编译时用从像素测出的字号，生图提示词里也不再要求字号。原因：真实运行里，蓝本 71 行字有 69 行印出来不到 6 pt，按下限放大后框装不下，还原就偏离了蓝本，而你要的是照着蓝本还原。
+- **No minimum font size** (decided 2026-11-16): the former "readability" kind (no smaller than 6 pt in print) is deleted. Font size is reproduced from the blueprint exactly: compilation uses the size measured from pixels, and the image prompts no longer require a size either. Why: in a real run, 69 of the blueprint's 71 text lines printed below 6 pt; scaling them up to the minimum made them not fit their boxes, so the reconstruction drifted from the blueprint, and following the blueprint closely is what you wanted.
 
-## 9. 风格
+## 9. Style
 
-2026-11-17 按蓝本范式重新定：图的样子由生图模型决定（§10），所以风格都作用在**生图**上；SVG 按蓝本还原，颜色、线宽、圆角从像素里测，不再需要"SVG 预设"。
+Redefined on 2026-11-17 along the blueprint model: the figure's look is decided by the image model (§10), so style acts on **image generation**; the SVG reproduces the blueprint, with colors, stroke widths, and corner radii measured from pixels, so "SVG presets" are no longer needed.
 
-风格来源的优先级：**本次参考图 > 喜好库里收藏的图 > 选中的内置风格 > 生图 system prompt 的默认观感**。手写的 `preferences/preferences.md` 和 `--style` 的一句话始终叠加。每次最多 3 张参考图传给生图模型。
+Style source precedence: **this run's reference images > images favorited in the favorites library > the chosen built-in style > the default look of the image system prompt**. The hand-written `preferences/preferences.md` and a `--style` one-liner always apply on top. At most 3 reference images go to the image model per run.
 
-- **本次参考图**（`figo/figure/style.py`）：命令行 `--ref <文件>`，可以给多次；PNG、JPG，或 `paper.pdf#3` 取 PDF 的第 3 页。存进素材包的 `references/`。
-  - 作为输入图片传给生图模型，提示词说明"只学版式和风格，不照搬内容和文字"。
-  - 规格会话的 agent 先看参考图，写一份风格分析 `notes/style.md`（版式走向、配色、框和箭头、字体、图标多少），提炼进生图提示词。
-  - 图的内容一律来自冻结的规格，参考图里的模块名和文字都不能照搬。
-- **范例库** `<home>/library/paper/`（M9，2026-11-18 起框架完成，2026-11-23 改为每个方向一组；检索的目标和试过的做法见 [retrieval.md](retrieval.md)）：别人论文画得好的方法图，带图注、方法段落、主题和版式标签（`figo/library/`）。
-  - **人工审核**：每张图要经人工审过，标为保留（`review: keep`）才会被用到。标准是"清晰、干净、丰富、配色好"，你愿意让自己的图画成那样才保留。2026-11-20 全部 565 张都已审完，审核网页（`library export-review` / `apply-review`）和只为它排序的清晰度测量（`library/quality.py`）随之删除；以后新入库的图在 `library/paper/index.json` 里直接标。
-  - **每张图提前分析一次**（2026-11-19 定）：`library analyze` 用配置的裁判模型（`[[judges]]`）按 `read-exemplar` 技能"Read"一节的六项（构图、视觉词汇、配色、层次、文字、箭头）分析每张保留下来的图，结果存在记录的 `analysis` 字段里，规则只写在技能里一处。分析有三个用处：检索时也匹配分析文本，所以查询可以写想要的画法；`view_exemplar` 把分析和原图一起交给 agent，agent 从现成分析出发核对补充，只需再写这篇论文专属的借鉴清单；Library 页看大图时在右侧显示分析。借鉴清单要写本文自己的部件，只能每次运行时写。
-  - **每个方向一组，归纳共同风格**（2026-11-23 定，取代原来的"每个方向一张"）：只用一张范例，会把那张图的个人特点一起带过去，换一张范例候选就跟着变，画面也常常偏空。借鉴 FigureForge 的"两阶段归纳"，但只归纳风格，不归纳结构。
-    - **风格会话**：规格冻结后、生图之前单独跑一个 `style` 会话（`figo/figure/style_tools.py`，按 `induce-style` 技能做；单张图的分析不够时读 `read-exemplar`）。agent 为每个方向检索同一个 `structure` 的 4 到 8 张图（技能要求 5 张，见 [retrieval.md](retrieval.md)；用户的固定要求手写在 `preferences/preferences.md`，由 `preferences_text()` 叠加进生图请求），用 `compare_exemplars` 并排看图和现成的分析，然后用 `induce_style` 写出**风格契约**，包括：调色板（hex 值和用途）、视觉词汇、丰富度、质感、线条和文字，借鉴清单（用本图组件名重写一遍契约）2026-11-24 删除：方向提示已经说了每个组件画成什么，契约只管怎么画。每个方向都有了一组，会话才能结束（原来要求"必须检索"的理由仍然成立：2026-11-20 有一次运行跳过了这一步，四张候选都没有参考）。范例库里没有审过的图时，跳过这个会话。`--stop-after-style` 可以停在这一步之后。
-    - **只算共性**：契约的每一项都要列出这组里哪几张图有这个特点，不到一半的就被拒绝，一组图也不能混用不同的 structure。丰富度只写"每个已有组件里画什么、填多满"，不写模块数、面板数和坐标，结构仍然只由规格决定。FigureForge 的设计契约连面板坐标和每个面板的模块数都要模型照着画，放到我们这里会逼生图模型凑模块，所以没有借。
-    - **生图请求**：带上契约文本和用户选的 1 张参考图（2026-11-24 起；原来是 agent 挑 2 张代表图），范例的图注和方法文字一律不发（原因：之前 3 张图连同图注一起发给每个方向，test_290 上生图模型照着范例多画了一块模块）。你自己的风格（收藏图或 `--ref`、`preferences.md`、`--style`）和契约冲突时，听你的。整组图、契约和代表图都复制进 `exemplars/`（`set-<方向>-<n>.png`、`exemplars.json`、`analysis.md`）。
-    - **初筛加 `extra`**：OCR 读出来、但规格里任何文字都对不上的行（不到一半的词能对上），记为 `extra`，用来发现"加丰富度"时模型编造出来的模块。它只作标注，分数接近时 extra 少的候选排在前面。
-    - **对比和结论**（2026-11-23）：用 3 个已通过的素材包（2212.09561、2302.03004、2403.05327），每篇画前 2 个方向，对照三组：单张范例、归纳加 2 张代表图、归纳不附图，各用第一个生图模型画 1 张，共 18 次。你盲选 6 次，归纳的两组合计赢了 5 次（加 2 张图 3.5 次，不附图 1.5 次，单张 1 次；有一题在两个归纳组之间打平，各记半次）。事先定的规则还要求两个归纳组 found 都不低于单张：不附图那组少认出 1 个标签（75 对 76），没过；加 2 张图那组三项都过了。你据此决定改用"归纳加 2 张图"，删掉单张模式和不附图选项。结果和对比图原先在 `evaluations/exemplar-ab/`，现在留在 `experiments` 分支；对比用的脚本随单张模式一起删掉了。
+- **This run's reference images** (`figo/figure/style.py`): command line `--ref <file>`, repeatable; PNG, JPG, or `paper.pdf#3` for page 3 of a PDF. Stored in the asset pack's `references/`.
+  - Passed to the image model as input images, with the prompt saying "learn only the layout and style, don't copy the content or the text".
+  - The spec session's agent looks at the reference images first and writes a style analysis to `notes/style.md` (layout direction, palette, boxes and arrows, typography, icon density), distilled into the image prompt.
+  - The figure's content always comes from the frozen spec; the reference images' module names and text must not be copied.
+- **Exemplar library** `<home>/library/paper/` (M9, framework done from 2026-11-18, changed 2026-11-23 to one set per direction; the retrieval goals and the approaches tried are in [retrieval.md](retrieval.md)): well-drawn method figures from other papers, with captions, method passages, topic and layout labels (`figo/library/`).
+  - **Human review**: every image is reviewed by hand and marked keep (`review: keep`) before it can be used. The standard is "clear, clean, rich, good colors" — you keep it only if you would want your own figure drawn like that. All 565 had been reviewed by 2026-11-20, and the review page (`library export-review` / `apply-review`) and the clarity measurement that only ordered it (`library/quality.py`) were deleted along with that; new images are marked directly in `library/paper/index.json`.
+  - **Each image is analyzed once ahead of time** (decided 2026-11-19): `library analyze` uses the configured judge model (`[[judges]]`) to analyze every kept image along the six items of the `read-exemplar` skill's "Read" section (composition, visual vocabulary, palette, hierarchy, text, arrows), with the result stored in the record's `analysis` field and the rules written in one place only, the skill. The analysis has three uses: retrieval also matches the analysis text, so a query can describe the drawing you want; `view_exemplar` hands the agent the analysis together with the original, so the agent starts from a ready-made analysis, checks and adds to it, and only has to write the borrow list specific to this paper; the Library page shows the analysis on the right when you open a large image. The borrow list must name this figure's own parts, so it can only ever be written per run.
+  - **One set per direction, with a shared style induced from it** (decided 2026-11-23, replacing the earlier "one image per direction"): with a single exemplar, that image's individual quirks come along too, and swapping the exemplar changes the candidates with it, while the output often came out sparse. This borrows FigureForge's "two-stage induction", but induces style only, never structure.
+    - **Style session**: after the spec is frozen and before image generation, a separate `style` session runs (`figo/figure/style_tools.py`, following the `induce-style` skill; `read-exemplar` when one image's analysis isn't enough). The agent retrieves 4 to 8 images of the same `structure` for each direction (the skill asks for 5, see [retrieval.md](retrieval.md); your standing requirements are written by hand in `preferences/preferences.md` and layered into the image request by `preferences_text()`), looks at the images and the ready-made analyses side by side with `compare_exemplars`, then writes a **style contract** with `induce_style` covering: palette (hex values and roles), visual vocabulary, richness, finish, lines and text; the borrow list (the contract rewritten with this figure's component names) was deleted 2026-11-24 because the direction prompt already says what each component is drawn as, and the contract only governs how. The session can end only once each direction has a set (the original "must retrieve" reason still holds: one run on 2026-11-20 skipped this step and all four candidates had no reference). When the exemplar library has no reviewed images, the session is skipped. `--stop-after-style` can stop after this step.
+    - **Commonality only**: every item in the contract lists which images in the set have that characteristic, and anything under half is refused; a set also cannot mix different structures. Richness says only "what to draw inside each existing component and how full to make it", never module counts, panel counts, or coordinates — structure is still decided by the spec alone. FigureForge's design contract makes the model follow panel coordinates and per-panel module counts, which here would push the image model to pad module counts, so it was not borrowed.
+    - **Image request**: carries the contract text and the 1 reference image you chose (since 2026-11-24; previously the agent picked 2 representative images), and never the exemplars' captions or method text (why: 3 images were previously sent with their captions to every direction, and on test_290 the image model copied an extra module from an exemplar). Where your own style (favorites or `--ref`, `preferences.md`, `--style`) conflicts with the contract, yours wins. The whole set, the contract, and the representative image are copied into `exemplars/` (`set-<direction>-<n>.png`, `exemplars.json`, `analysis.md`).
+    - **`extra` in the prescreen**: lines OCR reads that match none of the spec's text (under half the words matching) are recorded as `extra`, to catch modules the model invented while "adding richness". Annotation only; when scores are close, the candidate with fewer extras ranks first.
+    - **Comparison and conclusion** (2026-11-23): with 3 packs that had already passed (2212.09561, 2302.03004, 2403.05327), 2 directions each, three arms were compared: a single exemplar, induction plus 2 representative images, and induction with no images; 1 image from the first image model for each, 18 generations in all. You blind-picked 6 times, and the two induction arms won 5 times between them (3.5 with the 2 images, 1.5 without, 1 for the single exemplar; one question tied between the two induction arms and counted half for each). The rule set beforehand also required both induction arms to have a `found` no lower than the single exemplar's: the no-images arm found 1 label fewer (75 against 76) and failed; the 2-images arm passed all three measures. You then decided to switch to "induction plus 2 images" and delete the single-exemplar mode and the no-images option. The results and comparison images were in `evaluations/exemplar-ab/`, now kept on the `experiments` branch; the comparison scripts were deleted along with the single-exemplar mode.
 
-## 10. 生图与蓝本复刻
+## 10. Image generation and blueprint reconstruction
 
-2026-11-16 定：生图从"给 SVG 当参考的快速版"升为**版式蓝本**。旧的"agent 按规格自由排版"路线和快速版的说法一起删掉，不留开关。
+Decided 2026-11-16: image generation is promoted from "a quick version used as a reference for the SVG" to the **layout blueprint**. The old "agent lays out freely from the spec" route and the quick-version wording are deleted together, with no switch left behind.
 
-**生图模型**
+**Image models**
 
-- 两家都接，在 `config.toml` 的 `[[image.models]]` 里逐个配置（§16），用哪些自己定：
-  - **OpenAI 兼容的 gpt-image**（`api = "openai"`）：生成走 `<base_url>/images/generations`，以图改图走 `<base_url>/images/edits`。尺寸可以任意，但两边都要是 16 的倍数、长短边之比不超过 3 : 1、总像素在 65.5 万到 829 万之间。harness 按规格的宽高比和配置的分辨率档算出合法尺寸：1K、2K、4K 分别对应约 105 万、419 万、820 万像素（3 : 1 时依次是 1776×592、3552×1184、3840×1280）。
-  - **Gemini**（`api = "gemini"`，Nano Banana 系列）：走 `<base_url>/models/<model>:generateContent`，只能从固定的比例档位里选（1:1、2:3、3:2、3:4、4:3、4:5、5:4、9:16、16:9、21:9），分辨率档直接用配置的 `size`。参考图走同一个请求。
-  - 官方文档的事实（2026-11-16 查）：`gpt-image-2` 已标为 Deprecated，新型号是 `gpt-image-2.5-*`、`gpt-image-2.6-*`；Gemini 推荐 `gemini-3-pro-image` 画示意图。中转站支持哪些型号和尺寸以实测为准。
-- **gpt-image 在空白画布上作图**（2026-11-16）：没有草图时，gpt-image 的候选不走"生成"接口，而是附一张目标尺寸的白画布走"以图改图"，提示词开头写明"在这张空白画布上画出整张图"。原因：现在用的中转站在图像接口前面有一层模型判断意图，QSRC 这类提示词里写了"图中画一张桌上的照片"，就被它当成"要编辑一张没给的照片"而拒绝。长短提示词、加中英文声明都试过，都被拒；附上白画布后一次通过。白画布还顺带固定了输出尺寸。Gemini 照常走生成。
-- **候选数** = 模型数 × 版式方向数（`[image] directions`），最多 6 张。测试阶段默认 1 个模型、1 个方向。
-- **切换模型**（2026-11-22 加）：`[[image.models]]` 里可以留着多张表，写 `enabled = false` 的那张保留配置和 key，但不画候选；备用接口继承第一张启用的表。在 pi 里用 `/figo-Imager show` 看各模型（key 只显示有没有配）和配置能不能用，`/figo-Imager use <模型>` 选哪些模型画（命令行是 `figo image show|use`）。`use` 只改各表的 `enabled`，保留文件里的注释；新配置通不过检查（缺 key、候选超过 4 张）就不写。新模型和 key 仍然手写进 `config.toml`。
-- **备用接口**（2026-11-20 加）：每张候选先在自己的模型上试 2 次，画不出来就按顺序换 `[[image.fallbacks]]` 里的接口，每个也试 2 次；记录里的 `fallback` 写明是哪个备用接口画成的。备用接口不增加候选数。原因：中转站的 429（额度用完）和超时会持续几分钟，立刻重试同一个接口没用，换一个中转站往往就能画。
-- **分辨率和质量**：每个模型在 `config.toml` 里自己配，`size` 取 1K / 2K / 4K（默认 2K），`quality` 取 low / medium / high（gpt-image-2.5、2.6 还有 xhigh / max，中转站是否支持未实测）。候选直接按配置的分辨率生成，默认 2K，插画裁出来才不糊，也省掉"挑中后放大重画"这一步。
-- **生图失败**：重试一次后仍失败就报错停下；没配置生图模型的话，启动时直接报错。不再退回纯代码画。
+- Both vendors are supported, each configured in `config.toml`'s `[[image.models]]` (§16), and which to use is yours to decide:
+  - **OpenAI-compatible gpt-image** (`api = "openai"`): generation goes to `<base_url>/images/generations` and image-to-image to `<base_url>/images/edits`. Sizes can be arbitrary, but both sides must be multiples of 16, the long-to-short ratio at most 3 : 1, and the total pixel count between 655,000 and 8,290,000. The harness computes legal sizes from the spec's aspect ratio and the configured resolution tier: 1K, 2K, and 4K correspond to roughly 1.05M, 4.19M, and 8.2M pixels (at 3 : 1, 1776×592, 3552×1184, and 3840×1280).
+  - **Gemini** (`api = "gemini"`, the Nano Banana series): goes to `<base_url>/models/<model>:generateContent` and can only use fixed ratio tiers (1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9); the resolution tier is the configured `size`. Reference images go in the same request.
+  - Facts from the official docs (checked 2026-11-16): `gpt-image-2` is marked Deprecated and the newer models are `gpt-image-2.5-*` and `gpt-image-2.6-*`; Gemini recommends `gemini-3-pro-image` for diagrams. Which models and sizes a relay supports is whatever testing shows.
+- **gpt-image draws on a blank canvas** (2026-11-16): with no sketch, gpt-image's candidates don't go through the "generations" endpoint; instead a white canvas at the target size is attached and the "edits" endpoint is used, with the prompt opening "draw the whole figure on this blank canvas". Why: the relay in use has a model judging intent in front of its image endpoints, and prompts like QSRC's, which say "draw a photo on a desk in the figure", were taken as "edit a photo that wasn't provided" and refused. Long and short prompts and declarations in both English and Chinese were all refused; attaching the white canvas passed on the first try. The white canvas also pins the output size. Gemini uses generation as usual.
+- **Candidate count** = number of models × number of layout directions (`[image] directions`), at most 6. During testing the default is 1 model and 1 direction.
+- **Switching models** (added 2026-11-22): `[[image.models]]` may hold several tables; one with `enabled = false` keeps its config and key but draws no candidates, and the fallback endpoints inherit from the first enabled table. In pi, `/figo-Imager show` shows each model (a key is shown only as present or not) and whether the config is usable, and `/figo-Imager use <model>` chooses which models draw (on the command line, `figo image show|use`). `use` only changes each table's `enabled` and keeps the file's comments; a new config that fails its check (missing key, more than 4 candidates) is not written. New models and keys are still written into `config.toml` by hand.
+- **Fallback endpoints** (added 2026-11-20): each candidate first tries its own model twice, and if that fails, the endpoints in `[[image.fallbacks]]` are tried in order, each twice; the record's `fallback` says which endpoint drew it. Fallbacks don't increase the candidate count. Why: a relay's 429 (quota exhausted) and timeouts last for minutes, so retrying the same endpoint immediately is useless, while switching relays often works.
+- **Resolution and quality**: configured per model in `config.toml`; `size` is 1K / 2K / 4K (default 2K) and `quality` is low / medium / high (gpt-image-2.5 and 2.6 also have xhigh / max; whether a relay supports them is untested). Candidates are generated at the configured resolution, 2K by default, so illustrations cropped out of them stay sharp, and the "enlarge and redraw after picking" step is gone.
+- **Generation failure**: after one retry, a failure errors out and stops the run; with no image model configured, startup errors immediately. There is no falling back to pure code drawing.
 
-**提示词**
+**Prompts**
 
-- 由 agent 写进规格的 `image_prompts`，每个版式方向一条（§7）。harness 发出去之前接上一段固定的**结构约束**：框和箭头清楚、线是直线或正交折线、箭头不穿过框、不交叉、间距宽松、白底。**风格不约束**：渐变、阴影、插画都可以有。还原时渐变用 SVG 渐变；阴影不能用 SVG filter，因为 Chromium 打印 PDF 时会把加了 filter 的内容栅格化，导出检查会拦下（2026-11-16 真实运行发现），只能用错位的深色底形状模拟。风格说明和喜好也接在后面。
-- **生图提示词分两部分**（2026-11-16 定）：**system prompt** 由 harness 固定（`figo/figure/guides/image_system.md`），每次请求都带：少字多画（2026-11-17 改，原来是"提炼、少而大的元素"，真实运行画出来的图比官方 vanilla 图单薄）。内容仍然提炼，但每个模块都要画出来，能说明已点名内容的插画和数据小图可以加，模块、步骤和箭头不能多加，也不能为了丰富而发明模块、数据、结果、标签、公式或数字（2026-11-19 定；2026-11-26 收紧）：插画和数据小图（波形、token 网格、特征图堆叠、噪声纹理、热力图、曲线、缩略图、3D 方块、图标），分阶段时分成几个面板，各有简短标题，读起来像分点，但不标 (a)(b)(c)（2026-11-17 改；用户的说明要求标号时才标），关键模块画放大插图，渐变、卡片叠层、浅阴影给出层次；文字只是简短的名字，公式只留几个关键的，结构干净。版式方向从四种版式里按方法挑最合适的，方向数由 `[image] directions` 定，设成 4 时四种都画（2026-11-18 定，你的配置现在是 4）：主流程加关键模块的放大插图（「解剖图」）、分阶段的并排面板、上下叠放的横带（比如上面训练、下面推理）、按方法本身的形状画（闭环、分叉再合并的分支、中心辐射）。这四种来自对 PaperBanana 298 张参考图的统计，合计占 82%（统计笔记在 `experiments` 分支）；范例库的构图标签用同一套名字，所以每个方向可以按自己的版式检索范例。agent 把最合适的写在第一条；OCR 初筛分数相差不到 0.05 时优先第一条。Gemini 用 `systemInstruction` 发送，gpt-image 的接口没有这个字段，就拼在 user prompt 前面。**user prompt** 由写规格的 agent 按 image-prompt skill 整理（结合你的输入和回答），同样是提炼，不是照搬：输入本身就是一份长提示词时，保留它的意图、结构和硬性约束，其余提炼。原先"宁可更细，也不能更少"和引号原文逐条检查（同日早些时候定的）已撤销：真实运行里，照搬的提示词让生图模型把图画得过满、公式堆砌。候选的 `.txt` 里分别记录两部分。
-  - **参考图由用户从每一组里选 1 张，或不选**（2026-11-24 定，取代 agent 挑 2 张代表图）：风格会话结束后、blueprint 之前，每个方向问一次，显示这一组 5 张图，选项是 5 个编号加“不选”；推荐项是被契约条目引用最多的那张（`evidence` 里已有记录，直接数），没有 asker 时取推荐项。选“不选”时请求只带契约文字，不带图（措辞里没有 “attached”），仍算有风格输入，不加默认外观。结果存进 `exemplars.json` 的 `reference`，续跑不再问，重新选一组会清掉。2026-11-23 的对比里“2 张代表图”那一组赢得最多，但那时由 agent 挑、还带借鉴清单，现在的做法没有重新对比过。
-  - **外观归风格层，提示词按层分工**（2026-11-24 定；2026-11-26 提高方向提示的细节预算）：原来配色、深度和质感在系统提示、方向提示、`preferences.md`、契约、借鉴清单、参考图里各说一遍，还互相矛盾（系统提示要渐变和阴影，契约要扁平；系统提示要“没有空白”，偏好要留白）。现在：系统提示只留内容和结构规则（`image_system.md`），默认外观（渐变、卡片叠层、投影、粉彩、密度）单独放在 `image_look.md`，只在这次请求没有任何风格输入时才加；方向提示只写内容、版式、每个组件的画法、相对大小、位置和连接（完整方法图目标 700 到 800 词，上限 800；简单图可以更短，不要求每个组件写满），不写外观，除非用户自己要求；风格会话看得到 `preferences.md`，契约与它一致；冲突时按一句话裁决：用户的参考图，其次偏好和 `--style`，其次共享契约，其次默认外观，内容和结构规则不被任何外观改动（`figo/figure/exemplars.py` 的 `PRECEDENCE`）；参考图缩到长边 1600 px 再发。完整的一次请求见 [image-prompt-input.md](image-prompt-input.md)。
-  - **spec 会话联网**（2026-11-29 定）：spec 会话默认开放 pi 的 `bash`，按 `web-research` 技能用 arXiv API（不需要 key；有 `BRAVE_API_KEY` 时也可用 Brave 搜索）找相关论文，从 arXiv HTML 页下载它们的方法图，用 `read` 看别人怎么画同一类机器人、数据和基线。拿不定画法时先搜再问用户。画法上的借鉴直接写进 brief 的 `Drawing` 和方向提示（用自己的话，不照搬版式和文字）；论文没写的内容（基线的模块等）只能写进 brief 并列为 Assumption，用户确认后才进 spec，`ref` 写 `web:<n>`，来源记在 `notes/sources.md`。目标是把图画好。2026-12-13 改为**每次必查**：实际运行里联网查过的图画得更好，所以 spec 会话在写 brief 之前一定先查最接近的前人工作或基线的方法图，以及图里每样具体东西（机器人、传感器、数据形态）别人怎么画。这是提示词和技能里的要求，不是硬门槛（2026-12-13 你定的）：打开记录由工具写在 `.figo/research.jsonl`，agent 改不了；`notes/sources.md` 里没有引用本次真正打开过的、别的论文的页面或图（论文自己的页面不算），也没有一节 `## Searched` 说明搜过什么时，`submit_spec` 照样冻结规格，只在结果里注明没查。每次 spec 会话最多搜 8 次、打开 6 个页面（`figo/figure/research.py`）。不拦论文自己的页面和原图。style 会话不变，范例库不够时才查。
-  - **去 AI 味**（2026-11-29 定）：画布白，画布和分组内部都纯白，不用中性灰（默认实线框，表示范围如 training only 时可用虚线，不用 palette hue 填底）；方框一律直角矩形（模块、区域框、inset、数据卡片），形状本身有含义的保留（梯形编码器、圆形节点、圆柱）。生图模型默认爱画圆角，所以在系统提示里明写；只写提示词，不加检查，SVG 仍按蓝本测量还原；扁平，无阴影、渐变、光泽/层叠卡片；箭头全部直线/直角，feedback 和 loop 也用直角折线，不画曲线；排版仍是行列对齐、一个阅读方向。
-  - **生图提示词重整**（2026-11-29 定，两轮 grill）：原因是同一条规则在系统提示、`preferences.md`、契约里说了三遍，契约还带着另一套 hex 和与新规则冲突的条目（band tints、extruded slabs），方向提示漏进外观词和自编的箭头文字；`test_6` 的候选内容单薄、缩略图偏大。现在：
-    - **固定外观只在系统提示里说一次**（`image_system.md` 重写为 CONTENT / TEXT / COMPOSITION / SIZE AND DENSITY / LOOK / ARROWS 六段）；`preferences.md` 只剩 PALETTE、COLOR USE，进提示词时是独立一段；字体（Times 一类衬线）和字号规则 2026-11-29 从生图提示词里删除，交给生图模型（SVG 仍用 Termes，见 `docs/fonts.md`）。`image_look.md` 只剩默认配色。
-    - **丰富度**：系统提示要求“画出来，不要框出来”：输入输出是写实感的缩略图（场景、机器人、文档页、点云），数据画成数据，模块里画它在做什么；数据沿流程可见地变化（前一个部件的输出就是后一个的输入）；用一张小图解释关键机制（前后对比、几步过程）；论文写明内部步骤的部件可以带一个小 inset。不加模块和标签。`intent` 的 `Drawing` 要逐个 `Must show` 组件写出这些画面，用户确认时能看到并要求更多；`image-prompt` 照搬并写得更具体。只写原则，不做代码检查（图里画了什么没法可靠核对）；`intent` 的 `Must show` 必须保留“方法为什么有效”的机制，只把终端标签、证明、超参数留给 caption。
-    - **尺寸**：模块最大；输入、输出、数据图约为相连模块高度的一半或更小，不单独套框；空余处加内部细节，不放大形状。方向提示要写每个部件相对邻居的大小。问宽高比时按密度推荐：每行/每栏约 6 个部件以下推荐 21:9。
-    - **一份请求只有一套调色板，契约只管怎么画**：`preferences.md` 里有 hex 时，契约的 Palette 整段不发（颜色角色也不发），用哪个颜色标哪个部件由生图模型按 COLOR USE 自己决定；契约的 palette 仍存在 pack 里。画法词汇（vocabulary）从契约里删除：方向提示已经逐个写了每个部件画成什么，契约再说一遍只会重复和冲突（比如“缩略图带框”）。契约现在只有 palette、richness、finish、lines_and_text（`figo/figure/exemplars.py`）。
-    - **检查而不是叮嘱**：`figo/figure/style.py` 的 `EXCLUDED_LOOKS` 列出被排除的外观（tinted region、shadow、gradient fill、3D block、glossy/glow、curved arrow，只匹配外观说法，“gradients”“3D point cloud” 这类内容词不算）。`induce_style` 拒收要求这些外观的条目；`submit_spec` 退回含这些词的方向提示、每个组件不足 40 词（上限 600）的方向提示，以及 `labelled '…'` 里不是 spec 标签的文字。
-- **每张候选实际发出的完整提示词都存成 `blueprint/candidates/<名字>.txt`**，和图、出处 JSON 放在一起，作为工作链路里的可查过程文件。以图改图的意见也一样存。
-- 有草图时，草图作为输入图走以图改图。本次参考图和喜好库里的图也作为输入图传给模型（M4 接上），不只写进文字。
+- Written into the spec by the agent as `image_prompts`, one per layout direction (§7). Before sending, the harness appends a fixed block of **structural constraints**: clear boxes and arrows, lines straight or orthogonal, arrows not crossing boxes, no crossings, roomy spacing, white background. **Style is not constrained**: gradients, shadows, and illustrations are all allowed. Reconstruction draws gradients as SVG gradients; shadows cannot use SVG filters, because Chromium rasterizes filtered content when printing to PDF and the export check would catch it (found in a real run on 2026-11-16), so they can only be simulated with an offset dark shape. The style note and preferences are appended too.
+- **An image prompt has two parts** (decided 2026-11-16): the **system prompt** is fixed by the harness (`figo/figure/guides/image_system.md`) and sent with every request: fewer words, more drawing (changed 2026-11-17; it used to say "distil, few and large elements", and real runs came out thinner than the official vanilla figures). Content is still distilled, but every module must be drawn; illustrations and data thumbnails that explain content already named may be added; modules, steps, and arrows may not be added, and no modules, data, results, labels, formulas, or numbers may be invented to add richness (decided 2026-11-19; tightened 2026-11-26): illustrations and data thumbnails (waveforms, token grids, feature-map stacks, noise textures, heatmaps, curves, thumbnails, 3D blocks, icons), split into panels when there are stages, each with a short title, reading like bullet points but without (a)(b)(c) labels (changed 2026-11-17; labelled only when your instructions ask for labels), magnified insets for key modules, and gradients, card stacks, and light shadows for depth; text is only short names, only a few key formulas are kept, and the structure is clean. The layout direction is the most suitable of four layouts for the method, with the number set by `[image] directions`, and at 4 all four are drawn (decided 2026-11-18; your config is 4 now): a main flow with magnified insets of key modules (the "anatomy" layout), side-by-side stage panels, stacked horizontal bands (e.g. training above, inference below), and the method's own shape (a closed loop, a branch that forks and merges, hub and spokes). These four come from counting PaperBanana's 298 reference figures, 82% together (the counting notes are on the `experiments` branch); the exemplar library's composition labels use the same names, so each direction can retrieve exemplars by its own layout. The agent writes the most suitable one first; when the OCR prescreen scores are within 0.05, the first one wins. Gemini receives it through `systemInstruction`; gpt-image's endpoint has no such field, so it is prepended to the user prompt. The **user prompt** is written by the spec-writing agent following the image-prompt skill (combining your input and answers), also distilled rather than copied: when the input is itself a long prompt, keep its intent, structure, and hard constraints, and distil the rest. The earlier "better too detailed than too sparse" and the item-by-item check of quoted original text (decided earlier that same day) are withdrawn: in real runs, copied prompts made the image model draw the figure over-full, with formulas piled up. The candidate `.txt` records the two parts separately.
+  - **You choose 1 reference image from each set, or none** (decided 2026-11-24, replacing the agent picking 2 representative images): after the style session and before the blueprints, one question per direction shows that set's 5 images, with 5 numbered options plus "none"; the recommendation is the image cited most in the contract's entries (`evidence` already records it, so it is a direct count), and with no asker the recommendation is taken. Choosing "none" sends only the contract text with no image (the wording then has no "attached"), still counts as style input, and adds no default look. The result is stored in `exemplars.json`'s `reference`, not asked again on resume, and cleared when a different set is chosen. In the 2026-11-23 comparison the "2 representative images" arm won the most, but the agent chose them then and a borrow list came along; the current approach has not been compared again.
+  - **Look belongs to the style layer, and prompts divide by layer** (decided 2026-11-24; the direction prompt's detail budget raised 2026-11-26): palette, depth, and finish used to be stated once each in the system prompt, the direction prompt, `preferences.md`, the contract, the borrow list, and the reference images, and contradicted each other (the system prompt wanted gradients and shadows while the contract wanted flat; the system prompt wanted "no empty space" while preferences wanted white space). Now: the system prompt keeps only content and structure rules (`image_system.md`), the default look (gradients, card stacks, drop shadows, pastels, density) sits separately in `image_look.md` and is added only when this request has no style input at all; the direction prompt writes only content, layout, how each component is drawn, relative sizes, positions, and connections (700 to 800 words for a full method figure, 800 at most; a simple figure may be shorter, and no component has to be written to a quota), and no look unless you ask for it; the style session sees `preferences.md`, and the contract agrees with it; conflicts are settled by one sentence: your reference images, then preferences and `--style`, then the shared contract, then the default look, and content and structure rules are not changed by any look (`figo/figure/exemplars.py`'s `PRECEDENCE`); reference images are shrunk to 1600 px on the long side before sending. A full request is shown in [image-prompt-input.md](image-prompt-input.md).
+  - **The spec session has network access** (decided 2026-11-29): the spec session has pi's `bash` open by default and follows the `web-research` skill to use the arXiv API (no key needed; Brave search is also available when `BRAVE_API_KEY` is set) to find related papers, download their method figures from the arXiv HTML pages, and use `read` to see how others draw the same kind of robots, data, and baselines. When it is unsure how to draw something, it searches before asking you. Drawing inspirations go straight into the brief's `Drawing` and the direction prompts (in its own words, not copying layouts or text); anything the paper doesn't say (baseline modules and so on) goes only into the brief as an Assumption and enters the spec only after you confirm it, with `ref` as `web:<n>` and the sources recorded in `notes/sources.md`. The goal is a better figure. Changed 2026-12-13 to **always search**: in real runs the figures that had been researched online came out better, so the spec session always looks up the closest prior work or baseline method figure, and how everyone else draws each concrete thing in the figure (robots, sensors, data shapes), before writing the brief. This is a requirement in the prompt and the skill, not a hard gate (your call, 2026-12-13): the tool writes an opening log to `.figo/research.jsonl` that the agent cannot change; when `notes/sources.md` cites no page or figure of another paper that was actually opened in this run (the paper's own pages don't count) and has no `## Searched` section saying what was searched, `submit_spec` still freezes the spec and only notes in the result that no search was made. Each spec session searches at most 8 times and opens at most 6 pages (`figo/figure/research.py`). The paper's own pages and original figures are not blocked. The style session is unchanged, and searches only when the exemplar library falls short.
+  - **De-AI look** (decided 2026-11-29): white canvas, pure white both on the canvas and inside groups, no neutral gray (solid outlines by default; dashed to mark a scope such as training only; no palette hue fills); boxes are right-angled rectangles throughout (modules, region boxes, insets, data cards), keeping shapes that carry meaning themselves (trapezoid encoders, circular nodes, cylinders). Image models default to rounded corners, hence the explicit line in the system prompt; prompt only, no check, and the SVG is still measured and reproduced from the blueprint; flat, with no shadows, gradients, glossy or stacked cards; all arrows straight or right-angled, feedback and loops as right-angled polylines rather than curves; typography still aligned in rows and columns with one reading direction.
+  - **Image prompt overhaul** (decided 2026-11-29, two rounds of grilling): the reason is that the same rule was stated three times — in the system prompt, in `preferences.md`, and in the contract — while the contract also carried another set of hex values and entries conflicting with the new rules (band tints, extruded slabs), the direction prompts leaked look words and self-invented arrow labels, and `test_6`'s candidates were thin with oversized thumbnails. Now:
+    - **The fixed look is stated once, in the system prompt** (`image_system.md` rewritten into six sections: CONTENT / TEXT / COMPOSITION / SIZE AND DENSITY / LOOK / ARROWS); `preferences.md` keeps only PALETTE and COLOR USE, sent as its own paragraph; the typography (a Times-like serif) and font-size rules were removed from the image prompts on 2026-11-29 and left to the image model (the SVG still uses Termes, see `docs/fonts.md`). `image_look.md` keeps only the default palette.
+    - **Richness**: the system prompt asks to "draw it, don't box it": inputs and outputs are realistic thumbnails (scenes, robots, document pages, point clouds), data is drawn as data, and a module shows what it is doing; data visibly changes along the flow (one part's output is the next part's input); one small picture explains the key mechanism (before and after, a process in a few steps); a part whose internal steps the paper states may carry a small inset. No added modules or labels. `intent`'s `Drawing` writes these pictures for each `Must show` component, and you see them, and can ask for more, when confirming; `image-prompt` copies them and makes them more specific. Principles only, no code check (what a picture shows cannot be verified reliably); `intent`'s `Must show` must keep the mechanism of "why the method works", leaving only end labels, proofs, and hyperparameters to the caption.
+    - **Size**: modules are the largest; inputs, outputs, and data pictures are about half a connected module's height or less and are not boxed separately; empty space gets internal detail rather than bigger shapes. The direction prompt writes each part's size relative to its neighbors. When asking about the aspect ratio, recommend by density: about 6 parts per row or column or fewer recommends 21:9.
+    - **One palette per request; the contract only says how to draw**: when `preferences.md` has hex values, the contract's whole Palette section is not sent (nor the color roles), and which color marks which component is left to the image model following COLOR USE; the contract's palette is still stored in the pack. The drawing vocabulary is removed from the contract: the direction prompt already writes what each part is drawn as, and saying it again in the contract only duplicates and conflicts (e.g. "thumbnail with a frame"). The contract now holds only palette, richness, finish, and lines_and_text (`figo/figure/exemplars.py`).
+    - **Check rather than remind**: `figo/figure/style.py`'s `EXCLUDED_LOOKS` lists the excluded looks (tinted region, shadow, gradient fill, 3D block, glossy/glow, curved arrow; it matches look words only, so content words like "gradients" or "3D point cloud" don't count). `induce_style` refuses entries that ask for these looks; `submit_spec` sends back direction prompts containing these words, direction prompts under 40 words per component (600 at most), and `labelled '…'` text that is not a spec label.
+- **The full prompt actually sent for each candidate is saved as `blueprint/candidates/<name>.txt`**, alongside the image and the provenance JSON, as an inspectable process file in the working chain. Image-to-image comments are saved the same way.
+- With a sketch, the sketch goes in as an input image through image-to-image. This run's reference images and favorites are passed to the model as input images too (wired up in M4), not written into text only.
 
-**初筛和挑选**
+**Prescreen and choice**
 
-- 每张候选先过 RapidOCR：读出的文字和规格的标签逐个比对，标出找到了的、写错的和漏掉的；文字框互相压的地方标为拥挤。结果只作标注，不自动淘汰；得分最高的一张作为推荐。线条交叉在位图上测不准，留给 SVG 的门槛去查。
-- 你在 pi 里挑一张；也可以写意见（比如"把编码器挪到左边"），系统用以图改图在那张图上改，改出来的新图再给你挑，可以改多轮。选定的那张复制成 `blueprint/blueprint.png`。
-- 不问的运行（`--no-ask`）自动取推荐的那张，报告里注明。
+- Every candidate goes through RapidOCR first: the text read is compared against the spec's labels one by one, and found, misspelled, and missing ones are marked; text boxes that overlap are marked crowded. The result is annotation only, with no automatic elimination; the highest score is recommended. Line crossings can't be measured reliably on a bitmap and are left to the SVG gate.
+- You pick one in pi; you can also write comments (e.g. "move the encoder to the left"), and the system edits that image by image-to-image, gives you the new one to pick, over as many rounds as you like. The chosen one is copied to `blueprint/blueprint.png`.
+- A run that doesn't ask (`--no-ask`) takes the recommended one automatically and says so in the report.
 
-**还原**
+**Reconstruction**
 
-2026-12-14 起，这一步只在 `/figo-edit` 的重建里跑，标准是原图，没有规格；下面写到的规格组件、规格文字，现在指原图里的框和 OCR 文字行（见 [edit.md](edit.md)）。
+Since 2026-12-14 this step runs only in `/figo-edit`'s reconstruct, against the original image and with no spec; the spec components and spec text mentioned below now mean the boxes and OCR text lines in the original image (see [edit.md](edit.md)).
 
-- **scene graph**（`layout.json`）：agent 看蓝本和 OCR 结果，标出每个组件的框、每个分组的框和标题框（放大插图写 `zooms`）、蓝本多画的框（`extras`）、每条边的折点（弯的写 `curve`）、每段可见文字，以及要从蓝本里直接裁出来的插画区域。坐标是蓝本的像素坐标。`preview_layout` 把它画在蓝本上给 agent 核对，并在内存里试编译一次、用 gate 的检查列出编译后会有的错误（不写素材包，2026-11-20 加），让 agent 在冻结前改好 layout 本身的错误（分组框没包住成员、框重叠等），`submit_layout` 校验（框和点不出蓝本、引用的对象都存在、箭头不穿过图片、id 不重复）后冻结，结构也随之冻结（§7）。
-- **测量**：数值类属性由代码从像素里测，不让 agent 估：节点和分组的填充色、描边色、描边粗细、圆角；文字的颜色、字号和字重（每行 OCR 文字按墨迹高度和墨迹宽度各估一次，取小的那个：OCR 框常把上一行、边框、图标或下标框进来，这些只会让估计偏大；宽度按 Arial 的字宽表换算，见 `canvas/text_metrics.py`，再乘上这张蓝本字体相对 Arial 的宽度系数：生图模型的字体常比 Arial 窄，Gemini 的一张蓝本上只有 0.83，不校准时字号偏小约 20%。系数取所有正文行"宽度估计 ÷ 高度估计"的 75 百分位，限制在 0.6–1.2；公式行和不到 3 个字母的行不参与。字重看笔画粗细，见 [fonts.md](fonts.md)）；边的颜色和粗细。**形状**默认自动（2026-11-18 加，`canvas/outline.py`）：取框的实心轮廓（填满内部，用开运算去掉连着的箭头），和矩形、多种半径的圆角矩形、椭圆、菱形逐个比较，重叠度（IoU）到 0.95 就用这个规整形状，同样合适时取更简单的；都不合适（梯形、六边形、叠层卡片）就把轮廓描成多边形，画成 `path`。agent 可以在 layout 里指定形状覆盖。语义（归属、哪些插画要裁）由 agent 判断。SVG 文字统一用 TeX Gyre Termes，字号按大写字高从蓝本字体换算过来，粗体跟蓝本走。
-- **编译**：确定性的代码把 layout 和测量结果编译成初版 `figure.svg`，符合表示约定（`ph-*` 属性）。蓝本坐标按"画布宽 ÷ 蓝本宽"缩放；蓝本比例和规格差在 ±3% 以外时，横纵分别缩放补齐。规格的比例只能取生图模型画得出的档位（§7），所以这个差通常只有 1% 左右（Gemini 的 21:9 实际是 3168×1344）。
-- **插画**：难以忠实重画的东西（照片、图表、散点图、热力图、层堆叠、自带标注的小示意图）从蓝本里整块裁出来，作为位图嵌进 SVG（`assets/`），出处记为"哪张蓝本、哪个像素区域"。2026-11-18 起裁块可以带字：规格没点名的字（坐标轴、图例、说明）留在图里；SVG 要写的规格文字所在的 OCR 框，编译时用周围的底色涂掉，再在同一位置写 SVG 文字，所以字不会出现两遍，规格内容仍可编辑、可检查。原来"裁块不能有字"的规定让复杂结构只能手画，真实运行里散点图、层块都被画走样。精修时 `place_crop` 可以再裁蓝本的任意区域放进图里；单个物体放在面板底色上时（图标、层堆叠、小插画），可以加 `clear_background` 把周围的底色抠成透明（见下）。框、箭头、规格文字和简单图标一律是矢量。
-- **箭头跟蓝本走**（2026-11-18 定）：方向不限（斜线、折线、曲线 `curve`），生图 prompt 和 SVG 指南都不再要求正交。颜色、线宽、虚线从像素测（虚线要求虚实段规律重复、最短 3 像素，曲线偏离路线造成的不规则缺口不算）；头型 `head`、双向 `both`、块状箭头 `block`（从像素描轮廓画成多边形）由 agent 在 layout 里写。蓝本多画的箭头标 `extra`，SVG 里是 `extra-edge`。代码在 `vector/arrows.py`。
-- **隐含关系**（2026-11-18 定，2026-12-14 删除）：原来按规格画时，规格的每条关系都要有一根箭头，蓝本用面板、插图、相邻表达的关系可以在 layout 里标 `implied`。重建只画原图画了的箭头，没有规格关系要对上，`implied` 和 `figure/implied.py` 随按规格画的那一支删除。
-- **图层和裁图**（2026-11-18 定）：真实运行里，裁图把蓝本的箭头也裁进去，SVG 再画一根就错位；不属于对象的裁图画在最后，盖住箭头和文字。现在：编译时把 SVG 自己画的箭头和规格文字从裁图里修补掉（`cv2.inpaint`，只去掉这些笔画本身，周围的渐变和纹理补回来，`vector/crops.py`）；图层顺序固定为图片、箭头、文字，所有文字放进最上层的文字层，用 `ph-owner` 记归属；图片当作障碍物（layout 阶段路线穿过不相干的裁图就报问题；门槛见 §8）；无框组件的箭头吸附到它的图片边缘。
-- **层次**（2026-11-18 加，`canvas/fills.py`）：从像素测框的线性渐变（两个色标，8 个方向之一，只看接近填充色的像素，两端色差不到 12 当纯色，中段不在两端之间的不算）和投影（框外相邻两侧有深色带、对侧没有，画成错位的深色形状，不用 `filter`）。径向光晕不测，靠裁图。
-- **精修**：agent 在编译结果上用现有的编辑操作改：修门槛项、补公式（`place_formulas`，工具直接把片段写进图里）、调细节。每次改动后的观测附"蓝本 | 渲染"左右并排图。偏离蓝本只为两件事：修门槛没过的问题，按规格纠正错字（冻结 `target.json` 时已改好，见 edit.md）。
-- **去背景**（2026-11-20 定）：按图片边缘的底色清除（`figo/assets/background.py`）：取边缘最常见的颜色，从边缘上这种颜色的像素开始漫水填充，只清掉和边缘连通的底色，主体里的白色和浅色都留着。不用模型、不要 GPU，只用 Pillow，每张几到一百多毫秒。试过 rembg 的 `isnet-general-use`（让模型猜主体）：在真实裁块上，层堆叠变成半透明，波形加网格几乎被抠光，热力图和照片只剩一小块；按底色清除则把层堆叠、波形加网格、分布曲线、卡片都完整保留。限制：被主体围住的底色（散点图连线之间）清不掉。图表、热力图、照片本身就是整块内容，不能清，所以蓝本裁块默认整块保留，由 agent 决定开不开（`place_crop` 的 `clear_background`）。
-- **待做**：从像素里测渐变和阴影。现在渐变和阴影由 agent 自己补。
+- **Scene graph** (`layout.json`): the agent looks at the blueprint and the OCR results and marks each component's box, each group's box and title box (`zooms` for magnified insets), boxes the blueprint drew extra (`extras`), each edge's waypoints (`curve` when curved), each piece of visible text, and the illustration regions to crop straight from the blueprint. Coordinates are the blueprint's pixel coordinates. `preview_layout` draws it on the blueprint for the agent to verify, and also test-compiles once in memory, listing the errors compilation would produce using the gate's checks (not written to the pack, added 2026-11-20), so the agent can fix errors in the layout itself (a group box not containing its members, overlapping boxes, and so on) before freezing; `submit_layout` validates (boxes and points inside the blueprint, referenced objects existing, arrows not crossing pictures, unique ids) and freezes, freezing the structure with it (§7).
+- **Measurement**: numeric attributes are measured from pixels by code, never estimated by the agent: fill and stroke color, stroke width, and corner radius of nodes and groups; text color, size, and weight (each OCR text line is estimated twice, once from ink height and once from ink width, and the smaller wins: OCR boxes often take in the line above, a border, an icon, or a subscript, all of which only inflate the estimate; the width is converted using Arial's width table, see `canvas/text_metrics.py`, then multiplied by this blueprint's font-width factor relative to Arial: image-model fonts are usually narrower than Arial — one Gemini blueprint was 0.83 — and without the correction the size comes out about 20% too small. The factor is the 75th percentile of "width estimate ÷ height estimate" over all body lines, clamped to 0.6–1.2; formula lines and lines of fewer than 3 letters don't take part. Weight comes from stroke thickness, see [fonts.md](fonts.md)); edge color and width. **Shapes** are automatic by default (added 2026-11-18, `canvas/outline.py`): take the box's solid outline (fill the interior, remove attached arrows with an opening), compare it against a rectangle, rounded rectangles at several radii, an ellipse, and a diamond, and use that regular shape at an overlap (IoU) of 0.95, preferring the simpler shape when equally good; when none fits (trapezoids, hexagons, stacked cards), trace the outline as a polygon and draw it as a `path`. The agent can override the shape in the layout. Semantics (membership, which illustrations to crop) are the agent's judgement. SVG text uses TeX Gyre Termes throughout, with sizes converted from the blueprint's font by cap height, and bold following the blueprint.
+- **Compilation**: deterministic code compiles the layout and measurements into a first `figure.svg` that follows the representation contract (`ph-*` attributes). Blueprint coordinates are scaled by "canvas width ÷ blueprint width"; when the blueprint's ratio differs from the spec's by more than ±3%, the two axes are scaled separately to make up the difference. The spec's ratio can only be a tier the image model can draw (§7), so the difference is usually about 1% (Gemini's 21:9 is really 3168×1344).
+- **Illustrations**: things that are hard to redraw faithfully (photos, charts, scatter plots, heatmaps, layer stacks, small diagrams with their own labels) are cropped whole from the blueprint and embedded as bitmaps in the SVG (`assets/`), with provenance recorded as "which blueprint, which pixel region". Since 2026-11-18 crops may contain text: text the spec doesn't name (axes, legends, notes) stays in the image; the OCR boxes of spec text the SVG must write are painted out at compile time with the surrounding background color, and SVG text is written in the same place, so no text appears twice and the spec content stays editable and checkable. The earlier rule that "crops must have no text" forced complex structures to be hand-drawn, and real runs mangled scatter plots and layer blocks alike. During refinement, `place_crop` can crop any region of the blueprint into the figure; when a single object sits on a panel background (an icon, a layer stack, a small illustration), `clear_background` can knock the surrounding background out to transparent (see below). Boxes, arrows, spec text, and simple icons are always vector.
+- **Arrows follow the blueprint** (decided 2026-11-18): any direction (diagonals, polylines, curves via `curve`), and neither the image prompt nor the SVG guide requires orthogonal lines any more. Color, width, and dashing are measured from pixels (a dashed line requires an evenly repeating dash-gap pattern, at least 3 pixels, and irregular gaps where a curve deviates from its route don't count); arrowheads `head`, two-way `both`, and block arrows `block` (traced from pixels as a polygon) are written by the agent in the layout. Arrows the blueprint drew extra are marked `extra` and become `extra-edge` in the SVG. The code is in `vector/arrows.py`.
+- **Implied relations** (decided 2026-11-18, deleted 2026-12-14): under spec-driven drawing, every spec relation needed an arrow, and relations the blueprint expressed with panels, illustrations, or adjacency could be marked `implied` in the layout. Reconstruction draws only the arrows the original drew, with no spec relations to match, so `implied` and `figure/implied.py` were deleted with the spec-driven branch.
+- **Layers and crops** (decided 2026-11-18): in real runs a crop took the blueprint's arrows with it, and drawing another arrow in the SVG put it out of place; crops not belonging to an object were drawn last and covered arrows and text. Now compilation patches the arrows and spec text that the SVG draws for itself out of the crops (`cv2.inpaint`, removing only those strokes and restoring the surrounding gradients and textures, `vector/crops.py`); layer order is fixed at pictures, arrows, text, with all text in a top text layer recording its owner via `ph-owner`; pictures act as obstacles (during layout a route through an unrelated crop reports a problem; the gate is in §8); an unframed component's arrows snap to the edge of its picture.
+- **Depth** (added 2026-11-18, `canvas/fills.py`): a box's linear gradient is measured from pixels (two stops, one of 8 directions, looking only at pixels close to the fill color, treated as solid when the ends differ by less than 12, and a middle that doesn't lie between the ends doesn't count) and so is a drop shadow (dark bands on two adjacent sides outside the box and none on the opposite sides, drawn as an offset dark shape rather than a `filter`). Radial glows are not measured and come from crops.
+- **Refinement**: the agent edits the compiled result with the existing edit operations: fixing gate items, adding formulas (`place_formulas`, which writes the snippet straight into the figure), adjusting details. After every change the observation includes a "blueprint | render" side-by-side. Deviating from the blueprint serves only two purposes: fixing a failed gate item, and correcting a typo to the spec (already fixed when `target.json` was frozen, see edit.md).
+- **Background removal** (decided 2026-11-20): clearing by the picture's edge color (`figo/assets/background.py`): take the most common color along the edge, flood-fill from the edge pixels of that color, and clear only background connected to the edge, keeping the whites and light colors inside the subject. No model, no GPU, Pillow only, a few to a hundred-odd milliseconds per image. rembg's `isnet-general-use` (letting a model guess the subject) was tried: on real crops, layer stacks went translucent, a waveform with a grid was almost entirely removed, and heatmaps and photos were left with a small patch; edge-color clearing kept layer stacks, waveforms with grids, distribution curves, and cards intact. Limitation: background enclosed by the subject (between a scatter plot's lines) can't be cleared. Charts, heatmaps, and photos are a single block of content and must not be cleared, so blueprint crops are kept whole by default and the agent decides whether to turn it on (`place_crop`'s `clear_background`).
+- **To do**: measuring gradients and shadows from pixels. For now the agent fills them in itself.
 
-**局部素材**（M5，`figo/assets/` 和 `vector/asset_tools.py`）：蓝本缺的、或者裁得不好的图标和示意小图，由绘图 agent 用工具按需补，2026-11-17 定：
+**Local assets** (M5, `figo/assets/` and `vector/asset_tools.py`): icons and small diagrams the blueprint lacks, or that were cropped badly, are supplied on demand by the drawing agent with tools, decided 2026-11-17:
 
-- **矢量图标**（2026-11-21 改为本地图标库）：
-  - **精选库**（运行时只用它）：仓库里的 `icons/`，随仓库提交。`icons/concepts.json` 列出 AI 方法图常用的 90 个概念（按范例库 565 张图的分析统计，如冻结和可训练、文档、数据库、机器人、GPU、品牌 logo、细胞），每个概念有检索词和人工挑的 2 到 3 个图标，单色可改色的优先，再配一个彩色的，共 253 个。`figo icons curate` 按清单从全库复制到 `icons/<图标集>/<名字>.svg` 并写 `icons/index.json`（概念作分类、检索词作别名）。自己的图标也放进 `icons/<图标集>/`，不在索引里，检索时排在最前；重新 curate 不会动它们。
-  - **全库**（挑图标时用）：`figo icons build` 按固定版本下载 10 套，收录约 3.6 万个，建成 `<home>/cache/icons/`（不进 git，可重建）。单色、可改色的 mdi、carbon、tabler、lucide、healthicons；生物和化学的 Bioicons（GitHub 固定提交，整包下载）；品牌 logo simple-icons、logos；彩色的 icon-park、fluent-emoji-flat。清单在 `figo/assets/icon_sources.py`。不收 noto（几乎全靠渐变）和 material-symbols（与 mdi 重复）。`figo icons search <词> --catalog --sheet x.png` 在全库里找候选。
-- **零件**（2026-11-25，`figo/vector/parts/`）：蓝本里由平面图形组成、像素量得出来的东西，画成可编辑的矢量，不再裁图。三种：
-  - `grid`：成行成列的方块（token 行、矩阵、热力图、色带、图例色块）。
-  - `stack`：错开叠放的几层，`sheets` 是平面矩形逐层错开，`slices` 是斜着看的、被切成几片的块。
-  - `cylinder`：数据库。
-  分工是 agent 认出是什么、数清楚（行列数、层数、样式），工具量其余的：格子和层的实际位置（图像模型画得不等距）、填充、描边、圆角、深度。叠层的几何参数用「画出来再比对」拟合：在样式允许的两个参数上做网格搜索，挑轮廓和边线最吻合的一组。agent 在 `layout.json` 的 `parts` 里写，`submit_layout` 时编译器画好，挂在所属的节点、额外框或组下面；漏了的在精修阶段用 `trace_part` 补。量不出来（比如框住的根本不是两列网格）时，`submit_layout` 以 `invalid_layout` 拒绝并说明原因。原则是泛化，不为个别图调参：差一点由精修阶段的 `compare_region` 和 `measure_region` 补。分开的薄板和波浪底的文档堆暂时还是裁图。
-  - **清洗**（`figo/assets/svg_clean.py`）：图标是不可信输入。保留形状、渐变、裁剪路径、蒙版和指向内部的 `<use>`，去掉脚本、外链、图片、文字和编辑器私有标签；`<style>` 里的类规则和 `style` 属性改写成普通属性；放进图里时内部 id 加上元素 id 作前缀。
-  - **由环境验收**（`figo/assets/icon_build.py`）：清洗前后各渲染一次（每页 16×16 个 48 px 的格子），超过 3% 的像素变了或渲染成空白的不收，原因记进 `build.json`。
-  - **检索和挑选**：`find_icons` 在 `icons/` 里按名字、别名、分类和图标集名匹配（不联网），返回编号列表和一张编号拼图，agent 看图挑；`place_icon` 把 `currentColor` 改成指定颜色（`recolor: false` 的彩色图标保留原色）。出处记录写上许可证和作者，CC BY 类的图标可据此署名。
-- **生成的图片**：`generate_asset` 用第一个生图模型画单独一个主体，再放进指定的框。透明背景：gpt-image 直接要 `background: "transparent"`，其他模型画在白底上，再按边缘底色清成透明（见上），最后裁掉空白边。OCR 在原图上查字，有字就拒绝。
-- **出处**：都记进 `assets/provenance.json`，报告里列出；门槛要求每个 `<image>` 都有已知出处（§8）。
+- **Vector icons** (changed to a local icon library 2026-11-21):
+  - **Curated set** (the only set a run uses): `icons/` in the repository, committed with it. `icons/concepts.json` lists 90 concepts common in AI method figures (counted from the analyses of the exemplar library's 565 images, e.g. frozen vs trainable, document, database, robot, GPU, brand logo, cell), each with search terms and 2 to 3 hand-picked icons, monochrome recolorable ones preferred, plus one colored, 253 in all. `figo icons curate` copies from the full library to `icons/<iconset>/<name>.svg` following that list and writes `icons/index.json` (concepts as categories, search terms as aliases). Your own icons go in `icons/<iconset>/` too, outside the index, and rank first in search; re-curating doesn't touch them.
+  - **Full library** (used when picking icons): `figo icons build` downloads 10 pinned sets of about 36,000 icons into `<home>/cache/icons/` (not in git, rebuildable). Monochrome, recolorable mdi, carbon, tabler, lucide, healthicons; the biology and chemistry Bioicons (pinned GitHub commit, whole package downloaded); brand logos simple-icons, logos; colored icon-park, fluent-emoji-flat. The list is in `figo/assets/icon_sources.py`. noto (almost entirely gradients) and material-symbols (duplicates mdi) are not included. `figo icons search <term> --catalog --sheet x.png` searches the full library.
+- **Parts** (2026-11-25, `figo/vector/parts/`): things in the blueprint made of flat shapes and measurable from pixels are drawn as editable vectors rather than cropped. Three kinds:
+  - `grid`: squares in rows and columns (token rows, matrices, heatmaps, color bands, legend swatches).
+  - `stack`: several layers offset and stacked; `sheets` are flat rectangles offset layer by layer, `slices` are blocks seen at an angle and cut into slices.
+  - `cylinder`: a database.
+  The division of labor: the agent recognizes what it is and counts it (rows, columns, layers, style), and the tool measures the rest: the actual positions of cells and layers (image models space them unevenly), fills, strokes, corner radii, depth. Stack geometry is fitted by "draw it and compare": a grid search over the two parameters the style allows, picking the pair whose outline and edges match best. The agent writes them in `layout.json`'s `parts`, the compiler draws them at `submit_layout` time, attached under their node, extra box, or group; anything missed is added with `trace_part` during refinement. When something can't be measured (say the box is not a two-column grid at all), `submit_layout` refuses with `invalid_layout` and says why. The principle is generalization, not tuning for individual figures: small differences are covered by `compare_region` and `measure_region` in refinement. Separated thin slabs and wave-bottomed document stacks are still crops for now.
+  - **Cleaning** (`figo/assets/svg_clean.py`): icons are untrusted input. Keep shapes, gradients, clip paths, masks, and internal `<use>`; remove scripts, external links, images, text, and editor-private tags; rewrite class rules in `<style>` and `style` attributes as plain attributes; prefix internal ids with the element's id when placing.
+  - **Accepted by the environment** (`figo/assets/icon_build.py`): render once before and once after cleaning (16×16 cells of 48 px per page); anything with more than 3% of pixels changed, or that renders blank, is rejected, with the reason recorded in `build.json`.
+  - **Search and selection**: `find_icons` matches by name, alias, category, and icon-set name in `icons/` (no network) and returns a numbered list and a numbered contact sheet; the agent picks from the image. `place_icon` sets `currentColor` to the given color (colored icons with `recolor: false` keep theirs). Provenance records the license and author, so CC BY icons can be attributed.
+- **Generated images**: `generate_asset` uses the first image model to draw a single subject, then places it in the given box. Transparent background: gpt-image is asked for `background: "transparent"` directly; other models draw on white and the background is cleared to transparent by edge color (see above), then blank edges are trimmed. OCR checks the original image for text and refuses if there is any.
+- **Provenance**: all recorded in `assets/provenance.json` and listed in the report; the gate requires every `<image>` to have a known provenance (§8).
 
-## 11. 裁判
+## 11. The judge
 
-视觉评审（M4，原 `figo/figure/review.py`：绘图 agent 过了门槛后，一个全新上下文的评审只看渲染图和规格，提语义和美观意见）在 2026-12-14 删除：`/figo-paper` 停在蓝本之后，绘图会话不再运行，评审没有调用方；重建以原图为标准，不需要评审的口味。门槛通过后，重建改由残差轮指出还和原图不一样的地方（[edit.md](edit.md)）。见 §19。
+Visual review (M4, originally `figo/figure/review.py`: once the drawing agent had passed the gate, a reviewer with a fresh context looked only at the rendered image and the spec and raised semantic and aesthetic points) was deleted on 2026-12-14: `/figo-paper` stops after the blueprint, the drawing session no longer runs, and the review has no caller; reconstruction measures against the original image and doesn't need a reviewer's taste. Once the gate passes, reconstruction is pointed at the places still differing from the original by residual rounds instead ([edit.md](edit.md)). See §19.
 
-- **裁判**（2026-11-18 定，现在在 `figo/judge.py`）：`config.toml` 的 `[[judges]]` 配置（2026-12-14 前叫 `[[eval.judges]]`，评测移出产品时改名；旧名字会报错并提示改名），只用一个：`gpt-6-sol`，给范例库和海报库的图打标签、做分析（`figo library label` / `analyze`、`figo library poster label` / `analyze`），`figo doctor` 检查它。裁判不能和生图模型同一家：同一张 test_250 上，Gemini 裁判评自家蓝本；Claude Opus 5.5 在忠实度上 15 次全判原图胜，拉不开差距；GPT-6-sol 和 Gemini 排序一致，分数也拉得开。用 PaperBanana 参照对比协议把生成图和原图逐项对比的评测（`figo eval`）不在 main 上，留在 `experiments` 分支。
+- **The judge** (decided 2026-11-18, now in `figo/judge.py`): configured in `config.toml`'s `[[judges]]` (called `[[eval.judges]]` until 2026-12-14, renamed when evaluation left the product; the old name errors out and suggests the rename), and only one is used: `gpt-6-sol`, which labels and analyzes images in the exemplar and poster libraries (`figo library label` / `analyze`, `figo library poster label` / `analyze`), and which `figo doctor` checks. The judge must not come from the same vendor as the image models: on the same test_250, a Gemini judge rated its own blueprint; Claude Opus 5.5 had the original win all 15 times on fidelity, separating nothing; GPT-6-sol ranks in agreement with Gemini and separates the scores. The evaluation that compares generated figures against originals item by item using the PaperBanana comparison protocol (`figo eval`) is not on main; it is on the `experiments` branch.
 
-## 12. 终端界面（pi）
+## 12. Terminal interface (pi)
 
-2026-11-20 起，入口是 pi 里的 `/figo-paper`（[pi.md](pi.md)）；原来的 Dashboard（`figo dashboard`、`figo/dashboard/`）已删除，决定见 §14。
+Since 2026-11-20 the entry point is `/figo-paper` in pi ([pi.md](pi.md)); the former Dashboard (`figo dashboard`, `figo/dashboard/`) is deleted, see §14.
 
-- 提问、挑蓝本、看进度、插话、停止（`/figo-stop`）都在 pi 里。
-- **运行中途**可以插话（pi 的 Enter / Alt+Enter），但 agent 的规格仍冻结，纠偏走修订（§13）。
-- 想看运行的过程，读素材包里的 `transcript.jsonl`、`result.json` 和 pi 自己的会话文件；`.figo/events.jsonl` 已不存在。
-- **其他命令也在 pi 里**（2026-11-21 定）：所有命令以 `/figo-` 开头（`/paper`、`/ask`、`/stop` 改名为 `/figo-paper`、`/figo-ask`、`/figo-stop`），按对象分组：画图、提问、停止，加上 `/figo-pack`、`/figo-icons`、`/figo-library`、`/figo-doctor` 等，组内再选操作（当时还有评测用的 `/figo-batch`、`/figo-eval`，现在在 `experiments` 分支）。命令由 Python 的目录生成（`figo/cli/catalog.py`），扩展不写死；花钱、耗时、改数据的先确认，后台命令同时只跑一个。聊天里的模型通过 `figo_command` 工具调用同一套命令，规则一样。只扩展、不 fork pi。细节见 [pi.md](pi.md)。
+- Asking questions, picking the blueprint, watching progress, interjecting, and stopping (`/figo-stop`) all happen in pi.
+- **Mid-run** you can interject (pi's Enter / Alt+Enter), but the agent's spec stays frozen, and course correction goes through revision (§13).
+- To see how a run went, read `transcript.jsonl`, `result.json`, and pi's own session files in the asset pack; `.figo/events.jsonl` no longer exists.
+- **The other commands are in pi too** (decided 2026-11-21): every command starts with `/figo-` (`/paper`, `/ask`, `/stop` were renamed to `/figo-paper`, `/figo-ask`, `/figo-stop`), grouped by object: draw, ask, stop, plus `/figo-pack`, `/figo-icons`, `/figo-library`, `/figo-doctor`, and others, with the operation chosen inside the group (there were also `/figo-batch` and `/figo-eval` for evaluation then; they are on the `experiments` branch now). Commands are generated from the Python catalog (`figo/cli/catalog.py`), and the extension hard-codes none of them. Anything that costs money, takes time, or changes data asks first, and only one background command runs at a time. The chat model calls the same set of commands through the `figo_command` tool, with the same rules. Extend pi, never fork it. Details in [pi.md](pi.md).
 
-## 13. 修订与变体
+## 13. Revisions and variants
 
-- **修订**：
-  - 交付后写下修改意见，发起一次修订运行。它从最新版本接着改，同样全自主，同样要过硬门槛。
-  - 规格默认不变；想加减组件，就先改规格再修订。
-  - 修改意见里没提到的对象，按对象 ID 前后对比，变化太大的记 warning。
-  - 每次修订都留在版本时间线上，可以退回任意一版。
-- **版本的图片只留关键几版**（2026-11-18 定）：每次改动都记一个版本，每版存三张图（渲染、ID 标注、和蓝本并排），约 1.5 MB；一次 30 处改动的运行留下 50 MB。图片是给工作中的 agent 看的，交付时只留会话开始、编译出的初版、每个残差轮看到的那版（2026-12-14 起；原来是每轮视觉评审看到的那版）、交付版和最后一版的图片，其余版本删掉图片，源文件、场景和检查报告都保留，所以仍可退回、对比、重新判定（`pipeline.slim_revisions`）。实测一个包从 49 MB 降到 13 MB。
-- **变体**：一次并行生成 1–3 个，分别用不同的版式或风格，各自过门槛。并排比较后，选中的那张成为交付图。默认 1 个，从 M6 开始支持。
+- **Revisions**:
+  - After delivery, write revision comments and start a revision run. It continues from the latest version, just as autonomous, and must pass the same hard gate.
+  - The spec is unchanged by default; to add or remove components, change the spec first, then revise.
+  - Objects the revision comments don't mention are compared by object ID before and after, and large changes are recorded as warnings.
+  - Every revision stays on the version timeline, and you can go back to any version.
+- **Images are kept only for key versions** (decided 2026-11-18): every change records a version, and each stores three images (render, ID overlay, blueprint side-by-side), about 1.5 MB; a run with 30 changes leaves 50 MB. The images are for the working agent, so at delivery only the session start, the compiled first version, the version each residual round saw (from 2026-12-14; previously the version each visual review round saw), the delivered version, and the last version keep theirs, and the rest have theirs deleted, with source files, scenes, and check reports kept, so any version can still be restored, compared, and re-judged (`pipeline.slim_revisions`). Measured: one pack went from 49 MB to 13 MB.
+- **Variants**: generate 1–3 in parallel, each with a different layout or style, each passing the gate on its own. Compare them side by side, and the chosen one becomes the delivered figure. Default 1; supported from M6.
 
-## 14. Agent 与认证
+## 14. Agent and authentication
 
-- **2026-11-20 决定：只留 `pi` 和 `scripted`。** 原因：现在只用 pi，Claude Code、Codex、DeepSeek Harness 三个后端、MCP server 和 entry-point 插件机制都已删除。
-- **2026-11-25：`scripted` 也删了。** 用户只会接 pi，不再维护第二个后端；产品里只剩 `pi`（`figo/planner/pi.py`），`build_planner` 直接构造 `PiPlanner`，注册表、`--planner`、`--script` 一并删除。离线测试改用 `tests/unit_tests/fake_planner.py` 里的假 planner 和假扩展通道，它们不在产品代码里。
-- **`figo library label` / `analyze`** 不再用 Claude Code，改用 `config.toml` 的 `[[judges]]` 里配置的裁判（`Judge.consult`，普通 HTTP）；`--model` 指裁判名。
-- **技能**（2026-11-18 定）：系统提示词附上本阶段的技能目录（名字和描述），agent 用 `read_skill` 按需读全文。技能只写做法，不带统计和出处。详见 [skills.md](skills.md)。
+- **Decided 2026-11-20: keep only `pi` and `scripted`.** Why: only pi is used now, and the Claude Code, Codex, and DeepSeek Harness backends, the MCP server, and the entry-point plugin mechanism are all deleted.
+- **2026-11-25: `scripted` is gone too.** Users only ever plug in pi and a second backend is no longer maintained, so the product has only `pi` (`figo/planner/pi.py`); `build_planner` constructs `PiPlanner` directly, and the registry, `--planner`, and `--script` are deleted with it. Offline tests use the fake planner and fake extension channel in `tests/unit_tests/fake_planner.py`, which are not product code.
+- **`figo library label` / `analyze`** no longer use Claude Code; they use the judge configured in `config.toml`'s `[[judges]]` (`Judge.consult`, plain HTTP), and `--model` names the judge.
+- **Skills** (decided 2026-11-18): the system prompt lists the phase's skills (name and description), and the agent reads one in full with `read_skill` when it needs to. Skills hold only how to work, with no statistics or provenance. Details in [skills.md](skills.md).
 
-## 15. 运行环境与依赖
+## 15. Runtime environment and dependencies
 
-- **系统和工具链**：Linux，Python 3.12 及以上（推荐 3.13），用 pip 或 uv 管理环境。
-- **浏览器**：必须有，按 Playwright 固定版本 Chromium → Chrome 的顺序找，也可以用 `FIGO_BROWSER` 指定；一个都找不到就报错，不做估算兜底。要让几何测量在不同机器上可比，就固定用 Playwright 的 Chromium；每条版本记录都写下浏览器名称和版本号。
+- **System and toolchain**: Linux, Python 3.12 or later (3.13 recommended), with the environment managed by pip or uv.
+- **Browser**: required; found in the order Playwright's pinned Chromium → Chrome, and `FIGO_BROWSER` can name one; if none is found the run errors out, with no estimate fallback. To make geometry measurements comparable across machines, Playwright's Chromium is used consistently, and every version record writes down the browser name and version number.
 
-| 用途 | 库 |
+| Purpose | Library |
 |---|---|
-| 渲染、测量、打印 PDF | Playwright（驱动 Chromium） |
-| PDF 解析 | PyMuPDF 2.1（版面模型已打包在安装包里，国内能装） |
-| LaTeX 解析 | pylatexenc |
-| PPTX 导出和验证 | python-pptx |
-| 生成素材的文字检查 | RapidOCR |
-| 框的形状拟合和描边、区域对比 | OpenCV（opencv-python-headless） |
-| 公式（可选） | XeLaTeX、dvisvgm（系统 TeX Live）；没有时图里就没有公式，见 [fonts.md](fonts.md) |
+| Rendering, measuring, printing PDF | Playwright (driving Chromium) |
+| PDF parsing | PyMuPDF 2.1 (the layout model ships in the package, so it installs in China) |
+| LaTeX parsing | pylatexenc |
+| PPTX export and validation | python-pptx |
+| Text checks on generated assets | RapidOCR |
+| Box shape fitting and outline tracing, region comparison | OpenCV (opencv-python-headless) |
+| Formulas (optional) | XeLaTeX, dvisvgm (system TeX Live); without them the figure simply has no formulas, see [fonts.md](fonts.md) |
 
-- **系统软件**（2026-11-24 起）：优先用 pip 能装的库。确实需要的系统软件装在 `Dockerfile` 里，只在用到的地方调用；没有时给出清楚的报错，或者跳过并在报告里写明。TeX Live 已经这样用；LibreOffice 用来把 PPTX 渲染成图片做核对（M7、M11），只记 warning，不进硬门槛。pip 包能覆盖的就不装：poppler 的 `pdfinfo`、`pdftoppm`、`pdftotext` 都用 PyMuPDF 代替，所以不装 poppler 和 ghostscript；fontconfig、cairo 也不依赖。
-- **CI**：只跑 Linux。GitHub 的 Linux 机器安装 Playwright 的 Chromium，所以依赖浏览器的测试也在 CI 里跑；全部测试都不联网、不调模型。
+- **System software** (since 2026-11-24): pip-installable libraries come first. System software that is genuinely needed goes in the `Dockerfile`, is called only where it is used, and when missing either fails with a clear error or is skipped and named in the report. TeX Live already works this way; LibreOffice renders PPTX to images for checking (M7, M11) and only records warnings, without entering the hard gate. Anything a pip package already covers is not installed: PyMuPDF replaces poppler's `pdfinfo`, `pdftoppm`, and `pdftotext`, so neither poppler nor ghostscript is installed; fontconfig and cairo are not depended on either.
+- **CI**: Linux only. GitHub's Linux runners install Playwright's Chromium, so browser-dependent tests run in CI too; no test touches the network or calls a model.
 
-## 16. 存储与配置
+## 16. Storage and configuration
 
-用户数据和代码放在同一个目录（仓库根目录）下，除范例库和收藏的参考图（`preferences/`）外都不进 git（见 `.gitignore`）。范例库 `library/` 要提交（2026-11-19 定，仓库是私有的），审过的图、标签和分析都在里面，约 550 MB。设置 `FIGO_HOME` 可以把它们放到别处，比如 D 盘：
+User data and code live in the same directory (the repository root), and except for the exemplar library and favorited reference images (`preferences/`) none of it goes into git (see `.gitignore`). The exemplar library `library/` is committed (decided 2026-11-19; the repository is private), holding reviewed images, labels, and analyses, about 550 MB. `FIGO_HOME` moves all of it elsewhere, e.g. the D drive:
 
 ```text
-<仓库>/
-├── config.toml                 生图、评审等配置，含 key
-├── packs/                      素材包，一次任务一个，按任务分文件夹，布局见 architecture.md
-│   ├── paper/<名字>/           paper 项目：方法图（figures/fig-<slug>/）
-│   ├── poster/<名字>/          海报包
-│   └── edit/<名字>/            独立编辑包
-├── cache/                      下载缓存：arXiv 论文按带版本号的编号存放
-├── preferences/                喜好库：收藏的参考图、preferences.md（手写）（M4）
-├── styles/                     内置风格库（M4）
-└── library/                    两个库，都进 git
-    ├── paper/                  范例库（论文方法图）：审过的图按主题分文件夹（agent_reasoning 等），index.json 存标签和分析
-    └── poster/                 海报库：别人的会议海报，按朝向和版式分文件夹，index.json 存标签
+<repo>/
+├── config.toml                 image generation, judging, and other config, with keys
+├── packs/                      asset packs, one per task, in folders by task; layout in architecture.md
+│   ├── paper/<name>/           paper projects: the method figure (figures/fig-<slug>/)
+│   ├── poster/<name>/          poster packs
+│   └── edit/<name>/            standalone edit packs
+├── cache/                      download cache: arXiv papers by versioned ID
+├── preferences/                favorites: favorited reference images, preferences.md (hand-written) (M4)
+├── styles/                     built-in style library (M4)
+└── library/                    both libraries, both in git
+    ├── paper/                  exemplar library (paper method figures): reviewed images in folders by topic (agent_reasoning, etc.), index.json holds labels and analyses
+    └── poster/                 poster library: other papers' conference posters, in folders by orientation and layout, index.json holds labels
 ```
 
-- 2026-11-10 起这样放（原来在 `~/PaperHarness/`，按你的要求挪进了仓库）。
+- It has been laid out this way since 2026-11-10 (it used to be in `~/PaperHarness/`, moved into the repository at your request).
 
-- 门槛通过后，按你指定的路径把 `figure.pdf` 复制进论文工程，比如 `fig/method.pdf`。除此之外，不往论文工程里写任何东西。
-- 配置示例（`[image]` 的键名 2026-11-16 改成多模型，`[[judges]]` 2026-11-18 定，2026-12-14 由 `[[eval.judges]]` 改名）：
+- After the gate passes, `figure.pdf` is copied into the paper project at the path you name, e.g. `fig/method.pdf`. Nothing else is ever written into the paper project.
+- Example config (the `[image]` keys became multi-model on 2026-11-16, `[[judges]]` was decided 2026-11-18 and renamed from `[[eval.judges]]` on 2026-12-14):
 
 ```toml
 [image]
-directions = 1                          # 每个模型出几个版式方向；候选数 = 模型数 × 方向数，最多 6
-aspect = ""                             # 图的宽高比，从 aspects 里选一个；空着就在澄清时问你
+directions = 1                          # layout directions per model; candidates = models × directions, at most 6
+aspect = ""                             # the figure's aspect ratio, one of aspects; empty means ask during clarification
 aspects = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
-                                        # 可选的比例；配了 Gemini 时只能是它的档位，不写就是全部档位
+                                        # allowed ratios; with Gemini configured, only its tiers; omitted means all tiers
 
-[[image.models]]                        # 每个生图模型一张表，可以写多张
-api = "openai"                          # openai（OpenAI 兼容的 gpt-image）或 gemini
+[[image.models]]                        # one table per image model, as many as you need
+api = "openai"                          # openai (OpenAI-compatible gpt-image) or gemini
 base_url = "https://api.example/v1"
 model = "gpt-image-2.5-flare"
-quality = "high"                        # 只对 openai 有效：low / medium / high，新型号还有 xhigh / max
-size = "2K"                             # 1K / 2K / 4K，两种接口都认
-api_key = "sk-..."                      # 也可以用 key_env 指定一个环境变量名
+quality = "high"                        # openai only: low / medium / high, newer models also xhigh / max
+size = "2K"                             # 1K / 2K / 4K, accepted by both APIs
+api_key = "sk-..."                      # or key_env to name an environment variable
 
 # [[image.models]]
-# api = "gemini"                        # 不写 api 时默认就是 gemini
+# api = "gemini"                        # api defaults to gemini when omitted
 # base_url = "https://generativelanguage.googleapis.com/v1beta"
 # model = "gemini-3-pro-image"
 # api_key = "..."
 
-# [[image.fallbacks]]                   # 备用接口：主接口两次都画不出（429、超时、中转站挂了）时按顺序换用
+# [[image.fallbacks]]                   # fallback endpoints: tried in order when the main endpoint fails twice (429, timeout, relay down)
 # base_url = "https://another-relay.example/v1beta"
-# api_key = "..."                       # 只写和第一个模型不同的；api、model、size、quality 沿用第一个模型
+# api_key = "..."                       # only what differs from the first model; api, model, size, quality come from it
 
-[[judges]]                              # 裁判（范例库的标注和分析）；默认用第一张表，可以写多张备用
-api = "openai"                          # openai（OpenAI 兼容的 /chat/completions）或 gemini
+[[judges]]                              # the judge (exemplar library labeling and analysis); the first table is used, more as fallbacks
+api = "openai"                          # openai (OpenAI-compatible /chat/completions) or gemini
 base_url = "https://api.example/v1"
-model = "gpt-6-sol"                     # 和生图模型不同家
-api_key = "sk-..."                      # 也可以用 key_env
+model = "gpt-6-sol"                     # a different vendor from the image models
+api_key = "sk-..."                      # or key_env
 
-# [limits]                      # M1 先不设上限，以后再加；只用来防止失控，不计入验收
+# [limits]                      # M1 sets no caps; later, only to prevent runaway runs, never part of acceptance
 # image_usd_per_run = 10
 # minutes_per_run = 45
 # tool_calls_per_run = 300
 ```
 
-## 17. 入门论文
+## 17. Starter papers
 
-**入门论文**：都是 arXiv 上带 LaTeX 源码的论文，避开 NeurIPS 2025，因为 PaperBanana-Bench 取自 NeurIPS 2025，要留给评测，两者不能重叠。方法图都实际下载、渲染、看过：
+**Starter papers**: all arXiv papers with LaTeX source, avoiding NeurIPS 2025 because PaperBanana-Bench is drawn from NeurIPS 2025 and must be kept for evaluation, so the two must not overlap. Every method figure was actually downloaded, rendered, and looked at:
 
-| 论文 | 方法图 | 难度 | 用来测什么 |
+| Paper | Method figure | Difficulty | What it tests |
 |---|---|---|---|
-| [2605.11987](https://arxiv.org/abs/2605.11987) Random-Set GNNs | Fig. 2 | 简单 | 从左到右一条直线：输入图 → 向量块 → 概率单纯形 |
-| [2605.25061](https://arxiv.org/abs/2605.25061) GL-LFGNN | Fig. 1 | 中等 | 全局和局部两条分支经门控融合，虚线模块框，下标数学符号，运算符图例；图注只有一句话 |
-| [2607.00529](https://arxiv.org/abs/2607.00529) NoPA（ECCV 2026） | Fig. 2 | 复杂 | 四个阶段面板，输入框和输出框，嵌入照片、深度图和 3D 渲染，有判断菱形和矩阵 |
-| 备选：[2401.01326](https://arxiv.org/abs/2401.01326) ATG | Fig. 2 | 中等 | 编码器–解码器结构，数学标签多 |
-| 备选：[2606.06878](https://arxiv.org/abs/2606.06878) cross-view grasp | Fig. 2 | 复杂 | 带渲染图的双分支结构，两条分支共享权重 |
+| [2605.11987](https://arxiv.org/abs/2605.11987) Random-Set GNNs | Fig. 2 | Simple | one left-to-right line: input image → vector block → probability simplex |
+| [2605.25061](https://arxiv.org/abs/2605.25061) GL-LFGNN | Fig. 1 | Medium | two branches, global and local, fused through a gate; dashed module boxes, subscript math, an operator legend; a one-sentence caption |
+| [2607.00529](https://arxiv.org/abs/2607.00529) NoPA (ECCV 2026) | Fig. 2 | Complex | four stage panels, input and output boxes, embedded photos, depth maps, and 3D renders, a decision diamond, and matrices |
+| Alternative: [2401.01326](https://arxiv.org/abs/2401.01326) ATG | Fig. 2 | Medium | encoder-decoder structure, many math labels |
+| Alternative: [2606.06878](https://arxiv.org/abs/2606.06878) cross-view grasp | Fig. 2 | Complex | a two-branch structure with renders, the two branches sharing weights |
 
-不用 3D-Mem（基本是照片拼贴）和 RA-SGG（太密）。入门论文按 arXiv 编号拉取。
+3D-Mem (basically photo collage) and RA-SGG (too dense) are not used. Starter papers are pulled by arXiv ID.
 
-开发集（FigureBench、PaperBanana-Bench、Paper2Poster）、PaperBanana-Bench 回归评测、`figo eval` 和无人值守批量运行（`figo batch`，含第一批基线的计划）不在 main 上，留在 `experiments` 分支。
+The development set (FigureBench, PaperBanana-Bench, Paper2Poster), the PaperBanana-Bench regression evaluation, `figo eval`, and unattended batch runs (`figo batch`, including the plan for the first baseline batch) are not on main; they are on the `experiments` branch.
 
-## 18. 开发流程
+## 18. Development workflow
 
-- 按 [roadmap.md](roadmap.md) 的里程碑推进。每个里程碑结束时演示（M2 起在 dashboard 里，2026-11-20 起在 pi 里），测试全部通过，经确认后再开始下一个。
-- 在 `v1` 分支上开发，每个里程碑确认后提交一次。推送到 GitHub 私有仓库之前先确认。
+- Follow the milestones in [roadmap.md](roadmap.md). Each milestone ends with a demo (in the dashboard from M2, in pi since 2026-11-20) and all tests passing, and the next one starts only after confirmation.
+- Develop on the `v1` branch, committing once per milestone after confirmation. Confirm before pushing to the private GitHub repository.
 
-## 19. 放弃或暂停的方向
+## 19. Abandoned or paused directions
 
-| 方向 | 处理 | 原因 |
+| Direction | Handling | Reason |
 |---|---|---|
-| 消融阶梯（code、render、inspect、fill、ops 五档）和跨 agent 的公平对比 | M0 已删除，git 历史里能找回 | 不再以消融作为研究贡献 |
-| paper2poster | 暂停；poster 任务的代码 M1 删除，M0 的提交里能找回；2026-11-24 定下重写设计（§21） | 先做方法图；重写按 §21 和 M11 来 |
-| 没有浏览器时凭源码估算位置 | M1 删除 | 必须有浏览器；两套几何来源会让检查结果前后不一致 |
-| 开源和许可证 | 不做 | 只供个人使用 |
-| 自动记忆（喜好） | 不做 | 先靠手动维护的喜好库，用一段时间再说 |
-| 执行记忆（照 RPent 的修复、版式、论文三层） | 2026-12-11 撤掉，git 历史里能找回 | 论文流程停在蓝本后它挂的绘图会话不再运行，重建没接它，自动合并从没调用；先保持简单 |
-| 运行中途纠偏 | v1 不做 | 和全自主的原则冲突；用修订代替 |
-| Claude Code 插件入口 | v1 不做 | 2026-11-20 起 pi 是唯一入口 |
-| Dashboard（M2 做过，`figo dashboard`） | 2026-11-20 删除 | 现在只用 pi；其他 planner 后端（Claude Code、Codex、DeepSeek Harness）和 `figo mcp` 同日删除，不放在开关后面 |
-| 中文界面和中文标签 | 不做 | 产品全英文 |
-| 生图直接当正式版 | 不做 | 位图、可能写错字、没法编辑；它是蓝本，正式交付物是还原出来、过了门槛的 SVG |
-| 按规格自由排版的 SVG 路线 | 2026-11-16 删除 | 版式改由蓝本决定；生图失败就报错，不再退回纯代码画 |
-| "内容占满画布 90%"门槛 | 2026-11-16 删除 | 和"版式跟蓝本走"冲突；改成和 layout 内容外框比对的 warning |
-| 绘图会话和视觉评审（`pipeline.draw`、`review.py`、`answer_review`） | 2026-12-14 删除，git 历史里能找回 | `/figo-paper` 停在蓝本后没有调用方；可编辑 SVG 统一由重建生成，重建以原图为标准，门槛之后用残差轮 |
-| 按规格画 SVG 的那一支（规格覆盖、宽高比、`implied` 关系、公式检查、相对 layout 的偏移 warning；layout 和编译里的规格分支；`trace-blueprint` 的 `with-a-spec.md`） | 2026-12-14 删除，git 历史里能找回 | 绘图会话删除后只剩旧素材包的 `figo check` 用到；重建全程没有规格。`figo check` 现在只判定重建出来的素材包 |
-| 研究笔记（原 `research/`）、过程计划和规格（原 `docs/superpowers/`） | 移出 main，留在 `experiments` 分支；只作背景 | 写于定位调整之前 |
+| The ablation ladder (five rungs: code, render, inspect, fill, ops) and fair cross-agent comparison | Deleted in M0, recoverable from git history | Ablation is no longer a research contribution |
+| paper2poster | Paused; the poster task's code was deleted in M1, recoverable from the M0 commit; a rewrite was designed on 2026-11-24 (§21) | Method figures first; the rewrite follows §21 and M11 |
+| Estimating positions from the source with no browser | Deleted in M1 | A browser is required; two sources of geometry would make check results inconsistent from one run to the next |
+| Open source and licenses | Not doing it | Personal use only |
+| Automatic memory (preferences) | Not doing it | Start with a hand-maintained favorites library and see how it goes |
+| Execution memory (RPent's three layers: repair, layout, paper) | Removed 2026-12-11, recoverable from git history | The paper flow stops after the blueprint, so the drawing session it hung on no longer runs, reconstruction never wired it up, and the auto-merge was never called; stay simple for now |
+| Mid-run course correction | Not in v1 | Conflicts with the fully autonomous principle; revisions replace it |
+| Claude Code plugin entry point | Not in v1 | pi is the only entry point since 2026-11-20 |
+| Dashboard (built in M2, `figo dashboard`) | Deleted 2026-11-20 | Only pi is used now; the other planner backends (Claude Code, Codex, DeepSeek Harness) and `figo mcp` were deleted the same day, not hidden behind a switch |
+| Chinese UI and Chinese labels | Not doing it | The product is all English |
+| Generated images as the final version | Not doing it | Bitmap, may misspell text, can't be edited; it is the blueprint, and the deliverable is the reconstructed, gated SVG |
+| The SVG route that laid out freely from the spec | Deleted 2026-11-16 | The layout is decided by the blueprint now; a generation failure errors out instead of falling back to pure code drawing |
+| The "content fills 90% of the canvas" gate | Deleted 2026-11-16 | Conflicts with "layout follows the blueprint"; replaced by a warning against the layout's content box |
+| The drawing session and visual review (`pipeline.draw`, `review.py`, `answer_review`) | Deleted 2026-12-14, recoverable from git history | `/figo-paper` stops after the blueprint and has no caller; editable SVG comes uniformly from reconstruction, which measures against the original image, with residual rounds after the gate |
+| The spec-driven SVG branch (spec coverage, aspect ratio, `implied` relations, formula checks, offset warnings against the layout; the spec branches in layout and compilation; `trace-blueprint`'s `with-a-spec.md`) | Deleted 2026-12-14, recoverable from git history | After the drawing session was deleted, only `figo check` on older packs used it; reconstruction has no spec at all. `figo check` now judges only reconstructed packs |
+| Research notes (the old `research/`), process plans and specs (the old `docs/superpowers/`) | Moved off main, kept on the `experiments` branch; background only | Written before the repositioning |
 
-## 20. 未决事项
+## 20. Open questions
 
-| 事项 | 什么时候定 |
+| Item | When decided |
 |---|---|
-| 内置风格的具体分类和名称 | M4 |
-| 中转站上 gpt-image 是否支持透明背景（不支持也能用，白底会被抠掉）；OCR 判定"有字"的阈值（现在是至少 2 个字符的词） | M5 真实运行 |
-| PPTX 的形状映射，以及和 SVG 渲染图比对的阈值 | M7 |
-| 中转站上 gpt-image 能否按任意尺寸出图、Gemini 能否经中转调用 | M3.5，用你的 key 实测 |
-| 从像素里测渐变和阴影 | M3.5 之后 |
-| 海报模板首批的具体拓扑（4–6 个）、各槽的容量合同数值、正文字号下限的换算 | M11 |
-| PaperQuiz 和 Paper2Poster 100 对数据上的回归 | M11 之后 |
+| The built-in styles' exact categories and names | M4 |
+| Whether gpt-image supports transparent backgrounds on the relay (it is usable either way, since white backgrounds get knocked out); the OCR threshold for "has text" (now a word of at least 2 characters) | M5 real run |
+| The PPTX shape mapping, and the threshold for comparing against the SVG render | M7 |
+| Whether gpt-image on the relay can output arbitrary sizes, and whether Gemini can be called through a relay | M3.5, tested with your key |
+| Measuring gradients and shadows from pixels | After M3.5 |
+| The first poster templates' exact topologies (4–6), the capacity contract values for each slot, the conversion of the body-text minimum size | M11 |
+| The regression on the 100 PaperQuiz and Paper2Poster pairs | After M11 |
 
-## 21. paper2poster（2026-11-24 定，M11，未排期）
+## 21. paper2poster (decided 2026-11-24, M11, unscheduled)
 
-现有做法的调研见 `experiments` 分支上的 `research/paper2poster-survey.md`。下面的决定是看完调研后和你逐条定的。2026-12-11 起代码在 `figo/poster/`：根目录放共用的素材包（`pack.py`）、规格、模板零件、测量和门槛，两个 agent 阶段各是一个子包（`brief/`、`fill/`），整条流程在 `pipeline.py`。
+The survey of existing approaches is `research/paper2poster-survey.md` on the `experiments` branch. The decisions below were made with you item by item after reading the survey. Since 2026-12-11 the code is in `figo/poster/`: the root holds the shared pack (`pack.py`), spec, template parts, measurement, and gate, and each of the two agent phases is a subpackage (`brief/`, `fill/`), with the whole flow in `pipeline.py`.
 
-### 21.1 借什么
+### 21.1 What we borrow
 
-没有一个现成系统能整套照搬，按下面三处来源组合：
+No existing system can be adopted wholesale, so this combines three sources:
 
-- **骨架用 Reel 的 paper2poster**：固定画布 HTML，浏览器量真实几何，`slack` 给出"哪一节、填充率、还差多少像素"。确定性的部分（`slack`、`polish`、`preflight`、`compose_poster`、`fit_logos`、`html2pptx`）尽量原样搬进 `figo/poster/`，只改接口，保留 MIT 出处说明；poppler 的调用改用 PyMuPDF。Reel 的 `SKILL.md` 不照搬：拆成 Figo 的分阶段技能（`figo/figure/skills/` 的格式），其中"必须达标"的规则挪进门槛，由程序判定。
-- **门槛的纪律学 PosterMELD 和 PosterVisor**：确定性检查没过，看图模型不能放行；修复预算用完记失败，不交付；版面容量在写规格时一次定好。
-- **防作弊学 RAP 的 CSS Safety Guard**：靠隐藏问题过检查的写法，门槛直接判失败。
+- **The skeleton is Reel's paper2poster**: fixed-canvas HTML, the browser measuring real geometry, and `slack` reporting "which section, its fill ratio, how many pixels short". The deterministic parts (`slack`, `polish`, `preflight`, `compose_poster`, `fit_logos`, `html2pptx`) move into `figo/poster/` as unchanged as possible, changing only the interface, with the MIT attribution kept; poppler calls become PyMuPDF. Reel's `SKILL.md` is not copied: it is split into Figo's per-phase skills (the `figo/figure/skills/` format), and the rules that "must pass" move into the gate, to be judged by the program.
+- **Gate discipline learned from PosterMELD and PosterVisor**: a vision model cannot override a failed deterministic check; exhausting the repair budget records a failure and delivers nothing; layout capacity is settled once, when the spec is written.
+- **Anti-cheating learned from RAP's CSS Safety Guard**: anything that hides a problem to pass a check fails the gate outright.
 
-不走的路：python-pptx 直接写 PPTX（本机量不到溢出），以及让看图模型当主要检测器（Paper2Poster、P2P、Any2Poster）。
+Approaches not taken: writing PPTX directly with python-pptx (overflow can't be measured locally), and letting a vision model be the main detector (Paper2Poster, P2P, Any2Poster).
 
-### 21.2 表示和产物
+### 21.2 Representation and artifacts
 
-- 海报骨架是固定画布 HTML/CSS，单独写一份表示契约（`docs/poster-representation.md`，M11 时写），不改 `docs/representation.md` 和 `figo/canvas/svg.py`。
-- 画布默认竖版 A0（33.1×46.8 in），可选横版 60×36 in。
-- **硬门槛只管 PDF/PNG**（浏览器量出的几何）。PPTX 由 HTML 的实测几何导出，只查结构是否对应；LibreOffice 渲染后逐块比对，差异记 warning，没装 LibreOffice 时跳过并写进报告。
+- The poster skeleton is fixed-canvas HTML/CSS, with a separate representation contract (`docs/poster-representation.md`, to be written at M11); `docs/representation.md` and `figo/canvas/svg.py` are not changed.
+- The canvas is portrait A0 by default (33.1×46.8 in), optionally landscape 60×36 in.
+- **The hard gate covers PDF/PNG only** (geometry measured by the browser). The PPTX is exported from the HTML's measured geometry and only checked for structural correspondence; after rendering with LibreOffice each block is compared, differences are recorded as warnings, and with LibreOffice missing the step is skipped and noted in the report.
 
-### 21.3 一次运行
+### 21.3 A run
 
-和方法图同一套流程，也是同一种和人交互的方式：人在前面把需求定清楚，中间全自动，结果出来后由人判定。海报单独一类素材包，放在 `packs/poster/<名字>/`，和方法图的 `packs/paper/` 分开。给论文时海报包自己抽取到 `input/`、`extracted/`；给已有的论文项目时，`extracted/` 链到项目的抽取结果，不重抽，项目里的 Figo 方法图也能选；每一步的结果记在包的 `pack.json`，中断后 `/figo-poster <海报包>` 从停下的那一步接着跑（2026-12-11 定）：
+The same flow as method figures, and the same way of working with a person: the person settles the requirements up front, the middle is fully autonomous, and the person judges the result. A poster is its own kind of pack, in `packs/poster/<name>/`, separate from method figures' `packs/paper/`. Given a paper, the poster pack extracts into `input/` and `extracted/` itself; given an existing paper project, `extracted/` links to the project's extraction without re-extracting, and the project's Figo method figure can be chosen too; each step's result is recorded in the pack's `pack.json`, and after an interruption `/figo-poster <poster pack>` continues from the step it stopped at (decided 2026-12-11):
 
-1. **入口**：`/figo-poster <论文>`，论文可以是 PDF、arXiv 编号、LaTeX 工程，或 `packs/paper/` 下已有的论文项目（复用它的抽取和方法图）。海报的图要从 PDF 页面上裁，所以没有 PDF 的输入（idea）直接拒绝。建包时把论文的图裁成 `figures/fig<N>.png`，项目里已有的 Figo 方法图（选定的蓝本）拷成 `figures/figo-<id>.png`，`figures/index.json` 写明每个文件是什么。以后可以在 pi 聊天里先把需求问清，写成 brief 交进来（照 `figure-brief`，以后做）。
-2. **澄清**：brief 阶段（`figo/poster/brief/`）agent 按 `poster-brief` 技能逐个 `ask_user`，只问论文回答不了的。
-   - 每次都问画布（`q-canvas`）：竖版 A0 或横版。会议指定的尺寸取更接近的朝向，记为假设。
-   - 项目里有 Figo 方法图时，必须问方法那一格用哪张（`q-method-figure`），见 §21.4。
-   - 按需问：一眼要传达的信息；论文里没有的链接（代码仓库、项目页）和单位 logo。
-   - 不问版面、颜色、字号，也不问论文里查得到的东西。
-3. **确认大纲并冻结**：agent 把要讲的内容写进 `notes/brief.md`，用 `confirm_brief` 给你确认（和方法图共用 `figo/tools/brief_tools.py`），再写 `poster_spec.json`（朝向、每张卡的论断、必须出现的数字、配哪张图）和 `header.json`（标题、作者、单位、会议、链接、logo、方法那一格的图和图注），调 `submit_spec`。程序检查：卡片正好是某个版式的那几张；每张卡至少一条论断；每个数字在论文正文里原样出现；图存在、只放一处、方法图不重复放进卡片；必问的问题问过（你提前结束提问时除外）；大纲确认过。通过后两份文件按哈希冻结，agent 不能再改。每节写多少字不在这一步定，见第 5 步。
-4. **定风格**：风格阶段（`figo/poster/style/`，agent 会话，2026-12-13 定）先算这个朝向有哪些方向：库里有至少 2 张海报的版式各算一个（竖版 `hero_band`、`columns`、`rows`；横版再加 `wide_center`）。每个方向检索 2–8 张同版式海报（按论文标题和论断检索，主题能缩小范围时再用），看图片和预读的分析，归纳它们共有的风格：调色板（hex 和用途）、卡片装饰、标题栏观感、文字密度、图的摆法。每一条都要写明哪几张海报有它，少于一组的半数就拒绝。归纳结果写进 `style.json`，海报图拷到 `style/<方向>/`；之后每个方向你用图片选择器选一张参考海报（或不要），也记在 `style.json`。竖版库只有 27 张，允许 2–4 张的小集合；某方向不足 2 张时，可以混同朝向的其它版式，并在风格里写明。库为空、没有可用方向或你跳过了这一步时，直接到下一步。
-5. **挑模板**：风格契约先映射到现有零件：调色板取最近的主题，卡片装饰取画它的那几种样式，标题栏观感取带或不带 logo 位的标题栏。程序按朝向和卡片挑出 4 种零件组合（宽的方法图才用竖版 `full`；没有 logo 就只用不带 logo 位的标题栏；有契约时只从匹配的零件里抽，匹配不到就回退全集并在预览里注明），把规格里的论断放进去渲染成预览，在 pi 里并排给你挑；你也可以选“Show another set”换一组。模板不是预先拼好的整页，而是四样零件组合（2026-12-11 定，`figo/poster/templates/`）：版式（竖版 `full`、`half`，横版 `full`、`half`、`3col`）× 样式 × 标题栏 × 配色，横版另有扫码区。每轮用轮次做种子，可复现；预览和各卡量出的容量记在 `previews/<轮>/`，选项标明跟着哪个方向的风格。选定后，程序按每张卡扣掉标题和图之后的面积算出字数区间，写进规格再冻结（`by: harness`），预览里放不下规格内容的卡会在选项里标出来（§21.8）。生图模型画海报蓝本再复刻（§10 那套）以后补，到时用同一批风格集合。
-6. **填充**：全自动，不开 `ask_user`；你只通过插话或 `/figo-stop` 介入。循环见 §21.7。填卡的提示里写上选定的方向、风格一句话和参考海报，agent 可以打开参考图，但模板和样式不能改。
-7. **收尾**：打印成 PDF，在对话里显示最终截图和结论。预算用完还没过就停下，标为 `needs_decision`，列出没达标的发现；再跑 `/figo-poster <海报包>` 会从当前卡片重新填充。PPTX 导出和报告这一版不做（M11 之后）；`decide` 采用也还没有。按卡片写意见、只重填那几张的修订放到第一版之后（相当于方法图 M6 的海报版）。
+1. **Entry**: `/figo-poster <paper>`, where the paper can be a PDF, an arXiv ID, a LaTeX project, or an existing paper project under `packs/paper/` (reusing its extraction and method figure). A poster's figures are cropped from PDF pages, so input with no PDF (an idea) is refused outright. At pack creation the paper's figures are cropped to `figures/fig<N>.png` and any Figo method figure in the project (the chosen blueprint) is copied to `figures/figo-<id>.png`, with `figures/index.json` saying what each file is. Later, requirements can be settled in the pi chat first and handed in as a brief (following `figure-brief`, later).
+2. **Clarification**: in the brief phase (`figo/poster/brief/`) the agent follows the `poster-brief` skill and calls `ask_user` one question at a time, asking only what the paper can't answer.
+   - Always ask about the canvas (`q-canvas`): portrait A0 or landscape. For a size a conference fixes, take the closer orientation and record it as an assumption.
+   - When the project has a Figo method figure, always ask which one fills the method cell (`q-method-figure`), see §21.4.
+   - Ask as needed: the one message to get across at a glance; links the paper doesn't have (code repository, project page) and institutional logos.
+   - Don't ask about layout, colors, or font sizes, nor anything the paper answers.
+3. **Confirm and freeze the outline**: the agent writes what it will say to `notes/brief.md` and shows it to you with `confirm_brief` (shared with method figures through `figo/tools/brief_tools.py`), then writes `poster_spec.json` (orientation, each card's claim, the numbers that must appear, which figure goes where) and `header.json` (title, authors, affiliations, venue, links, logos, the method cell's figure and caption), and calls `submit_spec`. The program checks: the cards are exactly those of some layout; each card has at least one claim; every number appears verbatim in the paper's body text; figures exist, are each placed once, and the method figure is not repeated into a card; the must-ask questions were asked (unless you ended the questioning early); the outline was confirmed. On success both files are frozen by hash and the agent can no longer change them. How many words each section gets is not decided here; see step 5.
+4. **Settle style**: the style phase (`figo/poster/style/`, an agent session, decided 2026-12-13) first works out which directions this orientation has: each layout with at least 2 posters in the library counts (portrait `hero_band`, `columns`, `rows`; landscape also `wide_center`). For each direction it retrieves 2–8 posters of the same layout (by paper title and claims, narrowing by topic when that helps), looks at the images and the pre-read analyses, and induces the style they share: palette (hex and roles), card decoration, header-bar look, text density, how figures are placed. Every item must name which posters have it, and fewer than half the set is refused. The result goes into `style.json` and the posters' images are copied to `style/<direction>/`; afterwards you pick one reference poster per direction with the image picker (or none), also recorded in `style.json`. The portrait library has only 27 posters, so a small set of 2–4 is allowed; when a direction has fewer than 2, other layouts of the same orientation may be mixed in, and the style says so. When the library is empty, no direction is usable, or you skip this step, it goes straight to the next one.
+5. **Pick a template**: the style contract is first mapped onto existing parts: the palette to the nearest theme, the card decoration to the styles that draw it, the header-bar look to a header bar with or without a logo slot. The program picks 4 part combinations by orientation and cards (portrait `full` only for wide method figures; header bars without a logo slot when there are no logos; with a contract, only from matching parts, falling back to the full set with a note in the preview when nothing matches), renders the spec's claims in them as previews, and shows them side by side in pi for you to pick; you can also choose "Show another set" for a different combination. A template is not a preassembled whole page but a combination of four parts (decided 2026-12-11, `figo/poster/templates/`): layout (portrait `full`, `half`; landscape `full`, `half`, `3col`) × style × header bar × palette, landscape also having a code-scan area. Each round is seeded with its turn number, so it is reproducible; the previews and each card's measured capacity are recorded in `previews/<round>/`, and options note which direction's style they follow. After you choose, the program computes each card's word range from the area left after its title and figure, writes it into the spec, and freezes the spec (`by: harness`); cards where the preview can't hold the spec's content are marked in the options (§21.8). Drawing a poster blueprint with the image model and reconstructing it (the §10 approach) comes later, and will use the same style sets.
+6. **Fill**: fully autonomous, with `ask_user` off; you step in only by interjecting or `/figo-stop`. The loop is §21.7. The filling prompt states the chosen direction, the style in one sentence, and the reference poster; the agent may open the reference image, but the template and the styles cannot be changed.
+7. **Wrap-up**: print to PDF and show the final screenshot and conclusion in the conversation. If the budget runs out before it passes, the run stops, marked `needs_decision`, listing the findings that fell short; running `/figo-poster <poster pack>` again refills from the current cards. PPTX export and the report are not in this version (after M11); `decide` adoption isn't either. Per-card revision comments that refill only those cards come after v1 (the poster counterpart of method figures' M6).
 
-附加物：做 logo 和二维码（Reel 的 `fit_logos`），不做旁白音频。包内只写真会用到的东西（2026-12-14 定）：模板引用的字体（不再整个 fonts/）、没有页面图（海报读正文和图，不读页面）、每轮修订只留卡片/参数/测量而海报图只留最后一轮、风格海报缩到长边 1600px；海报交付后删掉未选中方向的风格图，只留选中方向和参考图。
+Extras: logos and QR codes (Reel's `fit_logos`); no narration audio. A pack holds only what it will actually use (decided 2026-12-14): the fonts the template references (not the whole `figo/fonts/data/`), no page images (a poster reads body text and figures, not pages), each revision round keeping only cards, parameters, and measurements while poster images keep only the last round, and style posters shrunk to 1600 px on the long side; after a poster is delivered, the unchosen directions' style images are deleted, keeping only the chosen direction and its reference images.
 
-- **海报库** `<home>/library/poster/`（2026-12-13 建）：ICLR、ICML 2026 的 660 张会议海报，取自 paperdata（`experiments` 分支上的会议论文收集工具）的 `ccf-a-2026-additional-700`（方法图已删），存成长边 2400px 的 JPEG（原图 1.9GB，缩后约 490MB）。海报库不进 git（2026-12-14 定），随 `figo library export` 写出的数据集分发。每张记录论文、摘要、来源、原图尺寸，以及按图读出的标签：朝向（由尺寸定）、版式（`columns` 等宽多栏、`wide_center` 中间宽栏放主图、`hero_band` 通栏方法图带、`rows` 按行读、`other`，见 `figo/library/taxonomy.py`）、主栏数和主题。文件夹按 `<朝向>/<版式>/` 分，方便人翻；`index.json` 才是准的。`figo library poster import|label|analyze|list`（`figo/library/posters.py`）导入、用 `[[eval.judges]]` 打标签（每问 4 张拼成一张图，记版式、栏数、主题）、计数。每张另按 `read-poster` 技能（`figo/poster/skills/`）预读一次画法，整段 Markdown 存在 `analysis` 里（2026-12-13 定）：摘要是论文讲什么，海报蓝本借的是别人的设计，所以参考时读的是分析和原图，摘要只用于按主题检索和排除论文自己。海报风格阶段（第 4 步）按朝向和版式检索它、归纳风格；被画的这篇论文自己的海报永远不返回。
+- **Poster library** `<home>/library/poster/` (created 2026-12-13): 660 conference posters from ICLR and ICML 2026, taken from paperdata's (the conference-paper collection tool on the `experiments` branch) `ccf-a-2026-additional-700` (method figures already removed), stored as JPEGs 2400 px on the long side (1.9 GB original, about 490 MB shrunk). The poster library is not in git (decided 2026-12-14) and ships in the dataset `figo library export` writes. Each record holds the paper, abstract, source, and original size, plus labels read from the image: orientation (from the size), layout (`columns` equal-width columns, `wide_center` a wide center column holding the main figure, `hero_band` a full-width method-figure band, `rows` read row by row, `other`, see `figo/library/taxonomy.py`), main column count, and topic. Folders are split `<orientation>/<layout>/` for human browsing; `index.json` is the authoritative one. `figo library poster import|label|analyze|list` (`figo/library/posters.py`) imports, labels with `[[eval.judges]]` (4 posters per question composited into one image, recording layout, column count, and topic), and counts. Each poster is also pre-read once for how it is drawn, per the `read-poster` skill (`figo/poster/skills/`), with the whole Markdown stored in `analysis` (decided 2026-12-13): the abstract says what the paper is about, while a poster blueprint borrows someone else's design, so referencing reads the analysis and the original image, and the abstract only serves topic retrieval and excluding the paper itself. The poster style phase (step 4) retrieves by orientation and layout and induces style from the result; the paper being drawn never has its own poster returned.
 
-### 21.4 海报里的图
+### 21.4 Figures in a poster
 
-一律用论文自己的图，生成的图不进海报。图的来源放在 `figo/sources/`，方法图也用得上（同时补上 §6 精确裁图的待办）：
+Always the paper's own figures; generated images never go into a poster. Figure sources live in `figo/sources/` and are useful to method figures too (also closing §6's precise-crop to-do):
 
-1. 有 LaTeX 源码时，用源码里的图文件（现有的 `figo/sources/figures.py`）。
-2. 多个文件拼成的图，或者只有 PDF 时：看图模型在页面图上定框，照 Reel 的做法在页面上画红框、预览裁出的样子来核对；裁图的出处写进报告。
-3. 不另做 Reel 的 `figure_semantics` 那套给图分角色的分类器：写规格时 agent 给每张图分节、定角色，规格冻结后分配也就定了，规则只出现在一处。
-4. 方法那一格的图在 brief 阶段定：项目里有 Figo 方法图（选定的蓝本）时，必须问你用论文原图还是它；没有时 agent 从论文的图里挑，论文没有方法图就用最能说明方法的那张，并在问题或假设里写明。选定的图写进 `header.json` 的 `method_figure`，不能再放进别的卡片。
+1. With LaTeX source, use the source's image files (the existing `figo/sources/figures.py`).
+2. For a figure made of several files, or with PDF only: the vision model places a box on the page image, following Reel's approach of drawing a red box on the page and previewing the crop to check it; the crop's provenance goes into the report.
+3. Reel's `figure_semantics` classifier that assigns roles to figures is not rebuilt: when writing the spec the agent gives each figure a section and a role, and once the spec is frozen the assignment is fixed too, so the rule appears in one place only.
+4. The method cell's figure is settled in the brief phase: when the project has a Figo method figure (the chosen blueprint), you must be asked whether to use the paper's original or that one; when it doesn't, the agent picks from the paper's figures, using the one that best explains the method when the paper has no method figure, and saying so in the question or an assumption. The chosen figure goes into `header.json`'s `method_figure` and cannot be placed in any other card.
 
-### 21.5 硬门槛
+### 21.5 Hard gate
 
-阈值只写在 `figo/poster/` 的一个常量模块里，文档引用它，不另抄数字（Reel 的文档和代码不一致，见 §4）。
+Thresholds are written only in one constants module in `figo/poster/`; documents refer to it rather than copying numbers (Reel's docs and code disagreed, see §4).
 
-| 硬门槛（不过就不交付） | 只记 warning |
+| Hard gate (fail and nothing is delivered) | Warnings only |
 |---|---|
-| 超出画布；卡片重叠 | polish 的其他项 |
-| 任何一张卡不是 FULL：按卡片底部的空白判（2026-11-25 起，不再用 Reel 的填充率；矮卡片的 padding 让填充率永远到不了 0.90）。空白不超过一行字或内容区的 6% 为 FULL，墨迹伸进底部 padding 为 SPILLAGE，超出边框为 OVERFLOW，数值见 `limits.py` | PPTX 和 HTML 的渲染比对 |
-| 任何文字小于最小字号（A0 上 24 pt，`limits.MIN_TEXT_PX`） | 忠实性审查最后一轮仍未改掉的句子（§21.7） |
-| 图在卡片里至少一个方向不到 90% | |
-| 墨迹被设了 overflow 的元素截掉（按墨迹判，不按滚动尺寸） | |
-| 卡片内部两块墨迹之间的空白超过 1.2 行字高（2026-11-25 加：Sonnet 真跑时把段间距拉到上限，空白挪到了标题下面，底部空白的检查看不见；模板自己的间距最宽约 1.05 行，数值见 `limits.INNER_VOID_LINES`） | |
-| 规格里每条论断、每张必需的图都出现在海报上（用 `data-spec-id` 对上） | |
-| LaTeX 残留、占位文字、引用的图片文件不存在 | |
-| PDF 只有 1 页，尺寸和声明一致 | |
-| CSS 安全规则：用 `display:none`、`overflow:hidden`、`white-space:nowrap`、省略号、比模板原值小的字号来藏问题 | |
+| Outside the canvas; cards overlapping | the rest of polish's items |
+| Any card not FULL: judged by whitespace at the card's bottom (from 2026-11-25, no longer Reel's fill ratio; short cards' padding means the fill ratio never reaches 0.90). Whitespace of at most one line of text or 6% of the content area is FULL, ink reaching into the bottom padding is SPILLAGE, past the border is OVERFLOW, values in `limits.py` | the PPTX vs HTML render comparison |
+| Any text below the minimum size (24 pt on A0, `limits.MIN_TEXT_PX`) | sentences the faithfulness review still hasn't changed in its last round (§21.7) |
+| A figure less than 90% in at least one direction within its card | |
+| Ink clipped by an element with overflow set (judged by ink, not by scroll size) | |
+| Whitespace between two blocks of ink inside a card over 1.2 line heights (added 2026-11-25: in a real Sonnet run, paragraph gaps pushed to the limit moved the whitespace under the heading, where the bottom-whitespace check couldn't see it; the template's own widest spacing is about 1.05 lines, values in `limits.INNER_VOID_LINES`) | |
+| Every claim in the spec and every required figure appears on the poster (matched by `data-spec-id`) | |
+| LaTeX leftovers, placeholder text, referenced image files missing | |
+| The PDF is 1 page, with the declared size | |
+| CSS safety rules: hiding problems with `display:none`, `overflow:hidden`, `white-space:nowrap`, ellipsis, or a font size smaller than the template's own | |
 
-### 21.6 评测
+### 21.6 Evaluation
 
-海报的评测（请求级通过率，即失败的请求也算进分母的门槛通过率；PaperQuiz 和 Paper2Poster 100 对数据的回归以后再做）不在 main 上，留在 `experiments` 分支。
+Poster evaluation (request-level pass rate, i.e. a gate pass rate that counts failed requests in the denominator; the regression on the 100 PaperQuiz and Paper2Poster pairs comes later) is not on main; it is on the `experiments` branch.
 
-### 21.7 填充循环（2026-11-25 定，原型试验中）
+### 21.7 The fill loop (decided 2026-11-25, prototype under test)
 
-用方法图那套循环的骨架（改后自动采集、版本可回退、门槛不过不让停、轮数有上限），把 Reel 写在提示里的规则尽量改由程序执行：
+Using the method figures' loop skeleton (auto-capture after a change, restorable versions, the gate not letting the run stop, a cap on rounds), Reel's rules written into prompts move to program enforcement wherever possible:
 
-- **agent 改什么**：只写每张卡的内容片段 `cards/<id>.html`，只允许正文类标签和模板 CSS 里已有的 class，不允许内联样式。模板冻结，由 harness 拼成海报，所以"靠 CSS 藏问题"的路从根上堵死。卡片的数量和位置由模板固定，图分到哪一节由规格固定，agent 都不能动；某张卡怎么都填不满或塞不下就报出来，记为失败，建议换模板。
-- **连续手段**：`set_lever(target, lever, value)`，范围在 `figo/poster/limits.py`，越界直接拒绝。每张卡自己的两个：卡里那张图的高度（`figure_scale`）、段间距（`gap`）；整张海报共用一个：字号倍数（`font_scale`，target 写 `poster`，正文不低于最小字号）。字号原来按卡设，2026-11-25 改成全海报一个：046 真跑时 agent 把四张卡的字号都拉到上限 1.1 来撑满，相邻卡片的正文大小不一。不给 `min-height`。
-- **程序自动补小缺口**：离 FULL 差得不多（上限见 `limits.py`）就由程序调大段间距补上，并在反馈里写明；差得多的留给 agent 补内容。
-- **每次改完的反馈**：
-  - 所有发现，硬门槛的排前面；
-  - 每张没达标的卡：分档、填充率、差多少像素、空白落在哪个元素下面、一行字大约多高；
-  - 这张卡当前片段的原文；
-  - 问题卡片的放大截图。
-  - 整页截图（长边 2576 px，Opus 和 Sonnet 5 代都能看清正文）只在第一轮、agent 调 `render` 时和过门槛时给；`zoom` 工具看任意卡片或区域的原分辨率细节。
-- **防振荡**：记录每张卡历次的填充率；来回跨过 FULL 区间，或连续两次不往目标靠近，就在反馈里点名，只提醒不拦截。
-- **忠实性审查**（2026-11-25 加，`figo/poster/fill/review.py`）：选定模板时把论文正文 `paper.md` 拷进包里（只读），提示词要求卡片上每句话都出自它，加内容也只能从里面找。门槛通过、agent 要停的时候，用规划器的 consult（pi 里一个没有工具的新会话，和重建的残差轮同一套 `critique()` 机制）把 `paper.md` 和所有卡片的纯文本发过去，让它逐条列出论文不支持的说法；有就退回给 agent 改，改完要重新过门槛。同一状态只审一次，最多审 2 轮，结果记在 `faithfulness.json`，会话结果里也带上。审查失败或没有 consult 就跳过。起因：046 为了凑字数写了论文里没有的 "less memory traffic"。
-- **技能**：`poster-fill`（差多少像素时补内容还是用手段、怎么判断死锁）和 `poster-writing`（海报文字怎么写），两者分开；程序已强制的规则不写进技能。
+- **What the agent writes**: only each card's content fragment `cards/<id>.html`, with only body-text tags and classes already present in the template CSS, and no inline styles. The template is frozen and the harness assembles the poster, so "hide the problem in CSS" is closed off at the root. The card count and positions are fixed by the template and which section a figure goes to is fixed by the spec, and the agent can change neither; if a card simply can't be filled or can't fit, say so and record a failure with a suggestion to change templates.
+- **Continuous levers**: `set_lever(target, lever, value)`, with ranges in `figo/poster/limits.py` and out-of-range values refused outright. Two per card: the height of that card's figure (`figure_scale`) and the paragraph gap (`gap`); one for the whole poster: the font-size multiplier (`font_scale`, with target `poster`, and body text no smaller than the minimum size). Font size used to be per card and became one for the whole poster on 2026-11-25: in real run 046 the agent pushed all four cards' font size to the 1.1 ceiling to fill them, and adjacent cards ended up with body text of different sizes. No `min-height` is given.
+- **The program closes small shortfalls itself**: when the distance to FULL is small (ceiling in `limits.py`), the program increases the paragraph gap to close it and says so in the feedback; larger shortfalls are left to the agent to fill with content.
+- **Feedback after every change**:
+  - all findings, hard-gate ones first;
+  - each card that falls short: its band, fill ratio, pixels short, which element the whitespace sits under, and roughly how tall one line of text is;
+  - the current text of that card's fragment;
+  - a zoomed screenshot of the problem card.
+  - a full-page screenshot (2576 px on the long side; both the Opus and Sonnet 5 generations can read body text) only in the first round, when the agent calls `render`, and when the gate passes; the `zoom` tool shows any card or region at native resolution.
+- **Anti-oscillation**: each card's fill-ratio history is recorded; crossing back and forth over the FULL band, or two consecutive moves that don't get closer to the target, is named in the feedback — a reminder only, never a block.
+- **Faithfulness review** (added 2026-11-25, `figo/poster/fill/review.py`): when the template is chosen, the paper's body text `paper.md` is copied into the pack (read-only), and the prompt requires every sentence on a card to come from it, with any added content also taken only from there. When the gate passes and the agent wants to stop, the planner's consult (a fresh pi session with no tools, the same `critique()` mechanism as reconstruction's residual rounds) is sent `paper.md` and the plain text of all cards, and lists any statement the paper doesn't support; if there is one, it goes back to the agent to fix, and the gate must pass again afterwards. The same state is reviewed once, at most 2 rounds, with results in `faithfulness.json` and included in the session result. If the review fails or there is no consult, it is skipped. Origin: 046 wrote "less memory traffic", which the paper doesn't say, to make up word count.
+- **Skills**: `poster-fill` (whether to add content or pull a lever when short of pixels, and how to spot a deadlock) and `poster-writing` (how to write poster text), kept separate; rules the program already enforces are not written into skills.
 
-### 21.8 三篇论文的真跑结论（2026-11-25）
+### 21.8 Conclusions from three real runs (2026-11-25)
 
-用 Sonnet 5.5 在 pi 里跑了 Paper2Poster 的 057、035、046 三篇（规格和初始片段由人按论文手写，模板是 Reel 的竖版 A0）。修好模板后三篇都通过：057 用 17 轮、$0.79；035 用 19 轮、$0.93；046 用 12 轮、$0.65。过程中定下的事：
+Sonnet 5.5 ran Paper2Poster's 057, 035, and 046 in pi (specs and initial fragments hand-written from the papers, with Reel's portrait A0 template). After the template was fixed, all three passed: 057 in 17 rounds and $0.79; 035 in 19 rounds and $0.93; 046 in 12 rounds and $0.65. What was settled along the way:
 
-- **容量要在挑模板时对上**：035 和 046 第一次都卡在 Headline Numbers 上。最下面一行三张卡共用一个高度，旁边两张文字多，把这一行撑高了，而规格只给 Headline 15–60 个词：加字超出规格，拉间距又会被"卡片中间空白"抓住。试过让卡里的数字方块按卡片高度伸展，门槛是过了，但方块里面大半是空的底色，等于换一种方式撑满，已撤回。决定：规格冻结的是"讲什么"（论断、数字、图）；每张卡的字数区间等选定模板后，按那张卡的面积来定。模板要给每张卡标出容量，第 5 步的预览同时检查规格的内容放不放得下（M11）。
-- **Reel 模板修了三处**（2026-12-11 随零件整理进 `figo/poster/templates/`，改动清单见那里的 README；同时去掉 KaTeX 的 CDN 引用；正文原来用系统的 Arial（Linux 上落到系统里顶替它的字体，换机器字形就变），2026-11-25 改成随运行目录携带的 TeX Gyre Termes（`fonts/` 里的 TrueType，和方法图同一种衬线体），同样内容比 Arial 窄，每张卡要多写一些才满；字体在选定模板时由 `figo/poster/pack.py` 拷进包里）：`@page` 改成 px；Headline 小方块的固定高度和 `overflow: hidden` 去掉，不再截字；`fit()` 给卡片里的图设的 90% 宽度下限，原来在扣图注之前算，带图注的宽图因此只有 75–79%，改成先扣图注、下限 91%。
-- **带底色的方块算墨迹**（卡片自身的背景除外）：底色或渐变铺到哪里，眼睛就看到内容到哪里。
-- **已处理，待真跑确认**：agent 倾向先用手段撑（046 把四张卡的字号拉到上限 1.1 倍）→ 字号改成全海报一个手段；为了凑满字数写出论文里没有的话（"less memory traffic"）→ 运行目录带论文正文，门槛过后加忠实性审查（§21.7）。
+- **Capacity has to line up when the template is picked**: 035 and 046 both got stuck on Headline Numbers the first time. The bottom row's three cards share one height, and the two beside it had more text and pushed the row taller, while the spec gave Headline only 15–60 words: adding words exceeds the spec, and pulling the gap gets caught by "whitespace in the middle of the card". Making the number blocks inside the card stretch to the card height was tried; the gate passed, but most of each block was empty background — filling the space another way — so it was withdrawn. Decision: the frozen spec is "what to say" (claims, numbers, figures); each card's word range is set from that card's area once the template is chosen. Templates must mark each card's capacity, and step 5's preview also checks whether the spec's content fits (M11).
+- **Three fixes to Reel's template** (moved into `figo/poster/templates/` with the parts consolidation on 2026-12-11, with the change list in its README; the KaTeX CDN reference was removed at the same time; body text used to be the system Arial (on Linux falling back to whatever font the system substitutes, so glyphs changed between machines), changed 2026-11-25 to TeX Gyre Termes carried with the run directory (the TrueType in `figo/fonts/data/`, the same serif as method figures), narrower than Arial for the same content so each card needs more text to fill; fonts are copied into the pack by `figo/poster/pack.py` when the template is chosen): `@page` changed to px; the Headline small block's fixed height and `overflow: hidden` removed, so text is no longer clipped; `fit()`'s 90% width floor for a card's figure used to be computed before subtracting the caption, so wide figures with captions got only 75–79%, and now the caption is subtracted first with a 91% floor.
+- **Tinted blocks count as ink** (except a card's own background): content extends as far as the tint or gradient is laid down.
+- **Handled, pending confirmation in a real run**: the agent prefers pulling levers first (046 pushed all four cards' font size to the 1.1 ceiling) → font size became a single poster-wide lever; writing words the paper doesn't have to pad the word count ("less memory traffic") → the run directory carries the paper's body text, and a faithfulness review follows the gate (§21.7).

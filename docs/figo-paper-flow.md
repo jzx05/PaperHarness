@@ -1,218 +1,218 @@
-# `/figo-paper` 全链路
+# `/figo-paper` end to end
 
-本文把 `/figo-paper` 从敲下命令到交付蓝本和报告的每一步串起来：谁调用谁、agent 能用哪些工具、依赖什么、每一步往 pack 里写了什么。它是总览，细节在各专题文档里，这里只链接，不重复：
+This doc strings together every step of `/figo-paper` from the typed command to the delivered blueprint and report: who calls whom, which tools the agent has, what each step depends on, and what each step writes into the pack. It is an overview; the details live in the topic docs, linked here and not repeated:
 
-- pi 扩展与协议：[pi.md](pi.md)；planner 与三条强制规则：[agents.md](agents.md)
-- 分层、状态机、契约：[architecture.md](architecture.md)；决策理由：[design.md](design.md)
-- 表示契约：[representation.md](representation.md)；转 SVG 与编辑：[edit.md](edit.md)
-- 技能：[skills.md](skills.md)；检索：[retrieval.md](retrieval.md)；字体与公式：[fonts.md](fonts.md)
+- the pi extension and the protocol: [pi.md](pi.md); the planner and its three enforced rules: [agents.md](agents.md)
+- layering, the state machine, the contract: [architecture.md](architecture.md); the decisions behind them: [design.md](design.md)
+- the representation contract: [representation.md](representation.md); SVG and editing: [edit.md](edit.md)
+- skills: [skills.md](skills.md); retrieval: [retrieval.md](retrieval.md); fonts and formulas: [fonts.md](fonts.md)
 
-> **2026-11-26 调整：** `/figo-paper` 现在停在选定的 blueprint，`result.status` 是 `blueprint_ready`，只写蓝本报告，不再运行 draw、视觉评审或 SVG/PDF/draw.io 交付。paper 项目在 `packs/paper/<paper>/`，里面有 `project.json`、共享的 `input/` 和 `extracted/`，以及 `figures/fig-method/`。可编辑 SVG 统一由 `/figo-edit <project>` 的 `reconstruct` 生成，自动读取 `context/`；那条路径的门槛、精修和导出见 [edit.md](edit.md)。
+> **Change of 2026-11-26:** `/figo-paper` now stops at the chosen blueprint; `result.status` is `blueprint_ready`, and it writes only the blueprint report, no longer running draw, the visual review, or the SVG/PDF/draw.io delivery. A paper project lives in `packs/paper/<paper>/`, holding `project.json`, a shared `input/` and `extracted/`, and `figures/fig-method/`. Editable SVG now always comes from `/figo-edit <project>`'s `reconstruct`, which reads `context/` on its own; that path's gate, refinement and exports are in [edit.md](edit.md).
 
-本文以代码为准（2026-11-26 对照 `figo/`、`pi/figo/`）。M3.5（图像模型 blueprint）和 M4（风格与视觉评审）已实现；paper 线只用 M3.5 和风格输入，视觉评审留给旧 draw 路径和 `reconstruct`。
+This doc follows the code (checked against `figo/` and `pi/figo/` on 2026-11-26). M3.5 (the image-model blueprint) and M4 (style and visual review) are implemented; the paper route uses only M3.5 and the style inputs, and the visual review is left to the old draw path and to `reconstruct`.
 
-## 1. 总览
+## 1. Overview
 
 ```mermaid
 flowchart TD
-    U["/figo-paper (pi)"] --> X["pi/figo/index.ts: 启动 figo 子进程<br/>figo new|resume"]
-    X <-->|JSON-lines (fd 1 复制出的协议通道)| P["figo/planner/pi.py"]
+    U["/figo-paper (pi)"] --> X["pi/figo/index.ts: starts the figo child process<br/>figo new|resume"]
+    X <-->|JSON-lines (protocol channel copied from fd 1)| P["figo/planner/pi.py"]
     P --> R["figo/figure/pipeline.py: run()"]
-    R --> A["A 建项目、figure pack 与抽取"]
-    A --> B["B spec 会话 + 澄清 (agent)"]
-    B -->|spec 冻结| C["C style 会话 (agent, 可选)"]
-    C --> D["D blueprint 候选与选择 (harness + 用户)"]
-    D --> E["E 蓝本交付: report.md，status = blueprint_ready"]
-    E -.->|之后由用户运行| F["/figo-edit <project>: reconstruct → 可编辑 SVG"]
+    R --> A["A project, figure pack and extraction"]
+    A --> B["B spec session + clarification (agent)"]
+    B -->|spec frozen| C["C style session (agent, optional)"]
+    C --> D["D blueprint candidates and the choice (harness + user)"]
+    D --> E["E blueprint delivery: report.md, status = blueprint_ready"]
+    E -.->|run by the user afterwards| F["/figo-edit <project>: reconstruct → editable SVG"]
 ```
 
-`pipeline.run(pack, agent, renderer, stop_after_spec, stop_after_style, events, images)` 按顺序执行：准备、spec 会话、style 会话（可选）、每个方向选参考图、`make_blueprint`、`deliver_blueprint`。阶段事件是 `prepare, spec, style, blueprint, deliver`。paper 线没有 draw 会话。
+`pipeline.run(pack, agent, renderer, stop_after_spec, stop_after_style, events, images)` runs in order: prepare, the spec session, the style session (optional), the reference-image choice for each direction, `make_blueprint`, `deliver_blueprint`. The stage events are `prepare, spec, style, blueprint, deliver`. The paper route has no draw session.
 
-`run` 在 spec 没冻结、`stop_after_spec`、style 未集齐每个方向、`stop_after_style` 或没有选出蓝本时提前返回；其余情况在 `deliver_blueprint` 后返回 `blueprint_ready`。
+`run` returns early when the spec is not frozen, on `stop_after_spec`, when the style is not complete for every direction, on `stop_after_style`, or when no blueprint was chosen; otherwise it returns `blueprint_ready` after `deliver_blueprint`.
 
-两个 agent 会话（spec、style）各是一次 `run_session`（`figo/session/runner.py`），在 pi 里各占一个 pi 会话，每次的提示词、工具清单和转录写进 `.figo/runs/<时间>-<phase>/`。blueprint 和交付是 harness 自己做的，没有 agent。`spec` 和 `style` 的 `finish` 不是成功标准：spec 要冻结，style 要覆盖每个方向；蓝本要由用户选定或按推荐选出。
+The two agent sessions (spec, style) are each one `run_session` (`figo/session/runner.py`) and each takes one pi session in pi, with its prompt, tool list and transcript written to `.figo/runs/<time>-<phase>/`. The blueprint and the delivery are done by the harness, with no agent. `finish` in `spec` and `style` is not the success criterion: the spec must be frozen, the style must cover every direction, and the blueprint must be chosen by the user or picked by recommendation.
 
-## 2. 入口：pi 扩展（`pi/figo/`）
+## 2. Entry: the pi extension (`pi/figo/`)
 
-| 文件 | 作用 |
+| File | Job |
 | --- | --- |
-| `index.ts` | 注册 `figo-paper`、`figo-edit`、`figo-poster`、`figo-ask`、`figo-stop` 等启动和控制任务的命令 |
-| `task.ts` | 任务本身：figo 子进程的请求和通知、注册工具、状态行、标题、通知 |
-| `rules.ts` | 挂 pi 事件钩子：guard、after_edit、before_stop，按 phase 换系统提示和上下文 |
-| `pack-commands.ts` | `figo-status`、`figo-view`、`figo-export`、`figo-revise`、`figo-history` |
-| `bridge.ts` | 以管道 stdio 启动 figo 子进程，收发 JSON-lines |
-| `phase.ts` | 一个 phase 的状态：开始时间、花费、能否结束 |
-| `ui.ts` / `side.ts` | 对话框、侧问 |
-| `commands.ts` / `catalog.ts` | 由 `figo commands` 生成 `/figo-<group>`，以及模型用的 `figo_command` 工具 |
-| `jobs.ts` | 后台任务 |
+| `index.ts` | Registers the commands that start and control a task: `figo-paper`, `figo-edit`, `figo-poster`, `figo-ask`, `figo-stop` and so on |
+| `task.ts` | The task itself: requests and notifications for the figo child process, registering tools, the status line, the title, notifications |
+| `rules.ts` | Hooks pi's events: guard, after_edit, before_stop; swaps the system prompt and the context by phase |
+| `pack-commands.ts` | `figo-status`, `figo-view`, `figo-export`, `figo-revise`, `figo-history` |
+| `bridge.ts` | Starts the figo child process over piped stdio and exchanges JSON-lines |
+| `phase.ts` | One phase's state: start time, cost, whether it can end |
+| `ui.ts` / `side.ts` | Dialogs, side questions |
+| `commands.ts` / `catalog.ts` | Generates `/figo-<group>` from `figo commands`, and the `figo_command` tool the model uses |
+| `jobs.ts` | Background jobs |
 
-`/figo-paper` 的分支：
+`/figo-paper`'s branches:
 
-1. 无参数：`pickInput`，选一个已有 pack 续跑，或输入论文 / 想法。
-2. 参数是含 `pack.json` 的 figure pack 目录：先切到 `pack.json` 里记录的 `pi_session`，再运行 `figo resume <path>`。
-3. 其他：`figo new <input> [选项]`。输入可以是已有项目根（含 `project.json`）加 `--figure "名称"`，这时给项目加一张图，而不是新开项目。
+1. No argument: `pickInput`, to resume an existing pack or type a paper or an idea.
+2. The argument is a figure pack directory holding `pack.json`: switch to the `pi_session` recorded in `pack.json`, then run `figo resume <path>`.
+3. Anything else: `figo new <input> [options]`. The input may be an existing project root (holding `project.json`) plus `--figure "name"`, which adds a figure to that project instead of starting a new project.
 
-项目根（含 `project.json`、没有 `pack.json`）不是 `/figo-paper` 的续跑输入；蓝本做完后用 `/figo-edit <project>`。加第二张图用 `/figo-paper packs/paper/<项目> --figure "名称"`，复用项目根的论文和 `extracted/`。`/figo-status`、`/figo-view` 等选择器用的 `choosePack` 接受项目根，并会转到它的当前 figure。
+A project root (holding `project.json`, no `pack.json`) is not a resume input for `/figo-paper`; once the blueprint is done, use `/figo-edit <project>`. Add a second figure with `/figo-paper packs/paper/<project> --figure "name"`, which reuses the project root's paper and `extracted/`. Selectors such as `/figo-status` and `/figo-view` use `choosePack`, which accepts a project root and moves to its current figure.
 
-figo 可执行文件的查找顺序：环境变量 `FIGO_BIN`，`.venv/bin/figo`，PATH 里的 `figo`。pi 固定 1.6.0，`figo doctor` 会检查版本。
+The figo binary is looked up in this order: the `FIGO_BIN` environment variable, `.venv/bin/figo`, then `figo` on PATH. pi is pinned at 1.6.0, and `figo doctor` checks the version.
 
-pi 事件和它们做的事：
+pi's events and what they do:
 
-| pi 事件 | 作用 |
+| pi event | What it does |
 | --- | --- |
-| `before_agent_start` | 换成该 phase 的系统提示 |
-| `context` | 只保留当前 phase 的消息 |
-| `tool_call` | 调 figo 的 `guard`，按路径策略放行或拒绝读写 |
-| `tool_result` | 调 `after_edit`：pi 自己的写/改产物后重新捕获（draw/reconstruct 路径） |
-| `agent_before_settle` | 调 `before_stop`：硬门没过就把发现退回给 agent（draw/reconstruct 路径） |
-| `agent_settled` | 结束 phase |
-| `session_start` / `session_shutdown` | 暂停与续跑（`figo-task` 条目） |
+| `before_agent_start` | Swaps in that phase's system prompt |
+| `context` | Keeps only the current phase's messages |
+| `tool_call` | Calls figo's `guard`, which allows or denies reads and writes by the path policy |
+| `tool_result` | Calls `after_edit`: recapture after pi's own writes and edits (the draw/reconstruct path) |
+| `agent_before_settle` | Calls `before_stop`: hands the findings back to the agent when the hard gate fails (the draw/reconstruct path) |
+| `agent_settled` | Ends the phase |
+| `session_start` / `session_shutdown` | Pause and resume (the `figo-task` entry) |
 
-扩展用 `setActiveTools` 只启用该 phase 的 figo 工具，加上 pi 自带的 `read / ls / find / grep / write / edit`，并把每个 figo 工具以 figo 给的 JSON Schema 注册成 pi 工具。
+The extension uses `setActiveTools` to enable only that phase's figo tools, plus pi's own `read / ls / find / grep / write / edit`, and registers each figo tool as a pi tool with the JSON Schema figo supplies.
 
-## 3. Python 侧与协议（`figo/planner/pi.py`）
+## 3. The Python side and the protocol (`figo/planner/pi.py`)
 
-CLI 入口是 `figo/cli/groups/figure.py` 的 `_run`。它在 stdin 是终端时被拒绝（这几个命令只能作为 pi 的子进程运行）。
+The CLI entry is `_run` in `figo/cli/groups/figure.py`. It is refused when stdin is a terminal (these commands can only run as a child process of pi).
 
-线格式：每行一个 JSON。请求 `{"id","method","params"}`，回复 `{"id","result"}` 或 `{"id","error"}`；通知 `{"method","params"}`。`connect()` 把 fd 1 复制出来当协议通道，再把 fd 1 指向 stderr，这样误打印的内容不会破坏协议流。
+Wire format: one JSON per line. A request is `{"id","method","params"}`, a reply `{"id","result"}` or `{"id","error"}`; a notification is `{"method","params"}`. `connect()` copies fd 1 out as the protocol channel and then points fd 1 at stderr, so anything printed by accident cannot corrupt the protocol stream.
 
-figo → pi：
+figo → pi:
 
-| 方法 | 内容 |
+| Method | Contents |
 | --- | --- |
-| `session`（请求） | `phase, cwd, system_prompt, user_message, allow_bash, tools[{name,description,input_schema}]`；回复是统计（模型、轮数、费用、`session_file`、错误），在 agent 停下且硬门允许后才返回 |
-| `ask`（请求） | 一个 `Question`；回复 `{"option":i,"default":bool}` 或 `{"text"}`；由 `BridgeAsker` 实现 |
-| `consult`（请求） | `{prompt, files[{name, base64}]}`；pi 当前选中的模型回一段文字；`/figo-edit` 的看图门槛用它，paper 线不用 |
-| `event`（通知） | `stage, drawing, candidate, candidates, blueprint, session, result` |
-| `summary`（通知） | 运行结束的摘要 |
+| `session` (request) | `phase, cwd, system_prompt, user_message, allow_bash, tools[{name,description,input_schema}]`; the reply is the statistics (model, turns, cost, `session_file`, error), returned only once the agent has stopped and the hard gate allows it |
+| `ask` (request) | One `Question`; the reply is `{"option":i,"default":bool}` or `{"text"}`; implemented by `BridgeAsker` |
+| `consult` (request) | `{prompt, files[{name, base64}]}`; the model currently selected in pi answers with a passage of text; `/figo-edit`'s image gate uses it, the paper route does not |
+| `event` (notification) | `stage, drawing, candidate, candidates, blueprint, session, result` |
+| `summary` (notification) | The summary of a finished run |
 
-pi → figo（仅会话期间，由 `_handlers(toolkit)` 应答）：`call_tool`（`toolkit.execute_tool`）、`guard`（`guard_read` / `guard_edit`）、`after_edit`（`toolkit.after_edit`）、`before_stop`（`toolkit.before_stop`）。
+pi → figo (only during a session, answered by `_handlers(toolkit)`): `call_tool` (`toolkit.execute_tool`), `guard` (`guard_read` / `guard_edit`), `after_edit` (`toolkit.after_edit`), `before_stop` (`toolkit.before_stop`).
 
-planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `PiPlanner`，没有注册表。共享运行时在 `figo/planner/transcript.py`（`recorded_session`）。
+There is only one planner, `pi` (`figo/planner/pi.py`); `build_planner` constructs `PiPlanner` directly, with no registry. The shared runtime is in `figo/planner/transcript.py` (`recorded_session`).
 
-## 4. 各阶段
+## 4. The stages
 
-### A. 建项目、figure pack 与抽取
+### A. Project, figure pack and extraction
 
-- 代码：`pipeline.create_pack`、`_extract`；`figo/figure/pack.py`（`Project`、`Pack`、路径、冻结、历史）；`figo/sources/`（`inputs.py` 的 `classify_input`，`acquire.py`，`arxiv.py`，`paper.py`，`latex.py`，`latex_pack.py`，`tex_project.py`，`authors.py`，`figures.py`）。
-- agent 工具：无，全是 harness。
-- 依赖：PyMuPDF 和 pymupdf4llm（`pdf` extra，PDF 文本、页图、遮罩），pylatexenc（`latex` extra，LaTeX 章节、公式、作者），httpx（arXiv），Playwright/Chromium（把 LaTeX 里的图渲染进 `extracted/figures`）。
-- 过程：先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有项目目录，不留残缺），再在 `packs/paper/` 下新建 `packs/paper/<paper-slug>/`，写 `project.json`，创建项目根的 `input/`、`extracted/`，并在 `figures/fig-method/` 建第一张图的 pack。PDF 按章节抽出文字，每页渲染成图片，写入项目根的 `extracted/`；遮挡运行（`figo new --mask`）先把被遮的区域（例如论文自己的方法图）从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（遮挡运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
-- 写入：项目根的 `project.json`、`input/paper.pdf` 或 `idea.md`、`extracted/{sections.json, paper.md, pages/pNN.png, figures/figNN.png}`；当前 figure 的 `input/sketch.png`、`input/brief.json`、`references/`（`--ref`）和 `pack.json`（里面的 `project` 指向项目根）。遮挡运行会先把被遮的区域从 PDF 里遮掉再入 pack。
-- 项目根的论文和抽取由所有 figure 共享；figure pack 的 `extracted/` 是指向项目根 `extracted/` 的符号链接，`input/` 只放这张图自己的 sketch 和 brief。
-- 加第二张图：`add_figure(project, figure=...)` 读取项目根已有的 `sections.json`，不重新获取或抽取，只新建 `figures/fig-<slug>/`；`figure_id` 冲突时加数字后缀。新 figure 成为项目当前 figure。
-- 带 `--spec` 时 `adopt_user_spec` 立刻冻结用户给的 spec，不跑 spec 会话。
+- Code: `pipeline.create_pack`, `_extract`; `figo/figure/pack.py` (`Project`, `Pack`, paths, freezing, history); `figo/sources/` (`classify_input` in `inputs.py`, `acquire.py`, `arxiv.py`, `paper.py`, `latex.py`, `latex_pack.py`, `tex_project.py`, `authors.py`, `figures.py`).
+- Agent tools: none; all harness.
+- Dependencies: PyMuPDF and pymupdf4llm (the `pdf` extra: PDF text, page images, masking), pylatexenc (the `latex` extra: LaTeX sections, formulas, authors), httpx (arXiv), Playwright/Chromium (rendering LaTeX's figures into `extracted/figures`).
+- Process: first decide what the input is and read it through (the download, the unpacking and the LaTeX parsing all happen here; on failure there is no project directory yet, so nothing half-made is left behind), then create `packs/paper/<paper-slug>/` under `packs/paper/`, write `project.json`, create the project root's `input/` and `extracted/`, and create the first figure's pack at `figures/fig-method/`. A PDF has its text extracted by section and each page rendered to an image, both written to the project root's `extracted/`; a masking run (`figo new --mask`) first deletes the masked regions (the paper's own method figure, say) from the PDF (text, images and lines together), and the pack keeps only the masked copy. A LaTeX project (and an arXiv paper whose source is available) takes its text from LaTeX, keeps math as `$...$`, and renders each figure into `extracted/figures/` (except in a masking run); without a PDF it has no page images. Extraction happens once and is frozen afterwards.
+- Writes: the project root's `project.json`, `input/paper.pdf` or `idea.md`, `extracted/{sections.json, paper.md, pages/pNN.png, figures/figNN.png}`; the current figure's `input/sketch.png`, `input/brief.json`, `references/` (`--ref`) and `pack.json` (whose `project` points at the project root). A masking run masks the regions out of the PDF before it goes into the pack.
+- The project root's paper and extraction are shared by all its figures; a figure pack's `extracted/` is a symlink to the project root's `extracted/`, and its `input/` holds only this figure's own sketch and brief.
+- Adding a second figure: `add_figure(project, figure=...)` reads the `sections.json` the project root already has, without fetching or extracting again, and only creates `figures/fig-<slug>/`; on a `figure_id` collision it appends a number. The new figure becomes the project's current figure.
+- With `--spec`, `adopt_user_spec` freezes the spec the user supplied at once, and the spec session does not run.
 
-### B. spec 会话与澄清
+### B. The spec session and clarification
 
-- 代码：`figo/figure/spec_tools.py`（`SpecTools`）、`spec.py`（`FigureSpec`）、`figo/ask.py`（`Question`、`Answer`、`Brief`、`Asker`、`DefaultAsker`）、`prompts.py`（`spec_prompts`）、`figo/skills/__init__.py`。
-- 工具（以注册为准）：
-  - 论文：`paper_outline`、`read_paper`（`sources/paper.py`）
-  - 文件：`read_text_file`、`write_text_file`、`list_dir`、`view_image`（`tools/file_tools.py`，由 `Toolkit` 基类加入）
-  - `read_skill`、`finish`
+- Code: `figo/figure/spec_tools.py` (`SpecTools`), `spec.py` (`FigureSpec`), `figo/ask.py` (`Question`, `Answer`, `Brief`, `Asker`, `DefaultAsker`), `prompts.py` (`spec_prompts`), `figo/skills/__init__.py`.
+- Tools (as registered):
+  - Paper: `paper_outline`, `read_paper` (`sources/paper.py`)
+  - Files: `read_text_file`, `write_text_file`, `list_dir`, `view_image` (`tools/file_tools.py`, added by the `Toolkit` base class)
+  - `read_skill`, `finish`
   - `submit_spec`
-  - `use_paper_figure`：仅 `--sketch-figure`
-  - `ask_user`、`confirm_brief`：仅存在 asker 时（没有 `--no-ask`）
-- 技能（本阶段列出）：`intent`、`image-prompt`、四个 `layout-*`、四个 `style-*`。
-- 输入：论文章节与页图、草图、`ImageSettings`（spec 要为每个版式方向写图像提示）。
-- 写入：`notes/questions.json`（agent 写）；`input/brief.json`（每答一题追加，续跑从第一个未答的开始）；`notes/brief.md`（用户确认的摘要）；`figure_spec.json`（冻结后只读，哈希记进 `pack.json`）。
-- `stop_after_spec`：运行在此暂停（`spec_ready`），用户可改 spec，`resume` 时采纳；采纳改动过的 spec 会删除 figure 的 blueprint、layout 和 `figure.svg`（编辑包里的旧重建产物不会自动删除）。
-- 门：spec 冻结即通过（`SpecTools.verdict`）；冻结后 `pack.status` 为 `spec_ready`。
+  - `use_paper_figure`: only with `--sketch-figure`
+  - `ask_user`, `confirm_brief`: only when an asker exists (no `--no-ask`)
+- Skills (listed in this phase): `intent`, `image-prompt`, the four `layout-*`, the four `style-*`.
+- Input: the paper's sections and page images, the sketch, `ImageSettings` (the spec must write an image prompt for every layout direction).
+- Writes: `notes/questions.json` (written by the agent); `input/brief.json` (appended to per answered question, with a resume starting from the first unanswered one); `notes/brief.md` (the summary the user confirmed); `figure_spec.json` (read-only once frozen, with its hash recorded in `pack.json`).
+- `stop_after_spec`: the run pauses here (`spec_ready`), the user may change the spec, and `resume` adopts it; adopting a changed spec deletes the figure's blueprint, layout and `figure.svg` (an edit pack's older reconstruction output is not deleted automatically).
+- Gate: the spec passing means frozen (`SpecTools.verdict`); after freezing, `pack.status` is `spec_ready`.
 
-### C. style 会话（可选）
+### C. The style session (optional)
 
-- 仅当库里有可用图且某方向还没有集合时运行（`write_style`）。
-- 代码：`style_tools.py`（`StyleTools`）、`exemplars.py`（`Induction`、`StyleContract`）、`figo/library/*`、`style.py`。
-- 工具：`find_exemplars`、`view_exemplar`、`compare_exemplars`、`induce_style`，加 `read_skill`（`induce-style`、`read-exemplar`）、基础文件工具和 `finish`。文件访问只读、没有可写根；`induce_style` 把每个方向的集合复制进 `exemplars/`。
-- `induce_style` 的入参形状：`sets[i] = {direction, ids, contract{palette, richness, finish, lines_and_text}}`（画法词汇 vocabulary 2026-11-29 删除：方向提示已写每个部件画成什么）。风格会话的提示词里带 `preferences.md`，契约与它一致；`preferences.md` 有配色时，契约的 palette 只存在 pack 里，不发给生图模型。
-- 写入：`exemplars/`、`exemplars.json`、`analysis.md`。
-- 风格会话结束后、blueprint 之前（`pipeline.run` 调 `choose_references`，不是 agent 的工具）：每个方向问用户一次，从这一组 5 张里选 1 张作参考图，或选 “None: no reference image”（选项多于 agent 提问的 4 个上限，所以 `Question` 放宽到 9 个，agent 写的问题仍限 4 个）。推荐项是被契约条目引用最多的那张；没有 asker（`--no-ask`）取推荐项。结果存进 `exemplars.json` 的 `reference`（文件名或 null），续跑不再问，重新 `induce_style` 会清掉。
-- 门：每个方向都有集合即通过。
-- 依赖：pyarrow、Pillow、NumPy（`library` extra）。
-- 图像请求里风格输入的优先级（`style.py`）：`references/`（`--ref`）→ 收藏 `<home>/preferences/*.png` → `--style-preset`（`figo/figure/styles.toml`）→ 默认外观 `figo/figure/guides/image_look.md`（只在没有任何风格输入时才加进系统提示）。每个方向若有集合，则把它的契约文字和用户选的那 1 张参考图（长边缩到 1600 px；用户选了“不选”就不带图）一起送给图像模型。
+- Runs only when the library has usable figures and some direction has no set yet (`write_style`).
+- Code: `style_tools.py` (`StyleTools`), `exemplars.py` (`Induction`, `StyleContract`), `figo/library/*`, `style.py`.
+- Tools: `find_exemplars`, `view_exemplar`, `compare_exemplars`, `induce_style`, plus `read_skill` (`induce-style`, `read-exemplar`), the basic file tools and `finish`. File access is read-only with no writable root; `induce_style` copies each direction's set into `exemplars/`.
+- `induce_style`'s argument shape: `sets[i] = {direction, ids, contract{palette, richness, finish, lines_and_text}}` (the drawing vocabulary was removed on 2026-11-29: the direction prompt already says what each part is drawn as). The style session's prompt carries `preferences.md`, and the contract agrees with it; when `preferences.md` has colors, the contract's palette exists only in the pack and is not sent to the image model.
+- Writes: `exemplars/`, `exemplars.json`, `analysis.md`.
+- After the style session and before the blueprint (`pipeline.run` calls `choose_references`; this is not an agent tool): the user is asked once per direction to pick 1 of that set's 5 as the reference image, or "None: no reference image" (the options exceed the agent's limit of 4 questions, so `Question` allows up to 9, while agent-written questions stay at 4). The recommendation is the figure the contract's entries cite most; without an asker (`--no-ask`), it is taken. The result is stored in `exemplars.json`'s `reference` (a file name or null); a resume does not ask again, and running `induce_style` again clears it.
+- Gate: passing means every direction has a set.
+- Dependencies: pyarrow, Pillow, NumPy (the `library` extra).
+- The precedence of style inputs in an image request (`style.py`): `references/` (`--ref`) → favorites `<home>/preferences/*.png` → `--style-preset` (`figo/figure/styles.toml`) → the default look `figo/figure/guides/image_look.md` (added to the system prompt only when there is no style input at all). When a direction has a set, its contract text and the 1 reference image the user picked (long side scaled to 1600 px; no image when the user picked "none") go to the image model together.
 
-### D. blueprint 候选与选择
+### D. Blueprint candidates and the choice
 
-- 无 agent 工具，是 harness 加用户对话。
-- 代码：`figo/figure/blueprint.py`（`make_candidates`、`screen`、`_edit`、`_redraw`、`choose_blueprint`、`compose_prompt`）；`figo/imagegen.py`（`generate_image`、`ImageSettings`；OpenAI 兼容 `/images/generations` 与 `/images/edits`，Gemini `generateContent`；`config.toml` 的 `[[image.models]]`、`[[image.fallbacks]]`）；`figo/ocr.py`（RapidOCR，进程内加锁）。
-- 过程：每个方向 × 每个模型并行出图（`ThreadPoolExecutor`，一次重试）；事件 `drawing`、`candidate`、`candidates`、`blueprint`。用户提示只含方向 prose、风格层和优先级，不再追加 STRUCTURE；组件和连接留在 `figure_spec.json`，供后面的 SVG 重建和门槛使用。OCR 筛选把每张候选的文字与 spec 标签比较、列出多余文字，只标注、不淘汰。`choose_blueprint` 通过 `Asker` 让用户从前 4 张里选、输入反馈（对所选做图像编辑）、或选择重画。没有 asker 时取筛选后最好的一张（`chosen_by: default`）。
-- 一次请求的完整输入（系统提示、五层用户提示、参考图）：[image-prompt-input.md](image-prompt-input.md)。
-- 依赖：httpx、图像模型接口（gpt-image 或 Gemini，key 在 `config.toml`）、`blueprint` extra（rapidocr、onnxruntime、OpenCV、Pillow、NumPy）。
-- 写入：`blueprint/candidates/<name>.{png,txt,json}`（图、发出的完整提示、来源与 OCR）、`blueprint/blueprint.png`、`blueprint/ocr.json`；`pack.json` 里的轮次、所选、`chosen_by`。
+- No agent tools; this is the harness plus a conversation with the user.
+- Code: `figo/figure/blueprint.py` (`make_candidates`, `screen`, `_edit`, `_redraw`, `choose_blueprint`, `compose_prompt`); `figo/imagegen.py` (`generate_image`, `ImageSettings`; OpenAI-compatible `/images/generations` and `/images/edits`, Gemini `generateContent`; `[[image.models]]` and `[[image.fallbacks]]` in `config.toml`); `figo/ocr.py` (RapidOCR, locked within the process).
+- Process: every direction × every model draws in parallel (`ThreadPoolExecutor`, one retry); events `drawing`, `candidate`, `candidates`, `blueprint`. The user prompt holds only the direction prose, the style layer and the precedence, with STRUCTURE no longer appended; components and connections stay in `figure_spec.json` for the later SVG reconstruction and the gate. OCR screening compares each candidate's text with the spec's labels and lists the extra text, flagging it without rejecting anything. `choose_blueprint` goes through the `Asker` for the user to pick one of the first 4, give feedback (an image edit of the choice), or ask for a redraw. Without an asker, it takes the best after screening (`chosen_by: default`).
+- The complete input of one request (the system prompt, the five layers of the user prompt, the reference images): [image-prompt-input.md](image-prompt-input.md).
+- Dependencies: httpx, the image-model API (gpt-image or Gemini, key in `config.toml`), the `blueprint` extra (rapidocr, onnxruntime, OpenCV, Pillow, NumPy).
+- Writes: `blueprint/candidates/<name>.{png,txt,json}` (the image, the complete prompt sent, the source and the OCR), `blueprint/blueprint.png`, `blueprint/ocr.json`; the round, the choice and `chosen_by` in `pack.json`.
 
-### E. 蓝本交付
+### E. Blueprint delivery
 
-- 代码：`pipeline.deliver_blueprint`、`report.write_blueprint_report`。
-- 过程：`make_blueprint` 选定后，`deliver_blueprint` 把结果写进 `pack.json` 的 `result`：
-  `status: "blueprint_ready"`、`blueprint`（候选名）、`image: "blueprint/blueprint.png"`、`verdict: null`、`exports: []`、`delivered_at`。
-- 报告：`report.md` 由 `pack.json` 和 spec 重建，含蓝本图、选中的候选和 OCR 筛选、候选表、问题、brief 摘要、风格、spec、会话，以及下一命令 `/figo-edit "<project>"`。报告里会写明“只做到蓝本，没有生成 SVG”。
-- 没有硬门槛、视觉评审、PDF/PNG/draw.io 导出；`pack.status` 变成 `blueprint_ready`，`figo new`/`figo resume` 的退出码按成功处理。
-- 一张候选都画不出来时 `BlueprintError` 直接报错，不写 `blueprint_ready`。
+- Code: `pipeline.deliver_blueprint`, `report.write_blueprint_report`.
+- Process: once `make_blueprint` has chosen, `deliver_blueprint` writes the result into `pack.json`'s `result`:
+  `status: "blueprint_ready"`, `blueprint` (the candidate's name), `image: "blueprint/blueprint.png"`, `verdict: null`, `exports: []`, `delivered_at`.
+- Report: `report.md` is rebuilt from `pack.json` and the spec and holds the blueprint image, the chosen candidate and the OCR screening, the candidate table, the questions, the brief summary, the style, the spec, the sessions, and the next command `/figo-edit "<project>"`. The report states that the run stops at the blueprint and generates no SVG.
+- There is no hard gate, visual review, or PDF/PNG/draw.io export; `pack.status` becomes `blueprint_ready`, and the exit code of `figo new`/`figo resume` counts as success.
+- When no candidate at all can be drawn, `BlueprintError` raises and `blueprint_ready` is not written.
 
-### F. 转到 SVG
+### F. Moving on to SVG
 
-`/figo-paper` 到此为止。之后对项目运行：
+`/figo-paper` ends here. Afterwards, run this against the project:
 
 ```bash
 /figo-edit "<project>"
 ```
 
-`/figo-edit` 接受项目根、figure pack 或图片/编辑包。给项目根时，它用 `Project.for_path` 找到当前 figure，取 `blueprint/blueprint.png`，在 figure 的 `edits/` 下创建（或复用）编辑包，把 `figure_spec.json`、`notes/brief.md` 和论文方法节选复制成 `context/`，然后直接走 `reconstruct`，不需要 `--svg-only` 或 `--context`。上下文只帮助理解小模块和标签，blueprint 是唯一标准。重建的 `layout.json`、`figure.svg`、`assets/`、`exports/` 和门槛都在编辑包内，细节见 [edit.md](edit.md)。
+`/figo-edit` accepts a project root, a figure pack, or an image/edit pack. Given a project root, it finds the current figure with `Project.for_path`, takes `blueprint/blueprint.png`, creates (or reuses) an edit pack under the figure's `edits/`, copies `figure_spec.json`, `notes/brief.md` and the paper's method section into `context/`, and goes straight to `reconstruct`, with no `--svg-only` or `--context` needed. The context only helps with small modules and labels; the blueprint is the only standard. The reconstructed `layout.json`, `figure.svg`, `assets/`, `exports/` and the gate all live inside the edit pack; the details are in [edit.md](edit.md).
 
-### G. 旧路径
+### G. The old path
 
-旧格式的 `packs/<YYYYMMDD>-<slug>/` 仍可读取。绘图会话（`pipeline.draw`）和视觉评审在 2026-12-14 删除；编译、门槛和导出机制留给 `reconstruct` 用。旧 pack 的 `/figo-export`、`figo decide` 等命令仍按原逻辑工作；新的 `blueprint_ready` pack 没有 `exports/`，`/figo-export` 会报没有交付图。
+Old-format `packs/<YYYYMMDD>-<slug>/` still read. The drawing session (`pipeline.draw`) and the visual review were deleted on 2026-12-14; compilation, the gate and the exports remain for `reconstruct`. Commands such as `/figo-export` and `figo decide` still work on old packs as before; a new `blueprint_ready` pack has no `exports/`, and `/figo-export` reports that there is no delivered figure.
 
-## 5. 外部依赖总表
+## 5. External dependencies
 
-| 依赖 | 用在哪 | 安装方式 |
+| Dependency | Where it is used | How it is installed |
 | --- | --- | --- |
-| pi 1.6.0 | 前端、规划模型 | `pi/` 下 npm |
-| Playwright + Chromium | LaTeX 图渲染；`/figo-edit` 的渲染与 PDF | `render` extra |
-| PyMuPDF、pymupdf4llm | PDF 文本、页图、遮罩 | `pdf` extra |
-| pylatexenc | LaTeX 工程读取 | `latex` extra |
-| RapidOCR、onnxruntime、OpenCV、Pillow、NumPy | blueprint OCR、像素测量 | `blueprint` extra |
-| pyarrow（加 Pillow、NumPy） | 范例库导入与读取 | `library` extra |
-| httpx | arXiv 与图像接口 | 核心 |
-| 图像模型接口 | blueprint 候选；`/figo-edit` 的修改阶段 | gpt-image（OpenAI 兼容）或 Gemini，key 在 `config.toml` |
-| XeLaTeX + dvisvgm | `/figo-edit` 重建时的公式 | 系统，可选 |
-| `vendor/drawio/` | 旧 pack 的 draw.io 导出检查 | 仓库内，固定 SHA |
-| python-pptx | 未使用（M7 计划） | 未安装 |
+| pi 1.6.0 | The front end, the planning model | npm under `pi/` |
+| Playwright + Chromium | LaTeX figure rendering; `/figo-edit`'s rendering and PDF | `render` extra |
+| PyMuPDF, pymupdf4llm | PDF text, page images, masking | `pdf` extra |
+| pylatexenc | Reading LaTeX projects | `latex` extra |
+| RapidOCR, onnxruntime, OpenCV, Pillow, NumPy | Blueprint OCR, pixel measurement | `blueprint` extra |
+| pyarrow (plus Pillow, NumPy) | Importing and reading the exemplar library | `library` extra |
+| httpx | arXiv and the image API | core |
+| The image-model API | Blueprint candidates; `/figo-edit`'s revision stage | gpt-image (OpenAI-compatible) or Gemini, key in `config.toml` |
+| XeLaTeX + dvisvgm | Formulas during `/figo-edit` reconstruction | system, optional |
+| `figo/vector/drawio/viewer/` | Old packs' draw.io export check | in the repo, pinned SHA |
+| python-pptx | unused (planned for M7) | not installed |
 
-## 6. 项目目录产物对照
+## 6. The project directory's artifacts
 
 ```text
 packs/paper/<paper-slug>/
-├── project.json                         项目索引：paper、figures、current
-├── input/                               共享论文：paper.pdf | idea.md
-├── extracted/                           共享抽取：sections.json、paper.md、pages/、figures/
+├── project.json                      project index: paper, figures, current
+├── input/                            shared paper: paper.pdf | idea.md
+├── extracted/                        shared extraction: sections.json, paper.md, pages/, figures/
 └── figures/
     └── fig-method/
-        ├── input/                       这一张图的 sketch.png、brief.json
+        ├── input/                    this figure's sketch.png, brief.json
         ├── extracted -> ../../extracted
-        ├── references/                   --ref 的风格参考图
-        ├── notes/                        questions.json, brief.md
-        ├── figure_spec.json              冻结的规格
-        ├── exemplars/                    exemplars.json, analysis.md, 各方向集合
-        ├── blueprint/                    candidates/, blueprint.png, ocr.json, style.json
-        ├── report.md                     到蓝本为止的报告
-        ├── pack.json                     输入、选项、spec、蓝本、会话、结果
-        ├── .figo/                        runs/<时间>-<phase>/, figo.log
-        └── edits/                        /figo-edit 的编辑包：versions、rounds、context、svg/vN/
+        ├── references/               style references from --ref
+        ├── notes/                    questions.json, brief.md
+        ├── figure_spec.json          the frozen spec
+        ├── exemplars/                exemplars.json, analysis.md, each direction's set
+        ├── blueprint/                candidates/, blueprint.png, ocr.json, style.json
+        ├── report.md                 the report up to the blueprint
+        ├── pack.json                 input, options, spec, blueprint, sessions, result
+        ├── .figo/                    runs/<time>-<phase>/, figo.log
+        └── edits/                    /figo-edit's edit pack: versions, rounds, context, svg/vN/
 ```
 
-第一张图固定叫 `fig-method`；第二张用 `/figo-paper packs/paper/<project> --figure "名称"` 新建 `figures/fig-<slug>/`，成为项目当前 figure。
+The first figure is always named `fig-method`; a second one is created with `/figo-paper packs/paper/<project> --figure "name"` as `figures/fig-<slug>/` and becomes the project's current figure.
 
-状态机（paper 线）：`new` → `spec_ready` → `blueprint_ready`。旧 draw 路径的成功状态仍是 `passed` / `needs_decision`，用户决定后是 `accepted` / `rejected`（见 [architecture.md](architecture.md)）。`blueprint_ready` 的 pack 不算最终交付，也不算失败。
+The state machine (paper route): `new` → `spec_ready` → `blueprint_ready`. The old draw path's success states are still `passed` / `needs_decision`, and `accepted` / `rejected` once the user decides (see [architecture.md](architecture.md)). A `blueprint_ready` pack is neither a final delivery nor a failure.
 
-## 7. 本文不覆盖
+## 7. Out of scope
 
-`/figo-<group>` 其他命令（`pack`、`Imager`、`Editer`、`icons`、`library`、`doctor`，见 [pi.md](pi.md)）、`figo icons build`、`pi/voice` 听写扩展。`/figo-edit` 的修改、重建、门槛和导出见 [edit.md](edit.md)。
+The other `/figo-<group>` commands (`pack`, `Imager`, `Editer`, `icons`, `library`, `doctor`, see [pi.md](pi.md)), `figo icons build`, and the `pi/voice` dictation extension. `/figo-edit`'s revision, reconstruction, gate and exports are in [edit.md](edit.md).
 
-## 8. 文档与代码的分歧
+## 8. Where the docs and the code disagree
 
-以代码为准，下列各处未改动其他文档：
+The code wins; nothing else in the docs was changed for these:
 
-1. `CLAUDE.md`、`AGENTS.md` 和 `README.md` 仍以“导出 PDF、PNG 和 PPTX”描述最终产品；paper 线现在只交付蓝本，PPTX 仍未实现（M7 计划），SVG/PDF/PNG 由 `/figo-edit` 产出。当前代码的 paper 线没有 PDF/PNG/draw.io 导出。
-2. `docs/architecture.md`「一次运行的执行过程」写了项目、蓝本和转 SVG，但还没有把 spec 的 `stop_after_spec`和 style 的参考图问答逐个展开。
-3. `docs/architecture.md` 的项目目录树没有列 `references/` 和 `exemplars/`，`pack.py` 定义了它们。
+1. `CLAUDE.md`, `AGENTS.md` and `README.md` still describe the final product as exporting PDF, PNG and PPTX; the paper route now delivers only the blueprint, PPTX is still unimplemented (planned for M7), and SVG/PDF/PNG come from `/figo-edit`. The current code's paper route has no PDF/PNG/draw.io export.
+2. `docs/architecture.md`'s "how one run executes" covers the project, the blueprint and the move to SVG, but does not yet spell out the spec's `stop_after_spec` and the style's reference-image question one by one.
+3. `docs/architecture.md`'s project directory tree does not list `references/` and `exemplars/`, which `pack.py` defines.
