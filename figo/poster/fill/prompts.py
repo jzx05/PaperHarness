@@ -94,7 +94,7 @@ def prompts(run: PosterPack) -> tuple[str, str]:
                 "Write every card that needs it, then read the report; repeat.",
                 "Call `finish` when the gate passes.",
             ]
-        ),  # fmt: skip
+        ),
         "Output discipline": [
             "Before each tool call, state in one sentence what you observed and what you "
             "will do.",

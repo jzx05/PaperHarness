@@ -30,10 +30,14 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from figo.poster.templates import ORIENTATIONS
+
+if TYPE_CHECKING:
+    from figo.library.posters import Orientation
 
 #: The cards every layout offers, by id, and what each one says. A layout may
 #: lack one (the landscape 3col has no Ablation card); the template step offers
@@ -69,7 +73,7 @@ class Section:
 @dataclass(frozen=True)
 class PosterSpec:
     sections: tuple[Section, ...]
-    orientation: str | None = None
+    orientation: Orientation | None = None
 
     def section(self, card: str) -> Section | None:
         return next((s for s in self.sections if s.id == card), None)
@@ -113,7 +117,7 @@ def load_spec(path: Path) -> PosterSpec:
     orientation = raw.get("orientation")
     if orientation is not None and orientation not in ORIENTATIONS:
         raise ValueError(f"orientation must be one of {', '.join(ORIENTATIONS)}")
-    return PosterSpec(tuple(sections), orientation)
+    return PosterSpec(tuple(sections), cast("Orientation | None", orientation))
 
 
 class Header(BaseModel):

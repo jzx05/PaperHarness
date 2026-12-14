@@ -22,7 +22,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from figo.tools.base import ToolResult, tool, tool_error
 
@@ -235,6 +235,7 @@ def extract_pdf(
     out_dir: Path,
     mask: Mask | None,
     with_text: bool = True,
+    pages: bool = True,
 ) -> Paper:
     """Extract a PDF into sections and page images.
 
@@ -248,6 +249,8 @@ def extract_pdf(
         with_text: Also convert the text to sections. A paper whose text comes
             from its LaTeX source needs only the page images, and the conversion
             is the slow part; the result then has no sections.
+        pages: Render one image per page into ``out_dir/pages/``. The poster
+            task reads only the text and the figures, so it turns this off.
     """
     # Imported here: PyMuPDF is optional (the ``pdf`` extra).
     try:
@@ -268,11 +271,14 @@ def extract_pdf(
             page.apply_redactions()
         out_pdf.parent.mkdir(parents=True, exist_ok=True)
         document.save(out_pdf, garbage=3, deflate=True)
-        pages_dir = out_dir / "pages"
-        pages_dir.mkdir(parents=True, exist_ok=True)
-        digits = len(str(document.page_count))
-        for number, page in enumerate(document, start=1):
-            page.get_pixmap(dpi=PAGE_DPI).save(pages_dir / f"p{number:0{digits}d}.png")
+        if pages:
+            pages_dir = out_dir / "pages"
+            pages_dir.mkdir(parents=True, exist_ok=True)
+            digits = len(str(document.page_count))
+            for number, page in enumerate(document.pages(), start=1):
+                page.get_pixmap(dpi=PAGE_DPI).save(
+                    pages_dir / f"p{number:0{digits}d}.png"
+                )
         title = (document.metadata or {}).get("title", "").strip()
         count = document.page_count
         if not with_text:
@@ -280,8 +286,9 @@ def extract_pdf(
         # pymupdf4llm prints parser notes to stdout, which belongs to the CLI's
         # JSON output (and, under pi, to the bridge's protocol).
         with contextlib.redirect_stdout(io.StringIO()):
-            markdown = pymupdf4llm.to_markdown(
-                document, use_ocr=False, show_progress=False
+            markdown = cast(
+                str,  # a string, as no ``page_chunks`` is asked for
+                pymupdf4llm.to_markdown(document, use_ocr=False, show_progress=False),
             )
     paper = split_markdown(markdown, title=title or pdf.stem)
     if title:

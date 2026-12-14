@@ -35,7 +35,7 @@ def card_ids(template: str) -> list[str]:
 
 def template_classes(template: str) -> set[str]:
     """Every class name the template's CSS mentions."""
-    styles = " ".join(re.findall(r"<style[^>]*>(.*?)</style>", template, re.S))
+    styles = " ".join(re.findall(r"<style[^>]*>(.*?)</style>", template, re.DOTALL))
     return set(re.findall(r"\.([A-Za-z_][\w-]*)", styles))
 
 
@@ -107,9 +107,8 @@ class _Fragment(HTMLParser):
                     self.errors.append(
                         f"class {', '.join(unknown)} is not in the template's CSS"
                     )
-            elif name == "src":
-                if (
-                    not value.startswith("figures/")
-                    or not (self.figures.parent / value).is_file()
-                ):
-                    self.errors.append(f"image '{value}' is not one of figures/")
+            elif name == "src" and (
+                not value.startswith("figures/")
+                or not (self.figures.parent / value).is_file()
+            ):
+                self.errors.append(f"image '{value}' is not one of figures/")

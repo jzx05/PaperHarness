@@ -17,6 +17,7 @@ from __future__ import annotations
 import io
 import re
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 from figo.poster import limits
@@ -131,7 +132,7 @@ def oscillation(history: list[dict[str, Any]]) -> list[str]:
         if len(recent) < 2 or recent[-1][1] == 0:
             continue
         trail = " → ".join(f"{need:+.0f} px" for need, _ in recent)
-        pairs = list(zip(recent, recent[1:], strict=False))
+        pairs = list(pairwise(recent))
         crossings = [(a, b) for a, b in pairs if a[1] * b[1] < 0]
         # One overshoot on the way in from far is convergence, not oscillation:
         # flag a crossing that left the card farther off than before, or two.

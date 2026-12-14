@@ -171,8 +171,7 @@ def page(
     page = page.replace("{{FIG_MIN_RATIO}}", f"{FIGURE_MIN_FILL:g}")
     accent, accent_soft = THEMES[theme]
     page = _ACCENT_SOFT.sub(rf"\g<1>{accent_soft}", page, count=1)
-    page = _ACCENT.sub(rf"\g<1>{accent}", page, count=1)
-    return page
+    return _ACCENT.sub(rf"\g<1>{accent}", page, count=1)
 
 
 def cards(layout: str) -> list[str]:
@@ -256,6 +255,9 @@ def candidates(
     titlebars = [t for t in TITLEBARS[orientation] if logos or t in UNBRANDED_TITLEBARS]
     rng = random.Random(seed)
     out: list[Parts] = []
+    # A layout may follow more than one induced look (``half``: columns or
+    # rows); cycle through them so each is offered.
+    seen: dict[str, int] = {}
     # An induced look can leave fewer distinct combinations than ``count``:
     # stop trying rather than spin, and show the ones there are.
     for _ in range(count * 50):
@@ -265,7 +267,9 @@ def candidates(
         scan = None
         if orientation == "landscape" and "{{SCAN_SECTION}}" in _layout_text(layout):
             scan = rng.choice(SCANS)
-        wanted = (prefer or {}).get(layout) or {}
+        options = ((prefer or {}).get(layout) or {}).get("options") or [{}]
+        wanted = options[seen.get(layout, 0) % len(options)]
+        seen[layout] = seen.get(layout, 0) + 1
         style_pool = [s for s in wanted.get("styles", []) if s in styles(orientation)]
         theme_pool = [t for t in wanted.get("themes", []) if t in THEMES]
         titlebar_pool = [t for t in wanted.get("titlebars", []) if t in titlebars]

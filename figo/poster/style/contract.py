@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import shutil
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -37,6 +38,8 @@ DIRECTIONS = {
 #: Fewest posters of a layout that make a set.
 MIN_SET = 2
 MAX_SET = 8
+#: Longer side of a poster copied into the pack, px: the size the model reads.
+STYLE_SIDE = 1600
 
 #: Card chrome choices, each a look some template styles give.
 CHROME = {
@@ -218,6 +221,32 @@ def set_problems(
     return problems
 
 
+def _style_jpeg(path: Path) -> bytes:
+    from figo.utils.images import jpeg, scale_png
+
+    return jpeg(scale_png(path.read_bytes(), max_side=STYLE_SIDE))
+
+
+def prune_style(pack: PosterPack) -> None:
+    """After delivery, keep only the chosen template's direction.
+
+    Every other direction was a look the template step could have offered;
+    once the poster has passed, no later step can use them, so their pictures
+    and records go. Without a chosen direction nothing is removed.
+    """
+    direction = (pack.meta.get("template") or {}).get("direction")
+    records = load_style(pack)
+    if not direction or not records:
+        return
+    kept = [record for record in records if record["direction"] == direction]
+    if len(kept) == len(records):
+        return
+    for record in records:
+        if record["direction"] != direction:
+            shutil.rmtree(pack.style_dir / record["direction"], ignore_errors=True)
+    write_json_atomic(pack.style_path, kept)
+
+
 def keep(pack: PosterPack, library: PosterLibrary, sets: list[Induction]) -> None:
     """Copy each direction's set and look into the pack, replacing an earlier
     choice; the user's reference picks are dropped with it."""
@@ -232,7 +261,9 @@ def keep(pack: PosterPack, library: PosterLibrary, sets: list[Induction]) -> Non
         names = []
         for number, poster in enumerate(members, 1):
             name = f"{number}.jpg"
-            shutil.copyfile(library.image_path(poster.id), direction_dir / name)
+            (direction_dir / name).write_bytes(
+                _style_jpeg(library.image_path(poster.id))
+            )
             names.append(f"{item.direction}/{name}")
         records.append(
             {

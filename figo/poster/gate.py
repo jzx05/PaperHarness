@@ -24,9 +24,9 @@ LATEX_RE = re.compile(
     r"|section|subsection|begin|end)\b|~\\cite"
 )
 PLACEHOLDER_RE = re.compile(
-    r"\b(?:TODO|TBD|FIXME|XXX|lorem ipsum)\b|\[placeholder\]", re.I
+    r"\b(?:TODO|TBD|FIXME|XXX|lorem ipsum)\b|\[placeholder\]", re.IGNORECASE
 )
-MATH_RE = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]|\$[^$]+\$", re.S)
+MATH_RE = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]|\$[^$]+\$", re.DOTALL)
 # Text in these elements is not read on the poster.
 _HIDDEN = {"script", "style", "template", "noscript"}
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
@@ -84,13 +84,12 @@ def lint_poster(html: Path) -> list[str]:
     parser = _Poster()
     parser.feed(html.read_text(encoding="utf-8"))
     parser.close()
-    out = []
     roles = {role for role, _ in parser.roles}
-    for role in ("poster", "column", "card"):
-        if role not in roles:
-            out.append(
-                f'no element has data-measure-role="{role}"; nothing can be measured'
-            )
+    out = [
+        f'no element has data-measure-role="{role}"; nothing can be measured'
+        for role in ("poster", "column", "card")
+        if role not in roles
+    ]
     seen: dict[str, int] = {}
     for card, line in parser.cards:
         if not card:
@@ -101,10 +100,10 @@ def lint_poster(html: Path) -> list[str]:
             seen[card] = line
     for data, line in parser.text:
         plain = MATH_RE.sub(" ", data)
-        for match in (*LATEX_RE.finditer(plain), *PLACEHOLDER_RE.finditer(plain)):
-            out.append(
-                f"line {line}: leftover text '{match.group(0)}' in \"{_clip(data)}\""
-            )
+        out.extend(
+            f"line {line}: leftover text '{match.group(0)}' in \"{_clip(data)}\""
+            for match in (*LATEX_RE.finditer(plain), *PLACEHOLDER_RE.finditer(plain))
+        )
     for data, line in parser.loose:
         out.append(f'line {line}: text outside every card and header: "{_clip(data)}"')
     for src, line in parser.images:
@@ -208,18 +207,18 @@ def spec_findings(spec: PosterSpec, cards: dict[str, str]) -> list[str]:
                     f"{name}'s claim '{claim.id}' lacks {', '.join(missing)} "
                     f"(the spec's numbers, verbatim)"
                 )
-        for figure in section.figures:
-            if figure not in parser.images:
-                out.append(
-                    f"{name} does not show figures/{figure}, which the spec puts there"
-                )
+        out.extend(
+            f"{name} does not show figures/{figure}, which the spec puts there"
+            for figure in section.figures
+            if figure not in parser.images
+        )
         known = {c.id for c in section.claims}
-        for spec_id in parser.marked:
-            if spec_id not in known:
-                out.append(
-                    f'{name} marks data-spec-id="{spec_id}", which is not one of its '
-                    f"claims ({', '.join(sorted(known)) or 'none'})"
-                )
+        out.extend(
+            f'{name} marks data-spec-id="{spec_id}", which is not one of its '
+            f"claims ({', '.join(sorted(known)) or 'none'})"
+            for spec_id in parser.marked
+            if spec_id not in known
+        )
     return out
 
 
@@ -282,7 +281,7 @@ def fill_findings(cards: list[CardFill]) -> list[str]:
                 f"give it content or a smaller gap"
             )
         fill = c.figure_fill
-        if fill is not None and fill < limits.FIGURE_MIN_FILL:
+        if c.figure and fill is not None and fill < limits.FIGURE_MIN_FILL:
             out.append(
                 f"{name}'s figure {c.figure['src']} spans {fill:.1%} of the card on its "
                 f"larger axis (at least {limits.FIGURE_MIN_FILL:.0%})"

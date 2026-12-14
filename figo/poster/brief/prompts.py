@@ -72,8 +72,7 @@ def prompts(pack: PosterPack, *, may_ask: bool) -> tuple[str, str]:
         """,
         "Files": [
             "Working directory: `{{pack}}`.",
-            "`extracted/` (read-only): the paper as `paper.md`, `sections.json`, and "
-            "page images.",
+            "`extracted/` (read-only): the paper as `paper.md` and `sections.json`.",
             "`figures/` (read-only): the paper's figures ({{figures}}); `figo-*.png` are "
             "method figures figo drew for this paper.",
             "You write `notes/`, `poster_spec.json`, and `header.json`; both of the "
