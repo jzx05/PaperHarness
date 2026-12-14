@@ -36,9 +36,12 @@ flowchart TD
 
 | 文件 | 作用 |
 | --- | --- |
-| `index.ts` | 注册 `figo-paper`、`figo-ask`、`figo-stop`、`figo-edit`；挂 pi 事件钩子 |
+| `index.ts` | 注册 `figo-paper`、`figo-edit`、`figo-poster`、`figo-ask`、`figo-stop` 等启动和控制任务的命令 |
+| `task.ts` | 任务本身：figo 子进程的请求和通知、注册工具、状态行、标题、通知 |
+| `rules.ts` | 挂 pi 事件钩子：guard、after_edit、before_stop，按 phase 换系统提示和上下文 |
+| `pack-commands.ts` | `figo-status`、`figo-view`、`figo-export`、`figo-revise`、`figo-history` |
 | `bridge.ts` | 以管道 stdio 启动 figo 子进程，收发 JSON-lines |
-| `phase.ts` | 按 phase 换系统提示、限定当前 phase 的上下文 |
+| `phase.ts` | 一个 phase 的状态：开始时间、花费、能否结束 |
 | `ui.ts` / `side.ts` | 对话框、侧问 |
 | `commands.ts` / `catalog.ts` | 由 `figo commands` 生成 `/figo-<group>`，以及模型用的 `figo_command` 工具 |
 | `jobs.ts` | 后台任务 |

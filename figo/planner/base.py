@@ -75,7 +75,8 @@ class Planner(ABC):
     @classmethod
     def consultant(cls) -> Consult | None:
         """A fresh, tool-less session of this agent to ask one question about a
-        few files (the visual review), or ``None`` if the backend has none."""
+        few files (the edit's check, the poster's review), or ``None`` if the
+        backend has none."""
         return None
 
     @abstractmethod

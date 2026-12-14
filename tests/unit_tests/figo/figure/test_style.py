@@ -1,4 +1,4 @@
-"""M4: style inputs of the image requests, and the visual review before stopping."""
+"""M4: style inputs of the image requests."""
 
 from __future__ import annotations
 
