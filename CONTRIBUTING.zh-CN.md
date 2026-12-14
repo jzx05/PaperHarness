@@ -2,7 +2,7 @@
 
 [English](CONTRIBUTING.md) | 简体中文
 
-Figo 以 [Apache License 2.0](LICENSE) 开源。本文是开发约定，项目定位和各项决策见 [docs/design.zh-CN.md](docs/design.zh-CN.md)。
+Figo 以 [Apache License 2.0](LICENSE) 开源。本文是开发约定，项目定位和各项决策见 [docs/design.zh-CN.md](docs/design.zh-CN.md)。参与者都遵守[行为准则](CODE_OF_CONDUCT.md)；安全问题按 [SECURITY.md](SECURITY.md) 私下报告，不要发公开 issue。
 
 ## 环境
 

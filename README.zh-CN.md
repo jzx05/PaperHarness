@@ -51,6 +51,7 @@ mkdir -p ~/.pi/agent/sessions
 cp -n pi/models.example.json ~/.pi/agent/models.json   # pi 用的模型；apiKey 写成 "$COMMONSTACK_API_KEY" 即从环境变量读
 export COMMONSTACK_API_KEY=<你的 key>              # 建议写进 ~/.bashrc
 docker run --rm -v "$PWD":/work figo figo doctor   # 逐项自检，缺什么会给出修复命令
+docker run --rm -v "$PWD":/work figo figo library pull   # 下载范例库和海报库，约 1.1 GB
 
 # 进入 pi，输入 /figo-paper <论文> 开始
 docker run -it --rm -v "$PWD":/work \
@@ -72,6 +73,7 @@ uv sync --all-extras                       # 按 uv.lock 装成同样的版本�
 .venv/bin/playwright install chromium      # 渲染和测量用的浏览器
 sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation fonts-texgyre fonts-texgyre-math   # 公式
 cp figo/config.example.toml config.toml && .venv/bin/figo doctor
+.venv/bin/figo library pull                 # 下载范例库和海报库，约 1.1 GB
 ```
 
 真实运行需要全部 extra：用 pip 装就是 `pip install 'figo[all]'`。`figo new`、`resume`、`edit` 和 `poster` 在花钱之前先检查，缺哪个就报哪个；`figo doctor` 也会列出来。
@@ -137,7 +139,15 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 | `packs/paper/`、`packs/poster/`、`packs/edit/` | 按任务分：paper 项目（方法图）、海报包、独立编辑包 |
 | `preferences/` | 收藏的风格参考图（每次运行都发给生图模型） |
 
-整理过的范例库和海报库以 Hugging Face 数据集发布，由 `figo library export <目录>` 生成。每张图的记录都注明它原本的许可，复用时以该许可为准。
+整理过的库发布在 ModelScope 上，数据集是 [`jzx005/figo-libraries`](https://www.modelscope.cn/datasets/jzx005/figo-libraries)，Parquet 格式，分三个配置：
+
+| 配置 | 行数 | 内容 |
+|---|---|---|
+| `paper` | 648 | 方法图，按主题和结构标注，每张附有画法分析 |
+| `poster` | 660 | 会议海报，按横竖版和版式标注 |
+| `test` | 292 | PaperBanana-Bench 的 test 划分，用于评测，不导入范例库 |
+
+`figo library pull` 把 `paper` 和 `poster` 下载到 `library/`，每个文件都对照 `figo/library/dataset.py` 里按 SHA-256 钉死的清单校验，所以一个版本的代码只读它对应的那次发布。数据集目前是私有的，要设 `MODELSCOPE_API_TOKEN`；`--hub huggingface` 用 `HF_TOKEN` 读 Hugging Face 上的副本。`figo library export <目录>` 从本地库生成数据集。每张图的记录都注明它原本的许可，复用时以该许可为准。
 
 范例库的图来自三个来源：[FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) 的 dev 划分、[PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench) 的 reference 划分，以及 `figo-ref`（从会议论文里挑出的图，从 paperdata 导出的文件夹导入）。`figo library import` 前两个按固定的提交下载，并用 SHA-256 校验（`figo/library/importers.py`、`figo/utils/hub.py`）。
 

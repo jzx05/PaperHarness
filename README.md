@@ -78,6 +78,7 @@ cp figo/config.example.toml config.toml                     # your image-model a
 mkdir -p ~/.pi/agent/sessions
 cp -n pi/models.example.json ~/.pi/agent/models.json   # the models pi uses
 docker run --rm -v "$PWD":/work figo figo doctor       # checks every prerequisite and prints fixes
+docker run --rm -v "$PWD":/work figo figo library pull # the exemplar and poster libraries, about 1.1 GB
 
 # Start pi, then type /figo-paper <paper>
 docker run -it --rm -v "$PWD":/work \
@@ -93,6 +94,7 @@ uv sync --frozen --all-extras
 .venv/bin/playwright install chromium
 sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation fonts-texgyre fonts-texgyre-math   # formulas
 cp figo/config.example.toml config.toml && .venv/bin/figo doctor
+.venv/bin/figo library pull                             # the exemplar and poster libraries, about 1.1 GB
 ```
 
 A real run needs every extra: with pip, `pip install 'figo[all]'`. `figo new`,
@@ -162,10 +164,23 @@ and imported from a paperdata-exported folder. `figo library import`
 downloads the first two at pinned commits, checked by SHA-256
 (`figo/library/importers.py`, `figo/utils/hub.py`).
 
-The curated libraries (method figures and posters, labeled and analyzed) are
-published as a Hugging Face dataset, written by `figo library export <folder>`.
-Each figure's record names the license it came under; reuse a figure only as
-that license allows.
+The curated libraries are published as the dataset
+[`jzx005/figo-libraries`](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
+on ModelScope, in Parquet, with three configs:
+
+| Config | Rows | What |
+|---|---|---|
+| `paper` | 648 | method figures, labeled by topic and structure, each with a read of how it is drawn |
+| `poster` | 660 | conference posters, labeled by orientation and layout |
+| `test` | 292 | PaperBanana-Bench's test split, for evaluation; never imported into the libraries |
+
+`figo library pull` downloads `paper` and `poster` into `library/`, checking
+every file against a manifest pinned by SHA-256 in `figo/library/dataset.py`,
+so a checkout reads exactly the release it was made for. While the dataset is
+private, set `MODELSCOPE_API_TOKEN`; `--hub huggingface` reads a Hugging Face
+copy with `HF_TOKEN`. `figo library export <folder>` writes the dataset from
+the local libraries. Each figure's record names the license it came under;
+reuse a figure only as that license allows.
 
 ## License and acknowledgements
 
