@@ -19,6 +19,7 @@ from figo.figure.style_tools import ExemplarTools, StyleTools
 from figo.imagegen import ImageSettings
 from figo.library.store import Exemplar, Library
 from figo.ocr import TextBox
+from figo.utils.hub import file_sha256
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, Replies
 
 DEMO_SPEC = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
@@ -135,14 +136,15 @@ def test_the_set_and_its_contract_are_kept_in_the_pack(make_pack, tmp_path) -> N
     assert (
         "representatives" not in record and "reference" not in record
     )  # not asked yet
-    assert sorted(p.name for p in pack.exemplars_dir.glob("set-*.png")) == [
-        f"set-1-{n}.png" for n in range(1, 7)
-    ]
+    # The set stays in the library, recorded by id and the hash of each image;
+    # nothing is copied until the user picks the reference.
+    assert list(pack.exemplars_dir.glob("set-*.png")) == []
+    assert record["sha256"] == [file_sha256(library.image_path(i)) for i in PANELS]
     analysis = pack.exemplars_analysis_path.read_text(encoding="utf-8")
     assert "#dbe8f7: stage fills" in analysis and "Pale stage cards" in analysis
-    # The pack keeps what is sent, so it shows it even once the library changes.
-    library.image_path(PANELS[0]).unlink()
-    assert (pack.exemplars_dir / "set-1-1.png").read_bytes() == PNG
+    # The analysis links each figure to its library file, for a person reading.
+    link = analysis.split(f"![{PANELS[0]}](")[1].split(")")[0]
+    assert (pack.exemplars_dir / link).resolve() == library.image_path(PANELS[0])
 
 
 def test_each_direction_sends_its_own_contract_and_reference(
@@ -153,13 +155,14 @@ def test_each_direction_sends_its_own_contract_and_reference(
         "Stage panels: the same content in three side-by-side framed panels.",
     ]}  # fmt: skip
     pack = make_pack(spec)
-    tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=2)
+    library = _library(tmp_path)
+    tools = ExemplarTools(pack, library, own_paper="", directions=2)
     second = _induction(2)
     assert not tools.induce_style(
         [Induction(**_induction()), Induction(**second)]
     ).is_error
     # The user picks figure 2 for direction 1 and figure 5 for direction 2.
-    choose_references(pack, Replies(1, 4))
+    choose_references(pack, library, Replies(1, 4))
     records = make_candidates(pack, load_spec(pack.spec_path), _settings(2))
     calls = sorted(fake_image_model, key=lambda c: "Stage panels:" in c["prompt"])
     assert [n for n, _ in calls[0]["references"]] == ["set-1-2.png"]
@@ -191,9 +194,10 @@ def test_the_users_own_style_wins_over_the_shared_one(
         (isolated_home / "preferences" / "preferences.md").write_text(
             "Serif labels; thick dark outlines.", encoding="utf-8"
         )
-    tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
+    library = _library(tmp_path)
+    tools = ExemplarTools(pack, library, own_paper="", directions=1)
     tools.induce_style([Induction(**_induction())])
-    choose_references(pack, None)  # no asker: the recommended figure
+    choose_references(pack, library, None)  # no asker: the recommended figure
     spec = load_spec(pack.spec_path)
     make_candidates(pack, spec, _settings())
     (call,) = fake_image_model
@@ -281,7 +285,8 @@ def test_a_user_palette_keeps_the_shared_palette_out_of_the_request(
         "PALETTE\n- Fills: #CAD7E5 #FBDDBF", encoding="utf-8"
     )
     pack = make_pack(DEMO_SPEC)
-    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    library = _library(tmp_path)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     make_candidates(pack, load_spec(pack.spec_path), _settings())
@@ -303,7 +308,8 @@ def test_the_default_look_comes_only_when_no_style_does(
     assert "DEFAULT LOOK" in fake_image_model[0]["system"]
     # A shared style decides the look alone.
     pack = make_pack(DEMO_SPEC)
-    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    library = _library(tmp_path)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     make_candidates(pack, load_spec(pack.spec_path), _settings())
@@ -319,13 +325,12 @@ def test_the_reference_is_scaled_before_it_goes_to_the_image_model(
     from tests.unit_tests.helpers import make_png
 
     pack = make_pack(DEMO_SPEC)
-    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    library = _library(tmp_path)
+    library.image_path(PANELS[0]).write_bytes(make_png(4000, 1000, (200, 220, 240)))
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
-    (pack.exemplars_dir / "set-1-1.png").write_bytes(
-        make_png(4000, 1000, (200, 220, 240))
-    )
-    choose_references(pack, Replies(0))
+    choose_references(pack, library, Replies(0))
     make_candidates(pack, load_spec(pack.spec_path), _settings())
     sent = dict(fake_image_model[0]["references"])
     assert max(open_rgb(sent["set-1-1.png"]).size) == REFERENCE_SIDE
@@ -365,11 +370,12 @@ def test_a_redraw_sends_the_reference_its_prompt_names(
     from tests.unit_tests.helpers import Replies
 
     pack = make_pack(DEMO_SPEC)
-    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    library = _library(tmp_path)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     spec = load_spec(pack.spec_path)
-    choose_references(pack, Replies(2))
+    choose_references(pack, library, Replies(2))
     make_candidates(pack, spec, _settings())
     # One candidate: option 1 is "draw again", then the user takes the first.
     choose_blueprint(pack, spec, _settings(), Replies(1, 0))
@@ -383,11 +389,12 @@ def test_the_user_may_take_no_reference_picture(
     make_pack, tmp_path, fake_image_model
 ) -> None:
     pack = make_pack(DEMO_SPEC)
-    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    library = _library(tmp_path)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     asker = Replies(6)  # the last option: none
-    choose_references(pack, asker)
+    choose_references(pack, library, asker)
     question = asker.questions[0]
     assert (
         question.options[-1] == "None: no reference image"
@@ -399,7 +406,7 @@ def test_the_user_may_take_no_reference_picture(
         assert Path(image).is_absolute() and option.endswith(f" {image}")
     # The picture picker numbers the rows; the option itself must not number again.
     assert not question.options[0].startswith("1:")
-    assert question.images[0].endswith("set-1-1.png")
+    assert question.images[0] == str(library.image_path(PANELS[0]).resolve())
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["reference"] is None
     make_candidates(pack, load_spec(pack.spec_path), _settings())
@@ -420,12 +427,13 @@ def test_the_recommended_reference_is_the_one_most_traits_cite(
     # The first figures are cited by the base traits and by these as well.
     contract = {"finish": [_trait("dashed frames", PANELS[:4]),
                            _trait("round corners", PANELS[:1] + PANELS[4:])]}  # fmt: skip
-    result = ExemplarTools(
-        pack, _library(tmp_path), own_paper="", directions=1
-    ).induce_style([Induction(**_induction(contract=contract))])
+    library = _library(tmp_path)
+    result = ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
+        [Induction(**_induction(contract=contract))]
+    )
     assert not result.is_error, result.data
     asker = Replies("")
-    choose_references(pack, asker)
+    choose_references(pack, library, asker)
     question = asker.questions[0]
     counts = [int(o.split("cited by ")[1].split()[0]) for o in question.options[:6]]
     assert counts[0] > counts[-1]  # the figures differ in support
@@ -437,11 +445,12 @@ def test_a_stored_reference_is_not_asked_again_and_a_new_set_clears_it(
     make_pack, tmp_path
 ) -> None:
     pack = make_pack(DEMO_SPEC)
-    tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
+    library = _library(tmp_path)
+    tools = ExemplarTools(pack, library, own_paper="", directions=1)
     tools.induce_style([Induction(**_induction())])
-    choose_references(pack, Replies(1))
+    choose_references(pack, library, Replies(1))
     asker = Replies()  # would raise if asked
-    choose_references(pack, asker)
+    choose_references(pack, library, asker)
     assert asker.questions == []
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["reference"] == "set-1-2.png"
@@ -454,7 +463,8 @@ def test_a_pack_that_kept_representatives_sends_no_picture(
     make_pack, tmp_path, fake_image_model
 ) -> None:
     pack = make_pack(DEMO_SPEC)
-    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    library = _library(tmp_path)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
     path = pack.exemplars_path
@@ -465,3 +475,38 @@ def test_a_pack_that_kept_representatives_sends_no_picture(
     make_candidates(pack, load_spec(pack.spec_path), _settings())
     (call,) = fake_image_model
     assert call["references"] == [] and "attached" not in call["prompt"]
+
+
+def test_only_the_picked_reference_is_copied_into_the_pack(make_pack, tmp_path) -> None:
+    pack = make_pack(DEMO_SPEC)
+    library = _library(tmp_path)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    asker = Replies(2)
+    choose_references(pack, library, asker)
+    # The question shows the library's own files.
+    assert asker.questions[0].images[2] == str(library.image_path(PANELS[2]).resolve())
+    # The pack holds the one picture the model sees, and keeps it once the
+    # library changes.
+    assert [p.name for p in pack.exemplars_dir.glob("set-*.png")] == ["set-1-3.png"]
+    library.image_path(PANELS[2]).unlink()
+    assert (pack.exemplars_dir / "set-1-3.png").read_bytes() == PNG
+
+
+def test_a_set_whose_library_image_changed_is_not_picked_from(
+    make_pack, tmp_path
+) -> None:
+    from tests.unit_tests.helpers import make_png
+
+    pack = make_pack(DEMO_SPEC)
+    library = _library(tmp_path)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    library.image_path(PANELS[1]).write_bytes(make_png(40, 40, (0, 0, 0)))
+    with pytest.raises(ValueError, match=r"a/panels-2's image changed in the library"):
+        choose_references(pack, library, Replies(0))
+    # Nothing was asked or stored.
+    (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
+    assert "reference" not in record

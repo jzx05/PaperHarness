@@ -11,7 +11,8 @@ A paper run creates one **project** and, inside it, one pack per figure
         input/          this figure's sketch.png and brief.json
         extracted -> ../../extracted
         figure_spec.json  the figure spec; frozen once submitted
-        blueprint/      candidates/<name>.png|.txt|.json, blueprint.png (the chosen one), ocr.json
+        blueprint/      candidates/<name>.png|.txt|.json, blueprint.png (the chosen one,
+                        moved out of candidates/), ocr.json
         layout.json     the blueprint as a scene graph; frozen once submitted
         figure.svg      the editable source of truth
         assets/         images the SVG references
@@ -164,6 +165,14 @@ class Pack:
         """Every candidate the image models drew: image, prompt, provenance."""
         return self.blueprint_dir / "candidates"
 
+    def candidate_image(self, name: str) -> Path:
+        """Candidate ``name``'s image: its own file, or ``blueprint.png`` once
+        it was chosen (the record says which)."""
+        for candidate in self.blueprint.get("candidates", []):
+            if candidate["name"] == name and candidate.get("image"):
+                return self.root / candidate["image"]
+        return self.candidates_dir / f"{name}.png"
+
     @property
     def blueprint_path(self) -> Path:
         """The candidate the user chose; the SVG follows its layout and style."""
@@ -202,16 +211,19 @@ class Pack:
 
     @property
     def exemplars_dir(self) -> Path:
-        """The library figures chosen for the image requests, copied as sent:
-        ``set-<direction>-<n>.png`` (``exemplar-<direction>.png`` in packs made
-        before 2026-11-23), :attr:`exemplars_path`, and
-        :attr:`exemplars_analysis_path`."""
+        """Each direction's style set (:attr:`exemplars_path`,
+        :attr:`exemplars_analysis_path`) and the reference picture the user
+        picked from it, copied as sent: ``set-<direction>-<n>.png``. The rest
+        of a set stays in the library, recorded by id and hash.
+        (``exemplar-<direction>.png`` in packs made before 2026-11-23.)"""
         return self.root / "exemplars"
 
     @property
     def exemplars_path(self) -> Path:
-        """Each direction's set: ids, structure, images, contract, and
-        ``reference`` (the picture the user picked, or null; absent until asked) (before 2026-11-23, one exemplar: id, image, borrow list)."""
+        """Each direction's set: ids, each image's ``sha256`` in the library,
+        structure, contract, and ``reference`` (the picture the user picked,
+        or null; absent until asked). Before 2026-11-23, one exemplar: id,
+        image, borrow list."""
         return self.exemplars_dir / "exemplars.json"
 
     @property

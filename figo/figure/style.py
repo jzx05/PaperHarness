@@ -261,7 +261,7 @@ def add_favorite(pack: Pack, candidate: str | None = None) -> Path:
         ValueError: If the pack has no such image.
     """
     if candidate is not None:
-        source = pack.candidates_dir / f"{candidate}.png"
+        source = pack.candidate_image(candidate)
     elif pack.blueprint_path.is_file():
         source = pack.blueprint_path
     else:
@@ -270,6 +270,9 @@ def add_favorite(pack: Pack, candidate: str | None = None) -> Path:
         raise ValueError(f"{pack.root.name} has no image {source.name} to keep")
     directory = preferences_dir()
     directory.mkdir(parents=True, exist_ok=True)
-    destination = directory / f"{pack.root.name}-{source.stem}{source.suffix}"
+    # The candidate's name, not its file's: a chosen one's file is blueprint.png.
+    destination = (
+        directory / f"{pack.root.name}-{candidate or source.stem}{source.suffix}"
+    )
     shutil.copyfile(source, destination)
     return destination

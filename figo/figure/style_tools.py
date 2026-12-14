@@ -4,7 +4,7 @@ The session runs after the spec is frozen and before the image models draw.
 For each layout direction the agent picks a set of library figures of one
 structure and writes the style they share (:class:`ExemplarTools`);
 the candidates of that direction then carry it. The agent reads the pack but
-writes nothing itself: ``induce_style`` copies the sets into ``exemplars/``.
+writes nothing itself: ``induce_style`` records the sets in ``exemplars/``.
 The verdict passes once every direction has its set, so the session cannot end
 without one (``Toolkit.stop_decision``).
 """

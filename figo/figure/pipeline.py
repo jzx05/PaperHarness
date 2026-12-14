@@ -396,7 +396,7 @@ def run(
         if stop_after_style:
             return pack.status
         # The user's pick of each direction's reference picture, once per set.
-        choose_references(pack, agent.asker, events)
+        choose_references(pack, Library.default(), agent.asker, events)
     if pack.chosen is None:
         enter(events, "blueprint")
         make_blueprint(pack, spec, images, agent.asker, events=events)

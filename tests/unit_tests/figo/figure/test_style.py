@@ -98,6 +98,19 @@ def test_favorites_keep_a_packs_blueprint_or_a_candidate(make_pack) -> None:
     make_candidates(pack, FigureSpec.model_validate(DEMO_SPEC), SETTINGS)
     kept = add_favorite(pack, "c1")
     assert kept.parent == preferences_dir() and kept.name.endswith("-c1.png")
+    # Once chosen, the candidate's image is blueprint.png; it is still kept
+    # under the candidate's name.
+    from figo.ask import DefaultAsker
+    from figo.figure.blueprint import choose_blueprint
+
+    choose_blueprint(
+        pack, FigureSpec.model_validate(DEMO_SPEC), SETTINGS, DefaultAsker()
+    )
+    kept.unlink()
+    again = add_favorite(pack, "c1")
+    assert again.name.endswith("-c1.png") and again.read_bytes() == (
+        pack.blueprint_path.read_bytes()
+    )
     assert set(builtin_styles()) >= {"clean-pastel", "line-art"}
 
 
