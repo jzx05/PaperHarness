@@ -178,7 +178,9 @@ def _license(arxiv_id: str, client: httpx.Client, pacer: Pacer) -> str:
     """The paper's licence, e.g. ``CC BY 4.0``; empty when not stated."""
     pacer.wait()
     try:
-        page = http.get(client, ABS.format(id=arxiv_id), headers={"User-Agent": USER_AGENT})
+        page = http.get(
+            client, ABS.format(id=arxiv_id), headers={"User-Agent": USER_AGENT}
+        )
         page.raise_for_status()
     except httpx.HTTPError:
         return ""
@@ -209,6 +211,8 @@ def match(entries: list[Entry], cache: Path) -> list[Match]:
                 kept[entry.key] = asdict(found) if found else None
                 write_json(path, kept)
             for entry in missing:
-                kept[entry.key]["license"] = _license(kept[entry.key]["arxiv_id"], client, pacer)
+                kept[entry.key]["license"] = _license(
+                    kept[entry.key]["arxiv_id"], client, pacer
+                )
                 write_json(path, kept)
     return [Match(**kept[entry.key]) for entry in entries if kept.get(entry.key)]

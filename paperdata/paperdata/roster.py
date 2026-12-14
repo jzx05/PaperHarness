@@ -23,12 +23,12 @@ from .io import read_json, write_json
 ICML2026 = "https://proceedings.mlr.press/v306/"
 USER_AGENT = "paperdata/0.1 (personal research tool)"
 
-_BLOCK = re.compile(r'<div class="paper">(.*?)</div>', re.S)
-_TITLE = re.compile(r'<p class="title">(.*?)</p>', re.S)
-_AUTHORS = re.compile(r'<span class="authors">(.*?)</span>', re.S)
+_BLOCK = re.compile(r'<div class="paper">(.*?)</div>', re.DOTALL)
+_TITLE = re.compile(r'<p class="title">(.*?)</p>', re.DOTALL)
+_AUTHORS = re.compile(r'<span class="authors">(.*?)</span>', re.DOTALL)
 _ABS = re.compile(r'href="(https://proceedings\.mlr\.press/v306/[^"]+\.html)"')
 _PDF = re.compile(r'href="([^"]+\.pdf)"')
-_PAGES = re.compile(r'PMLR\s+\d+:(\d+-\d+)')
+_PAGES = re.compile(r"PMLR\s+\d+:(\d+-\d+)")
 
 
 @dataclass
@@ -74,7 +74,8 @@ def fetch(index_url: str, cache: Path) -> list[Entry]:
     if path.is_file():
         return [Entry(**item) for item in read_json(path)]
     with httpx.Client(
-        timeout=120, follow_redirects=True,
+        timeout=120,
+        follow_redirects=True,
         transport=httpx.HTTPTransport(local_address="0.0.0.0", retries=2),
     ) as client:
         response = client.get(index_url, headers={"User-Agent": USER_AGENT})

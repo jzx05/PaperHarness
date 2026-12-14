@@ -27,21 +27,24 @@ STRONG = re.compile(
     r"\b(framework|pipeline|architecture|workflow|schematic|inference design|"
     r"proposed (method|approach|model|algorithm|system)|method overview|"
     r"overall (design|structure|procedure|process))\b",
-    re.I,
+    re.IGNORECASE,
 )
 #: Weaker cues; they keep a figure only when no block of any kind applies.
-WEAK = re.compile(r"\b(overview of|illustration of|illustrates|depicts|diagram of)\b", re.I)
+WEAK = re.compile(
+    r"\b(overview of|illustration of|illustrates|depicts|diagram of)\b", re.IGNORECASE
+)
 #: The figure is about evidence, not the method: always dropped.
 HARD_BLOCK = re.compile(
     r"\b(ablation|results?|accuracy|performance|speedup|runtime|wall-clock|throughput|"
     r"auc|auroc|f1|mae|rmse|loss|average|mean|error|score|"
     r"learning curves?|p-values?|histogram|box plot|heatmap|scatter|word clouds?|"
     r"qualitative|more examples|screenshot|system prompt|configuration|simulations?|we show)\b",
-    re.I,
+    re.IGNORECASE,
 )
 #: Subjects that make a bare "overview" a data or benchmark figure, not a method.
 SOFT_BLOCK = re.compile(
-    r"\b(dataset|benchmark|distribution|comparison|compared?|versus|vs\.?|example)\b", re.I
+    r"\b(dataset|benchmark|distribution|comparison|compared?|versus|vs\.?|example)\b",
+    re.IGNORECASE,
 )
 
 
@@ -55,7 +58,9 @@ def judge(caption: str, width: float, height: float) -> Verdict:
     """Whether a figure is a method overview, and the plain reason why."""
     text = " ".join(caption.split())
     if len(text) < MIN_CAPTION_CHARS:
-        return Verdict(False, "caption missing or too short to say what the figure shows")
+        return Verdict(
+            False, "caption missing or too short to say what the figure shows"
+        )
     if width and height:
         if min(width, height) < MIN_SIDE:
             return Verdict(False, "image too small to be a diagram")
@@ -68,6 +73,8 @@ def judge(caption: str, width: float, height: float) -> Verdict:
         return Verdict(True, f"caption names the method ({found.group(0).lower()})")
     if found := WEAK.search(text):
         if blocked := SOFT_BLOCK.search(text):
-            return Verdict(False, f"overview of something else ({blocked.group(0).lower()})")
+            return Verdict(
+                False, f"overview of something else ({blocked.group(0).lower()})"
+            )
         return Verdict(True, f"caption says overview ({found.group(0).lower()})")
     return Verdict(False, "caption does not say the figure shows the method")

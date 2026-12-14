@@ -14,7 +14,12 @@ import httpx
 
 ATTEMPTS = 4
 PAUSES = (5, 15, 30)
-TRANSIENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError)
+TRANSIENT = (
+    httpx.ConnectError,
+    httpx.ConnectTimeout,
+    httpx.ReadTimeout,
+    httpx.RemoteProtocolError,
+)
 
 
 def client(**kwargs) -> httpx.Client:
@@ -30,7 +35,9 @@ def client(**kwargs) -> httpx.Client:
     return httpx.Client(transport=transport, **kwargs)
 
 
-def get(client: httpx.Client, url: str, rate_limit: bool = True, **kwargs) -> httpx.Response:
+def get(
+    client: httpx.Client, url: str, rate_limit: bool = True, **kwargs
+) -> httpx.Response:
     """``client.get(url)``, retried while the failure is the connection's.
 
     ``rate_limit=False`` returns a 429 or 503 at once, for a caller that has a
@@ -48,7 +55,9 @@ def get(client: httpx.Client, url: str, rate_limit: bool = True, **kwargs) -> ht
             if not rate_limit:
                 return response
             last = httpx.HTTPStatusError(
-                f"status {response.status_code}", request=response.request, response=response
+                f"status {response.status_code}",
+                request=response.request,
+                response=response,
             )
         if attempt + 1 < ATTEMPTS:
             time.sleep(PAUSES[attempt])

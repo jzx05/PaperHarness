@@ -64,7 +64,11 @@ def test_input_files_are_spliced_and_sections_keep_their_text(tmp_path: Path) ->
     text = extract.inline(project, extract.main_tex(project))
     assert "Our Method" in text and "a comment" not in text
     found = extract.sections(text)
-    assert [section.title for section in found] == ["Introduction", "Our Method", "Experiments"]
+    assert [section.title for section in found] == [
+        "Introduction",
+        "Our Method",
+        "Experiments",
+    ]
     assert "The method works" in extract.method_section(found)
 
 
@@ -90,6 +94,8 @@ def test_an_overview_caption_outranks_a_late_ablation() -> None:
 
 
 def test_the_plain_text_strips_commands_and_keeps_paragraphs() -> None:
-    plain = extract._plain("See \\cite{x} and \\textbf{bold} text.\\\\ Next~one.\n\nSecond.")
+    plain = extract._plain(
+        "See \\cite{x} and \\textbf{bold} text.\\\\ Next~one.\n\nSecond."
+    )
     assert "cite" not in plain and "textbf" not in plain
     assert "bold" in plain and "\n\n" in plain
