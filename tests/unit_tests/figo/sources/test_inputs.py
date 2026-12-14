@@ -531,6 +531,17 @@ def test_a_folder_holding_one_idea_file_is_that_idea(tmp_path: Path) -> None:
     (project / "notes.md").write_text("# notes\n", encoding="utf-8")
     assert classify_input(project).kind == "latex"
 
+    # The idea file may be named for its paper; a README is not an idea.
+    titled = tmp_path / "test_3"
+    titled.mkdir()
+    paper = titled / "4DGT Learning a 4D Gaussian Transformer.md"
+    paper.write_text("# 3 Method\n", encoding="utf-8")
+    assert classify_input(titled) == classify_input(paper)
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    (notes / "README.md").write_text("# About\n", encoding="utf-8")
+    assert classify_input(notes).kind == "latex"
+
 
 @pytest.mark.parametrize(
     ("title", "arxiv", "name"),
@@ -584,3 +595,12 @@ def test_an_idea_is_named_for_its_title_not_a_section_heading(tmp_path: Path) ->
         acquire(classify_input(named), scratch).name
         == "4dgt-learning-a-4d-gaussian-transformer"
     )
+    # A numbered heading is a section whatever it says; "3D ..." is a title.
+    numbered = tmp_path / "1000+ FPS 4D Gaussian Splatting.md"
+    numbered.write_text("# 4.2 4DGS-1K for Fast Rendering\n\nText.\n", encoding="utf-8")
+    assert acquire(classify_input(numbered), scratch).name == (
+        "1000-fps-4d-gaussian-splatting"
+    )
+    three_d = tmp_path / "idea-3d.md"
+    three_d.write_text("# 3D Gaussian Splatting for Rendering\n", encoding="utf-8")
+    assert acquire(classify_input(three_d), scratch).name.startswith("3d-gaussian")

@@ -23,6 +23,8 @@ IDEA_SUFFIXES = (".md", ".txt")
 #: the file sits in names the pack instead (``test/test_3/method.md`` is the
 #: third test item).
 GENERIC_STEMS = frozenset({"idea", "main", "method", "paper", "text"})
+#: Files a folder keeps about itself, never the idea it holds.
+FOLDER_NOTES = frozenset({"readme", "license", "changelog", "notes"})
 #: A LaTeX project: a folder, an archive of one, or a single ``.tex`` file.
 LATEX_SUFFIXES = (".tex", ".zip", ".tar", ".tgz", ".gz")
 ACCEPTED = (
@@ -76,16 +78,17 @@ def classify_input(text: str | Path) -> PaperInput:
 def _from_path(path: Path) -> PaperInput:
     if path.is_dir():
         # A folder of LaTeX is a LaTeX project. A folder with no LaTeX that
-        # holds an idea file under a generic name is that idea (a benchmark
-        # item is ``test/<id>/method.md`` beside its figure); a folder of
-        # anything else still has to be LaTeX.
+        # holds one idea file is that idea (a benchmark item is
+        # ``test/<id>/<paper title>.md`` beside its figure); a folder's own
+        # notes (a README) are not an idea, and a folder of anything else
+        # still has to be LaTeX.
         if not any(path.rglob("*.tex")):
             ideas = sorted(
                 item
                 for item in path.iterdir()
                 if item.is_file()
                 and item.suffix.lower() in IDEA_SUFFIXES
-                and item.stem.lower() in GENERIC_STEMS
+                and item.stem.lower() not in FOLDER_NOTES
             )
             if len(ideas) == 1:
                 return PaperInput("idea", ideas[0])
