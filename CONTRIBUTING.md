@@ -19,6 +19,10 @@ npm ci --prefix pi                     # the pi extension's typecheck and tests
 .venv/bin/pre-commit install
 ```
 
+Keep every extra installed: a real run needs `figo[all]`, and the checkout's
+`.venv` is shared with whatever pi runs from it, so a `uv sync` with fewer
+extras breaks a run in progress. Always sync with `--all-extras`.
+
 Every check is a [Poe the Poet](https://poethepoet.natn.io/) task in
 `pyproject.toml` (`[tool.poe.tasks]`); CI runs the same tasks, and
 `.venv/bin/poe` lists them:

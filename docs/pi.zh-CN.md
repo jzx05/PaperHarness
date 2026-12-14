@@ -106,6 +106,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
   - `context` 钩子只保留本阶段开始以后的消息；
   - `before_agent_start` 换成本阶段的系统提示词，整段替换，所以用户自己的 AGENTS.md 和技能不会混进来；
   - `setActiveTools` 只开放本阶段的工具和 pi 自带的 `read`、`ls`、`find`、`grep`、`write`、`edit`。spec 和 style 阶段另外打开 figo 的 `web_search`/`web_fetch`（下载落在 `notes/web/`，`web-research` 技能）和用户配置的 MCP 搜索工具（`mcp__*`）；spec 阶段还默认开放 `bash`（2026-11-29 起，`AgentOptions.planner_for`）。`bash` 不经过 `guard`，冻结的规格由哈希兜底。其他阶段仍要 `--allow-bash` 才有。
+  - 会话请求带 `python_bin`：运行 figo 的那个 Python 所在的文件夹；阶段进行期间，扩展把它放在 pi 的 `PATH` 最前面（`pi/figo/python-path.ts`），所以 agent 的 `python` 就是 figo 的，带着 figo 的库，不管用户自己装的是哪个 Python。
 - **三条强制规则**，见 [agents.md](agents.zh-CN.md)：
 
 | 规则 | pi 事件 | figo |

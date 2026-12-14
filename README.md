@@ -95,6 +95,10 @@ sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation font
 cp figo/config.example.toml config.toml && .venv/bin/figo doctor
 ```
 
+A real run needs every extra: with pip, `pip install 'figo[all]'`. `figo new`,
+`resume`, `edit` and `poster` check them before anything is spent and name
+the one that is missing; `figo doctor` lists them too.
+
 Then install pi 1.6.0 and register the extension with `pi install ./pi`
 (see [docs/pi.md](docs/pi.md)).
 
