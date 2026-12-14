@@ -99,7 +99,8 @@ disagreements with documentation instead of assuming either is correct.
 - `tests/unit_tests/` and `tests/e2e_tests/` (offline; both use the browser);
   see [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,
-  retrieval, roadmap. Docs are written in Chinese.
+  retrieval, roadmap. Docs are written in English, each with a Chinese
+  copy beside it (`<name>.zh-CN.md`); change both together.
 - ResearchStudio-Reel's reference code is not kept; its upstream is
   <https://github.com/microsoft/ResearchStudio> (MIT). Agent skills live in
   `.agents/skills/` (pi) and `.claude/skills/` (Claude Code).
@@ -147,8 +148,8 @@ disagreements with documentation instead of assuming either is correct.
   repository goes public (decided 2026-12-14), the third-party data moves to
   Hugging Face and the public history carries none of it.
 - Write prose about current behavior and real constraints; mark planned
-  behavior with its milestone. In Chinese docs, translate meaning into natural
-  Chinese and keep identifiers unchanged.
+  behavior with its milestone. In the Chinese copies (`*.zh-CN.md`), translate
+  meaning into natural Chinese and keep identifiers unchanged.
 - Test observable behavior with offline unit tests; drive end-to-end flows
   with the replay planner in `tests/unit_tests/fake_planner.py`, and use
   `tests/e2e_tests` for browser-dependent behavior.

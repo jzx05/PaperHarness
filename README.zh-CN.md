@@ -17,11 +17,11 @@
 
 | | |
 |---|---|
-| **能用** | 在 pi 里跑通 `/figo-paper`：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → 蓝本报告（`blueprint_ready`）。之后 `/figo-edit <project>` 自动取蓝本、读 spec/brief/方法节选，重建 SVG 并走 5 类硬门槛，导出 SVG/PDF/PNG/draw.io（[docs/edit.md](docs/edit.md)） |
+| **能用** | 在 pi 里跑通 `/figo-paper`：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → 蓝本报告（`blueprint_ready`）。之后 `/figo-edit <project>` 自动取蓝本、读 spec/brief/方法节选，重建 SVG 并走 5 类硬门槛，导出 SVG/PDF/PNG/draw.io（[docs/edit.md](docs/edit.zh-CN.md)） |
 | **刚做好、等真实运行验证** | 一个论文项目一个目录（`project.json`），`/figo-paper` 停在蓝本；`/figo-edit` 的项目输入和自动上下文；编译器照蓝本放节点名、浏览器量字宽；精选图标库和 `place-icons` 技能 |
 | **还没做** | PPTX 导出（M7）、修订和变体（M6） |
 
-里程碑见 [docs/roadmap.md](docs/roadmap.md)。
+里程碑见 [docs/roadmap.md](docs/roadmap.zh-CN.md)。
 
 ## 怎么工作
 
@@ -37,7 +37,7 @@
 - SVG 就是产物，带 `ph-*` 标注，由浏览器精确测量；
 - 只用成熟工具：Playwright、PyMuPDF、pylatexenc。
 
-详见 [docs/design.md](docs/design.md)。
+详见 [docs/design.md](docs/design.zh-CN.md)。
 
 ## 快速开始
 
@@ -76,7 +76,7 @@ cp figo/config.example.toml config.toml && .venv/bin/figo doctor
 
 真实运行需要全部 extra：用 pip 装就是 `pip install 'figo[all]'`。`figo new`、`resume`、`edit` 和 `poster` 在花钱之前先检查，缺哪个就报哪个；`figo doctor` 也会列出来。
 
-pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.md)）。
+pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.zh-CN.md)）。
 
 ## 画一张图
 
@@ -117,7 +117,7 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 ## 可以接手的活
 
 - **布线避开文字**：编译完剩下的门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/vector/arrows.py`。
-- **PPTX 导出**（M7）：python-pptx，SVG 的节点转成形状、边转成连接线，见 [roadmap](docs/roadmap.md#m7-pptx)。
+- **PPTX 导出**（M7）：python-pptx，SVG 的节点转成形状、边转成连接线，见 [roadmap](docs/roadmap.zh-CN.md#m7-pptx)。
 - **查 `2302.04813`**：三个素材包都停在画图之前，原因不明，见 [diagnose-run 技能](.agents/skills/diagnose-run/SKILL.md)。
 
 ## 仓库里有什么
@@ -148,15 +148,15 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 | 文档 | 内容 |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | English 架构概览（中文见 `docs/architecture.zh-CN.md`） |
-| [docs/design.md](docs/design.md) | 定位和全部设计决策（中文见 `docs/design.zh-CN.md`） |
-| [docs/architecture.md](docs/architecture.md) | 组件、数据流、素材包布局 |
-| [docs/roadmap.md](docs/roadmap.md) | 里程碑 |
-| [docs/representation.md](docs/representation.md) | SVG 标注约定 |
-| [docs/pi.md](docs/pi.md) | pi 扩展：安装、命令、协议 |
-| [docs/retrieval.md](docs/retrieval.md) | 范例检索：目标、试过的做法 |
-| [docs/drawio.md](docs/drawio.md) | draw.io 导出和检查 |
-| [docs/skills.md](docs/skills.md) | agent 读的技能 |
-| [docs/agents.md](docs/agents.md)、[docs/fonts.md](docs/fonts.md) | agent 后端；字体 |
+| [docs/design.md](docs/design.zh-CN.md) | 定位和全部设计决策 |
+| [docs/architecture.md](docs/architecture.zh-CN.md) | 组件、数据流、素材包布局 |
+| [docs/roadmap.md](docs/roadmap.zh-CN.md) | 里程碑 |
+| [docs/representation.md](docs/representation.zh-CN.md) | SVG 标注约定 |
+| [docs/pi.md](docs/pi.zh-CN.md) | pi 扩展：安装、命令、协议 |
+| [docs/retrieval.md](docs/retrieval.zh-CN.md) | 范例检索：目标、试过的做法 |
+| [docs/drawio.md](docs/drawio.zh-CN.md) | draw.io 导出和检查 |
+| [docs/skills.md](docs/skills.zh-CN.md) | agent 读的技能 |
+| [docs/agents.md](docs/agents.zh-CN.md)、[docs/fonts.md](docs/fonts.zh-CN.md) | agent 后端；字体 |
 
 ## 使用范围与致谢
 
