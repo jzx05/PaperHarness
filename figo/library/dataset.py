@@ -60,7 +60,7 @@ REPO = "jzx005/figo-libraries"
 #: The export a pull trusts, by its manifest's SHA-256. Re-exporting changes
 #: the manifest, so this constant is updated with the export that is published;
 #: a pull against a newer dataset says so instead of reading it.
-MANIFEST_SHA256 = "213f50286ef9787c49759c5aaffa8808e6ae4901b1dd04b165d6fa256aef9886"
+MANIFEST_SHA256 = "25780f63d8117b60a40b0d0b50623bc70184849b3d1b1f497f6a414982c27272"
 #: Each hub's URL for one file of :data:`REPO`, ``{repo}`` and ``{path}`` filled in.
 HUBS = {
     "huggingface": "https://huggingface.co/datasets/{repo}/resolve/main/{path}",
@@ -77,11 +77,18 @@ def figure_license(origin: dict[str, Any]) -> str:
     return str(origin.get("license", "")).strip().replace(" ", "-")
 
 
-def export(papers: Library, posters: PosterLibrary, out: Path) -> dict[str, int]:
+def export(
+    papers: Library, posters: PosterLibrary, out: Path, *, test: Path | None = None
+) -> dict[str, int]:
     """Write the dataset to ``out`` (replacing what is there); returns its counts.
+
+    ``test`` is a folder of PaperBanana-Bench's test split (its Parquet
+    shards); it ships as the ``test`` config, outside the libraries, so the
+    evaluation set travels with the dataset instead of the repository.
 
     Raises:
         ImportError: Without pyarrow (the ``library`` extra).
+        ValueError: If ``test`` holds no shards.
     """
     if out.exists():
         shutil.rmtree(out)
@@ -98,6 +105,12 @@ def export(papers: Library, posters: PosterLibrary, out: Path) -> dict[str, int]
         _schema(POSTER_COLUMNS),
     )
     counts = Counter(figures=len(exemplars), posters=len(kept))
+    if test is not None:
+        rows = _test_rows(test)
+        if not rows:
+            raise ValueError(f"{test} holds no Parquet shards")
+        _write_rows(out / "test", rows, _schema(TEST_COLUMNS))
+        counts["test"] = len(rows)
     licenses = Counter(figure_license(e.origin) or "unknown" for e in exemplars)
     (out / "README.md").write_text(_card(counts, licenses), encoding="utf-8")
     files = {
@@ -226,6 +239,14 @@ PAPER_COLUMNS = {
     "text": "string", "topics": "list", "structure": "string", "origin": "string",
     "license": "string", "review": "string", "analysis": "string", "image": "image",
 }  # fmt: skip
+#: The benchmark's columns, in order; ``image`` is the paper's own figure.
+TEST_COLUMNS = {
+    "id": "string", "split": "string", "category": "string", "content": "string",
+    "visual_intent": "string", "image": "image", "path_to_gt_image": "string",
+    "source_pdf": "string", "diagram_page_num": "int",
+    "method_section_title": "string", "width": "int", "height": "int",
+    "rounded_ratio": "string",
+}  # fmt: skip
 POSTER_COLUMNS = {
     "id": "string", "paper": "string", "abstract": "string", "orientation": "string",
     "width": "int", "height": "int", "layout": "string", "columns": "int",
@@ -310,6 +331,45 @@ def _write(
                 writer.write_table(pa.Table.from_pylist(_only(rows, schema), schema))
 
 
+def _test_rows(folder: Path) -> list[dict[str, Any]]:
+    """The benchmark's rows, its pictures read into the same ``image`` struct."""
+    import pyarrow.parquet as pq
+
+    rows: list[dict[str, Any]] = []
+    for shard in sorted(folder.glob("*.parquet")):
+        for row in pq.read_table(shard).to_pylist():
+            image = row["image"]
+            rows.append(
+                {**row, "image": {"bytes": image["bytes"], "path": image["path"] or ""}}
+            )
+    return rows
+
+
+def _write_rows(
+    folder: Path, rows: Sequence[dict[str, Any]], schema: pa.Schema
+) -> None:
+    """Write rows already in memory, sharded by their pictures' size."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    shards: list[list[dict[str, Any]]] = [[]]
+    size = 0
+    for row in rows:
+        picture = len(row["image"]["bytes"])
+        if shards[-1] and size + picture > SHARD_BYTES:
+            shards.append([])
+            size = 0
+        shards[-1].append(row)
+        size += picture
+    folder.mkdir(parents=True, exist_ok=True)
+    for number, shard in enumerate(shards):
+        path = folder / f"train-{number:05d}-of-{len(shards):05d}.parquet"
+        with pq.ParquetWriter(path, schema) as writer:
+            for start in range(0, len(shard), ROW_GROUP):
+                group = _only(shard[start : start + ROW_GROUP], schema)
+                writer.write_table(pa.Table.from_pylist(group, schema))
+
+
 def _only(rows: Iterable[dict[str, Any]], schema: pa.Schema) -> list[dict[str, Any]]:
     """The rows with only the schema's columns, so a field added to a record
     must be added to its config's columns too."""
@@ -320,6 +380,18 @@ def _card(counts: Counter[str], licenses: Counter[str]) -> str:
     table = "\n".join(
         f"| {license_} | {n} |" for license_, n in sorted(licenses.items())
     )
+    rows = (
+        "| `paper`: method figures | {figures} |\n"
+        "| `poster`: conference posters | {posters} |"
+    ).format(**counts)
+    configs = (
+        "- config_name: paper\n  data_files: paper/train-*.parquet\n"
+        "- config_name: poster\n  data_files: poster/train-*.parquet"
+    )
+    if "test" in counts:
+        # The benchmark ships beside the libraries, not in them.
+        rows += f"\n| `test`: PaperBanana-Bench's test split | {counts['test']} |"
+        configs += "\n- config_name: test\n  data_files: test/train-*.parquet"
     return f"""---
 license: other
 license_name: per-record
@@ -331,10 +403,7 @@ tags:
 - method-figure
 - posters
 configs:
-- config_name: paper
-  data_files: paper/train-*.parquet
-- config_name: poster
-  data_files: poster/train-*.parquet
+{configs}
 ---
 
 # Figo exemplar and poster libraries
@@ -346,8 +415,7 @@ by orientation and layout. Every record was picked by a person.
 
 | Config | Rows |
 |---|---|
-| `paper`: method figures | {counts["figures"]} |
-| `poster`: conference posters | {counts["posters"]} |
+{rows}
 
 ```python
 from datasets import load_dataset

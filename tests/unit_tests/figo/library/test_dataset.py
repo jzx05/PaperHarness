@@ -270,3 +270,58 @@ def test_the_command_pulls_into_both_libraries(
     assert data["hub"] == "huggingface" and data["figures"] == 4
     assert data["posters"] == 1 and data["dataset"] == dataset.REPO
     assert len(Library.default()) == 4 and len(PosterLibrary.default()) == 1
+
+
+def _benchmark(tmp_path) -> object:
+    """A folder shaped like PaperBanana-Bench's test split."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    folder = tmp_path / "benchmark"
+    folder.mkdir()
+    rows = [
+        {
+            "id": f"test_{n}", "split": "test", "category": "agent_reasoning",
+            "content": "# Method", "visual_intent": f"Figure {n}",
+            "image": {"bytes": PNG, "path": f"images/{n}.png"},
+            "path_to_gt_image": f"images/{n}.png", "source_pdf": "paper.pdf",
+            "diagram_page_num": 4, "method_section_title": "3 Method",
+            "width": 961, "height": 570, "rounded_ratio": "16:9",
+        }
+        for n in (0, 1)
+    ]  # fmt: skip
+    pq.write_table(pa.Table.from_pylist(rows), folder / "test-00000-of-00001.parquet")
+    return folder
+
+
+def test_export_ships_the_benchmark_test_split_beside_the_libraries(tmp_path) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+
+    counts = export(papers, posters, out, test=_benchmark(tmp_path))
+
+    assert counts == {"figures": 4, "posters": 1, "test": 2}
+    rows = _rows(out / "test")
+    assert sorted(rows) == ["test_0", "test_1"]
+    # The picture keeps its bytes and the row keeps the benchmark's fields.
+    assert rows["test_0"]["image"]["bytes"] == PNG
+    assert rows["test_0"]["split"] == "test"
+    assert rows["test_0"]["visual_intent"] == "Figure 0"
+    assert rows["test_0"]["diagram_page_num"] == 4
+    card = (out / "README.md").read_text(encoding="utf-8")
+    assert "- config_name: test" in card
+    assert "| `test`: PaperBanana-Bench's test split | 2 |" in card
+    # The benchmark is not a library, so a pull leaves it alone.
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert any(p.startswith("test/") for p in manifest["files"])
+
+
+def test_export_without_a_benchmark_writes_no_test_config(tmp_path) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+
+    counts = export(papers, posters, out)
+
+    assert "test" not in counts
+    assert not (out / "test").exists()
+    assert "config_name: test" not in (out / "README.md").read_text(encoding="utf-8")
