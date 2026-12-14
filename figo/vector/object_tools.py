@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import math
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from figo.canvas.geometry import BBox
 from figo.canvas.scene import EDGE_ROLES
 from figo.canvas.svg import (
     OWNER_ATTR,
@@ -134,6 +136,101 @@ def _route(points: list[list[float]]) -> list[tuple[float, float]]:
     return route
 
 
+class _Refusal(Exception):
+    """A tool call refused with a structured error, raised by the helpers below."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def _check_arrow_options(
+    id: str, source: str, target: str, role: str | None, head: str | None,
+    width: float | None,
+) -> None:  # fmt: skip
+    if not id or not source or not target:
+        raise _Refusal("bad_arrow", "id, source, and target are required")
+    if role is not None and role not in ARROW_ROLES:
+        raise _Refusal("bad_role", f"role must be one of {sorted(ARROW_ROLES)}")
+    if head is not None and head not in HEAD_KINDS:
+        raise _Refusal("bad_head", f"head must be one of {sorted(HEAD_KINDS)}")
+    if width is not None and width <= 0:
+        raise _Refusal("bad_width", "width must be positive")
+
+
+def _existing_arrow(
+    root: ET.Element, id: str
+) -> tuple[ET.Element | None, ET.Element | None]:
+    """The edge group an arrow id names and its line; ``(None, None)`` for a new id.
+
+    Raises:
+        _Refusal: If the id names something other than a line arrow.
+    """
+    existing = find_by_id(root, id)
+    if existing is None:
+        return None, None
+    if local_name(existing.tag) != "g" or existing.get(ROLE_ATTR) not in ARROW_ROLES:
+        raise _Refusal("not_an_edge", f"{id!r} is not an edge group")
+    line = _line_shape(existing)
+    if line is not None and line.get("fill") not in (None, "none"):
+        raise _Refusal(
+            "block_arrow", f"{id!r} is a filled block arrow; edit its path directly"
+        )
+    return existing, line
+
+
+@dataclass(frozen=True)
+class _Drawn:
+    """What an arrow's line draws: a redraw keeps each option it is not given."""
+
+    color: str = DEFAULT_LINE
+    width: float = 2.0
+    head: str = "filled"
+    both: bool = False
+    curve: bool = False
+    dashed: bool = False
+
+    @classmethod
+    def of(cls, root: ET.Element, line: ET.Element | None) -> _Drawn:
+        """What ``line`` draws; a new arrow's defaults without one."""
+        if line is None:
+            return cls()
+        return cls(
+            color=line.get("stroke") or DEFAULT_LINE,
+            width=_number(line.get("stroke-width"), 2.0),
+            head=_marker_head(root, line.get("marker-end")),
+            both=bool(line.get("marker-start")),
+            curve="C" in (line.get("d") or ""),
+            dashed=bool(line.get("stroke-dasharray")),
+        )
+
+
+def _given(value: bool | None, kept: bool) -> bool:
+    return kept if value is None else value
+
+
+def _edge_group(
+    root: ET.Element, existing: ET.Element | None, id: str, role: str, source: str,
+    target: str,
+) -> ET.Element:  # fmt: skip
+    """The edge group to draw into: a new one under the text layer, or the
+    existing one with its lines removed and its ends and role updated."""
+    if existing is None:
+        element = sub_element(
+            root, "g", id=id, ph_role=role, ph_from=source, ph_to=target
+        )
+        _below_text(root, element)
+        return element
+    for child in list(existing):
+        if _tag(child) in LINE_TAGS:
+            existing.remove(child)
+    existing.set(ROLE_ATTR, role)
+    existing.set("ph-from", source)
+    existing.set("ph-to", target)
+    return existing
+
+
 class FormulaPlacement(BaseModel):
     """Where one formula goes, for :meth:`ObjectTools.place_formulas`."""
 
@@ -245,106 +342,42 @@ class ObjectTools:
             curve: A smooth curve through the points; an existing arrow keeps its setting.
             dashed: A dashed line; an existing arrow keeps its setting.
         """
-        if not id or not source or not target:
-            return tool_error("bad_arrow", "id, source, and target are required")
-        if role is not None and role not in ARROW_ROLES:
-            return tool_error("bad_role", f"role must be one of {sorted(ARROW_ROLES)}")
-        if head is not None and head not in HEAD_KINDS:
-            return tool_error("bad_head", f"head must be one of {sorted(HEAD_KINDS)}")
-        if width is not None and width <= 0:
-            return tool_error("bad_width", "width must be positive")
-        root = self.load()
-        existing = find_by_id(root, id)
-        line = None
-        if existing is not None:
-            if local_name(existing.tag) != "g":
-                return tool_error("not_an_edge", f"{id!r} is not an edge group")
-            old_role = existing.get(ROLE_ATTR)
-            if old_role not in ARROW_ROLES:
-                return tool_error("not_an_edge", f"{id!r} is not an edge")
-            line = _line_shape(existing)
-            if line is not None and line.get("fill") not in (None, "none"):
-                return tool_error(
-                    "block_arrow",
-                    f"{id!r} is a filled block arrow; edit its path directly",
-                )
-            role = role or old_role
-        else:
-            role = role or "extra-edge"
-        # The scene gives the frames the ends snap to. It is read before the
-        # tree changes, so it describes the same source the route was drawn on.
-        scene = self._toolkit.current_scene()
-        if scene is None:
-            return tool_error(
-                "unmeasurable", "the current figure could not be measured"
-            )
-        source_object = scene.objects.get(source)
-        target_object = scene.objects.get(target)
-        if source_object is None or source_object.shape is None:
-            return tool_error("bad_source", f"{source!r} is not an object with a frame")
-        if target_object is None or target_object.shape is None:
-            return tool_error("bad_target", f"{target!r} is not an object with a frame")
-        if source == target:
-            return tool_error("bad_arrow", "source and target are the same object")
         try:
+            _check_arrow_options(id, source, target, role, head, width)
+            root = self.load()
+            existing, line = _existing_arrow(root, id)
+            role = role or (existing.get(ROLE_ATTR) if existing is not None else None)
+            role = role or "extra-edge"
+            # The scene gives the frames the ends snap to. It is read before
+            # the tree changes, so it describes the same source the route was
+            # drawn on.
+            start, tip = self._frames(source, target)
             route = (
                 _route(points)
                 if points is not None
-                else [
-                    (source_object.shape.cx, source_object.shape.cy),
-                    (target_object.shape.cx, target_object.shape.cy),
-                ]
+                else [(start.cx, start.cy), (tip.cx, tip.cy)]
             )
-        except ValueError as exc:
+            if not any(math.dist(a, b) > 1e-6 for a, b in pairwise(route)):
+                raise _Refusal("bad_arrow", "the arrow has no length")
+            kept = _Drawn.of(root, line)
+            width = kept.width if width is None else width
+            if width <= 0:
+                raise _Refusal("bad_width", "width must be positive")
+        except _Refusal as refusal:
+            return tool_error(refusal.code, refusal.message)
+        except ValueError as exc:  # from _route
             return tool_error("bad_arrow", str(exc))
-        if not any(math.dist(a, b) > 1e-6 for a, b in pairwise(route)):
-            return tool_error("bad_arrow", "the arrow has no length")
-        color = (
-            color or (line.get("stroke") if line is not None else None) or DEFAULT_LINE
-        )
-        width = (
-            width
-            if width is not None
-            else _number(line.get("stroke-width") if line is not None else None, 2.0)
-        )
-        if width <= 0:
-            return tool_error("bad_width", "width must be positive")
-        if head is None:
-            head = (
-                _marker_head(root, line.get("marker-end"))
-                if line is not None
-                else "filled"
-            )
-        if both is None:
-            both = bool(line is not None and line.get("marker-start"))
-        if curve is None:
-            curve = bool(line is not None and "C" in (line.get("d") or ""))
-        if dashed is None:
-            dashed = bool(line is not None and line.get("stroke-dasharray"))
         arrow = Arrow(
-            snap(route, source_object.shape, target_object.shape),
-            color,
+            snap(route, start, tip),
+            color or kept.color,
             width,
-            dash=_dash(line, width) if dashed else None,
-            head=head,
-            both=both,
-            curve=curve,
+            dash=_dash(line, width) if _given(dashed, kept.dashed) else None,
+            head=head or kept.head,
+            both=_given(both, kept.both),
+            curve=_given(curve, kept.curve),
         )
-        markers = Markers(_defs(root))
-        if existing is None:
-            element = sub_element(
-                root, "g", id=id, ph_role=role, ph_from=source, ph_to=target
-            )
-            _below_text(root, element)
-        else:
-            element = existing
-            for child in list(element):
-                if _tag(child) in LINE_TAGS:
-                    element.remove(child)
-            element.set(ROLE_ATTR, role)
-            element.set("ph-from", source)
-            element.set("ph-to", target)
-        path = draw(element, arrow, markers)
+        element = _edge_group(root, existing, id, role, source, target)
+        path = draw(element, arrow, Markers(_defs(root)))
         self.save(root)
         return ToolResult(
             data={
@@ -356,6 +389,21 @@ class ObjectTools:
                 "marker": path.get("marker-end"),
             }
         )
+
+    def _frames(self, source: str, target: str) -> tuple[BBox, BBox]:
+        """The frames of the two objects an arrow joins, from the current scene."""
+        scene = self._toolkit.current_scene()
+        if scene is None:
+            raise _Refusal("unmeasurable", "the current figure could not be measured")
+        frames = []
+        for end, name in ((source, "source"), (target, "target")):
+            found = scene.objects.get(end)
+            if found is None or found.shape is None:
+                raise _Refusal(f"bad_{name}", f"{end!r} is not an object with a frame")
+            frames.append(found.shape)
+        if source == target:
+            raise _Refusal("bad_arrow", "source and target are the same object")
+        return frames[0], frames[1]
 
     @tool
     def place_formulas(self, formulas: list[FormulaPlacement]) -> ToolResult:

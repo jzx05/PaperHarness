@@ -333,6 +333,25 @@ def _text_content(element: ET.Element) -> str | None:
 
 def _build_objects(scene: Scene, infos: list[_Info]) -> None:
     """Fill ``scene`` with objects, text runs, frames, and edge endpoints."""
+    _add_objects(scene, infos)
+    _add_texts(scene, infos)
+    roles = {obj.id: obj.role for obj in scene.objects.values()}
+    own_texts: dict[str, list[str]] = {}
+    for run in scene.texts:
+        if run.owner:
+            own_texts.setdefault(run.owner, []).append(run.text)
+    for obj in scene.objects.values():
+        if obj.label is None and obj.id in own_texts:
+            # Derive labels from directly owned text only, not from nested objects.
+            obj.label = " ".join(own_texts[obj.id])
+        if obj.role in (*FRAMED_ROLES, "group", "legend"):
+            obj.frame = _frame_of(obj, infos, roles)
+        if obj.role in EDGE_ROLES:
+            _add_route(obj, [info for info in infos if obj.id in info.chain])
+
+
+def _add_objects(scene: Scene, infos: list[_Info]) -> None:
+    """One object per id, defined by the first element that has it; the assets."""
     counts: Counter[str] = Counter()
     for info in infos:
         if info.tag == "image":
@@ -347,8 +366,7 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
             continue
         if not element_id:
             continue
-        # The first element with an id defines the object; later ones are only
-        # listed in duplicate_ids.
+        # Later elements with the same id are only listed in duplicate_ids.
         counts[element_id] += 1
         if counts[element_id] > 1:
             continue
@@ -368,49 +386,39 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
         )
     scene.duplicate_ids = sorted(i for i, n in counts.items() if n > 1)
 
-    for info in infos:
-        if info.tag == "text" and info.text:
-            scene.texts.append(
-                TextRun(
-                    text=info.text,
-                    bbox=info.box,
-                    font_size=info.font_size,
-                    owner=info.owner,
-                    element_index=info.index,
-                )
-            )
-            # Every enclosing object collects the text; labels below use
-            # only directly owned text.
-            for object_id in info.chain:
-                if (obj := scene.objects.get(object_id)) is not None:
-                    obj.texts.append(info.text)
 
-    roles = {obj.id: obj.role for obj in scene.objects.values()}
-    own_texts: dict[str, list[str]] = {}
-    for run in scene.texts:
-        if run.owner:
-            own_texts.setdefault(run.owner, []).append(run.text)
-    for obj in scene.objects.values():
-        if obj.label is None and obj.id in own_texts:
-            # Derive labels from directly owned text only, not from nested objects.
-            obj.label = " ".join(own_texts[obj.id])
-        if obj.role in (*FRAMED_ROLES, "group", "legend"):
-            obj.frame = _frame_of(obj, infos, roles)
-        if obj.role in EDGE_ROLES:
-            # The first line-like shape inside the edge, in document order.
-            line = next(
-                (info for info in infos if obj.id in info.chain and info.ends), None
+def _add_texts(scene: Scene, infos: list[_Info]) -> None:
+    """A text run per ``<text>``; every enclosing object collects its text."""
+    for info in infos:
+        if info.tag != "text" or not info.text:
+            continue
+        scene.texts.append(
+            TextRun(
+                text=info.text,
+                bbox=info.box,
+                font_size=info.font_size,
+                owner=info.owner,
+                element_index=info.index,
             )
-            if line is not None:
-                obj.endpoints = line.ends
-                obj.route = list(line.points or line.ends or ())
-            obj.markers = [
-                marker
-                for info in infos
-                if obj.id in info.chain
-                for key in ("marker-start", "marker-end")
-                if (marker := info.element.get(key))
-            ]
+        )
+        for object_id in info.chain:
+            if (obj := scene.objects.get(object_id)) is not None:
+                obj.texts.append(info.text)
+
+
+def _add_route(obj: SceneObject, inside: list[_Info]) -> None:
+    """An edge's ends and route, from the first line-like shape inside it in
+    document order, and the markers of everything inside it."""
+    line = next((info for info in inside if info.ends), None)
+    if line is not None:
+        obj.endpoints = line.ends
+        obj.route = list(line.points or line.ends or ())
+    obj.markers = [
+        marker
+        for info in inside
+        for key in ("marker-start", "marker-end")
+        if (marker := info.element.get(key))
+    ]
 
 
 def _frame_of(
