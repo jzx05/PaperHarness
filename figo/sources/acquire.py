@@ -46,9 +46,11 @@ logger = get_logger("acquire")
 #: Words of the title a project folder keeps.
 NAME_WORDS = 6
 #: A first heading that names a section, not the paper: an idea file holding
-#: only a method section opens with "3 Method".
+#: only a method section opens with "3 Method" or "4.2 Fast Rendering". A
+#: section number followed by a space marks one ("3D Gaussian Splatting" is a
+#: title), and so do the usual section names.
 _SECTION_HEADING = re.compile(
-    r"(\d+(\.\d+)*\.?\s*)?((our|the|proposed)\s+)?"
+    r"\d+(\.\d+)*\.?\s.*|((our|the|proposed)\s+)?"
     r"(method(s|ology)?|approach|overview|introduction|abstract|framework|"
     r"model|preliminar(y|ies)|background)",
     re.IGNORECASE,
