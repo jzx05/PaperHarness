@@ -305,6 +305,22 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
     def projects() -> list:
         return packs.projects(settings.packs)
 
+    @app.get("/api/file")
+    def any_file(path: str) -> FileResponse:
+        """A file a note names by its absolute path (a candidate, a picture),
+        served only from the packs or the uploads."""
+        wanted = Path(path)
+        if wanted.is_absolute():
+            for root in (settings.packs, settings.uploads):
+                root = root.resolve()
+                try:
+                    return FileResponse(
+                        packs.safe_file(root, str(wanted.relative_to(root)))
+                    )
+                except (ValueError, packs.NotFound):
+                    continue
+        raise HTTPException(404, f"{path} is not a file in the packs or the uploads")
+
     @app.get("/api/figures/{figure_id:path}/candidates")
     def candidates(figure_id: str) -> dict:
         return packs.candidates(figure(figure_id))

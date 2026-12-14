@@ -1,0 +1,707 @@
+// Figo web: the page side. It draws pi's records as a run transcript, a
+// question as a form, and the selected figure pack in the sidebar. Every
+// change of state comes from the server's event stream; a (re)connect starts
+// with the whole state, so the page always redraws from it.
+"use strict";
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const TOOL_ARGS_MAX = 140;
+const TEXT_FILES = /\.(md|txt|json|jsonl|toml|yaml|yml|tex|py|svg|csv|log|html|css|js)$/i;
+const IMAGE_FILES = /\.(png|jpe?g|webp|gif)$/i;
+// The extension adds these to a select (pi/figo/ui.ts); they are never a picture.
+const EXTRA_OPTIONS = ["Type an answer…", "Done: take the recommendations for the rest"];
+const RECOMMENDED = /\s+\(recommended\)$/;
+
+const page = {
+  status: {},
+  dialog: null,
+  busy: false,
+  figure: null, // the figure id the sidebar shows, "project/fig-name"
+  figures: new Map(), // id -> figure summary from /api/projects
+  tab: "candidates",
+  assistant: null, // the element the streaming reply is written into
+  tools: new Map(), // toolCallId -> <details>
+};
+
+// -- helpers ---------------------------------------------------------------
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === undefined || child === null || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+/** Replace ``node``'s children, skipping the empty ones (replaceChildren
+ * would print null as text). */
+function put(node, ...children) {
+  node.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+// Markdown from figo and the model: raw HTML is shown as text, and links go
+// only to the web or to anchors.
+marked.use({
+  renderer: {
+    html(token) {
+      return escapeHtml(typeof token === "string" ? token : token.text);
+    },
+    link(href, title, text) {
+      const safe = /^(https?:|mailto:|#)/i.test(href || "") ? href : "#";
+      const titled = title ? ` title="${escapeHtml(title)}"` : "";
+      return `<a href="${escapeHtml(safe)}"${titled} target="_blank" rel="noopener">${text}</a>`;
+    },
+    image(href, _title, text) {
+      return escapeHtml(text || href || "");
+    },
+  },
+});
+
+function markdown(text) {
+  const div = el("div", { class: "md" });
+  div.innerHTML = marked.parse(String(text || ""));
+  return div;
+}
+
+/** A picture a note names by its absolute path. */
+function fileUrl(path) {
+  return `/api/file?path=${encodeURIComponent(path)}`;
+}
+
+/** A file inside the selected figure's pack, by its pack-relative path. */
+function packUrl(figure, rel) {
+  return `/api/figures/${figure.split("/").map(encodeURIComponent).join("/")}/file?path=${encodeURIComponent(rel)}`;
+}
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  };
+  const reply = await fetch(path, options);
+  const data = await reply.json().catch(() => ({}));
+  if (!reply.ok) throw new Error(data.error || data.detail?.[0]?.msg || `${reply.status} ${reply.statusText}`);
+  return data;
+}
+
+function toast(message, level = "info") {
+  const node = el("div", { class: `toast ${level}`, role: level === "error" ? "alert" : "status" }, message);
+  $("#toasts").append(node);
+  setTimeout(() => node.remove(), level === "error" ? 9000 : 5000);
+}
+
+function showPicture(src, caption) {
+  const box = $("#lightbox");
+  $("img", box).src = src;
+  $("img", box).alt = caption || "";
+  $(".caption", box).textContent = caption || "";
+  box.showModal();
+}
+
+function oneLine(value, max = TOOL_ARGS_MAX) {
+  const text = typeof value === "string" ? value : JSON.stringify(value ?? "");
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
+function resultText(result) {
+  if (result === undefined || result === null) return "";
+  const content = Array.isArray(result) ? result : result.content;
+  if (Array.isArray(content)) {
+    return content.map((part) => (part.type === "text" ? part.text : `[${part.type}]`)).join("\n");
+  }
+  return typeof result === "string" ? result : JSON.stringify(result, null, 2);
+}
+
+function seconds(ms) {
+  return ms === undefined ? "" : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
+}
+
+// -- the transcript ----------------------------------------------------------
+
+const transcript = $("#transcript");
+
+function append(node) {
+  $("#empty")?.remove();
+  const stick = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 80;
+  transcript.append(node);
+  if (stick) transcript.scrollTop = transcript.scrollHeight;
+}
+
+function addNote(note) {
+  const tone = note.tone || "info";
+  const node = el("div", { class: `note ${tone}` }, el("div", { class: "title" }, note.title || ""));
+  if (note.facts?.length) {
+    node.append(el("dl", { class: "facts" }, note.facts.map(([label, value]) => [el("dt", {}, label), el("dd", {}, value)])));
+  }
+  if (note.lines?.length) node.append(el("div", { class: "lines" }, note.lines.join("\n")));
+  if (note.markdown) node.append(markdown(note.markdown));
+  if (note.images?.length) {
+    node.append(el("div", { class: "thumbs" }, note.images.map((path) => {
+      const name = path.split("/").pop();
+      return el("button", { type: "button", title: name, onclick: () => showPicture(fileUrl(path), name) },
+        el("img", { src: fileUrl(path), alt: name, loading: "lazy" }));
+    })));
+  }
+  append(node);
+}
+
+function messageText(message) {
+  const content = message?.content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.filter((part) => part.type === "text").map((part) => part.text).join("\n\n");
+}
+
+function onEvent(record) {
+  switch (record.type) {
+    case "agent_start":
+      page.busy = true;
+      break;
+    case "agent_settled":
+      page.busy = false;
+      page.assistant = null;
+      loadProjects();
+      break;
+    case "message_update": {
+      const update = record.assistantMessageEvent || {};
+      if (update.type !== "text_delta") break;
+      if (!page.assistant) {
+        page.assistant = el("div", { class: "msg assistant" }, el("div", { class: "md" }));
+        page.assistant.dataset.raw = "";
+        append(page.assistant);
+      }
+      page.assistant.dataset.raw += update.delta || "";
+      page.assistant.replaceChildren(markdown(page.assistant.dataset.raw));
+      break;
+    }
+    case "message_end": {
+      const message = record.message || {};
+      const text = messageText(message).trim();
+      if (message.role === "assistant") {
+        if (text) {
+          const node = page.assistant || el("div", { class: "msg assistant" });
+          node.replaceChildren(markdown(text));
+          if (!node.isConnected) append(node);
+        } else {
+          page.assistant?.remove();
+        }
+        page.assistant = null;
+      } else if (message.role === "user" && text) {
+        append(el("div", { class: "msg user" }, text));
+      }
+      break;
+    }
+    case "tool_execution_start":
+      toolRow(record).classList.add("running");
+      break;
+    case "tool_execution_update":
+      break;
+    case "tool_execution_end": {
+      const row = toolRow(record);
+      row.classList.remove("running");
+      row.classList.toggle("failed", Boolean(record.isError));
+      $(".ok", row).textContent = `${record.isError ? "error" : "ok"} ${seconds(record.durationMs)}`.trim();
+      $(".result", row).textContent = resultText(record.result);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+/** The collapsed row of one tool call, made on its first record. */
+function toolRow(record) {
+  let row = page.tools.get(record.toolCallId);
+  if (row) return row;
+  const args = record.args ?? {};
+  row = el("details", { class: "tool" },
+    el("summary", {},
+      el("span", { class: "tname" }, record.toolName || "tool"),
+      el("span", { class: "targs" }, oneLine(args)),
+      el("span", { class: "ok" }, "…")),
+    el("pre", { class: "args" }, JSON.stringify(args, null, 2)),
+    el("pre", { class: "result" }, ""));
+  page.tools.set(record.toolCallId, row);
+  append(row);
+  return row;
+}
+
+// -- the question --------------------------------------------------------------
+
+const dialogForm = $("#dialog");
+
+function closeDialog(id) {
+  if (!page.dialog || (id && page.dialog.id !== id)) return;
+  page.dialog = null;
+  dialogForm.hidden = true;
+  dialogForm.replaceChildren();
+}
+
+async function answer(reply) {
+  const id = page.dialog?.id;
+  if (!id) return;
+  for (const button of dialogForm.querySelectorAll("button")) button.disabled = true;
+  try {
+    await api("/api/answer", { id, ...reply });
+    closeDialog(id);
+  } catch (error) {
+    toast(error.message, "warning");
+    closeDialog(id);
+  }
+}
+
+function showDialog(dialog) {
+  page.dialog = dialog;
+  const [head, ...why] = String(dialog.title || "").split("\n");
+  const question = dialog.question || {};
+  const options = dialog.options || [];
+  const parts = [el("p", { class: "head" }, head)];
+  if (why.length) parts.push(el("p", { class: "why" }, why.join("\n")));
+  if (question.markdown) parts.push(el("div", { class: "question" }, markdown(question.markdown)));
+  else if (dialog.message) parts.push(el("div", { class: "question" }, markdown(dialog.message)));
+
+  const pictures = (question.images || []).map((path, index) => ({ path, option: options[index] }))
+    .filter(({ option }) => option !== undefined && !EXTRA_OPTIONS.includes(option));
+  if (pictures.length) {
+    parts.push(el("div", { class: "pictures" }, pictures.map(({ path, option }) => {
+      const recommended = RECOMMENDED.test(option);
+      const label = option.replace(RECOMMENDED, "");
+      return el("button", {
+        type: "button",
+        class: recommended ? "recommended" : undefined,
+        title: `Choose ${label}`,
+        onclick: () => answer({ value: option }),
+        oncontextmenu: (event) => { event.preventDefault(); showPicture(fileUrl(path), label); },
+      },
+      el("div", { class: "sheet" }, el("img", { src: fileUrl(path), alt: label })),
+      el("span", { class: "label" }, label),
+      recommended ? el("span", { class: "rec" }, "Recommended") : null);
+    })));
+  }
+
+  const rest = options.filter((option) => !pictures.some((picture) => picture.option === option));
+  if (dialog.method === "select" && rest.length) {
+    parts.push(el("div", { class: "options" }, rest.map((option) => el("button", {
+      type: "button",
+      class: RECOMMENDED.test(option) ? "recommended" : undefined,
+      onclick: () => answer({ value: option }),
+    }, option.replace(RECOMMENDED, "  · recommended")))));
+  }
+  if (dialog.method === "confirm") {
+    parts.push(el("div", { class: "options" },
+      el("button", { type: "button", class: "primary", onclick: () => answer({ confirmed: true }) }, "Yes"),
+      el("button", { type: "button", onclick: () => answer({ confirmed: false }) }, "No")));
+  }
+  let text = null;
+  if (dialog.method === "input" || dialog.method === "editor") {
+    text = el("textarea", { rows: dialog.method === "editor" ? 8 : 2, placeholder: dialog.placeholder || "" });
+    text.value = dialog.prefill || "";
+    parts.push(text);
+  }
+  parts.push(el("div", { class: "row" },
+    text ? el("button", { type: "submit", class: "primary" }, "Send answer") : null,
+    el("button", { type: "button", onclick: () => answer({ cancelled: true }) }, "Skip")));
+  put(dialogForm, parts);
+  dialogForm.onsubmit = (event) => {
+    event.preventDefault();
+    if (text) answer({ value: text.value });
+  };
+  dialogForm.hidden = false;
+  if (text) text.focus();
+}
+
+// -- status, mode, pi -------------------------------------------------------------
+
+function onStatus(key, text) {
+  if (text === null || text === undefined) delete page.status[key];
+  else page.status[key] = text;
+  $("#run-status").textContent = page.status["figo-run"] || "";
+  const mode = page.status["figo-mode"] || "";
+  $("#auto").checked = /auto/i.test(mode);
+}
+
+function onWidget(key, lines) {
+  if (key !== "figo") return;
+  const strip = $("#strip");
+  strip.hidden = !lines?.length;
+  strip.textContent = (lines || []).join("\n");
+}
+
+function onPi(state) {
+  const running = state === "running";
+  const label = $("#pi-state");
+  label.textContent = running ? "pi running" : "pi stopped";
+  label.classList.toggle("down", !running);
+  const banner = $("#banner");
+  banner.hidden = running;
+  banner.textContent = running ? "" : "pi stopped. Figo web restarts it once; if this stays, restart figo web.";
+  if (!running) closeDialog();
+}
+
+function take(item) {
+  switch (item.kind) {
+    case "event": onEvent(item.record); break;
+    case "note": addNote(item); break;
+    case "dialog": showDialog(item); break;
+    case "dialog_closed": closeDialog(item.id); break;
+    case "status": onStatus(item.key, item.text); break;
+    case "notify": toast(item.message, item.level); break;
+    case "widget": onWidget(item.key, item.lines); break;
+    case "pi": onPi(item.state); break;
+    default: break;
+  }
+}
+
+function redraw(state) {
+  transcript.replaceChildren(el("p", { id: "empty", class: "empty" }, $("#empty")?.textContent
+    || "Start a figure on the left, or continue one. Questions, notes, and every tool call show up here."));
+  page.tools.clear();
+  page.assistant = null;
+  page.status = {};
+  closeDialog();
+  for (const item of state.history || []) {
+    // The history's own dialogs are replayed by state.dialog, the open one.
+    if (item.kind !== "dialog" && item.kind !== "dialog_closed") take(item);
+  }
+  page.assistant = null;
+  page.status = { ...(state.status || {}) };
+  onStatus("", null);
+  page.busy = state.busy;
+  onPi(state.pi);
+  if (state.dialog) showDialog(state.dialog);
+}
+
+function connect() {
+  const source = new EventSource("/api/events");
+  source.addEventListener("state", (event) => redraw(JSON.parse(event.data)));
+  source.onmessage = (event) => take(JSON.parse(event.data));
+  source.onerror = () => {
+    $("#pi-state").textContent = "reconnecting…";
+  };
+}
+
+// -- projects -------------------------------------------------------------------
+
+const STATE_LABELS = {
+  new: "new", started: "in progress", blueprint_ready: "blueprint ready",
+  passed: "passed", failed: "failed", delivered: "delivered",
+};
+
+async function loadProjects() {
+  let projects;
+  try {
+    projects = await api("/api/projects");
+  } catch (error) {
+    toast(`Could not list the figures: ${error.message}`, "error");
+    return;
+  }
+  page.figures.clear();
+  const list = $("#project-list");
+  if (!projects.length) {
+    list.replaceChildren(el("p", { class: "hint empty-list" }, "No figures yet."));
+    return;
+  }
+  list.replaceChildren(...projects.map((project) => el("div", { class: "project" },
+    el("div", { class: "project-name", title: project.id }, project.id),
+    project.figures.map((figure) => {
+      page.figures.set(figure.id, figure);
+      const state = figure.state || "new";
+      const css = state === "blueprint_ready" ? "ready" : state;
+      return el("button", {
+        type: "button",
+        class: "figure-row",
+        "data-id": figure.id,
+        "aria-current": figure.id === page.figure ? "true" : undefined,
+        onclick: () => selectFigure(figure.id),
+      },
+      el("span", { class: "name", title: figure.title || figure.id }, figure.id.split("/")[1].replace(/^fig-/, "")),
+      el("span", { class: `state ${css}` }, STATE_LABELS[state] || state.replace(/_/g, " ")));
+    }))));
+  if (!page.figure && projects[0]?.figures[0]) selectFigure(projects[0].figures[0].id);
+  else if (page.figure) markSelected();
+}
+
+function markSelected() {
+  for (const row of document.querySelectorAll(".figure-row")) {
+    row.toggleAttribute("aria-current", row.dataset.id === page.figure);
+    if (row.dataset.id === page.figure) row.setAttribute("aria-current", "true");
+  }
+  const figure = page.figures.get(page.figure);
+  $("#figure-title").textContent = figure ? (figure.title || figure.id) : "No figure selected";
+  $("#resume").hidden = !figure;
+}
+
+function selectFigure(id) {
+  page.figure = id;
+  markSelected();
+  showTab(page.tab);
+}
+
+// -- the sidebar --------------------------------------------------------------------
+
+const panel = $("#panel");
+
+function showTab(name) {
+  page.tab = name;
+  for (const tab of document.querySelectorAll(".tabs button")) {
+    tab.setAttribute("aria-selected", String(tab.dataset.tab === name));
+  }
+  if (!page.figure) {
+    put(panel, el("p", { class: "hint" }, "Pick a figure on the left to see its candidates, sessions, files, and report."));
+    return;
+  }
+  const figure = page.figure;
+  const draw = { candidates: drawCandidates, trajectory: drawRuns, files: drawTree, report: drawReport }[name];
+  put(panel, el("p", { class: "hint" }, "Loading…"));
+  draw(figure).catch((error) => {
+    if (page.figure === figure) put(panel, el("p", { class: "error-text" }, error.message));
+  });
+}
+
+function figurePath(figure) {
+  return `/api/figures/${figure.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+async function drawCandidates(figure) {
+  const data = await api(`${figurePath(figure)}/candidates`);
+  if (page.figure !== figure) return;
+  const parts = [];
+  if (!data.candidates.length && !data.references.length) {
+    parts.push(el("p", { class: "hint" }, "No blueprint candidates yet. They appear once the image models have drawn them."));
+  }
+  if (data.candidates.length) {
+    parts.push(el("h3", {}, "Blueprint candidates"));
+    parts.push(el("div", { class: "grid" }, data.candidates.map((c) => {
+      const meta = [c.model, c.parent ? `revised from ${c.parent}` : ""].filter(Boolean).join(", ");
+      return el("button", {
+        type: "button",
+        class: `card${c.chosen ? " chosen" : ""}`,
+        onclick: () => c.image && showPicture(packUrl(figure, c.image), `${c.name}${meta ? ` (${meta})` : ""}`),
+      },
+      el("div", { class: "sheet" }, c.image ? el("img", { src: packUrl(figure, c.image), alt: c.name, loading: "lazy" }) : null),
+      el("strong", {}, c.chosen ? `${c.name}, chosen` : c.name),
+      meta ? el("span", { class: "meta" }, meta) : null,
+      c.error ? el("span", { class: "error-text" }, c.error) : null,
+      c.screening?.findings?.length ? el("span", { class: "meta" }, `${c.screening.findings.length} OCR findings`) : null);
+    })));
+  }
+  for (const ref of data.references) {
+    parts.push(el("h3", {}, `References${ref.direction ? ` for ${ref.direction}` : ""}${ref.structure ? `: ${ref.structure}` : ""}`));
+    parts.push(el("div", { class: "grid" }, ref.images.map((image, index) => el("button", {
+      type: "button",
+      class: `card${image === ref.reference ? " chosen" : ""}`,
+      onclick: () => showPicture(packUrl(figure, image), ref.ids[index] || image),
+    },
+    el("div", { class: "sheet" }, el("img", { src: packUrl(figure, image), alt: ref.ids[index] || image, loading: "lazy" })),
+    el("span", { class: "meta" }, ref.ids[index] || image.split("/").pop())))));
+  }
+  put(panel, ...parts);
+}
+
+async function drawRuns(figure) {
+  const runs = await api(`${figurePath(figure)}/runs`);
+  if (page.figure !== figure) return;
+  if (!runs.length) {
+    put(panel, el("p", { class: "hint" }, "No agent sessions in this pack yet."));
+    return;
+  }
+  put(panel, el("div", { class: "runs-list" }, runs.map((run) => el("button", {
+    type: "button",
+    onclick: () => drawRun(figure, run.id).catch((error) => toast(error.message, "error")),
+  },
+  el("strong", {}, run.phase || run.id), " ",
+  el("span", { class: `state ${run.passed ? "passed" : run.error ? "failed" : ""}` },
+    [run.passed === true ? "passed" : run.passed === false ? "not passed" : "", run.error ? "error" : "",
+      run.tool_calls !== undefined ? `${run.tool_calls} calls` : "", run.elapsed_s ? `${Math.round(run.elapsed_s)} s` : ""]
+      .filter(Boolean).join(", "))))));
+}
+
+async function drawRun(figure, runId) {
+  const run = await api(`${figurePath(figure)}/runs/${encodeURIComponent(runId)}`);
+  if (page.figure !== figure) return;
+  const tools = [...new Set(run.calls.map((call) => call.tool))].sort();
+  const which = el("select", {}, el("option", { value: "" }, "All tools"), tools.map((t) => el("option", { value: t }, t)));
+  const errorsOnly = el("input", { type: "checkbox" });
+  const body = el("tbody");
+  const fill = () => {
+    body.replaceChildren(...run.calls
+      .filter((call) => (!which.value || call.tool === which.value) && (!errorsOnly.checked || call.error))
+      .map((call) => el("tr", { class: call.error ? "failed" : undefined },
+        el("td", {}, call.tool),
+        el("td", { class: "args" }, oneLine(call.arguments, 400), call.error ? el("div", { class: "error-text" }, call.error) : null),
+        el("td", {}, call.elapsed_s !== undefined && call.elapsed_s !== null ? `${Number(call.elapsed_s).toFixed(1)} s` : ""))));
+  };
+  which.onchange = fill;
+  errorsOnly.onchange = fill;
+  fill();
+  put(panel, 
+    el("button", { type: "button", class: "back", onclick: () => drawRuns(figure) }, "All sessions"),
+    el("h3", {}, run.id),
+    run.error ? el("p", { class: "error-text" }, run.error) : null,
+    el("details", {}, el("summary", {}, "System prompt"), el("pre", { class: "file" }, run.system_prompt || "")),
+    el("details", {}, el("summary", {}, "User prompt"), el("pre", { class: "file" }, run.user_prompt || "")),
+    el("details", {}, el("summary", {}, `Tools (${(run.tools || []).length})`), el("pre", { class: "file" }, (run.tools || []).join("\n"))),
+    el("h3", {}, `Calls (${run.calls.length})`),
+    el("div", { class: "filters" }, which, el("label", {}, errorsOnly, " Errors only")),
+    el("table", { class: "calls" }, body));
+}
+
+async function drawTree(figure) {
+  const files = await api(`${figurePath(figure)}/tree`);
+  if (page.figure !== figure) return;
+  put(panel, el("div", { class: "tree" }, files.map((rel) => el("button", {
+    type: "button",
+    onclick: () => drawFile(figure, rel).catch((error) => toast(error.message, "error")),
+  }, rel))));
+}
+
+async function drawFile(figure, rel) {
+  const url = packUrl(figure, rel);
+  const back = el("button", { type: "button", class: "back", onclick: () => drawTree(figure) }, "All files");
+  let view;
+  if (IMAGE_FILES.test(rel)) {
+    view = el("img", { class: "file", src: url, alt: rel });
+  } else if (TEXT_FILES.test(rel)) {
+    const reply = await fetch(url);
+    if (!reply.ok) throw new Error(`${rel}: ${reply.status}`);
+    view = rel.endsWith(".md") ? markdown(await reply.text()) : el("pre", { class: "file" }, await reply.text());
+  } else {
+    view = el("a", { href: url, download: rel.split("/").pop() }, `Download ${rel}`);
+  }
+  if (page.figure === figure) put(panel, back, el("h3", {}, rel), view);
+}
+
+async function drawReport(figure) {
+  const report = await api(`${figurePath(figure)}/report`);
+  if (page.figure !== figure) return;
+  put(panel, report.markdown ? markdown(report.markdown) : el("p", { class: "hint" }, "No report yet. figo writes it when the run ends."));
+}
+
+// -- forms ------------------------------------------------------------------------
+
+function wire() {
+  for (const tab of document.querySelectorAll(".tabs button")) {
+    tab.addEventListener("click", () => showTab(tab.dataset.tab));
+  }
+
+  const toggle = $("#new-toggle");
+  const form = $("#new-form");
+  toggle.addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    toggle.setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) $("#new-input").focus();
+  });
+
+  const drop = $("#drop");
+  const upload = async (file) => {
+    $("#drop-text").textContent = `Uploading ${file.name}…`;
+    try {
+      const reply = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+      const data = await reply.json();
+      if (!reply.ok) throw new Error(data.error);
+      $("#new-input").value = data.path;
+      $("#drop-text").textContent = `${file.name} is ready`;
+    } catch (error) {
+      $("#drop-text").textContent = "Drop a paper PDF or LaTeX archive, or choose one";
+      toast(error.message, "error");
+    }
+  };
+  $("#new-file").addEventListener("change", (event) => event.target.files[0] && upload(event.target.files[0]));
+  drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    drop.classList.remove("over");
+    if (event.dataTransfer.files[0]) upload(event.dataTransfer.files[0]);
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const error = $("#new-error");
+    error.hidden = true;
+    try {
+      await api("/api/new", {
+        input: $("#new-input").value.trim(),
+        idea: $("#new-idea").value.trim(),
+        aspect: $("#new-aspect").value.trim(),
+        style: $("#new-style").value.trim(),
+      });
+      form.reset();
+      $("#drop-text").textContent = "Drop a paper PDF or LaTeX archive, or choose one";
+      form.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+    } catch (failure) {
+      error.textContent = failure.message;
+      error.hidden = false;
+    }
+  });
+
+  $("#resume").addEventListener("click", async () => {
+    try {
+      await api("/api/resume", { figure: page.figure });
+    } catch (error) {
+      toast(error.message, "warning");
+    }
+  });
+
+  $("#auto").addEventListener("change", async (event) => {
+    try {
+      await api("/api/mode", { mode: event.target.checked ? "auto" : "manual" });
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+
+  const input = $("#input");
+  const composer = $("#composer");
+  composer.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    try {
+      await api("/api/prompt", { text });
+      if (text.startsWith("/")) append(el("div", { class: "msg user" }, text));
+      input.value = "";
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      composer.requestSubmit();
+    }
+  });
+
+  $("#stop").addEventListener("click", async () => {
+    if (!confirm("Stop the run? figo keeps the pack, and you can continue it later.")) return;
+    try {
+      await api("/api/stop", {});
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+
+  $("#lightbox").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+}
+
+wire();
+connect();
+loadProjects();
+showTab("candidates");
+setInterval(() => { if (page.busy || page.status["figo-run"]) loadProjects(); }, 15000);
