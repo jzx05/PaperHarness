@@ -154,9 +154,12 @@ def _caption(latex: str, stem: str) -> str:
 def _braced(text: str, start: int) -> str:
     """The text from ``start`` to its closing brace, with labels and spacing tidied."""
     depth = 1
-    for end in range(start, len(text)):
-        depth += {"{": 1, "}": -1}.get(text[end], 0)
+    # An unclosed brace takes the rest of the text.
+    end = len(text)
+    for index in range(start, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
         if depth == 0:
+            end = index
             break
     body = re.sub(r"\\label\{[^}]*\}", "", text[start:end])
     return " ".join(body.split())
