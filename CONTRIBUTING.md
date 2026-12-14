@@ -5,7 +5,9 @@ English | [简体中文](CONTRIBUTING.zh-CN.md)
 Figo is open source under the [Apache License 2.0](LICENSE). This guide
 covers how to set up, the conventions the code follows, and the checks a
 change must pass. [docs/design.md](docs/design.md) records why
-Figo is built the way it is.
+Figo is built the way it is. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md); report a security problem as
+[SECURITY.md](SECURITY.md) says, not in a public issue.
 
 ## Setup
 

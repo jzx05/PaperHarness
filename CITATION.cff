@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Figo in your research, please cite it as below."
+title: "Figo: editable method figures from papers, drawn by a coding agent in a checked environment"
+type: software
+authors:
+  - name: "Figo Contributors"
+version: 0.0.1
+license: Apache-2.0
+repository-code: "https://github.com/jzx05/PaperHarness"
+abstract: >-
+  Figo turns a paper (an arXiv ID, a LaTeX project, or a PDF) or a clear idea
+  into an editable SVG method figure, exported to PDF, PNG, and draw.io. An
+  image model draws the blueprint the user picks; a coding agent reproduces it
+  as SVG; a fixed set of tools renders, measures, and checks the result; and a
+  hard gate on the final artifact decides success.
+keywords:
+  - scientific figures
+  - method figure
+  - coding agent
+  - agent harness
+  - SVG
