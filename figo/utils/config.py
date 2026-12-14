@@ -15,7 +15,7 @@ CHECKOUT = Path(__file__).resolve().parents[2]
 
 
 def home_dir() -> Path:
-    """Root of the user's Figo data: packs, preferences, styles, dev set.
+    """Root of the user's Figo data: packs, preferences, styles, libraries.
 
     The data lives in the checkout, next to the code, in directories git
     ignores (see ``.gitignore``). ``FIGO_HOME`` overrides it, for
