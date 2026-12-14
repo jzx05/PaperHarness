@@ -18,6 +18,11 @@ from figo.sources.arxiv import ArxivId
 Kind = Literal["pdf", "idea", "latex", "arxiv"]
 
 IDEA_SUFFIXES = (".md", ".txt")
+#: A file name that says nothing about which paper it is. A pack named after
+#: one would be called ``method`` for every input that uses it, so the folder
+#: the file sits in names the pack instead (``test/test_3/method.md`` is the
+#: third test item).
+GENERIC_STEMS = frozenset({"idea", "main", "method", "paper", "text"})
 #: A LaTeX project: a folder, an archive of one, or a single ``.tex`` file.
 LATEX_SUFFIXES = (".tex", ".zip", ".tar", ".tgz", ".gz")
 ACCEPTED = (
@@ -38,7 +43,15 @@ class PaperInput:
     @property
     def name(self) -> str:
         """A short name for logs and for the pack's directory."""
-        return self.arxiv.text if self.arxiv else (self.path.stem if self.path else "")
+        if self.arxiv:
+            return self.arxiv.text
+        if self.path is None:
+            return ""
+        # A folder is already named for the paper; a file named ``method.md``
+        # is named for its folder instead.
+        if self.kind == "idea" and self.path.stem.lower() in GENERIC_STEMS:
+            return self.path.parent.name
+        return self.path.stem
 
 
 def classify_input(text: str | Path) -> PaperInput:
@@ -62,6 +75,20 @@ def classify_input(text: str | Path) -> PaperInput:
 
 def _from_path(path: Path) -> PaperInput:
     if path.is_dir():
+        # A folder of LaTeX is a LaTeX project. A folder with no LaTeX that
+        # holds an idea file under a generic name is that idea (a benchmark
+        # item is ``test/<id>/method.md`` beside its figure); a folder of
+        # anything else still has to be LaTeX.
+        if not any(path.rglob("*.tex")):
+            ideas = sorted(
+                item
+                for item in path.iterdir()
+                if item.is_file()
+                and item.suffix.lower() in IDEA_SUFFIXES
+                and item.stem.lower() in GENERIC_STEMS
+            )
+            if len(ideas) == 1:
+                return PaperInput("idea", ideas[0])
         return PaperInput("latex", path)
     suffix = path.suffix.lower()
     if suffix == ".pdf":
