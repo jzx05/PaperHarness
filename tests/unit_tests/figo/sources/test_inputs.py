@@ -496,3 +496,37 @@ def test_a_pdf_and_an_idea_do_not_need_the_latex_extra(tmp_path: Path) -> None:
         "print('pack ok', pack.paper().title)"
     )
     assert "pack ok TinyLoop" in out
+
+
+def test_a_generic_file_name_takes_the_folder_s_name(tmp_path: Path) -> None:
+    # Every PaperBanana item has a method.md, so the item's folder is what
+    # tells two runs apart.
+    item = tmp_path / "test_3"
+    item.mkdir()
+    (item / "method.md").write_text("# Method\n", encoding="utf-8")
+    named = tmp_path / "ideas"
+    named.mkdir()
+    (named / "test_0.md").write_text("# Idea\n", encoding="utf-8")
+
+    assert classify_input(item / "method.md").name == "test_3"
+    assert classify_input(named / "test_0.md").name == "test_0"
+    # A folder is already named for the paper.
+    assert classify_input(item).name == "test_3"
+
+
+def test_a_folder_holding_one_idea_file_is_that_idea(tmp_path: Path) -> None:
+    # A benchmark item is test/<id>/method.md beside its figure; pointing at
+    # the folder should read the idea, not fail as a LaTeX project.
+    item = tmp_path / "test_5"
+    item.mkdir()
+    (item / "method.md").write_text("# Method\n", encoding="utf-8")
+    (item / "figure.jpg").write_bytes(b"\xff\xd8\xff")
+    given = classify_input(item)
+    assert given.kind == "idea" and given.name == "test_5"
+
+    # A folder with LaTeX in it is still a LaTeX project.
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "main.tex").write_text("\\documentclass{article}", encoding="utf-8")
+    (project / "notes.md").write_text("# notes\n", encoding="utf-8")
+    assert classify_input(project).kind == "latex"

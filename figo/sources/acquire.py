@@ -153,7 +153,7 @@ def acquire(
         )
     if kind == "idea":
         return Acquired(
-            name=path.stem,
+            name=paper_input.name,
             kind=kind,
             idea=path,
             meta={"source": str(path), "sha256": _sha(path.read_bytes())},
