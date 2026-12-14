@@ -14,6 +14,7 @@ BENCHES = {
     "figurebench": Path("devset") / "figurebench",
 }
 
+
 def image_of(item_id: str) -> Path:
     """The original figure of ``item_id``.
 

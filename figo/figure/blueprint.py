@@ -178,15 +178,12 @@ def screen(lines: Sequence[TextBox], spec: FigureSpec) -> dict[str, Any]:
             missing.append(item_id)
     crowded = []
     for i, first in enumerate(lines):
-        for second in lines[i + 1 :]:
-            if first.box.overlap_ratio(second.box) > CROWDED_OVERLAP:
-                crowded.append([first.text, second.text])
-    known = {
-        word
-        for text in [spec.title, *(label for _, label in labels),
-                     *(r.label for r in spec.relations)]
-        for word in words(text)
-    }  # fmt: skip
+        crowded.extend(
+            [first.text, second.text]
+            for second in lines[i + 1 :]
+            if first.box.overlap_ratio(second.box) > CROWDED_OVERLAP
+        )
+    known = {word for text in spec.texts() for word in words(text)}
     extra = []
     for line in lines:
         said = words(line.text)
@@ -584,7 +581,7 @@ def _target(
     reply: str, options: Sequence[dict[str, Any]]
 ) -> tuple[dict[str, Any], str]:
     """Which candidate typed feedback is about, and the feedback itself."""
-    match = re.match(r"^\s*(c\d+(?:-[er]\d+)*)\s*[:,-]\s*(.+)$", reply, flags=re.S)
+    match = re.match(r"^\s*(c\d+(?:-[er]\d+)*)\s*[:,-]\s*(.+)$", reply, flags=re.DOTALL)
     if match:
         for candidate in options:
             if candidate["name"] == match.group(1):

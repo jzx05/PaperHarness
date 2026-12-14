@@ -12,7 +12,6 @@ serialize concurrent writes to the same path.
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
@@ -25,7 +24,7 @@ def write_bytes_atomic(path: Path, data: bytes) -> Path:
     temporary = path.with_name(f".{path.name}.tmp")
     try:
         temporary.write_bytes(data)
-        os.replace(temporary, path)
+        Path(temporary).replace(path)
     finally:
         # Only does something on failure; the target is then left untouched.
         temporary.unlink(missing_ok=True)

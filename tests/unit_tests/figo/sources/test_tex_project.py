@@ -7,7 +7,6 @@ by hand (``docs/roadmap.md`` M3), since the tests never reach the network.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -115,9 +114,9 @@ def test_a_commented_begin_document_does_not_make_a_main_file(tmp_path: Path) ->
 
 
 def test_nothing_to_read_is_an_error_that_says_so(tmp_path: Path) -> None:
-    with pytest.raises(LatexSourceError, match="no .tex file"):
+    with pytest.raises(LatexSourceError, match=r"no \.tex file"):
         find_main(_project(tmp_path, {"notes.txt": "x"}))
-    with pytest.raises(LatexSourceError, match="00README.json"):
+    with pytest.raises(LatexSourceError, match=r"00README\.json"):
         find_main(_project(tmp_path / "p", {"a.tex": "x", "b.tex": "y"}))
 
 
@@ -198,7 +197,7 @@ def test_a_link_out_of_the_project_is_not_followed(tmp_path: Path) -> None:
     outside = tmp_path / "outside.tex"
     outside.write_text("OUTSIDE")
     root = _project(tmp_path / "p", {"main.tex": _doc("\\input{link}")})
-    os.symlink(outside, root / "link.tex")
+    Path(root / "link.tex").symlink_to(outside)
     assert "OUTSIDE" not in load_project(root).text
 
 

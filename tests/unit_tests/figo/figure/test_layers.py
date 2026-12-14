@@ -25,4 +25,3 @@ def test_pictures_are_obstacles_and_stay_below(figure_toolkit) -> None:
         if f["check"] == "image_order"
     ]
     assert order and "edge-a-b" in order[0]["message"]
-

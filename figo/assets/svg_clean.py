@@ -66,7 +66,7 @@ def _class_rules(root: ET.Element) -> dict[str, dict[str, str]]:
     for element in root.iter():
         if local_name(element.tag) != "style" or not element.text:
             continue
-        sheet = re.sub(r"/\*.*?\*/", "", element.text, flags=re.S)
+        sheet = re.sub(r"/\*.*?\*/", "", element.text, flags=re.DOTALL)
         for selectors, body in _RULE.findall(sheet):
             for selector in selectors.split(","):
                 selector = selector.strip()

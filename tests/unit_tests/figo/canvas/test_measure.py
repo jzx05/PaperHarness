@@ -39,4 +39,3 @@ def test_arrow_dashes_are_measured() -> None:
     pixels = Pixels(_png(dashed))
     assert pixels.line([(100, 300), (700, 300)]).dash is not None
     assert pixels.line([(100, 400), (700, 400)]).dash is None
-

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol
 
 from figo.ask import Asker
 from figo.edit import Emit
@@ -13,10 +14,27 @@ from figo.edit.revise.plan import Plan, load_plan
 from figo.edit.revise.plan_tools import PlanTools
 from figo.edit.revise.prompts import prompts
 
-#: Plans one round: ``(round folder, request, kept edits' summaries, the failed
-#: drawing to replan from or None, how it failed)`` to the confirmed plan, or
-#: ``None`` when the user cancelled or none was confirmed.
-Planner = Callable[[Path, str, Sequence[str], Path | None, str], Plan | None]
+
+class Planner(Protocol):
+    """Plans one round: the confirmed plan, or ``None`` when the user cancelled
+    or none was confirmed.
+
+    Args:
+        round_dir: The round's folder.
+        request: The user's request.
+        history: The kept edits' summaries.
+        image: The failed drawing to replan from, or ``None``.
+        failed: How the drawing failed.
+    """
+
+    def __call__(
+        self,
+        round_dir: Path,
+        request: str,
+        history: Sequence[str],
+        image: Path | None = None,
+        failed: str = "",
+    ) -> Plan | None: ...
 
 
 def plan_session(

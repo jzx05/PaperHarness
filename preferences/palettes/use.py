@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PREFERENCES = ROOT.parent / "preferences.md"
 HEADING = re.compile(r"^[A-Z][A-Z ]+$")
-BLOCK = re.compile(r"## Palette block.*?\n```(?:text)?\n(.*?)\n```", re.S)
+BLOCK = re.compile(r"## Palette block.*?\n```(?:text)?\n(.*?)\n```", re.DOTALL)
 
 
 def cards() -> dict[str, Path]:

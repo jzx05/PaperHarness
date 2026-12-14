@@ -191,7 +191,9 @@ def _new(args: argparse.Namespace) -> int:
                     "or use /figo-edit for its current figure"
                 )
             if args.pack is not None:
-                raise ValueError("--pack cannot be used with a project; its figures are fixed")
+                raise ValueError(
+                    "--pack cannot be used with a project; its figures are fixed"
+                )
             if args.mask is not None:
                 raise ValueError("--mask cannot be used with an existing project")
             pack = pipeline.add_figure(

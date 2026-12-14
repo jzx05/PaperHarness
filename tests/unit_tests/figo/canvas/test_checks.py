@@ -167,6 +167,7 @@ def test_missing_assets(measure, tmp_path: Path) -> None:
     )
     assert len(report.findings) == 1 and "missing.png" in report.findings[0].message
 
+
 def _bare(node_id: str, x: float, y: float, w: float, h: float, inner: str) -> str:
     """A node whose frame paints nothing, holding ``inner``."""
     return (

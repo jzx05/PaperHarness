@@ -104,9 +104,9 @@ def parse_openalex(payload: dict[str, Any]) -> list[Paper]:
     return [paper for paper in papers if paper.title]
 
 
-_ALGO = re.compile(r'<li class="b_algo".*?</li>', re.S)
-_HEADING = re.compile(r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.S)
-_SNIPPET = re.compile(r"<p[^>]*>(.*?)</p>", re.S)
+_ALGO = re.compile(r'<li class="b_algo".*?</li>', re.DOTALL)
+_HEADING = re.compile(r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.DOTALL)
+_SNIPPET = re.compile(r"<p[^>]*>(.*?)</p>", re.DOTALL)
 _TAGS = re.compile(r"<[^>]+>")
 _SCRIPTS = re.compile(r"(?is)<(script|style)\b.*?</\1>")
 

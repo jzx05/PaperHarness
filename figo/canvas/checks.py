@@ -21,6 +21,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal
 
@@ -617,7 +618,7 @@ def _edge_group_reentry(scene: Scene, context: CheckContext) -> Iterable[Finding
     for route in _routes(scene):
         for group, shape in groups:
             inside = [shape.holds(x, y) for x, y in route.points]
-            changes = sum(1 for a, b in zip(inside, inside[1:], strict=False) if a != b)
+            changes = sum(1 for a, b in pairwise(inside) if a != b)
             # Leaving or entering once, or passing through once, is fine.
             if changes > 2:
                 yield Finding(

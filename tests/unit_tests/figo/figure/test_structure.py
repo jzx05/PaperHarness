@@ -285,4 +285,3 @@ def test_implied_relations_are_checked_on_the_geometry(figure_toolkit) -> None:
             f for f in toolkit.verdict().findings if f["check"] == "spec_coverage"
         ]
         assert (coverage == []) is ok, coverage
-

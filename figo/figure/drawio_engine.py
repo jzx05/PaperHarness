@@ -114,6 +114,7 @@ def attach_labels(renderer: Renderer, drawio: str) -> str:
         if where is None:
             continue
         geometry = cell.find("mxGeometry")
+        assert geometry is not None  # a label cell the page attached has its box
         width, height = geometry.get("width"), geometry.get("height")
         cell.set("parent", where["edge"])
         cell.set("connectable", "0")
@@ -208,7 +209,9 @@ def formula_boxes(drawio: str) -> list[BBox]:
     def corner(cell_id: str | None) -> tuple[float, float]:
         """A vertex's top-left corner on the canvas: its parents' plus its own."""
         cell = cells.get(cell_id or "")
-        geometry = cell.find("mxGeometry") if cell is not None else None
+        if cell is None:
+            return 0.0, 0.0
+        geometry = cell.find("mxGeometry")
         if geometry is None or cell.get("vertex") != "1":
             return 0.0, 0.0
         x, y = corner(cell.get("parent"))
@@ -249,11 +252,14 @@ def fit_formulas(renderer: Renderer, drawio: str, size: tuple[float, float]) -> 
         want = wanted.get(cell.get("id") or "")
         if want is None or want.h <= 0:
             continue
-        got = min(typeset, key=lambda b: math.dist((b.cx, b.cy), (want.cx, want.cy)))
+        center = (want.cx, want.cy)
+        got = min(typeset, key=lambda b: math.dist((b.cx, b.cy), center))
         if got.h <= 0:
             continue
         style = cell.get("style") or ""
-        size_now = float(re.search(r"fontSize=([\d.]+)", style).group(1))
+        found = re.search(r"fontSize=([\d.]+)", style)
+        assert found is not None  # every formula cell is written with a fontSize
+        size_now = float(found.group(1))
         cell.set(
             "style",
             re.sub(
@@ -265,7 +271,7 @@ def fit_formulas(renderer: Renderer, drawio: str, size: tuple[float, float]) -> 
 
 def _formula_ids(root: ET.Element) -> list[str]:
     return [
-        c.get("id")
+        cell_id
         for c in root.iter("mxCell")
-        if (c.get("id") or "").startswith("formula-")
+        if (cell_id := c.get("id") or "").startswith("formula-")
     ]

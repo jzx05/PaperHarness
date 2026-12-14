@@ -145,6 +145,7 @@ def _check(args: argparse.Namespace) -> int:
             verdict = toolkit.final_verdict()
         finally:
             toolkit.close()
+    assert verdict.revision is not None  # the figure toolkit judges a recorded revision
     revision = pack.history.get(verdict.revision)
     directory = pack.history.directory(revision.index)
     summary = {
@@ -183,7 +184,7 @@ def _view(args: argparse.Namespace) -> int:
     show(
         f"Current figure: {view}",
         {"pack": str(pack.root), "view": str(view)},
-        images=[str(view)],
+        images=[view],
     )
     return 0
 

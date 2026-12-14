@@ -1,9 +1,59 @@
 default_install_hook_types: [pre-commit]
+# Data and third-party files are committed as they came: the exemplar and
+# poster libraries, the dev set, icons, fonts, vendored viewers, Reel, the
+# pi-skills copied from badlogic and vercel-labs, and PaperBanana's prompts.
+exclude: |
+  (?x)^(
+    (library|devset|icons|fonts|vendor|reference|evaluations)/
+    | paperdata/(data|ccf-a-2026-full|modelscope-ccfa-2026)/
+    | \.agents/skills/(brave-search|browser-tools|find-skills)/
+    | figo/evaluation/paperbanana_prompts\.py$
+  )
 
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: "v0.15.22"
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
     hooks:
-      - id: ruff
+      - id: check-added-large-files
+        # The library's largest figure is ~12 MB; anything over 2 MB outside
+        # the excluded data trees is likely a run artifact.
+        args: ["--maxkb=2048"]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+        exclude: ^pi/tsconfig\.json$  # JSON with comments
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: ["--markdown-linebreak-ext=md"]
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: detect-private-key
+
+  # Keys live only in config.toml and ~/.pi/agent/models.json (CLAUDE.md).
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  # Keep rev equal to ruff's version in uv.lock, which CI runs.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: "v0.17.6"
+    hooks:
+      - id: ruff-check
         args: ["--fix"]
       - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: pi-typecheck
+        name: pi extension typecheck
+        entry: npm --prefix pi run check
+        language: system
+        files: ^pi/.*\.ts$
+        pass_filenames: false

@@ -128,6 +128,13 @@ def register(commands: Any) -> None:
         help="delete a source's figures that were not kept (dropped or unreviewed)",
     )
     pruned.add_argument("source", help="e.g. paperbanana-ref")
+    # Not in ACTIONS: publishing data is the maintainer's step, not pi's.
+    exported = actions.add_parser(
+        "export",
+        help="write the Hugging Face dataset: both libraries' kept figures and "
+        "posters with their records, and the dev set",
+    )
+    exported.add_argument("out", type=Path, help="the folder to write (replaced)")
     poster = actions.add_parser(
         "poster", help="the poster library: other papers' conference posters"
     )
@@ -234,6 +241,17 @@ def _library(args: argparse.Namespace) -> int:
         note = "" if args.source == "ccf-a-2026" else "; review them before use"
         show(f"Imported {added} figures into {library.root}{note}.",
              {"imported": added, "library": str(library.root)})  # fmt: skip
+    elif args.action == "export":
+        from figo.library.dataset import UPLOAD, export
+        from figo.library.posters import PosterLibrary
+
+        counts = export(library, PosterLibrary.default(), Path("devset"), args.out)
+        show(
+            f"Wrote the dataset to {args.out}: {counts.get('figures', 0)} figures, "
+            f"{counts.get('posters', 0)} posters, {counts.get('devset_files', 0)} dev "
+            f"set files. Upload it with `{UPLOAD.format(out=args.out)}`.",
+            {"out": str(args.out), **counts},
+        )
     elif args.action == "eval":
         from figo.library import benchmark
 

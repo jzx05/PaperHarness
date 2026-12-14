@@ -182,7 +182,7 @@ class ExemplarTools:
                     }
                     for number, e in enumerate(chosen, 1)
                 ]
-            },  # fmt: skip
+            },
             images=[contact_sheet(self._library, chosen, columns=3)] if chosen else [],
         )
 

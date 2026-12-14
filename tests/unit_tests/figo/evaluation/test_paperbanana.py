@@ -117,7 +117,7 @@ def test_a_refusal_stops_the_evaluation_at_once() -> None:
             403, json={"error": {"code": "insufficient_user_quota"}}
         )
     )
-    with pytest.raises(paperbanana.JudgeRefused, match="403.*insufficient_user_quota"):
+    with pytest.raises(paperbanana.JudgeRefused, match=r"403.*insufficient_user_quota"):
         compare(JUDGE, ITEM, {"x": _png(100)}, repeats=1, transport=no_quota)
 
 

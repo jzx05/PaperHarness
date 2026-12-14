@@ -153,9 +153,7 @@ def test_the_edit_skills_are_listed_in_its_own_sessions() -> None:
         "layout-stage-panels",
     }  # fmt: skip
     names = [
-        s.name
-        for d in (SKILLS_DIR, SHARED_DIR, EDIT_SKILLS)
-        for s in load_skills(d)
+        s.name for d in (SKILLS_DIR, SHARED_DIR, EDIT_SKILLS) for s in load_skills(d)
     ]
     assert len(names) == len(set(names))
 

@@ -311,15 +311,16 @@ def layout_problems(
     }
     if spec is None and layout.implied:
         problems.append("implied: there is no spec, so there are no relations to imply")
-    for entry in layout.implied if spec else ():
-        problem = implied_problem(
-            entry.by, entry.source, entry.target, boxes=boxes,
-            parents=layout_structure.parent, zooms=layout_structure.zooms,
-            callouts={frozenset((e.source, e.target)) for e in layout.edges if e.extra},
-            width=width, direction=spec.reading_direction,
-        )  # fmt: skip
-        if problem:
-            problems.append(f"implied {problem}")
+    if spec is not None:
+        for entry in layout.implied:
+            problem = implied_problem(
+                entry.by, entry.source, entry.target, boxes=boxes,
+                parents=layout_structure.parent, zooms=layout_structure.zooms,
+                callouts={frozenset((e.source, e.target)) for e in layout.edges if e.extra},
+                width=width, direction=spec.reading_direction,
+            )  # fmt: skip
+            if problem:
+                problems.append(f"implied {problem}")
     # ``shown`` lists the non-extra edges first; map its indices back to
     # ``layout.edges``, where an extra edge earlier in the list shifts them.
     arrows_of = [i for i, edge in enumerate(layout.edges) if not edge.extra]
@@ -343,7 +344,7 @@ def layout_problems(
             if (
                 crop.inside not in ends
                 and length_inside(
-                    [tuple(p) for p in edge.points], item.inset(CROP_MARGIN)
+                    [(p[0], p[1]) for p in edge.points], item.inset(CROP_MARGIN)
                 )
                 > CROP_MARGIN
             ):
@@ -351,9 +352,11 @@ def layout_problems(
                     f"{where} crosses the picture {crop.id}; route it around the crop, "
                     "or tighten the crop"
                 )
-        for point in edge.points:
-            if not (-2 <= point[0] <= width + 2 and -2 <= point[1] <= height + 2):
-                problems.append(f"{where}: the point {point} leaves the blueprint")
+        problems.extend(
+            f"{where}: the point {point} leaves the blueprint"
+            for point in edge.points
+            if not (-2 <= point[0] <= width + 2 and -2 <= point[1] <= height + 2)
+        )
         if edge.label_box is not None:
             check_box(f"{where} label_box", edge.label_box)
     owners = components | groups | extras

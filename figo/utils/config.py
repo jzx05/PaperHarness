@@ -6,6 +6,7 @@ import copy
 import os
 import time
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -78,7 +79,7 @@ def load_config() -> dict[str, Any]:
     return copy.deepcopy(_CACHE["config"])
 
 
-def get_font_set_name(config: dict[str, Any] | None = None) -> str | None:
+def get_font_set_name(config: Mapping[str, Any] | None = None) -> str | None:
     """The font set named in the ``[font]`` table of ``config.toml`` (``set = "..."``).
 
     Returns:

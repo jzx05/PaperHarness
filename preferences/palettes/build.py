@@ -575,11 +575,11 @@ def _write_index(cards: list[dict[str, Any]], path: Path) -> None:
         "| group | name | title | source | preview |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for card in cards:
-        lines.append(
-            f"| {card['group']} | `{card['name']}` | {card['title']} | "
-            f"{card['source']} | [png]({card['group']}/{card['name']}.png) |"
-        )
+    lines.extend(
+        f"| {card['group']} | `{card['name']}` | {card['title']} | "
+        f"{card['source']} | [png]({card['group']}/{card['name']}.png) |"
+        for card in cards
+    )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

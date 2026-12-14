@@ -52,7 +52,9 @@ CHANGED = "cleaning changed its look"
 MAX_BYTES = 300_000
 #: Tags that never draw and may run or load something; stripped from
 #: originals before the check render.
-_UNSAFE = re.compile(r"<(script|foreignObject|image)\b.*?(</\1>|/>)", re.S | re.I)
+_UNSAFE = re.compile(
+    r"<(script|foreignObject|image)\b.*?(</\1>|/>)", re.DOTALL | re.IGNORECASE
+)
 
 
 @dataclass(frozen=True)

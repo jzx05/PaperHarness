@@ -8,6 +8,7 @@ only builds the pack, the pi bridge, and the summary.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from figo.ask import Asker, Brief, Question
@@ -76,9 +77,11 @@ def _revise(
     from figo.edit.revise.settings import EditSettings
     from figo.planner.pi import consult
 
+    if asker is None:
+        raise ValueError("editing needs an asker to put the user's questions to")
     settings = EditSettings.from_config()  # a broken config fails before any request
     kept = rounds.run(
-        pack, settings, lambda p, f: consult(p, f, title="Edit check"), asker,
+        pack, settings, partial(consult, title="Edit check"), asker,
         plan_session(pack, asker, events=events), request=request, events=events,
     )  # fmt: skip
     return {"kept": kept, "image": str(pack.current)}

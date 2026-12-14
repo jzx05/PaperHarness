@@ -83,13 +83,12 @@ def folder() -> Path:
 def load_queries(root: Path) -> list[Query]:
     """``queries.json``; a query may also say where it came from (``source``)."""
     known = {f.name for f in fields(Query)}
-    return [
-        Query(
-            **{k: v for k, v in q.items() if k in known}
-            | {"exclude": tuple(q.get("exclude", ()))}
-        )
-        for q in read_json(root / "queries.json")
-    ]
+    queries = []
+    for q in read_json(root / "queries.json"):
+        data: dict[str, Any] = {k: v for k, v in q.items() if k in known}
+        data["exclude"] = tuple(q.get("exclude", ()))
+        queries.append(Query(**data))
+    return queries
 
 
 def ranked(library: Library, retriever: Retriever, query: Query, k: int) -> list[str]:

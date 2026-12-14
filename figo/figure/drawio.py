@@ -416,8 +416,7 @@ class _Builder:
             '<mxCell id="0"/>',
             '<mxCell id="1" parent="0"/>',
         ]
-        for cell in self.cells:
-            lines.append(_cell_xml(cell, by_id.get(cell.parent)))
+        lines.extend(_cell_xml(cell, by_id.get(cell.parent)) for cell in self.cells)
         lines += ["</root>", "</mxGraphModel>", "</diagram>", "</mxfile>"]
         return "\n".join(lines) + "\n"
 

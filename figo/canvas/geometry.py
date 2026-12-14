@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 
 @dataclass(frozen=True)
@@ -138,7 +139,7 @@ def length_inside(route: Sequence[Point], box: BBox) -> float:
     midpoint of each step decides whether the step is inside.
     """
     total = 0.0
-    for (x0, y0), (x1, y1) in zip(route, route[1:], strict=False):
+    for (x0, y0), (x1, y1) in pairwise(route):
         if box.holds((x0 + x1) / 2, (y0 + y1) / 2):
             total += math.hypot(x1 - x0, y1 - y0)
     return total
@@ -147,8 +148,8 @@ def length_inside(route: Sequence[Point], box: BBox) -> float:
 def crossings(first: Sequence[Point], second: Sequence[Point]) -> list[Point]:
     """Points where two polylines cross; touching and collinear overlaps do not count."""
     found = []
-    for a0, a1 in zip(first, first[1:], strict=False):
-        for b0, b1 in zip(second, second[1:], strict=False):
+    for a0, a1 in pairwise(first):
+        for b0, b1 in pairwise(second):
             if (point := _segment_crossing(a0, a1, b0, b1)) is not None:
                 found.append(point)
     return found

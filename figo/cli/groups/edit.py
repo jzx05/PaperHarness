@@ -90,9 +90,7 @@ def _edit(args: argparse.Namespace) -> int:
         pack = (
             EditPack.open(edit_root)
             if EditPack.is_pack(edit_root)
-            else EditPack.create_from_figure(
-                source_pack, packs_dir(), root=edit_root
-            )
+            else EditPack.create_from_figure(source_pack, packs_dir(), root=edit_root)
         )
     elif EditPack.is_pack(args.input):
         pack = EditPack.open(args.input)

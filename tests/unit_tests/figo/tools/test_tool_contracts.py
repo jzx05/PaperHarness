@@ -137,7 +137,9 @@ def test_finish_is_refused_while_the_gate_fails_at_most_five_times(
         assert refused.data["error"]["code"] == "finish_refused"
         assert toolkit.finish_result is None
     for _ in range(MAX_GATE_REFUSALS - 3):
-        refused = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
+        refused = toolkit.execute_tool(
+            "finish", {"status": "success", "summary": "done"}
+        )
         assert refused.data["error"]["code"] == "finish_refused"
     assert toolkit.gate_refusals == MAX_GATE_REFUSALS
     accepted = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})

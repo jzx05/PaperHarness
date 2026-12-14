@@ -74,7 +74,9 @@ def test_gemini_takes_the_closest_ratio_tier() -> None:
 def _field(request: httpx.Request, name: str) -> str:
     """One text field of a multipart request."""
     match = re.search(
-        rb'name="' + name.encode() + rb'"\r\n\r\n(.*?)\r\n--', request.content, re.S
+        rb'name="' + name.encode() + rb'"\r\n\r\n(.*?)\r\n--',
+        request.content,
+        re.DOTALL,
     )
     assert match, name
     return match.group(1).decode()
@@ -96,7 +98,7 @@ def test_a_prompt_alone_is_drawn_on_a_blank_canvas() -> None:
     assert (
         _field(request, "size") == "3232x1296" and _field(request, "quality") == "low"
     )
-    canvas = re.search(rb"\x89PNG.*?IEND\xaeB`\x82", request.content, re.S)
+    canvas = re.search(rb"\x89PNG.*?IEND\xaeB`\x82", request.content, re.DOTALL)
     assert canvas
     with Image.open(io.BytesIO(canvas.group(0))) as image:
         assert image.size == openai_size(2.5, "2K") and image.getpixel((5, 5)) == (

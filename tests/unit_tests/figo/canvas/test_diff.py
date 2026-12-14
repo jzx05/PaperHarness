@@ -35,5 +35,3 @@ def test_diff_ignores_containers_of_changed_objects(measure) -> None:
     diff = diff_scenes(measure(figure("Encoder")), measure(figure("Tokenizer")))
     assert diff.changed == {"node-a": ["label", "texts"]}
     assert diff.unchanged == ["group-g"]
-
-

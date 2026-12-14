@@ -20,4 +20,3 @@ def test_depth_is_read_as_a_gradient_and_a_shadow() -> None:
     around[reach : reach + 100, reach : reach + 150] = 240  # the card
     cast = shadow(around, np.array([255.0, 255, 255]))
     assert cast and cast.dx >= 3 and cast.dy >= 3
-

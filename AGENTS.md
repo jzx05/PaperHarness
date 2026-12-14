@@ -1,6 +1,6 @@
 # Working on Figo
 
-Figo is a personal, Linux-first tool that turns a paper (arXiv ID,
+Figo is an open-source (Apache-2.0), Linux-first tool that turns a paper (arXiv ID,
 LaTeX project, or PDF) or a clear idea into an editable SVG method figure,
 exported to PDF, PNG, and PPTX. An image model draws the blueprint the user
 picks; a coding agent reproduces it as SVG; a fixed set of mature tools
@@ -121,8 +121,9 @@ disagreements with documentation instead of assuming either is correct.
 - Product text is English: intent questions, reports, prompts, and
   text inside figures.
 - Prefer mature, widely used tools (Playwright, PyMuPDF, pylatexenc,
-  python-pptx) over hand-written replacements. This is a personal tool, so
-  licenses don't constrain choices.
+  python-pptx) over hand-written replacements. Figo is Apache-2.0: a new
+  dependency or vendored file needs a license that allows redistribution
+  with it, and a vendored or copied one is listed in `NOTICE`.
 - Keep optional imports (Playwright, PyMuPDF) at their use
   sites so the core and CLI help work without them.
 - Keep prompts and tool descriptions short and model-facing; name only tools
@@ -137,7 +138,9 @@ disagreements with documentation instead of assuming either is correct.
   libraries (`library/paper/`, `library/poster/`), evaluation results (they record the judge's model
   and route, never its key), favorites (`preferences/`), the packs
   `.gitignore` lists, and the locked environment (`uv.lock`, `docker/pi/`,
-  `Dockerfile`). Other packs and `cache/` stay out of git.
+  `Dockerfile`). Other packs and `cache/` stay out of git. Before the
+  repository goes public (decided 2026-12-14), the third-party data moves to
+  Hugging Face and the public history carries none of it.
 - Write prose about current behavior and real constraints; mark planned
   behavior with its milestone. In Chinese docs, translate meaning into natural
   Chinese and keep identifiers unchanged.
@@ -177,6 +180,9 @@ A package with several phases splits them into subpackages, one per phase
 (`pack.py`, `rounds.py`, `skills/`). A phase's own plan, tools, prompts, and
 gate live inside its subpackage. Don't add a second name for a role: a
 `checks.py` is a `gate.py`, a `spec_toolkit.py` is a `spec_tools.py`.
+- Checks run through `poe` tasks in `pyproject.toml`; `poe check` is what
+  CI runs (ruff, pyright, the core-imports test, tests, pi). Fix what they
+  report instead of suppressing it: no bare `# type: ignore` or `# noqa`.
 - Comment important code in English: protocols, concurrency, units and
   coordinate systems, thresholds, and any branch
   whose reason is not obvious. Say why and what must hold; don't narrate

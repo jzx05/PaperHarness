@@ -325,7 +325,11 @@ class Pack:
     @property
     def project(self) -> Project | None:
         root = self.project_root
-        return Project.open(root) if root is not None and Project.is_project(root) else None
+        return (
+            Project.open(root)
+            if root is not None and Project.is_project(root)
+            else None
+        )
 
     @cached_property
     def history(self) -> RevisionHistory:
@@ -688,8 +692,12 @@ class Project:
         return next((item for item in self.figures if item["id"] == name), None)
 
     def figure_root(self, figure_id: str | None = None) -> Path:
-        item = self.current if figure_id is None else next(
-            (figure for figure in self.figures if figure["id"] == figure_id), None
+        item = (
+            self.current
+            if figure_id is None
+            else next(
+                (figure for figure in self.figures if figure["id"] == figure_id), None
+            )
         )
         if item is None:
             raise KeyError(f"no figure {figure_id!r} in {self.root}")

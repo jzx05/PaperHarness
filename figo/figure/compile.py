@@ -458,12 +458,13 @@ class _Compiler:
             self.root, "g", id=name, ph_role="extra-edge" if edge.extra else "edge",
             ph_from=edge.source, ph_to=edge.target,
         )  # fmt: skip
+        zoom = self.scale.mean
         arrow = Arrow(
             points, color, stroke,
-            dash=tuple(v * self.scale.mean for v in dash) if dash else None,
+            dash=(dash[0] * zoom, dash[1] * zoom) if dash else None,
             head=edge.head, both=edge.both, curve=edge.curve, outline=outline,
             # The head as the blueprint draws it, when it could be read.
-            head_size=tuple(v * self.scale.mean for v in measured.head)
+            head_size=(measured.head[0] * zoom, measured.head[1] * zoom)
             if measured and measured.head else None,
         )  # fmt: skip
         arrows.draw(element, arrow, self.markers)

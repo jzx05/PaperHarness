@@ -13,5 +13,3 @@ def test_the_planner_is_pi(tmp_path: Path) -> None:
     assert isinstance(planner, PiPlanner)
     assert planner._phase == "spec"
     assert planner._transcript_path == tmp_path / "transcript.jsonl"
-
-

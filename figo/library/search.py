@@ -27,11 +27,48 @@ STRUCTURE_BONUS = 0.5
 #: Fewest exemplars of the asked topic before the search widens to all.
 MIN_IN_TOPIC = 6
 #: Words too common in method text to tell figures apart.
-STOP = set(
-    "the a an of and or to in on for with by from is are we our this that as at be "
-    "it its which each into using use used via over then than can figure fig method "
-    "model section".split()
-)
+STOP = {
+    "the",
+    "a",
+    "an",
+    "of",
+    "and",
+    "or",
+    "to",
+    "in",
+    "on",
+    "for",
+    "with",
+    "by",
+    "from",
+    "is",
+    "are",
+    "we",
+    "our",
+    "this",
+    "that",
+    "as",
+    "at",
+    "be",
+    "it",
+    "its",
+    "which",
+    "each",
+    "into",
+    "using",
+    "use",
+    "used",
+    "via",
+    "over",
+    "then",
+    "than",
+    "can",
+    "figure",
+    "fig",
+    "method",
+    "model",
+    "section",
+}
 
 
 def search_pool(
