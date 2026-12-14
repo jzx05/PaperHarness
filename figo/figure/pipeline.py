@@ -46,7 +46,7 @@ from figo.fonts import get_font_set, tex_available
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
 from figo.planner.base import Consult, Planner, build_planner
-from figo.session.events import enter, leave
+from figo.session.events import enter, leave, plan
 from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
 from figo.sources.acquire import acquire, extract_paper
@@ -371,6 +371,7 @@ def run(
         )
     # A missing or broken image configuration fails before any paid session.
     images = images or ImageSettings.from_config()
+    plan(events, *_stages(pack, images, stop_after_spec, stop_after_style))
     enter(events, "prepare")
     if pack.spec_frozen:
         adopt_user_spec(pack)
@@ -407,6 +408,24 @@ def run(
         result = pack.result
         events("result", {"status": result.get("status")})
     return pack.status
+
+
+def _stages(
+    pack: Pack, images: ImageSettings, stop_after_spec: bool, stop_after_style: bool
+) -> tuple[list[str], list[str]]:
+    """The stages :func:`run` goes through, and those the pack already has. A
+    spec the user edited since may discard some; the run then enters them again."""
+    stages = ["prepare", "spec", "style", "blueprint", "deliver"]
+    if stop_after_spec:
+        stages = stages[:2]
+    elif stop_after_style:
+        stages = stages[:3]
+    done = ["spec"] if pack.spec_frozen else []
+    if pack.chosen is not None:
+        done += ["style", "blueprint"]
+    elif pack.spec_frozen and not _needs_style(pack, images.directions):
+        done.append("style")
+    return stages, done
 
 
 def progress(pack: Pack) -> dict[str, Any]:

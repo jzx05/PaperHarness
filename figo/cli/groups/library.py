@@ -58,7 +58,8 @@ ACTIONS = (
            level="confirm", effect="adds the folder's posters, kept", background=True),
     Action("library", "pull", ("library", "pull"),
            "download the published dataset into both libraries",
-           (Arg("--hub", "Where from?", options=("huggingface", "modelscope")),),
+           (Arg("--hub", "Where from?", options=("huggingface", "modelscope"),
+                required=False),),
            level="confirm", effect="downloads about 1.1 GB and replaces the dataset's "
            "records and pictures in both libraries",
            background=True),

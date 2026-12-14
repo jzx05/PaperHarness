@@ -16,7 +16,7 @@ from typing import Any
 
 from figo.cli.catalog import Action, Arg
 from figo.cli.output import fields, show, table
-from figo.utils.config import home_dir, load_config
+from figo.utils.config import CONFIG_TEMPLATE, home_dir, load_config
 
 HELP = {"Imager": "the image models that draw the blueprint: show, switch"}
 ACTIONS = (
@@ -149,5 +149,5 @@ def switch(
 def _config_path() -> Path:
     path = home_dir() / "config.toml"
     if not path.is_file():
-        raise ValueError(f"{path} does not exist; copy config.example.toml to it")
+        raise ValueError(f"{path} does not exist; copy {CONFIG_TEMPLATE} to it")
     return path

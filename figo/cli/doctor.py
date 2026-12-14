@@ -1,4 +1,4 @@
-"""``figo doctor``: what this checkout needs before a run, one line per check.
+"""``figo doctor``: what this install needs before a run, one line per check.
 
 Each check says what it found and, when something is missing, the command
 that fixes it. A failed check makes a run fail; a warning does not.
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from figo.utils.config import CHECKOUT, home_dir, load_config
+from figo.utils.config import CHECKOUT, CONFIG_TEMPLATE, home_dir, load_config
 
 #: The extension, which pi loads from this checkout (``pi install ./pi``).
 EXTENSION = CHECKOUT / "pi"
@@ -49,7 +49,7 @@ def _config() -> Check:
         return Check(
             "config",
             "fail",
-            f"no {path}; run `cp config.example.toml config.toml` and fill in your keys",
+            f"no {path}; run `cp {CONFIG_TEMPLATE} {path}` and fill in your keys",
         )
     try:
         load_config()
@@ -119,6 +119,9 @@ def _pi() -> Check:
     found = subprocess.run(
         ["pi", "--version"], capture_output=True, text=True, check=False
     ).stdout.strip()
+    if not EXTENSION.is_dir():
+        # An installed figo ships no extension, so there is no pin to compare.
+        return Check("pi", "ok", f"{found}; the extension comes from a checkout")
     # pi is pinned to the version the extension is built and tested against: the
     # hooks it relies on (agent_before_settle, tool_call) change between releases.
     pinned = json.loads((EXTENSION / "package.json").read_text(encoding="utf-8"))[
@@ -135,6 +138,9 @@ def _pi() -> Check:
 
 
 def _extension() -> Check:
+    if not EXTENSION.is_dir():
+        # An installed figo ships no extension: pi loads it from a checkout.
+        return Check("pi extension", "warn", f"none at {EXTENSION}")
     if shutil.which("pi") is None:
         return Check("pi extension", "warn", "pi is not installed")
     packages = []

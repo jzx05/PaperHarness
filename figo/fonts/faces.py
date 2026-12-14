@@ -8,9 +8,9 @@ each pack carries the chosen face's copies under ``assets/fonts/`` and its SVG
 loads them with ``@font-face`` (:func:`font_face_css`); the PDF printed from it
 embeds them.
 
-The faces ship in the checkout's ``fonts/`` already converted to TrueType:
+The faces ship in ``figo/fonts/data/`` already converted to TrueType:
 Chromium prints Termes's own CFF outlines as Type 3 fonts, which the gate
-rejects (``fonts/README.md`` says how they were made).
+rejects (``figo/fonts/data/README.md`` says how they were made).
 """
 
 from __future__ import annotations
@@ -19,9 +19,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from figo.utils.config import CHECKOUT
-
-FONTS_DIR = CHECKOUT / "fonts"
+FONTS_DIR = Path(__file__).resolve().parent / "data"
 #: Where a pack keeps its copies, relative to the pack.
 PACK_DIR = "assets/fonts"
 

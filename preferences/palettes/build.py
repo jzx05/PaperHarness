@@ -16,8 +16,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent
 CHECKOUT = ROOT.parents[1]
-FONT_REG = CHECKOUT / "fonts" / "DejaVuSans.ttf"
-FONT_BOLD = CHECKOUT / "fonts" / "DejaVuSans-Bold.ttf"
+FONT_REG = CHECKOUT / "figo" / "fonts" / "data" / "DejaVuSans.ttf"
+FONT_BOLD = CHECKOUT / "figo" / "fonts" / "data" / "DejaVuSans-Bold.ttf"
 INK = "#222222"
 WHITE = "#FFFFFF"
 CARD_W = 1400

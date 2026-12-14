@@ -90,11 +90,12 @@ disagreements with documentation instead of assuming either is correct.
   `poster/`, other papers' conference posters by orientation and layout,
   kept out of git (493 MB) and shipped in the dataset `figo library export`
   writes (`figo/library/`; `figo library` and `figo library poster`).
-- `vendor/drawio/`: draw.io's viewer (Apache-2.0), pinned by SHA-256, which
-  draws the draw.io exports for their check; `README.md` says how to update it.
-- `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
-  figure's text face, TeX Gyre Termes regular and bold,
-  converted to TrueType (see `docs/fonts.md`), and optional Arimo and Inter.
+- `figo/vector/drawio/viewer/`: draw.io's viewer (Apache-2.0), pinned by
+  SHA-256, which draws the draw.io exports for their check; its `README.md`
+  says how to update it.
+- `figo/fonts/data/`: bundled fonts with their licenses: the figure's text
+  face, TeX Gyre Termes regular and bold, converted to TrueType (see
+  `docs/fonts.md`), and optional Arimo and Inter.
 - `tests/unit_tests/` and `tests/e2e_tests/` (offline; both use the browser);
   see [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,
@@ -135,7 +136,7 @@ disagreements with documentation instead of assuming either is correct.
   flow direct; make resource ownership explicit (the CLI owns renderers).
 - Secrets and data: never log, print, or persist API keys or relay tokens.
   Keys live only in `config.toml` and pi's `~/.pi/agent/models.json`, both
-  outside git (`config.example.toml` and `pi/models.example.json` are the
+  outside git (`figo/config.example.toml` and `pi/models.example.json` are the
   templates). Since 2026-11-22 the private repository carries the data a
   collaborator needs: the exemplar library (`library/paper/`), favorites
   (`preferences/`), the packs `.gitignore`

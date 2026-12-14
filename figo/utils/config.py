@@ -10,19 +10,29 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-#: The source checkout this package runs from (an editable install).
+#: The source checkout this package runs from (an editable install); under a
+#: normal install this is ``site-packages``, which holds no data.
 CHECKOUT = Path(__file__).resolve().parents[2]
+#: Whether the package sits in a source tree (``figo/`` and ``pyproject.toml``
+#: side by side) rather than in a site-packages directory.
+IN_CHECKOUT = (CHECKOUT / "pyproject.toml").is_file() and (CHECKOUT / "figo").is_dir()
+#: The template a user copies to ``home_dir()/config.toml``; it ships in the
+#: package so an installed figo has it too.
+CONFIG_TEMPLATE = Path(__file__).resolve().parents[1] / "config.example.toml"
 
 
 def home_dir() -> Path:
     """Root of the user's Figo data: packs, preferences, styles, libraries.
 
-    The data lives in the checkout, next to the code, in directories git
-    ignores (see ``.gitignore``). ``FIGO_HOME`` overrides it, for
-    example to keep the data on another drive.
+    A checkout keeps the data next to the code, in directories git ignores
+    (see ``.gitignore``). An installed figo has no checkout to write to, so
+    the data goes in ``~/.figo``. ``FIGO_HOME`` overrides both, for example
+    to keep the data on another drive.
     """
     env = os.environ.get("FIGO_HOME")
-    return Path(env).expanduser().resolve() if env else CHECKOUT
+    if env:
+        return Path(env).expanduser().resolve()
+    return CHECKOUT if IN_CHECKOUT else Path.home() / ".figo"
 
 
 #: The task folders under ``packs/``; old packs stay directly in ``packs/``.

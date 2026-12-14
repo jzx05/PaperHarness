@@ -52,7 +52,8 @@ Principles:
   exactly by the browser.
 - Mature tools only: Playwright, PyMuPDF, pylatexenc.
 
-Read [docs/design.md](docs/design.md) for every design decision (in Chinese).
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together, and
+[docs/design.md](docs/design.md) for every design decision.
 
 ## Status
 
@@ -73,7 +74,7 @@ packages locked in `uv.lock`. The image is about 4.5 GB.
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
 docker build -t figo .
-cp config.example.toml config.toml                     # your image-model and vision-model keys
+cp figo/config.example.toml config.toml                     # your image-model and vision-model keys
 mkdir -p ~/.pi/agent/sessions
 cp -n pi/models.example.json ~/.pi/agent/models.json   # the models pi uses
 docker run --rm -v "$PWD":/work figo figo doctor       # checks every prerequisite and prints fixes
@@ -91,14 +92,14 @@ docker run -it --rm -v "$PWD":/work \
 uv sync --frozen --all-extras
 .venv/bin/playwright install chromium
 sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation fonts-texgyre fonts-texgyre-math   # formulas
-cp config.example.toml config.toml && .venv/bin/figo doctor
+cp figo/config.example.toml config.toml && .venv/bin/figo doctor
 ```
 
 Then install pi 1.6.0 and register the extension with `pi install ./pi`
 (see [docs/pi.md](docs/pi.md)).
 
 **Keys never enter the repository.** Fill in `config.toml` and pi's
-`~/.pi/agent/models.json` yourself, from `config.example.toml` and
+`~/.pi/agent/models.json` yourself, from `figo/config.example.toml` and
 `pi/models.example.json`.
 
 ## Drawing a figure
@@ -142,8 +143,9 @@ human and agent contributors follow.
 | `figo/figure/`, `figo/edit/`, `figo/poster/` | The tasks: method figures, editing and reconstruction, posters |
 | `pi/` | The pi extension (TypeScript): `/figo-paper` and the other `/figo-` commands |
 | `tests/`, `examples/` | Offline tests; an offline demo |
-| `icons/`, `fonts/`, `vendor/` | Curated icons, bundled fonts, and draw.io's viewer, each with its license |
-| `docs/` | Design, architecture, representation contract, roadmap (in Chinese) |
+| `icons/` | Curated icons, each with its set, author and license |
+| `figo/fonts/data/`, `figo/vector/drawio/viewer/` | The bundled text faces and draw.io's viewer, shipped inside the package so a pip install runs without the checkout |
+| `docs/` | Design, architecture, representation contract, roadmap (English; each has a `*.zh-CN.md` original) |
 | `Dockerfile`, `docker/pi/`, `uv.lock` | The locked environment |
 
 ## Data
