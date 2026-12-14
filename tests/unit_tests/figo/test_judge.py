@@ -31,10 +31,10 @@ def _consult(judge: Judge, handler, monkeypatch) -> str:
 
 
 def test_the_judge_comes_from_the_config() -> None:
-    config = {"eval": {"judges": [
+    config = {"judges": [
         {"api": "openai", "base_url": "https://a/v1/", "model": "first", "api_key": "k1"},
         {"api": "gemini", "base_url": "https://b", "model": "second", "key_env": "JUDGE_KEY"},
-    ]}}  # fmt: skip
+    ]}  # fmt: skip
     first = Judge.from_config(config=config, environ={})
     assert (first.model, first.base_url) == ("first", "https://a/v1")
     assert "k1" not in repr(first)
@@ -43,6 +43,9 @@ def test_the_judge_comes_from_the_config() -> None:
         Judge.from_config("second", config, {})
     with pytest.raises(ValueError, match="no judge configured"):
         Judge.from_config(config={}, environ={})
+    # The key from before evaluation left the product is named, not ignored.
+    with pytest.raises(ValueError, match=r"rename the \[\[eval\.judges\]\]"):
+        Judge.from_config(config={"eval": config}, environ={})
 
 
 def test_the_openai_route_sends_each_file_after_its_name(monkeypatch) -> None:

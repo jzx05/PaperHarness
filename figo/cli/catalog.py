@@ -121,9 +121,15 @@ def _stage(path: Path) -> str:
 
 
 def _judges() -> list[dict[str, str]]:
+    from figo.judge import judge_tables
+
+    try:
+        tables = judge_tables(load_config())
+    except ValueError:
+        return []  # the old key: `figo doctor` and the command itself say so
     return [
         {"value": j["model"], "label": j["model"], "description": j.get("base_url", "")}
-        for j in load_config().get("eval", {}).get("judges", [])
+        for j in tables
     ]
 
 

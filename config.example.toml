@@ -39,7 +39,7 @@ set = "tex-gyre-termes"
 # The judge (`figo/judge.py`; `figo library label` / `analyze`, `poster label` /
 # `analyze`, `figo doctor`): a model from another vendor than the image model,
 # with a key of its own.
-# [[eval.judges]]
+# [[judges]]
 # api = "openai"                          # OpenAI-compatible /chat/completions, or "gemini"
 # base_url = "https://api.openai.com/v1"
 # model = "gpt-5"

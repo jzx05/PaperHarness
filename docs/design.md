@@ -206,7 +206,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
   - 图的内容一律来自冻结的规格，参考图里的模块名和文字都不能照搬。
 - **范例库** `<home>/library/paper/`（M9，2026-11-18 起框架完成，2026-11-23 改为每个方向一组；检索的目标和试过的做法见 [retrieval.md](retrieval.md)）：别人论文画得好的方法图，带图注、方法段落、主题和版式标签（`figo/library/`）。
   - **人工审核**：每张图要经人工审过，标为保留（`review: keep`）才会被用到。标准是"清晰、干净、丰富、配色好"，你愿意让自己的图画成那样才保留。2026-11-20 全部 565 张都已审完，审核网页（`library export-review` / `apply-review`）和只为它排序的清晰度测量（`library/quality.py`）随之删除；以后新入库的图在 `library/paper/index.json` 里直接标。
-  - **每张图提前分析一次**（2026-11-19 定）：`library analyze` 用配置的裁判模型（`[[eval.judges]]`）按 `read-exemplar` 技能"Read"一节的六项（构图、视觉词汇、配色、层次、文字、箭头）分析每张保留下来的图，结果存在记录的 `analysis` 字段里，规则只写在技能里一处。分析有三个用处：检索时也匹配分析文本，所以查询可以写想要的画法；`view_exemplar` 把分析和原图一起交给 agent，agent 从现成分析出发核对补充，只需再写这篇论文专属的借鉴清单；Library 页看大图时在右侧显示分析。借鉴清单要写本文自己的部件，只能每次运行时写。
+  - **每张图提前分析一次**（2026-11-19 定）：`library analyze` 用配置的裁判模型（`[[judges]]`）按 `read-exemplar` 技能"Read"一节的六项（构图、视觉词汇、配色、层次、文字、箭头）分析每张保留下来的图，结果存在记录的 `analysis` 字段里，规则只写在技能里一处。分析有三个用处：检索时也匹配分析文本，所以查询可以写想要的画法；`view_exemplar` 把分析和原图一起交给 agent，agent 从现成分析出发核对补充，只需再写这篇论文专属的借鉴清单；Library 页看大图时在右侧显示分析。借鉴清单要写本文自己的部件，只能每次运行时写。
   - **每个方向一组，归纳共同风格**（2026-11-23 定，取代原来的"每个方向一张"）：只用一张范例，会把那张图的个人特点一起带过去，换一张范例候选就跟着变，画面也常常偏空。借鉴 FigureForge 的"两阶段归纳"，但只归纳风格，不归纳结构。
     - **风格会话**：规格冻结后、生图之前单独跑一个 `style` 会话（`figo/figure/style_tools.py`，按 `induce-style` 技能做；单张图的分析不够时读 `read-exemplar`）。agent 为每个方向检索同一个 `structure` 的 4 到 8 张图（技能要求 5 张，见 [retrieval.md](retrieval.md)；用户的固定要求手写在 `preferences/preferences.md`，由 `preferences_text()` 叠加进生图请求），用 `compare_exemplars` 并排看图和现成的分析，然后用 `induce_style` 写出**风格契约**，包括：调色板（hex 值和用途）、视觉词汇、丰富度、质感、线条和文字，借鉴清单（用本图组件名重写一遍契约）2026-11-24 删除：方向提示已经说了每个组件画成什么，契约只管怎么画。每个方向都有了一组，会话才能结束（原来要求"必须检索"的理由仍然成立：2026-11-20 有一次运行跳过了这一步，四张候选都没有参考）。范例库里没有审过的图时，跳过这个会话。`--stop-after-style` 可以停在这一步之后。
     - **只算共性**：契约的每一项都要列出这组里哪几张图有这个特点，不到一半的就被拒绝，一组图也不能混用不同的 structure。丰富度只写"每个已有组件里画什么、填多满"，不写模块数、面板数和坐标，结构仍然只由规格决定。FigureForge 的设计契约连面板坐标和每个面板的模块数都要模型照着画，放到我们这里会逼生图模型凑模块，所以没有借。
@@ -288,7 +288,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 
 视觉评审（M4，原 `figo/figure/review.py`：绘图 agent 过了门槛后，一个全新上下文的评审只看渲染图和规格，提语义和美观意见）在 2026-12-14 删除：`/figo-paper` 停在蓝本之后，绘图会话不再运行，评审没有调用方；重建以原图为标准，不需要评审的口味。门槛通过后，重建改由残差轮指出还和原图不一样的地方（[edit.md](edit.md)）。见 §19。
 
-- **裁判**（2026-11-18 定，现在在 `figo/judge.py`）：`config.toml` 的 `[[eval.judges]]`（键名不改）配置，只用一个：`gpt-6-sol`，给范例库和海报库的图打标签、做分析（`figo library label` / `analyze`、`figo library poster label` / `analyze`），`figo doctor` 检查它。裁判不能和生图模型同一家：同一张 test_250 上，Gemini 裁判评自家蓝本；Claude Opus 5.5 在忠实度上 15 次全判原图胜，拉不开差距；GPT-6-sol 和 Gemini 排序一致，分数也拉得开。用 PaperBanana 参照对比协议把生成图和原图逐项对比的评测（`figo eval`）不在 main 上，留在 `experiments` 分支。
+- **裁判**（2026-11-18 定，现在在 `figo/judge.py`）：`config.toml` 的 `[[judges]]` 配置（2026-12-14 前叫 `[[eval.judges]]`，评测移出产品时改名；旧名字会报错并提示改名），只用一个：`gpt-6-sol`，给范例库和海报库的图打标签、做分析（`figo library label` / `analyze`、`figo library poster label` / `analyze`），`figo doctor` 检查它。裁判不能和生图模型同一家：同一张 test_250 上，Gemini 裁判评自家蓝本；Claude Opus 5.5 在忠实度上 15 次全判原图胜，拉不开差距；GPT-6-sol 和 Gemini 排序一致，分数也拉得开。用 PaperBanana 参照对比协议把生成图和原图逐项对比的评测（`figo eval`）不在 main 上，留在 `experiments` 分支。
 
 ## 12. 终端界面（pi）
 
@@ -313,7 +313,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 
 - **2026-11-20 决定：只留 `pi` 和 `scripted`。** 原因：现在只用 pi，Claude Code、Codex、DeepSeek Harness 三个后端、MCP server 和 entry-point 插件机制都已删除。
 - **2026-11-25：`scripted` 也删了。** 用户只会接 pi，不再维护第二个后端；产品里只剩 `pi`（`figo/planner/pi.py`），`build_planner` 直接构造 `PiPlanner`，注册表、`--planner`、`--script` 一并删除。离线测试改用 `tests/unit_tests/fake_planner.py` 里的假 planner 和假扩展通道，它们不在产品代码里。
-- **`figo library label` / `analyze`** 不再用 Claude Code，改用 `config.toml` 的 `[[eval.judges]]` 里配置的裁判（`Judge.consult`，普通 HTTP）；`--model` 指裁判名。
+- **`figo library label` / `analyze`** 不再用 Claude Code，改用 `config.toml` 的 `[[judges]]` 里配置的裁判（`Judge.consult`，普通 HTTP）；`--model` 指裁判名。
 - **技能**（2026-11-18 定）：系统提示词附上本阶段的技能目录（名字和描述），agent 用 `read_skill` 按需读全文。技能只写做法，不带统计和出处。详见 [skills.md](skills.md)。
 
 ## 15. 运行环境与依赖
@@ -356,7 +356,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 - 2026-11-10 起这样放（原来在 `~/PaperHarness/`，按你的要求挪进了仓库）。
 
 - 门槛通过后，按你指定的路径把 `figure.pdf` 复制进论文工程，比如 `fig/method.pdf`。除此之外，不往论文工程里写任何东西。
-- 配置示例（`[image]` 的键名 2026-11-16 改成多模型，`[[eval.judges]]` 2026-11-18 定）：
+- 配置示例（`[image]` 的键名 2026-11-16 改成多模型，`[[judges]]` 2026-11-18 定，2026-12-14 由 `[[eval.judges]]` 改名）：
 
 ```toml
 [image]
@@ -383,7 +383,7 @@ api_key = "sk-..."                      # 也可以用 key_env 指定一个环�
 # base_url = "https://another-relay.example/v1beta"
 # api_key = "..."                       # 只写和第一个模型不同的；api、model、size、quality 沿用第一个模型
 
-[[eval.judges]]                         # 裁判（范例库的标注和分析）；默认用第一张表，可以写多张备用
+[[judges]]                              # 裁判（范例库的标注和分析）；默认用第一张表，可以写多张备用
 api = "openai"                          # openai（OpenAI 兼容的 /chat/completions）或 gemini
 base_url = "https://api.example/v1"
 model = "gpt-6-sol"                     # 和生图模型不同家

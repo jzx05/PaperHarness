@@ -2,7 +2,7 @@
 
 The libraries ask it to label and analyze their figures and posters
 (``figo library label``, ``analyze``), through :meth:`Judge.consult`.
-``[[eval.judges]]`` lists judges; the first is used unless one is named.
+``[[judges]]`` lists judges; the first is used unless one is named.
 Each table has ``api`` (``openai`` for any OpenAI-compatible
 ``/chat/completions`` route, or ``gemini`` for ``generateContent``),
 ``base_url``, ``model``, and ``api_key`` (or ``key_env``). Pick a judge from
@@ -41,6 +41,21 @@ MIME_TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg"}
 Part = str | bytes
 
 
+def judge_tables(config: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The ``[[judges]]`` tables of ``config``.
+
+    Raises:
+        ValueError: If the config still names them ``[[eval.judges]]``, the key
+            used before evaluation left the product (2026-12-14).
+    """
+    if (config.get("eval") or {}).get("judges"):
+        raise ValueError(
+            "config.toml: rename the [[eval.judges]] tables to [[judges]] "
+            "(the same fields)"
+        )
+    return list(config.get("judges") or [])
+
+
 @dataclass(frozen=True)
 class Judge:
     api: Api
@@ -55,38 +70,38 @@ class Judge:
         config: Mapping[str, Any] | None = None,
         environ: Mapping[str, str] | None = None,
     ) -> Judge:
-        """The named judge, or the first one in ``[[eval.judges]]``.
+        """The named judge, or the first one in ``[[judges]]``.
 
         Raises:
             ValueError: If no judge, or no judge by that name, is configured,
                 or the table lacks a field or a key.
         """
         config = load_config() if config is None else config
-        entries = config.get("eval", {}).get("judges") or []
+        entries = judge_tables(config)
         if not entries:
             raise ValueError(
-                "no judge configured: add an [[eval.judges]] table to config.toml "
+                "no judge configured: add a [[judges]] table to config.toml "
                 "(api, base_url, model, api_key)"
             )
         chosen = [e for e in entries if model is None or e.get("model") == model]
         if not chosen:
-            raise ValueError(f"no [[eval.judges]] table has model = {model!r}")
+            raise ValueError(f"no [[judges]] table has model = {model!r}")
         entry = chosen[0]
         api = str(entry.get("api", "openai"))
         if api not in ("openai", "gemini"):
             raise ValueError(
-                f"[[eval.judges]]: api must be 'openai' or 'gemini', not {api!r}"
+                f"[[judges]]: api must be 'openai' or 'gemini', not {api!r}"
             )
         for key in ("model", "base_url"):
             if not str(entry.get(key, "")).strip():
-                raise ValueError(f"[[eval.judges]]: {key} is missing")
+                raise ValueError(f"[[judges]]: {key} is missing")
         environ = os.environ if environ is None else environ
         key = (
             str(entry.get("api_key", "")).strip()
             or environ.get(str(entry.get("key_env", "")), "").strip()
         )
         if not key:
-            raise ValueError("[[eval.judges]]: no key; set api_key or key_env")
+            raise ValueError("[[judges]]: no key; set api_key or key_env")
         return cls(api, str(entry["model"]), str(entry["base_url"]).rstrip("/"), key)  # type: ignore[arg-type]
 
     def consult(self, prompt: str, files: Mapping[str, bytes]) -> str:

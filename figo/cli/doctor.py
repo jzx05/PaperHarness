@@ -74,10 +74,14 @@ def _images() -> Check:
 
 def _judge() -> Check:
     from figo.imagegen import ImageSettings
-    from figo.judge import Judge
+    from figo.judge import Judge, judge_tables
 
     config = load_config()
-    if not config.get("eval", {}).get("judges"):
+    try:
+        configured = judge_tables(config)
+    except ValueError as exc:
+        return Check("judge", "fail", str(exc))
+    if not configured:
         return Check(
             "judge",
             "warn",
