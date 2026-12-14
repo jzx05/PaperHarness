@@ -51,9 +51,14 @@ def _ask_flag(parser: argparse.ArgumentParser) -> None:
 
 
 def _new(args: argparse.Namespace) -> int:
+    from figo.planner.pi import connect
     from figo.poster.pipeline import create_pack
 
-    return _run(args, create_pack(args.input))
+    # The bridge is open before the pack exists, so preparing the paper shows
+    # its steps in pi instead of sitting at "preparing the paper".
+    bridge = connect()
+    events = bridge.event if bridge is not None else None
+    return _run(args, create_pack(args.input, events=events), bridge=bridge)
 
 
 def _resume(args: argparse.Namespace) -> int:
@@ -62,14 +67,14 @@ def _resume(args: argparse.Namespace) -> int:
     return _run(args, PosterPack.open(args.pack))
 
 
-def _run(args: argparse.Namespace, pack: Any) -> int:
+def _run(args: argparse.Namespace, pack: Any, bridge: Any = None) -> int:
     from figo.ask import DefaultAsker
     from figo.canvas.render import open_renderer
     from figo.planner.pi import BridgeAsker, connect
     from figo.poster import pipeline
 
     setup_logging(args.log_level, pack.root / "figo.log")
-    bridge = connect()
+    bridge = bridge or connect()
     # The extension names the pi session this pack runs in; a later
     # `/figo-poster <pack>` goes back to it.
     reply = bridge.request(

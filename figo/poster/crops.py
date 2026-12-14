@@ -52,7 +52,7 @@ def crop_figures(pdf: Path, dpi: int = limits.CROP_DPI) -> list[FigureCrop]:
     crops: list[FigureCrop] = []
     seen: set[str] = set()
     with pymupdf.open(pdf) as doc:
-        for index, page in enumerate(doc):
+        for index, page in enumerate(doc.pages()):
             for crop in _page_crops(page, index + 1, dpi, seen):
                 seen.add(crop.label)
                 crops.append(crop)
@@ -123,7 +123,15 @@ def _page_crops(page: Any, number: int, dpi: int, seen: set[str]) -> list[Figure
         if clip.width < 30 or clip.height < 20:
             continue
         pixmap = page.get_pixmap(dpi=dpi, clip=clip, alpha=False)
-        out.append(FigureCrop(label, number, text, tuple(clip), pixmap.tobytes("png")))
+        out.append(
+            FigureCrop(
+                label,
+                number,
+                text,
+                (clip.x0, clip.y0, clip.x1, clip.y1),
+                pixmap.tobytes("png"),
+            )
+        )
     return out
 
 
@@ -192,9 +200,11 @@ def _graphic_rects(page: Any) -> list[Any]:
     area = page.rect.width * page.rect.height
     rects = []
     for image in page.get_images(full=True):
-        for r in page.get_image_rects(image[0]):
-            if r.width >= small and r.height >= small:
-                rects.append(pymupdf.Rect(r))
+        rects.extend(
+            pymupdf.Rect(r)
+            for r in page.get_image_rects(image[0])
+            if r.width >= small and r.height >= small
+        )
     # get_cdrawings: the same paths as get_drawings as plain tuples, several
     # times faster on plots with thousands of marks.
     for drawing in page.get_cdrawings():

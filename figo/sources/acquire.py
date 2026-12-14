@@ -70,6 +70,7 @@ def extract_paper(
     input_dir: Path,
     extracted_dir: Path,
     mask: Mask | None = None,
+    pages: bool = True,
 ) -> Paper:
     """Write the acquired paper into ``input_dir`` and ``extracted_dir``, once.
 
@@ -77,6 +78,9 @@ def extract_paper(
     ``idea.md``; ``extracted_dir`` gets ``sections.json``, ``paper.md``,
     ``pages/``, and, from LaTeX, ``figures/``. Every task of a paper reads
     this one extraction (a paper project's ``input/`` and ``extracted/``).
+
+    ``pages=False`` skips the page images: the poster task reads only the text
+    and the figures.
     """
     import shutil
 
@@ -94,6 +98,7 @@ def extract_paper(
                 out_dir=extracted_dir,
                 mask=mask,
                 with_text=latex is None,
+                pages=pages,
             )
             paper = latex[0] if latex else pdf_paper
             paper.pages = pdf_paper.pages

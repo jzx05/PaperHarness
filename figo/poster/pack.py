@@ -16,15 +16,19 @@ Posters live beside the method figures' projects, not inside them::
       header.json        frozen with it: the titlebar and the Method band
       figures/           the paper's figures (cropped), the paper project's figo
                          method figures, the user's logos, the QR tiles
+      style/             the looked-at posters of each layout, at 1600 px; after
+                         delivery only the chosen template's direction stays
       previews/<n>/      the template candidates of round n, and previews.json
       template.html      frozen at the template step; each card's body is a {{CARD:<id>}} slot
       assets/fonts/      the fonts the template names
       paper.md           frozen: the paper's text, what every card's statement comes from
+                         (extracted/ holds no page images: the poster reads text and figures)
       cards/<id>.html    the fill agent's fragments, the only files it writes
       levers.json        {card: {lever: value}, "poster": {...}}, set through set_lever
       poster.html        the page as last composed (for the browser, not the agent)
       history.json       each round's per-card distance to FULL and state digest
-      revisions/NNN/     each round's fragments, levers, picture, measurements
+      revisions/NNN/     each round's fragments, levers, and measurements; only
+                         the latest round's poster.png is kept
       faithfulness.json  the faithfulness reviews (figo.poster.fill.review)
       sessions/<stamp>-<phase>/  one agent session: prompts, transcript, result
       poster.pdf         the page as printed
@@ -113,8 +117,8 @@ class PosterPack:
             (root / "extracted").mkdir()
         else:
             project_root = project_root.resolve()
-            os.symlink(
-                os.path.relpath(project_root / "extracted", root), root / "extracted"
+            Path(root / "extracted").symlink_to(
+                os.path.relpath(project_root / "extracted", root)
             )
             meta["project"] = os.path.relpath(project_root, root)
         pack = cls(root)
@@ -254,7 +258,7 @@ class PosterPack:
 
     def lay_out(
         self, page: str, header: Mapping[str, str], words: Mapping[str, tuple[int, int]],
-        fragments: Mapping[str, str], parts: Mapping[str, str | None],
+        fragments: Mapping[str, str], parts: Mapping[str, Any],
     ) -> None:  # fmt: skip
         """Write the fill's inputs from the chosen template: the page with its
         header filled, its fonts, the paper's text, each card's first fragment,
@@ -271,10 +275,7 @@ class PosterPack:
         """
         if missing := set(PLACEHOLDER.findall(page)) - set(header):
             raise ValueError(f"the header lacks {', '.join(sorted(missing))}")
-        fonts = self.root / "assets" / "fonts"
-        fonts.mkdir(parents=True, exist_ok=True)
-        for name in sorted(set(_FONT.findall(page))):
-            shutil.copyfile(FONTS_DIR / name, fonts / name)
+        self.copy_fonts(page)
         page = PLACEHOLDER.sub(lambda m: header[m.group(1)], page)
         write_text_atomic(self.root / "template.html", _EMPTY_IMAGE.sub("", page))
         shutil.copyfile(self.extracted_dir / "paper.md", self.root / "paper.md")
@@ -290,6 +291,16 @@ class PosterPack:
         write_json_atomic(self.spec_path, raw)
         self.freeze_spec(by="harness")
         self.update(template={**parts, "chosen_at": now()})
+
+    def copy_fonts(self, page: str) -> None:
+        """Copy the fonts the page names, and no others: the template carries
+        its face, and the rest of ``fonts/`` is for other tasks."""
+        fonts = self.root / "assets" / "fonts"
+        fonts.mkdir(parents=True, exist_ok=True)
+        for name in sorted(set(_FONT.findall(page))):
+            target = fonts / name
+            if not target.is_file():
+                shutil.copyfile(FONTS_DIR / name, target)
 
     def write_qr(self, name: str, link: str) -> str:
         """A QR tile for ``link`` in ``figures/qr-<name>.png``; its page path."""
@@ -459,6 +470,11 @@ class PosterPack:
             (folder / "cards" / f"{card}.html").write_text(text, encoding="utf-8")
         _write_json(folder / "levers.json", self.levers())
         (folder / "poster.png").write_bytes(png)
+        # Only the latest round keeps its picture; an older one is one
+        # ``render`` away, and seventeen full pages made the pack 28 MB.
+        for old in (self.root / "revisions").glob("*/poster.png"):
+            if old.parent != folder:
+                old.unlink(missing_ok=True)
         _write_json(folder / "measure.json", measured)
         return folder
 

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -245,7 +246,7 @@ class CardFill:
         )
         limit = limits.INNER_VOID_LINES * self.line_px
         out = []
-        for above, below in zip(inked, inked[1:], strict=False):
+        for above, below in pairwise(inked):
             gap = below["top"] - above["bottom"]
             if gap > limit:
                 out.append((above, below, gap))

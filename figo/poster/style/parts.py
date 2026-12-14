@@ -55,16 +55,22 @@ _TITLEBAR_IDS = {
 def preferences(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Each template layout's preferred parts, keyed by the template layout.
 
-    A layout with no direction falls out; a direction that does not map to a
+    A layout often has more than one direction that resembles it (``half``
+    can follow ``columns`` or ``rows``); its ``options`` list them in order,
+    and :func:`figo.poster.templates.candidates` cycles through them, so every
+    induced look a run kept can reach a candidate. A direction that maps to no
     layout is ignored.
     """
     by_direction = {record["direction"]: record for record in records}
     out: dict[str, dict[str, Any]] = {}
     for layout, family in DIRECTION_LAYOUTS.items():
-        direction = next((d for d in family if d in by_direction), None)
-        if direction is None:
-            continue
-        out[layout] = _preferred(layout, by_direction[direction])
+        options = [
+            _preferred(layout, by_direction[direction])
+            for direction in family
+            if direction in by_direction
+        ]
+        if options:
+            out[layout] = {"options": options}
     return out
 
 

@@ -192,6 +192,14 @@ def test_choose_references_asks_once_per_direction_and_keeps_none(tmp_path) -> N
         "q-reference-hero-band",
     ]
     assert all(len(q.images) == 2 for q in asker.questions)
+    # Each option names its picture's absolute path, as the figure task does.
+    records = {r["direction"]: r for r in contract.load_style(toolkit.pack)}
+    for question in asker.questions:
+        direction = question.id.removeprefix("q-reference-").replace("-", "_")
+        for name, option in zip(
+            records[direction]["images"], question.options, strict=False
+        ):
+            assert str((toolkit.pack.style_dir / name).resolve()) in option
     assert asker.questions[0].options[-1] == NO_REFERENCE
     records = contract.load_style(toolkit.pack)
     picked = {record["direction"]: record["reference"] for record in records}
@@ -239,11 +247,42 @@ def test_the_contract_maps_to_the_template_parts(tmp_path) -> None:
     prefer = parts.preferences(records)
     assert "landscape-full" in prefer and "portrait-half" in prefer
     # The palette's accent picks the nearest theme.
-    assert prefer["landscape-full"]["themes"] == ["blue"]
-    assert prefer["landscape-full"]["styles"] == ["framed", "legend-frame"]
-    assert prefer["landscape-full"]["titlebars"] == ["v1", "v2", "v3", "v4", "v5"]
+    full = prefer["landscape-full"]["options"][0]
+    assert full["themes"] == ["blue"]
+    assert full["styles"] == ["framed", "legend-frame"]
+    assert full["titlebars"] == ["v1", "v2", "v3", "v4", "v5"]
     # Portrait excludes the rule styles: nothing matches, and the preview says so.
-    assert prefer["portrait-half"]["styles"] == []
+    assert prefer["portrait-half"]["options"][0]["styles"] == []
+
+
+def test_every_direction_reaches_a_candidate() -> None:
+    """Two looks on one layout are both offered, not silently dropped."""
+    records = [
+        {"direction": "hero_band", "ids": ["h1", "h2"], "images": [],
+         "contract": _contract(["h1", "h2"], chrome={"value": "elevated",
+                                                     "evidence": ["h1", "h2"]}).model_dump()},
+        {"direction": "columns", "ids": ["c1", "c2"], "images": [],
+         "contract": _contract(["c1", "c2"], chrome={"value": "filled",
+                                                     "evidence": ["c1", "c2"]}).model_dump()},
+        {"direction": "rows", "ids": ["r1", "r2"], "images": [],
+         "contract": _contract(["r1", "r2"], chrome={"value": "tag",
+                                                     "evidence": ["r1", "r2"]}).model_dump()},
+    ]  # fmt: skip
+    prefer = parts.preferences(records)
+    assert [o["direction"] for o in prefer["portrait-half"]["options"]] == [
+        "columns",
+        "rows",
+    ]
+    assert [o["direction"] for o in prefer["landscape-full"]["options"]] == [
+        "hero_band"
+    ]
+    options = templates.candidates(
+        "portrait", set(templates.cards("portrait-half")), wide_method=True,
+        logos=True, seed=1, count=4, prefer=prefer,
+    )  # fmt: skip
+    half = [o for o in options if o.layout == "portrait-half"]
+    # The half layout alternates columns and rows looks.
+    assert {o.direction for o in half} == {"columns", "rows"}
 
 
 def test_candidates_follow_the_look_and_say_when_a_part_falls_back() -> None:
@@ -254,7 +293,10 @@ def test_candidates_follow_the_look_and_say_when_a_part_falls_back() -> None:
         "themes": ["rust"],
         "titlebars": ["pv6"],
     }
-    prefer = {"portrait-full": rows, "portrait-half": rows}
+    prefer = {
+        "portrait-full": {"options": [rows]},
+        "portrait-half": {"options": [rows]},
+    }
     options = templates.candidates(
         "portrait", sections, wide_method=True, logos=False, seed=1,
         count=3, prefer=prefer,
@@ -277,3 +319,32 @@ def test_look_reads_the_chosen_direction(tmp_path) -> None:
     text = parts.look(records, "hero_band")
     assert "thin rule around each card" in text and "#1d3a87" in text
     assert parts.look(records, None) == ""
+
+
+def test_a_kept_style_is_small_and_the_unchosen_directions_go_after_delivery(
+    tmp_path,
+) -> None:
+    toolkit = _toolkit(tmp_path)
+    toolkit.execute_tool(
+        "induce_style",
+        {
+            "sets": [
+                _induction("hero_band", ["lh1", "lh2"]),
+                _induction("columns", ["lc1", "lc2"]),
+            ]
+        },
+    )
+    from PIL import Image
+
+    for path in toolkit.pack.style_dir.glob("*/*.jpg"):
+        with Image.open(path) as picture:
+            assert max(picture.size) <= contract.STYLE_SIDE
+    # No template chosen yet: nothing is pruned.
+    contract.prune_style(toolkit.pack)
+    assert len(contract.load_style(toolkit.pack)) == 2
+    # The template chose columns: the other direction's look is gone.
+    toolkit.pack.update(template={"direction": "columns"})
+    contract.prune_style(toolkit.pack)
+    assert [r["direction"] for r in contract.load_style(toolkit.pack)] == ["columns"]
+    assert not (toolkit.pack.style_dir / "hero_band").exists()
+    assert (toolkit.pack.style_dir / "columns" / "1.jpg").is_file()

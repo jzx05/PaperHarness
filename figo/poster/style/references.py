@@ -45,7 +45,7 @@ def choose_references(
             why="The template's parts follow the shared look either way; the "
             "picture says which of the set you meant.",
             options=[
-                f"{poster_id} (cited by {support[number - 1]} traits)"
+                f"{poster_id} (cited by {support[number - 1]} traits) {images[number - 1]}"
                 for number, poster_id in enumerate(record["ids"], 1)
             ]
             + [NO_REFERENCE],

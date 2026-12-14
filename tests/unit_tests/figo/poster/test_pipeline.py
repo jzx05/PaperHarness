@@ -103,6 +103,8 @@ def test_a_paper_becomes_a_poster_pack_whose_spec_the_brief_freezes(
         "fig2.png",
     ]
     assert (pack.extracted_dir / "paper.md").is_file()
+    # The poster reads text and figures only: no page images.
+    assert not (pack.extracted_dir / "pages").exists()
     assert pack.status == "spec_ready" and pack.spec_intact()
     # The header was frozen with the spec; the later write was refused.
     assert json.loads(pack.header_path.read_text())["title"] == HEADER["title"]
@@ -283,9 +285,53 @@ def test_the_look_comes_from_the_poster_library_and_guides_the_template(
     assert chosen["titlebar"] in ("pv6", "pv7") and chosen["note"] == "no library match"
     shown = json.loads((pack.previews_dir / "1" / "previews.json").read_text())
     assert all("look" in preview["label"] for preview in shown)
+    # Only the fonts the page names were copied into the pack.
+    assert sorted(p.name for p in (pack.root / "assets" / "fonts").iterdir()) == [
+        "texgyretermes-bold.ttf",
+        "texgyretermes-regular.ttf",
+    ]
     # The fill was told the look and may read the reference poster.
     (prompt,) = pack.root.glob("sessions/*-fill/system_prompt.md")
     text = prompt.read_text(encoding="utf-8")
     assert "The look was induced from 2 real posters" in text
     assert "Reference poster" in text
     assert status == pack.status == "needs_decision"
+
+
+def test_a_second_poster_of_the_same_pdf_reuses_its_project(tmp_path: Path) -> None:
+    from figo.poster.pipeline import create_pack
+
+    stages: list[str] = []
+
+    def events(kind: str, data: dict) -> None:
+        if kind == "stage":
+            stages.append(data["stage"])
+
+    pdf = _paper(tmp_path)  # one file; two runs of the same paper
+    first = create_pack(pdf, events=events)
+    assert stages[:3] == [
+        "downloading the paper",
+        "extracting the paper",
+        "cropping the paper's figures",
+    ]
+    stages.clear()
+    second = create_pack(pdf, events=events)
+    # The second poster links the first poster's extraction: nothing is re-extracted.
+    assert second.project_root == first.root
+    assert stages == ["reusing the extracted paper", "cropping the paper's figures"]
+    assert first.root != second.root
+    assert (second.root / "extracted").resolve() == (first.root / "extracted").resolve()
+
+
+def test_only_the_latest_revision_keeps_its_picture(tmp_path: Path) -> None:
+    from figo.poster.pack import PosterPack
+
+    pack = PosterPack.create(tmp_path / "pack", source={"kind": "pdf"})
+    pack.cards_dir.mkdir()
+    pack.save_revision(1, {"a": "<p>One.</p>"}, b"first", {"a": {}})
+    pack.save_revision(2, {"a": "<p>Two.</p>"}, b"second", {"a": {}})
+    # Cards and numbers stay for every round; only the newest page is drawn.
+    assert (pack.revision(1) / "cards" / "a.html").is_file()
+    assert (pack.revision(1) / "measure.json").is_file()
+    assert not (pack.revision(1) / "poster.png").exists()
+    assert (pack.revision(2) / "poster.png").read_bytes() == b"second"

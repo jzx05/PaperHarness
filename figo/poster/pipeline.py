@@ -54,10 +54,14 @@ PREVIEW_LONG_EDGE = 1600
 # ---------------------------------------------------------------------------
 
 
-def create_pack(source: Path | str) -> PosterPack:
+def create_pack(source: Path | str, *, events: Emit | None = None) -> PosterPack:
     """A new poster pack in ``packs/poster/``, for a paper: a PDF, an arXiv ID,
     a LaTeX project, or a paper project, whose extraction and figo method
     figures are reused.
+
+    The project is found before anything is downloaded: the paper's own path,
+    or a project already extracted from the same PDF (:func:`_existing_project`),
+    so running the same paper twice does not extract it twice.
 
     Raises:
         ValueError: If the input is an idea, or the paper has no PDF: the
@@ -74,29 +78,91 @@ def create_pack(source: Path | str) -> PosterPack:
         paper_input = classify_input(source)
         if paper_input.kind == "idea":
             raise ValueError("a poster needs a paper (PDF, arXiv ID, or LaTeX project)")
-        with tempfile.TemporaryDirectory(prefix="figo-") as scratch:
-            # Fetching and parsing happen before any directory exists.
-            acquired = acquire(paper_input, Path(scratch))
+        reuse = _existing_source(paper_input)
+        if reuse is not None:
+            root, project = reuse
+            logger.info("reusing the extraction in %s", root)
+            enter(events, "reusing the extracted paper")
             pack = PosterPack.create(
-                fresh_dir(packs_dir("poster"), acquired.name),
-                source={"kind": acquired.kind, **acquired.meta},
+                fresh_dir(packs_dir("poster"), root.name),
+                source={
+                    "kind": paper_input.kind,
+                    "source": str(paper_input.path or paper_input.name),
+                    "reused_from": str(root),
+                },
+                project_root=root,
             )
-            logger.info("extracting %s into %s", acquired.meta["source"], pack.root)
-            extract_paper(
-                acquired, input_dir=pack.input_dir, extracted_dir=pack.extracted_dir
-            )
+        else:
+            enter(events, "downloading the paper")
+            with tempfile.TemporaryDirectory(prefix="figo-") as scratch:
+                # Fetching and parsing happen before any directory exists.
+                acquired = acquire(paper_input, Path(scratch))
+                pack = PosterPack.create(
+                    fresh_dir(packs_dir("poster"), acquired.name),
+                    source={"kind": acquired.kind, **acquired.meta},
+                )
+                enter(events, "extracting the paper")
+                logger.info("extracting %s into %s", acquired.meta["source"], pack.root)
+                extract_paper(
+                    acquired,
+                    input_dir=pack.input_dir,
+                    extracted_dir=pack.extracted_dir,
+                    pages=False,
+                )
     if not pack.paper_pdf.is_file():
         raise ValueError(
             f"no paper PDF to crop the poster's figures from: {pack.paper_pdf}"
         )
-    prepare(pack, project)
+    prepare(pack, project, events=events)
     return pack
 
 
-def prepare(pack: PosterPack, project: Project | None) -> None:
+def _existing_source(paper_input: Any) -> tuple[Path, Project | None] | None:
+    """A root already holding this paper's extraction (a paper project or an
+    earlier poster pack), and its project when it is one.
+
+    Matched by the PDF's sha256, or by the arXiv id, so a poster of a paper
+    whose extraction exists reuses it instead of downloading and extracting it
+    again. The source's files are only read, never written.
+    """
+    import hashlib
+    import json
+
+    digest = None
+    if paper_input.kind == "pdf" and paper_input.path is not None:
+        digest = hashlib.sha256(paper_input.path.read_bytes()).hexdigest()
+    wanted = paper_input.arxiv.text if paper_input.arxiv is not None else None
+    metas = [
+        *sorted(packs_dir("paper").glob("*/project.json")),
+        *sorted(packs_dir("poster").glob("*/pack.json")),
+    ]
+    for meta in metas:
+        try:
+            record = json.loads(meta.read_text(encoding="utf-8")).get("source") or {}
+        except (OSError, ValueError):  # a half-made source must not stop the search
+            continue
+        if record.get("kind") != paper_input.kind:
+            continue
+        same = (wanted and (record.get("arxiv") or {}).get("id") == wanted) or (
+            digest and record.get("sha256") == digest
+        )
+        root = meta.parent
+        if (
+            same
+            and (root / "input" / "paper.pdf").is_file()
+            and (root / "extracted").is_dir()
+        ):
+            return root, Project.open(root) if Project.is_project(root) else None
+    return None
+
+
+def prepare(
+    pack: PosterPack, project: Project | None, *, events: Emit | None = None
+) -> None:
     """Fill ``figures/``: the paper's figures cropped from its pages, and the
     paper project's figo method figures (their chosen blueprints);
     ``index.json`` says what each file is."""
+    enter(events, "cropping the paper's figures")
     index = []
     for crop in crop_figures(pack.paper_pdf):
         name = f"fig{crop.label.split()[1]}.png"
@@ -104,6 +170,7 @@ def prepare(pack: PosterPack, project: Project | None) -> None:
         index.append({"file": name, "source": "paper", "label": crop.label,
                       "page": crop.page, "caption": crop.caption})  # fmt: skip
     for figure in project.figures if project is not None else []:
+        assert project is not None  # an empty project has no figures to loop over
         source = Pack.open(project.root / figure["path"]).blueprint_path
         if source.is_file():
             name = f"figo-{figure['id']}.png"
@@ -162,6 +229,10 @@ def run(
             "findings": outcome["findings"][:5], "pdf": str(pack.pdf),
             "fits_canvas": pdf.fits_canvas(),
         })  # fmt: skip
+        if outcome["passed"]:
+            from figo.poster.style.contract import prune_style
+
+            prune_style(pack)
     return pack.status
 
 
@@ -243,11 +314,7 @@ def _preview(
     for key, value in values.items():
         page = page.replace("{{" + key + "}}", value)
     page, _ = compose(page, fragments, {}, pack.figures)
-    fonts = pack.root / "assets" / "fonts"
-    if not fonts.is_dir():
-        from figo.fonts.faces import FONTS_DIR
-
-        shutil.copytree(FONTS_DIR, fonts)
+    pack.copy_fonts(page)
     # The page links figures/ and assets/ relative to the pack's root.
     path = pack.root / "preview.html"
     path.write_text(page, encoding="utf-8")

@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from figo.library.posters import Poster, PosterLibrary, search, sheet
+from figo.library.posters import Orientation, Poster, PosterLibrary, search, sheet
 from figo.library.search import normal_title
 from figo.poster import SKILLS
 from figo.poster.pack import PosterPack
@@ -44,7 +44,7 @@ class StyleTools(Toolkit):
         library: PosterLibrary,
         *,
         own_paper: str,
-        orientation: str,
+        orientation: Orientation,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
     ) -> None:
@@ -53,7 +53,7 @@ class StyleTools(Toolkit):
         super().__init__(access=access, trace_path=trace_path, events=events)
         self.pack = pack
         self.library = library
-        self.orientation = orientation
+        self.orientation: Orientation = orientation
         self._own = own_paper
         #: The directions this orientation's library offers (>= 2 posters each).
         self.offered = contract.directions(library, orientation)

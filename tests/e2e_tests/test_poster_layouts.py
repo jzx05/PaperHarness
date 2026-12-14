@@ -15,12 +15,12 @@ import pytest
 
 pytest.importorskip("playwright")
 
-from figo.canvas.render import Renderer  # noqa: E402
-from figo.fonts.faces import FONTS_DIR  # noqa: E402
-from figo.poster import templates  # noqa: E402
-from figo.poster.compile import card_ids, compose  # noqa: E402
-from figo.poster.gate import lint_poster  # noqa: E402
-from figo.poster.measure import canvas_px, render_poster  # noqa: E402
+from figo.canvas.render import Renderer
+from figo.fonts.faces import FONTS_DIR
+from figo.poster import templates
+from figo.poster.compile import card_ids, compose
+from figo.poster.gate import lint_poster
+from figo.poster.measure import canvas_px, render_poster
 
 #: One small valid PNG: the Method figure these layouts pin in their markup.
 PNG = bytes.fromhex(
@@ -53,10 +53,9 @@ def test_every_layout_renders_with_one_measurable_card_per_slot(
     }
     template = re.sub(r"\{\{([A-Z_][A-Z0-9_]*)\}\}", lambda m: header[m.group(1)], page)
     cards = card_ids(template)
-    fragments = {
-        card: "<p>One sentence of card text, long enough to occupy a line.</p>"
-        for card in cards
-    }
+    fragments = dict.fromkeys(
+        cards, "<p>One sentence of card text, long enough to occupy a line.</p>"
+    )
     filled, rejected = compose(template, fragments, {}, tmp_path / "figures")
     assert not rejected
     shutil.copytree(FONTS_DIR, tmp_path / "assets" / "fonts")

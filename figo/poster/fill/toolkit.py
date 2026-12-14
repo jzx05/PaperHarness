@@ -194,6 +194,9 @@ class PosterToolkit(Toolkit):
             self._events("gate", verdict.to_dict(limit=10), revision=result.index)
         return verdict
 
+    def final_verdict(self) -> Verdict:
+        return self.verdict()
+
     def critique(self) -> str | None:
         return self.faithfulness.critique()
 
