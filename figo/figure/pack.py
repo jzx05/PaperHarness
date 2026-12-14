@@ -211,19 +211,17 @@ class Pack:
 
     @property
     def exemplars_dir(self) -> Path:
-        """Each direction's style set (:attr:`exemplars_path`,
-        :attr:`exemplars_analysis_path`) and the reference picture the user
-        picked from it, copied as sent: ``set-<direction>-<n>.png``. The rest
-        of a set stays in the library, recorded by id and hash.
-        (``exemplar-<direction>.png`` in packs made before 2026-11-23.)"""
+        """The library figures chosen for the image requests, copied as sent:
+        ``set-<direction>-<n>.png`` (``exemplar-<direction>.png`` in packs made
+        before 2026-11-23), :attr:`exemplars_path`, and
+        :attr:`exemplars_analysis_path`."""
         return self.root / "exemplars"
 
     @property
     def exemplars_path(self) -> Path:
-        """Each direction's set: ids, each image's ``sha256`` in the library,
-        structure, contract, and ``reference`` (the picture the user picked,
-        or null; absent until asked). Before 2026-11-23, one exemplar: id,
-        image, borrow list."""
+        """Each direction's set: ids, structure, images, contract, and
+        ``reference`` (the picture the user picked, or null; absent until
+        asked). Before 2026-11-23, one exemplar: id, image, borrow list."""
         return self.exemplars_dir / "exemplars.json"
 
     @property
