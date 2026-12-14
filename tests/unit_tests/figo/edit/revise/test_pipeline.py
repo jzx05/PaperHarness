@@ -286,6 +286,7 @@ def test_a_failing_edit_is_redrawn_from_the_same_plan_and_every_try_kept(
         figure(), PLAN, [MODEL], consult, tmp_path, transport=model(lost)
     )
     tries = 1 + revise.RETRIES
+    # Shift failures still retry (the model may stabilise); content failures don't.
     assert not edit.passed and edit.attempts == tries
     for n in range(1, tries + 1):
         assert (tmp_path / f"{n}.png").is_file() and (

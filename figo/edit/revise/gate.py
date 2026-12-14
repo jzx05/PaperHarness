@@ -65,7 +65,7 @@ def gate(
     ]
     try:
         return judge(consult, plan, *marked)
-    except Exception as exc:  # noqa: BLE001 — the bridge or the answer; either fails closed
+    except Exception as exc:  # the bridge or the answer; either fails closed
         return [Finding("judge", f"the judge gave no verdict: {exc}")]
 
 
@@ -103,6 +103,27 @@ def text_findings(
         for t in change.new_text
         if words(t) and not set(words(t)) <= found
     ]
+    # Check that kept text did not move significantly. 5% of the region height
+    # is generous for small repaint jitter but catches a label pushed to a new place.
+    region_h = change.box.h if change.box.h > 0 else 1
+    for line in before:
+        if not any(set(words(k)) <= set(words(line.text)) for k in change.keep):
+            continue
+        after_match = next(
+            (a for a in after if set(words(line.text)) <= set(words(a.text))),
+            None,
+        )
+        if after_match is None:
+            continue  # already caught by the lost-text check above
+        dy = abs(after_match.box.cy - line.box.cy) / region_h
+        if dy > 0.05:
+            findings.append(
+                Finding(
+                    "text",
+                    f"{change.id}: the text '{line.text}' moved by "
+                    f"{dy:.0%} of the region height",
+                )
+            )
     return findings
 
 

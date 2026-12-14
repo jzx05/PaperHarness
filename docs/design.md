@@ -1,6 +1,6 @@
 # 设计决策
 
-> **2026-11-26 调整：** `/figo-paper` 现在停在选定的 blueprint，只交付 blueprint PNG、OCR 提示和报告，不再运行 draw、视觉评审、PDF/draw.io。可编辑 SVG 统一由 `/figo-edit` 的 `reconstruct` 生成；它会自动读取项目里的 spec、brief 和论文方法节选作为上下文，但 blueprint 是唯一标准。下文 §5 的还原闭环、硬门槛和导出描述适用于 `reconstruct` 和旧 pack。
+> **2026-11-26 调整：** `/figo-paper` 现在停在选定的 blueprint，只交付 blueprint PNG、OCR 提示和报告，不再运行 draw、视觉评审、PDF/draw.io。可编辑 SVG 统一由 `/figo-edit` 的 `reconstruct` 生成；它会自动读取项目里的 spec、brief 和论文方法节选作为上下文，但 blueprint 是唯一标准；唯一的例外是文字：和规格文字只差一两个字符的行按规格纠正（2026-12-14，见 [edit.md](edit.md)）。下文 §5 的还原闭环、硬门槛和导出描述适用于 `reconstruct` 和旧 pack。
 
 本文记录 2026-11-10 定位调整的结论，经过 8 轮逐项讨论确定；同一天又讨论了 3 轮 M1 的细节，结论也写进了本文。2026-11-16 又讨论了 4 轮，把生图从"快速版"升为版式蓝本（blueprint），改动集中在 §5、§7、§8、§10、§11，实施见 roadmap 的 M3.5。标明"现状"的内容以代码为准；其余是 v1 的目标设计，实施顺序见 [roadmap.md](roadmap.md)，组件和数据流见 [architecture.md](architecture.md)。旧定位（面向论文发表的消融研究平台）下的设计已经作废，见 §19。
 

@@ -7,7 +7,9 @@ compiler measures the pixels and writes ``figure.svg``, and the agent refines
 it. What differs from a figure task is what the figure answers to:
 
 - ``blueprint/target.json``: the image's text lines as the OCR reads them,
-  frozen when the pack is made (its hash is in ``pack.json``);
+  frozen when the pack is made (its hash is in ``pack.json``); when the edit
+  pack carries a paper's spec, a line that misspells a spec text is frozen
+  with the spec's spelling and keeps the OCR's in ``ocr``;
 - the gate: the figure task's scene checks plus :mod:`figo.edit.reconstruct.gate`
   (every line written, every object in its place, no region missing);
 - no visual review: the original, not a reviewer's taste, is the standard;
@@ -25,6 +27,7 @@ import shutil
 from figo.canvas.render import Renderer
 from figo.edit.pack import EditPack
 from figo.edit.reconstruct import session
+from figo.edit.reconstruct.gate import corrected
 from figo.figure.pack import FigureOptions, Pack
 from figo.figure.pipeline import (
     AgentOptions,
@@ -33,7 +36,8 @@ from figo.figure.pipeline import (
     record_session,
     start_source,
 )
-from figo.ocr import read_text
+from figo.figure.spec import load_spec
+from figo.ocr import TextBox, read_text
 from figo.session.history import sha256
 from figo.session.run_record import RunRecord
 from figo.sources.paper import Paper
@@ -65,17 +69,35 @@ def svg_pack(edit: EditPack) -> Pack:
     write_text_atomic(pack.paper_path, paper.to_markdown())
     pack.blueprint_dir.mkdir(parents=True, exist_ok=True)
     pack.blueprint_path.write_bytes(png)
-    lines = {
-        "blueprint": "original",
-        "lines": [line.to_dict() for line in read_text(png)],
-    }
-    write_json_atomic(pack.blueprint_ocr_path, lines)
-    target = write_json_atomic(session.target_path(pack), lines)
+    read = read_text(png)
+    write_json_atomic(
+        pack.blueprint_ocr_path,
+        {"blueprint": "original", "lines": [line.to_dict() for line in read]},
+    )
+    target = write_json_atomic(
+        session.target_path(pack),
+        {"blueprint": "original", "lines": target_lines(read, edit)},
+    )
     pack.update(target={"sha256": sha256(target.read_bytes())})
     start_source(pack, session.canvas_of((width, height)))
     if edit.context_dir.is_dir():
         shutil.copytree(edit.context_dir, pack.root / "context", dirs_exist_ok=True)
     return pack
+
+
+def target_lines(read: list[TextBox], edit: EditPack) -> list[dict[str, object]]:
+    """The OCR's lines as the gate holds the figure to them: as read, except
+    that with a paper's spec in the edit pack's context, a line misspelling a
+    spec text takes the spec's spelling (the OCR's is kept in ``ocr``)."""
+    spec_path = edit.context_dir / "figure_spec.json"
+    labels = load_spec(spec_path).texts() if spec_path.is_file() else []
+    out = []
+    for line in read:
+        item = line.to_dict()
+        if labels and (spelled := corrected(line.text, labels)) is not None:
+            item.update(text=spelled, ocr=line.text)
+        out.append(item)
+    return out
 
 
 def reconstruct(

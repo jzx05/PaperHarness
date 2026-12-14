@@ -5,16 +5,25 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from figo.ask import Answer
+from figo.canvas.geometry import BBox
 from figo.cli.main import main
 from figo.edit import pipeline as edit_flow
 from figo.edit.pack import EditPack
 from figo.edit.reconstruct import pipeline as reconstruct
 from figo.edit.reconstruct import session as reconstruct_session
-from figo.edit.reconstruct.gate import squash, within_edits
+from figo.edit.reconstruct.gate import (
+    corrected,
+    distance,
+    recall_edits,
+    squash,
+    within_edits,
+)
+from figo.ocr import TextBox
 from tests.unit_tests.helpers import DEMO_DIR
 
 
@@ -67,9 +76,13 @@ def test_the_image_is_reconstructed_in_its_own_face(
         encoding="utf-8"
     )
     # The run measures its own fidelity, for reports and evaluation.
-    measured = json.loads((root / "pack.json").read_text(encoding="utf-8"))["fidelity"]
+    meta = json.loads((root / "pack.json").read_text(encoding="utf-8"))
+    measured = meta["fidelity"]
     assert measured["text_recall"] == 1.0 and measured["position"] == 1.0
     assert measured["crops"] == 0
+    # Once the gate passed, the residual was measured and recorded.
+    assert 0 <= measured["residual_share"] < 1
+    assert meta["residual_rounds"][0]["share"] >= measured["residual_share"]
 
 
 def test_a_missing_node_fails_on_its_text_and_region(
@@ -82,11 +95,7 @@ def test_a_missing_node_fails_on_its_text_and_region(
     ]
     out = run(tmp_path, content, capsys, offline)
     assert out["code"] == 1 and out["svg_status"] == "needs_decision"
-    root = (
-        EditPack.open(Path(out["pack"])).root
-        / "svg"
-        / "v0"
-    )
+    root = EditPack.open(Path(out["pack"])).root / "svg" / "v0"
     findings = json.loads((root / "pack.json").read_text(encoding="utf-8"))["result"][
         "verdict"
     ]["findings"]
@@ -129,3 +138,51 @@ def test_the_mode_is_asked_first() -> None:
 
 def test_canvas_keeps_the_image_ratio() -> None:
     assert reconstruct_session.canvas_of((2400, 800)) == (1200, 400)
+
+
+def test_recall_edits_scales_with_length() -> None:
+    assert recall_edits("AB") == 1
+    assert recall_edits("Encoder") == 1
+    assert recall_edits("A" * 10) == 1
+    assert recall_edits("A" * 20) == 2
+    assert recall_edits("A" * 50) == 5
+    assert recall_edits("A" * 100) == 5
+
+
+def test_distance_counts_edits() -> None:
+    assert distance("encoder", "encoder") == 0
+    assert distance("encodr", "encoder") == 1
+    assert distance("encoder", "decoder") == 2
+    assert distance("", "abc") == 3
+
+
+SPEC_TEXTS = ["Image Encoder", "Decoder", "Planner", "Planer", "Loss $L_1$"]
+
+
+def test_a_misspelled_spec_text_is_corrected() -> None:
+    assert corrected("Image Encodr", SPEC_TEXTS) == "Image Encoder"
+    assert corrected("IMAGE  ENCODER", SPEC_TEXTS) is None  # the same text
+    # Another module's name is kept, not pulled to the nearest spec text.
+    assert corrected("Encoder", ["Decoder"]) is None
+    # Two spec texts are as near: which one is meant is unknown.
+    assert corrected("Plamner", SPEC_TEXTS) is None
+    # Short marks and texts with inline math are left alone.
+    assert corrected("Dx", ["Dc"]) is None
+    assert corrected("Loss L1", SPEC_TEXTS) is None
+
+
+def test_the_targets_take_the_spec_spelling(tmp_path) -> None:
+    read = [
+        TextBox("Crtic", BBox(0, 0, 50, 10), 0.9),
+        TextBox("Observation", BBox(0, 20, 80, 10), 0.9),
+    ]
+    edit = SimpleNamespace(context_dir=tmp_path)
+    # Without a spec, every line stays as read.
+    assert [line["text"] for line in reconstruct.target_lines(read, edit)] == [
+        "Crtic",
+        "Observation",
+    ]
+    (tmp_path / "figure_spec.json").write_bytes((DEMO_DIR / "spec.json").read_bytes())
+    lines = reconstruct.target_lines(read, edit)
+    assert lines[0]["text"] == "Critic" and lines[0]["ocr"] == "Crtic"
+    assert lines[1]["text"] == "Observation" and "ocr" not in lines[1]

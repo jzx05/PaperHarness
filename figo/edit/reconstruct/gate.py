@@ -5,7 +5,8 @@ they are; three checks replace the blueprint's warnings (``docs/edit.md``):
 
 - **text_recall**: every line of the original (``blueprint/target.json``,
   frozen OCR) is written as SVG ``<text>`` near where the original shows it,
-  to within :data:`RECALL_EDITS` characters. Text in a crop is no ``<text>``,
+  to within :func:`recall_edits` characters (1 per 10 chars, clamped to [1, 5]).
+  Text in a crop is no ``<text>``,
   so cropping a labelled region does not pass.
 - **original_position**: each node and group of the frozen layout has every
   edge within :data:`EDGE` of the canvas of its place in the original.
@@ -15,17 +16,22 @@ they are; three checks replace the blueprint's warnings (``docs/edit.md``):
   figure's structure: no arrow ends in it, no line of its text lies in it.
 
 All four are errors: a reconstruction is judged by fidelity, not taste.
+
+The original decides everything but one thing: when the pack comes from a
+paper project, a target line that misspells a text of the frozen spec is
+frozen with the spec's spelling (:func:`corrected`), because image models
+misspell and the spec is what the user confirmed.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from figo.canvas.checks import CheckContext, Finding, register_check
 from figo.canvas.geometry import BBox
-from figo.canvas.regions import differences
+from figo.canvas.regions import compare, differences
 from figo.canvas.scene import Scene
 from figo.figure.gate import FigureContext
 
@@ -34,9 +40,20 @@ from figo.figure.gate import FigureContext
 EDGE = 0.02
 #: Share of the canvas a region the original draws and the figure lacks may cover.
 MISSING = 0.005
-#: Characters a line of the original may differ by from the SVG text that
-#: writes it: the OCR misreads a letter now and then.
-RECALL_EDITS = 1
+#: Letters a target line needs before it is corrected to the spec: shorter
+#: lines are symbols, subscripts, and panel letters, which sit within an edit
+#: or two of many short labels by coincidence.
+CORRECT_MIN_LETTERS = 3
+
+
+def recall_edits(text: str) -> int:
+    """Edit budget for a text line: 1 per 10 chars, clamped to [1, 5].
+
+    Longer lines tolerate more OCR noise while short labels stay strict.
+    """
+    return max(1, min(5, len(text) // 10))
+
+
 #: Lines one finding lists.
 LISTED = 12
 #: Share of a crop's shorter side its rim is, where an arrow ending at its
@@ -68,7 +85,7 @@ def _text_recall(scene: Scene, context: CheckContext) -> Iterable[Finding]:
         if len(wanted) < 2:
             continue  # a stray mark the OCR read as a letter
         near = [t for t, box in runs if box.inset(-reach).intersection_area(where) > 0]
-        if not any(within_edits(wanted, t, RECALL_EDITS) for t in near):
+        if not any(within_edits(wanted, t, recall_edits(text)) for t in near):
             lost.append(text)
     if lost:
         listed = ", ".join(f"'{t}'" for t in lost[:LISTED])
@@ -179,18 +196,22 @@ def _crop_structure(scene: Scene, context: CheckContext) -> Iterable[Finding]:
 def measures(scene: Scene, context: CheckContext) -> dict[str, float | int | None]:
     """How faithful a figure is, as shares for a report (not the gate's verdict):
     lines of the original written near their place, objects within EDGE of
-    theirs, and the crops of the original, by count and share of the canvas."""
+    theirs, the crops of the original, by count and share of the canvas, and
+    the residual: the share of the figure that still looks unlike the original
+    (:func:`figo.canvas.regions.compare`)."""
     figure = context if isinstance(context, ReconstructContext) else None
     lines = figure.lines if figure else None
     out: dict[str, float | int | None] = {"text_recall": None, "position": None}
     if lines:
         reach = EDGE * max(scene.width, scene.height)
         runs = [(squash(run.text), run.bbox) for run in scene.texts if run.bbox]
-        counted = [(squash(t), box) for t, box in lines if len(squash(t)) >= 2]
+        counted = [
+            (orig, squash(orig), box) for orig, box in lines if len(squash(orig)) >= 2
+        ]
         found = sum(
-            any(within_edits(wanted, t, RECALL_EDITS)
+            any(within_edits(wanted, t, recall_edits(orig))
                 for t, box in runs if box.inset(-reach).intersection_area(where) > 0)
-            for wanted, where in counted
+            for orig, wanted, where in counted
         )  # fmt: skip
         out["text_recall"] = round(found / len(counted), 3) if counted else None
     if figure and figure.targets and scene.width > 0:
@@ -212,6 +233,14 @@ def measures(scene: Scene, context: CheckContext) -> dict[str, float | int | Non
     out["crops"] = len(crops)
     out["crop_share"] = (
         round(sum(b.area for b in crops) / area, 3) if area > 0 else None
+    )
+    out["residual_share"] = (
+        round(
+            compare(figure.blueprint, figure.render, (scene.width, scene.height)).share,
+            4,
+        )
+        if figure and figure.blueprint and figure.render and area > 0
+        else None
     )
     return out
 
@@ -235,3 +264,48 @@ def within_edits(needle: str, hay: str, limit: int) -> bool:
             )
         previous = current
     return min(previous) <= limit
+
+
+def distance(a: str, b: str) -> int:
+    """Edits (insertions, deletions, substitutions) between ``a`` and ``b``."""
+    previous = list(range(len(b) + 1))
+    for i, char in enumerate(a, 1):
+        current = [i]
+        for j, other in enumerate(b, 1):
+            current.append(
+                min(
+                    previous[j] + 1,
+                    current[j - 1] + 1,
+                    previous[j - 1] + (char != other),
+                )
+            )
+        previous = current
+    return previous[-1]
+
+
+def corrected(text: str, labels: Sequence[str]) -> str | None:
+    """The spec's spelling of an OCR line that misspells one of its texts, or
+    ``None`` to keep the line as read.
+
+    The whole line must be within :func:`recall_edits` of one spec text and
+    strictly nearer to it than to any other, so a line that names a different
+    module ("Decoder" beside a spec "Encoder") is kept. Exact matches, lines
+    of fewer than :data:`CORRECT_MIN_LETTERS` letters, and texts with inline
+    math (which the OCR reads unreliably) are left alone.
+    """
+    wanted = squash(text)
+    if sum(char.isalpha() for char in wanted) < CORRECT_MIN_LETTERS:
+        return None
+    spelled: dict[str, str] = {}
+    for label in labels:
+        if "$" not in label:
+            spelled.setdefault(squash(label), label)
+    ranked = sorted((distance(wanted, key), key) for key in spelled)
+    if not ranked or ranked[0][0] == 0:
+        return None
+    best, key = ranked[0]
+    if best > recall_edits(spelled[key]):
+        return None
+    if len(ranked) > 1 and ranked[1][0] == best:
+        return None  # two spec texts are as near: which one is meant is unknown
+    return spelled[key]
