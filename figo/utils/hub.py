@@ -63,7 +63,7 @@ def pinned_download(
         RuntimeError: If it cannot be downloaded intact.
     """
     cache = home_dir() / "cache" / "hub" / f"{digest[:16]}-{Path(name).name}"
-    if cache.is_file() and _sha256(cache) == digest:
+    if cache.is_file() and file_sha256(cache) == digest:
         return cache
     part = cache.with_name(cache.name + ".part")
     part.parent.mkdir(parents=True, exist_ok=True)
@@ -83,7 +83,7 @@ def pinned_download(
         raise RuntimeError(
             f"cannot download {url}: {exc}" + (f"; {hint}" if hint else "")
         ) from exc
-    if _sha256(part) != digest:
+    if file_sha256(part) != digest:
         part.unlink(missing_ok=True)
         raise RuntimeError(f"{url} does not match the pinned file")
     part.replace(cache)
@@ -99,7 +99,8 @@ def hub_file(pinned: Pinned, transport: httpx.BaseTransport | None = None) -> by
     return hub_path(pinned, transport).read_bytes()
 
 
-def _sha256(path: Path) -> str:
+def file_sha256(path: Path) -> str:
+    """``path``'s SHA-256, read in chunks."""
     digest = hashlib.sha256()
     with path.open("rb") as file:
         while chunk := file.read(CHUNK):

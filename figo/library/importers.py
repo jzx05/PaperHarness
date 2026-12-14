@@ -1,11 +1,10 @@
 """Filling the library: PaperBanana-Bench's reference split, FigureBench's
-development split, a paperdata collection, labeling, and analysis.
+development split, ``figo-ref`` (figures picked from conference papers,
+from a paperdata export), labeling, and analysis.
 
-PaperBanana-Bench (``dwzhu/PaperBananaBench`` on Hugging Face) splits its
-method diagrams into ``test`` (the benchmark, 292) and ``ref`` (the
-reference pool, 298). Only ``ref`` goes into the library: ``test`` is the
-regression set, and seeing its figures would make the scores meaningless.
-No ``ref`` paper is a ``test`` paper (checked by title, 2026-11-18).
+PaperBanana-Bench (``dwzhu/PaperBananaBench`` on Hugging Face) publishes a
+reference pool of 298 method diagrams (its ``ref`` split); the library
+imports that split.
 
 The file is pinned to a commit and checked by its SHA-256
 (:mod:`figo.utils.hub`).

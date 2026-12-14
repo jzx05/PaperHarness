@@ -2,17 +2,20 @@
 
 The public repository carries no third-party figures; this dataset carries
 every figure and poster the user picked for the libraries, with its labels
-and analysis:
+and analysis, as Parquet, the hubs' own format: their viewers show each row
+with its picture, and ``datasets.load_dataset(<repo>, "paper")`` reads it.
 
     <out>/
-      README.md                               the dataset card: sources, licenses, counts
-      paper/records.jsonl                     every kept exemplar
-      paper/images/<source>/<name>.png        its figure
-      poster/records.jsonl                    every kept poster
-      poster/images/<source>/<name>.jpg       its poster
+      README.md                                 the dataset card: configs, sources, licenses
+      manifest.json                             every other file's SHA-256, for `figo library pull`
+      paper/train-00000-of-0000N.parquet        the kept exemplars, one row each
+      poster/train-00000-of-0000N.parquet       the kept posters, one row each
 
-Each record names the license its figure came under (:func:`figure_license`),
-so a user of the dataset can tell what it may reuse; the card counts them.
+A row is the record's fields plus ``image``, the picture's bytes as the file
+holds them (PNG for an exemplar, JPEG for a poster), so a pull writes back
+the same file. ``origin`` varies by source, so it is a JSON string. Each
+exemplar names the license its figure came under (:func:`figure_license`);
+the card counts them.
 """
 
 from __future__ import annotations
@@ -20,12 +23,25 @@ from __future__ import annotations
 import json
 import shutil
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from figo.library.posters import PosterLibrary
-from figo.library.store import Library
+from figo.library.posters import Poster, PosterLibrary
+from figo.library.store import Exemplar, Library
+from figo.utils.hub import file_sha256
+
+if TYPE_CHECKING:
+    import pyarrow as pa
+
+#: Lists every other file of the dataset with its SHA-256; a pull pins this
+#: file's own hash and checks each file against it.
+MANIFEST = "manifest.json"
+#: A shard holds pictures up to this many bytes, under the hubs' advice for
+#: Parquet files (about 500 MB), so each downloads and previews well.
+SHARD_BYTES = 400_000_000
+#: Rows per row group: the viewers page through a file by row group.
+ROW_GROUP = 32
 
 #: The license each imported dataset is published under.
 DATASET_LICENSES = {
@@ -48,49 +64,134 @@ def figure_license(origin: dict[str, Any]) -> str:
 
 
 def export(papers: Library, posters: PosterLibrary, out: Path) -> dict[str, int]:
-    """Write the dataset to ``out`` (replacing what is there); returns its counts."""
+    """Write the dataset to ``out`` (replacing what is there); returns its counts.
+
+    Raises:
+        ImportError: Without pyarrow (the ``library`` extra).
+    """
     if out.exists():
         shutil.rmtree(out)
-    counts: Counter[str] = Counter()
-
-    rows = []
-    for exemplar in sorted(papers.usable(), key=lambda e: e.id):
-        image = f"images/{exemplar.id}.png"
-        _copy(papers.image_path(exemplar.id), out / "paper" / image)
-        rows.append(
-            {
-                **exemplar.to_dict(),
-                "source": exemplar.source,
-                "license": figure_license(exemplar.origin),
-                "image": image,
-            }
-        )
-    counts["figures"] = len(rows)
-    _jsonl(out / "paper" / "records.jsonl", rows)
-
-    poster_rows = []
-    for poster in sorted(posters.usable(), key=lambda p: p.id):
-        image = f"images/{poster.id}.jpg"
-        _copy(posters.image_path(poster.id), out / "poster" / image)
-        poster_rows.append({**poster.to_dict(), "image": image})
-    counts["posters"] = len(poster_rows)
-    _jsonl(out / "poster" / "records.jsonl", poster_rows)
-
-    licenses = Counter(row["license"] or "unknown" for row in rows)
+    exemplars = sorted(papers.usable(), key=lambda e: e.id)
+    kept = sorted(posters.usable(), key=lambda p: p.id)
+    _write(
+        out / "paper",
+        [(papers.image_path(e.id), lambda e=e: _paper_row(e)) for e in exemplars],
+        _schema(PAPER_COLUMNS),
+    )
+    _write(
+        out / "poster",
+        [(posters.image_path(p.id), lambda p=p: _poster_row(p)) for p in kept],
+        _schema(POSTER_COLUMNS),
+    )
+    counts = Counter(figures=len(exemplars), posters=len(kept))
+    licenses = Counter(figure_license(e.origin) or "unknown" for e in exemplars)
     (out / "README.md").write_text(_card(counts, licenses), encoding="utf-8")
+    files = {
+        path.relative_to(out).as_posix(): file_sha256(path)
+        for path in sorted(out.rglob("*"))
+        if path.is_file()
+    }
+    (out / MANIFEST).write_text(
+        json.dumps({"files": files}, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    )
     return dict(counts)
 
 
-def _copy(source: Path, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
+#: Each config's columns, in order: name -> Arrow type name. ``image`` is the
+#: picture; the rest are the record's fields.
+PAPER_COLUMNS = {
+    "id": "string", "source": "string", "paper": "string", "caption": "string",
+    "text": "string", "topics": "list", "structure": "string", "origin": "string",
+    "license": "string", "review": "string", "analysis": "string", "image": "image",
+}  # fmt: skip
+POSTER_COLUMNS = {
+    "id": "string", "paper": "string", "abstract": "string", "orientation": "string",
+    "width": "int", "height": "int", "layout": "string", "columns": "int",
+    "topics": "list", "origin": "string", "review": "string", "analysis": "string",
+    "image": "image",
+}  # fmt: skip
 
 
-def _jsonl(path: Path, rows: Iterable[dict[str, Any]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as file:
-        for row in rows:
-            file.write(json.dumps(row, ensure_ascii=False) + "\n")
+def _paper_row(exemplar: Exemplar) -> dict[str, Any]:
+    return {
+        **exemplar.to_dict(),
+        "source": exemplar.source,
+        "origin": json.dumps(exemplar.origin, ensure_ascii=False, sort_keys=True),
+        "license": figure_license(exemplar.origin),
+    }
+
+
+def _poster_row(poster: Poster) -> dict[str, Any]:
+    return {
+        **poster.to_dict(),
+        "origin": json.dumps(poster.origin, ensure_ascii=False, sort_keys=True),
+    }
+
+
+def _schema(columns: dict[str, str]) -> pa.Schema:
+    """The Arrow schema, with the ``datasets`` features in its metadata so the
+    hubs' viewers and ``load_dataset`` read ``image`` as a picture."""
+    import pyarrow as pa
+
+    types = {
+        "string": pa.string(),
+        "int": pa.int64(),
+        "list": pa.list_(pa.string()),
+        # The datasets Image feature: the file's bytes and its name.
+        "image": pa.struct([("bytes", pa.binary()), ("path", pa.string())]),
+    }
+    features = {
+        "string": {"dtype": "string", "_type": "Value"},
+        "int": {"dtype": "int64", "_type": "Value"},
+        "list": {"feature": {"dtype": "string", "_type": "Value"}, "_type": "Sequence"},
+        "image": {"_type": "Image"},
+    }
+    metadata = {"info": {"features": {n: features[k] for n, k in columns.items()}}}
+    return pa.schema(
+        [(name, types[kind]) for name, kind in columns.items()],
+        metadata={"huggingface": json.dumps(metadata)},
+    )
+
+
+def _write(
+    folder: Path,
+    items: Sequence[tuple[Path, Callable[[], dict[str, Any]]]],
+    schema: pa.Schema,
+) -> None:
+    """Write the rows as ``train-XXXXX-of-NNNNN.parquet`` shards under
+    ``folder``, a shard per :data:`SHARD_BYTES` of pictures; a row's record
+    is built and its picture read only while its row group is written."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    shards: list[list[tuple[Path, Callable[[], dict[str, Any]]]]] = [[]]
+    size = 0
+    for item in items:
+        file_size = item[0].stat().st_size
+        if shards[-1] and size + file_size > SHARD_BYTES:
+            shards.append([])
+            size = 0
+        shards[-1].append(item)
+        size += file_size
+    folder.mkdir(parents=True, exist_ok=True)
+    for number, shard in enumerate(shards):
+        path = folder / f"train-{number:05d}-of-{len(shards):05d}.parquet"
+        with pq.ParquetWriter(path, schema) as writer:
+            for start in range(0, len(shard), ROW_GROUP):
+                rows = [
+                    {
+                        **record(),
+                        "image": {"bytes": image.read_bytes(), "path": image.name},
+                    }
+                    for image, record in shard[start : start + ROW_GROUP]
+                ]
+                writer.write_table(pa.Table.from_pylist(_only(rows, schema), schema))
+
+
+def _only(rows: Iterable[dict[str, Any]], schema: pa.Schema) -> list[dict[str, Any]]:
+    """The rows with only the schema's columns, so a field added to a record
+    must be added to its config's columns too."""
+    return [{name: row[name] for name in schema.names} for row in rows]
 
 
 def _card(counts: Counter[str], licenses: Counter[str]) -> str:
@@ -109,9 +210,9 @@ tags:
 - posters
 configs:
 - config_name: paper
-  data_files: paper/records.jsonl
+  data_files: paper/train-*.parquet
 - config_name: poster
-  data_files: poster/records.jsonl
+  data_files: poster/train-*.parquet
 ---
 
 # Figo exemplar and poster libraries
@@ -121,10 +222,19 @@ shows its image model: other papers' method figures labeled by topic and
 structure, with a read of how each is drawn, and conference posters labeled
 by orientation and layout. Every record was picked by a person.
 
-| Part | Count |
+| Config | Rows |
 |---|---|
-| Method figures | {counts["figures"]} |
-| Conference posters | {counts["posters"]} |
+| `paper`: method figures | {counts["figures"]} |
+| `poster`: conference posters | {counts["posters"]} |
+
+```python
+from datasets import load_dataset
+
+figures = load_dataset("<this dataset>", "paper", split="train")
+```
+
+Each row is a record plus `image`, the picture. `origin` (where it came from)
+is a JSON string; `analysis` is a model's read of how the picture is drawn.
 
 ## Sources and licenses
 
