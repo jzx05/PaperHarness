@@ -52,7 +52,7 @@ def test_the_old_judge_key_fails_with_how_to_fix_it(isolated_home: Path) -> None
     assert check.level == "fail" and "[[judges]]" in check.detail
 
 
-@pytest.mark.parametrize(("version", "level"), [("1.6.0", "ok"), ("1.5.2", "fail")])
+@pytest.mark.parametrize(("version", "level"), [("1.10.0", "ok"), ("1.6.0", "fail")])
 def test_pi_must_be_the_pinned_version(
     monkeypatch: pytest.MonkeyPatch, version: str, level: str
 ) -> None:
@@ -66,7 +66,7 @@ def test_pi_must_be_the_pinned_version(
     )
     check = doctor._pi()
     assert check.level == level
-    assert "1.6.0" in check.detail
+    assert "1.10.0" in check.detail
 
 
 def test_a_missing_config_names_the_template_figo_ships(isolated_home: Path) -> None:

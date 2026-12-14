@@ -6,7 +6,7 @@
 // extension only has ExtensionContext. The adapter below supplies the six
 // session-manager reads and four session fields the footer uses, so pi's
 // token, context, model and thinking layout stay exact instead of being
-// reimplemented. pi is pinned to 1.6.0 (figo doctor checks it).
+// reimplemented. pi is pinned to 1.10.0 (figo doctor checks it).
 
 import { FooterComponent, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";

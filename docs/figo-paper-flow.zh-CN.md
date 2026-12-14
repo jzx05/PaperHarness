@@ -54,7 +54,7 @@ flowchart TD
 
 项目根（含 `project.json`、没有 `pack.json`）不是 `/figo-paper` 的续跑输入；蓝本做完后用 `/figo-edit <project>`。加第二张图用 `/figo-paper packs/paper/<项目> --figure "名称"`，复用项目根的论文和 `extracted/`。`/figo-status`、`/figo-view` 等选择器用的 `choosePack` 接受项目根，并会转到它的当前 figure。
 
-figo 可执行文件的查找顺序：环境变量 `FIGO_BIN`，`.venv/bin/figo`，PATH 里的 `figo`。pi 固定 1.6.0，`figo doctor` 会检查版本。
+figo 可执行文件的查找顺序：环境变量 `FIGO_BIN`，`.venv/bin/figo`，PATH 里的 `figo`。pi 固定 1.10.0，`figo doctor` 会检查版本。
 
 pi 事件和它们做的事：
 
@@ -167,7 +167,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 
 | 依赖 | 用在哪 | 安装方式 |
 | --- | --- | --- |
-| pi 1.6.0 | 前端、规划模型 | `pi/` 下 npm |
+| pi 1.10.0 | 前端、规划模型 | `pi/` 下 npm |
 | Playwright + Chromium | LaTeX 图渲染；`/figo-edit` 的渲染与 PDF | `render` extra |
 | PyMuPDF、pymupdf4llm | PDF 文本、页图、遮罩 | `pdf` extra |
 | pylatexenc | LaTeX 工程读取 | `latex` extra |

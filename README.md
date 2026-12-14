@@ -68,7 +68,7 @@ Milestones are in [docs/roadmap.md](docs/roadmap.md).
 ## Quick start
 
 **Docker (recommended; the exact versions the project is developed with):**
-Python 3.14, uv 0.13.0, Node 24, pi 1.6.0, TeX Live 2022, and the Python
+Python 3.14, uv 0.13.0, Node 24, pi 1.10.0, TeX Live 2022, and the Python
 packages locked in `uv.lock`. The image is about 4.5 GB.
 
 ```bash
@@ -99,7 +99,7 @@ A real run needs every extra: with pip, `pip install 'figo[all]'`. `figo new`,
 `resume`, `edit` and `poster` check them before anything is spent and name
 the one that is missing; `figo doctor` lists them too.
 
-Then install pi 1.6.0 and register the extension with `pi install ./pi`
+Then install pi 1.10.0 and register the extension with `pi install ./pi`
 (see [docs/pi.md](docs/pi.md)).
 
 **Keys never enter the repository.** Fill in `config.toml` and pi's

@@ -41,7 +41,7 @@
 
 ## 快速开始
 
-**Docker（推荐，版本和作者的机器完全一致）**：Python 3.14、uv 0.13.0、Node 24、pi 1.6.0、TeX Live 2022，Python 包由 `uv.lock` 锁定。镜像约 4.5 GB。
+**Docker（推荐，版本和作者的机器完全一致）**：Python 3.14、uv 0.13.0、Node 24、pi 1.10.0、TeX Live 2022，Python 包由 `uv.lock` 锁定。镜像约 4.5 GB。
 
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
@@ -76,7 +76,7 @@ cp figo/config.example.toml config.toml && .venv/bin/figo doctor
 
 真实运行需要全部 extra：用 pip 装就是 `pip install 'figo[all]'`。`figo new`、`resume`、`edit` 和 `poster` 在花钱之前先检查，缺哪个就报哪个；`figo doctor` 也会列出来。
 
-pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.zh-CN.md)）。
+pi 要装 1.10.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.zh-CN.md)）。
 
 ## 画一张图
 
