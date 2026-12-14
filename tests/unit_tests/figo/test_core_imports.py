@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 #: Modules that are themselves an extra's use site: figo imports them lazily,
 #: and on a bare install they fail on exactly that package.
-USE_SITES = {"figo.sources.latex": "pylatexenc"}
+USE_SITES = {"figo.sources.latex": "pylatexenc", "figo.web.server": "fastapi"}
 
 CHILD = r"""
 import argparse, importlib, importlib.abc, json, pkgutil, sys

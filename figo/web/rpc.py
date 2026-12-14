@@ -25,9 +25,14 @@ STOP_WAIT_S = 5
 def pi_argv(settings: Settings) -> list[str]:
     """pi in RPC mode with the figo extension. Its sessions are kept apart from
     the terminal's; ``--approve`` trusts the checkout's project files for this
-    process, since RPC mode cannot show the trust prompt."""
+    process, since RPC mode cannot show the trust prompt.
+
+    ``-ne`` drops the extensions pi would discover itself (an explicit ``-e``
+    still loads): a user who installed figo's package in pi would otherwise
+    get figo's commands twice, and pi refuses to start on the conflict.
+    """
     return [
-        "pi", "--mode", "rpc", "-e", str(settings.extension),
+        "pi", "--mode", "rpc", "-ne", "-e", str(settings.extension),
         "--session-dir", str(settings.sessions), "--approve",
     ]  # fmt: skip
 
