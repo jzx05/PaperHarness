@@ -279,3 +279,47 @@ def test_kept_figures_are_analyzed_once_and_the_analysis_is_searched(tmp_path) -
     # A query may ask for the look: the analysis is matched.
     reread.get("a/diffusion").analysis = "Stages as glossy teal cylinders."
     assert search(reread, "glossy teal cylinders", limit=1)[0].id == "a/diffusion"
+
+
+def test_prune_deletes_only_the_unkept_figures_of_its_source(
+    isolated_home, capsys
+) -> None:
+    from figo.cli.main import main
+
+    png = (DEMO_DIR / "blueprint.png").read_bytes()
+    library = Library.default()
+    for exemplar_id, review in [
+        ("figurebench-dev/kept", "keep"),
+        ("figurebench-dev/dropped", "drop"),
+        ("figurebench-dev/unreviewed", ""),
+        ("figo-ref/dropped", "drop"),  # another source: untouched
+    ]:
+        library.add(Exemplar(exemplar_id, "P", "c", review=review), png)
+    library.save()
+    dropped_file = library.image_path("figurebench-dev/dropped")
+
+    assert main(["--json", "library", "prune", "figurebench-dev"]) == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert data == {"removed": 2, "source": "figurebench-dev"}
+    left = Library.default()
+    assert sorted(e.id for e in left.all()) == [
+        "figo-ref/dropped",
+        "figurebench-dev/kept",
+    ]
+    # The figure's file goes with its record.
+    assert not dropped_file.exists()
+
+    assert main(["--json", "library", "list"]) == 0
+    listed = json.loads(capsys.readouterr().out)["data"]
+    assert listed["figures"] == 2
+    assert listed["sources"] == {"figo-ref": 1, "figurebench-dev": 1}
+
+
+def test_an_import_that_needs_a_folder_says_so(isolated_home, capsys) -> None:
+    from figo.cli.main import main
+
+    # A usage error exits 2 before anything is read, and names the fix.
+    with pytest.raises(SystemExit) as exited:
+        main(["library", "import", "figurebench-dev"])
+    assert exited.value.code == 2
+    assert "figurebench-dev needs --images" in capsys.readouterr().err

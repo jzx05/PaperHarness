@@ -67,3 +67,31 @@ def test_pi_must_be_the_pinned_version(
     check = doctor._pi()
     assert check.level == level
     assert "1.6.0" in check.detail
+
+
+def test_a_missing_config_names_the_template_figo_ships(isolated_home: Path) -> None:
+    from figo.utils.config import CONFIG_TEMPLATE
+
+    (isolated_home / "config.toml").unlink()
+    # The template is in the package, so the fix works for a pip install too.
+    assert CONFIG_TEMPLATE.is_file()
+    assert str(CONFIG_TEMPLATE) in doctor._config().detail
+
+
+def test_an_install_without_the_extension_has_no_pin_to_compare(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import subprocess
+
+    # A pip install has no pi/ folder beside the package.
+    monkeypatch.setattr(doctor, "EXTENSION", tmp_path / "pi")
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/bin/pi")
+    monkeypatch.setattr(
+        doctor.subprocess,
+        "run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="1.5.2\n"),
+    )
+    pi = doctor._pi()
+    assert pi.level == "ok" and "comes from a checkout" in pi.detail
+    extension = doctor._extension()
+    assert extension.level == "warn" and str(tmp_path / "pi") in extension.detail
