@@ -987,3 +987,41 @@ def test_the_chat_model_runs_figo_commands_through_its_tool(
         pi.close()
     assert event["isError"] is error
     assert text in json.dumps(event["result"])
+
+
+def test_the_agents_python_in_a_phase_is_figos(tmp_path: Path, home: Path) -> None:
+    """The agent's bash gets figo's Python first on PATH for the phase, so a
+    script it writes imports figo's libraries whatever the user's python is."""
+    if shutil.which("pi") is None:
+        pytest.skip("pi is not installed")
+    # A user's own python first on PATH, as a conda base would be.
+    own = tmp_path / "own-bin"
+    own.mkdir()
+    (own / "python").write_text("#!/bin/sh\necho not-figos-python\n", encoding="utf-8")
+    (own / "python").chmod(0o755)
+    script = "import sys, httpx; print(sys.executable)"
+    call = {"name": "bash", "arguments": {"command": f'python -c "{script}"'}}
+    running = Pi(
+        tmp_path,
+        env={
+            "FIGO_FAUX_CALL": json.dumps(call),
+            "PATH": f"{own}{os.pathsep}{os.environ['PATH']}",
+        },
+    )
+    message = f"/figo-paper {IDEA} --stop-after-spec --no-ask"
+    try:
+        running.send({"id": "1", "type": "prompt", "message": message})
+        for event in running.events():
+            if (
+                event.get("type") == "tool_execution_end"
+                and event["toolName"] == "bash"
+            ):
+                break
+        else:
+            raise AssertionError("the bash call never ran")
+    finally:
+        running.close()
+    output = json.dumps(event["result"])
+    assert event["isError"] is False, output
+    assert "not-figos-python" not in output
+    assert str(ROOT / ".venv" / "bin" / "python") in output

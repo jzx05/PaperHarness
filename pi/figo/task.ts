@@ -16,6 +16,7 @@ import { modeLabel } from "./footer.ts";
 import { notify } from "./notify.ts";
 import { TASK } from "./packs.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
+import { prependPath } from "./python-path.ts";
 import { type Attached, consult } from "./side.ts";
 import { formatElapsed, StatusLine, Ticker } from "./status.ts";
 import { renderStrip, Trail } from "./strip.ts";
@@ -419,6 +420,8 @@ export class FigureTask {
 			...mcpTools,
 		]);
 		const current = (this.phase = new Phase(request));
+		// The agent's `python` is figo's for the phase (python-path.ts).
+		const restorePath = prependPath(request.python_bin);
 		this.statusLine.event();
 		this.status(`${request.phase} phase`);
 		pi.sendMessage(
@@ -428,6 +431,7 @@ export class FigureTask {
 		try {
 			return await current.ended;
 		} finally {
+			restorePath();
 			this.spent += current.stats.total_cost_usd;
 			this.phase = undefined;
 			this.refreshCost();
