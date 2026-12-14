@@ -25,6 +25,7 @@ from figo.figure.style import MAX_REFERENCES, builtin_styles
 from figo.fonts import DEFAULT_FONT, FONT_SETS
 from figo.imagegen import ImageSettings
 from figo.utils.config import load_config
+from figo.utils.extras import FIGURE_RUN, require
 from figo.utils.logging import setup_logging
 
 HELP: dict[str, str] = {}
@@ -171,7 +172,9 @@ def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
 
 
 def _new(args: argparse.Namespace) -> int:
-    config = load_config()  # a broken config.toml fails now, not after a paid session
+    # A missing extra or a broken config.toml fails now, not after a paid session.
+    require(FIGURE_RUN, "a figure run")
+    config = load_config()
     images = ImageSettings.from_config(config)
     options = pipeline.figure_options(
         config,
@@ -223,6 +226,7 @@ def _new(args: argparse.Namespace) -> int:
 
 
 def _resume(args: argparse.Namespace) -> int:
+    require(FIGURE_RUN, "a figure run")
     images = ImageSettings.from_config(load_config())
     pack = resolve_pack(args.pack)
     agent = _agent(args, pack)

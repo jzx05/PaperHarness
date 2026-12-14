@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Literal
 
 from figo.utils.config import CHECKOUT, CONFIG_TEMPLATE, home_dir, load_config
+from figo.utils.extras import EXTRAS, install_hint, missing
 
 #: The extension, which pi loads from this checkout (``pi install ./pi``).
 EXTENSION = CHECKOUT / "pi"
@@ -33,6 +34,7 @@ class Check:
 def run_checks() -> list[Check]:
     checks: list[Callable[[], Check]] = [
         _config,
+        _extras,
         _images,
         _judge,
         _browser,
@@ -56,6 +58,17 @@ def _config() -> Check:
     except ValueError as exc:
         return Check("config", "fail", f"{path}: {exc}")
     return Check("config", "ok", str(path))
+
+
+def _extras() -> Check:
+    """Every extra a run uses; one missing fails that run before it starts."""
+    absent = missing()
+    if absent:
+        names = ", ".join(
+            f"{extra} ({' '.join(modules)})" for extra, modules in absent.items()
+        )
+        return Check("extras", "fail", f"missing {names}; {install_hint(list(absent))}")
+    return Check("extras", "ok", ", ".join(EXTRAS))
 
 
 def _images() -> Check:

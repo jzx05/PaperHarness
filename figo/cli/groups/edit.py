@@ -18,6 +18,7 @@ from figo.cli.groups.image import entries, switch
 from figo.cli.output import fields, show, table
 from figo.figure.pack import Pack, Project
 from figo.utils.config import packs_dir
+from figo.utils.extras import EDIT_RUN, require
 from figo.utils.logging import setup_logging
 
 HELP = {"Editer": "the gpt-image models that edit images: show, switch"}
@@ -74,6 +75,7 @@ def register(commands: Any) -> None:
 def _edit(args: argparse.Namespace) -> int:
     from figo.edit.pack import EditPack
 
+    require(EDIT_RUN, "an edit")
     source_pack: Pack | None = None
     project = Project.for_path(args.input)
     if project is not None:
