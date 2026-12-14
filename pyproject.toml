@@ -144,7 +144,7 @@ convention = "google"
 [tool.pyright]
 include = ["figo"]
 pythonVersion = "3.12"
-typeCheckingMode = "basic"
+typeCheckingMode = "standard"
 venvPath = "."
 venv = ".venv"
 
