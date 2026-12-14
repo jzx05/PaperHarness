@@ -40,6 +40,7 @@ from pydantic import ValidationError
 
 from figo.tools.base import Tool, ToolResult, iter_tools, tool, tool_error
 from figo.tools.file_tools import FileAccess, FileTools
+from figo.utils.clock import now
 from figo.utils.logging import get_logger
 from figo.utils.placeholders import substitute
 
@@ -150,6 +151,9 @@ class Toolkit:
         self._finish: dict[str, Any] | None = None
         #: Times the gate has sent the agent back (see :meth:`stop_decision`).
         self.gate_refusals = 0
+        #: Each time the agent said it was done, in order (:meth:`_claim`): the
+        #: run record keeps them, so a claim can be set against its verdict.
+        self.claims: list[dict[str, Any]] = []
         #: Calls per tool name. Unknown tools and invalid arguments are rejected
         #: before counting.
         self.tool_counts: Counter[str] = Counter()
@@ -334,7 +338,10 @@ class Toolkit:
         with self._lock.write():
             may_stop, verdict = self.stop_decision()
             if may_stop:
-                return self._critique_passed(verdict)
+                critique = self._critique_passed(verdict)
+                self._claim("turn_end", None, verdict, critique)
+                return critique
+            self._claim("turn_end", None, verdict, None, refused=True)
         return (
             "The gate has not passed, so you may not stop yet "
             f"(refusal {self.gate_refusals} of {MAX_GATE_REFUSALS}). Fix these "
@@ -346,6 +353,39 @@ class Toolkit:
         improve beyond the gate, or ``None``. The base toolkit has none; the
         figure toolkit asks its critic. Callers hold the exclusive lock."""
         return None
+
+    def _claim(
+        self,
+        via: str,
+        status: str | None,
+        verdict: Verdict | None,
+        critique: str | None,
+        *,
+        refused: bool = False,
+    ) -> None:
+        """Record one claim of being done: ``via`` a ``finish`` call (with its
+        ``status``) or a ``turn_end`` without one; the revision judged, whether
+        the gate passed and which classes failed; and what followed, ``refused``
+        by the gate, sent back by the ``critique``, or ``stopped``."""
+        failed = [] if verdict is None else [
+            name for name, report in verdict.classes.items()
+            if not report.get("passed", True)
+        ]  # fmt: skip
+        outcome = "stopped" if critique is None else "critique"
+        if refused:
+            outcome = "refused"
+        self.claims.append(
+            {
+                "via": via,
+                "status": status,
+                "revision": None if verdict is None else verdict.revision,
+                "passed": None if verdict is None else verdict.passed,
+                "failed": sorted(failed),
+                "errors": 0 if verdict is None else verdict.counts.get("error", 0),
+                "outcome": outcome,
+                "time": now(),
+            }
+        )
 
     def _critique_passed(self, verdict: Verdict | None) -> str | None:
         """:meth:`critique`, only for an artifact that passed the gate: a stop
@@ -378,13 +418,16 @@ class Toolkit:
         may_stop, verdict = self.stop_decision()
         if not may_stop:
             assert verdict is not None
+            self._claim("finish", status, verdict, None, refused=True)
             return tool_error(
                 "finish_refused",
                 f"The gate has not passed (refusal {self.gate_refusals} of "
                 f"{MAX_GATE_REFUSALS}). Fix the findings and render again.",
                 verdict=verdict.to_dict(limit=10),
             )
-        if (critique := self._critique_passed(verdict)) is not None:
+        critique = self._critique_passed(verdict)
+        self._claim("finish", status, verdict, critique)
+        if critique is not None:
             return tool_error("review", critique)
         # The latest accepted call wins. Planners read it from ``finish_result``;
         # ``_finish`` only marks the payload.

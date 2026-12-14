@@ -86,6 +86,7 @@ def run_session(
         agent_error=result.error,
         verdict=final.to_dict(limit=50) if final is not None else None,
         gate_refusals=toolkit.gate_refusals,
+        claims=list(toolkit.claims),
         revisions={
             "baseline": start.index if start is not None else None,
             "final": final.revision if final is not None else None,
