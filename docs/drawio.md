@@ -1,45 +1,121 @@
-# draw.io 导出
+# The draw.io export
 
-每次交付时，除了 PDF 和 PNG，还会写出 `exports/figure.drawio`：在 draw.io（diagrams.net，网页版或桌面版）里打开，每个对象都能单独改。代码在 `figo/vector/drawio/compile.py`（生成 draw.io 元素）、`figo/vector/drawio/style.py`（把 SVG 的样式翻译成 draw.io 的样式）、`figo/vector/drawio/engine.py` 和 `drawio_engine.js`（在浏览器里运行 draw.io 自己的引擎）、`figo/vector/drawio/compare.py`（检查）。已经交付的旧素材包可以用 `figo export <素材包>`（pi 里是 `/figo-pack export`）补导出。
+Every delivery writes `exports/figure.drawio` besides the PDF and the PNG:
+open it in draw.io (diagrams.net, in the browser or on the desktop) and every
+object can be edited on its own. The code is
+`figo/vector/drawio/compile.py` (builds draw.io's elements),
+`figo/vector/drawio/style.py` (translates SVG style into draw.io style),
+`figo/vector/drawio/engine.py` and `engine.js` (runs draw.io's own engine in
+the browser), and `figo/vector/drawio/compare.py` (the check). An older pack
+that was delivered before can be exported afterwards with `figo export <pack>`
+(`/figo-pack export` in pi).
 
-## 目标
+## What it aims for
 
-导出的是**带语义的图**，不是把每个图元拆散：
+The export is a **figure with its semantics**, not every primitive torn
+apart:
 
-| SVG 里的对象（[representation.md](representation.md)） | draw.io 里 |
+| Object in the SVG ([representation.md](representation.md)) | In draw.io |
 |---|---|
-| 分组、节点、extra、图例、标注、标题 | 一个形状，嵌套关系保留：拖动分组，成员跟着走 |
-| 节点的主形状（矩形、圆角矩形、椭圆、直边多边形，占对象框一半以上） | 这个形状自己的样式（填充、描边、线宽、虚线、圆角、渐变），在 draw.io 里能直接改色改线；多边形写成 draw.io 的 stencil |
-| 边 | 连接线，两端粘在它连接的节点上：拖动节点，箭头跟着走；拐点、颜色、线宽、虚线、箭头都照 SVG |
-| 边的标签 | 挂在边上，跟着边走；位置由 draw.io 自己的引擎算（见下） |
-| 文字 | 每行一个文字元素，放在归属对象里，位置是浏览器实测的框；字体写 Times New Roman（和 Termes 字宽相同，各系统都有）；下标、上标用 Unicode 字符 |
-| 有 id 的图片（蓝本裁图、图标） | 各自一张图片，放在归属对象里，可以单独挪动 |
-| 排好的公式 | draw.io 自己的公式：写成 `\(LaTeX\)`（取自 `ph-formula`），在 draw.io 里能直接改。文件始终打开公式开关（`math="1"`），figo 没有相关选项。字号由 draw.io 自己的 MathJax 定：先排一次，量出它排出来的高度，按和原图公式高度的比例调整字号（见下） |
-| 对象里其余没有名字的装饰 | 合成一张 SVG 图片放进这个对象；被别的元素隔开的部分按绘制顺序分成几张，各自留在原来的图层 |
-| 铺满画布的底色矩形 | 页面背景色 |
+| Groups, nodes, extras, legends, annotations, titles | one shape, nesting kept: drag the group and its members come along |
+| A node's main shape (a rectangle, rounded rectangle, ellipse, or straight-edged polygon covering more than half the object's box) | that shape's own style (fill, stroke, line width, dashes, corners, gradient), so its color and outline are editable in draw.io; polygons are written as draw.io stencils |
+| Edges | connector lines, both ends glued to the nodes they join: drag a node and the arrow follows; bends, color, width, dashes and arrowheads follow the SVG |
+| Edge labels | hung on the edge and moving with it; draw.io's own engine computes the position (see below) |
+| Text | one text element per line, inside the object it belongs to, at the box the browser measured; the font is written as Times New Roman (the same widths as Termes, present everywhere); subscripts and superscripts use Unicode characters |
+| Pictures with an id (blueprint crops, icons) | one picture each, inside the object it belongs to, movable on its own |
+| Placed formulas | draw.io's own formulas: written as `\(LaTeX\)` (taken from `ph-formula`) and editable in draw.io. The file always turns formulas on (`math="1"`); figo has no option for it. The font size is set by draw.io's own MathJax: lay one out first, measure the height it produced, and scale the size by the ratio to the original formula's height (see below) |
+| Remaining unnamed decoration inside an object | composed into one SVG picture placed in that object; parts separated by other elements become several pictures, in drawing order, each staying on its original layer |
+| A background rectangle covering the canvas | the page background color |
 
-几条原则：
-- **能寻址的对象各自成为一个元素，其余装饰合成图片**：能编辑的都能编辑，画面上的东西一样不丢。
-- **几何只用浏览器的实测**（和门槛同一套测量），没有测量就报错，不做估算。
-- **图层按 SVG 的绘制顺序**：SVG 按文档顺序绘制，导出也按这个顺序排；父对象在文档里总在子对象前面，所以也满足 draw.io "父元素先定义"的要求。
-- **图片全部内嵌**（data URI），单个文件随处能打开。
+A few rules:
 
-## 取舍
+- **Anything addressable becomes its own element; the rest is composed into
+  a picture.** What can be edited is editable, and nothing on screen is lost.
+- **Geometry comes only from the browser's measurements** (the same ones the
+  gate uses). Without a measurement it errors; it never estimates.
+- **Layers follow the SVG's drawing order.** An SVG paints in document
+  order and the export keeps that order; a parent always precedes its
+  children in the document, which also satisfies draw.io's "declare the
+  parent first" requirement.
+- **Pictures are all embedded** (data URIs), so one file opens anywhere.
 
-- **边的标签用 draw.io 自己的引擎挂上去**（2026-11-24）：draw.io 计算边的路径和我们略有不同，自己算标签挂在边上的位置会偏几十个单位。所以导出时先把标签写在原位，再在浏览器里加载 draw.io 的引擎（仓库里的查看器自带），用它自己的 `getRelativePoint`（就是在 draw.io 里拖动标签时用的算法）算出标签在边上的位置，再按 draw.io 实际画出来的位置补上偏移。结果和原图位置一致，而且在 draw.io 里拖动节点或边时标签会跟着走（用 draw.io 引擎移动节点验证过）。引擎跑不了（查看器缺失或版本不对）时，标签留在原位，不挂在边上。
-- **不写多行文字，也不写 HTML 标签。** draw.io 的查看器只要遇到多行标签或带 HTML 的标签（哪怕只是 `a<br>b`、`μ<sub>i</sub>`），后面的图片就全部不画，而且不报错（2026-11-24 用最小例子复现）。所以每行文字单独一个元素，这和 SVG 本身的画法一致；下标、上标改用 Unicode 字符（`hᵢ`、`x²`），没有对应字符的字母按原样写。
-- **公式字号由 draw.io 的 MathJax 自己定**（2026-11-24）：公式框的高度包含帽子、分数、上下标，固定比例换算字号会出错（`V̂_pred` 带帽子，按 0.9 换算排出来高了 1.5 倍）。所以导出时用 draw.io 的引擎排一次，量出每个公式实际的高度，按和原图的比例调整字号；MathJax 排出的高度和字号成正比，调一次就准。4 个已通过的素材包里 20 个公式调整后全部和原图对齐。
-- **一行里混用正体和斜体时，只能取整行的样式**（比如标题里的斜体 *t* 会变成正体）。
-- **公式用 draw.io 自己的排版**（2026-11-24 定，原来是嵌入 XeLaTeX 排好的图片）：在 draw.io 里能改公式，代价是 MathJax 的字形和图里 XeLaTeX 排的略有不同。
-- **主形状只认没有 `transform` 的基本形状。** 带变换的形状，以及曲线路径，归入装饰图片，外观不变，只是在 draw.io 里改不了颜色。
+## Trade-offs
 
-## 检查（`drawio_check.py`）
+- **Edge labels are hung on their edges by draw.io's own engine**
+  (2026-11-24): draw.io computes an edge's path slightly differently from
+  figo, so a label position computed here lands tens of units off. The export
+  therefore writes the label where it is and then loads draw.io's engine (the
+  bundled viewer carries it) in the browser, using its own
+  `getRelativePoint` — the same algorithm draw.io uses when you drag a label
+  — to find the label's place on the edge, then adds the offset draw.io
+  actually paints at. The result matches the original position, and dragging
+  a node or an edge in draw.io moves the label with it (verified by moving
+  nodes with draw.io's engine). When the engine cannot run (the viewer is
+  missing or the wrong version), labels stay where they are and are not hung
+  on edges.
+- **No multi-line text and no HTML labels.** As soon as draw.io's viewer
+  meets a multi-line label or one containing HTML — even just `a<br>b` or
+  `μ<sub>i</sub>` — it silently stops drawing every picture after it
+  (reproduced with a minimal case on 2026-11-24). So each line of text is its
+  own element, which is how the SVG draws it anyway; subscripts and
+  superscripts use Unicode characters (`hᵢ`, `x²`), and a letter with no such
+  character is written as it is.
+- **Formula size is decided by draw.io's MathJax** (2026-11-24): a formula
+  box's height includes hats, fractions and scripts, so a fixed ratio gets the
+  size wrong (`V̂_pred`, which carries a hat, came out 1.5× too tall at a
+  ratio of 0.9). The export therefore lays each formula out once with
+  draw.io's engine, measures its real height, and scales the size by the ratio
+  to the original; MathJax's height is proportional to the font size, so one
+  adjustment is enough. Across four passing packs, all 20 formulas lined up
+  with their originals after the adjustment.
+- **A line mixing upright and italic text takes the style of the whole
+  line** (an italic *t* in a title, for instance, comes out upright).
+- **Formulas are typeset by draw.io itself** (decided 2026-11-24; previously
+  a picture of XeLaTeX's output was embedded): a formula can be edited in
+  draw.io, at the cost of MathJax's glyphs differing slightly from the
+  XeLaTeX-set ones in the figure.
+- **Only a basic shape without a `transform` counts as a main shape.** A
+  shape carrying a transform, and any curved path, goes into the composed
+  picture: it looks the same, it just cannot be recolored in draw.io.
 
-导出后，用 **draw.io 官方的查看器**（`viewer-static.min.js`，diagrams.net 嵌入图表用的就是它）在渲染 SVG 的同一个 Chromium 里把 `.drawio` 画出来，再和 SVG 的渲染图按区域对比（复用 `canvas/regions.py`）：原图有而导出没有、导出多出来的、颜色不同的区域，记为 warning 写进报告，不进门槛，门槛只判 SVG。
+## The check (`compare.py`)
 
-- **查看器和 MathJax 随仓库提交**（2026-11-24 定）：`vendor/drawio/viewer-static.min.js`（版本 32.7.5）和 `vendor/drawio/drawio-mathjax.min.js`（draw.io 打包的 MathJax 4.1.3，自带字体，2.1 MB），都是 Apache-2.0 许可证，按 SHA-256 校验，运行时不联网；页面通过 `DRAW_MATH_URL` 让查看器从仓库目录加载 MathJax。之所以提交进仓库而不是首次使用时下载：diagrams.net 只提供最新版，地址里没有版本号，一旦它更新，新克隆的仓库就再也下不到这个版本。Docker 镜像里也有（`.dockerignore` 不排除 `vendor/`）。换新版本的步骤见 `vendor/drawio/README.md`。
-- **公式也参与对比**：MathJax 随仓库提交（见下），检查时 draw.io 查看器离线排出公式。区域对比的格子太粗（约 25 单位一格），公式大一倍也看不出来，所以另外逐个核对：每个公式在 draw.io 里排出来的框，和原图公式的框（中心偏差、高度）比，偏差超过公式高度的一半就记 warning。
-- **对齐**：查看器从"所有内容的左上角"开始画，标题文字有时会超出画布上沿。所以检查用的副本在画布原点放一个 1 单位的标记，截图从标记落下的位置开始，和原图严格对齐。
-- **测试不联网**：查看器就在仓库里，用真实查看器的端到端测试每次都会跑。
-- **结果**（2026-11-24，4 个已通过的素材包）：2302.03004、2212.09561、2403.05327 没有任何差异；2302.13334 只有画布上沿一条，是 draw.io 和浏览器画虚线的起始相位不同造成的。
-- 以后需要时，可以在 Docker 镜像里装 draw.io 桌面版，用它的命令行导出图片做第二道检查（2026-11-23 定，目前查看器已经够用）。
+After exporting, **draw.io's official viewer** (`viewer-static.min.js`, the
+script diagrams.net itself embeds) draws the `.drawio` in the same Chromium
+that rendered the SVG, and the result is compared with the SVG's rendering
+region by region (reusing `canvas/regions.py`): regions the original has and
+the export does not, regions the export adds, and regions whose color differs
+become warnings in the report. They do not enter the gate; the gate judges
+the SVG only.
+
+- **The viewer and MathJax ship in the package** (decided 2026-11-24):
+  `figo/vector/drawio/viewer/viewer-static.min.js` (version 32.7.5) and
+  `figo/vector/drawio/viewer/drawio-mathjax.min.js` (draw.io's build of
+  MathJax 4.1.3 with its fonts, 2.1 MB), both Apache-2.0, checked by SHA-256,
+  with no network at run time; the page points `DRAW_MATH_URL` at the copy so
+  the viewer loads MathJax from the package. They ship rather than being
+  downloaded on first use because diagrams.net serves only its current
+  version, at an address without a version number: once it updates, a fresh
+  clone can never fetch the pinned one again. The Docker image carries them
+  too. `figo/vector/drawio/viewer/README.md` says how to move to a newer
+  version.
+- **Formulas are compared too.** MathJax ships in the package, so the viewer
+  typesets formulas offline during the check. A region comparison's cells are
+  too coarse (about 25 units each) to notice a formula twice the size, so
+  each formula is checked on its own: its box in draw.io against the
+  original's box (center offset and height), with a deviation over half the
+  formula's height recorded as a warning.
+- **Alignment.** The viewer draws starting from the top-left of everything,
+  and a title sometimes extends above the canvas's top edge. The copy used for
+  the check therefore puts a 1-unit marker at the canvas origin and takes its
+  screenshot from where the marker lands, so it lines up exactly with the
+  original.
+- **Tests need no network**: the viewer is in the package, so the end-to-end
+  test runs against the real viewer every time.
+- **Results** (2026-11-24, four passing packs): 2302.03004, 2212.09561 and
+  2403.05327 showed no difference at all; 2302.13334 differed along the
+  canvas's top edge only, where draw.io and the browser start a dashed line
+  at a different phase.
+- If it is ever needed, draw.io's desktop build could be installed in the
+  Docker image and its command line used to export a picture as a second
+  check (decided 2026-11-23; the viewer has been enough so far).

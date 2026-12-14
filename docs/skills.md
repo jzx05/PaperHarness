@@ -1,85 +1,85 @@
-# 技能（skills）
+# Skills
 
-技能装的是"怎么做"：怎么问清需求、怎么写生图提示词、怎么按某种版式构图、怎么还原蓝本。提示词只写任务、工具和 harness 会检查的规则。同一条规则只写一处。
+A skill holds the "how": how to pin down what is wanted, how to write an image prompt, how to compose a figure in a given layout, how to trace a blueprint back as SVG. Prompts carry only the task, the tools and the rules the harness checks. Each rule is written once.
 
-## 机制：照 Claude Code 和 Codex 的做法（2026-11-18 定，2026-11-25 起只有 pi）
+## The mechanism: what Claude Code and Codex do (decided 2026-11-18, pi only since 2026-11-25)
 
-Claude Code 和 Codex 都遵循同一个开放标准 Agent Skills，核心都是**按需展开**：会话开始时只列出技能目录，agent 判断任务用得上哪个，再去读那个技能的全文。figo 照这个做，pi 里的每个 agent 会话共用一套：
+Claude Code and Codex both follow the same open standard, Agent Skills, and both are built on **loading on demand**: a session starts with only the skill catalog, the agent judges which skill its task needs, then reads that skill's full text. Figo does the same, and every agent session in pi shares one implementation:
 
-1. **技能目录**：一个技能一个文件夹，里面一个 `SKILL.md`。开头写 `name` 和 `description`，下面是正文。正文提到的附属文件（`references/`、`assets/`）放在同一个文件夹里。
-2. **按阶段列出**：`metadata.phases` 写明这个技能在哪个会话里列出，取值为 `spec`、`style`、`plan`、`reconstruct`、`poster-fill` 中的一个或几个（`draw` 随绘图会话在 2026-12-14 删除）（`style` 会话为每个方向挑一组范例，见 [design.md](design.md) §9）。技能按归属分四个目录（2026-11-26）：只有方法图用的在 `figo/figure/skills/`；只有 `/figo-edit` 用的在 `figo/edit/skills/`（计划会话的 `edit-plan`、还原的 `reconstruct-figure`，[edit.md](edit.md)）；只有 `/figo-poster` 用的在 `figo/poster/skills/`（填充阶段的 `poster-fill`、`poster-writing`）；多个任务共用的（`trace-blueprint`、`place-icons`、四个 `layout-*`）在 `figo/skills/`，和加载器放在一起。一个会话列出本阶段的共用技能加本任务的技能；同一个名字只在一个目录里出现。`metadata` 是标准里留给各家客户端的字段。开发侧技能（`.agents/skills/`、`.claude/skills/`）不走这套加载器，不在本文范围。
-3. **提示词里只放目录**：每个会话的系统提示词末尾附一份"技能目录"，列出本阶段技能的名字和描述（`figo/skills/__init__.py` 的 `catalog`）。
-   - 目录超过 8,000 字符（Codex 的默认上限）时，去掉描述，只保留名字。
-   - 触发规则照搬 Codex：任务符合某个技能的描述，就必须先完整读它再动手；几个都适用时，用最少的一组。
-4. **用工具读**：agent 用 harness 的 `read_skill(name, file?)` 读技能全文，或者读它点到的某个附属文件。
-   - 只能读该技能自己文件夹里的文件，与素材包的读取限制无关。
-   - 每次读取都计入运行记录的工具调用次数，能看出哪个技能被用过。
-5. **不用 agent 自带的技能加载**：技能只走目录加 `read_skill`，不依赖 agent 自带的加载方式，也不会混进用户自己的技能（pi 的系统提示词整段替换，见 [pi.md](pi.md)）。
+1. **Skill directory**: one folder per skill holding a `SKILL.md`. The front matter has `name` and `description`; the body follows. Supporting files the body mentions (`references/`, `assets/`) live in the same folder.
+2. **Listed per phase**: `metadata.phases` says which sessions list the skill, as one or more of `spec`, `style`, `plan`, `reconstruct`, `poster-fill` (`draw` went with the drawing session on 2026-12-14) (a `style` session picks one set of exemplars per direction, see [design.md](design.md) §9). Skills sit in four directories by ownership (2026-11-26): those only the method figure uses are in `figo/figure/skills/`; those only `/figo-edit` uses are in `figo/edit/skills/` (`edit-plan` for the plan session, `reconstruct-figure` for reconstruction, [edit.md](edit.md)); those only `/figo-poster` uses are in `figo/poster/skills/` (`poster-fill` and `poster-writing` for the fill phase); those several tasks share (`trace-blueprint`, `place-icons`, the four `layout-*`) are in `figo/skills/`, beside the loader. A session lists the skills its phase shares plus its own task's. One name appears in one directory only. `metadata` is the standard's field reserved for per-client data. Development skills (`.agents/skills/`, `.claude/skills/`) do not go through this loader and are out of scope here.
+3. **Only the catalog goes in the prompt**: each session's system prompt ends with a skill catalog listing the name and description of the phase's skills (`catalog` in `figo/skills/__init__.py`).
+   - When the catalog passes 8,000 characters (Codex's default limit), descriptions are dropped and only names remain.
+   - Trigger rule copied from Codex: when the task matches a skill's description, read that skill in full before starting; when several apply, use the smallest set.
+4. **Read with a tool**: the agent reads a skill's full text with the harness's `read_skill(name, file?)`, or reads one of the supporting files it points to.
+   - It can read only files inside that skill's own folder, independent of the pack's read restrictions.
+   - Every read counts as a tool call in the run record, so you can tell which skills were used.
+5. **No agent-native skill loading**: skills go only through the catalog plus `read_skill`, never through the agent's own loading mechanism, and never mix in the user's own skills (pi's system prompt is replaced wholesale, see [pi.md](pi.md)).
 
-为什么不用 agent 原生的加载（当时是 Claude Code 的 `Skill` 工具，后端已删）：
-- 不是每个 agent 都有这种加载方式，行为会不一样；
-- 2026-11-18 查出，此前所有 Claude Code 运行里，agent 的工具列表都没有 `Skill`，技能一次也没加载过，却没有任何报错。
+Why not an agent's native loading (Claude Code's `Skill` tool at the time, since deleted from the backend):
+- not every agent has such a loader, so behavior would differ;
+- on 2026-11-18 it turned out that in every earlier Claude Code run the agent's tool list had no `Skill`, so no skill was ever loaded, and nothing reported an error.
 
-改由 harness 自己负责加载之后，加载与否可以测试，也会留在运行记录里。
+With the harness doing the loading, whether a skill loads can be tested, and it stays in the run record.
 
-## 解耦原则
+## Decoupling rules
 
-- **技能只写做法**：不引用研究笔记，不写统计数字，不点名范例库里的具体图。统计和出处不放进技能。技能可以随时重写，不受数据更新牵连。
-- **找范例用工具**：需要参考图时，技能写的是怎么检索（`find_exemplars` 加上 `structure`），具体用哪几张图由当次检索决定。
-- **描述就是触发条件**：`description` 要写清"什么时候用"，agent 只凭目录里的描述决定读不读。
-- **一条规则只写一处**：比如四种版式的写法在 `layout-*` 里，`image-prompt` 只说"每个方向读对应的版式技能"。
+- **A skill holds only practice**: it cites no research notes, states no statistics, and names no figure in the exemplar library. Counts and provenance stay out of skills. A skill can be rewritten at any time without being dragged along by a data update.
+- **Finding exemplars is a tool's job**: when reference figures are needed, the skill says how to retrieve them (`find_exemplars` plus `structure`); which figures to use is decided by that run's retrieval.
+- **The description is the trigger**: `description` must make clear when to use the skill; the agent decides whether to read it from the catalog description alone.
+- **Each rule is written once**: the four layouts' recipes are in `layout-*`, for example, and `image-prompt` only says to read the layout's skill for each direction.
 
-写或改一个技能时，依次检查：
+When writing or changing a skill, check these in turn:
 
-- **描述是触发条件**：说清"什么时候用"，只列真正不同的分支，不写正文已有的身份说明。
-- **步骤优先**：第一屏直接给做法；定义、例外、长清单推到需要时再读的位置。
-- **每步有完成条件**：agent 能判断"做完没有"，不能只写"理解清楚"。
-- **不重复 prompt**：gate、工具、文件格式等 harness 已强制的规则不再写进技能。
-- **参考可展开**：长表、枚举和概念清单放 `references/`，正文只留入口。
+- **The description is a trigger**: say when to use it, list only branches that truly differ, and leave out identity statements the body already makes.
+- **Steps first**: the first screen gives the practice; definitions, exceptions and long lists move to where the reader needs them.
+- **Every step has a done condition**: the agent must be able to tell whether it is finished; "understood" is not enough.
+- **Don't repeat the prompt**: rules the harness already enforces, such as the gate, the tools, file formats, stay out of the skill.
+- **References can expand**: long tables, enumerations and concept lists go in `references/`, and the body keeps only the entry point.
 
-## 现有技能
+## Current skills
 
-| 目录 | 类别 | 技能 | 阶段 |
+| Directory | Kind | Skills | Phases |
 |---|---|---|---|
-| `figo/skills/`（共用） | 流程 | `trace-blueprint`（还原蓝本、修改 SVG）、`place-icons`（从精选图标库挑图标、定颜色大小位置；`references/concepts.md` 是概念清单，由 `figo icons curate` 按 `icons/concepts.json` 生成） | draw、reconstruct |
-| `figo/skills/`（共用） | 版式 | `layout-pipeline-inset`、`layout-stage-panels`、`layout-stacked-rows`、`layout-method-shaped` | spec（前三个，用来写提示词）、draw、reconstruct；`layout-method-shaped` 只用于后两者 |
-| `figo/figure/skills/` | 流程 | `intent`（问清需求）、`image-prompt`（写生图提示词） | spec |
-| `figo/figure/skills/` | 流程 | `induce-style`（每个方向挑一组同版式的范例，归纳出它们共有的风格，写成风格契约）、`read-exemplar`（读懂一张范例图；`figo library analyze` 入库时也按它的 "Read" 一节分析） | style |
-| `figo/figure/skills/` | 领域风格 | `style-agent-reasoning`、`style-vision-perception`、`style-generative-learning`、`style-science-applications` | spec |
-| `figo/edit/skills/` | 流程 | `edit-plan`（把编辑请求问清、写成计划） | plan |
-| `figo/edit/skills/` | 流程 | `reconstruct-figure`（把图片还原成可编辑 SVG 的取舍） | reconstruct |
-| `figo/poster/skills/` | 流程 | `poster-fill`（按报告补内容或用手段）、`poster-writing`（海报文字怎么写） | poster-fill |
+| `figo/skills/` (shared) | Process | `trace-blueprint` (reconstruct a blueprint, revise SVG), `place-icons` (pick icons from the curated set, set their color, size and position; `references/concepts.md` is the concept list, generated by `figo icons curate` from `icons/concepts.json`) | draw, reconstruct |
+| `figo/skills/` (shared) | Layout | `layout-pipeline-inset`, `layout-stage-panels`, `layout-stacked-rows`, `layout-method-shaped` | spec (the first three, for writing prompts), draw, reconstruct; `layout-method-shaped` only for the last two |
+| `figo/figure/skills/` | Process | `intent` (pin down what is wanted), `image-prompt` (write the image prompt) | spec |
+| `figo/figure/skills/` | Process | `induce-style` (pick one set of same-layout exemplars per direction, induce the look they share, write it as a style contract), `read-exemplar` (read one exemplar figure; `figo library analyze` also analyzes by its "Read" section when adding entries to the library) | style |
+| `figo/figure/skills/` | Domain style | `style-agent-reasoning`, `style-vision-perception`, `style-generative-learning`, `style-science-applications` | spec |
+| `figo/edit/skills/` | Process | `edit-plan` (pin down the edit request and write it as a plan) | plan |
+| `figo/edit/skills/` | Process | `reconstruct-figure` (the tradeoffs of turning an image into editable SVG) | reconstruct |
+| `figo/poster/skills/` | Process | `poster-fill` (add content from the report, or pull a lever), `poster-writing` (how to write poster text) | poster-fill |
 
-四种版式来自对范例库 298 张参考图的统计（2026-11），这四种合计占 82%。领域风格同样来自那次统计，按 PaperBanana 的四个主题分别归纳。
+The four layouts come from a count over the exemplar library's 298 reference figures (2026-11); together they cover 82%. The domain styles come from the same count, induced separately for each of PaperBanana's four topics.
 
-## 计划中的技能
+## Planned skills
 
-| 类别 | 技能 | 阶段 | 什么时候做 |
+| Kind | Skills | Phases | When |
 |---|---|---|---|
-| 数据小图画法 | 图片缩略图、token 网格、3D 特征堆叠、热力图和注意力、点云和 3D、曲线图、节点网络、文本片段和对话气泡、机器人和图标、分子和生物 | spec、reconstruct：怎么在提示词里描述；在 SVG 里用矢量重画还是从蓝本裁图 | 范例库扩充后，每类有足够的例子时 |
-| 领域风格细分 | 按 CCF-A 的 17 个主题细分现在的四个领域风格 | spec | 范例库换用 17 个主题之后 |
-| 其他 | 公式排版、检索范例、修订 | 各阶段 | 现在散在提示词里，需要时再拆出来 |
+| How to draw small data pictures | Image thumbnails, token grids, stacked 3D features, heatmaps and attention, point clouds and 3D, line plots, node networks, text snippets and speech bubbles, robots and icons, molecules and biology | spec, reconstruct: how to describe each in a prompt; whether to redraw it in vectors in the SVG or crop it from the blueprint | once the exemplar library has grown and each kind has enough examples |
+| Finer domain styles | Split the current four domain styles along CCF-A's 17 topics | spec | after the exemplar library moves to 17 topics |
+| Other | Formula typesetting, exemplar retrieval, revision | all phases | they are scattered through prompts now; pull them out when needed |
 
-技能数量超过几十个、目录放不下时，再照 Codex 正在试验的做法加一步预选：按会话的条件（论文主题、选定的版式）先挑出候选，再列进目录。范例库的 BM25 检索可以复用。
+When skills run to dozens and the catalog no longer fits, add a pre-selection step the way Codex is experimenting with: pick candidates from the session's conditions (the paper's topic, the chosen layout) and list only those in the catalog. The library's BM25 retrieval can be reused.
 
-## 和范例库、资料收集的关系
+## Relation to the exemplar library and to collection
 
-同一份知识有三种形态，各管各的：
+The same knowledge exists in three forms, each with its own job:
 
-1. **资料收集**：从论文里取出方法图、图注和方法节，放进范例库（`figo/library/`）。
-2. **范例库**：一张张具体的图，人工审过才用；写规格时每个方向检索一张，agent 读懂后写成风格契约，和用户选的 1 张参考图一起发给该方向的生图请求。
-3. **技能**：从范例库归纳出的做法。
+1. **Collection**: take method figures, captions and method sections out of papers into the exemplar library (`figo/library/`).
+2. **Exemplar library**: individual figures, used only after a human has reviewed them; when writing the spec, each direction retrieves one, the agent reads it and writes a style contract, and that goes out with the 1 reference image the user picked on the direction's image request.
+3. **Skills**: the practice induced from the exemplar library.
 
-更新的流程：
-1. 范例库扩充；
-2. 重新标注版式和风格（标注表见研究笔记）；
-3. 重新统计；
-4. 必要时修改或新增技能。
+How an update goes:
+1. the exemplar library grows;
+2. layouts and styles are relabeled (the labeling table is in the research notes);
+3. the counts are redone;
+4. skills are changed or added where needed.
 
-技能本身不依赖范例库的内容，所以范例库换了数据，技能不用跟着改，直到统计显示某条做法该改为止。
+A skill does not depend on the library's contents, so a change of library data does not force a skill change—not until the counts say some practice should change.
 
-## 新增一个技能
+## Adding a skill
 
-1. 在任务自己的技能目录（`figo/figure/skills/`、`figo/edit/skills/`、`figo/poster/skills/`，共用的放 `figo/skills/`）下建 `<name>/SKILL.md`，写好 front matter：`name` 和文件夹同名；`description` 写"是什么、什么时候用"；`metadata.phases` 写阶段。
-2. 正文写做法，遵守上面的解耦原则；较长的细节放进 `references/`，正文里点到即可。
-3. 运行 `tests/unit_tests/figo/skills/test_skills.py`：它检查已有技能的名字、描述、阶段和目录；新增任务时把该任务的技能目录也加进这个测试。
+1. Under the task's own skill directory (`figo/figure/skills/`, `figo/edit/skills/`, `figo/poster/skills/`, with shared ones in `figo/skills/`), create `<name>/SKILL.md` and write the front matter: `name` matches the folder's name; `description` says what it is and when to use it; `metadata.phases` names the phases.
+2. The body holds the practice, following the decoupling rules above; longer detail goes in `references/`, pointed to from the body.
+3. Run `tests/unit_tests/figo/skills/test_skills.py`: it checks the name, description, phases and catalog of the existing skills; when you add a task, add that task's skill directories to this test too.

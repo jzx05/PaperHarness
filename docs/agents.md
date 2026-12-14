@@ -1,35 +1,35 @@
-# 接入 agent
+# Connecting an agent
 
-Figo 把 agent 和环境之间的契约收窄成一件事：**判定一律由 toolkit 记录。** `finish`、门槛、revision、工具调用计数、打回次数都在 toolkit 一侧记录，不需要去解析 agent 的输出格式。
+Figo narrows the contract between the agent and the environment down to one thing: **the toolkit records every judgement.** `finish`, the gate, revisions, tool-call counts and refusal counts are all recorded on the toolkit's side, with no need to parse the agent's output format.
 
-2026-11-25 起，planner 只剩 `pi`：`figo/planner/pi.py`，扩展与 figo 通过子进程的 stdin、stdout 通信。Claude Code、Codex、DeepSeek Harness 三个后端和 `scripted`（离线重放后端）都已删除；测试离线跑时用一个只存在于 `tests/` 的假 planner（`tests/unit_tests/fake_planner.py`）和一个假扩展通道，不占产品代码。原因见 [design.md](design.md) §19。
+Since 2026-11-25 only one planner is left, `pi`: `figo/planner/pi.py`, with the extension and figo talking over the child process's stdin and stdout. The Claude Code, Codex and DeepSeek Harness backends and `scripted` (the offline replay backend) have all been deleted; offline tests use a fake planner that exists only under `tests/` (`tests/unit_tests/fake_planner.py`) and a fake extension channel, so no product code is taken up. The reasoning is in [design.md](design.md) §19.
 
-`/figo-paper` 有两个 agent 会话：规格会话和风格会话；可编辑 SVG 由 `/figo-edit` 的重建会话画（见 [architecture.md](architecture.md)）。每个会话都新建一个 planner。所有 planner 都不设轮数、时长、花费上限，会话只在 agent 自己结束时停（design §5）。
+`/figo-paper` has two agent sessions, the spec session and the style session; the editable SVG is drawn by `/figo-edit`'s reconstruction session (see [architecture.md](architecture.md)). Each session builds a new planner. No planner sets a limit on turns, time or cost, and a session stops only when the agent ends it itself (design §5).
 
-## planner
+## Planners
 
-| planner | 用途 | 启动方式 | 三条强制规则 |
+| Planner | Use | How it starts | The three enforced rules |
 | --- | --- | --- | --- |
-| `pi` | 真实运行，也是唯一的后端 | 在 pi 里输入 `/figo-paper`、`/figo-edit` 或 `/figo-poster`，pi 扩展（`pi/`）把 figo 作为子进程启动 | pi 事件：`tool_call`、`tool_result`、`agent_before_settle`（见 [pi.md](pi.md)） |
+| `pi` | Real runs, and the only backend | Type `/figo-paper`, `/figo-edit` or `/figo-poster` in pi, and the pi extension (`pi/`) starts figo as a child process | pi events: `tool_call`, `tool_result`, `agent_before_settle` (see [pi.md](pi.md)) |
 
-- **通道**：扩展与 figo 通过子进程的 stdin、stdout 通信，每行一个 JSON 对象；工具注册成 pi 的原生工具，领域说明替换本阶段的系统提示词。细节见 [pi.md](pi.md)。
-- **不在 pi 里**：这几个命令都标了 `runs_in_pi`，在普通终端里（stdin 是 TTY）直接跑会被拒绝，提示去 pi 里用对应的斜杠命令。
-- **提问**：由用户在 pi 的对话框里回答（`BridgeAsker`）；`--no-ask` 取推荐答案（`DefaultAsker`）。
-- **看图咨询**：`PiPlanner.consultant()` 开一次性的咨询会话，扩展用 pi 当前选中的模型看图回答（修改阶段的看图检查、海报的忠实性审查）。
-- **运行记录**：`result.json` 里的 `model` 来自 planner 报告的统计（`planner_stats`）。
+- **Channel**: the extension and figo talk over the child process's stdin and stdout, one JSON object per line; tools are registered as pi's native tools, and the domain prompt replaces this phase's system prompt. Details in [pi.md](pi.md).
+- **Not in pi**: all these commands are marked `runs_in_pi`, and run directly in an ordinary terminal (stdin is a TTY) they are refused with a pointer to the matching slash command in pi.
+- **Questions**: answered by the user in a pi dialog (`BridgeAsker`); `--no-ask` takes the recommended answers (`DefaultAsker`).
+- **Vision consultations**: `PiPlanner.consultant()` opens a one-off consultation session, and the extension answers with pi's current model looking at the image (the revise stage's vision check, the poster's faithfulness review).
+- **Run record**: `model` in `result.json` comes from the statistics the planner reports (`planner_stats`).
 
-## 三条强制规则
+## The three enforced rules
 
-| 规则 | pi 的实现 |
+| Rule | How pi implements it |
 | --- | --- |
-| 改后自动采集 | `tool_result`：`write`、`edit` 成功后调用 `Toolkit.after_edit` 记一个版本，把没过的检查项附在结果后面 |
-| 门槛不过就打回 | `agent_before_settle`：调用 `Toolkit.before_stop`，门槛没过就把没过的项作为消息发回并继续 |
-| 规格和版本记录只读 | `tool_call`：路径走 `Toolkit.guard_edit`（写）和 `Toolkit.guard_read`（读），越界就拦下 |
+| Collect automatically after an edit | `tool_result`: after a successful `write` or `edit`, calls `Toolkit.after_edit` to record a version and appends the failing checks to the result |
+| Send back when the gate fails | `agent_before_settle`: calls `Toolkit.before_stop`, and when the gate fails sends the failing findings back as a message and continues |
+| The spec and the version record are read-only | `tool_call`: paths go through `Toolkit.guard_edit` (writes) and `Toolkit.guard_read` (reads), and anything out of bounds is blocked |
 
-- 三处共用同一个 `FileAccess`：能写的只有 `figure.svg`、`assets/`、`notes/` 和冻结之前的规格；能读的只有素材包和绘图指南。读的限制也让遮挡运行（`--mask`）拿不到素材包外面没遮过的原文。
-- `finish` 和 `agent_before_settle` 共用一个打回计数，一个会话最多打回五次（`MAX_GATE_REFUSALS`）。之后放行，素材包标"待你判定"。
-- `--allow-bash` 给 agent 开 Bash。Bash 不经过这些钩子，规则会变弱，一般不要开。
+- All three share one `FileAccess`: the only writable paths are `figure.svg`, `assets/`, `notes/` and the spec before it is frozen; the only readable ones are the pack and the drawing guides. The read restriction also keeps a masking run (`--mask`) from reaching the original text outside the pack that was not masked.
+- `finish` and `agent_before_settle` share one refusal count, and a session is refused at most five times (`MAX_GATE_REFUSALS`). After that it is let through and the pack is marked as awaiting your verdict.
+- `--allow-bash` gives the agent Bash. Bash does not go through these hooks, so the rules get weaker; normally leave it off.
 
-## 新增 planner
+## Adding a planner
 
-需要时再加，接口很小：新建 `figo/planner/<name>.py`，实现 `Planner.solve` 和 `from_context`；以 `toolkit.finish_result` 作为 finish 的唯一来源；有钩子的接上 `guard_edit`、`guard_read`、`after_edit`、`before_stop`，没有的每轮结束后调用 `before_stop`，返回消息就再来一轮；用 `runtime.TranscriptWriter` 记 transcript；改 `planner/base.py` 的 `build_planner` 让它返回新后端，并补离线测试。
+Add one when the need arises; the interface is small: create `figo/planner/<name>.py` and implement `Planner.solve` and `from_context`; take `toolkit.finish_result` as the only source of a finish; where there are hooks, wire up `guard_edit`, `guard_read`, `after_edit` and `before_stop`, and where there are none, call `before_stop` after each turn and run another turn when it returns a message; record the transcript with `runtime.TranscriptWriter`; change `build_planner` in `planner/base.py` to return the new backend, and add offline tests.

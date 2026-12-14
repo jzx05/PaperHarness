@@ -1,44 +1,76 @@
-# 字体与公式
+# Fonts and formulas
 
-图里的文字和公式用同一种字体。标签文字由浏览器按画布根节点的 `font-family` 画；公式由 XeLaTeX 编译，再用 dvisvgm 转成 SVG 路径，所以公式不依赖浏览器装没装这个字体。
+A figure's text and its formulas share one family. Labels are drawn by the
+browser from the canvas root's `font-family`; formulas are compiled by
+XeLaTeX and turned into SVG paths by dvisvgm, so they do not depend on
+whether the viewing machine has the font installed.
 
-## 默认字体
+## The default face
 
-方法图的默认是 `tex-gyre-termes`（Times 一类的衬线体）：标签和公式都用 TeX Gyre Termes（2026-11-17 定，取代原来的 Liberation Sans）。蓝本仍用生图模型自己的字体，只有 SVG 换成 Termes。
+The method figure's default is `tex-gyre-termes` (a Times-like serif):
+labels and formulas are both set in TeX Gyre Termes (decided 2026-11-17,
+replacing Liberation Sans). A blueprint still uses the image model's own
+font; only the SVG switches to Termes.
 
-- **随素材包走。** 画布根节点的字体栈是 `PH Termes, TeX Gyre Termes, Times New Roman, serif`，`<defs><style>` 里的 `@font-face` 把 `PH Termes` 指向素材包的 `assets/fonts/`，所以图不依赖看图的机器装了什么字体。字体文件随仓库放在 `fonts/`（GUST 字体许可证，允许再分发），开始画图时复制进素材包（`figo/fonts/faces.py`），运行时不需要 TeX，也不需要联网。
-- **转成 TrueType。** Termes 发布的是 CFF 轮廓的 OpenType，Chromium 打印 PDF 时把这种字体存成 Type 3，门槛不认（会议的 PDF 检查器，比如 IEEE PDF eXpress，也不认）。所以仓库里放的是用 fontTools 转成 TrueType 二次曲线的版本（误差不超过 1/1000 em，做法见 `fonts/README.md`），Chromium 把它作为子集 TrueType 嵌进 PDF，文字可以复制。
-- **字号。** 编译器测的是蓝本字体的字号，按大写字高换算到 Termes：`× 0.716 / 0.662`，两种字体的大写字母一样高。
-- **字重跟蓝本。** 测量从墨迹里量笔画粗细（水平墨迹段长度的中位数 ÷ 字号）：常规体约 0.09–0.11 em，粗体 0.15 以上，超过 0.13 的文字块写 `font-weight="bold"`，其余是常规体。
-- 文字墨色近黑（RGB 约 4, 9, 14），由测量得到；`#2d3748` 这类石板灰会让同样的笔画读起来更细。
+- **It travels with the pack.** The canvas root's font stack is
+  `PH Termes, TeX Gyre Termes, Times New Roman, serif`, and the
+  `@font-face` rule in `<defs><style>` points `PH Termes` at the pack's
+  `assets/fonts/`, so a figure does not depend on what the viewing machine
+  has installed. The files ship in the package under `figo/fonts/data/`
+  (GUST Font License, redistribution allowed) and are copied into the pack
+  when drawing starts (`figo/fonts/faces.py`); a run needs neither TeX nor
+  the network.
+- **Converted to TrueType.** Termes ships as CFF-outline OpenType, and
+  Chromium stores that as a Type 3 font when printing a PDF, which the gate
+  rejects (conference PDF checkers such as IEEE PDF eXpress reject it too).
+  The package therefore carries a version converted to TrueType quadratic
+  outlines with fontTools (error under 1/1000 em; `figo/fonts/data/README.md`
+  says how), which Chromium embeds as a subset TrueType font, so the text
+  stays selectable.
+- **Size.** The compiler measures the blueprint's font size and converts it
+  by cap height: `× 0.716 / 0.662`, so capitals of both faces end up the
+  same height.
+- **Weight follows the blueprint.** Weight is measured from the ink (the
+  median length of horizontal ink runs ÷ font size): a regular face sits
+  around 0.09–0.11 em, bold at 0.15 and above; a text block over 0.13 is
+  written `font-weight="bold"`, the rest regular.
+- Text ink is near-black (RGB about 4, 9, 14), as measured; a slate gray like
+  `#2d3748` makes the same strokes read thinner.
 
-## 标签字体的选择（重建）
+## Choosing the label face (reconstruction)
 
-方法图的标签固定用 Termes。重建（`/figo-edit <图> --svg-only`）按原图的文字，在六种标签字体里选一种，写进 `layout.json` 的 `font`；选中的字体会复制进素材包的 `assets/fonts/` 并用 `@font-face` 嵌入，所以看图机器不需要装它。
+A method figure's labels are always Termes. A reconstruction
+(`/figo-edit <image> --svg-only`) picks one of six label faces to match the
+original's text and writes it to `layout.json`'s `font`; the chosen face is
+copied into the pack's `assets/fonts/` and embedded with `@font-face`, so the
+viewing machine does not need it.
 
-| id | 字体 | 风格 | 文件 |
+| id | Face | Style | Files |
 |---|---|---|---|
-| `serif`（默认/罗马） | TeX Gyre Termes（Times 一类） | 衬线 | `texgyretermes-*.ttf` |
-| `latin-modern` | Latin Modern Roman（Computer Modern） | 衬线 | `latinmodern-*.ttf` |
-| `sans` | Arimo（Arial 一类） | 无衬线 | `Arimo-*.ttf` |
-| `dejavu-sans` | DejaVu Sans（matplotlib 默认） | 无衬线 | `DejaVuSans*.ttf` |
-| `carlito` | Carlito（Calibri 一类） | 无衬线 | `Carlito-*.ttf` |
-| `sans-modern` | Inter | 无衬线、几何 | `Inter-*.ttf` |
+| `serif` (default/Roman) | TeX Gyre Termes (Times-like) | serif | `texgyretermes-*.ttf` |
+| `latin-modern` | Latin Modern Roman (Computer Modern) | serif | `latinmodern-*.ttf` |
+| `sans` | Arimo (Arial-like) | sans | `Arimo-*.ttf` |
+| `dejavu-sans` | DejaVu Sans (matplotlib's default) | sans | `DejaVuSans*.ttf` |
+| `carlito` | Carlito (Calibri-like) | sans | `Carlito-*.ttf` |
+| `sans-modern` | Inter | sans, geometric | `Inter-*.ttf` |
 
-字体文件在仓库的 `fonts/`，每个都带许可证；`serif` 和 `latin-modern` 是罗马字体（衬线）。公式仍由 `--font` 的字体集决定，和标签字体是两套；选中的标签字体没有对应数学字体时，公式仍是 Termes Math。
+The files live in the package under `figo/fonts/data/`, each with its
+license; `serif` and `latin-modern` are Roman (serif) faces. Formulas are
+still decided by the `--font` set, separately from the label face; when the
+chosen label face has no matching math face, formulas stay Termes Math.
 
-## 字体集
+## Font sets
 
-| 名称 | 风格 | 文字字体 | 数学字体 |
+| Name | Style | Text face | Math face |
 |---|---|---|---|
-| `liberation-sans` | 无衬线 | Liberation Sans | Latin Modern Math；字母和数字用 Liberation Sans（直体、斜体） |
-| `stix-two` | 衬线 | STIX Two Text | STIX Two Math |
-| `latin-modern` | 衬线 | Latin Modern Roman | Latin Modern Math |
-| `new-computer-modern` | 衬线 | New Computer Modern | New Computer Modern Math |
-| `tex-gyre-termes`（默认） | 衬线 | TeX Gyre Termes | TeX Gyre Termes Math |
-| `libertinus` | 衬线 | Libertinus Serif | Libertinus Math |
+| `liberation-sans` | sans | Liberation Sans | Latin Modern Math, with letters and digits in Liberation Sans (upright, italic) |
+| `stix-two` | serif | STIX Two Text | STIX Two Math |
+| `latin-modern` | serif | Latin Modern Roman | Latin Modern Math |
+| `new-computer-modern` | serif | New Computer Modern | New Computer Modern Math |
+| `tex-gyre-termes` (default) | serif | TeX Gyre Termes | TeX Gyre Termes Math |
+| `libertinus` | serif | Libertinus Serif | Libertinus Math |
 
-选择字体集：
+Choosing a set:
 
 ```bash
 figo new paper.pdf --font latin-modern
@@ -50,47 +82,89 @@ figo new paper.pdf --font latin-modern
 set = "tex-gyre-termes"
 ```
 
-名字写错时，命令行在花钱之前就报错（退出码 2）。选定的名字存在 `pack.json` 的 `options.font` 里；它只改公式的字体。方法图的标签仍是 Termes；重建的标签由 `layout.json` 的 `font` 在六种里选（见上）。所以换成别的集时，公式和标签的字体可能不一致，只有默认集两者一致。
+A wrong name fails on the command line before anything is paid for (exit
+code 2). The chosen name is kept in `pack.json`'s `options.font`; it changes
+only the formulas' font. A method figure's labels stay Termes; a
+reconstruction's labels are chosen from the six by `layout.json`'s `font`
+(see above). So with any other set, formulas and labels may differ; only the
+default set makes them one family.
 
-## 怎么加载字体
+## How faces are loaded
 
-字体集只存名字，不存路径。`fontspec` 接受两种名字：fontconfig 认识的字体族名（`Liberation Sans`、`Latin Modern Math`），或 TeX Live 自己能找到的文件名（`STIXTwoMath-Regular.otf`）。哪种可用取决于发行版怎么装它。`tests/unit_tests/figo/fonts` 对每个字体集编译一个公式，这台机器加载不了的集会在那里失败，而不是在付费的绘图会话里。
+A font set stores a name, not a path. `fontspec` accepts two kinds of name:
+a family name fontconfig knows (`Liberation Sans`, `Latin Modern Math`), or
+a file name TeX Live can find itself (`STIXTwoMath-Regular.otf`). Which one
+works depends on how the distribution installed it.
+`tests/unit_tests/figo/fonts` compiles one formula per set, so a set this
+machine cannot load fails there instead of inside a paid drawing session.
 
-`liberation-sans` 的数学部分：先用 Latin Modern Math（符号、运算符、`\mathcal`、`\mathbb`），再把 `\mathup` 和 `\mathit` 的拉丁字母、希腊字母和数字换成 Liberation Sans，所以变量 `\hat{y}_t`、希腊字母和 `\text{...}` 都和标签同一个字体。符号仍来自 Latin Modern Math，笔画比字母略细。
+`liberation-sans`'s math part: Latin Modern Math first (symbols, operators,
+`\mathcal`, `\mathbb`), then `\mathup` and `\mathit` Latin letters, Greek
+letters and digits are switched to Liberation Sans, so a variable such as
+`\hat{y}_t`, Greek letters and `\text{...}` match the labels. Symbols still
+come from Latin Modern Math and are slightly thinner than the letters.
 
-## 流程
+## The flow
 
-1. 规格会话在标签里写 `$...$`，例如 `"Output $\hat{y}_t$"`，写进生图提示词。机器上没有 XeLaTeX 时，规格会话不会被告知写公式，`submit_spec` 也会拒绝带公式的规格。
-2. 重建会话写好形状和文字之后，用一次 `place_formulas` 放进原图里的公式：每项给 `latex`、`into`（所属节点的 id）、`font_size`（旁边文字的字号）和 `x`、`y`。工具把按这个字号缩放好的嵌套 `<svg>` 直接写进 `figure.svg` 里对应的元素，agent 不手抄片段；同一个元素里再放一次同一个公式就是替换，用来挪位置。笔画随字母一起缩放，所以公式和标签一样粗。
-   为什么不让 agent 自己贴（2026-11-17 改）：一个公式片段几 KB 到 27 KB，一次真实运行里 22 个片段加起来 179 KB，agent 要在一次回复里把它们连同整张图重新写出来，回复流了 15 分钟，被中转站掐断三次，整个会话因此结束。
-3. 编译：XeLaTeX 编出 `.xdv`，dvisvgm 转成只含路径的 SVG（`--no-fonts --exact-bbox`），结果缓存。片段里所有 id 都加上 `ph-f<键>-` 前缀，多个公式才能放进同一张 SVG。
+1. The spec session writes `$...$` into labels, e.g.
+   `"Output $\hat{y}_t$"`, which goes into the image prompt. Without XeLaTeX
+   on the machine, the spec session is not told to write formulas, and
+   `submit_spec` rejects a spec that has them.
+2. After the reconstruction session has written the shapes and text, one
+   `place_formulas` call places the formulas that were in the original:
+   each item gives `latex`, `into` (the id of the node it belongs to),
+   `font_size` (the size of the text beside it), and `x`, `y`. The tool
+   writes a nested `<svg>` scaled to that size into the right element of
+   `figure.svg`; the agent never copies a fragment by hand. Placing the same
+   formula into the same element again replaces it, which is how it is
+   moved. Strokes scale with the letters, so a formula is as heavy as its
+   labels.
+   Why the agent does not paste them (changed 2026-11-17): one formula
+   fragment is a few KB up to 27 KB; in one real run, 22 fragments came to
+   179 KB, and the agent had to rewrite them along with the whole figure in
+   one reply — the reply ran for 15 minutes, was cut off by the relay three
+   times, and the session ended because of it.
+3. Compiling: XeLaTeX produces an `.xdv`, dvisvgm turns it into an SVG of
+   paths only (`--no-fonts --exact-bbox`), and the result is cached. Every id
+   in the fragment is prefixed `ph-f<key>-`, so several formulas can share
+   one SVG.
 
-缓存在 `<素材包>/assets/tex/<哈希>.svg`，哈希是公式（空白折叠后）加字体预设的 sha256 前 16 位，也是片段 id 的前缀。预设一变哈希就变，不会读到用旧字体编出来的结果。
+The cache is `<pack>/assets/tex/<hash>.svg`, where the hash is the first 16
+hex digits of the sha256 of the formula (whitespace collapsed) plus the font
+preset; it is also the fragments' id prefix. A changed preset changes the
+hash, so a result compiled with an old font is never read back.
 
-## 系统要求
+## System requirements
 
-公式是可选功能。没有 TeX Live 时图里就没有公式，其余照常；`place_formulas` 返回 `place_failed`。
+Formulas are optional. Without TeX Live a figure simply has none and
+everything else runs; `place_formulas` returns `place_failed`.
 
 ```bash
 sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 ```
 
-## 门槛
+## The gate
 
-公式不进门槛（2026-12-14 起）：原来按规格画时，门槛要求规格里的每个公式都用 `place_formulas` 排出来；重建没有规格，原图的公式由 agent 照着排，文字召回只核对普通文字行。
+Formulas are not gated (since 2026-12-14): previously, when a figure was
+drawn from a spec, the gate required every formula in the spec to be placed
+with `place_formulas`; a reconstruction has no spec, the original's formulas
+are laid out by the agent in its image's likeness, and text recall only
+checks ordinary text lines.
 
-标签里没有 `$` 的符号，比如箭头上的 `score < τ`，照常写成文字。
+Symbols in labels that have no `$`, such as `score < τ` on an arrow, are
+written as text as usual.
 
-## 排错
+## Troubleshooting
 
-| 现象 | 处理 |
+| Symptom | Fix |
 |---|---|
-| `xelatex not found`、`dvisvgm not found` | 装上面的包 |
-| `fontspec Error: The font "..." cannot be found` | 缺字体：`fonts-liberation`，或 `texlive-fonts-extra` |
-| `XeLaTeX failed: ! Undefined control sequence. l.9 $\unknown` | 公式写错了。报错只给 TeX 的第一条错误和它指向的那一行，fontspec 的字体特性警告已经略掉 |
+| `xelatex not found`, `dvisvgm not found` | install the packages above |
+| `fontspec Error: The font "..." cannot be found` | a missing face: `fonts-liberation`, or `texlive-fonts-extra` |
+| `XeLaTeX failed: ! Undefined control sequence. l.9 $\unknown` | the formula is wrong. The error reports only TeX's first error and the line it points at; fontspec's font-feature warnings are dropped |
 
-## 限制
+## Limits
 
-- 只支持行内公式 `$...$`，不支持 `$$...$$`。
-- 不支持自定义宏包和导言区，公式里不要写 `\usepackage`。
-- 非默认字体集下，标签文字仍是无衬线。
+- Only inline math `$...$` is supported; `$$...$$` is not.
+- Custom packages and preambles are not supported; do not write
+  `\usepackage` inside a formula.
+- With a non-default font set, label text is still sans.
