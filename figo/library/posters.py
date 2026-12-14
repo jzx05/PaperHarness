@@ -176,6 +176,11 @@ def _scaled_jpeg(image: bytes) -> bytes:
 
     from figo.utils.images import open_rgb
 
+    # Bytes already in the shape the library keeps are written as they are:
+    # a pull must not re-encode what an export shipped.
+    with Image.open(io.BytesIO(image)) as probe:
+        if probe.format == "JPEG" and max(probe.size) <= POSTER_SIDE:
+            return image
     picture = open_rgb(image)
     if max(picture.size) > POSTER_SIDE:
         factor = POSTER_SIDE / max(picture.size)

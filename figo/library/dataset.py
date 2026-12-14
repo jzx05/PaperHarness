@@ -21,6 +21,7 @@ the card counts them.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -29,9 +30,10 @@ from typing import TYPE_CHECKING, Any
 
 from figo.library.posters import Poster, PosterLibrary
 from figo.library.store import Exemplar, Library
-from figo.utils.hub import file_sha256
+from figo.utils.hub import file_sha256, pinned_download
 
 if TYPE_CHECKING:
+    import httpx
     import pyarrow as pa
 
 #: Lists every other file of the dataset with its SHA-256; a pull pins this
@@ -53,6 +55,18 @@ UPLOAD = (
     "`hf upload <user>/<dataset> {out} . --repo-type=dataset` (Hugging Face) or "
     "`modelscope upload <owner>/<dataset> {out} --repo-type dataset` (ModelScope)"
 )
+#: Where the libraries are published; ``figo library pull`` reads this dataset.
+REPO = "jzx005/figo-libraries"
+#: The export a pull trusts, by its manifest's SHA-256. Re-exporting changes
+#: the manifest, so this constant is updated with the export that is published;
+#: a pull against a newer dataset says so instead of reading it.
+MANIFEST_SHA256 = "213f50286ef9787c49759c5aaffa8808e6ae4901b1dd04b165d6fa256aef9886"
+#: Each hub's URL for one file of :data:`REPO`, ``{repo}`` and ``{path}`` filled in.
+HUBS = {
+    "huggingface": "https://huggingface.co/datasets/{repo}/resolve/main/{path}",
+    "modelscope": "https://www.modelscope.cn/api/v1/datasets/{repo}/repo"
+    "?Revision=master&FilePath={path}",
+}
 
 
 def figure_license(origin: dict[str, Any]) -> str:
@@ -95,6 +109,114 @@ def export(papers: Library, posters: PosterLibrary, out: Path) -> dict[str, int]
         json.dumps({"files": files}, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
     return dict(counts)
+
+
+def pull(
+    papers: Library,
+    posters: PosterLibrary,
+    hub: str = "modelscope",
+    *,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, int]:
+    """Write both libraries from the published dataset; returns its counts.
+
+    The manifest is checked against :data:`MANIFEST_SHA256` and every file
+    against the manifest, so a pull reads the export this version expects.
+    Records already in the libraries are replaced; anything else stays.
+
+    Raises:
+        ImportError: Without pyarrow (the ``library`` extra).
+        RuntimeError: If the dataset cannot be downloaded intact.
+    """
+    manifest = _dataset_file(MANIFEST, MANIFEST_SHA256, hub, transport)
+    files: dict[str, str] = json.loads(manifest.read_text(encoding="utf-8"))["files"]
+    counts = Counter()
+    for shard in _shards(files, "paper"):
+        for row in _read(_dataset_file(shard, files[shard], hub, transport)):
+            papers.add(_exemplar(row), row["image"]["bytes"])
+            counts["figures"] += 1
+    papers.save()
+    for shard in _shards(files, "poster"):
+        for row in _read(_dataset_file(shard, files[shard], hub, transport)):
+            posters.add(_poster(row), row["image"]["bytes"])
+            counts["posters"] += 1
+    posters.save()
+    return dict(counts)
+
+
+def _shards(files: dict[str, str], config: str) -> list[str]:
+    """A config's shard names, in order; a config without shards is an error
+    rather than an empty success."""
+    names = sorted(path for path in files if path.startswith(f"{config}/"))
+    if not names:
+        raise RuntimeError(f"the dataset has no {config} shards")
+    return names
+
+
+def _read(path: Path) -> list[dict[str, Any]]:
+    import pyarrow.parquet as pq
+
+    return pq.read_table(path).to_pylist()
+
+
+def _exemplar(row: dict[str, Any]) -> Exemplar:
+    """A record from one row of the paper config (:func:`_paper_row`)."""
+    return Exemplar(
+        id=row["id"],
+        paper=row["paper"],
+        caption=row["caption"],
+        text=row["text"],
+        topics=list(row["topics"] or ()),
+        structure=row["structure"],
+        origin=json.loads(row["origin"] or "{}"),
+        review=row["review"],
+        analysis=row["analysis"],
+    )
+
+
+def _poster(row: dict[str, Any]) -> Poster:
+    """A record from one row of the poster config (:func:`_poster_row`)."""
+    return Poster(
+        id=row["id"],
+        paper=row["paper"],
+        abstract=row["abstract"],
+        orientation=row["orientation"],
+        width=row["width"],
+        height=row["height"],
+        layout=row["layout"],
+        columns=row["columns"],
+        topics=list(row["topics"] or ()),
+        origin=json.loads(row["origin"] or "{}"),
+        review=row["review"],
+        analysis=row["analysis"],
+    )
+
+
+def _dataset_file(
+    name: str, digest: str, hub: str, transport: httpx.BaseTransport | None
+) -> Path:
+    """The dataset's ``name``, downloaded and checked against ``digest``."""
+    return pinned_download(
+        HUBS[hub].format(repo=REPO, path=name),
+        digest,
+        name,
+        headers=_token(hub),
+        transport=transport,
+        hint="the dataset is private: set MODELSCOPE_API_TOKEN (ModelScope) or "
+        "HF_TOKEN (Hugging Face)",
+    )
+
+
+def _token(hub: str) -> dict[str, str]:
+    """The hub's token from the environment, in the form it wants it: Hugging
+    Face a bearer header, ModelScope the session cookie its API reads."""
+    if hub == "huggingface":
+        token = os.environ.get("HF_TOKEN", "")
+        return {"Authorization": f"Bearer {token}"} if token else {}
+    token = os.environ.get("MODELSCOPE_API_TOKEN") or os.environ.get(
+        "MODELSCOPE_TOKEN", ""
+    )
+    return {"Cookie": f"m_session_id={token}"} if token else {}
 
 
 #: Each config's columns, in order: name -> Arrow type name. ``image`` is the

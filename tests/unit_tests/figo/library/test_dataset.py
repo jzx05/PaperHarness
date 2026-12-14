@@ -6,6 +6,9 @@ from __future__ import annotations
 import hashlib
 import json
 
+import httpx
+import pytest
+
 from figo.cli.main import main
 from figo.library import dataset
 from figo.library.dataset import export, figure_license
@@ -131,3 +134,139 @@ def test_the_command_writes_the_dataset_and_names_the_upload(
     data = json.loads(capsys.readouterr().out)["data"]
     assert data["figures"] == 4 and data["posters"] == 1
     assert (tmp_path / "out" / "README.md").is_file()
+
+
+def _serve(
+    folder, *, tamper: str = ""
+) -> tuple[httpx.MockTransport, list[httpx.Request]]:
+    """The exported ``folder`` as a hub's answer to both URL shapes a pull
+    uses; ``tamper`` corrupts one file's bytes."""
+    import httpx
+
+    files = {
+        path.relative_to(folder).as_posix(): path.read_bytes()
+        for path in folder.rglob("*")
+        if path.is_file()
+    }
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        name = (
+            request.url.params.get("FilePath")
+            or request.url.path.split("/resolve/main/")[-1]
+        )
+        body = files.get(name)
+        if body is None:
+            return httpx.Response(404)
+        return httpx.Response(200, content=b"changed" if name == tamper else body)
+
+    return httpx.MockTransport(answer), seen
+
+
+def test_pull_writes_both_libraries_back(isolated_home, tmp_path, monkeypatch) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+    export(papers, posters, out)
+    monkeypatch.setattr(
+        dataset, "MANIFEST_SHA256", hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest()
+    )  # fmt: skip
+    transport, _ = _serve(out)
+
+    counts = dataset.pull(
+        Library.default(), PosterLibrary.default(), "modelscope", transport=transport
+    )
+
+    assert counts == {"figures": 4, "posters": 1}
+    pulled = Library.default()
+    # Every kept figure comes back with its record and the picture's own bytes.
+    assert sorted(e.id for e in pulled.all()) == [
+        "figo-ref/arxiv-fig01", "figo-ref/open-fig01", "figo-ref/unknown-fig01",
+        "figurebench-dev/2403.1",
+    ]  # fmt: skip
+    figure = pulled.get("figo-ref/open-fig01")
+    assert figure.topics == ["agent_reasoning"] and figure.review == "keep"
+    assert figure.analysis == "Two rows." and figure.text == "The method."
+    assert (
+        json.loads(figure.origin and json.dumps(figure.origin))["dataset"]
+        == "paperdata"
+    )
+    assert pulled.image_path("figo-ref/open-fig01").read_bytes() == PNG
+    poster = PosterLibrary.default().get("figo-ref/iclr-1")
+    assert poster.width == 2000 and poster.abstract == "The abstract."
+    assert PosterLibrary.default().image_path("figo-ref/iclr-1").read_bytes() == (
+        posters.image_path("figo-ref/iclr-1").read_bytes()
+    )
+
+
+def test_a_dataset_newer_than_the_pin_is_refused(
+    isolated_home, tmp_path, monkeypatch
+) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+    export(papers, posters, out)
+    monkeypatch.setattr(dataset, "MANIFEST_SHA256", "0" * 64)
+    transport, _ = _serve(out)
+
+    with pytest.raises(RuntimeError, match="does not match the pinned file"):
+        dataset.pull(
+            Library.default(),
+            PosterLibrary.default(),
+            "modelscope",
+            transport=transport,
+        )
+
+
+def test_a_shard_that_does_not_match_the_manifest_is_refused(
+    isolated_home, tmp_path, monkeypatch
+) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+    export(papers, posters, out)
+    monkeypatch.setattr(
+        dataset, "MANIFEST_SHA256", hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest()
+    )  # fmt: skip
+    transport, _ = _serve(out, tamper="paper/train-00000-of-00001.parquet")
+
+    with pytest.raises(RuntimeError, match="does not match the pinned file"):
+        dataset.pull(
+            Library.default(),
+            PosterLibrary.default(),
+            "modelscope",
+            transport=transport,
+        )
+
+
+def test_a_config_without_shards_is_an_error() -> None:
+    with pytest.raises(RuntimeError, match="no poster shards"):
+        dataset._shards({"paper/train-00000-of-00001.parquet": "x"}, "poster")
+
+
+def test_the_token_goes_the_way_each_hub_reads_it(monkeypatch) -> None:
+    monkeypatch.setenv("HF_TOKEN", "hf-x")
+    assert dataset._token("huggingface") == {"Authorization": "Bearer hf-x"}
+    monkeypatch.delenv("HF_TOKEN")
+    monkeypatch.setenv("MODELSCOPE_API_TOKEN", "ms-x")
+    # ModelScope's API reads the session cookie, not a bearer header.
+    assert dataset._token("modelscope") == {"Cookie": "m_session_id=ms-x"}
+    monkeypatch.delenv("MODELSCOPE_API_TOKEN")
+    monkeypatch.delenv("MODELSCOPE_TOKEN", raising=False)
+    assert dataset._token("modelscope") == {}
+
+
+def test_the_command_pulls_into_both_libraries(
+    isolated_home, tmp_path, monkeypatch, capsys
+) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+    export(papers, posters, out)
+
+    def local(name, digest, hub, transport_):
+        return out / name
+
+    monkeypatch.setattr(dataset, "_dataset_file", local)
+    assert main(["--json", "library", "pull", "--hub", "huggingface"]) == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert data["hub"] == "huggingface" and data["figures"] == 4
+    assert data["posters"] == 1 and data["dataset"] == dataset.REPO
+    assert len(Library.default()) == 4 and len(PosterLibrary.default()) == 1
