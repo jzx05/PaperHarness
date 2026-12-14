@@ -16,7 +16,7 @@ Since 2026-11-25 only one planner is left, `pi`: `figo/planner/pi.py`, with the 
 - **Not in pi**: all these commands are marked `runs_in_pi`, and run directly in an ordinary terminal (stdin is a TTY) they are refused with a pointer to the matching slash command in pi.
 - **Questions**: answered by the user in a pi dialog (`BridgeAsker`); `--no-ask` takes the recommended answers (`DefaultAsker`).
 - **Vision consultations**: `PiPlanner.consultant()` opens a one-off consultation session, and the extension answers with pi's current model looking at the image (the revise stage's vision check, the poster's faithfulness review).
-- **Run record**: `model` in `result.json` comes from the statistics the planner reports (`planner_stats`).
+- **Run record**: `model` in `result.json` comes from the statistics the planner reports (`planner_stats`). `claims` lists each time the agent said it was done, in order: by a `finish` call or by ending its turn, the revision the gate judged, whether it passed and which classes failed, and what followed (`refused` by the gate, sent back by the `critique`, or `stopped`). Set against `verdict`, it shows how often the agent's claim was premature.
 
 ## The three enforced rules
 

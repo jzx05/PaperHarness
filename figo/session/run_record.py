@@ -34,6 +34,10 @@ class RunRecord:
     verdict: dict[str, Any] | None
     #: Times the gate sent the agent back to work.
     gate_refusals: int = 0
+    #: Each time the agent said it was done, in order (``Toolkit.claims``):
+    #: how (``finish`` or ``turn_end``), the revision judged, whether the gate
+    #: passed, and what followed (``refused``, ``critique``, ``stopped``).
+    claims: list[dict[str, Any]] = field(default_factory=list)
     #: ``baseline`` (the latest revision when the session started), ``final``
     #: (the judged one), revisions ``created`` during the session, and ``total``.
     revisions: dict[str, Any] = field(default_factory=dict)

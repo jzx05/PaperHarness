@@ -64,7 +64,12 @@ class _Toolkit(Toolkit):
         return result
 
     def verdict(self) -> Verdict:
-        return Verdict(passed=self.passed, counts={"error": 0 if self.passed else 1})
+        return Verdict(
+            passed=self.passed,
+            counts={"error": 0 if self.passed else 1},
+            revision=7,
+            classes={"layout": {"passed": self.passed}, "coverage": {"passed": True}},
+        )
 
 
 def test_docstring_and_signature_become_schema(tmp_path: Path) -> None:
@@ -146,6 +151,17 @@ def test_finish_is_refused_while_the_gate_fails_at_most_five_times(
     assert accepted.data["_finish"] is True
     assert toolkit.finish_result == {"status": "success", "summary": "done"}
     assert toolkit.before_stop() is None
+    # Each claim is kept with its verdict: five refused, then one allowed with
+    # the gate still failing; the turn that ends after it is no new claim.
+    assert [(c["via"], c["status"], c["outcome"]) for c in toolkit.claims] == [
+        ("finish", "success", "refused"), ("finish", "failure", "refused"),
+        ("finish", "stuck", "refused"), ("finish", "success", "refused"),
+        ("finish", "success", "refused"), ("finish", "success", "stopped"),
+    ]  # fmt: skip
+    first = toolkit.claims[0]
+    assert (first["revision"], first["passed"], first["failed"], first["errors"]) == (
+        7, False, ["layout"], 1,
+    )  # fmt: skip
 
 
 def test_ending_the_turn_without_finish_is_judged_too(tmp_path: Path) -> None:
@@ -153,6 +169,27 @@ def test_ending_the_turn_without_finish_is_judged_too(tmp_path: Path) -> None:
     assert "refusal 1 of 5" in toolkit.before_stop()
     toolkit.passed = True
     assert toolkit.before_stop() is None
+    assert [(c["via"], c["passed"], c["outcome"]) for c in toolkit.claims] == [
+        ("turn_end", False, "refused"),
+        ("turn_end", True, "stopped"),
+    ]
+
+
+def test_a_claim_the_critic_sends_back_is_kept_as_such(tmp_path: Path) -> None:
+    class Critical(_Toolkit):
+        notes = ["the arrow into node-b is 12 px off"]
+
+        def critique(self) -> str | None:
+            return self.notes.pop() if self.notes else None
+
+    toolkit = Critical(tmp_path)
+    reviewed = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
+    assert reviewed.data["error"]["code"] == "review"
+    toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
+    assert [(c["passed"], c["outcome"]) for c in toolkit.claims] == [
+        (True, "critique"),
+        (True, "stopped"),
+    ]
 
 
 def test_success_is_accepted_when_nothing_is_judged(tmp_path: Path) -> None:
@@ -217,6 +254,32 @@ def test_an_agent_with_hooked_file_tools_gets_no_duplicates(tmp_path: Path) -> N
         (tmp_path / "run" / "tools.json").read_text(encoding="utf-8")
     )
     assert not set(FILE_TOOLS) & {tool["name"] for tool in published}
+
+
+def test_the_run_record_keeps_every_claim(tmp_path: Path) -> None:
+    import json
+
+    from figo.planner.base import Planner, PlannerResult
+    from figo.session.history import RevisionHistory
+    from figo.session.runner import run_session
+
+    class Claimant(Planner):
+        name = "claimant"
+
+        def solve(self, *, toolkit, **kwargs) -> PlannerResult:
+            toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
+            toolkit.passed = True
+            toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
+            return PlannerResult(finish_result=toolkit.finish_result)
+
+    run_session(
+        phase="draw", workdir=tmp_path, history=RevisionHistory(tmp_path / "h"),
+        run_dir=tmp_path / "run", toolkit=_Toolkit(tmp_path, passed=False),
+        planner=Claimant(), system_prompt="s", user_message="u",
+    )  # fmt: skip
+    record = json.loads((tmp_path / "run" / "result.json").read_text(encoding="utf-8"))
+    assert [c["outcome"] for c in record["claims"]] == ["refused", "stopped"]
+    assert record["gate_refusals"] == 1 and record["verdict"]["passed"] is True
 
 
 def test_an_agent_that_keeps_stopping_is_sent_back_until_the_limit(

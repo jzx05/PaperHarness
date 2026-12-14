@@ -16,7 +16,7 @@ Figo 把 agent 和环境之间的契约收窄成一件事：**判定一律由 to
 - **不在 pi 里**：这几个命令都标了 `runs_in_pi`，在普通终端里（stdin 是 TTY）直接跑会被拒绝，提示去 pi 里用对应的斜杠命令。
 - **提问**：由用户在 pi 的对话框里回答（`BridgeAsker`）；`--no-ask` 取推荐答案（`DefaultAsker`）。
 - **看图咨询**：`PiPlanner.consultant()` 开一次性的咨询会话，扩展用 pi 当前选中的模型看图回答（修改阶段的看图检查、海报的忠实性审查）。
-- **运行记录**：`result.json` 里的 `model` 来自 planner 报告的统计（`planner_stats`）。
+- **运行记录**：`result.json` 里的 `model` 来自 planner 报告的统计（`planner_stats`）。`claims` 按顺序记下 agent 每一次说自己做完了：是调用 `finish` 还是直接结束这一轮，门槛判的是哪个修订，过没过、哪些类没过，以及之后的结果（被门槛退回 `refused`、门槛过了但被评审意见退回 `critique`、停下 `stopped`）。和 `verdict` 对照，能看出 agent 说“完成”有多少次说早了。
 
 ## 三条强制规则
 
