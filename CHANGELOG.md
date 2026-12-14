@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Figo are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). Pushing a tag `vX.Y.Z` publishes
+that version's section as a GitHub release (`.github/workflows/release.yml`),
+with the source archives Figo runs from.
+
+## [Unreleased]
+
+The first public release.
+
+### Added
+
+- `/figo-paper` in pi: a paper (arXiv ID, LaTeX project, or PDF) or an idea
+  becomes a frozen figure spec, image-model candidates, and the blueprint
+  you pick.
+- `/figo-edit`: an image is revised round by round with gpt-image models, or
+  reconstructed as an editable SVG held to the original by a hard gate, with
+  residual rounds after the gate passes; exports SVG, PDF, PNG, and draw.io.
+- `/figo-poster`: a conference poster from a paper, in a template whose look
+  is induced from the poster library.
+- The exemplar and poster libraries, labeled and analyzed by a vision model,
+  and `figo library export` to publish them as a Hugging Face or ModelScope
+  dataset.
+- `figo doctor`, `figo --version`, and the `/figo-<group>` commands in pi.
+- Engineering: ruff and pyright in CI, a test of the core without its
+  extras, branch coverage with a floor, pre-commit hooks with a secret scan,
+  Dependabot, and this release workflow.

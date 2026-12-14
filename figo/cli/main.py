@@ -22,6 +22,7 @@ import json
 import sys
 from collections.abc import Sequence
 
+from figo import __version__
 from figo.cli import catalog, output
 from figo.cli.groups import GROUPS
 from figo.utils.logging import get_logger, setup_logging
@@ -72,6 +73,7 @@ def _utf8_console() -> None:
 def build_parser() -> argparse.ArgumentParser:
     assert __doc__ is not None  # the module docstring above
     parser = argparse.ArgumentParser(prog="figo", description=__doc__.splitlines()[0])
+    parser.add_argument("--version", action="version", version=f"figo {__version__}")
     parser.add_argument("--log-level", default="INFO")
     parser.add_argument(
         "--json",

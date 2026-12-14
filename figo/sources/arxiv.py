@@ -46,7 +46,7 @@ PDF_URL = "https://arxiv.org/pdf/{id}"
 SOURCE_URL = "https://arxiv.org/e-print/{id}"
 #: arXiv's request: no more than one request every three seconds.
 MIN_INTERVAL_S = 3.0
-USER_AGENT = f"Figo/{__version__} (personal research tool)"
+USER_AGENT = f"Figo/{__version__} (+https://github.com/jzx05/PaperHarness)"
 #: Seconds to wait for a connection, and for the rest of a response.
 CONNECT_TIMEOUT_S, READ_TIMEOUT_S = 15.0, 180.0
 #: A busy arXiv answers 429 or 503; wait as it asks, a few times, then give up.

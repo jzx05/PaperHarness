@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "figo"
-version = "0.0.1"
+# The version lives in figo/__init__.py (`figo --version`, pack records).
+dynamic = ["version"]
 description = "Turn a paper or an idea into an editable SVG method figure, drawn by a coding agent in a checked environment"
 readme = { file = "README.md", content-type = "text/markdown" }
 license = "Apache-2.0"
@@ -49,7 +50,7 @@ blueprint = [
 library = ["pyarrow>=15", "pillow>=10", "numpy>=1.26"]
 # The poster's scan-to-read tiles: segno writes QR codes as PNG, no plot library.
 poster = ["segno>=1.6"]
-test = ["pytest>=8", "pytest-timeout>=2.3", "pytest-cov>=6"]
+test = ["pytest>=8", "pytest-timeout>=2.3", "pytest-cov>=6", "pytest-xdist>=3.6"]
 dev = ["figo[test]", "ruff>=0.6", "pre-commit>=3.7", "pyright[nodejs]>=1.1.414", "poethepoet>=0.37"]
 all = ["figo[render,pdf,latex,blueprint,library,poster]"]
 
@@ -63,6 +64,9 @@ figo = "figo.cli.main:main"
 
 [tool.setuptools]
 include-package-data = true
+
+[tool.setuptools.dynamic]
+version = { attr = "figo.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -160,12 +164,18 @@ exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
 
 # One entry point for the checks, run the same way locally and in CI:
 # `poe check` runs everything CI runs; `poe <task>` runs one (`poe` lists them).
+# Tests run in parallel, one browser per worker; at most 4 workers, since each
+# holds a Chromium and OCR models (8 exhausted a 7 GB machine). Plain `pytest`
+# stays serial for debugging one test.
+[tool.poe.env]
+PARALLEL = "-n auto --maxprocesses 4"
+
 [tool.poe.tasks]
 lint = { sequence = ["ruff check .", "ruff format --check ."], default_item_type = "cmd", help = "ruff lint and format check" }
 format = { sequence = ["ruff check --fix .", "ruff format ."], default_item_type = "cmd", help = "apply ruff fixes and formatting" }
 typecheck = { cmd = "pyright", help = "pyright on figo/" }
-test = { cmd = "pytest tests/unit_tests", help = "offline unit tests" }
-e2e = { cmd = "pytest tests/e2e_tests", help = "pi and browser end-to-end tests" }
+test = { cmd = "pytest tests/unit_tests $PARALLEL", help = "offline unit tests" }
+e2e = { cmd = "pytest tests/e2e_tests $PARALLEL", help = "pi and browser end-to-end tests" }
 core = { cmd = "pytest tests/unit_tests/figo/test_core_imports.py", help = "the core imports without the extras" }
 pi = { sequence = ["npm --prefix pi run check", "npm --prefix pi test"], default_item_type = "cmd", help = "the pi extension's typecheck and tests" }
 hooks = { cmd = "pre-commit run --all-files", help = "every pre-commit hook on every file" }
@@ -174,4 +184,4 @@ check = { sequence = ["lint", "typecheck", "core", "test", "e2e", "pi"], help = 
 [tool.poe.tasks.cov]
 help = "unit and end-to-end tests with line and branch coverage of figo/"
 # pytest-cov combines the subprocesses' data itself.
-cmd = "pytest tests/unit_tests tests/e2e_tests --cov --cov-report=term --cov-report=xml"
+cmd = "pytest tests/unit_tests tests/e2e_tests $PARALLEL --cov --cov-report=term --cov-report=xml"

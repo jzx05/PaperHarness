@@ -1,82 +1,136 @@
-# 开发指南
+# Contributing to Figo
 
-Figo 以 [Apache License 2.0](LICENSE) 开源。本文是开发约定，项目定位和各项决策见 [docs/design.md](docs/design.md)。
+English | [简体中文](CONTRIBUTING.zh-CN.md)
 
-## 环境
+Figo is open source under the [Apache License 2.0](LICENSE). This guide
+covers how to set up, the conventions the code follows, and the checks a
+change must pass. [docs/design.md](docs/design.md) (in Chinese) records why
+Figo is built the way it is.
 
-目标平台是 Linux（用户的项目在中文路径 `科研项目` 下）。
+## Setup
+
+Linux is the target platform, and paths may contain non-ASCII characters
+(the author's projects live under `科研项目`). Python 3.12 or newer.
 
 ```bash
-uv sync --frozen --all-extras                # figo、全部 extra 和开发工具，版本由 uv.lock 锁定
-.venv/bin/playwright install chromium
-npm ci --prefix pi                           # pi 扩展的类型检查和测试
+uv sync --frozen --all-extras          # figo, every extra, and the dev tools, as uv.lock pins them
+.venv/bin/playwright install chromium  # the browser that renders and measures
+npm ci --prefix pi                     # the pi extension's typecheck and tests
 .venv/bin/pre-commit install
 ```
 
-常用命令都是 [Poe the Poet](https://poethepoet.natn.io/) 任务，定义在 `pyproject.toml` 的 `[tool.poe.tasks]`，CI 跑的也是这些任务（`.venv/bin/poe` 列出全部）：
+Every check is a [Poe the Poet](https://poethepoet.natn.io/) task in
+`pyproject.toml` (`[tool.poe.tasks]`); CI runs the same tasks, and
+`.venv/bin/poe` lists them:
 
-| 任务 | 做什么 |
+| Task | What it does |
 |---|---|
-| `poe check` | CI 跑的全部检查，依次是下面各项 |
-| `poe lint` / `poe format` | ruff 检查 / 自动修复和格式化 |
-| `poe typecheck` | pyright（basic）检查 `figo/` |
-| `poe core` | 屏蔽全部 extra 后，每个模块都能导入、每个 `--help` 都能生成 |
-| `poe test` / `poe e2e` | 单元测试 / 端到端测试 |
-| `poe cov` | 带分支覆盖率跑全部测试，写 `coverage.xml`；低于 `fail_under`（85%）即失败，门槛只升不降 |
-| `poe pi` | pi 扩展的 tsc 和测试 |
-| `poe hooks` | 对全部文件跑一遍 pre-commit |
+| `poe check` | Everything CI runs, in order: the tasks below |
+| `poe lint` / `poe format` | ruff's checks / ruff's fixes and formatting |
+| `poe typecheck` | pyright on `figo/` |
+| `poe core` | With every extra blocked, each module imports and each `--help` builds |
+| `poe test` / `poe e2e` | Unit tests / end-to-end tests, in parallel |
+| `poe cov` | All tests with branch coverage into `coverage.xml`; below the `fail_under` floor (85%) it fails, and the floor only goes up |
+| `poe pi` | The pi extension's tsc and tests |
+| `poe hooks` | Every pre-commit hook on every file |
 
-pre-commit 的 gitleaks 和 actionlint 首次安装时要从源码编译 Go 程序。访问不了 `proxy.golang.org` 的网络先设 `export GOPROXY=https://goproxy.cn,direct`。
+The first install of the gitleaks and actionlint hooks builds them from Go
+sources; behind a network that cannot reach `proxy.golang.org`, set
+`export GOPROXY=https://goproxy.cn,direct` first.
 
-浏览器用 Playwright 自带的 Chromium，不依赖系统浏览器。Python 最低要求 3.12。
+## Conventions
 
-## 开发约定
+- **Focused changes.** Features, refactors, and repository-wide cleanups go
+  in separate commits.
+- **Lean and readable.** One job per module, plain names, direct control
+  flow, no options for imagined needs. Delete what the design no longer
+  needs instead of keeping it behind a flag.
+- **Code where it belongs.** What only the method figure needs lives in
+  `figo/figure/`; what is shared lives in the `figo/` module whose job it
+  is. Check every caller and subclass before changing a shared interface.
+- **Modules named by role.** The task packages (`figure`, `edit`, `poster`)
+  name modules after one table, in [AGENTS.md](AGENTS.md) under "Module
+  names": `pack.py` (the state directory), `spec.py` / `plan.py` (the frozen
+  input), `compile.py`, `measure.py`, `gate.py` (the findings that decide
+  pass or fail), `toolkit.py` and `<phase>_tools.py`, `prompts.py`,
+  `session.py`, `pipeline.py`, `rounds.py`, `report.py` / `feedback.py`.
+  A role has one name: a `checks.py` is a `gate.py`.
+- **Optional dependencies at their use sites.** Playwright, PyMuPDF, and
+  the other extras are imported inside the functions that use them, so
+  `import figo` and `--help` work on a bare install (`poe core` checks it).
+- **Linux first.**
+  - Read and write text as UTF-8 explicitly, use `pathlib`, and support
+    non-ASCII paths.
+  - Prefer pip-installable packages and Playwright's Chromium. A system
+    program that is truly needed (TeX Live) goes in the `Dockerfile`, is
+    called only where it is used, and when missing fails with a clear error
+    or is skipped and named in the report. Don't add one a pip package
+    covers (PyMuPDF replaces poppler's `pdfinfo`, `pdftoppm`, `pdftotext`).
+- **Product text is English**: questions, reports, prompts, and text in
+  figures. `docs/` is written in Chinese; the READMEs and this guide have an
+  English and a Chinese version, kept in step.
+- **Data stays compatible.** Pack layouts and the fields of `pack.json`,
+  `revisions.json`, and `result.json` belong to existing packs; a change
+  says what it affects and how to migrate.
+- **Tests come with the change.**
+  - Tests are offline: no network, no model. Model output comes from the
+    replay planner in `tests/unit_tests/fake_planner.py`, a stub, or
+    httpx's `MockTransport`.
+  - Measurements use the browser, as real runs do. Whole-pipeline tests
+    live in `tests/unit_tests/`; those that need an external agent runtime
+    (pi) live in `tests/e2e_tests/`.
+- **Style.**
+  - Ruff formats and lints. The lint rules enforce several conventions:
+    explicit encodings (`PLW1514`), `pathlib` (`PTH`), no `print` outside
+    the CLI (`T20`), and no module-level import of an extra (`TID253`,
+    whose list is also what `poe core` blocks).
+  - Public APIs have type annotations and Google-style docstrings.
+  - Comment important code in English: protocols, concurrency, units and
+    coordinate systems, thresholds, and branches whose reason is not
+    obvious. Say why and what must hold; don't narrate the code.
+  - Runtime messages go through the project logger, not `print`.
+- **Prompts and tool descriptions** are short, model-facing, and name only
+  tools the toolkit registers.
 
-- **改动聚焦**：功能、重构、全仓清理分开提交。
-- **精简可读**：一个模块只做一件事，命名直白，控制流直接，不为假想的需求加选项。设计不再需要的代码直接删掉，不留开关。
-- **代码放对位置**：方法图专属的放在 `figo/figure/`，通用的放在 `figo/` 下职责匹配的模块。修改共享接口前，先检查所有调用方和子类。
-- **按角色命名模块**：三个任务包（`figure`、`edit`、`poster`）的名字都按角色来，一张表在 [AGENTS.md](AGENTS.md) 的「Module names」：`pack.py`（状态目录和读写）、`spec.py` / `plan.py`（冻结的输入）、`compile.py`（确定性的输入到产物）、`measure.py`（测量）、`gate.py`（决定过不过的发现）、`toolkit.py` 和 `<阶段>_tools.py`（agent 的工具）、`prompts.py`（提示词）、`session.py`（一个 agent 阶段的运行）、`pipeline.py`（不是单个 agent 会话的流程）、`rounds.py`（用户的多轮）、`report.py` / `feedback.py`（事后给人看 / 回给 agent 的），只做一样东西的阶段模块按那样东西命名（`blueprint.py`、`crops.py`）。一个包有多个阶段就按阶段拆子包（`edit/revise/`、`edit/reconstruct/`），共用的留在根上。同一个角色不留第二个名字：`checks.py` 就是 `gate.py`，`spec_toolkit.py` 就是 `spec_tools.py`。
-- **可选依赖在使用处导入**：Playwright、PyMuPDF 都在用到的地方导入，保证 `import figo` 和 `--help` 在只装核心依赖时也能工作。
-- **Linux 优先**：
-  - 文本文件一律显式用 UTF-8 读写，路径用 `pathlib`，并支持中文路径。
-  - 优先用 pip 能装的库和 Playwright 自带的 Chromium。确实需要的系统程序（TeX Live 等）装进 `Dockerfile`，只在用到的地方调用，缺失时给出明确的错误，或者跳过并写进报告；pip 包能替代的不引入（PyMuPDF 替代 poppler 的 `pdfinfo`、`pdftoppm`、`pdftotext`）。
-- **英文产品文本**：意图问题、报告、提示词和图里的文字都用英文；`docs/` 用中文；README 有英文版（`README.md`）和中文版（`README.zh-CN.md`），改一个就同步另一个。
-- **保持数据兼容**：素材包布局、`pack.json`、`revisions.json`、`result.json` 的字段，是已有素材包和记录的一部分。需要改动时，说明影响和迁移方式。
-- **测试随改动提交**：
-  - 测试必须离线：不联网、不调模型。需要模型输出时，用 `tests/unit_tests/fake_planner.py` 的回放 planner、桩或 httpx 的 `MockTransport` 代替。
-  - 测量一律用浏览器（和正式运行一样）；整条链路的流程测试放在 `tests/unit_tests/`，需要外部 agent 运行时的放在 `tests/e2e_tests/`。
-- **代码风格**：
-  - Ruff 负责格式和 lint。
-  - 公共 API 写类型注解和 Google 风格 docstring。
-  - 重要代码写英文注释：协议、并发、单位和坐标系、阈值，以及原因不直观的分支。注释讲为什么、有什么约束，不复述代码；琐碎的代码不加。
-  - 运行时信息用项目 logger，不用 `print`（CLI 输出结果除外）。
-- **prompt 和工具描述**：面向模型、简短，和实际注册的工具保持一致。
-
-## 提交前检查
+## Before a pull request
 
 ```bash
 .venv/bin/poe check
 ```
 
-CI（`.github/workflows/ci.yml`）在每个 PR 和推到 `main` 时运行：
+CI (`.github/workflows/ci.yml`) runs on every pull request and every push
+to `main`:
 
-- **Lint and types**：pre-commit 的全部 hook（ruff、空白、大文件、私钥、workflow），以及 pyright。
-- **Core without extras**：只装核心依赖，跑 `figo --help` 和 `poe core`。
-- **Tests**：Python 3.12 和 3.14 各跑一遍单元测试和端到端测试，带覆盖率，摘要写进运行页面。
-- **pi extension**：tsc 和 node 测试。
-- **Secret scan**：gitleaks 扫描全部提交历史。审过的误报记在 `.gitleaksignore`。
+- **Lint and types**: every pre-commit hook (ruff, whitespace, large files,
+  private keys, workflows) and pyright.
+- **Core without extras**: a bare install runs `figo --help` and `poe core`,
+  and the built wheel runs from a clean environment.
+- **Tests**: unit and end-to-end tests on Python 3.12, 3.13, and 3.14, with
+  coverage summarized on the run page.
+- **pi extension**: tsc and node tests.
+- **Secret scan**: gitleaks over the whole history; reviewed false positives
+  are listed in `.gitleaksignore`.
 
-lint 规则把下面几条约定交给机器检查（`pyproject.toml` 的 `[tool.ruff.lint]`）：显式 encoding（`PLW1514`）、用 `pathlib`（`PTH`）、不用 `print`（`T20`，CLI 输出除外），以及可选依赖不在模块顶层导入（`TID253`）。最后一条的包名列表也是 `poe core` 屏蔽的列表。
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+`<type>(<scope>): <description>`, e.g. `feat(canvas): add label collision check`.
+Add what users will notice to `CHANGELOG.md` under `Unreleased`.
 
-## 分支与提交
+## Releases
 
-- 每个里程碑演示通过、经确认后提交一次（M0 在 `v1`，M1 起提交到 `main`）；推送前先确认。
-- 提交信息使用 [Conventional Commits](https://www.conventionalcommits.org/)：`<type>(<scope>): <description>`，例如 `feat(canvas): add label collision check`、`fix(planner): pass relay settings to the SDK`。
+Bump `__version__` in `figo/__init__.py`, move CHANGELOG's `Unreleased` items under
+the new version, commit, then push a tag: `git tag v0.1.0 && git push origin v0.1.0`.
+The release workflow checks that the tag names the version and publishes a
+GitHub release with that version's notes; GitHub attaches the source
+archives, which is how Figo is installed (it runs from a checkout).
 
-## 红线
+## Never
 
-- 不为了通过检查而削弱或删除失败的测试。
-- 不提交、不打印、不记录任何 key 或 token，包括中转站和 CommonStack 的。
-- 不提交运行产物（`runs/`、`workspaces/`、素材包）、论文源码、数据集下载的文件和模型输出的大文件。
-- CI 不依赖模型服务和付费服务。浏览器是必需的：CI 在 ubuntu 上用 `playwright install chromium --with-deps` 装好 Chromium，跑全部测试。
-- 不加 `# type: ignore` 或整文件的检查豁免。第三方库类型不全时，用 `typing.cast` 或带规则名的 `# pyright: ignore[rule]`，并写明原因。
+- Weaken or delete a failing test to make a change pass.
+- Commit, print, or log a key or token, including relay keys. Keys live only
+  in `config.toml` and `~/.pi/agent/models.json`, both outside git.
+- Commit run outputs (`runs/`, packs), paper sources, downloads, or large
+  model outputs.
+- Make CI depend on a model or paid service.
+- Add a bare `# type: ignore` or a file-wide suppression. When a third-party
+  library's types fall short, use `typing.cast` or a rule-named
+  `# pyright: ignore[rule]` with the reason.
