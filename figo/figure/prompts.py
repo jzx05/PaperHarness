@@ -466,10 +466,10 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
             "the contract agrees with them and adds only what this set shows beyond "
             "them. When they fix the palette, your palette stays in the pack and "
             "the image model takes its hues from the preferences.",
-            "The image rules fix a white canvas with white region interiors, flat "
-            "fills, and straight or right-angle arrows; `induce_style` refuses a "
-            "trait that asks for a tinted region, a shadow, a gradient fill, a 3D "
-            "block, a glossy or glowing finish, or a curved arrow.",
+            "The image rules fix flat fills, square corners, and straight or "
+            "right-angle arrows; `induce_style` refuses a trait that asks for a "
+            "shadow, a gradient fill, a 3D block, a glossy or glowing finish, a "
+            "rounded corner, or a curved arrow.",
             "Web: when the library has no set for a direction, `web_search` and "
             "`web_fetch` show how other papers draw that layout. A trait still "
             "cites only the library figures in the set.",

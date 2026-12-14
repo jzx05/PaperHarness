@@ -156,13 +156,15 @@ def test_the_excluded_looks_name_a_finish_not_a_topic() -> None:
     from figo.figure.style import look_violations
 
     asked = look_violations(
-        "a tinted band, soft drop shadows, a 3D block, a glowing card, "
+        "soft drop shadows, a 3D block, a glowing card, "
         "a curved arrow back to the planner, and rounded cards"
     )
     assert [item.split(" (")[0] for item in asked] == [
-        "a tinted region", "a shadow", "a 3D block",
+        "a shadow", "a 3D block",
         "a glossy or glowing finish", "a curved arrow", "rounded corners",
     ]  # fmt: skip
+    # A region's fill is the style's to decide.
+    assert look_violations("each stage sits in a pale tinted band") == []
     # Content that shares a word with a look is not a look.
     assert (
         look_violations(

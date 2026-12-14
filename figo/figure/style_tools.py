@@ -85,8 +85,8 @@ def _set_problems(item: Induction, allowed: Mapping[str, Exemplar]) -> list[str]
         if found := look_violations(text):
             problems.append(
                 f"{name}: asks for {', '.join(found)}, which the figure excludes "
-                "(white region interiors, flat fills, square corners, "
-                "straight or right-angle arrows). Rewrite it without that look, or drop it."
+                "(flat fills, square corners, straight or right-angle arrows). "
+                "Rewrite it without that look, or drop it."
             )
     return problems
 

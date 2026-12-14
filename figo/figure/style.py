@@ -49,7 +49,6 @@ REFERENCE_PROMPT = (
 #: also names content: "gradients" alone is a training signal, "3D" alone may be
 #: a point cloud.
 EXCLUDED_LOOKS = {
-    "a tinted region": r"\btint(?:s|ed)?\b",
     "a shadow": r"\bshadows?\b",
     "a gradient fill": (
         r"\b(?:soft|subtle|light|smooth|linear|radial|colou?r) gradients?\b"

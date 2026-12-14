@@ -97,9 +97,8 @@ def image_prompt_problems(spec: FigureSpec) -> list[str]:
         if found := look_violations(prompt):
             problems.append(
                 f"image prompt {number} asks for {', '.join(found)}; the image "
-                "rules keep regions white, fills flat, corners square, and arrows "
-                "straight or right-angled. Describe what each part is drawn as, "
-                "not its finish"
+                "rules keep fills flat, corners square, and arrows straight or "
+                "right-angled. Describe what each part is drawn as, not its finish"
             )
         for text in LABELLED.findall(prompt):
             said = words(text)
