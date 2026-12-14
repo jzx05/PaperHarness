@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from figo.cli.output import fields, show
+from figo.utils.extras import POSTER_RUN, require
 from figo.utils.logging import setup_logging
 
 HELP: dict[str, str] = {}
@@ -54,6 +55,7 @@ def _new(args: argparse.Namespace) -> int:
     from figo.planner.pi import connect
     from figo.poster.pipeline import create_pack
 
+    require(POSTER_RUN, "a poster run")
     # The bridge is open before the pack exists, so preparing the paper shows
     # its steps in pi instead of sitting at "preparing the paper".
     bridge = connect()
@@ -64,6 +66,7 @@ def _new(args: argparse.Namespace) -> int:
 def _resume(args: argparse.Namespace) -> int:
     from figo.poster.pack import PosterPack
 
+    require(POSTER_RUN, "a poster run")
     return _run(args, PosterPack.open(args.pack))
 
 
