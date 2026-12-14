@@ -74,6 +74,8 @@ sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation font
 cp figo/config.example.toml config.toml && .venv/bin/figo doctor
 ```
 
+真实运行需要全部 extra：用 pip 装就是 `pip install 'figo[all]'`。`figo new`、`resume`、`edit` 和 `poster` 在花钱之前先检查，缺哪个就报哪个；`figo doctor` 也会列出来。
+
 pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册扩展（见 [docs/pi.md](docs/pi.md)）。
 
 ## 画一张图

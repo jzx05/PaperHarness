@@ -15,6 +15,8 @@ npm ci --prefix pi                           # pi 扩展的类型检查和测试
 .venv/bin/pre-commit install
 ```
 
+始终装全部 extra：真实运行需要 `figo[all]`，而仓库的 `.venv` 和从这里启动的 pi 共用，少带 extra 的 `uv sync` 会弄坏正在跑的任务。同步时一律加 `--all-extras`。
+
 常用命令都是 [Poe the Poet](https://poethepoet.natn.io/) 任务，定义在 `pyproject.toml` 的 `[tool.poe.tasks]`，CI 跑的也是这些任务（`.venv/bin/poe` 列出全部）：
 
 | 任务 | 做什么 |

@@ -106,6 +106,7 @@ pi (TUI, pi/figo/index.ts)                 figo (Python child process)
   - the `context` hook keeps only the messages from after this phase started;
   - `before_agent_start` swaps in this phase's system prompt as a whole-block replacement, so the user's own AGENTS.md and skills cannot leak in;
   - `setActiveTools` exposes only this phase's tools plus pi's own `read`, `ls`, `find`, `grep`, `write`, `edit`. The spec and style phases additionally open figo's `web_search`/`web_fetch` (downloads land in `notes/web/`, `web-research` skill) and the user's configured MCP search tools (`mcp__*`); the spec phase also opens `bash` by default (since 2026-11-29, `AgentOptions.planner_for`). `bash` does not go through `guard`; the frozen spec is covered by its hash instead. Other phases still need `--allow-bash`.
+  - the session request carries `python_bin`, the folder of the Python running figo; for the length of the phase the extension puts it first on pi's `PATH` (`pi/figo/python-path.ts`), so the agent's `python` is figo's, with figo's libraries, whatever the user's own Python is.
 - **Three enforced rules**, see [agents.md](agents.md):
 
 | Rule | pi event | figo |
