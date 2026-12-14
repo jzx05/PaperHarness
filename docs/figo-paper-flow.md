@@ -54,7 +54,7 @@ The two agent sessions (spec, style) are each one `run_session` (`figo/session/r
 
 A project root (holding `project.json`, no `pack.json`) is not a resume input for `/figo-paper`; once the blueprint is done, use `/figo-edit <project>`. Add a second figure with `/figo-paper packs/paper/<project> --figure "name"`, which reuses the project root's paper and `extracted/`. Selectors such as `/figo-status` and `/figo-view` use `choosePack`, which accepts a project root and moves to its current figure.
 
-The figo binary is looked up in this order: the `FIGO_BIN` environment variable, `.venv/bin/figo`, then `figo` on PATH. pi is pinned at 1.6.0, and `figo doctor` checks the version.
+The figo binary is looked up in this order: the `FIGO_BIN` environment variable, `.venv/bin/figo`, then `figo` on PATH. pi is pinned at 1.10.0, and `figo doctor` checks the version.
 
 pi's events and what they do:
 
@@ -167,7 +167,7 @@ Old-format `packs/<YYYYMMDD>-<slug>/` still read. The drawing session (`pipeline
 
 | Dependency | Where it is used | How it is installed |
 | --- | --- | --- |
-| pi 1.6.0 | The front end, the planning model | npm under `pi/` |
+| pi 1.10.0 | The front end, the planning model | npm under `pi/` |
 | Playwright + Chromium | LaTeX figure rendering; `/figo-edit`'s rendering and PDF | `render` extra |
 | PyMuPDF, pymupdf4llm | PDF text, page images, masking | `pdf` extra |
 | pylatexenc | Reading LaTeX projects | `latex` extra |

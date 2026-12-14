@@ -12,7 +12,7 @@
 # (pi/models.example.json is a template).
 #
 # Pinned to what the author's machine runs (2026-11-22): Python 3.14,
-# uv 0.13.0, Node 24, pi 1.6.0 (docker/pi holds its installer's lockfile),
+# uv 0.13.0, Node 24, pi 1.10.0 (docker/pi holds its installer's lockfile),
 # Debian bookworm's TeX Live (2022), and the Python packages in uv.lock.
 
 FROM node:24-bookworm-slim AS node

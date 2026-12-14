@@ -72,7 +72,7 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
    so say so if it skipped. Extend the fake model's script for new behavior.
 4. Ask the user to check it in a live pi: `/reload`, then `/figo-paper` on a
    small idea (or a resumed pack) to see dialogs, pictures, and the status
-   line. Tested with pi 1.6.0;
+   line. Tested with pi 1.10.0;
    `figo doctor` reports the installed version.
 5. Update `docs/pi.md` (Chinese) when commands, keys, or the protocol change,
    then follow [verify-change](../verify-change/SKILL.md).
