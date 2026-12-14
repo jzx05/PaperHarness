@@ -26,6 +26,5 @@ fits methods in distinct phases.
 
 ## Tracing it
 
-- A relation between two neighboring panels with no drawn arrow is
-  `implied` `by: "adjacent"`; one between a panel and a part inside it is
-  `by: "group"`.
+- Panels that follow each other without a drawn arrow get none: trace only
+  the arrows the blueprint draws.

@@ -305,14 +305,14 @@ def test_a_blueprint_region_is_placed_as_a_known_picture(
 ) -> None:
     import json
 
-    from figo.figure.pipeline import ensure_source
+    from figo.figure.pipeline import CANVAS_WIDTH, start_source
     from figo.figure.spec import FigureSpec
     from tests.unit_tests.helpers import DEMO_DIR, prepare_blueprint
 
     spec = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
     pack = make_pack(spec)
     prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(spec))
+    start_source(pack, FigureSpec.model_validate(spec).canvas(CANVAS_WIDTH))
     pack.layout_path.write_text(
         (DEMO_DIR / "layout.json").read_text(encoding="utf-8"), encoding="utf-8"
     )

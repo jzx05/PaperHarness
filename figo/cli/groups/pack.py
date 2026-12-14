@@ -131,16 +131,19 @@ def _export(args: argparse.Namespace) -> int:
 
 def _check(args: argparse.Namespace) -> int:
     from figo.canvas.render import open_renderer
-    from figo.figure import pipeline
-    from figo.figure.spec import load_spec
+    from figo.edit.reconstruct import session as reconstruct
 
     pack = resolve_pack(args.pack)
     if not pack.source_path.is_file():
         raise FileNotFoundError(f"{pack.root.name} has no figure.svg yet")
-    spec = load_spec(pack.spec_path) if pack.spec_frozen else None
+    if not pack.meta.get("target"):
+        raise ValueError(
+            f"{pack.root.name} is not a reconstruction: only a figure held to its "
+            "original (/figo-edit) has a gate to check"
+        )
     with open_renderer() as renderer:
         # Opening the toolkit records the current source as a revision if it changed.
-        toolkit = pipeline.figure_toolkit(pack, spec, renderer)
+        toolkit = reconstruct.toolkit_for(pack, renderer)
         try:
             verdict = toolkit.final_verdict()
         finally:

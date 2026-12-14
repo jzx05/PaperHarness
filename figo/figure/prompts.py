@@ -508,7 +508,6 @@ LAYOUT_EXAMPLE = {
          "points": [[1560, 430], [1700, 430], [1700, 700]],
          "label_box": [1710, 540, 180, 40]},
     ],
-    "implied": [{"source": "group-encoding", "target": "node-encoder", "by": "group"}],
     "labels": [{"id": "label-panel-a", "text": "(a) Training", "box": [40, 40, 300, 50]}],
     "illustrations": [{"id": "illus-photo", "box": [70, 360, 200, 140],
                        "inside": "node-image"}],

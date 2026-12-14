@@ -1,7 +1,7 @@
 """Crops of the blueprint, cleaned of what the figure draws on its own.
 
 A crop is the blueprint's picture as is, but some of what lies in it the SVG
-draws itself: the spec's text (as editable text) and the arrows (as paths).
+draws itself: the text it writes (as editable text) and the arrows (as paths).
 Left in the crop they would show twice, a little apart. :func:`clean`
 removes them and fills the holes from the pixels around them
 (``cv2.inpaint``), so a gradient or a texture under a label stays whole

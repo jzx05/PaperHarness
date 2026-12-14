@@ -81,7 +81,7 @@ def toolkit_for(
     scale = Scale.of(size, canvas_of(size))
     lines = [(line.text, scale.box(line.box)) for line in targets(pack)]
     toolkit = FigureToolkit(
-        pack=pack, renderer=renderer, spec=None, paper=None,
+        pack=pack, renderer=renderer, paper=None,
         trace_path=trace_path, events=events, checks=CHECKS,
         check_context=ReconstructContext(base_dir=pack.root, lines=lines),
         critic=Residual(pack, canvas_of(size)),

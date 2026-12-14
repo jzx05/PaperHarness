@@ -98,9 +98,9 @@ packs/
 | `Toolkit.stop_decision` | `finish` 和 Stop hook 共用的放行判断：门槛没过就打回并计数，满五次后放行 |
 | `Toolkit.guard_edit` / `guard_read` / `after_edit` / `before_stop` | 三个 hook 调用的入口；harness 自己的文件工具走同一套路径规则 |
 | `FigureToolkit.capture` | 解析、渲染、测量、检查，再记一个版本；工具调用和 PostToolUse hook 都会触发 |
-| `FigureToolkit.verdict` | 硬门槛：场景检查（含规格覆盖和尺寸）、规格是否被改过、打印 PDF 的导出检查 |
+| `FigureToolkit.verdict` | 硬门槛：任务给定的检查（重建：场景检查加忠实检查）、冻结文件是否被改过、图片出处、打印 PDF 的导出检查 |
 | `FigureSpec` | 组件、关系、分组、阅读方向、宽高比、出处、草图差异、每个版式方向一条生图提示词；pydantic 严格校验 |
-| `Layout` | 蓝本像素坐标里的节点、分组、边、文字、插画；`submit_layout` 对照规格校验后冻结，编译成初版 SVG |
+| `Layout` | 蓝本像素坐标里的节点、分组、边、文字、插画；`submit_layout` 校验（框和点在图内、引用存在、箭头不穿图片）后冻结，编译成初版 SVG |
 | `Planner.solve` | 驱动 agent 直到它结束会话；finish 一律以 `toolkit.finish_result` 为准；不设轮数、时长、花费上限 |
 
 ## 扩展入口

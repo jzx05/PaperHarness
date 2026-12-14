@@ -33,8 +33,9 @@ left"), then each stage on it in order, then what crosses it.
 
 ## Tracing it
 
-- A loop's closing arrow is an edge with `curve: true`, carrying the spec's
-  feedback relation.
+- A loop's closing arrow is one edge along its whole route, every bend in
+  `points` (`curve: true` where it bends smoothly); its label, if drawn, in
+  `label_box`.
 - Mirrored branches are two groups, one per branch, with the merging module
   outside both.
-- A hub's spokes are edges, one per relation the spec has with the hub.
+- A hub's spokes are edges, one per arrow drawn to or from the hub.

@@ -27,7 +27,7 @@ method with two modes, or parallel paths that share modules.
 
 ## Tracing it
 
-- A spec component drawn in two bands is one component: trace the copy its
-  relations attach to as the node and the other as an `extra`.
+- A module drawn in both bands is two nodes, one per band, each with its own
+  id and the arrows that attach to it.
 - Band separators are lines without heads; they are part of the bands'
   look, so the edges list holds only arrows.

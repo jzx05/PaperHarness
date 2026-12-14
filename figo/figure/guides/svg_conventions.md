@@ -1,14 +1,14 @@
 # SVG conventions for Figo figures
 
 The harness reads structure from these annotations. Following them makes the
-figure checkable (coverage of the spec, overlaps, overflow, arrow anchoring,
+figure checkable (fidelity to the original, overlaps, overflow, arrow anchoring,
 crossings), diffable across edits, and editable by hand later. `submit_layout`
 compiles a first `figure.svg` that already follows them; keep them as you edit.
 
 ## Canvas
 
 - Root: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 W H" width="W" height="H">`.
-  The starting `figure.svg` already has the size the spec asks for; keep it.
+  The starting `figure.svg` already has the original's proportions; keep them.
 - All content stays inside `0..W` x `0..H`. Coordinates below are canvas units.
 - The layout follows the blueprint, margins included; moving objects away from
   it draws a warning, which is fine when it clears a gate error.
@@ -29,17 +29,17 @@ compiles a first `figure.svg` that already follows them; keep them as you edit.
 
 | Role | Markup | Notes |
 | --- | --- | --- |
-| node | `<g id="node-x" ph-role="node" ph-label="X">` | One per spec component, with the component's `id` and `label`. First child is the frame shape (`rect`, `ellipse`, `circle`, `polygon`, `path`), then text and icons. Mark a different frame with `ph-frame`. |
-| edge | `<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b">` | One per spec relation, from its `source` to its `target` (component, group, or extra ids; a module and the parts its inset shows stand for each other). One `path`, `line`, or `polyline` that starts on the source frame boundary and ends on the target frame boundary. |
-| group | `<g id="group-x" ph-role="group">` | One per spec group: a background frame first, then the members the frozen layout puts in it. |
-| extra | `<g id="extra-x" ph-role="extra">` | A box the blueprint draws that the spec has no component for; its frame first. Checked like a node for overlap, overflow, and crossings. |
-| extra-edge | `<g id="edge-x" ph-role="extra-edge" ph-from=... ph-to=...>` | An arrow or callout the blueprint draws that stands for no spec relation. Checked like an edge for its geometry. |
+| node | `<g id="node-x" ph-role="node" ph-label="X">` | One per component the blueprint draws, with its `id` and its name in `ph-label`. First child is the frame shape (`rect`, `ellipse`, `circle`, `polygon`, `path`), then text and icons. Mark a different frame with `ph-frame`. |
+| edge | `<g id="edge-a-b" ph-role="edge" ph-from="node-a" ph-to="node-b">` | One per arrow the blueprint draws, from its `source` to its `target` (node, group, or extra ids). One `path`, `line`, or `polyline` that starts on the source frame boundary and ends on the target frame boundary. |
+| group | `<g id="group-x" ph-role="group">` | One per frame around several components: a background frame first, then the members the frozen layout puts in it. |
+| extra | `<g id="extra-x" ph-role="extra">` | A box the blueprint draws beyond the flow's components; its frame first. Checked like a node for overlap, overflow, and crossings. |
+| extra-edge | `<g id="edge-x" ph-role="extra-edge" ph-from=... ph-to=...>` | A callout line that points at something rather than carrying the flow. Checked like an edge for its geometry. |
 | label | `<g id="label-x" ph-role="label">` or `<text id=... ph-role="label">` | Captions, stage names, annotations. A node's name set outside its box is a label the node owns (`ph-owner`); it need not fit the frame. |
 | legend | `ph-role="legend"` | Legend block; its text must fit its frame. |
 | title | `ph-role="title"` | The figure's title, or a group's title (owned by the group); a title may sit on or above its group's border. |
 
-- `ph-label` carries the spec label exactly. The visible text may be
-  shorter, split across lines, or absent where an icon or shape says enough.
+- `ph-label` carries the node's name. The visible text may be split across
+  lines, or absent where an icon or shape says enough.
 - A frame shape with a shadow behind it carries `ph-frame`.
 
 ## Layers
@@ -54,13 +54,11 @@ labels, and formulas. Each `<text>` (or label group, or formula) names the
 object it belongs to with `ph-owner="<id>"`; the checks treat it as inside
 that object, so a node's text must fit the node's frame. Keep new text there
 too, with its `ph-owner`.
-- Nodes that are not in the spec draw a warning; add them only to illustrate
-  a spec component.
 
 ## IDs
 
 - Every element with `ph-role` needs a unique `id`.
-- Nodes and groups use the ids the spec gives them. Name edges and labels
+- Nodes and groups use the ids the layout gives them. Name edges and labels
   descriptively: `edge-encoder-fusion`, `label-stage-1`. Never renumber IDs
   when editing; edits and diffs rely on them.
 
@@ -74,12 +72,11 @@ too, with its `ph-owner`.
 - Formulas: `place_formulas` typesets each formula as a nested `<svg>` sized
   for text of its `font_size`, so its strokes scale with the letters and it
   matches the labels, and writes it into the text layer with `ph-owner` set
-  to `into` (the component's node). Place them all in one call after the shapes and
+  to `into` (the node it belongs to). Place them all in one call after the shapes and
   words; never copy fragments by hand. To move one, place it again with new
   `x` and `y` (the result's `width` and `height` tell you how much room it
-  takes). Do not edit its paths or ids: the gate finds the formula by its
-  ids, so a formula drawn with `<text>` or `<tspan>` does not count. Keep the
-  label's words as `<text>` beside it.
+  takes). Do not edit its paths or ids. Keep the label's words as `<text>`
+  beside it.
 - Give every `<text>` an explicit `font-size`: the size the blueprint shows,
   which the compiled figure already carries. There is no minimum.
 - Use `text-anchor="middle"` and `dominant-baseline="middle"` to center labels

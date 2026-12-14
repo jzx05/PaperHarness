@@ -28,9 +28,8 @@ from tests.unit_tests.helpers import DEMO_DIR
 
 
 def layout(**changes) -> dict:
-    """The demo's layout as a reconstruction writes it: no implied relations."""
+    """The demo's layout, as a reconstruction writes it."""
     value = json.loads((DEMO_DIR / "layout.json").read_text(encoding="utf-8"))
-    value["implied"] = []
     return {**value, **changes}
 
 

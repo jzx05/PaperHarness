@@ -13,9 +13,10 @@ from typing import Any
 
 import pytest
 
+from figo.canvas.checks import SCENE_CHECKS
+from figo.figure.gate import FigureContext
 from figo.figure.pack import FigureOptions, Pack
 from figo.figure.pipeline import create_pack
-from figo.figure.spec import FigureSpec
 from figo.figure.toolkit import FigureToolkit
 from tests.unit_tests.fake_planner import FakeBridge, FakePlanner
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, spec_data
@@ -95,10 +96,12 @@ def make_pack(tmp_path: Path) -> Callable[..., Pack]:
 
 @pytest.fixture
 def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]]:
-    """Build a figure toolkit on a fresh pack holding ``svg``.
+    """Build a figure toolkit on a fresh pack holding ``svg``, judged by the
+    scene checks and the region warning.
 
-    ``spec=True`` freezes the spec that ``helpers.GOOD`` covers; a dict
-    freezes that spec. Uses the session's browser unless ``renderer`` is given.
+    ``spec=True`` freezes, in the pack, the spec that ``helpers.GOOD`` was drawn
+    from (a paper pack has one; the gate checks only that it stays frozen); a
+    dict freezes that spec. Uses the session's browser unless ``renderer`` is given.
     """
     created = []
     shared_renderer = renderer
@@ -118,8 +121,9 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
         toolkit = FigureToolkit(
             pack=pack,
             renderer=renderer or shared_renderer,
-            spec=FigureSpec.model_validate(data) if data else None,
             paper=pack.paper(),
+            checks=(*SCENE_CHECKS, "blueprint_regions"),
+            check_context=FigureContext(base_dir=pack.root),
             trace_path=pack.state_dir / "trace.jsonl",
             **assets,
         )

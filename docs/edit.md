@@ -139,11 +139,11 @@ api_key = "..."
 
 ### 方法图那边改了什么
 
-为了复用，`figo/figure/` 只开了这些口子，有 spec 时行为不变（方法图的测试全部通过）：
+2026-12-14 起，图到 SVG 的工具链只服务还原，不再有按 spec 画的分支：
 
-- `layout_problems` 和编译器接受没有 spec：节点、分组不用对应 spec，所有连线都算图里自己的；没有 spec 时，节点的名字取 `lines` 或框里 OCR 读到的字，分组标题取 `title_box` 里的字，连线标签取 `label_box` 里的字。
-- `FigureToolkit` 可以传入自己的检查列表和检查上下文。
-- `start_source` 按画布尺寸起空白图（`ensure_source` 改为调用它）；`record_session` 改成公开的。
+- `layout_problems` 和编译器不读 spec：节点的名字取 `lines` 或框里 OCR 读到的字，分组标题取 `title_box` 里的字，连线标签取 `label_box` 里的字。
+- `FigureToolkit` 必须传入检查列表和检查上下文，还原在 `toolkit_for` 里给出。
+- `start_source` 按画布尺寸起空白图；`record_session` 是公开的。
 - 报告认识 `image` 这种输入；`Layout.font` 和三套字体（`figo/fonts/faces.py` 的 `TEXT_FACES`）。
 
 ## 逼真度指标
