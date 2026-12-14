@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import itertools
 import queue
+import re
 import threading
 from collections import deque
 from typing import Any
@@ -41,6 +42,18 @@ PICTURE_NOTES = ("Candidates", "Picture")
 DIALOGS = ("select", "confirm", "input", "editor")
 #: The extension's status key while a figo task runs (pi/figo/task.ts).
 RUN_STATUS = "figo-run"
+
+
+#: Streaming increments a page shows live but never needs again: the
+#: ``message_end`` and ``tool_execution_end`` that follow hold the whole
+#: content, and the deltas would push older notes out of the bounded history.
+DELTAS = frozenset({"message_update", "tool_execution_update"})
+#: Terminal color codes: the extension styles its status for pi's footer.
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _plain(text: str | None) -> str | None:
+    return None if text is None else ANSI.sub("", text)
 
 
 class DialogGone(Exception):
@@ -116,7 +129,7 @@ class Relay:
             self._streaming = True
         elif kind == "agent_settled":
             self._streaming = False
-        self._publish({"kind": "event", "record": record})
+        self._publish({"kind": "event", "record": record}, keep=kind not in DELTAS)
 
     def _note(self, data: dict) -> None:
         with self._lock:
@@ -152,7 +165,7 @@ class Relay:
             self._publish({"kind": "dialog", **dialog})
         elif method == "setStatus":
             key = record.get("statusKey", "")
-            text = record.get("statusText")
+            text = _plain(record.get("statusText"))
             with self._lock:
                 if text is None:
                     self._status.pop(key, None)
@@ -164,14 +177,19 @@ class Relay:
                            "level": record.get("notifyType", "info")})  # fmt: skip
         elif method == "setWidget":
             self._publish({"kind": "widget", "key": record.get("widgetKey", ""),
-                           "lines": record.get("widgetLines")})  # fmt: skip
+                           "lines": [_plain(line) for line in lines]
+                                    if isinstance(lines := record.get("widgetLines"), list)
+                                    else None})  # fmt: skip
 
     # -- fan-out ----------------------------------------------------------
 
-    def _publish(self, item: dict) -> None:
+    def _publish(self, item: dict, keep: bool = True) -> None:
+        """Send ``item`` to every page; ``keep`` also adds it to the history a
+        page draws itself from when it (re)connects."""
         with self._lock:
             item = {"seq": next(self._seq), **item}
-            self._history.append(item)
+            if keep:
+                self._history.append(item)
             subscribers = list(self._subscribers)
         for subscriber in subscribers:
             subscriber.put(item)

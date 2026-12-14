@@ -244,3 +244,26 @@ def test_a_prompt_to_a_stopped_pi_is_503(isolated_home: Path, tmp_path: Path) ->
         assert "pi is not running" in reply.json()["error"]
     finally:
         relay.stop()
+
+
+def test_a_note_s_picture_is_served_from_the_packs_or_uploads(
+    app, tmp_path: Path
+) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    picture = settings.packs / "paper" / "科研" / "c1.png"
+    picture.parent.mkdir(parents=True)
+    picture.write_bytes(b"png")
+    upload = settings.uploads / "a" / "a.pdf"
+    upload.parent.mkdir(parents=True)
+    upload.write_bytes(b"pdf")
+    outside = tmp_path / "secret.png"
+    outside.write_bytes(b"no")
+    assert client.get("/api/file", params={"path": str(picture)}).content == b"png"
+    assert client.get("/api/file", params={"path": str(upload)}).content == b"pdf"
+    for bad in (
+        str(outside),
+        str(settings.packs / ".." / "config.toml"),
+        "relative.png",
+    ):
+        assert client.get("/api/file", params={"path": bad}).status_code == 404, bad

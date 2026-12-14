@@ -181,3 +181,46 @@ def test_history_is_bounded(tmp_path: Path) -> None:
         assert [i["seq"] for i in history] == sorted(i["seq"] for i in history)
     finally:
         relay.stop()
+
+
+def test_status_and_widget_text_lose_terminal_colors(tmp_path: Path) -> None:
+    colored = "\x1b[38;5;3m⏵⏵ auto mode\x1b[39m"
+    relay = _relay(tmp_path, {"start": [
+        {"type": "extension_ui_request", "id": "s", "method": "setStatus",
+         "statusKey": "figo-mode", "statusText": colored},
+        {"type": "extension_ui_request", "id": "w", "method": "setWidget",
+         "widgetKey": "figo", "widgetLines": [colored]},
+    ]})  # fmt: skip
+    try:
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and len(relay.state()["history"]) < 2:
+            time.sleep(0.05)
+        state = relay.state()
+        assert state["status"] == {"figo-mode": "⏵⏵ auto mode"}
+        (widget,) = [h for h in state["history"] if h["kind"] == "widget"]
+        assert widget["lines"] == ["⏵⏵ auto mode"]
+    finally:
+        relay.stop()
+
+
+def test_stream_deltas_reach_the_page_but_not_the_history(tmp_path: Path) -> None:
+    delta = {"type": "message_update",
+             "assistantMessageEvent": {"type": "text_delta", "delta": "Hel"}}  # fmt: skip
+    partial = {"type": "tool_execution_update", "toolCallId": "t", "partialResult": {}}
+    end = {"type": "message_end", "message": {"role": "assistant", "content": []}}
+    relay = _relay(tmp_path, {"prompt": [delta, partial, end]})
+    try:
+        items = relay.subscribe()
+        relay.prompt("hi")
+        live = [_until(items, "event")["record"]["type"] for _ in range(3)]
+        assert live == ["message_update", "tool_execution_update", "message_end"]
+        # A page that reloads rebuilds from message_end, which holds the text:
+        # the deltas would only push older notes out of the bounded history.
+        kept = [
+            h["record"]["type"]
+            for h in relay.state()["history"]
+            if h["kind"] == "event"
+        ]
+        assert kept == ["message_end"]
+    finally:
+        relay.stop()
