@@ -16,6 +16,7 @@ from figo.canvas.checks import SCENE_CHECKS
 from figo.canvas.render import Renderer
 from figo.edit import SKILLS_DIR
 from figo.edit.reconstruct import PHASE
+from figo.edit.reconstruct.feedback import Residual
 from figo.edit.reconstruct.gate import ReconstructContext, measures
 from figo.edit.reconstruct.prompts import prompts
 from figo.figure.layout import Scale
@@ -83,9 +84,11 @@ def toolkit_for(
         pack=pack, renderer=renderer, spec=None, paper=None,
         trace_path=trace_path, events=events, checks=CHECKS,
         check_context=ReconstructContext(base_dir=pack.root, lines=lines),
+        critic=Residual(pack, canvas_of(size)),
     )  # fmt: skip
     toolkit.add_tool(SkillTools(skills()).read_skill, replace_existing=True)
-    # No visual review: the original is the standard.
+    # No visual review: the original is the standard. Once the gate passes,
+    # the residual rounds point at what still looks unlike it instead.
     toolkit.remove_tools(["answer_review"])
     return toolkit
 

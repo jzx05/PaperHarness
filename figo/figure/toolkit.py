@@ -90,6 +90,12 @@ class Measurement:
     error_kind: str | None = None
 
 
+#: A last word once the gate has passed, in place of the visual review (a
+#: reconstruction's residual rounds): the latest render (PNG) and its revision
+#: number -> a message that sends the agent back, or ``None`` to let it stop.
+Critic = Callable[[bytes, int], str | None]
+
+
 class FigureToolkit(Toolkit):
     """Tools and judgement for drawing ``figure.svg`` in a pack."""
 
@@ -108,6 +114,7 @@ class FigureToolkit(Toolkit):
         asset_model: ImageModel | None = None,
         checks: Sequence[str] | None = None,
         check_context: FigureContext | None = None,
+        critic: Critic | None = None,
     ) -> None:
         access = FileAccess(
             base_dir=pack.root,
@@ -159,6 +166,8 @@ class FigureToolkit(Toolkit):
         self.add_tools(iter_tools(assets))
         #: Visual review rounds before the agent stops (``answer_review``).
         self.review = Review(pack, reviewer)
+        #: Asked instead of the visual review once the gate passes, when set.
+        self.critic = critic
         self.add_tools(iter_tools(self.review))
         self.add_tools(iter_tools(SkillTools(phase_skills("draw"))))
         if pack.blueprint_path.is_file():
@@ -402,11 +411,14 @@ class FigureToolkit(Toolkit):
         return self.check_context.spec
 
     def critique(self) -> str | None:
-        """The visual review of the latest render, once the gate has passed."""
+        """The critic's word on the latest render, or else the visual review,
+        once the gate has passed."""
         latest = self.history.latest()
         if latest is None or "render.png" not in latest.files:
             return None
         render = self.history.read_bytes(latest.index, "render.png")
+        if self.critic is not None:
+            return self.critic(render, latest.index)
         return self.review.critique(render, self.spec, latest.index)
 
     def verdict(self) -> Verdict:

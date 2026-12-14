@@ -108,6 +108,8 @@ api_key = "..."
 - **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
 - **会话**：一个 agent 阶段 `reconstruct`，全自动，不问你，也没有视觉评审（原图就是标准，评审看"好不好看"只会推着 agent 去改原图的设计）。agent 照原图写 `layout.json`（节点、分组、连线、裁图，和 `/figo-paper` 一样），`submit_layout` 从像素量出颜色、轮廓、圆角、字号、线宽，编译出 `figure.svg`，再精修。工具能自动可靠提取的只有文字，所以框和线由 agent 写，漏没漏靠下面的区域对比查。
 - **上下文**：如果编辑包来自 paper 项目，`context/` 里有 `figure_spec.json`、`brief.md`、`method.md`；reconstruct 和 revise 的计划会话都能读。它只用来理解小模块和标签，不能补组件、改布局或覆盖 blueprint。
+- **按规格纠正错字**（2026-12-14）：blueprint 仍是唯一标准，只有文字例外。生图模型常写错字，而规格是你确认过的，所以 `context/figure_spec.json` 存在时，冻结 `target.json` 前由代码逐行比对（`figo.edit.reconstruct.gate.corrected`）：整行和某个规格文字（标题、组件和分组标签、关系标签）的编辑距离大于 0、不超过 `recall_edits` 的预算，并且严格比其他规格文字都近，才改成规格的拼写，原文记在这一行的 `ocr` 字段。不到 3 个字母的行、带行内公式的规格文字不纠正；两个规格文字一样近时不纠正。`ocr.json` 保持 OCR 原样。纠正由代码在冻结时定，不交给 agent 判断，所以提示词、技能和门槛读的是同一份目标。只比整行，规格文字被拆成两行写时不纠正。
+- **残差轮**（2026-12-14，`figo/edit/reconstruct/feedback.py`）：门槛通过、agent 要结束时，把最新渲染图和原图逐格比较（`figo.canvas.regions.compare`，和区域检查同一套网格），把还不一样的区域（缺了、多了、颜色不同）按大小取前 3 个交回 agent，让它 `compare_region` 看、`measure_region` 量，再改；只是字形或原图纹理造成的差别可以不管。出现下面任一情况就停：没有区域；已发了 3 轮；这一轮的残差占比比上一轮降不到 10%；agent 在同一个修订上再次结束（它判定都是噪声）。每一轮（含停止的那轮）记进 `pack.json` 的 `residual_rounds`（修订号、残差占比、区域），结束时的残差占比记进 `fidelity.residual_share`，所以一次运行就能看出残差轮前后的差别。原图不动；它接在方法图任务的 `critique()` 上（`FigureToolkit` 的 `critic` 参数），取代还原里本来就没有的视觉评审。
 - **字体**：`layout.json` 的 `font` 选整张图的字体：`serif`（Termes，像 Times）、`sans`（Arimo，像 Arial）、`sans-modern`（Inter）。编译时换字体，按各自的大写字母高度（字体文件里读出来的 0.662、0.688、0.728）换算字号；draw.io 导出也跟着写 Times New Roman、Arial 或 Helvetica。方法图任务不写这个字段，照旧用 Termes。
 - **skill**：新写 `reconstruct-figure`（`figo/edit/skills/`）：照原图逐项还原、不"改进"、什么画什么裁、怎么读三条保真检查的结论。`trace-blueprint` 拆开：读图写 `layout.json` 的通用部分方法图和还原都列出（`phases: draw, reconstruct`），只和 spec 有关的规则挪到 `references/with-a-spec.md`；`place-icons` 和四个 `layout-*` 也列给还原。这些两边共用的技能放在 `figo/skills/`（见 [skills.md](skills.md)）。
 
@@ -149,7 +151,7 @@ api_key = "..."
 还原的评测用 `figo batch`，和 `/figo-paper` 的回归评测共用一套（`figo/evaluation/batch.py`）：每张图开一个新的 pi，发 `/figo-edit <图> --svg-only --pack <包>`，跑完关掉（2026-11-25 接好，还没真实跑）。
 
 - **条目**：写成 `<测试集>/<id>`：`paperbanana/test_12`、`figurebench/2212.09561`，图取自各测试集 `test_meta.json` 的 `path_to_gt_image`。`figo batch run <研究名> --sample 15` 从两个测试集各挑 15 张：测试集的图没有版式标签，所以 PaperBanana 按四个主题轮流挑，FigureBench 随机挑；`--seed` 固定种子，同一个种子挑出同一批。也可以直接列出条目。
-- **每张报**（`figo batch report <研究名>`）：门槛过没过、哪类没过、被打回几次、用时、花费，加上还原自己量的四项（`figo.edit.reconstruct.gate.measures`，还原结束时写进素材包的 `fidelity`）：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例。
+- **每张报**（`figo batch report <研究名>`）：门槛过没过、哪类没过、被打回几次、用时、花费，加上还原自己量的五项（`figo.edit.reconstruct.gate.measures`，还原结束时写进素材包的 `fidelity`）：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例、残差占比（渲染图和原图还不一样的格子占全图的比例）；报告里残差写成“第一轮 -> 结束时”。
 - **裁判**（`figo batch report <研究名> --judge`）：配置里的裁判模型看原图和还原结果，按"像不像"打 0–100 分并列出最多五处差别，问三次取平均（`figo/evaluation/fidelity.py`）。和 PaperBanana 的参照对比协议不同：那个比的是"作为方法图谁更好"，这里只比忠实度。
 - 结果写在 `evaluations/<研究名>/`，素材包在 `packs/edit/<研究名>-<测试集>-<id>/`。
 

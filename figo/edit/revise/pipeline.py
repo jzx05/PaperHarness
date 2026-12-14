@@ -134,5 +134,10 @@ def draw(
             {"name": "edit", "attempt": attempt, "error": edit.findings[0].message},
         )
         logger.info("edit try %d: %s", attempt, "; ".join(entry["findings"]))
+        # Retry when: no image (network/refusal), or the figure shifted (the model
+        # may stabilise on the next try). Don't retry content failures (text, judge):
+        # the plan is wrong and the same plan will produce the same mistake.
+        if edit.image is not None and all(f.check != "shift" for f in edit.findings):
+            break
     emit("candidates", {})
     return edit

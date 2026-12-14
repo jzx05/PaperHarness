@@ -58,10 +58,28 @@ class Difference:
         return f"blueprint {box}: {DESCRIPTIONS[self.kind]}"
 
 
+@dataclass(frozen=True)
+class Comparison:
+    """Every region where the figure differs from the blueprint, the largest
+    first, and the share of the grid those regions cover (the residual)."""
+
+    regions: list[Difference]
+    share: float
+
+
 def differences(
     blueprint: bytes, render: bytes, canvas: tuple[float, float], *, limit: int = 3
 ) -> list[Difference]:
     """The ``limit`` largest regions where ``render`` differs from ``blueprint``."""
+    return compare(blueprint, render, canvas).regions[:limit]
+
+
+def compare(blueprint: bytes, render: bytes, canvas: tuple[float, float]) -> Comparison:
+    """Where ``render`` differs from ``blueprint``, and how much of it does.
+
+    The share counts only cells in regions of at least :data:`MIN_CELLS`, the
+    same regions that are listed, so it falls exactly as listed regions are fixed.
+    """
     import cv2
     import numpy as np
 
@@ -102,7 +120,8 @@ def differences(
         placed = BBox(box.x * sx, box.y * sy, box.w * sx, box.h * sy)
         found.append((int(cells), Difference(kind, box, placed)))
     found.sort(key=lambda item: -item[0])
-    return [difference for _, difference in found[:limit]]
+    share = sum(cells for cells, _ in found) / flagged.size
+    return Comparison([difference for _, difference in found], share)
 
 
 def _edges(image: Any) -> Any:

@@ -21,7 +21,10 @@ target.
   and group to its place within 2% of the canvas per edge.
 - Text exactly as written: wording, case, line breaks, abbreviations, typos
   included. The OCR in `target.json` can misread a letter; the image decides,
-  and the gate allows one character of difference.
+  and the gate allows one character of difference. The one exception is a
+  `target.json` line with an `ocr` field: the original misspelled a text of
+  the paper's spec, and the figure writes the line's `text`, the spec's
+  spelling.
 - Colors, line weights, dashes, corner radii, and arrowheads as measured:
   where one looks off in `compare_region`, `measure_region` gives the
   original's number. Do not "fix" a palette, align a ragged row, or add
@@ -59,5 +62,11 @@ shapes is drawn, however many shapes it takes:
   `place_crop`, a thin line or arrow you missed, or a frame drawn too small.
 - Scene findings (overlap, overflow, an arrow off its frame) are fixed the
   usual way, staying as close to the original as the fix allows.
+- Residual regions come after the gate passes: where the render still looks
+  unlike the original (something missing, something added, or a different
+  color). Open each with `compare_region`. Fix a real difference (a missed
+  line, a wrong fill, a frame too small) with numbers from `measure_region`;
+  leave one that is only the font's shape or the original's texture, and do
+  not move objects the gate already holds in place.
 
 Finish when the gate passes and the side-by-side shows the same figure.

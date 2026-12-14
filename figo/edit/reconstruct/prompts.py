@@ -40,7 +40,8 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
             "`read_blueprint` shows it, or zooms into a region, with the OCR text lines "
             "and their boxes.",
             "`blueprint/target.json`: the original's text lines as the OCR read them, "
-            "frozen: the gate checks every one is written.",
+            "frozen: the gate checks every one is written. A line with an `ocr` field "
+            "misspelled a text of the paper's spec; write its `text`, the spec's spelling.",
             "`layout.json`: you write it in step 1; it is frozen once submitted."
             if not layout_done
             else "`layout.json`: the frozen layout of the original, already compiled.",
@@ -118,6 +119,9 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
             "source. Export: one-page vector PDF with fonts.",
             "`finish`, and ending your turn, are refused while the gate fails, up to five "
             "times; after that the figure goes to the user with its failures listed.",
+            "Once the gate passes, stopping may return the regions where the render "
+            "still differs most from the original, for up to three rounds: compare "
+            "each, fix what is a real difference, and finish again.",
         ],
         "Workflow": Numbered(
             [
@@ -131,7 +135,7 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
                 "Bring the look closer to the original, a few objects per edit.",
                 "Call `finish`.",
             ]
-        ),  # fmt: skip
+        ),
         "Output discipline": DISCIPLINE,
     }
     user = {

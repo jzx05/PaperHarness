@@ -33,6 +33,11 @@ class Row:
     position: float | None = None
     crops: int | None = None
     crop_share: float | None = None
+    #: The residual share when the gate first passed (the first residual
+    #: round) and at the end, and how many rounds were sent back.
+    residual_start: float | None = None
+    residual_share: float | None = None
+    residual_rounds: int | None = None
 
 
 def _row(item_id: str, run: dict[str, Any], judged: dict[str, Any] | None) -> Row:
@@ -44,6 +49,7 @@ def _row(item_id: str, run: dict[str, Any], judged: dict[str, Any] | None) -> Ro
     classes = (result.get("verdict") or {}).get("classes", {})
     manifest = pack / ".figo" / "revisions.json"
     revisions = read_json(manifest)["revisions"] if manifest.is_file() else []
+    residual = data.get("residual_rounds") or []
     score = None
     if judged is not None:
         score = (
@@ -66,6 +72,9 @@ def _row(item_id: str, run: dict[str, Any], judged: dict[str, Any] | None) -> Ro
         position=fidelity.get("position"),
         crops=fidelity.get("crops"),
         crop_share=fidelity.get("crop_share"),
+        residual_start=residual[0]["share"] if residual else None,
+        residual_share=fidelity.get("residual_share"),
+        residual_rounds=sum(bool(r["regions"]) for r in residual) if residual else None,
     )
 
 
@@ -111,7 +120,15 @@ def summary(rows: Sequence[Row]) -> dict[str, Any]:
             f"mean_{name}": mean(
                 [v for r in rows if (v := getattr(r, name)) is not None]
             )
-            for name in ("text_recall", "position", "crops", "crop_share")
+            for name in (
+                "text_recall",
+                "position",
+                "crops",
+                "crop_share",
+                "residual_start",
+                "residual_share",
+                "residual_rounds",
+            )
         },
         "rows": [asdict(r) for r in rows],
     }
@@ -124,14 +141,24 @@ def table(rows: Sequence[Row]) -> str:
     # A reconstruction study adds its own measures.
     fidelity = any(r.text_recall is not None or r.crops is not None for r in rows)
     if fidelity:
-        head += ("recall", "position", "crops", "crop %")
+        head += ("recall", "position", "crops", "crop %", "residual %")
 
     def measures(r: Row) -> tuple[str, ...]:
         if not fidelity:
             return ()
         share = lambda v: "-" if v is None else f"{v:.0%}"  # noqa: E731
+        residual = (
+            "-"
+            if r.residual_share is None
+            else (
+                f"{r.residual_share:.1%}"
+                if r.residual_start is None
+                else f"{r.residual_start:.1%}->{r.residual_share:.1%}"
+            )
+        )
         return (share(r.text_recall), share(r.position),
-                "-" if r.crops is None else str(r.crops), share(r.crop_share))  # fmt: skip
+                "-" if r.crops is None else str(r.crops), share(r.crop_share),
+                residual)  # fmt: skip
 
     body = [
         (
@@ -145,8 +172,8 @@ def table(rows: Sequence[Row]) -> str:
             "-" if r.wall_s is None else f"{r.wall_s / 60:.0f}",
             f"{r.cost_usd:.2f}",
             "-" if r.score is None else f"{r.score:.0f}",
+            *measures(r),
         )
-        + measures(r)  # fmt: skip
         for r in rows
     ]
     widths = [max(len(line[i]) for line in (head, *body)) for i in range(len(head))]
