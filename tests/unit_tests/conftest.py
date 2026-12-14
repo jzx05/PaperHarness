@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 
 from figo.canvas.checks import SCENE_CHECKS
-from figo.figure.gate import FigureContext
 from figo.figure.pack import FigureOptions, Pack
 from figo.figure.pipeline import create_pack
-from figo.figure.toolkit import FigureToolkit
+from figo.vector.gate import FigureContext
+from figo.vector.toolkit import FigureToolkit
 from tests.unit_tests.fake_planner import FakeBridge, FakePlanner
 from tests.unit_tests.helpers import DEMO_DIR, TOY_PAPER, spec_data
 
@@ -54,8 +54,9 @@ def isolated_home(
 @pytest.fixture(autouse=True)
 def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """Every candidate is the demo's blueprint; the calls are recorded, nothing is sent."""
-    from figo.figure import asset_tools, blueprint
+    from figo.figure import blueprint
     from figo.imagegen import ImageResult
+    from figo.vector import asset_tools
 
     calls: list[dict[str, Any]] = []
     png = (DEMO_DIR / "blueprint.png").read_bytes()

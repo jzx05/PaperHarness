@@ -110,11 +110,11 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 - 不削弱失败的测试；
 - 不提交任何 key；
 - 规格冻结后，任何代码路径都不能让 agent 改它；
-- `docs/representation.md`、`figo/figure/guides/svg_conventions.md`、`figo/canvas/svg.py` 三处一起改。
+- `docs/representation.md`、`figo/vector/guides/svg_conventions.md`、`figo/canvas/svg.py` 三处一起改。
 
 ## 可以接手的活
 
-- **布线避开文字**：编译完剩下的门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/figure/arrows.py`；量这个的编译器回归脚本不在 main 上，在 `experiments` 分支。
+- **布线避开文字**：编译完剩下的门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/vector/arrows.py`；量这个的编译器回归脚本不在 main 上，在 `experiments` 分支。
 - **PPTX 导出**（M7）：python-pptx，SVG 的节点转成形状、边转成连接线，见 [roadmap](docs/roadmap.md#m7-pptx)。
 - **查 `2302.04813`**：三个素材包都停在画图之前，原因不明，见 [diagnose-run 技能](.agents/skills/diagnose-run/SKILL.md)。
 

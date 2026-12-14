@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 from figo.cli.main import main
-from figo.figure.pipeline import TEMPLATE
 from figo.fonts import (
     DEFAULT_FONT,
     FONT_SETS,
@@ -25,6 +24,7 @@ from figo.fonts import (
 )
 from figo.fonts.faces import FACES, FAMILY, FONT_FAMILY
 from figo.fonts.texrender import font_preamble
+from figo.vector.pipeline import TEMPLATE
 from tests.unit_tests.helpers import GOOD, TOY_PAPER
 
 needs_tex = pytest.mark.skipif(

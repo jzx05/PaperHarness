@@ -28,15 +28,19 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/canvas/`: the measuring environment: SVG parsing, the
   browser renderer (measurement and PDF printing), scene model, checks,
   diffs, overlays.
-- `figo/figure/`: the method-figure task: spec and clarifying questions,
-  the blueprint (candidates, layout, pixel measurement, compile), style inputs
-  (references, favorites, built-in styles), each direction's exemplar set and
-  its shared style, the gate, the spec, style, and figure
-  toolkits, semantic edit operations, the draw.io export and its check against
-  the figure (`docs/drawio.md`), prompts and skills, the project/pack pipeline
-  from input to the chosen blueprint, the report, and the model-facing guides
-  and template. The paper pipeline stops at the blueprint; editable SVG comes
-  from `/figo-edit`'s reconstruction.
+- `figo/figure/`: the method-figure task up to the blueprint: spec and
+  clarifying questions, style inputs (references, favorites, built-in
+  styles), each direction's exemplar set and its shared style, the blueprint
+  candidates and the choice, the spec and style tools, web research, prompts
+  and skills, the project/pack pipeline from input to the chosen blueprint,
+  the report, and the image guides. The paper pipeline stops at the
+  blueprint; editable SVG comes from `/figo-edit`'s reconstruction.
+- `figo/vector/`: image to editable SVG, on a figure pack: the layout traced
+  on the image, pixel-measured parts, the compiler, the toolkit and its tool
+  sets (semantic edits, details, assets, revisions), the gate's figure
+  checks, the exports with the draw.io export and its check against the
+  figure (`drawio/`, `docs/drawio.md`), starting and delivering
+  `figure.svg`, and the SVG guides and template.
 - `pi/`: the pi extension (TypeScript, loaded by pi without a build):
   `/figo-paper` runs the pipeline in a pi session with figo as its child process
   (`figo/planner/pi.py`); `/figo-<group>` and the chat model's `figo_command`
@@ -110,7 +114,7 @@ disagreements with documentation instead of assuming either is correct.
 - The figure spec is frozen once written. No code path may let the agent
   change it during a run; coverage of the spec is part of the gate.
 - The representation contract is shared by code, prompts, and guides. Change
-  `docs/representation.md`, `figo/figure/guides/svg_conventions.md`,
+  `docs/representation.md`, `figo/vector/guides/svg_conventions.md`,
   and `figo/canvas/svg.py` together.
 - Linux first. Read and write text as UTF-8 explicitly, use `pathlib`, and
   support non-ASCII paths (the user's projects live under `科研项目`). Prefer

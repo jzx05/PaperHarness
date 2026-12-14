@@ -2,9 +2,9 @@
 
 `viewer-static.min.js` is draw.io's viewer, the script diagrams.net embeds
 diagrams with. figo draws its draw.io exports with it in Chromium and compares
-them with the figure (`figo/figure/drawio_check.py`), and runs draw.io's
+them with the figure (`figo/vector/drawio/compare.py`), and runs draw.io's
 graph engine from it to hang edge labels on their edges
-(`figo/figure/drawio_engine.py`, `docs/drawio.md`). It is
+(`figo/vector/drawio/engine.py`, `docs/drawio.md`). It is
 kept here because diagrams.net serves only its current viewer, at an address
 without a version: a copy in the checkout lets every clone check offline, at
 the same version.

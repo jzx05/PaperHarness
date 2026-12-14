@@ -1,6 +1,6 @@
 # draw.io 导出
 
-每次交付时，除了 PDF 和 PNG，还会写出 `exports/figure.drawio`：在 draw.io（diagrams.net，网页版或桌面版）里打开，每个对象都能单独改。代码在 `figo/figure/drawio.py`（生成 draw.io 元素）、`figo/figure/drawio_style.py`（把 SVG 的样式翻译成 draw.io 的样式）、`figo/figure/drawio_engine.py` 和 `drawio_engine.js`（在浏览器里运行 draw.io 自己的引擎）、`figo/figure/drawio_check.py`（检查）。已经交付的旧素材包可以用 `figo export <素材包>`（pi 里是 `/figo-pack export`）补导出。
+每次交付时，除了 PDF 和 PNG，还会写出 `exports/figure.drawio`：在 draw.io（diagrams.net，网页版或桌面版）里打开，每个对象都能单独改。代码在 `figo/vector/drawio/compile.py`（生成 draw.io 元素）、`figo/vector/drawio/style.py`（把 SVG 的样式翻译成 draw.io 的样式）、`figo/vector/drawio/engine.py` 和 `drawio_engine.js`（在浏览器里运行 draw.io 自己的引擎）、`figo/vector/drawio/compare.py`（检查）。已经交付的旧素材包可以用 `figo export <素材包>`（pi 里是 `/figo-pack export`）补导出。
 
 ## 目标
 
