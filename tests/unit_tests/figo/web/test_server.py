@@ -1,0 +1,229 @@
+"""The web server: the token, the routes, and what reaches pi."""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient
+
+from figo.web.relay import Relay
+from figo.web.rpc import PiProcess
+from figo.web.server import create_app
+from figo.web.settings import Settings
+
+FAKE = Path(__file__).with_name("fake_pi.py")
+SELECT = {"type": "extension_ui_request", "id": "ui-1", "method": "select",
+          "title": "Pick one", "options": ["a", "b"]}  # fmt: skip
+
+
+@pytest.fixture
+def scenario() -> dict:
+    return {}
+
+
+@pytest.fixture
+def app(isolated_home: Path, tmp_path: Path, scenario: dict) -> Iterator[tuple]:
+    path = tmp_path / "scenario.json"
+    path.write_text(json.dumps(scenario), encoding="utf-8")
+    settings = Settings.load()
+    pi = PiProcess([sys.executable, str(FAKE), str(path)], cwd=tmp_path,
+                   env={"FAKE_PI_LOG": str(tmp_path / "sent.jsonl")})  # fmt: skip
+    relay = Relay(pi)
+    relay.start()
+    try:
+        yield TestClient(create_app(settings, relay)), settings, relay, tmp_path
+    finally:
+        relay.stop()
+
+
+def _sent(tmp_path: Path, kind: str, timeout: float = 5) -> list[dict]:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        path = tmp_path / "sent.jsonl"
+        if path.exists():
+            found = [
+                json.loads(line)
+                for line in path.read_text(encoding="utf-8").splitlines()
+            ]
+            found = [c for c in found if c["type"] == kind]
+            if found:
+                return found
+        time.sleep(0.05)
+    return []
+
+
+def _until_dialog(relay: Relay, timeout: float = 5) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and relay.state()["dialog"] is None:
+        time.sleep(0.05)
+
+
+def test_every_route_needs_the_token(app) -> None:
+    client, settings, *_ = app
+    for path in ("/", "/api/projects", "/api/state", "/static/app.js"):
+        assert client.get(path).status_code == 403, path
+    assert client.post("/api/prompt", json={"text": "x"}).status_code == 403
+    assert client.get(f"/api/projects?token={settings.token}x").status_code == 403
+
+
+def test_the_token_in_the_url_sets_a_cookie(app) -> None:
+    client, settings, *_ = app
+    page = client.get(f"/?token={settings.token}")
+    assert page.status_code == 200 and "<title>Figo" in page.text
+    # The cookie alone now opens the API.
+    assert client.get("/api/projects").status_code == 200
+
+
+def test_a_new_figure_sends_figo_paper(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    reply = client.post("/api/new", json={"input": "/data/科研 项目/a.pdf", "aspect": "16:9",
+                                          "style": 'the "warm" one'})  # fmt: skip
+    assert reply.status_code == 200, reply.text
+    (prompt,) = _sent(tmp_path, "prompt")
+    assert prompt["message"] == (
+        '/figo-paper "/data/科研 项目/a.pdf" --aspect 16:9 --style \'the "warm" one\''
+    )
+
+
+def test_a_typed_idea_becomes_a_file(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    idea = "# A diffusion planner\n\nThe planner denoises 科研 trajectories."
+    assert client.post("/api/new", json={"idea": idea}).status_code == 200
+    (prompt,) = _sent(tmp_path, "prompt")
+    path = Path(prompt["message"].removeprefix("/figo-paper "))
+    assert path == settings.uploads / "a-diffusion-planner" / "idea.md"
+    assert path.read_text(encoding="utf-8") == idea
+
+
+@pytest.mark.parametrize("scenario", [{"start": [{"type": "agent_start"}]}])
+def test_a_new_figure_while_busy_is_409(app) -> None:
+    client, settings, relay, _ = app
+    client.cookies.set("figo_web", settings.token)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not relay.state()["busy"]:
+        time.sleep(0.05)
+    reply = client.post("/api/new", json={"input": "2605.11987"})
+    assert reply.status_code == 409 and "running" in reply.json()["error"]
+
+
+@pytest.mark.parametrize("scenario", [{"start": [SELECT]}])
+def test_answering_twice_is_409(app) -> None:
+    client, settings, relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    _until_dialog(relay)
+    assert (
+        client.post("/api/answer", json={"id": "ui-1", "value": "b"}).status_code == 200
+    )
+    assert (
+        client.post("/api/answer", json={"id": "ui-1", "value": "a"}).status_code == 409
+    )
+    (answer,) = _sent(tmp_path, "extension_ui_response")
+    assert answer == {"type": "extension_ui_response", "id": "ui-1", "value": "b"}
+
+
+def test_an_upload_keeps_only_a_safe_name(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    reply = client.post(
+        "/api/upload", params={"name": "../../evil.PDF"}, content=b"%PDF-1.4"
+    )
+    assert reply.status_code == 200
+    stored = Path(reply.json()["path"])
+    # The name survives (figo names the pack after it), in a folder of its own.
+    assert stored == settings.uploads / "evil" / "evil.pdf"
+    assert stored.read_bytes() == b"%PDF-1.4"
+    again = client.post("/api/upload", params={"name": "evil.pdf"}, content=b"2")
+    assert Path(again.json()["path"]) == settings.uploads / "evil-2" / "evil.pdf"
+    refused = client.post("/api/upload", params={"name": "run.exe"}, content=b"MZ")
+    assert refused.status_code == 400
+
+
+def test_files_are_served_only_from_inside_a_pack(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    fig = settings.packs / "paper" / "proj" / "figures" / "fig-method"
+    fig.mkdir(parents=True)
+    (fig / "pack.json").write_text("{}", encoding="utf-8")
+    (fig / "说明.md").write_text("笔记", encoding="utf-8")
+    base = "/api/figures/proj/fig-method/file"
+    ok = client.get(base, params={"path": "说明.md"})
+    assert ok.status_code == 200 and ok.content.decode() == "笔记"
+    for bad in ("../../../../etc/passwd", "/etc/passwd", "nope.md"):
+        assert client.get(base, params={"path": bad}).status_code == 404, bad
+    assert client.get("/api/figures/../x/file", params={"path": "a"}).status_code == 404
+
+
+@pytest.mark.parametrize("scenario", [{"start": [SELECT]}])
+def test_the_state_holds_the_open_dialog(app) -> None:
+    client, settings, relay, _ = app
+    client.cookies.set("figo_web", settings.token)
+    _until_dialog(relay)
+    state = client.get("/api/state").json()
+    assert state["dialog"]["id"] == "ui-1" and state["pi"] == "running"
+
+
+def test_stop_and_mode_go_to_the_extension(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    assert client.post("/api/mode", json={"mode": "auto"}).status_code == 200
+    assert client.post("/api/stop").status_code == 200
+    assert client.post("/api/mode", json={"mode": "fast"}).status_code == 422
+    sent = [p["message"] for p in _sent(tmp_path, "prompt")]
+    deadline = time.monotonic() + 5
+    while len(sent) < 2 and time.monotonic() < deadline:
+        time.sleep(0.05)
+        sent = [p["message"] for p in _sent(tmp_path, "prompt")]
+    assert sent == ["/figo-mode auto", "/figo-stop"]
+
+
+@pytest.mark.parametrize("scenario", [{"start": [SELECT]}])
+def test_the_event_stream_starts_with_the_state(app) -> None:
+    import asyncio
+
+    from figo.web.server import event_stream
+
+    _client, _settings, relay, _ = app
+    _until_dialog(relay)
+
+    async def first_two() -> list[str]:
+        stream = event_stream(relay, _never)
+        chunks = [await anext(stream)]
+        relay.prompt("hello")  # the fake pi answers with a response, not an item
+        relay._publish({"kind": "notify", "message": "hi", "level": "info"})
+        chunks.append(await anext(stream))
+        await stream.aclose()
+        return chunks
+
+    state, item = asyncio.run(first_two())
+    assert state.startswith("event: state\ndata: ")
+    assert json.loads(state.split("data: ", 1)[1])["dialog"]["id"] == "ui-1"
+    assert json.loads(item.removeprefix("data: "))["message"] == "hi"
+    assert relay._subscribers == []
+
+
+async def _never() -> bool:
+    return False
+
+
+def test_resume_names_the_figure_folder(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    fig = settings.packs / "paper" / "proj" / "figures" / "fig-method"
+    fig.mkdir(parents=True)
+    (fig / "pack.json").write_text("{}", encoding="utf-8")
+    assert (
+        client.post("/api/resume", json={"figure": "proj/fig-method"}).status_code
+        == 200
+    )
+    (prompt,) = _sent(tmp_path, "prompt")
+    assert prompt["message"] == f"/figo-paper {fig.resolve()}"
+    assert client.post("/api/resume", json={"figure": "proj/../x"}).status_code == 404

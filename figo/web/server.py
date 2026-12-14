@@ -1,0 +1,331 @@
+"""The HTTP side of ``figo web``: the page, its API, and the event stream.
+
+Every route checks the token. The URL ``figo web`` prints carries it as
+``?token=``; the first request with it sets an HttpOnly cookie, so the page's
+own requests and the pictures it loads need nothing more. The server binds to
+127.0.0.1 by default; the token is what stops another local user or a web page
+in the same browser from driving pi.
+
+The page talks to pi only through :class:`~figo.web.relay.Relay`: a new
+figure, a resume, the mode and a stop are the extension's own slash commands,
+so the web runs exactly what the terminal runs.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import queue
+import re
+import secrets
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
+from pydantic import BaseModel
+
+from figo.web import packs
+from figo.web.relay import DialogGone, Relay
+from figo.web.settings import Settings
+
+STATIC = Path(__file__).with_name("static")
+COOKIE = "figo_web"
+#: What a new figure may start from (figo/sources/inputs.py) plus the pictures
+#: a sketch or a style reference can be.
+UPLOAD_SUFFIXES = frozenset(
+    {
+        ".pdf",
+        ".md",
+        ".txt",
+        ".tex",
+        ".zip",
+        ".tar",
+        ".gz",
+        ".tgz",
+        ".png",
+        ".jpg",
+        ".jpeg",
+    }
+)
+#: A comment line on the event stream at this interval keeps proxies and the
+#: browser from closing a quiet connection.
+PING_S = 15.0
+BUSY = "A figure task is running; stop it first."
+
+
+class PromptBody(BaseModel):
+    text: str
+
+
+class AnswerBody(BaseModel):
+    id: str
+    value: str | None = None
+    confirmed: bool | None = None
+    cancelled: bool = False
+
+
+class ModeBody(BaseModel):
+    mode: Literal["auto", "manual"]
+
+
+class NewBody(BaseModel):
+    #: A path, an arXiv ID or URL. Either this or ``idea``.
+    input: str = ""
+    #: An idea typed in the page; it is saved as a Markdown file first.
+    idea: str = ""
+    aspect: str = ""
+    style: str = ""
+    sketch: str = ""
+    ref: list[str] = []
+
+
+class ResumeBody(BaseModel):
+    figure: str
+
+
+def _safe_name(name: str) -> str:
+    """``name`` as one plain file name: no folders, no dots in front, nothing
+    a shell or a path would read specially. Non-ASCII letters stay."""
+    name = Path(name.replace("\\", "/")).name
+    stem, suffix = Path(name).stem, Path(name).suffix.lower()
+    stem = re.sub(r"[^\w\-]+", "-", stem).strip("-.") or "upload"
+    return stem[:80] + suffix
+
+
+def _new_folder(root: Path, name: str) -> Path:
+    """A fresh folder under ``root`` named ``name``, or ``name-2``, ``-3``...
+
+    The folder's name matters: figo names a pack for an idea file called
+    ``idea.md`` after the folder that holds it.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 10_000):
+        folder = root / (name if n == 1 else f"{name}-{n}")
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            continue
+        return folder
+    raise RuntimeError(f"no free folder for {name} under {root}")
+
+
+def _word(text: str) -> str:
+    """``text`` as one argument of a figo slash command.
+
+    pi/figo/args.ts splits on whitespace and keeps a part in matching double
+    or single quotes whole, with no escapes; a text holding both quotes and a
+    space cannot be one word there.
+    """
+    if text and not re.search(r"[\s\"']", text):
+        return text
+    for quote in ('"', "'"):
+        if quote not in text:
+            return quote + text + quote
+    raise HTTPException(
+        422, f"cannot pass {text!r} to /figo-paper: it holds both quotes"
+    )
+
+
+def _idea_name(idea: str) -> str:
+    """A folder name from an idea's first words."""
+    first = next((line for line in idea.splitlines() if line.strip()), "idea")
+    words = re.findall(r"\w+", first.lstrip("# "))[:6]
+    return "-".join(words).lower()[:60] or "idea"
+
+
+async def event_stream(
+    relay: Relay, disconnected: Callable[[], Awaitable[bool]]
+) -> AsyncGenerator[str]:
+    """Server-sent events: the whole state first, then each new item.
+
+    A page that reconnects draws itself from the state again, so nothing is
+    lost between its streams. Items reach the queue from the relay's reader
+    thread; waiting on it happens in a worker thread, a second at a time, so
+    a closed page is noticed within a second.
+    """
+    subscriber = relay.subscribe()
+    try:
+        yield f"event: state\ndata: {json.dumps(relay.state(), ensure_ascii=False)}\n\n"
+        quiet = 0.0
+        while not await disconnected():
+            try:
+                item = await asyncio.to_thread(subscriber.get, True, 1.0)
+            except queue.Empty:
+                quiet += 1.0
+                if quiet >= PING_S:
+                    quiet = 0.0
+                    yield ": ping\n\n"
+                continue
+            quiet = 0.0
+            yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+    finally:
+        relay.unsubscribe(subscriber)
+
+
+def create_app(settings: Settings, relay: Relay) -> FastAPI:
+    app = FastAPI(title="Figo", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def token(request: Request, call_next: Callable) -> Any:
+        given = request.query_params.get("token") or request.cookies.get(COOKIE) or ""
+        if not secrets.compare_digest(given.encode(), settings.token.encode()):
+            return JSONResponse(
+                {"error": "Open the URL figo web printed."}, status_code=403
+            )
+        response = await call_next(request)
+        if request.query_params.get("token"):
+            response.set_cookie(
+                COOKIE, settings.token, httponly=True, samesite="strict"
+            )
+        return response
+
+    def figure(figure_id: str) -> Path:
+        try:
+            return packs.figure_dir(settings.packs, figure_id)
+        except packs.NotFound as error:
+            raise HTTPException(404, str(error)) from error
+
+    def idle() -> None:
+        if relay.state()["busy"]:
+            raise HTTPException(409, BUSY)
+
+    @app.exception_handler(HTTPException)
+    async def error(_request: Request, exc: HTTPException) -> JSONResponse:
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+    # -- the page -----------------------------------------------------------
+
+    @app.get("/", response_class=HTMLResponse)
+    def index() -> HTMLResponse:
+        return HTMLResponse((STATIC / "index.html").read_text(encoding="utf-8"))
+
+    @app.get("/static/{path:path}")
+    def static(path: str) -> FileResponse:
+        try:
+            return FileResponse(packs.safe_file(STATIC, path))
+        except packs.NotFound as error:
+            raise HTTPException(404, str(error)) from error
+
+    # -- pi -----------------------------------------------------------------
+
+    @app.get("/api/state")
+    def state() -> dict:
+        return relay.state()
+
+    @app.get("/api/events")
+    async def events(request: Request) -> StreamingResponse:
+        return StreamingResponse(
+            event_stream(relay, request.is_disconnected),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/api/prompt")
+    def prompt(body: PromptBody) -> dict:
+        relay.prompt(body.text)
+        return {"ok": True}
+
+    @app.post("/api/abort")
+    def abort() -> dict:
+        relay.abort()
+        return {"ok": True}
+
+    @app.post("/api/answer")
+    def answer(body: AnswerBody) -> dict:
+        try:
+            relay.answer(body.id, body.value, body.confirmed, body.cancelled)
+        except DialogGone as gone:
+            raise HTTPException(409, "That question was already answered.") from gone
+        return {"ok": True}
+
+    @app.post("/api/mode")
+    def mode(body: ModeBody) -> dict:
+        relay.prompt(f"/figo-mode {body.mode}")
+        return {"ok": True}
+
+    @app.post("/api/stop")
+    def stop() -> dict:
+        relay.prompt("/figo-stop")
+        return {"ok": True}
+
+    @app.post("/api/upload")
+    async def upload(request: Request, name: str) -> dict:
+        safe = _safe_name(name)
+        if Path(safe).suffix not in UPLOAD_SUFFIXES:
+            allowed = " ".join(sorted(UPLOAD_SUFFIXES))
+            raise HTTPException(400, f"{name}: figo takes {allowed}")
+        folder = _new_folder(settings.uploads, Path(safe).stem)
+        path = folder / safe
+        path.write_bytes(await request.body())
+        return {"path": str(path)}
+
+    @app.post("/api/new")
+    def new(body: NewBody) -> dict:
+        idle()
+        source = body.input.strip()
+        if body.idea.strip():
+            path = _new_folder(settings.uploads, _idea_name(body.idea)) / "idea.md"
+            path.write_text(body.idea, encoding="utf-8")
+            source = str(path)
+        if not source:
+            raise HTTPException(422, "Give a paper, an arXiv ID, or an idea.")
+        words = [_word(source)]
+        for flag, value in (("--aspect", body.aspect), ("--style", body.style),
+                            ("--sketch", body.sketch)):  # fmt: skip
+            if value.strip():
+                words += [flag, _word(value.strip())]
+        for ref in body.ref:
+            words += ["--ref", _word(ref)]
+        relay.prompt("/figo-paper " + " ".join(words))
+        return {"ok": True}
+
+    @app.post("/api/resume")
+    def resume(body: ResumeBody) -> dict:
+        idle()
+        relay.prompt(f"/figo-paper {_word(str(figure(body.figure)))}")
+        return {"ok": True}
+
+    # -- packs --------------------------------------------------------------
+
+    @app.get("/api/projects")
+    def projects() -> list:
+        return packs.projects(settings.packs)
+
+    @app.get("/api/figures/{figure_id:path}/candidates")
+    def candidates(figure_id: str) -> dict:
+        return packs.candidates(figure(figure_id))
+
+    @app.get("/api/figures/{figure_id:path}/runs/{run_id}")
+    def run(figure_id: str, run_id: str) -> dict:
+        try:
+            return packs.run(figure(figure_id), run_id)
+        except packs.NotFound as error:
+            raise HTTPException(404, str(error)) from error
+
+    @app.get("/api/figures/{figure_id:path}/runs")
+    def runs(figure_id: str) -> list:
+        return packs.runs(figure(figure_id))
+
+    @app.get("/api/figures/{figure_id:path}/tree")
+    def tree(figure_id: str) -> list:
+        return packs.tree(figure(figure_id))
+
+    @app.get("/api/figures/{figure_id:path}/report")
+    def report(figure_id: str) -> dict:
+        return {"markdown": packs.report(figure(figure_id))}
+
+    @app.get("/api/figures/{figure_id:path}/file")
+    def file(figure_id: str, path: str) -> FileResponse:
+        try:
+            return FileResponse(packs.safe_file(figure(figure_id), path))
+        except packs.NotFound as error:
+            raise HTTPException(404, str(error)) from error
+
+    return app
