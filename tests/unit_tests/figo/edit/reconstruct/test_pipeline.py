@@ -75,7 +75,7 @@ def test_the_image_is_reconstructed_in_its_own_face(
     assert "Image reconstructed as SVG" in (root / "report.md").read_text(
         encoding="utf-8"
     )
-    # The run measures its own fidelity, for reports and evaluation.
+    # The run measures its own fidelity, for the report.
     meta = json.loads((root / "pack.json").read_text(encoding="utf-8"))
     measured = meta["fidelity"]
     assert measured["text_recall"] == 1.0 and measured["position"] == 1.0

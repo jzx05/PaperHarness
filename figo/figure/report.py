@@ -202,7 +202,7 @@ def _input(pack: Pack, paper: Paper) -> str:
     else:
         source = f"{title} (`input/paper.pdf`, {paper.pages} pages)"
     if mask := inputs.get("mask"):
-        source += f"; page {mask['page']} masked for evaluation"
+        source += f"; page {mask['page']} masked"
     return source
 
 
@@ -330,8 +330,7 @@ def _style(pack: Pack) -> str | None:
             "- The spec session's style analysis: [notes/style.md](notes/style.md)"
         )
     if pack.exemplars_path.is_file():
-        # Recorded for comparing runs with and without the library, and so a
-        # benchmark report can say which figures the model saw.
+        # Recorded so the report can say which figures the model saw.
         analysis = pack.exemplars_analysis_path.relative_to(pack.root).as_posix()
         records = read_json(pack.exemplars_path)
         if all("ids" in c for c in records):

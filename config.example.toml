@@ -36,7 +36,8 @@ api_key = ""                              # or key_env = "NAME" to read it from 
 # The font set for formulas; tex-gyre-termes matches the figure's text face.
 set = "tex-gyre-termes"
 
-# The judge of `figo eval`: a model from another vendor than the image model,
+# The judge (`figo/judge.py`; `figo library label` / `analyze`, `poster label` /
+# `analyze`, `figo doctor`): a model from another vendor than the image model,
 # with a key of its own.
 # [[eval.judges]]
 # api = "openai"                          # OpenAI-compatible /chat/completions, or "gemini"

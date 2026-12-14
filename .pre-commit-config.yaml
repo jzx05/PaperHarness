@@ -1,13 +1,11 @@
 default_install_hook_types: [pre-commit]
 # Data and third-party files are committed as they came: the exemplar and
-# poster libraries, the dev set, icons, fonts, vendored viewers, Reel, the
-# pi-skills copied from badlogic and vercel-labs, and PaperBanana's prompts.
+# poster libraries, icons, fonts, vendored viewers, and the pi-skills copied
+# from badlogic and vercel-labs.
 exclude: |
   (?x)^(
-    (library|devset|icons|fonts|vendor|reference|evaluations)/
-    | paperdata/(data|ccf-a-2026-full|modelscope-ccfa-2026)/
+    (library|icons|fonts|vendor)/
     | \.agents/skills/(brave-search|browser-tools|find-skills)/
-    | figo/evaluation/paperbanana_prompts\.py$
   )
 
 repos:

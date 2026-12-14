@@ -32,7 +32,6 @@ export interface Action {
 	level: "read" | "confirm";
 	effect: string;
 	background: boolean;
-	detached: boolean;
 }
 
 export interface Group {

@@ -3,15 +3,14 @@ poster's layout (:data:`POSTER_LAYOUTS`).
 
 **Topics** are PaperBanana-Bench's four categories for now, which its data
 already carries, so importing it needs no topic labeling. A finer set of 17,
-unifying the tracks of the CCF-A AI conferences, is drafted in
-``research/ccf_a_tracks_2026-11.md``; it replaces these once retrieval by
-topic shows it pays off.
+unifying the tracks of the CCF-A AI conferences, was drafted on 2026-11; it
+replaces these once retrieval by topic shows it pays off.
 
 **Structures** say how a figure is composed. PaperBanana found that matching
 a figure's visual structure helps more than matching its topic, so retrieval
 ranks by structure within a topic (:mod:`figo.library.search`). The
-ids come from a study of PaperBanana's 298 reference figures
-(``research/ref_layouts_2026-11.md``); the first four, which compose 82% of
+ids come from a study of PaperBanana's 298 reference figures (2026-11);
+the first four, which compose 82% of
 them, are the layout directions a blueprint is drawn in (the
 ``image-prompt`` skill), so a direction's exemplars are searched by its id.
 """

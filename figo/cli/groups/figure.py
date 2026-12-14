@@ -102,7 +102,8 @@ def register(commands: Any) -> None:
         "--mask",
         type=types.mask,
         metavar="PAGE:L,T,R,B",
-        help="evaluation: hide this region of the paper (fractions of the page)",
+        help="hide this region of the paper before anyone sees it, e.g. its own "
+        "figure when redrawing it from scratch (fractions of the page)",
     )
     run.add_argument(
         "--pack",

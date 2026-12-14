@@ -5,16 +5,15 @@
 // is asked for, with a picker when figo can list the choices. An action whose
 // level is "confirm" asks first, naming its effect and the command it runs.
 // Read actions run at once; background ones run behind the chat, one at a
-// time, their progress on the status line; a detached one (a bench study)
-// runs apart from pi. The chat model reaches the same actions through
-// `figo_command`, held to the same confirmations.
+// time, their progress on the status line. The chat model reaches the same
+// actions through `figo_command`, held to the same confirmations.
 
 import { readFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text, type AutocompleteItem } from "@earendil-works/pi-tui";
 import type { Action, Arg, Catalog, Choice, Group } from "./catalog.ts";
 import { split, unquote } from "./args.ts";
-import { detach, Job, type Outcome } from "./jobs.ts";
+import { Job, type Outcome } from "./jobs.ts";
 import { note } from "./ui.ts";
 
 const STATUS = "figo-job";
@@ -89,20 +88,10 @@ export class FigoCommands {
 		if (this.catalog.groups.length) this.registerTool();
 	}
 
-	/** What /figo-stop may stop besides the figure task: the background job and running studies. */
+	/** What /figo-stop may stop besides the figure task: the background job. */
 	async stoppables(ctx: ExtensionContext): Promise<Stoppable[]> {
-		const found: Stoppable[] = [];
 		const job = this.job;
-		if (job) found.push({ label: `${job.title} (${job.progress || "running"})`, stop: () => job.stop() });
-		const stop = this.catalog.action("batch", "stop");
-		for (const study of await this.catalog.choices("running-study", undefined, true)) {
-			if (!stop) break;
-			found.push({
-				label: `/figo-batch run ${study.label} (apart from pi)`,
-				stop: async () => this.show(stop, await new Job(title(stop), this.figo, [...stop.argv, study.value], this.cwd).done),
-			});
-		}
-		return found;
+		return job ? [{ label: `${job.title} (${job.progress || "running"})`, stop: () => job.stop() }] : [];
 	}
 
 	private async handle(group: Group, args: string, ctx: ExtensionContext): Promise<void> {
@@ -200,18 +189,13 @@ export class FigoCommands {
 		}
 	}
 
-	/** Run `figo argv` as the action says: asked first if it must be, then at once, behind the chat, or apart.
+	/** Run `figo argv` as the action says: asked first if it must be, then at once or behind the chat.
 	 * `wait` waits for a background job (the tool does); otherwise a started job shows its own outcome
 	 * when it ends, and this returns undefined. */
 	private async run(action: Action, argv: string[], ctx: ExtensionContext, wait: boolean): Promise<Outcome | undefined> {
 		if (action.level === "confirm") {
 			const yes = await ctx.ui.confirm(title(action), `${action.effect}\n\nfigo ${argv.join(" ")}`);
 			if (!yes) return { code: null, error: "The user declined." };
-		}
-		if (action.detached) {
-			detach(this.figo, argv, this.cwd);
-			const markdown = `Started apart from pi: \`figo ${argv.join(" ")}\`. It keeps running if pi quits; /figo-stop stops it.`;
-			return { code: 0, shown: { markdown, data: null, images: [] } };
 		}
 		if (!action.background) return new Job(title(action), this.figo, argv, this.cwd).done;
 		if (this.job) {
@@ -290,7 +274,7 @@ export class FigoCommands {
 			name: TOOL,
 			label: "figo",
 			description: [
-				"Run one of figo's commands and get its result: check packs, icons, bench studies, the exemplar library, the environment.",
+				"Run one of figo's commands and get its result: check packs, icons, the exemplar library, the environment.",
 				"Commands that cost money or change data ask the user first; a declined one returns so.",
 				"Commands:",
 				...usage,
@@ -298,7 +282,7 @@ export class FigoCommands {
 			parameters: {
 				type: "object",
 				properties: {
-					command: { type: "string", description: "A command from the list, e.g. 'batch report' or 'doctor'." },
+					command: { type: "string", description: "A command from the list, e.g. 'library list' or 'doctor'." },
 					args: { type: "array", items: { type: "string" }, description: "Its arguments, as on the command line." },
 				},
 				required: ["command"],

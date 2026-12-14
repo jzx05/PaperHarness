@@ -1,5 +1,7 @@
-"""The judge: a vision-language model that compares figures, from ``config.toml``.
+"""The judge: a vision-language model that reads figures, from ``config.toml``.
 
+The libraries ask it to label and analyze their figures and posters
+(``figo library label``, ``analyze``), through :meth:`Judge.consult`.
 ``[[eval.judges]]`` lists judges; the first is used unless one is named.
 Each table has ``api`` (``openai`` for any OpenAI-compatible
 ``/chat/completions`` route, or ``gemini`` for ``generateContent``),
@@ -20,8 +22,8 @@ import httpx
 from figo.utils.config import load_config
 
 Api = Literal["openai", "gemini"]
-#: Sampling as PaperBanana's judge: temperature 1, a long answer allowed (it
-#: reasons before its verdict). 32k rather than its 50k, which relays reject
+#: Temperature 1 and a long answer allowed: a reasoning model thinks before
+#: it answers. 32k rather than its 50k, which relays reject
 #: for some models.
 TEMPERATURE = 1.0
 MAX_OUTPUT_TOKENS = 32_000
@@ -35,7 +37,7 @@ CONSULT_SYSTEM = (
 MIME_TYPES = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg"}
 
 #: A part of the user message: text, or an image's bytes (PNG or JPEG), sent
-#: unchanged like PaperBanana's judge, so the judge sees every pixel.
+#: unchanged, so the judge sees every pixel.
 Part = str | bytes
 
 

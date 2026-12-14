@@ -11,17 +11,17 @@ tests/
 │       ├── canvas/        # 解析、测量、检查、diff
 │       ├── cli/           # 命令组、catalog、doctor
 │       ├── edit/          # 改图和还原
-│       ├── evaluation/    # 批次、评测、裁判
 │       ├── figure/        # 规格和门槛、两个会话的工具集、流水线（经命令行，用回放 planner）
 │       ├── fonts/         # 字体集和公式
-│       ├── library/       # 范例库和海报库的导入、标注、检索、评测
+│       ├── library/       # 范例库和海报库的导入、标注、检索、导出
 │       ├── planner/       # planner、pi 通道（BridgeAsker、PiPlanner）
 │       ├── poster/        # 海报
 │       ├── session/
 │       ├── skills/        # 技能目录和阶段列表
 │       ├── sources/       # PDF 抽取和遮挡、idea、草图、素材包
 │       ├── tools/
-│       └── test_imagegen.py   # 生图客户端，走 httpx 的 MockTransport
+│       ├── test_imagegen.py   # 生图客户端，走 httpx 的 MockTransport
+│       └── test_judge.py      # 裁判（figo/judge.py）
 └── e2e_tests/             # 需要外部 agent 运行时的流程（现在是 pi 扩展），缺依赖时跳过
 ```
 

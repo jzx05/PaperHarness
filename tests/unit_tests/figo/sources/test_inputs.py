@@ -147,8 +147,8 @@ def test_a_transparent_figure_is_flattened_onto_white(tmp_path: Path) -> None:
     assert tuple(flat.pixel(0, 0)) != (0, 0, 0)  # the corner of the file is not black
 
 
-def test_an_evaluation_run_does_not_keep_the_papers_figures(tmp_path: Path) -> None:
-    """The paper's own method figure is the answer; a file in the pack is readable by the agent."""
+def test_a_masked_run_does_not_keep_the_papers_figures(tmp_path: Path) -> None:
+    """The masked figure is what the run redraws; a file in the pack is readable by the agent."""
     pack = pipeline.create_pack(
         "2605.99999",
         options=_options(),
@@ -160,9 +160,9 @@ def test_an_evaluation_run_does_not_keep_the_papers_figures(tmp_path: Path) -> N
     assert not list(pack.root.rglob("fig0*.png")) and not list(pack.root.rglob("*.eps"))
     figures = pack.paper().figures
     assert len(figures) == 3 and all(
-        f.images == [] and "evaluation" in f.missing for f in figures
+        f.images == [] and "masked run" in f.missing for f in figures
     )
-    # The captions stay, as they do in the benchmark's input.
+    # The captions stay.
     assert "The architecture of $z_t$." in pack.paper_path.read_text(encoding="utf-8")
     # And the redacted PDF is what the pack keeps.
     assert pack.meta["inputs"]["mask"] == {"page": 1, "box": [0.1, 0.1, 0.9, 0.5]}

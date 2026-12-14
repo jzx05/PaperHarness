@@ -39,7 +39,7 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
 ## Run repository checks
 
 ```bash
-.venv/bin/poe check    # what CI runs: lint, pyright, core imports, tests, pi, paperdata
+.venv/bin/poe check    # what CI runs: lint, pyright, core imports, tests, e2e, pi
 ```
 
 `.venv/bin/poe` lists the single tasks (`lint`, `typecheck`, `core`, `test`,

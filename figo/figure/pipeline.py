@@ -5,7 +5,7 @@ a run stopped (``docs/design.md`` §5):
 
 1. :func:`create_pack` creates a paper project, copies its shared paper and
    extracts it once; :func:`add_figure` adds another figure to that project
-   without fetching or extracting again. Evaluation runs mask the paper's own
+   without fetching or extracting again. A masked run removes the paper's own
    method figure first.
 2. :func:`write_spec`: the first agent session writes the spec, which is
    frozen once accepted. A spec the user gives or edits is validated and
@@ -177,7 +177,8 @@ def create_pack(
         sketch_figure: The sketch is this figure of the paper, e.g. 'Fig. 2';
             the spec session finds and crops it.
         spec: A spec the user wrote; it is frozen at once and no spec session runs.
-        mask: Region of the paper to remove before anyone sees it (evaluation).
+        mask: Region of the paper to remove before anyone sees it (the paper's
+            own figure, when redrawing it from scratch).
         root: Pack directory; defaults to a new project under ``packs/paper``.
         arxiv: The arXiv client; tests pass one with a mock transport.
         references: Style reference images (:func:`~figo.figure.style.add_reference`).

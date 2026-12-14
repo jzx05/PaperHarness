@@ -59,17 +59,11 @@ def test_a_figure_takes_its_dataset_s_license_or_its_paper_s() -> None:
 
 def test_export_ships_every_kept_figure_and_poster(tmp_path) -> None:
     papers, posters = _libraries(tmp_path)
-    devset = tmp_path / "devset"
-    (devset / "figurebench" / "gt").mkdir(parents=True)
-    (devset / "figurebench" / "gt" / "1.png").write_bytes(PNG)
-    (devset / "paper2poster" / "papers").mkdir(parents=True)
-    (devset / "paper2poster" / "papers" / "big.pdf").write_bytes(b"%PDF")
-    (devset / "paper2poster" / "manifest.json").write_text("{}", encoding="utf-8")
     out = tmp_path / "dataset"
 
-    counts = export(papers, posters, devset, out)
+    counts = export(papers, posters, out)
 
-    assert counts == {"figures": 4, "posters": 1, "devset_files": 2}
+    assert counts == {"figures": 4, "posters": 1}
     rows = _rows(out / "paper" / "records.jsonl")
     # Only kept figures go out, each with its picture, text, and license.
     assert "ccf-a-2026/dropped" not in rows
@@ -82,20 +76,15 @@ def test_export_ships_every_kept_figure_and_poster(tmp_path) -> None:
     poster = _rows(out / "poster" / "records.jsonl")["ccf-a-2026/iclr-1"]
     assert (out / "poster" / poster["image"]).is_file()
     assert poster["abstract"] == "The abstract."
-    # The dev set as committed: fetch.py's downloads stay out.
-    assert (out / "devset" / "figurebench" / "gt" / "1.png").is_file()
-    assert (out / "devset" / "paper2poster" / "manifest.json").is_file()
-    assert not (out / "devset" / "paper2poster" / "papers").exists()
     card = (out / "README.md").read_text(encoding="utf-8")
     assert "| Method figures | 4 |" in card
     assert "| unknown | 1 |" in card
 
 
 def test_the_command_writes_the_dataset_and_names_the_upload(
-    isolated_home, tmp_path, monkeypatch, capsys
+    isolated_home, tmp_path, capsys
 ) -> None:
     _libraries(isolated_home)
-    monkeypatch.chdir(tmp_path)  # no devset/ here
     assert main(["--json", "library", "export", str(tmp_path / "out")]) == 0
     data = json.loads(capsys.readouterr().out)["data"]
     assert data["figures"] == 4 and data["posters"] == 1

@@ -11,7 +11,8 @@ A landscape page also takes a scan block (``scan/``); a portrait page carries
 its QR tiles in the titlebar instead. Editing a part never changes a run: the
 composed page lives in the run's ``template.html``.
 
-The parts come from Reel's paper2poster (reference/reel/paper2poster, MIT) with
+The parts come from Reel's paper2poster (github.com/microsoft/ResearchStudio,
+MIT) with
 figo's changes; ``templates/README.md`` lists them. This module is the one place
 that knows which parts exist and how they fit together.
 """

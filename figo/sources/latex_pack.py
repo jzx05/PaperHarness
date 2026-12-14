@@ -9,10 +9,9 @@ a page.
 :func:`read_latex` reads the paper and writes nothing, so a project with no paper
 in it fails before a pack exists. :func:`render_figures` then puts the figures
 into the pack, under ``extracted/figures/``, one PNG per graphics file named by
-the figure's number. They are left out of an *evaluation* run: the paper's own
-method figure is the answer, and a file in the pack is a file the agent can
-read. The captions stay, as they do in the benchmark's input; the page images of
-the redacted PDF still show the other figures.
+the figure's number. A masked run leaves them out: the masked figure is what the
+run redraws, and a file in the pack is a file the agent can read. The captions
+stay; the page images of the redacted PDF still show the other figures.
 """
 
 from __future__ import annotations
@@ -88,14 +87,14 @@ def render_figures(
             and ``missing`` filled in.
         project: The project the figure files are found in.
         figures_dir: The pack's ``extracted/figures``.
-        render: ``False`` for an evaluation run, which must not hold the paper's
+        render: ``False`` for a masked run, which must not hold the paper's
             own figures: nothing is written and each figure says why.
     """
     for figure in paper.figures:
         problems: list[str] = []
         for index, name in enumerate(figure.files, start=1):
             if not render:
-                problems.append(f"{name}: left out of an evaluation run")
+                problems.append(f"{name}: left out of a masked run")
                 continue
             found = find_graphic(project, name)
             if found.path is None:

@@ -12,7 +12,7 @@
 arXiv asks programmatic clients to wait three seconds between requests, so
 :class:`ArxivClient` spaces them out, and it caches every download under the
 user's data directory by *versioned* ID: a rerun, a second mask variant, or
-three evaluation runs of one paper download once, and the pack records the
+three runs of one paper download once, and the pack records the
 exact version it was built from.
 
 A source package is untrusted input from the network. Unpacking refuses

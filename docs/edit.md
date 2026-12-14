@@ -1,6 +1,6 @@
 # 以图编辑图（M10）
 
-2026-11-24 定。修改阶段和还原阶段都已经做好（`figo/edit/`）；还原阶段只用脚本跑通过，还没在 pi 里真实跑；评测还没做。
+2026-11-24 定。修改阶段和还原阶段都已经做好（`figo/edit/`）；还原阶段只用脚本跑通过，还没在 pi 里真实跑。
 
 `/figo-edit` 是和 `/figo-paper` 并列的第二个入口：输入**一张现成的图**（PNG 或 JPEG），先按修改意见改图，再把图忠实地还原成可编辑的 SVG。两步都可以单独跑，产物是 PNG，需要时再加 SVG。
 
@@ -104,7 +104,7 @@ api_key = "..."
 
 把一张图忠实地还原成可编辑的 SVG，风格也沿用原图（2026-11-24 做好，用脚本代替 agent 跑通过，还没在 pi 里真实跑）。代码在 `figo/edit/reconstruct/`：`gate.py`（门槛和逼真度指标）、`prompts.py`（提示词）、`session.py`（会话）、`pipeline.py`（素材包和交付）；方法图那边只开了几个小口子，见下。
 
-- **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原，给批量评测用；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
+- **入口**：`/figo-edit` 开头先问要做什么：只改图、只转 SVG、改完再转 SVG。选了转 SVG 的，改图结束后对最新版本还原。`figo edit <图> --svg-only` 不问，直接还原；离线测试用 `tests/unit_tests/fake_planner.py` 的回放 planner。
 - **素材包**：编辑包里的 `svg/v<N>/` 是一个真正的方法图素材包，N 是还原的那个版本。输入类型是 `image`，没有论文；原图就是 `blueprint/blueprint.png`，OCR 读出的文字行写进 `blueprint/ocr.json`，同一份冻结成 `blueprint/target.json`（哈希记在 `pack.json` 的 `target`，改过就报错）。修订历史、运行记录、导出（PDF、PNG、draw.io）、报告都照方法图的来。
 - **会话**：一个 agent 阶段 `reconstruct`，全自动，不问你，也没有视觉评审（原图就是标准，评审看"好不好看"只会推着 agent 去改原图的设计）。agent 照原图写 `layout.json`（节点、分组、连线、裁图，和 `/figo-paper` 一样），`submit_layout` 从像素量出颜色、轮廓、圆角、字号、线宽，编译出 `figure.svg`，再精修。工具能自动可靠提取的只有文字，所以框和线由 agent 写，漏没漏靠下面的区域对比查。
 - **上下文**：如果编辑包来自 paper 项目，`context/` 里有 `figure_spec.json`、`brief.md`、`method.md`；reconstruct 和 revise 的计划会话都能读。它只用来理解小模块和标签，不能补组件、改布局或覆盖 blueprint。
@@ -146,17 +146,14 @@ api_key = "..."
 - `start_source` 按画布尺寸起空白图（`ensure_source` 改为调用它）；`record_session` 改成公开的。
 - 报告认识 `image` 这种输入；`Layout.font` 和三套字体（`figo/fonts/faces.py` 的 `TEXT_FACES`）。
 
-## 评测
+## 逼真度指标
 
-还原的评测用 `figo batch`，和 `/figo-paper` 的回归评测共用一套（`figo/evaluation/batch.py`）：每张图开一个新的 pi，发 `/figo-edit <图> --svg-only --pack <包>`，跑完关掉（2026-11-25 接好，还没真实跑）。
+还原结束时，代码量五项写进素材包 `pack.json` 的 `fidelity`（`figo.edit.reconstruct.gate.measures`），报告里引用；它们不是门槛的判定：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例、残差占比（渲染图和原图还不一样的格子占全图的比例）；报告里残差写成“第一轮 -> 结束时”。
 
-- **条目**：写成 `<测试集>/<id>`：`paperbanana/test_12`、`figurebench/2212.09561`，图取自各测试集 `test_meta.json` 的 `path_to_gt_image`。`figo batch run <研究名> --sample 15` 从两个测试集各挑 15 张：测试集的图没有版式标签，所以 PaperBanana 按四个主题轮流挑，FigureBench 随机挑；`--seed` 固定种子，同一个种子挑出同一批。也可以直接列出条目。
-- **每张报**（`figo batch report <研究名>`）：门槛过没过、哪类没过、被打回几次、用时、花费，加上还原自己量的五项（`figo.edit.reconstruct.gate.measures`，还原结束时写进素材包的 `fidelity`）：文字召回（原图文字行在原位附近写成了 SVG 文字的比例）、元素位置（每条边都在 2% 以内的节点和分组的比例）、裁图块数、裁图面积占画布的比例、残差占比（渲染图和原图还不一样的格子占全图的比例）；报告里残差写成“第一轮 -> 结束时”。
-- **裁判**（`figo batch report <研究名> --judge`）：配置里的裁判模型看原图和还原结果，按"像不像"打 0–100 分并列出最多五处差别，问三次取平均（`figo/evaluation/fidelity.py`）。和 PaperBanana 的参照对比协议不同：那个比的是"作为方法图谁更好"，这里只比忠实度。
-- 结果写在 `evaluations/<研究名>/`，素材包在 `packs/edit/<研究名>-<测试集>-<id>/`。
+对一批图跑还原、用裁判模型按“像不像”打分的批量评测（`figo batch`、`figo/evaluation/`）不在 main 上，留在 `experiments` 分支。
 
 ## 顺序
 
 1. 修改阶段：计划会话、gpt-image 改图、贴回、配准、门槛、版本。先验证"生图模型局部修改加贴回"这个关键假设靠不靠谱。
-2. 还原阶段：目标清单、对照工具、`reconstruct-figure` skill、门槛、评测。
+2. 还原阶段：目标清单、对照工具、`reconstruct-figure` skill、门槛、逼真度指标。
 3. 修改阶段可以直接用在 `/figo-paper` 交付的图上（先渲染成 PNG）；这就是 M6 计划里的"修订"。

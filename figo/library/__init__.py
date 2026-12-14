@@ -3,7 +3,7 @@
 A figure is easier to draw well when the image model sees how related
 papers drew theirs: PaperBanana gives its generator ten retrieved
 references, and swapping its reference pool for a larger one raised its
-score from 4.62 to 7.88 (``research/paperbanana_bench_2026-11.md``). The
+score from 4.62 to 7.88 (PaperBanana-Bench, measured 2026-11). The
 library (``library/paper/``) stores such figures with their caption and
 method text, labeled by topic and structure (:mod:`.taxonomy`);
 :mod:`.search` finds the ones

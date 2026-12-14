@@ -59,7 +59,7 @@ class PaperFigure:
     #: The rendered figure, as paths under ``extracted/`` (``figures/fig02.png``),
     #: one per graphics file that could be rendered.
     images: list[str] = field(default_factory=list)
-    #: Why a graphics file has no image: hidden for an evaluation, an EPS file,
+    #: Why a graphics file has no image: left out of a masked run, an EPS file,
     #: or a file the source names but the project lacks. Empty if all rendered.
     missing: str = ""
 
@@ -203,7 +203,7 @@ def load_idea(path: Path) -> Paper:
 class Mask:
     """A region of one PDF page to remove before the agent sees the paper.
 
-    Evaluation runs hide the paper's own method figure this way
+    A run that redraws the paper's own method figure hides it this way
     (``docs/design.md`` §6). ``box`` is ``[left, top, right, bottom]`` as
     fractions of the page width and height, origin at the top left.
     """

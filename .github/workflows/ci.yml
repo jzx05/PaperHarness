@@ -119,8 +119,6 @@ jobs:
         with:
           name: coverage
           path: coverage.xml
-      - name: paperdata tests
-        run: uv run --no-sync poe paperdata
 
   pi:
     name: pi extension

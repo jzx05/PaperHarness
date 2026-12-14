@@ -1,4 +1,4 @@
-"""The libraries and the dev set as a Hugging Face dataset (``figo library export``).
+"""The libraries as a Hugging Face or ModelScope dataset (``figo library export``).
 
 The public repository carries no third-party figures; this dataset carries
 every figure and poster the user picked for the libraries, with its labels
@@ -10,12 +10,9 @@ and analysis:
       paper/images/<source>/<name>.png        its figure
       poster/records.jsonl                    every kept poster
       poster/images/<source>/<name>.jpg       its poster
-      devset/                                 the dev set, as committed
 
 Each record names the license its figure came under (:func:`figure_license`),
 so a user of the dataset can tell what it may reuse; the card counts them.
-Paper2Poster's papers and posters are downloaded by
-``devset/paper2poster/fetch.py`` and stay out.
 """
 
 from __future__ import annotations
@@ -35,11 +32,11 @@ DATASET_LICENSES = {
     "WestlakeNLP/FigureBench": "CC-BY-4.0",
     "dwzhu/PaperBananaBench": "Apache-2.0",
 }
-#: The dev set's benchmarks, and the paths under each that are downloaded
-#: rather than committed.
-DEVSET = {"figurebench": (), "paperbanana": (), "paper2poster": ("papers", "posters")}
-#: The upload, for the person who owns the dataset (never run here).
-UPLOAD = "hf upload <user>/<dataset> {out} . --repo-type=dataset"
+#: The uploads, for the person who owns the dataset (never run here).
+UPLOAD = (
+    "`hf upload <user>/<dataset> {out} . --repo-type=dataset` (Hugging Face) or "
+    "`modelscope upload <owner>/<dataset> {out} --repo-type dataset` (ModelScope)"
+)
 
 
 def figure_license(origin: dict[str, Any]) -> str:
@@ -50,9 +47,7 @@ def figure_license(origin: dict[str, Any]) -> str:
     return str(origin.get("license", "")).strip().replace(" ", "-")
 
 
-def export(
-    papers: Library, posters: PosterLibrary, devset: Path, out: Path
-) -> dict[str, int]:
+def export(papers: Library, posters: PosterLibrary, out: Path) -> dict[str, int]:
     """Write the dataset to ``out`` (replacing what is there); returns its counts."""
     if out.exists():
         shutil.rmtree(out)
@@ -81,20 +76,6 @@ def export(
     counts["posters"] = len(poster_rows)
     _jsonl(out / "poster" / "records.jsonl", poster_rows)
 
-    for name, downloaded in DEVSET.items():
-        source = devset / name
-        if source.is_dir():
-            shutil.copytree(
-                source,
-                out / "devset" / name,
-                ignore=lambda folder, _names, d=downloaded, s=source: [
-                    n for n in d if Path(folder) == s
-                ],
-            )
-            counts["devset_files"] += sum(
-                1 for p in (out / "devset" / name).rglob("*") if p.is_file()
-            )
-
     licenses = Counter(row["license"] or "unknown" for row in rows)
     (out / "README.md").write_text(_card(counts, licenses), encoding="utf-8")
     return dict(counts)
@@ -119,7 +100,7 @@ def _card(counts: Counter[str], licenses: Counter[str]) -> str:
     return f"""---
 license: other
 license_name: per-record
-pretty_name: Figo exemplar library and dev set
+pretty_name: Figo exemplar and poster libraries
 task_categories:
 - text-to-image
 tags:
@@ -133,18 +114,17 @@ configs:
   data_files: poster/records.jsonl
 ---
 
-# Figo exemplar library and dev set
+# Figo exemplar and poster libraries
 
-The data [Figo](https://github.com/jzx05/PaperHarness) retrieves from and is
-evaluated on: other papers' method figures labeled by topic and structure,
-with a read of how each is drawn; conference posters labeled by orientation
-and layout; and the dev set. Every record was reviewed by a person.
+The references [Figo](https://github.com/jzx05/PaperHarness) retrieves and
+shows its image model: other papers' method figures labeled by topic and
+structure, with a read of how each is drawn, and conference posters labeled
+by orientation and layout. Every record was picked by a person.
 
 | Part | Count |
 |---|---|
 | Method figures | {counts["figures"]} |
 | Conference posters | {counts["posters"]} |
-| Dev set files | {counts["devset_files"]} |
 
 ## Sources and licenses
 
@@ -161,9 +141,6 @@ the paper states none). Reuse a figure only as its license allows.
   CCF-A 2026 papers and carry their paper's license.
 - Posters were picked from ICLR and ICML 2026's conference sites, which state
   no license; `origin` links each to its poster and paper.
-- The dev set comes from FigureBench (CC-BY-4.0), PaperBanana-Bench
-  (Apache-2.0), and [Paper2Poster](https://huggingface.co/datasets/Paper2Poster/Paper2Poster)
-  (MIT); `devset/paper2poster/fetch.py` downloads its papers and posters.
 
 Figo's own work in this dataset (the labels, analyses, and reviews) is
 under CC-BY-4.0.

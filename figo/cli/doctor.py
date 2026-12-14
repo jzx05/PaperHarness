@@ -73,12 +73,16 @@ def _images() -> Check:
 
 
 def _judge() -> Check:
-    from figo.evaluation.judge import Judge
     from figo.imagegen import ImageSettings
+    from figo.judge import Judge
 
     config = load_config()
     if not config.get("eval", {}).get("judges"):
-        return Check("judge", "warn", "none configured; only `figo eval` needs one")
+        return Check(
+            "judge",
+            "warn",
+            "none configured; only `figo library label` and `analyze` need one",
+        )
     try:
         judge = Judge.from_config(config=config)
         images = ImageSettings.from_config(config)

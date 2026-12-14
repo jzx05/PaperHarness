@@ -52,13 +52,11 @@ figo doctor                               # 逐项自检，缺什么给出修复
 | `/figo-revise [pack]` | 打开 pack 的 `figure_spec.json` 编辑；保存前把旧 spec 备份到 `.figo/figure_spec.before-revise.json`，然后问你要不要立刻重跑。重跑会校验 spec，丢掉旧蓝本和画图；已交付的 pack 不能改。也可以先保存，之后再 `/figo-paper <pack>` |
 | `/figo-history` | 列出未归档的 pack、状态和路径；看细节用 `/figo-status` |
 | `/figo-notify [on\|off]` | 开关桌面通知（默认开，按会话）。只在等你回答、失败、完成时发；auto 自动答掉的问题和用户主动 stop 不发。WSL 走 Windows toast，Kitty 走 OSC 99，其他走 OSC 777，不支持时响铃 |
-| `/figo-stop` | 停下正在跑的：画图任务、后台命令、脱离 pi 跑的评测批次；同时有几个时让你选。素材包和评测都能接着跑 |
+| `/figo-stop` | 停下正在跑的：画图任务、后台命令；同时有几个时让你选。素材包能接着跑 |
 | `/figo-pack` | 一个素材包：`check`（用门槛重新判）、`decide`（采用或不采用）、`favorite`（收藏图） |
 | `/figo-Editer` | 修改阶段用的 gpt-image 模型（`[[edit.models]]`）：`show`、`use`，和 `/figo-Imager` 一样 |
 | `/figo-Imager` | 生图模型：`show`（`config.toml` 里配了哪些、哪些在画、配置能不能用，不显示 key）、`use`（选哪些模型画蓝本候选，其余写 `enabled = false`，先问你） |
 | `/figo-icons` | 图标：`search`（检索精选库，带编号拼图）、`build`（建全库，后台）、`curate`（按清单生成精选库） |
-| `/figo-batch` | 评测：`run`（脱离 pi 独立运行，退出 pi 也不停）、`report`、`judge`（裁判打分，后台）、`stop` |
-| `/figo-eval` | 单张图和 PaperBanana 原图对比打分（后台） |
 | `/figo-library` | 范例库：`list`、`label`、`analyze`（后台）、`import`、`prune`；海报库：`poster-list`、`poster-label`（后台）、`poster-analyze`（后台）、`poster-import` |
 | `/figo-doctor` | 检查环境 |
 | Enter（agent 工作时） | 插话：等当前这一轮回复和它的工具调用做完，交给下一轮。阶段的提示词要求 agent 先用一两句话回你，再继续任务 |
@@ -68,10 +66,10 @@ figo doctor                               # 逐项自检，缺什么给出修复
 `/figo-pack` 到 `/figo-doctor` 这些命令（`pi/figo/commands.ts`）：
 
 - **命令从 figo 自己的目录生成**：`figo commands` 列出每组的操作、参数、候选从哪来、级别、是否后台（`figo/cli/catalog.py`，各组的定义和命令行写在一起，在 `figo/cli/groups/`）。扩展启动时读一次，按组注册成 `/figo-<组>`；命令行加了操作，pi 里自动有。
-- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、研究名、题目……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。`batch run` 的 `--model` 默认是 pi 当前的模型。
+- **参数**：照命令行的写法打在后面，Tab 补全动作名和候选（素材包、裁判、候选……，由 `figo choices <来源>` 列出）。必填的没给就弹框：能列出候选的让你选（可多选的逐个选，或一次打字），列不出的让你输入。
 - **级别**：只读的直接执行；花钱、耗时、改数据的先弹确认框，写明后果和完整命令，拒绝就不执行。
-- **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，footer 的 figo 行附上它日志的最后一行；`batch run` 用独立的进程组脱离 pi 运行，日志在 `evaluations/<研究名>/run.log`，进程号在 `run.pid`，`/figo-stop` 或 `/figo-batch stop` 能停它。
-- **模型也能用**：`figo_command` 工具让聊天里的模型调用同一套命令（比如你说"看看基线跑得怎样"），确认规则一样。画图阶段只开这个阶段自己的工具，不开它。
+- **怎么跑**：figo 以 `figo --json ...` 运行，输出一个 JSON（Markdown、数据、图片路径），结果作为一条记录写进对话。后台命令同一时间只跑一个，footer 的 figo 行附上它日志的最后一行；`/figo-stop` 能停它。
+- **模型也能用**：`figo_command` 工具让聊天里的模型调用同一套命令（比如你说"看看范例库标了多少"），确认规则一样。画图阶段只开这个阶段自己的工具，不开它。
 
 一次任务里能看到这些：
 - footer：`⏸ manual mode on (f2 to cycle) · figo · 阶段 · 时长`，auto 时变黄；有后台命令时附上它的最后一行；终端标题同时显示阶段和时长；
@@ -154,7 +152,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
 
 ## 下一步
 
-- **A（长跑陪伴）**：footer、终端标题、通知、`/figo-status`、Esc 确认和 TUI smoke test；设计见 [2026-11-26-pi-long-run.md](superpowers/specs/2026-11-26-pi-long-run.md)。
+- **A（长跑陪伴）**：footer、终端标题、通知、`/figo-status`、Esc 确认和 TUI smoke test；设计稿在 `experiments` 分支的 `docs/superpowers/specs/2026-11-26-pi-long-run.md`。
 - **B（选图原生 UI）**：TUI 的候选图选择器，数字键、预览、`t` 打字、`d` 用推荐；已在 `picker.ts`。
 - **C（pi 原生整合）**：工具行的人话渲染、`FIGO_SIDE_MODEL`、`/figo-ask` 的实际模型标注。
 - **D（交付闭环）**：`/figo-view`、`/figo-export`、`/figo-revise`、`/figo-history`。

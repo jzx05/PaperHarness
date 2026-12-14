@@ -10,7 +10,6 @@ Each module holds a group's parsers (``register``), its handlers, and its
 from figo.cli.groups import (
     doctor,
     edit,
-    evaluation,
     figure,
     icons,
     image,
@@ -19,4 +18,4 @@ from figo.cli.groups import (
     poster,
 )
 
-GROUPS = (figure, pack, image, edit, poster, icons, evaluation, library, doctor)
+GROUPS = (figure, pack, image, edit, poster, icons, library, doctor)

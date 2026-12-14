@@ -10,7 +10,7 @@ ResearchStudio-Reel's mechanisms.
 
 The project was repositioned on 2026-11-10. [docs/design.md](docs/design.md)
 records the decisions, and [docs/roadmap.md](docs/roadmap.md) the milestones
-(M0–M8). M0–M2.1 are done (foundation, core loop, clarification; the M2
+(M0–M11; M8, the baseline evaluation, is not part of this repository's roadmap). M0–M2.1 are done (foundation, core loop, clarification; the M2
 dashboard was deleted on 2026-11-20); M3 is partly done (LaTeX input); M3.5 (the image-model blueprint) and M4
 (style and visual review) are built and wait for a confirmed real run.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, testing, and
@@ -67,9 +67,9 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/session/`: revision history, the run record, and the agent-session
   runner (stopping a run is pi's `/figo-stop`; there is no event file or
   stop flag).
-- `figo/evaluation/`: judging figures against PaperBanana-Bench originals
-  with the configured judge (`figo eval`), and running unattended batches
-  (`figo batch`).
+- `figo/judge.py`: the judge, a vision model from `[[eval.judges]]` in
+  `config.toml` (the key keeps its name), which `figo library label` /
+  `analyze`, `figo library poster label` / `analyze`, and `figo doctor` use.
 - `figo/cli/`: the `figo` command. Each group in `cli/groups/` holds its
   parsers, handlers (reporting through `cli/output.py`: Markdown, or JSON
   with `--json`), and the actions pi offers (`cli/catalog.py`: level, effect,
@@ -93,12 +93,12 @@ disagreements with documentation instead of assuming either is correct.
   see [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,
   retrieval, roadmap. Docs are written in Chinese.
-- `reference/reel/`: ResearchStudio-Reel's `paper2assets` and
-  `paper2poster`, kept as a reference implementation only; the harness never
-  calls them. Ruff skips this directory. Agent skills live in
-  `.agents/skills/` (pi) and `.claude/skills/` (Claude Code) instead.
-- `research/`: research notes (Chinese) from before the repositioning. They
-  are background only; `docs/design.md` wins where they conflict.
+- Not here: the experiments (the dev sets, `figo eval`, `figo batch`, the
+  `paperdata` collection tool, the research notes, and the process plans) live
+  on the `experiments` branch, and the ICML paper in its own repository.
+  ResearchStudio-Reel's reference code is not kept; its upstream is
+  <https://github.com/microsoft/ResearchStudio> (MIT). Agent skills live in
+  `.agents/skills/` (pi) and `.claude/skills/` (Claude Code).
 
 ## Principles
 
@@ -134,10 +134,9 @@ disagreements with documentation instead of assuming either is correct.
   Keys live only in `config.toml` and pi's `~/.pi/agent/models.json`, both
   outside git (`config.example.toml` and `pi/models.example.json` are the
   templates). Since 2026-11-22 the private repository carries the data a
-  collaborator needs: the dev set (`devset/`), the exemplar and poster
-  libraries (`library/paper/`, `library/poster/`), evaluation results (they record the judge's model
-  and route, never its key), favorites (`preferences/`), the packs
-  `.gitignore` lists, and the locked environment (`uv.lock`, `docker/pi/`,
+  collaborator needs: the exemplar and poster libraries (`library/paper/`,
+  `library/poster/`), favorites (`preferences/`), the packs `.gitignore`
+  lists, and the locked environment (`uv.lock`, `docker/pi/`,
   `Dockerfile`). Other packs and `cache/` stay out of git. Before the
   repository goes public (decided 2026-12-14), the third-party data moves to
   Hugging Face and the public history carries none of it.
@@ -200,7 +199,6 @@ relevant skill when the task calls for it.
 | --- | --- |
 | Plan a figure with the user and write a brief for `/figo-paper` | [figure-brief](.agents/skills/figure-brief/SKILL.md) |
 | Prepare one real run and report its pack | [run-figure](.agents/skills/run-figure/SKILL.md) |
-| Run the dev set or the PaperBanana-Bench regression and report results | [run-devset](.agents/skills/run-devset/SKILL.md) |
 | Find why a run went wrong from its pack | [diagnose-run](.agents/skills/diagnose-run/SKILL.md) |
 | Write a handoff for the next session or for Claude Code (`/skill:handoff`) | [handoff](.agents/skills/handoff/SKILL.md) |
 | Search the web; drive a browser | `brave-search`, `browser-tools` (badlogic/pi-skills, MIT; `npm install` in the folder once; `brave-search` needs `BRAVE_API_KEY`; `browser-tools` patched to find Chrome on Linux) |
