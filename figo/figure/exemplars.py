@@ -15,14 +15,10 @@ that is the spec's.
 The user then picks one figure of each set as the reference image, or none
 (:func:`choose_references`). Each candidate request carries its own
 direction's contract as text and that one picture. The figures' captions and method
-text never go in, so the image model takes the look, not the content.
-
-A kept set is recorded by its figures' ids and the SHA-256 of each image,
-with the library's analyses; the images stay in the library. Only the
-reference the user picks, the one picture the model sees, is copied into
-the pack (``exemplars/set-<direction>-<n>.png``), so the pack shows what the
-model saw even after the library changes. A library image that changed
-between keeping the set and picking from it is an error, not a silent swap.
+text never go in, so the image model takes the look, not the content. The
+sets are copied into the pack (``exemplars/``) when they are kept, with the
+library's analyses, so the pack shows what the model saw even after the
+library changes.
 
 This replaced one exemplar per direction, chosen in the spec session, on
 2026-11-23: on three passed packs the user picked a set-induced blueprint in
@@ -43,7 +39,6 @@ from pydantic import BaseModel, Field
 from figo.ask import Brief, DefaultAsker, Question
 from figo.figure.style import has_palette, preferences_text
 from figo.library.store import Library
-from figo.utils.hub import file_sha256
 from figo.utils.images import scale_png
 from figo.utils.io import (
     read_json,
@@ -241,33 +236,30 @@ def styles_missing(pack: Pack, directions: int) -> list[int]:
 
 
 def keep(pack: Pack, library: Library, sets: list[Induction]) -> None:
-    """Record each direction's set (its ids and their images' hashes), the
-    library analyses, and its contract in the pack, replacing an earlier
-    choice. The images stay in the library: only the reference the user picks
-    is copied in (:func:`choose_references`)."""
+    """Copy each direction's set, its library analyses, and its contract into
+    the pack, replacing an earlier choice."""
     folder = _clear(pack)
     records, analysis = [], []
     for item in sorted(sets, key=lambda s: s.direction):
+        names = {}
+        for number, exemplar_id in enumerate(item.ids, 1):
+            names[exemplar_id] = f"set-{item.direction}-{number}.png"
+            write_bytes_atomic(
+                folder / names[exemplar_id],
+                library.image_path(exemplar_id).read_bytes(),
+            )
         members = [library.get(i) for i in item.ids]
         records.append({
             "direction": item.direction, "ids": item.ids,
-            "sha256": [file_sha256(library.image_path(i)) for i in item.ids],
             "structure": members[0].structure,
             "papers": [e.paper for e in members],
+            "images": [names[i] for i in item.ids],
             "contract": item.contract.model_dump(),
         })  # fmt: skip
-        # Links into the library, relative to exemplars/, for a person reading.
-        links = {
-            i: library.image_path(i)
-            .resolve()
-            .relative_to(folder.resolve(), walk_up=True)
-            .as_posix()
-            for i in item.ids
-        }
         analysis.append(
             f"## Direction {item.direction}: {len(item.ids)} figures, "
             f"`{members[0].structure}`\n\n"
-            + "\n".join(f"![{i}]({links[i]})" for i in item.ids)
+            + "\n".join(f"![{i}]({names[i]})" for i in item.ids)
             + "\n\n"
             + "\n".join(_contract_lines(item.contract, len(item.ids))[1:-1])
             + "\n\n"
@@ -281,7 +273,7 @@ def keep(pack: Pack, library: Library, sets: list[Induction]) -> None:
 
 
 def _clear(pack: Pack) -> Path:
-    """The pack's exemplar folder without the reference of an earlier choice."""
+    """The pack's exemplar folder without the images of an earlier choice."""
     folder = pack.exemplars_dir
     for old in folder.glob("set-*.png"):
         old.unlink()
@@ -290,23 +282,16 @@ def _clear(pack: Pack) -> Path:
 
 def choose_references(
     pack: Pack,
-    library: Library,
     asker: Asker | None,
     events: Callable[[str, Any], None] | None = None,
 ) -> None:
     """Let the user pick, per direction, the one figure of its set that goes to
     the image model as the reference picture, or none.
 
-    The figures are shown from the library; the pick is copied into the pack
-    as ``exemplars/set-<direction>-<n>.png`` and stored as ``reference`` in
-    ``exemplars.json`` (that file name, or ``null`` for none), so a resumed
-    run does not ask again; keeping a new set (:func:`keep`) drops it. The
-    recommended figure is the one most traits of the contract cite. Without
-    an asker the recommended one is taken.
-
-    Raises:
-        ValueError: If a figure of the set is gone from the library or its
-            image changed since the set was kept.
+    The answer is stored as ``reference`` in ``exemplars.json`` (a file name,
+    or ``null`` for none), so a resumed run does not ask again; keeping a new
+    set (:func:`keep`) drops it. The recommended figure is the one most traits
+    of the contract cite. Without an asker the recommended one is taken.
     """
     if not pack.exemplars_path.is_file():
         return
@@ -319,8 +304,7 @@ def choose_references(
         best = max(range(len(record["ids"])), key=lambda n: (support[n], -n))
         # Each option names its picture's absolute path, so the user can open
         # the figure from the terminal before picking it.
-        sources = _set_images(library, record)
-        images = [str(path.resolve()) for path in sources]
+        images = [str(pack.exemplars_dir.resolve() / n) for n in record["images"]]
         question = Question(
             id=f"q-reference-{record['direction']}",
             question=f"Direction {record['direction']} ({record['structure']}): which "
@@ -339,11 +323,9 @@ def choose_references(
         )
         answer = (asker or DefaultAsker()).ask(question, accepted=Brief())
         picked = answer.option if answer.option is not None else best
-        record["reference"] = None
-        if picked < len(sources):
-            name = f"set-{record['direction']}-{picked + 1}.png"
-            write_bytes_atomic(pack.exemplars_dir / name, sources[picked].read_bytes())
-            record["reference"] = name
+        record["reference"] = (
+            record["images"][picked] if picked < len(record["images"]) else None
+        )
         changed = True
         if events is not None:
             events(
@@ -352,27 +334,6 @@ def choose_references(
             )
     if changed:
         write_json_atomic(pack.exemplars_path, records)
-
-
-def _set_images(library: Library, record: dict[str, Any]) -> list[Path]:
-    """The set's images in the library, each checked against the hash the set
-    was kept with: the user must pick from the figures the contract describes."""
-    paths = []
-    for exemplar_id, digest in zip(record["ids"], record["sha256"], strict=True):
-        try:
-            path = library.image_path(exemplar_id)
-        except KeyError:
-            raise ValueError(
-                f"{exemplar_id} of direction {record['direction']}'s set is no longer "
-                "in the library; run the style session again"
-            ) from None
-        if not path.is_file() or file_sha256(path) != digest:
-            raise ValueError(
-                f"{exemplar_id}'s image changed in the library since direction "
-                f"{record['direction']}'s set was kept; run the style session again"
-            )
-        paths.append(path)
-    return paths
 
 
 def _support(record: dict[str, Any]) -> list[int]:
