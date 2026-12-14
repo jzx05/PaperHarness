@@ -94,8 +94,8 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 - 代码：`pipeline.create_pack`、`_extract`；`figo/figure/pack.py`（`Project`、`Pack`、路径、冻结、历史）；`figo/sources/`（`inputs.py` 的 `classify_input`，`acquire.py`，`arxiv.py`，`paper.py`，`latex.py`，`latex_pack.py`，`tex_project.py`，`authors.py`，`figures.py`）。
 - agent 工具：无，全是 harness。
 - 依赖：PyMuPDF 和 pymupdf4llm（`pdf` extra，PDF 文本、页图、遮罩），pylatexenc（`latex` extra，LaTeX 章节、公式、作者），httpx（arXiv），Playwright/Chromium（把 LaTeX 里的图渲染进 `extracted/figures`）。
-- 过程：先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有项目目录，不留残缺），再在 `packs/paper/` 下新建 `packs/paper/<paper-slug>/`，写 `project.json`，创建项目根的 `input/`、`extracted/`，并在 `figures/fig-method/` 建第一张图的 pack。PDF 按章节抽出文字，每页渲染成图片，写入项目根的 `extracted/`；测评运行先把原方法图从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（测评运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
-- 写入：项目根的 `project.json`、`input/paper.pdf` 或 `idea.md`、`extracted/{sections.json, paper.md, pages/pNN.png, figures/figNN.png}`；当前 figure 的 `input/sketch.png`、`input/brief.json`、`references/`（`--ref`）和 `pack.json`（里面的 `project` 指向项目根）。评测运行会先把原方法图从 PDF 里遮掉再入 pack。
+- 过程：先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有项目目录，不留残缺），再在 `packs/paper/` 下新建 `packs/paper/<paper-slug>/`，写 `project.json`，创建项目根的 `input/`、`extracted/`，并在 `figures/fig-method/` 建第一张图的 pack。PDF 按章节抽出文字，每页渲染成图片，写入项目根的 `extracted/`；遮挡运行（`figo new --mask`）先把被遮的区域（例如论文自己的方法图）从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（遮挡运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
+- 写入：项目根的 `project.json`、`input/paper.pdf` 或 `idea.md`、`extracted/{sections.json, paper.md, pages/pNN.png, figures/figNN.png}`；当前 figure 的 `input/sketch.png`、`input/brief.json`、`references/`（`--ref`）和 `pack.json`（里面的 `project` 指向项目根）。遮挡运行会先把被遮的区域从 PDF 里遮掉再入 pack。
 - 项目根的论文和抽取由所有 figure 共享；figure pack 的 `extracted/` 是指向项目根 `extracted/` 的符号链接，`input/` 只放这张图自己的 sketch 和 brief。
 - 加第二张图：`add_figure(project, figure=...)` 读取项目根已有的 `sections.json`，不重新获取或抽取，只新建 `figures/fig-<slug>/`；`figure_id` 冲突时加数字后缀。新 figure 成为项目当前 figure。
 - 带 `--spec` 时 `adopt_user_spec` 立刻冻结用户给的 spec，不跑 spec 会话。
@@ -204,7 +204,7 @@ packs/paper/<paper-slug>/
 
 ## 7. 本文不覆盖
 
-`/figo-<group>` 其他命令（`pack`、`Imager`、`icons`、`batch`、`eval`、`library`、`doctor`，见 [pi.md](pi.md)）、`figo eval` 评测、`figo icons build`、`pi/voice` 听写扩展。`/figo-edit` 的修改、重建、门槛和导出见 [edit.md](edit.md)。
+`/figo-<group>` 其他命令（`pack`、`Imager`、`Editer`、`icons`、`library`、`doctor`，见 [pi.md](pi.md)）、`figo icons build`、`pi/voice` 听写扩展。`/figo-edit` 的修改、重建、门槛和导出见 [edit.md](edit.md)。
 
 ## 8. 文档与代码的分歧
 

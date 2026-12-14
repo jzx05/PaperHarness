@@ -36,15 +36,13 @@ def test_every_action_runs_a_command_that_takes_its_arguments() -> None:
             assert arg.source in ("", "pi-model", *catalog.SOURCES), arg.source
         # Whatever asks first says what it will do.
         assert action.level == "read" or action.effect, action
-        assert not (action.background and action.detached), action
 
 
 def test_figo_commands_and_choices_print_json(isolated_home, capsys) -> None:
     assert main(["commands"]) == 0
     groups = json.loads(capsys.readouterr().out)
     assert [g["name"] for g in groups] == [
-        "pack", "Imager", "Editer", "icons", "batch", "eval", "library",
-        "doctor",
+        "pack", "Imager", "Editer", "icons", "library", "doctor",
     ]  # fmt: skip
     assert all(g["help"] and g["actions"] for g in groups)
     assert sum(len(g["actions"]) for g in groups) == len(catalog.actions())

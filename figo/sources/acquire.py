@@ -110,8 +110,8 @@ def extract_paper(
             assert latex is not None
             paper = latex[0]
         if latex:
-            # The paper's own figures are not kept for an evaluation run: the method
-            # figure is the answer, and a file in the pack is one the agent can read.
+            # A masked run keeps none of the paper's own figures: the masked one is
+            # what the run redraws, and a file in the pack is one the agent can read.
             render_figures(
                 paper, latex[1], extracted_dir / "figures", render=mask is None
             )

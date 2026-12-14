@@ -15,7 +15,7 @@ from figo.cli.output import show, table
 SOURCES = ("paperbanana-ref", "figurebench-dev", "ccf-a-2026")
 JUDGE = Arg("--model", "Which judge reads?", source="judge", required=False)
 HELP = {
-    "library": "the exemplar library: list, label, analyze, import, prune, eval; "
+    "library": "the exemplar library: list, label, analyze, import, prune; "
     "and the poster library: poster-list, poster-label, poster-analyze, poster-import"
 }
 ACTIONS = (
@@ -38,8 +38,6 @@ ACTIONS = (
            level="confirm", effect="adds the source's figures (a paperdata folder comes "
            "in kept; the others unreviewed)",
            background=True),
-    Action("library", "eval", ("library", "eval"),
-           "measure the search: structure and topic precision, and your labels"),
     Action("library", "prune", ("library", "prune"),
            "delete a source's figures that were not kept",
            (Arg("source", "Which source?", options=SOURCES),),
@@ -118,11 +116,6 @@ def register(commands: Any) -> None:
     analyzed.add_argument(
         "--model", help="a judge in [[eval.judges]] (default: the first)"
     )
-    actions.add_parser(
-        "eval",
-        help="measure the search (docs/retrieval.md): take your answers, write "
-        "sheets for what is unlabeled, and report each retriever",
-    )
     pruned = actions.add_parser(
         "prune",
         help="delete a source's figures that were not kept (dropped or unreviewed)",
@@ -132,7 +125,7 @@ def register(commands: Any) -> None:
     exported = actions.add_parser(
         "export",
         help="write the Hugging Face dataset: both libraries' kept figures and "
-        "posters with their records, and the dev set",
+        "posters with their records",
     )
     exported.add_argument("out", type=Path, help="the folder to write (replaced)")
     poster = actions.add_parser(
@@ -184,7 +177,7 @@ def register(commands: Any) -> None:
 
 def _consult(model: str | None) -> Any:
     """The library's reader: the named judge of ``[[eval.judges]]``, else the first."""
-    from figo.evaluation.judge import Judge
+    from figo.judge import Judge
 
     return Judge.from_config(model).consult
 
@@ -245,29 +238,12 @@ def _library(args: argparse.Namespace) -> int:
         from figo.library.dataset import UPLOAD, export
         from figo.library.posters import PosterLibrary
 
-        counts = export(library, PosterLibrary.default(), Path("devset"), args.out)
+        counts = export(library, PosterLibrary.default(), args.out)
         show(
             f"Wrote the dataset to {args.out}: {counts.get('figures', 0)} figures, "
-            f"{counts.get('posters', 0)} posters, {counts.get('devset_files', 0)} dev "
-            f"set files. Upload it with `{UPLOAD.format(out=args.out)}`.",
+            f"{counts.get('posters', 0)} posters. Upload it with "
+            f"{UPLOAD.format(out=args.out)}.",
             {"out": str(args.out), **counts},
-        )
-    elif args.action == "eval":
-        from figo.library import benchmark
-
-        root = benchmark.folder()
-        labeled = benchmark.ingest(root)
-        waiting = benchmark.write_sheets(library, root)
-        rows = benchmark.report(library, root)
-        note = (
-            f"{waiting} figures await your label: see {root / 'answers.md'}."
-            if waiting
-            else "Every result is labeled."
-        )
-        columns = ["retriever", "structure", "topic", "usable", "unlabeled"]
-        show(
-            f"Labeled {labeled} figures. {note}\n\n{table(rows, columns)}",
-            {"labeled": labeled, "waiting": waiting, "retrievers": rows},
         )
     elif args.action == "label":
         from figo.library.importers import label

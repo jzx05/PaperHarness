@@ -119,7 +119,7 @@ def run(
             user_message=user,
             events=events,
         )
-        # How faithful the figure came out, for reports and evaluation.
+        # How faithful the figure came out, for the report.
         measured = toolkit.measure(pack.read_source(), rasterize=True, overlay=False)
         if measured.scene is not None:
             context = toolkit.check_context

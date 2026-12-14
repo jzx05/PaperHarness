@@ -5,7 +5,7 @@ from the source. :class:`Renderer` drives a Chromium-based browser through
 Playwright. It prefers Playwright's own pinned Chromium (consistent across
 environments), then system Chrome if available.
 ``FIGO_BROWSER`` selects one explicitly: ``chromium`` (the pinned build,
-for reproducible evaluations), ``chrome``, or a path to a browser executable.
+for reproducible measurements), ``chrome``, or a path to a browser executable.
 The browser actually used is reported by :attr:`Renderer.browser_info` and
 recorded with every revision.
 

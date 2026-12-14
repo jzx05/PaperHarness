@@ -22,8 +22,8 @@ library changes.
 
 This replaced one exemplar per direction, chosen in the spec session, on
 2026-11-23: on three passed packs the user picked a set-induced blueprint in
-5 of 6 blind choices, the one sending two representatives the agent picked
-(``evaluations/exemplar-ab/results.md``). On 2026-11-24 the two became one
+5 of 6 blind choices, the one sending two representatives the agent picked.
+On 2026-11-24 the two became one
 figure of the user's choice, or none.
 """
 

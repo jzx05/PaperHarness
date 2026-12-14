@@ -12,4 +12,6 @@ devset
 library
 memory
 evaluations
+paperdata
+reference
 config.toml

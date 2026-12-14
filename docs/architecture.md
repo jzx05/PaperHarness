@@ -8,7 +8,7 @@
  pi（终端，pi 扩展 /figo-paper）
    │  子进程 stdin/stdout 上的 JSON-lines 通道（见 pi.md）
    ▼
- figo CLI ─────────────────── new · resume · library · eval …
+ figo CLI ─────────────────── new · resume · library · edit …
    │
    ▼
  Pipeline ─────────────────── 建素材包 · 规格会话 · 候选和蓝本 · 还原会话 · 交付 · 判定
@@ -30,9 +30,9 @@
  Canvas env ───────────────── SVG → 场景 · 浏览器测量 · 检查与硬门槛 · ID 叠加图 · 打印 PDF
    │
    ▼
- Storage ──────────────────── <仓库>/{packs, cache, preferences, styles, devset, evaluations}
+ Storage ──────────────────── <仓库>/{packs, cache, preferences, styles}
 
- 模型：pi 里选中的模型（规划、评审）· gpt-image 和 Gemini 图像模型（蓝本候选、素材）· 别家的多模态模型（评测裁判，现在是 GPT-6-sol）
+ 模型：pi 里选中的模型（规划、评审）· gpt-image 和 Gemini 图像模型（蓝本候选、素材）· 别家的多模态模型（裁判：给范例库的图打标签、做分析，在 `figo/judge.py`，现在是 GPT-6-sol）
 ```
 
 ## 组件
@@ -41,7 +41,7 @@
 |---|---|---|---|
 | Pipeline | 把一个素材包从输入推到交付；每一步的结果写进 `pack.json`，中断后能接着跑 | `figure/pipeline.py`、`figure/report.py`、`cli/main.py` | M6 修订和变体 |
 | Pack | 一次任务一个目录：布局、元数据、状态、只读范围 | `figure/pack.py` | M2 并发读写 |
-| Input pipeline | 判断输入是什么；PDF 按节抽文字、每页渲染成图；LaTeX 工程读成章节、图注、作者和图片文件；arXiv 下载和缓存；测评时遮住原方法图；idea；草图 | `sources/`：`inputs.py`、`acquire.py`、`paper.py`、`tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_pack.py`、`arxiv.py` | M3 的嵌图和 PDF 精确裁图 |
+| Input pipeline | 判断输入是什么；PDF 按节抽文字、每页渲染成图；LaTeX 工程读成章节、图注、作者和图片文件；arXiv 下载和缓存；遮挡运行（`figo new --mask`）时遮住论文里的一块区域，例如它自己的方法图；idea；草图 | `sources/`：`inputs.py`、`acquire.py`、`paper.py`、`tex_project.py`、`latex.py`、`authors.py`、`figures.py`、`latex_pack.py`、`arxiv.py` | M3 的嵌图和 PDF 精确裁图 |
 | Spec | 图规格的字段和校验；冻结后只读 | `figure/spec.py`、`figure/spec_tools.py` | — |
 | Image model | gpt-image（OpenAI 兼容，任意合法尺寸）和 Gemini（比例档位）两种接口；记下出处 | `imagegen.py` | M5 局部素材、透明背景 |
 | Blueprint | 候选：每个模型 × 每个版式方向各出一张，完整提示词存成 txt；OCR 初筛；挑选、以图改图、重画；选定的复制成 `blueprint.png` | `figure/blueprint.py`、`ocr.py` | M4 风格参考图作为输入图 |
@@ -51,11 +51,11 @@
 | Toolkit | 工具声明、参数严格校验、读写调度、调用后采集、finish 协议、打回计数 | `tools/` | — |
 | Figure toolkit | SVG 测量、语义编辑、检查集合（含交叉检查和蓝本偏差）、硬门槛、"蓝本 \| 渲染"并排图 | `figure/toolkit.py`、`figure/revision_tools.py`、`figure/object_tools.py`、`figure/gate.py` | M4 图标和评审 |
 | Canvas env | SVG 解析成场景、浏览器渲染和测量、检查、对象级 diff、ID 叠加图、打印 PDF | `canvas/` | M7 PPTX |
-| Storage | 素材包、喜好库、风格库、开发集、评测结果 | `packs/`、`devset/` | M4 风格库，M8 评测 |
+| Storage | 素材包、喜好库、风格库 | `packs/`、`preferences/` | M4 风格库 |
 
 ## 一次运行的执行过程
 
-1. **创建项目。** 先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有项目目录，不留残缺），再在 `packs/paper/` 下新建 `packs/paper/<论文>/`，写 `project.json`，并在 `figures/fig-method/` 建第一张图的 pack，复制输入。项目根共享论文文件和抽取：`input/paper.pdf`（或 `idea.md`）和 `extracted/` 只写一份；figure pack 的 `input/` 只放这张图的 `sketch.png` 和 `brief.json`，`extracted/` 是指向项目根的符号链接。PDF 按章节抽出文字，每页渲染成图片，写入项目根的 `extracted/`；测评运行先把原方法图从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（测评运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
+1. **创建项目。** 先判断输入是什么、把它读完（下载、解包、解析 LaTeX 都在这一步，失败时还没有项目目录，不留残缺），再在 `packs/paper/` 下新建 `packs/paper/<论文>/`，写 `project.json`，并在 `figures/fig-method/` 建第一张图的 pack，复制输入。项目根共享论文文件和抽取：`input/paper.pdf`（或 `idea.md`）和 `extracted/` 只写一份；figure pack 的 `input/` 只放这张图的 `sketch.png` 和 `brief.json`，`extracted/` 是指向项目根的符号链接。PDF 按章节抽出文字，每页渲染成图片，写入项目根的 `extracted/`；遮挡运行（`figo new --mask`）先把被遮的区域（例如论文自己的方法图）从 PDF 里删掉（文字、图片、线条一起），素材包里只留删过的副本。LaTeX 工程（和有源码的 arXiv 论文）的文字来自 LaTeX，数学保留成 `$...$`，每张图渲染进 `extracted/figures/`（遮挡运行除外）；它没有 PDF 时没有页面图片。抽取只做一次，之后冻结。
 2. **规格会话。** 第一个 agent 会话读论文（文字和页面图片）和草图，写出 `figure_spec.json`，调用 `submit_spec`。校验通过就冻结：哈希写进 `pack.json`，文件变成只读。草图是论文里的某张图时，agent 先用 `use_paper_figure` 把它裁成 `input/sketch.png`。打开"写完规格先停下"时，运行到这里结束；你改过规格再 `resume`，harness 校验后按你的版本冻结。
 3. **候选和蓝本。** harness 把规格里每个版式方向的提示词接上结构约束，交给每个配置的生图模型（并行，失败重试一次）；完整提示词、图和出处写进 `blueprint/candidates/`。OCR 初筛后，你在 pi 的对话框里挑一张，或者写意见以图改图、选"重画"，直到选定；没人选时取推荐的那张。选定的复制成 `blueprint/blueprint.png`，OCR 结果写进 `blueprint/ocr.json`。一张都画不出来就报错停下。
 4. **蓝本交付。** 选定蓝本后，paper 线到此为止：写一份只讲蓝本的 `report.md`（候选、OCR 筛选、spec、问答），把 `result.status` 记为 `blueprint_ready`。不跑 draw，不生成 SVG、PDF 或 draw.io。
@@ -67,7 +67,7 @@
 packs/
 ├── paper/<paper-slug>/          新的 paper 项目
 │   ├── project.json              项目索引：paper、figures、current
-│   ├── input/                    共享论文：paper.pdf（测评时是遮过的副本）或 idea.md
+│   ├── input/                    共享论文：paper.pdf（遮挡运行时是遮过的副本）或 idea.md
 │   ├── extracted/                共享抽取（冻结）：sections.json、paper.md、pages/pNN.png、
 │   │                             figures/figNN.png（LaTeX 来源）
 │   └── figures/

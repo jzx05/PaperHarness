@@ -249,7 +249,7 @@ def search(
         layout: Keep only this library layout: one direction's set.
         topic: Prefer posters of this topic when at least two have it.
         exclude_papers: Titles whose posters must not come back: the paper
-            being drawn, so a benchmark run never sees its own poster.
+            being drawn, so a run never copies its own poster.
         limit: How many to return.
     """
     excluded = {normal_title(title) for title in exclude_papers if title}

@@ -19,18 +19,18 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 | M5 局部素材 | 矢量图标（本地图标库，`figo icons build`）、生图模型画的单独图片、透明背景、OCR 检查、出处记录 | 生成图标和示意图，放进方法图 | 框架完成，没真实跑过 |
 | M6 修订和变体 | 修订运行加保持性检查；并行变体并排比较 | 写一条意见修改一轮；3 个变体并排挑选 | 未开始 |
 | M7 PPTX | 导出 PPTX，用 LibreOffice 渲染后比对验证 | 在 PowerPoint 里直接改导出的图 | 未开始 |
-| M8 评测和验收 | 开发集按验收标准评测；PaperBanana-Bench 回归 | 验收报告 | 未开始 |
+| M8 评测和验收 | 不在本仓库的路线图里，留在 `experiments` 分支 | — | 已移出 |
 | M9 记忆 | 范例库（别人画得好的图，按论文内容检索作参考）；偏好积累（从你的选择里提炼口味）；程序经验（门槛通过的运行沉淀成任务记忆、任务族和全局规则，照 Harness VLA / RPent） | 同一批论文有记忆和无记忆各跑一遍，对比门槛、评分和花费 | 范例库框架完成，PaperBanana `ref` 已导入；程序经验 2026-11-22 照 RPent 搭好，2026-12-11 整个撤掉（没有接到现在的流程上，见下） |
-| M10 以图编辑图 | `/figo-edit`：输入一张图，agent 把你的要求整理成计划、你确认后，用 gpt-image 局部修改（只贴回计划里的区域、配准、看图模型逐处判定），再还原成可编辑的 SVG（目标清单、对照工具、保真度门槛）（[edit.md](edit.md)） | 改一张图的一个模块；把测试集里的图还原成 SVG，报文字召回、元素位置和 judge 分数 | 修改阶段做完（2026-11-24），等在 pi 里真实跑；还原阶段没开始 |
-| M11 海报 | `/figo-poster`：素材包 → 冻结的 poster 规格（论断、分图、各节容量）→ 挑模板和风格 → agent 填充 HTML、浏览器量 slack 和 polish → 硬门槛 → PDF、PNG、PPTX（design §21） | 一篇开发集论文出一张 A0 海报，门槛通过，PPTX 能在 PowerPoint 里改 | 设计定了（2026-11-24）；2026-12-11 建好 `/figo-poster` 全流程（brief → 挑模板 → 填充 → PDF），等真跑确认；PPTX 未做 |
+| M10 以图编辑图 | `/figo-edit`：输入一张图，agent 把你的要求整理成计划、你确认后，用 gpt-image 局部修改（只贴回计划里的区域、配准、看图模型逐处判定），再还原成可编辑的 SVG（目标清单、对照工具、保真度门槛）（[edit.md](edit.md)） | 改一张图的一个模块；把一张图还原成 SVG，报文字召回、元素位置和残差占比 | 修改阶段做完（2026-11-24），等在 pi 里真实跑；还原阶段没开始 |
+| M11 海报 | `/figo-poster`：素材包 → 冻结的 poster 规格（论断、分图、各节容量）→ 挑模板和风格 → agent 填充 HTML、浏览器量 slack 和 polish → 硬门槛 → PDF、PNG、PPTX（design §21） | 一篇论文出一张 A0 海报，门槛通过，PPTX 能在 PowerPoint 里改 | 设计定了（2026-11-24）；2026-12-11 建好 `/figo-poster` 全流程（brief → 挑模板 → 填充 → PDF），等真跑确认；PPTX 未做 |
 
-原定的 M9"整图草稿"并入了 M1 的快速版；它的对比演示放进 M8。现在的 M9 是记忆（2026-11-18 定）。
+原定的 M9"整图草稿"并入了 M1 的快速版；它的对比演示原本放进 M8（已移出，见上）。现在的 M9 是记忆（2026-11-18 定）。
 
 ## M9 记忆（计划）
 
 技能机制已经接好（2026-11-18，[skills.md](skills.md)）：4 个版式技能和 4 个领域风格技能是从范例库统计里归纳出来的第一批。范例库扩充后，按"收集 → 标注 → 统计 → 改技能"的流程更新。
 
-三种记忆分开做，顺序是范例库 → 偏好积累 → 程序经验（已撤）（`research/harness_vla_memory_notes.md` 有 Harness VLA 记忆的核查）：
+三种记忆分开做，顺序是范例库 → 偏好积累 → 程序经验（已撤）（`experiments` 分支的 `research/harness_vla_memory_notes.md` 有 Harness VLA 记忆的核查）：
 
 - **范例库**：别人画得好的图（PaperBanana-Bench 的 `ref` 划分、DiagramBank、你领域的论文图），写规格时按论文内容检索最像的几张作生图参考。只借构图，按这篇论文重新绑定内容。PaperBanana-Bench 的 `test` 划分是回归评测集，不进库。
 - **偏好积累**：挑蓝本、`decide`、驳回评审意见这些选择自动记成反馈日志，定期提炼成 `preferences.md` 的修改建议，你确认后生效。
@@ -46,7 +46,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **删除和挪动**：
   - 删掉消融档位（`code`、`render`、`inspect`、`fill`、`ops`），以及会话期间对 agent 隐藏检查结果的机制。每次运行都提供全部工具和完整观测。
   - 删掉没有用上的记忆模块（`figo/memory/` 和 `run` 的 `--memory-*` 参数）；不做自动记忆，见 design §19。
-  - 把 Reel 原版从 `skills/` 挪到 `reference/reel/`；poster 任务冻结。
+  - 把 Reel 原版从 `skills/` 挪到 `reference/reel/`（后来移出 main，上游是 <https://github.com/microsoft/ResearchStudio>，MIT）；poster 任务冻结。
 - **浏览器**：按 Chromium → Chrome 的顺序找，也可以用 `FIGO_BROWSER` 指定；每个版本和运行结果都记下浏览器名称和版本号。
 - **认证**：`claude_code` 后端从 `~/.claude/settings.json` 读取连接中转站所需的变量，通过 SDK 的 `env` 参数传入；很长的 system prompt 改用文件传入。
 - **修正的缺陷**：
@@ -72,12 +72,12 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 
 1. **清理**：删掉 poster 任务、HTML 测量、null 渲染器和估算几何。几何全部来自浏览器：测量时一并取箭头端点和实际字号。依赖浏览器的测试也进 CI。
 2. **素材包**：取代现在的 workspace 和 `runs/` 目录，放在 `packs/<日期>-<名字>/`，布局见 architecture.md。
-3. **输入**：论文 PDF 按章节抽文字、每页渲染成图片；测评时遮住原方法图；idea 文字；草图。
+3. **输入**：论文 PDF 按章节抽文字、每页渲染成图片；`--mask` 的遮挡运行遮住论文里的一块区域（如它自己的方法图）；idea 文字；草图。
 4. **规格**：规格字段定稿（pydantic 校验），由第一个 agent 会话写出后冻结；"写完规格先停下"开关。
 5. **快速版**：经 OpenAI 兼容的图像接口调 gpt-image-2（现在用 beeapi.dev 中转），有草图时走以图改图；记录出处；失败就跳过。
 6. **绘图和硬门槛**：第二个 agent 会话画 SVG。6 类检查，包括"占满画布 90%"和导出检查。打回最多五次，仍不过就标"待你判定"。Claude Code 的三个 hook。
 7. **交付**：导出 PDF 和 PNG；写 `report.md`，判定分三栏；`figo decide` 记下采用或不采用；采用后复制到论文工程。
-8. **开发集**：三篇入门论文（按 arXiv 编号直接拉取）。原计划把 PDF 和原图位置记在 `devset/devset.json`，实际没有建这个文件（2026-11-20 核对）。
+8. **入门论文**：三篇，按 arXiv 编号直接拉取，不另存清单。
 9. **演示**：三篇入门论文遮掉原图各跑一遍；再挑一篇拿原图当草图跑一遍。
 
 **演示结果**（2026-11-10，`claude_code` 经中转站用 Opus 5.5，推理强度 `medium`，Chromium）：
@@ -128,7 +128,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **展开文本**：去掉注释、`comment` 环境和 `\iffalse` 块（被注释掉的 `\input` 不会被跟）；`\input`、`\include`、`\subfile` 换成文件内容，只读工程目录以内的文件（`../` 和指向目录外的链接都不读）；作者自己的 `\newcommand`、`\def`、`\DeclareMathOperator`（也读工程里的 `.sty`）在文字和公式里一并展开，展开有大小上限。
 - **转成素材**：pylatexenc 解析，按 `\section` 切章节；数学保留成 `$...$` 和 `$$...$$`（规格标签里的公式就从这里照抄）；`\ref` 换成读者看到的编号，`\cite` 留引用键，脚注丢掉；图、表、算法变成一行 `[Figure N: 图注]`，子图的图注并进主图；列表和 `\paragraph` 保留。解析不了的一节保留原始 LaTeX，不连累整篇。
 - **图**：每个 `figure` 记下编号、图注、标签、图片文件和所在章节；按 TeX 的找法（先 PDF 后位图，认 `\graphicspath`）找到文件，渲染成 `extracted/figures/figNN.png`（PDF 渲染到长边约 2400 像素，但分辨率不低于 150 DPI、长边不超过 4000 像素；位图的透明底铺成白底，过大的缩小）。`paper_outline` 列出每张图的图注和文件，agent 用 `view_image` 看。EPS 要 Ghostscript，不渲染，原因记在 `pack.json` 的 `missing` 里。
-- **测评运行**（`--mask`）：不把论文的图文件放进素材包，只留图注，和基准的输入一致。LaTeX 工程本身没有 PDF，不能遮，所以 LaTeX 工程不接受 `--mask` 和 `--sketch-figure`。
+- **遮挡运行**（`--mask`）：不把论文的图文件放进素材包，只留图注。LaTeX 工程本身没有 PDF，不能遮，所以 LaTeX 工程不接受 `--mask` 和 `--sketch-figure`。
 - **作者和单位**：只读两类写法（Springer llncs 和 ECCV 的 `\inst` 加 `\institute`，NeurIPS 一类的 `\And` 分块）；模板里没改的占位作者（"First Author"、"Springer Heidelberg"）整体丢掉；读不了就是空。
 - **输入判断**：存在的路径永远优先，一个叫 `2605.11987` 的文件夹就是文件夹；不是路径又像 arXiv 编号的才去 arXiv。命令行（和 pi 里的 `/figo-paper`）都能交 LaTeX 工程。
 - **三篇入门论文的 LaTeX 源码**（RS-GNN、GL-LFGNN、NoPA）离线跑通：每篇 1–3 秒，全部图渲染出来，作者按规则读出，GL-LFGNN 里被 `\begin{comment}` 包住的占位作者没有被读进来。NoPA 有 9 张图，素材包约 16 MB。
@@ -258,11 +258,11 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 2026-11-24 定，见 [edit.md](edit.md)。两个阶段，一个入口 `/figo-edit`：
 
 - **修改阶段（先做）**：agent 把要求整理成计划，你确认后 gpt-image 改图，只把计划里的区域贴回原图并配准；门槛查偏移（小偏移挪回，超过长边 2% 才失败）、文字和看图模型的判定，不过关最多重画 2 次；每次修改一个版本。
-- **还原阶段**：原图当蓝本，工具提取目标清单并冻结，对照工具逐个元素报差异；门槛查文字召回、元素位置（2%）、没有缺失；评测用两个测试集各 15 张。
+- **还原阶段**：原图当蓝本，工具提取目标清单并冻结，对照工具逐个元素报差异；门槛查文字召回、元素位置（2%）、没有缺失；批量评测（两个测试集各 15 张）在 `experiments` 分支。
 
 ## 范例库扩充（计划）
 
-2026-11-24 定：先扩范例库，再做评测。新论文都是 2026 年顶会的，和测试集不重复，不另做去重。
+2026-11-24 定：先扩范例库，再做评测（评测在 `experiments` 分支）。新论文都是 2026 年顶会的，和测试集不重复，不另做去重。
 
 - 朋友列出 arXiv ID，`figo library import` 新增一个来源，从 LaTeX 源码里取方法图和图注；没有源码的论文先跳过。
 - 模型先打结构和主题标签、写风格分析，再人工逐张标 keep 或 drop，`figo library prune` 删掉没保留的。
@@ -284,13 +284,11 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 
 ## M8 评测和验收
 
-- **开发集**：三篇入门论文各跑 3 次，按 design §2 的标准验收。
-- **回归**：从 PaperBanana-Bench 测试集抽约 30 条；`figo eval` 按官方参照对比协议打分，裁判 `gpt-6-sol`（`[[eval.judges]]`），每张跑 3 次（2026-11-18 接好）。
-- 评测结果写到 `evaluations/`。
+已移出本仓库的路线图：开发集、PaperBanana-Bench 回归、`figo eval`、`figo batch` 都在 `experiments` 分支；三篇入门论文的验收标准仍是 [design.md](design.md) §2。
 
 ## M11 海报（计划，未排期）
 
-设计见 [design.md](design.md) §21，调研见 `research/paper2poster-survey.md`。
+设计见 [design.md](design.md) §21，调研见 `experiments` 分支的 `research/paper2poster-survey.md`。
 
 - **搬 Reel**：`slack`、`polish`、`preflight`、`compose_poster`、`fit_logos`、`html2pptx` 搬进 `figo/poster/`，改接口、阈值集中到一个模块，poppler 换成 PyMuPDF；`SKILL.md` 拆成分阶段技能。
 - **裁图**：`figo/sources/` 加上从页面图精确裁图（看图模型定框、红框和预览核对、记出处），方法图也能用。
@@ -298,7 +296,7 @@ M0 在 `v1` 分支上提交，M1 起提交到 `main`。每个里程碑结束时�
 - **填充和门槛**：`measure` 工具；§21.5 的硬门槛清单；修复预算用完记失败。
 - **导出**：PDF、PNG；html2pptx 出 PPTX，LibreOffice 渲染比对记 warning；`Dockerfile` 装 LibreOffice。
 - **pi**：`/figo-poster`，挑模板和风格的对话框。
-- **验收**：开发集论文的请求级通过率。
+- **验收**：论文的请求级通过率（评测在 `experiments` 分支）。
 
 ## 以后再说
 

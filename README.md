@@ -60,7 +60,7 @@ Read [docs/design.md](docs/design.md) for every design decision (in Chinese).
 |---|---|
 | **Works** | `/figo-paper` in pi end to end: clarifying questions → frozen figure spec → image-model candidates and the blueprint pick → blueprint report. `/figo-edit <project>` takes the blueprint, the spec, the brief, and the method excerpt, rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)) |
 | **Built, awaiting a confirmed real run** | One directory per paper project; the compiler places node names as the blueprint does and measures text widths in the browser; the curated icon library and its `place-icons` skill |
-| **Planned** | PPTX export (M7), revisions and variants (M6), a batch baseline evaluation (M8) |
+| **Planned** | PPTX export (M7), revisions and variants (M6) |
 
 Milestones are in [docs/roadmap.md](docs/roadmap.md).
 
@@ -141,25 +141,27 @@ human and agent contributors follow.
 | `figo/` | The core: packs, inputs, image models, the canvas environment (parse, render, check), the tool layer, the CLI |
 | `figo/figure/`, `figo/edit/`, `figo/poster/` | The tasks: method figures, editing and reconstruction, posters |
 | `pi/` | The pi extension (TypeScript): `/figo-paper` and the other `/figo-` commands |
-| `tests/`, `examples/` | Offline tests; an offline demo and the compiler regression |
+| `tests/`, `examples/` | Offline tests; an offline demo |
 | `icons/`, `fonts/`, `vendor/` | Curated icons, bundled fonts, and draw.io's viewer, each with its license |
 | `docs/` | Design, architecture, representation contract, roadmap (in Chinese) |
 | `Dockerfile`, `docker/pi/`, `uv.lock` | The locked environment |
 
 ## Data
 
-The dev set and the exemplar library are built from public benchmarks:
-[FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench),
-[PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench), and
-[Paper2Poster](https://huggingface.co/datasets/Paper2Poster/Paper2Poster).
-Figo's library importers download FigureBench and PaperBanana-Bench at pinned
-commits, checked by SHA-256 (`figo/library/importers.py`, `figo/utils/hub.py`);
-`devset/paper2poster/fetch.py` reads Paper2Poster.
+The exemplar library takes figures from public sources:
+[FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) (its
+dev split), [PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench)
+(its reference split), and a folder of conference papers' figures and posters
+exported by `paperdata` (the collection tool, which lives on the
+`experiments` branch together with the dev sets and the batch evaluation).
+`figo library import` downloads the first
+two at pinned commits, checked by SHA-256 (`figo/library/importers.py`,
+`figo/utils/hub.py`).
 
-The curated libraries (method figures and posters, labeled and analyzed) and
-the dev set are published as a Hugging Face dataset, written by
-`figo library export <folder>`. Each figure's record names the license it
-came under; reuse a figure only as that license allows.
+The curated libraries (method figures and posters, labeled and analyzed) are
+published as a Hugging Face dataset, written by `figo library export <folder>`.
+Each figure's record names the license it came under; reuse a figure only as
+that license allows.
 
 ## License and acknowledgements
 
@@ -167,7 +169,8 @@ Figo is licensed under the [Apache License 2.0](LICENSE). Third-party
 components keep their own licenses; [NOTICE](NOTICE) lists them.
 
 - The overall organization follows RPent (Apache-2.0).
-- `reference/reel/` keeps ResearchStudio-Reel's original code (MIT) as a
-  reference implementation; Figo never calls it.
+- The poster templates and parts of the poster task are ported from
+  ResearchStudio-Reel's paper2poster and paper2assets
+  ([upstream](https://github.com/microsoft/ResearchStudio), MIT).
 - Icons come from open icon sets; each one's source and license is in
   `icons/index.json`.

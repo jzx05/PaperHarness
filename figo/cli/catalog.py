@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from figo.utils.config import home_dir, load_config, packs_dir
+from figo.utils.config import load_config, packs_dir
 from figo.utils.io import read_json
 
 
@@ -58,8 +58,6 @@ class Action:
     effect: str = ""
     #: Runs behind the chat, its progress on the status line.
     background: bool = False
-    #: Runs apart from pi, so quitting pi does not stop it (hours-long runs).
-    detached: bool = False
 
 
 def _packs() -> list[dict[str, str]]:
@@ -122,36 +120,6 @@ def _stage(path: Path) -> str:
     return "spec frozen" if data.get("spec") else "started"
 
 
-def _studies(running: bool = False) -> list[dict[str, str]]:
-    from figo.evaluation.batch import Study, running_pid
-
-    root = home_dir() / "evaluations"
-    names = (
-        sorted((p.name for p in root.glob("*/batch.json")), reverse=True)
-        if root.is_dir()
-        else []
-    )
-    rows = []
-    for name in names:
-        alive = running_pid(Study(name)) is not None
-        if running and not alive:
-            continue
-        rows.append(
-            {"value": name, "label": name, "description": "running" if alive else ""}
-        )
-    return rows
-
-
-def _items() -> list[dict[str, str]]:
-    meta = home_dir() / "devset" / "paperbanana" / "test_meta.json"
-    if not meta.is_file():
-        return []
-    return [
-        {"value": m["id"], "label": m["id"], "description": m.get("category", "")}
-        for m in read_json(meta)
-    ]
-
-
 def _judges() -> list[dict[str, str]]:
     return [
         {"value": j["model"], "label": j["model"], "description": j.get("base_url", "")}
@@ -202,9 +170,6 @@ def _candidates(pack: str | None) -> list[dict[str, str]]:
 #: pack argument, for choices that depend on it.
 SOURCES: dict[str, Callable[[str | None], list[dict[str, str]]]] = {
     "pack": lambda _: _packs(),
-    "study": lambda _: _studies(),
-    "running-study": lambda _: _studies(running=True),
-    "item": lambda _: _items(),
     "judge": lambda _: _judges(),
     "image-model": lambda _: _image_models(),
     "edit-model": lambda _: _edit_models(),

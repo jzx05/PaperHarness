@@ -1,10 +1,8 @@
-// One figo command run for pi, in front of the chat, behind it, or apart from pi.
+// One figo command run for pi, in front of the chat or behind it.
 //
 // The command runs as `figo --json ...`: stdout holds one JSON object (what
 // figo/cli/output.py `show` writes), stderr figo's log, whose last line is the
-// job's progress. A detached command (a bench study, for hours) is started in
-// its own process group and left: quitting pi does not stop it, and figo keeps
-// its own record (the study's run.pid) to find and stop it later.
+// job's progress.
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -34,7 +32,7 @@ export class Job {
 	readonly done: Promise<Outcome>;
 
 	constructor(
-		/** How pi names it: "/figo-batch run". */
+		/** How pi names it: "/figo-library label". */
 		readonly title: string,
 		figo: string,
 		argv: string[],
@@ -68,10 +66,4 @@ export class Job {
 	stop(): void {
 		this.child.kill("SIGINT");
 	}
-}
-
-/** Start `figo argv` apart from pi: its own process group, no pipes, not waited for. */
-export function detach(figo: string, argv: string[], cwd: string): void {
-	const child = spawn(figo, argv, { cwd, detached: true, stdio: "ignore" });
-	child.unref();
 }

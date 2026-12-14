@@ -8,10 +8,9 @@ license, which sits beside it in this repository:
 
 - draw.io viewer and draw.io's MathJax build (vendor/drawio/):
   Apache License 2.0, (c) JGraph Ltd and The MathJax Consortium.
-- PaperBanana-Bench judge prompts (figo/evaluation/paperbanana_prompts.py):
-  Apache License 2.0, (c) 2026 Google LLC; copied unchanged.
-- ResearchStudio-Reel's paper2assets and paper2poster (reference/reel/):
-  MIT License; kept as a reference implementation, not called by Figo.
+- The poster templates and parts of the poster task (figo/poster/) are
+  ported from ResearchStudio-Reel's paper2poster and paper2assets
+  (github.com/microsoft/ResearchStudio): MIT License.
 - Fonts (fonts/): TeX Gyre Termes and Latin Modern (GUST Font License),
   Arimo, Carlito, and Inter (SIL Open Font License 1.1), DejaVu Sans
   (Bitstream Vera license). See fonts/README.md.

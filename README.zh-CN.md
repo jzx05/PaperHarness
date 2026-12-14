@@ -19,7 +19,7 @@
 |---|---|
 | **能用** | 在 pi 里跑通 `/figo-paper`：澄清问答 → 冻结的图规格 → 生图候选和挑蓝本 → 蓝本报告（`blueprint_ready`）。之后 `/figo-edit <project>` 自动取蓝本、读 spec/brief/方法节选，重建 SVG 并走 5 类硬门槛，导出 SVG/PDF/PNG/draw.io（[docs/edit.md](docs/edit.md)） |
 | **刚做好、等真实运行验证** | 一个论文项目一个目录（`project.json`），`/figo-paper` 停在蓝本；`/figo-edit` 的项目输入和自动上下文；编译器照蓝本放节点名、浏览器量字宽；精选图标库和 `place-icons` 技能 |
-| **还没做** | PPTX 导出（M7）、修订和变体（M6）、基线批量评测（M8） |
+| **还没做** | PPTX 导出（M7）、修订和变体（M6） |
 
 里程碑见 [docs/roadmap.md](docs/roadmap.md)。
 
@@ -93,7 +93,6 @@ pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 | `/figo-pack` | 门槛重判、采用、收藏 |
 | `/figo-Imager` | 生图模型：查看、切换 |
 | `/figo-icons` | 图标库 |
-| `/figo-batch`、`/figo-eval` | 评测 |
 | `/figo-library` | 范例库 |
 | `/figo-stop` | 停止 |
 
@@ -105,7 +104,6 @@ pi 要装 1.6.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 .venv/bin/poe check                                      # CI 跑的全部检查：ruff、pyright、核心导入、单元和端到端测试、pi 扩展
 .venv/bin/poe test                                       # 只跑离线单元测试（用浏览器，不联网）
 python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用模型和网络，走一遍完整流程
-python examples/scripts/compile_regression.py -v         # 编译器回归：4 个 layout 刚编译完有几个门槛错误
 ```
 
 约定见 [CONTRIBUTING.md](CONTRIBUTING.md)，仓库地图和原则见 [CLAUDE.md](CLAUDE.md)（Claude Code 和 pi 都读它）。几条红线：
@@ -116,9 +114,8 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 
 ## 可以接手的活
 
-- **布线避开文字**：编译完剩下的 28 个门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/figure/arrows.py`，用 `compile_regression.py` 量。
+- **布线避开文字**：编译完剩下的门槛错误，大多是箭头穿过文字、边标签压住节点。布线在 `figo/figure/arrows.py`；量这个的编译器回归脚本不在 main 上，在 `experiments` 分支。
 - **PPTX 导出**（M7）：python-pptx，SVG 的节点转成形状、边转成连接线，见 [roadmap](docs/roadmap.md#m7-pptx)。
-- **基线批量评测**（M8）：`/figo-batch run` 在 PaperBanana-Bench 上跑 20–30 条，`figo eval` 打分，见 [run-devset 技能](.agents/skills/run-devset/SKILL.md)。
 - **查 `2302.04813`**：三个素材包都停在画图之前，原因不明，见 [diagnose-run 技能](.agents/skills/diagnose-run/SKILL.md)。
 
 ## 仓库里有什么
@@ -128,18 +125,19 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 | `figo/` | 核心：素材包、输入、生图、canvas 环境（解析、渲染、检查）、工具层、命令行 |
 | `figo/figure/` | 方法图任务：规格、蓝本、编译、门槛、两个会话的工具、提示词和技能、流水线 |
 | `pi/` | pi 扩展（TypeScript）：`/figo-paper` 和其他 `/figo-` 命令 |
-| `tests/`、`examples/` | 离线测试；离线演示和编译器回归脚本 |
+| `tests/`、`examples/` | 离线测试；离线演示 |
 | `Dockerfile`、`docker/pi/`、`uv.lock` | 锁定版本的环境 |
 
 | 数据 | |
 |---|---|
-| `devset/` | 开发集：figurebench 和 PaperBanana-Bench 的论文 idea 和原图 |
 | `library/` | `paper/`：范例库，人工审过的别人的方法图和分析，按主题分文件夹；`poster/`：海报库，别人的会议海报 |
 | `icons/` | 精选图标库（90 个概念，253 个图标） |
 | `packs/paper/`、`packs/poster/`、`packs/edit/` | 按任务分：paper 项目（方法图）、海报包、独立编辑包 |
-| `preferences/` | 收藏的风格参考图（每次运行都发给生图模型）；评测结果会放在 `evaluations/`，基线跑完才有 |
+| `preferences/` | 收藏的风格参考图（每次运行都发给生图模型） |
 
-整理过的范例库、海报库和开发集以 Hugging Face 数据集发布，由 `figo library export <目录>` 生成。每张图的记录都注明它原本的许可，复用时以该许可为准。
+整理过的范例库和海报库以 Hugging Face 数据集发布，由 `figo library export <目录>` 生成。每张图的记录都注明它原本的许可，复用时以该许可为准。
+
+开发集、批量评测和会议论文收集工具 `paperdata` 不在 main 上，在 `experiments` 分支。
 
 **密钥不在仓库里**：`config.toml` 和 pi 的 `~/.pi/agent/models.json` 都要自己填，模板是 `config.example.toml` 和 `pi/models.example.json`。
 
@@ -152,7 +150,7 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 | [docs/roadmap.md](docs/roadmap.md) | 里程碑 |
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
 | [docs/pi.md](docs/pi.md) | pi 扩展：安装、命令、协议 |
-| [docs/retrieval.md](docs/retrieval.md) | 范例检索：目标、评测、配色匹配 |
+| [docs/retrieval.md](docs/retrieval.md) | 范例检索：目标、试过的做法 |
 | [docs/drawio.md](docs/drawio.md) | draw.io 导出和检查 |
 | [docs/skills.md](docs/skills.md) | agent 读的技能 |
 | [docs/agents.md](docs/agents.md)、[docs/fonts.md](docs/fonts.md) | agent 后端；字体 |
@@ -162,5 +160,5 @@ python examples/scripts/compile_regression.py -v         # 编译器回归：4 �
 - **许可证**：[Apache License 2.0](LICENSE)。第三方组件保留各自的许可，清单见 [NOTICE](NOTICE)。
 - **致谢**：
   - 整体组织方式参照 RPent（Apache-2.0）；
-  - `reference/reel/` 保留的 Reel 原版是 MIT 许可，版权声明见 `reference/reel/LICENSE`；
+  - 海报模板和海报任务的部分代码移植自 ResearchStudio-Reel 的 paper2poster 和 paper2assets（[上游](https://github.com/microsoft/ResearchStudio)，MIT 许可）；
   - 图标来自各自的开源图标集，出处见 `icons/index.json`。

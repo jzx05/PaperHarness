@@ -18,8 +18,8 @@ are copied into the pack and embedded with `@font-face`
 (`figo/fonts/faces.py`). The formula font set (`--font`) is separate.
 
 Arimo and Inter come from ResearchStudio-Reel's poster assets
-(`reference/reel/paper2poster/assets/fonts`); they are TrueType already, so
-Chromium embeds them in a PDF as they are.
+(`paper2poster/assets/fonts` in <https://github.com/microsoft/ResearchStudio>);
+they are TrueType already, so Chromium embeds them in a PDF as they are.
 
 The Termes and Latin Modern files are converted from their OpenType releases
 (CTAN `fonts/tex-gyre/opentype/`, or `kpsewhich texgyretermes-regular.otf`;

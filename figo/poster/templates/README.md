@@ -28,7 +28,8 @@ The composed page's contract with the fill loop (design §21.7):
 
 ## What came from Reel, and what figo changed
 
-The parts are Reel's paper2poster (`reference/reel/paper2poster`, MIT):
+The parts are Reel's paper2poster
+([microsoft/ResearchStudio](https://github.com/microsoft/ResearchStudio), MIT):
 
 - layouts: portrait `full` and `half`, landscape `full`, `half`, and `3col`
   (Reel's `methoddriven` and `methoddriven4` are not ported);

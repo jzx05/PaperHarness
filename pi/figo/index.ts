@@ -1050,7 +1050,7 @@ export default function figo(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("figo-stop", {
-		description: "Stop the figure task, a background command, or a bench study; each goes on when run again",
+		description: "Stop the figure task or a background command; each goes on when run again",
 		handler: async (_args, ctx) => {
 			const task = bridge;
 			const running = [

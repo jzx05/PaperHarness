@@ -23,7 +23,7 @@ npm ci --prefix pi                           # pi 扩展的类型检查和测试
 | `poe core` | 屏蔽全部 extra 后，每个模块都能导入、每个 `--help` 都能生成 |
 | `poe test` / `poe e2e` | 单元测试 / 端到端测试 |
 | `poe cov` | 带分支覆盖率跑全部测试，写 `coverage.xml`；低于 `fail_under`（85%）即失败，门槛只升不降 |
-| `poe pi` / `poe paperdata` | pi 扩展的 tsc 和测试 / paperdata 的测试 |
+| `poe pi` | pi 扩展的 tsc 和测试 |
 | `poe hooks` | 对全部文件跑一遍 pre-commit |
 
 pre-commit 的 gitleaks 和 actionlint 首次安装时要从源码编译 Go 程序。访问不了 `proxy.golang.org` 的网络先设 `export GOPROXY=https://goproxy.cn,direct`。
@@ -41,7 +41,7 @@ pre-commit 的 gitleaks 和 actionlint 首次安装时要从源码编译 Go 程�
   - 文本文件一律显式用 UTF-8 读写，路径用 `pathlib`，并支持中文路径。
   - 优先用 pip 能装的库和 Playwright 自带的 Chromium。确实需要的系统程序（TeX Live 等）装进 `Dockerfile`，只在用到的地方调用，缺失时给出明确的错误，或者跳过并写进报告；pip 包能替代的不引入（PyMuPDF 替代 poppler 的 `pdfinfo`、`pdftoppm`、`pdftotext`）。
 - **英文产品文本**：意图问题、报告、提示词和图里的文字都用英文；`docs/` 用中文；README 有英文版（`README.md`）和中文版（`README.zh-CN.md`），改一个就同步另一个。
-- **保持数据兼容**：素材包布局、`pack.json`、`revisions.json`、`result.json` 的字段，是已有素材包和评测记录的一部分。需要改动时，说明影响和迁移方式。
+- **保持数据兼容**：素材包布局、`pack.json`、`revisions.json`、`result.json` 的字段，是已有素材包和记录的一部分。需要改动时，说明影响和迁移方式。
 - **测试随改动提交**：
   - 测试必须离线：不联网、不调模型。需要模型输出时，用 `tests/unit_tests/fake_planner.py` 的回放 planner、桩或 httpx 的 `MockTransport` 代替。
   - 测量一律用浏览器（和正式运行一样）；整条链路的流程测试放在 `tests/unit_tests/`，需要外部 agent 运行时的放在 `tests/e2e_tests/`。
@@ -62,7 +62,7 @@ CI（`.github/workflows/ci.yml`）在每个 PR 和推到 `main` 时运行：
 
 - **Lint and types**：pre-commit 的全部 hook（ruff、空白、大文件、私钥、workflow），以及 pyright。
 - **Core without extras**：只装核心依赖，跑 `figo --help` 和 `poe core`。
-- **Tests**：Python 3.12 和 3.14 各跑一遍单元测试和端到端测试，带覆盖率，摘要写进运行页面；还跑 paperdata 的测试。
+- **Tests**：Python 3.12 和 3.14 各跑一遍单元测试和端到端测试，带覆盖率，摘要写进运行页面。
 - **pi extension**：tsc 和 node 测试。
 - **Secret scan**：gitleaks 扫描全部提交历史。审过的误报记在 `.gitleaksignore`。
 
@@ -77,6 +77,6 @@ lint 规则把下面几条约定交给机器检查（`pyproject.toml` 的 `[tool
 
 - 不为了通过检查而削弱或删除失败的测试。
 - 不提交、不打印、不记录任何 key 或 token，包括中转站和 CommonStack 的。
-- 不提交运行产物（`runs/`、`workspaces/`、素材包）、论文源码、开发集下载的文件和模型输出的大文件。
+- 不提交运行产物（`runs/`、`workspaces/`、素材包）、论文源码、数据集下载的文件和模型输出的大文件。
 - CI 不依赖模型服务和付费服务。浏览器是必需的：CI 在 ubuntu 上用 `playwright install chromium --with-deps` 装好 Chromium，跑全部测试。
 - 不加 `# type: ignore` 或整文件的检查豁免。第三方库类型不全时，用 `typing.cast` 或带规则名的 `# pyright: ignore[rule]`，并写明原因。
