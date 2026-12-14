@@ -148,10 +148,10 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
     assert any("spec" in text for text in statuses)
     assert any("reading a skill" in text for text in statuses)
     assert any("confirming the brief" in text for text in statuses)
-    summary = next(note for note in notes if note["title"] == "Figure task ended")
-    assert any(line.startswith("status: ") for line in summary["lines"])
-    assert any(line.startswith("time: ") for line in summary["lines"])
-    assert any(line.startswith("error: ") for line in summary["lines"])
+    summary = next(note for note in notes if note.get("kind") == "summary")
+    labels = [label for label, _ in summary["facts"]]
+    assert summary["tone"] == "error"
+    assert {"status", "time", "error"} <= set(labels)
     (project,) = (home / "packs" / "paper").iterdir()
     pack = resolve_pack(project).root
     assert (pack / "notes" / "brief.md").read_text(
@@ -206,7 +206,7 @@ def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
                 notes.append(entry["data"])
-                if entry["data"]["title"] == "figo mode: auto":
+                if entry["data"]["title"].startswith("Auto mode"):
                     break
         running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
         for event in running.events():
@@ -226,17 +226,17 @@ def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
                 notes.append(entry["data"])
-                if entry["data"]["title"] == "figo mode: manual":
+                if entry["data"]["title"].startswith("Manual mode"):
                     break
     finally:
         running.close()
-    assert any(note["title"] == "figo mode: auto" for note in notes)
-    auto_status = next(text for text in statuses if "auto mode on" in text)
-    manual_status = next(text for text in statuses if "manual mode on" in text)
-    assert "(f2 to cycle)" in auto_status
-    assert "(f2 to cycle)" in manual_status
+    assert any(note["title"].startswith("Auto mode") for note in notes)
+    auto_status = next(text for text in statuses if "auto mode" in text)
+    manual_status = next(text for text in statuses if "manual mode" in text)
+    assert "f2 to switch" in auto_status
+    assert "f2 to switch" in manual_status
     assert not dialogs, "auto mode opened a dialog"
-    assert any(note["title"] == "Auto answer" for note in notes)
+    assert any(note["title"].startswith("↳ auto: ") for note in notes)
 
 
 def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:
@@ -260,9 +260,9 @@ def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) ->
     assert not any(re.search(r"\d{4,}h", text) for text in statuses)
     assert not any("waiting on model" in text for text in statuses)
     assert any("answering your question" in text for text in statuses)
-    assert any("manual mode on" in text for text in statuses)
+    assert any("manual mode" in text for text in statuses)
     answer = next(note for note in notes if note["title"].startswith("/figo-ask"))
-    assert answer["lines"] == ["model: faux/script"]
+    assert answer["facts"] == [["model", "faux/script"]]
 
 
 def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:
@@ -621,7 +621,7 @@ def test_archiving_from_the_picker_hides_the_pack(tmp_path: Path, home: Path) ->
                 )
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
-                archived = archived or entry["data"]["title"] == "Pack archived"
+                archived = archived or entry["data"]["title"].startswith("Archived ")
             if archived:
                 break
     finally:
@@ -667,8 +667,9 @@ def test_a_failed_figo_shows_one_line(tmp_path: Path, home: Path) -> None:
         running.close()
     assert failed is not None
     assert failed["title"] == "figo failed (exit 1)"
+    assert failed["tone"] == "error"
     assert failed["lines"][0] == "boom"
-    assert failed["lines"][1].startswith("log:")
+    assert failed["facts"][0][0] == "log"
 
 
 def test_one_run_at_a_time(tmp_path: Path, home: Path) -> None:
@@ -832,17 +833,15 @@ def test_status_while_running_shows_the_phase_and_cost(
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note" and entry["data"][
                 "title"
-            ].startswith("Figure status:"):
+            ].startswith("Status of "):
                 note = entry["data"]
                 break
     finally:
         running.close()
     assert note is not None
-    assert "status: running" in note["lines"]
-    assert any(line.startswith("phase: ") for line in note["lines"])
-    assert any(line.startswith("time: ") for line in note["lines"])
-    assert any(line.startswith("agent cost: ") for line in note["lines"])
-    assert any(line.startswith("pack: ") for line in note["lines"])
+    facts = dict(note["facts"])
+    assert facts["status"] == "running"
+    assert {"step", "time", "agent cost", "pack"} <= set(facts)
 
 
 def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> None:
@@ -859,16 +858,14 @@ def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> Non
             entry = event.get("entry") or {}
             if (
                 entry.get("customType") == "figo-note"
-                and entry["data"]["title"] == f"Figure status: {pack.name}"
+                and entry["data"]["title"] == f"Status of {pack.name}"
             ):
                 note = entry["data"]
                 break
     finally:
         running.close()
     assert note is not None
-    assert any(line.startswith("status: ") for line in note["lines"])
-    assert any(line.startswith("next: ") for line in note["lines"])
-    assert any(line.startswith("log: ") for line in note["lines"])
+    assert {"status", "next", "log"} <= {label for label, _ in note["facts"]}
 
 
 def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> None:
@@ -890,8 +887,8 @@ def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> 
     finally:
         running.close()
     assert note is not None
-    line = next(line for line in note["lines"] if line.startswith(f"{project.name}:"))
-    assert str(pack) in line
+    value = next(value for label, value in note["facts"] if label == project.name)
+    assert str(pack) in value
 
 
 def test_revise_saves_the_edited_spec_without_running(tmp_path: Path) -> None:

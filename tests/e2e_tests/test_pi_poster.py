@@ -46,11 +46,9 @@ def test_poster_fills_a_card_in_pi(tmp_path: Path, home: Path) -> None:  # noqa:
     assert tools == [("write", False)]
     assert any("fill" in text for text in statuses)
     assert any("gate passed" in text for text in statuses)
-    summary = next(note for note in notes if note["title"] == "Figure task ended")
-    assert "verdict: passed" in summary["lines"]
-    assert any(line.startswith("agent cost: ") for line in summary["lines"])
-    assert any(line.startswith("next: ") for line in summary["lines"])
-    assert any(line.startswith("files: ") for line in summary["lines"])
+    summary = next(note for note in notes if note.get("kind") == "summary")
+    assert ["gate", "passed"] in summary["facts"]
+    assert {"agent cost", "next", "file"} <= {label for label, _ in summary["facts"]}
     history = json.loads((run / "history.json").read_text(encoding="utf-8"))
     assert history[-1]["side"] == {"a": 0, "b": 0}
     (result,) = run.glob("sessions/*/result.json")

@@ -19,12 +19,13 @@ import { split, unquote } from "./args.ts";
 import { Catalog } from "./catalog.ts";
 import { figoCommand, ROOT, runFigo } from "./cli.ts";
 import { FigoCommands } from "./commands.ts";
+import { MODE_KEY } from "./footer.ts";
 import { registerPackCommands } from "./pack-commands.ts";
 import { packKind, packState, piSession } from "./packs.ts";
-import { installRules } from "./rules.ts";
+import { GATE, installRules } from "./rules.ts";
 import { answer } from "./side.ts";
-import { FigureTask, KICKOFF, MODE_KEY } from "./task.ts";
-import { note, registerRenderers } from "./ui.ts";
+import { FigureTask, KICKOFF } from "./task.ts";
+import { note, NoteView, registerRenderers } from "./ui.ts";
 
 /** Private: the user already chose Resume before `/figo-paper` switched sessions. */
 const RESUME = "--figo-resume";
@@ -37,8 +38,26 @@ export default function figo(pi: ExtensionAPI): void {
 
 	registerRenderers(pi);
 	pi.registerMessageRenderer(KICKOFF, (message, { expanded }, theme) => {
-		const title = theme.fg("accent", `▶ figo: ${(message.details as any)?.phase ?? ""} phase`);
+		const phase = (message.details as any)?.phase ?? "next";
+		const title = theme.fg("accent", `▶ ${theme.bold(`${phase} phase`)}`);
 		return new Text(expanded ? `${title}\n${message.content}` : title, 1, 0);
+	});
+	// The gate's refusal is written for the model; the user sees how many
+	// refusals are left and the findings, the first few unless expanded.
+	pi.registerMessageRenderer(GATE, (message, { expanded }, theme) => {
+		const text = typeof message.content === "string" ? message.content : "";
+		const refusal = /refusal (\d+ of \d+)/.exec(text)?.[1];
+		const findings = text.split("\n").filter((line) => line.startsWith("- "));
+		const shown = expanded ? findings : findings.slice(0, 3);
+		const more = findings.length - shown.length;
+		return new NoteView(
+			{
+				title: `The gate sent the agent back${refusal ? ` (refusal ${refusal})` : ""}`,
+				tone: "warning",
+				lines: [...shown.map((line) => theme.fg("dim", line)), ...(more > 0 ? [theme.fg("dim", `…and ${more} more`)] : [])],
+			},
+			theme,
+		);
 	});
 
 	const catalog = new Catalog(figoCommand(), ROOT);
@@ -61,7 +80,7 @@ export default function figo(pi: ExtensionAPI): void {
 	async function archivePack(ctx: ExtensionContext, path: string): Promise<void> {
 		try {
 			await runFigo(figoCommand(), ["archive", path]);
-			note(pi, { title: "Pack archived", lines: [path] });
+			note(pi, { title: `Archived ${path}`, tone: "quiet" });
 		} catch (error) {
 			ctx.ui.notify(
 				`Could not archive ${path}: ${error instanceof Error ? error.message : String(error)}`,
@@ -213,7 +232,7 @@ export default function figo(pi: ExtensionAPI): void {
 				task.refreshCost();
 				note(pi, {
 					title: `/figo-ask ${question}`,
-					lines: [`model: ${reply.model}${reply.fallback ? " (fallback; check FIGO_SIDE_MODEL)" : ""}`],
+					facts: [["model", `${reply.model}${reply.fallback ? " (fallback; check FIGO_SIDE_MODEL)" : ""}`]],
 					markdown: reply.text,
 				});
 			} catch (error) {
