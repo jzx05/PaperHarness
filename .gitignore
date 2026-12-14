@@ -27,6 +27,8 @@ coverage.xml
 /library/poster/
 /packs/*
 /cache/
+# pi's sessions and its stderr for runs started from figo web.
+/.pi-web-sessions/
 /config.toml
 
 .claude/settings.local.json

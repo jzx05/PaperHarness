@@ -72,3 +72,6 @@ def test_pi_runs_the_extension_in_rpc_mode(isolated_home: Path) -> None:
     assert str(settings.sessions) == argv[argv.index("--session-dir") + 1]
     # Project trust is granted for this process only: no prompt pi cannot show.
     assert "--approve" in argv
+    # The user's own extensions stay out: the figo package pi has installed
+    # would register figo's commands a second time, and pi refuses to start.
+    assert argv.index("-ne") < argv.index("-e")

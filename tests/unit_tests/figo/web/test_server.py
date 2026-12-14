@@ -227,3 +227,20 @@ def test_resume_names_the_figure_folder(app) -> None:
     (prompt,) = _sent(tmp_path, "prompt")
     assert prompt["message"] == f"/figo-paper {fig.resolve()}"
     assert client.post("/api/resume", json={"figure": "proj/../x"}).status_code == 404
+
+
+def test_a_prompt_to_a_stopped_pi_is_503(isolated_home: Path, tmp_path: Path) -> None:
+    settings = Settings.load()
+    relay = Relay(PiProcess([sys.executable, "-c", "pass"], cwd=tmp_path))
+    relay.start()
+    try:
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and len(relay.state()["history"]) < 3:
+            time.sleep(0.05)  # stopped, restarted, stopped again
+        client = TestClient(create_app(settings, relay))
+        client.cookies.set("figo_web", settings.token)
+        reply = client.post("/api/prompt", json={"text": "hi"})
+        assert reply.status_code == 503
+        assert "pi is not running" in reply.json()["error"]
+    finally:
+        relay.stop()

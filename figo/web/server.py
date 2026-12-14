@@ -196,6 +196,13 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
         if relay.state()["busy"]:
             raise HTTPException(409, BUSY)
 
+    @app.exception_handler(BrokenPipeError)
+    async def pi_gone(_request: Request, _exc: BrokenPipeError) -> JSONResponse:
+        # The relay restarts pi once; after that a command has nowhere to go.
+        where = f"; its errors are in {relay.pi.log}" if relay.pi.log else ""
+        return JSONResponse({"error": f"pi is not running{where}. Restart figo web."},
+                            status_code=503)  # fmt: skip
+
     @app.exception_handler(HTTPException)
     async def error(_request: Request, exc: HTTPException) -> JSONResponse:
         return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
@@ -329,3 +336,22 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
             raise HTTPException(404, str(error)) from error
 
     return app
+
+
+def url(settings: Settings) -> str:
+    """The address to open, token included. A server bound to every address
+    (``0.0.0.0``, ``::``) is still opened through this machine."""
+    host = "127.0.0.1" if settings.host in ("0.0.0.0", "::", "") else settings.host
+    return f"http://{host}:{settings.port}/?token={settings.token}"
+
+
+def serve(settings: Settings, relay: Relay) -> None:
+    """Serve the page until Ctrl+C or SIGTERM; uvicorn handles both and
+    returns, and the caller stops pi."""
+    import uvicorn
+
+    config = uvicorn.Config(
+        create_app(settings, relay), host=settings.host, port=settings.port,
+        log_level="warning",
+    )  # fmt: skip
+    uvicorn.Server(config).run()
