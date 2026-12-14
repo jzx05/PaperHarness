@@ -4,7 +4,7 @@ English | [简体中文](CONTRIBUTING.zh-CN.md)
 
 Figo is open source under the [Apache License 2.0](LICENSE). This guide
 covers how to set up, the conventions the code follows, and the checks a
-change must pass. [docs/design.md](docs/design.md) (in Chinese) records why
+change must pass. [docs/design.md](docs/design.md) records why
 Figo is built the way it is.
 
 ## Setup
@@ -71,8 +71,8 @@ sources; behind a network that cannot reach `proxy.golang.org`, set
     or is skipped and named in the report. Don't add one a pip package
     covers (PyMuPDF replaces poppler's `pdfinfo`, `pdftoppm`, `pdftotext`).
 - **Product text is English**: questions, reports, prompts, and text in
-  figures. `docs/` is written in Chinese; the READMEs and this guide have an
-  English and a Chinese version, kept in step.
+  figures. `docs/`, the READMEs, and this guide are in English, each with a
+  Chinese copy (`*.zh-CN.md`); a change to one changes the other.
 - **Data stays compatible.** Pack layouts and the fields of `pack.json`,
   `revisions.json`, and `result.json` belong to existing packs; a change
   says what it affects and how to migrate.

@@ -2,7 +2,7 @@
 
 [English](CONTRIBUTING.md) | 简体中文
 
-Figo 以 [Apache License 2.0](LICENSE) 开源。本文是开发约定，项目定位和各项决策见 [docs/design.md](docs/design.md)。
+Figo 以 [Apache License 2.0](LICENSE) 开源。本文是开发约定，项目定位和各项决策见 [docs/design.zh-CN.md](docs/design.zh-CN.md)。
 
 ## 环境
 
@@ -44,7 +44,7 @@ pre-commit 的 gitleaks 和 actionlint 首次安装时要从源码编译 Go 程�
 - **Linux 优先**：
   - 文本文件一律显式用 UTF-8 读写，路径用 `pathlib`，并支持中文路径。
   - 优先用 pip 能装的库和 Playwright 自带的 Chromium。确实需要的系统程序（TeX Live 等）装进 `Dockerfile`，只在用到的地方调用，缺失时给出明确的错误，或者跳过并写进报告；pip 包能替代的不引入（PyMuPDF 替代 poppler 的 `pdfinfo`、`pdftoppm`、`pdftotext`）。
-- **英文产品文本**：意图问题、报告、提示词和图里的文字都用英文；`docs/` 用中文；README 和本指南都有英文版和中文版，改一个就同步另一个。
+- **英文产品文本**：意图问题、报告、提示词和图里的文字都用英文；`docs/`、README 和本指南以英文为主，每篇旁边都有中文版（`*.zh-CN.md`），改一个就同步另一个。
 - **保持数据兼容**：素材包布局、`pack.json`、`revisions.json`、`result.json` 的字段，是已有素材包和记录的一部分。需要改动时，说明影响和迁移方式。
 - **测试随改动提交**：
   - 测试必须离线：不联网、不调模型。需要模型输出时，用 `tests/unit_tests/fake_planner.py` 的回放 planner、桩或 httpx 的 `MockTransport` 代替。
