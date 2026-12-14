@@ -17,9 +17,9 @@
   the toolkit compares hashes before reusing one.
 * Each session starts from a baseline revision holding the starting source;
   ``diff_revisions`` compares against it by default.
-* ``verdict`` is the hard gate (``docs/design.md`` §8): the scene checks of the
-  current revision, including spec coverage and size, plus the export checks
-  of its printed PDF. It is kept apart from the agent's ``finish`` claim.
+* ``verdict`` is the hard gate (``docs/design.md`` §8): the checks the task
+  gives (``checks``) on the current revision, plus the export checks of its
+  printed PDF. It is kept apart from the agent's ``finish`` claim.
 """
 
 from __future__ import annotations
@@ -33,7 +33,6 @@ from typing import Any
 
 from figo.assets.icons import IconLibrary
 from figo.canvas.checks import (
-    SCENE_CHECKS,
     CheckReport,
     run_checks,
 )
@@ -44,7 +43,6 @@ from figo.canvas.svg import SvgParseError, annotate_indices, parse_svg
 from figo.figure.asset_tools import AssetTools
 from figo.figure.detail_tools import DetailTools
 from figo.figure.gate import (
-    SPEC_CHECKS,
     FigureContext,
     export_findings,
     judge,
@@ -54,7 +52,6 @@ from figo.figure.object_tools import ObjectTools
 from figo.figure.pack import Pack
 from figo.figure.parts.tools import PartTools
 from figo.figure.revision_tools import RevisionTools
-from figo.figure.spec import FigureSpec
 from figo.imagegen import ImageModel
 from figo.session.history import Revision
 from figo.sources.paper import Paper, PaperTools
@@ -101,15 +98,14 @@ class FigureToolkit(Toolkit):
         *,
         pack: Pack,
         renderer: Renderer,
-        spec: FigureSpec | None,
         paper: Paper | None,
+        checks: Sequence[str],
+        check_context: FigureContext,
         render_scale: float = 2.0,
         trace_path: Path | None = None,
         events: Callable[[str, Any], None] | None = None,
         icons: IconLibrary | None = None,
         asset_model: ImageModel | None = None,
-        checks: Sequence[str] | None = None,
-        check_context: FigureContext | None = None,
         critic: Critic | None = None,
     ) -> None:
         access = FileAccess(
@@ -127,13 +123,10 @@ class FigureToolkit(Toolkit):
         self.pack = pack
         self.history = pack.history
         self.renderer = renderer
-        #: The checks, and what they read: the frozen spec, and the layout's
-        #: targets once one is frozen. Another task (``/figo-edit``'s
-        #: reconstruction) passes its own, held to another standard.
-        self.checks = tuple(checks or (*SCENE_CHECKS, *SPEC_CHECKS))
-        self.check_context = check_context or FigureContext(
-            base_dir=pack.root, spec=spec
-        )
+        #: The checks the task holds the figure to, and what they read (the
+        #: original's text and the frozen layout's targets, for a reconstruction).
+        self.checks = tuple(checks)
+        self.check_context = check_context
         #: The blueprint scaled for comparisons (:meth:`_compare_blueprint`).
         self._blueprint_view: bytes | None = None
         #: Device pixels per CSS px of stored renders: 2, so the preview the user and
@@ -397,11 +390,6 @@ class FigureToolkit(Toolkit):
     # The gate
     # ------------------------------------------------------------------
 
-    @property
-    def spec(self) -> FigureSpec | None:
-        """The frozen spec the figure is judged against; ``None`` before one exists."""
-        return self.check_context.spec
-
     def critique(self) -> str | None:
         """The critic's word on the latest render, once the gate has passed."""
         latest = self.history.latest()
@@ -434,8 +422,8 @@ class FigureToolkit(Toolkit):
         return self._judge(latest)
 
     def _judge(self, revision: Revision) -> Verdict:
-        """Scene checks of a revision, the spec's integrity, and the export checks
-        of the revision's printed PDF."""
+        """Scene checks of a revision, the frozen files' integrity, and the export
+        checks of the revision's printed PDF."""
         verdict = self._judge_revision(revision)
         if self._events is not None:
             self._events(
@@ -473,7 +461,6 @@ class FigureToolkit(Toolkit):
             CheckReport.from_dict(data),
             exported=exported,
             pack=self.pack,
-            spec=self.spec,
             source=source.decode("utf-8", errors="replace"),
         )
         return Verdict(

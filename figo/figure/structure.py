@@ -1,27 +1,22 @@
-"""The figure's structure, decided by the frozen layout once the blueprint is chosen.
+"""The figure's structure, decided by the frozen layout.
 
-The spec freezes the content (components, labels, relations, named groups);
-how that content is organized depends on the drawing, so the layout decides
-it, and the gate and the compiler read it from here:
+How the blueprint's content is organized depends on the drawing, so the
+layout decides it, and the compiler and the layout check read it from here:
 
 * **membership**: an object sits in the innermost group whose frame holds its
   center, so a group holds what the blueprint draws inside it;
 * **insets**: a group that ``zooms`` into a module (a node or an extra) opens
   that module up; the module stays where the main flow draws it;
 * **equivalent ends**: an arrow may attach to a module or to the parts its
-  inset shows, so a relation into a part is met by an arrow into the module,
-  and the other way round.
+  inset shows.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from figo.canvas.geometry import BBox
-
-#: A drawn or wanted arrow: (source id, target id).
-Pair = tuple[str, str]
 
 
 @dataclass(frozen=True)
@@ -75,31 +70,4 @@ class Structure:
                 found.add(module)
             elif object_id == module:
                 found |= parts
-        return found
-
-    def match(self, wanted: Sequence[Pair], drawn: Sequence[Pair]) -> dict[int, int]:
-        """Pair each wanted arrow with a drawn one, by index; unmatched ones are left out.
-
-        Exact pairs are taken first, so an arrow drawn exactly as wanted is
-        never spent on another relation through an equivalent end.
-        """
-        free = set(range(len(drawn)))
-        found: dict[int, int] = {}
-        for exact in (True, False):
-            for index, (source, target) in enumerate(wanted):
-                if index in found:
-                    continue
-                ok_source = {source} if exact else self.ends(source)
-                ok_target = {target} if exact else self.ends(target)
-                hit = next(
-                    (
-                        i
-                        for i in sorted(free)
-                        if drawn[i][0] in ok_source and drawn[i][1] in ok_target
-                    ),
-                    None,
-                )
-                if hit is not None:
-                    found[index] = hit
-                    free.discard(hit)
         return found

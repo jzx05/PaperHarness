@@ -82,7 +82,7 @@ def test_a_part_names_what_its_kind_needs() -> None:
                    "inside": "node-a", "rows": 1},
                   {"id": "part-maps", "kind": "stack", "box": [20, 20, 80, 20], "layers": 3}],
     })  # fmt: skip
-    problems = layout_problems(layout, None, (400, 300))
+    problems = layout_problems(layout, (400, 300))
     assert "part-tokens: a grid needs rows and cols, as you count them" in problems
     assert "part-maps: a stack needs layers (as you count them) and style" in problems
     with pytest.raises(ValueError, match="kind is one of"):
@@ -94,7 +94,7 @@ def submitted(tmp_path, capsys, offline, part: dict) -> tuple[ET.Element, str]:
     """The demo reconstructed with ``part`` in its layout: the figure, and
     what ``submit_layout`` answered first."""
     layout = json.loads((DEMO_DIR / "layout.json").read_text(encoding="utf-8"))
-    layout.update(implied=[], font="sans", parts=[part])
+    layout.update(font="sans", parts=[part])
     script = tmp_path / "s.json"
     script.write_text(json.dumps({"reconstruct": [
         {"tool": "write_text_file", "args": {"path": "layout.json", "content": json.dumps(layout)}},

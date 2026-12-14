@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 #: revisions, and ``ph-idx`` is reserved for mapping browser measurements
 #: back to elements.
 PROTECTED_ATTRIBUTES = {"id", "ph-idx"}
-#: Roles an arrow may have: a spec relation, or one the spec lacks.
+#: Roles an arrow may have: a flow arrow, or an extra line (a callout).
 ARROW_ROLES = frozenset(EDGE_ROLES)
 #: Kinds ``arrows.draw`` knows.
 HEAD_KINDS = frozenset(("filled", "open", "none"))
@@ -141,12 +141,12 @@ class FormulaPlacement(BaseModel):
 
     latex: str = Field(
         min_length=1,
-        description="The LaTeX exactly as written in the spec label, without the "
+        description="The LaTeX of the formula the blueprint shows, without the "
         "dollars, e.g. `\\hat{x}_t`.",
     )
     into: str = Field(
-        description="Id of the element it goes into: the component's node group, "
-        "or for a relation's formula the edge or a label group."
+        description="Id of the element it goes into: a node group, an edge, or a "
+        "label group."
     )
     font_size: float = Field(
         gt=0,
@@ -237,7 +237,7 @@ class ObjectTools:
             source: Id of the object the arrow starts on.
             target: Id of the object the arrow ends on.
             points: [x, y] points from start through bends to tip, in canvas units; a straight line between the frames when omitted.
-            role: `extra-edge` (default for a new arrow) or `edge` for a spec relation; an existing arrow keeps its role.
+            role: `extra-edge` (default for a new arrow, a callout) or `edge` for a flow arrow; an existing arrow keeps its role.
             color: Stroke color; an existing arrow keeps its color.
             width: Stroke width in canvas units; an existing arrow keeps its width. The head is about five times this long and wide (never under 6 units, over 28, or over half the arrow).
             head: `filled`, `open`, or `none`; an existing arrow keeps its head.
@@ -359,9 +359,9 @@ class ObjectTools:
 
     @tool
     def place_formulas(self, formulas: list[FormulaPlacement]) -> ToolResult:
-        """Typeset formulas of the spec's labels in the figure's font and put each into its element as a vector fragment.
+        """Typeset formulas in the figure's font and put each into its element as a vector fragment.
 
-        Write the figure's shapes and words first, then place every `$...$` of the spec with one call; the fragments go straight into figure.svg, so never copy them by hand. Placing a formula again in the same element replaces it: call again with new `x` and `y` to move it. Keep the fragments (nested `<svg ph-formula=...>`) when you edit the file, and never edit their paths or ids: the gate finds each formula by its ids, so math drawn with `<text>` does not count. If you rewrite the whole file, place the formulas again.
+        Write the figure's shapes and words first, then place the blueprint's formulas (subscripts, hats, Greek) with one call; the fragments go straight into figure.svg, so never copy them by hand. Placing a formula again in the same element replaces it: call again with new `x` and `y` to move it. Keep the fragments (nested `<svg ph-formula=...>`) when you edit the file, and never edit their paths or ids. If you rewrite the whole file, place the formulas again.
 
         Args:
             formulas: The formulas to place, in one call.

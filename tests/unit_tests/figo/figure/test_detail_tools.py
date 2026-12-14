@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from figo.figure.detail_tools import colors
-from figo.figure.pipeline import ensure_source
+from figo.figure.pipeline import CANVAS_WIDTH, start_source
 from figo.figure.spec import FigureSpec
 from figo.utils.images import open_rgb
 from tests.unit_tests.helpers import DEMO_DIR, prepare_blueprint
@@ -25,7 +25,7 @@ def toolkit(make_pack, figure_toolkit, fake_image_model):
     """A draw session on the demo blueprint, its layout not yet submitted."""
     pack = make_pack(DEMO_SPEC)
     prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
+    start_source(pack, FigureSpec.model_validate(DEMO_SPEC).canvas(CANVAS_WIDTH))
     pack.layout_path.write_text(json.dumps(DEMO_LAYOUT), encoding="utf-8")
     return figure_toolkit(pack=pack, spec=DEMO_SPEC)
 

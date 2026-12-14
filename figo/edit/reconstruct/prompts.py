@@ -75,7 +75,8 @@ def prompts(pack: Pack, canvas: tuple[int, int]) -> tuple[str, str]:
             "`label-` ids.",
             "`edges`: every arrow the original draws, with `points` from its start "
             "through every bend to its tip; `curve`, `head`, `both`, `block`, `dashed` as "
-            "drawn. There is no spec, so leave `implied` empty and `extra` false.",
+            "drawn; `extra` only for a callout line that points at something rather than "
+            "carrying the flow.",
             "`illustrations`: only pictures, cropped from the original as they are, "
             "`inside` their node or group: photos, natural images, rendered 3D, dense "
             "data plots. A crop may hold no arrow end and no line of text.",

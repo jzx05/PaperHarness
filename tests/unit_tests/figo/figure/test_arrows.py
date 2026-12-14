@@ -1,4 +1,4 @@
-"""Arrows, implied relations, layers, pictures as obstacles, cleaned crops, and depth."""
+"""Arrows, layers, pictures as obstacles, cleaned crops, and depth."""
 
 from __future__ import annotations
 
@@ -10,16 +10,6 @@ from PIL import Image, ImageDraw
 from figo.canvas.measure import Pixels
 from figo.figure.compile import compile_layout
 from figo.figure.layout import Layout
-from figo.figure.spec import FigureSpec
-from tests.unit_tests.helpers import spec_data
-
-SPEC = spec_data(
-    components=[
-        {"id": "node-a", "label": "Alpha", "ref": "s1"},
-        {"id": "node-b", "label": "Beta", "ref": "s1"},
-    ],
-    relations=[{"source": "node-a", "target": "node-b", "ref": "s1"}],
-)
 
 
 def _png(draw) -> bytes:
@@ -47,8 +37,8 @@ def test_arrows_keep_their_angle_style_and_role() -> None:
                      (520, 90), (350, 90)], fill=(90, 70, 200))  # fmt: skip
 
     layout = Layout.model_validate({
-        "nodes": [{"id": "node-a", "box": [100, 100, 200, 150]},
-                  {"id": "node-b", "box": [600, 350, 200, 150]}],
+        "nodes": [{"id": "node-a", "box": [100, 100, 200, 150], "lines": ["Alpha"]},
+                  {"id": "node-b", "box": [600, 350, 200, 150], "lines": ["Beta"]}],
         "edges": [
             {"source": "node-a", "target": "node-b", "points": [[300, 250], [600, 350]],
              "head": "open", "both": True},
@@ -58,7 +48,6 @@ def test_arrows_keep_their_angle_style_and_role() -> None:
     })  # fmt: skip
     svg = compile_layout(
         layout,
-        FigureSpec.model_validate(SPEC),
         Pixels(_png(blueprint)),
         [],
         canvas=(1000, 600),

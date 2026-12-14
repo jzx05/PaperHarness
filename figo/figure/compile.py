@@ -1,20 +1,19 @@
 """Compile the frozen layout into the first ``figure.svg``.
 
-Deterministic: the same blueprint, layout, and spec always give the same
-source. The agent refines the result; it does not write the first draft.
+Deterministic: the same blueprint and layout always give the same source. The agent refines the result; it does not write the first draft.
 
 What comes from where:
 
 * structure (which node, extra, group, edge, label, and illustration; their
-  ids and ``ph-*`` annotations; which group holds what) from the layout and
-  the spec, following the representation contract (``docs/representation.md``);
+  ids and ``ph-*`` annotations; which group holds what) from the layout,
+  following the representation contract (``docs/representation.md``);
 * positions from the layout, scaled from blueprint pixels to canvas units
   (:class:`~figo.figure.layout.Scale`);
 * fills, outlines, shapes, radii, text sizes and colors, arrow colors and
   widths from the blueprint's pixels (:mod:`figo.canvas.measure`);
-* visible text from the layout's ``lines``, else the spec label. Formulas
-  (``$...$``) are left out of the text: the agent typesets them with
-  ``place_formulas``, which the gate checks.
+* visible text from the layout's ``lines``, else what the OCR reads in the
+  box. Formulas (``$...$``) written in ``lines`` are left out of the text:
+  the agent typesets them with ``place_formulas``.
 
 Illustrations are cropped from the blueprint into ``assets/blueprint/`` and
 embedded with their source region recorded in ``ph-source``. A crop keeps the
@@ -47,10 +46,9 @@ from figo.canvas.text_metrics import CAP_EM, ink_width_em
 from figo.figure import arrows, crops, shapes
 from figo.figure.arrows import DEFAULT_LINE, Arrow, Markers, callout_lines, snap
 from figo.figure.layers import TEXT_LAYER
-from figo.figure.layout import Layout, Scale, box, part_spec, shown, structure
+from figo.figure.layout import Layout, Scale, box, part_spec, structure
 from figo.figure.naming import MATCH, place_name, share
 from figo.figure.parts import draw_part
-from figo.figure.spec import FigureSpec
 from figo.fonts.faces import TEXT_FACES, TextFace, font_face_css
 from figo.ocr import FORMULA, TextBox, words
 from figo.utils.images import encode_png
@@ -83,7 +81,6 @@ def plain_label(label: str) -> str:
 
 def compile_layout(
     layout: Layout,
-    spec: FigureSpec | None,
     pixels: Pixels,
     ocr: list[TextBox],
     *,
@@ -93,13 +90,11 @@ def compile_layout(
 
     Args:
         layout: The frozen layout, in blueprint pixels.
-        spec: The frozen spec: labels, groups, relations. ``None`` for a
-            reconstruction, where the blueprint's own text names everything.
         pixels: The blueprint.
         ocr: The blueprint's OCR lines.
         canvas: Canvas size in units.
     """
-    return _Compiler(layout, spec, pixels, ocr, canvas).run()
+    return _Compiler(layout, pixels, ocr, canvas).run()
 
 
 def font_size(measured: float, scale: Scale, face: TextFace) -> float:
@@ -121,34 +116,26 @@ class _Compiler:
     def __init__(
         self,
         layout: Layout,
-        spec: FigureSpec | None,
         pixels: Pixels,
         ocr: list[TextBox],
         canvas: tuple[int, int],
     ) -> None:
-        self.layout, self.spec, self.pixels, self.ocr = layout, spec, pixels, ocr
+        self.layout, self.pixels, self.ocr = layout, pixels, ocr
         #: The face all text is set in (Termes unless the layout chose another).
         self.face = TEXT_FACES[layout.font]
         pixels.calibrate(ocr)
         self.scale = Scale.of(pixels.size, canvas)
         #: Size of text the OCR did not read: about 1/80 of the canvas width.
         self.base = canvas[0] / 80
-        if spec is not None:
-            self.labels = {c.id: c.label for c in spec.components} | {
-                g.id: g.label for g in spec.groups
-            }
-            self.relations = list(spec.relations)
-        else:
-            # No spec: an object is named by its own text, as the layout writes
-            # it or the OCR reads it inside its box; its arrows carry no labels.
-            self.labels = {
-                item.id: " ".join(item.lines) or self._read(box(item.box))
-                for item in layout.nodes
-            } | {
-                g.id: g.title or (self._read(box(g.title_box)) if g.title_box else "")
-                for g in layout.groups
-            }
-            self.relations = []
+        # An object is named by its own text, as the layout writes it or the
+        # OCR reads it inside its box.
+        self.labels = {
+            item.id: " ".join(item.lines) or self._read(box(item.box))
+            for item in layout.nodes
+        } | {
+            g.id: g.title or (self._read(box(g.title_box)) if g.title_box else "")
+            for g in layout.groups
+        }
         self.out = Compiled(svg="")
         #: Placed frames by object id, in canvas units; edges snap onto them.
         self.frames: dict[str, BBox] = {}
@@ -339,7 +326,7 @@ class _Compiler:
         )  # fmt: skip
 
     def _extra(self, extra: Any, parent: ET.Element) -> None:
-        """A box the blueprint draws beyond the spec, with its own text."""
+        """A box the blueprint draws beyond the flow's components, with its own text."""
         style = self.pixels.frame(box(extra.box), shape=extra.shape)
         placed = self._place_frame(extra.id, style)
         element = sub_element(parent, "g", id=extra.id, ph_role="extra")
@@ -364,9 +351,8 @@ class _Compiler:
         self.out.styles[extra.id] = {**style.to_dict(), "text": text.to_dict()}
 
     def _callout(self, inset: str, module: str) -> None:
-        """Dashed lines from a module to the inset that opens it up. They are
-        extra edges: the gate checks their geometry, and they back an
-        implied ``callout`` relation."""
+        """Dashed lines from a module to the inset that opens it up, drawn as
+        extra edges."""
         source, target = self.frames.get(module), self.frames.get(inset)
         if source is None or target is None:
             return
@@ -391,29 +377,15 @@ class _Compiler:
         # misreading and takes the median.
         widths = [line.width for line in lines if line is not None]
         typical = median_high(widths) if widths else 2 / self.scale.mean
-        relations = self.relations
-        matched = self.structure.match(
-            [(r.source, r.target) for r in relations], shown(self.layout)
-        )
-        # ``shown`` lists the spec's arrows (the non-extra edges) first.
-        arrows_of = [i for i, edge in enumerate(edges) if not edge.extra]
-        relation_of = {
-            arrows_of[k]: relations[r] for r, k in matched.items() if k < len(arrows_of)
-        }
         for index, (edge, route, measured) in enumerate(
             zip(edges, routes, lines, strict=True)
         ):
             element = self._edge(
                 edge, self._edge_name(edge, index), route, measured, typical
             )
-            # A relation's label is drawn only where the blueprint shows one
-            # (``label_box``): a label the blueprint has no room for lands on
-            # top of other things.
-            relation = relation_of.get(index)
-            text = plain_label(relation.label) if relation else ""
-            if self.spec is None and edge.label_box:
-                # No spec: the label is the text the blueprint writes there.
-                text = self._read(box(edge.label_box))
+            # An arrow's label is the text the blueprint writes in its
+            # ``label_box``; without one, the arrow has no label.
+            text = self._read(box(edge.label_box)) if edge.label_box else ""
             if text and edge.label_box:
                 self._text_in(
                     self.text,

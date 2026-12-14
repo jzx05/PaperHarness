@@ -81,7 +81,7 @@ def run(
 
 def demo_layout(**changes) -> dict:
     value = json.loads((DEMO_DIR / "layout.json").read_text(encoding="utf-8"))
-    return {**value, "implied": [], "font": "sans", **changes}
+    return {**value, "font": "sans", **changes}
 
 
 def test_trace_part_draws_a_grid_into_the_figure(

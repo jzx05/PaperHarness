@@ -20,7 +20,7 @@ from figo.figure.blueprint import (
     system_prompt,
 )
 from figo.figure.layout import Layout, layout_problems
-from figo.figure.pipeline import ensure_source
+from figo.figure.pipeline import CANVAS_WIDTH, start_source
 from figo.figure.spec import FigureSpec, load_spec
 from figo.imagegen import ImageResult, ImageSettings
 from figo.ocr import TextBox, read_text
@@ -201,20 +201,16 @@ def test_feedback_edits_a_candidate_and_redraw_draws_it_again(
     assert "=== USER PROMPT ===\n\nEdit this method figure" in record
 
 
-def test_layout_problems_name_what_is_missing_or_off_the_image() -> None:
-    spec = FigureSpec.model_validate(DEMO_SPEC)
-    assert layout_problems(Layout.model_validate(DEMO_LAYOUT), spec, (2400, 800)) == []
+def test_layout_problems_name_what_is_off_the_image_or_points_nowhere() -> None:
+    assert layout_problems(Layout.model_validate(DEMO_LAYOUT), (2400, 800)) == []
     broken = json.loads(json.dumps(DEMO_LAYOUT))
-    broken["nodes"] = broken["nodes"][1:]
-    broken["nodes"][0]["box"] = [2300, 300, 400, 200]
-    broken["edges"] = broken["edges"][:-1]
+    broken["nodes"][1]["box"] = [2300, 300, 400, 200]
     broken["illustrations"] = [
         {"id": "illus-x", "box": [0, 0, 10, 10], "inside": "node-x"}
     ]
-    problems = layout_problems(Layout.model_validate(broken), spec, (2400, 800))
-    assert any("node-observation has no entry" in p for p in problems)
-    assert any("node-encoder: the box" in p and "leaves" in p for p in problems)
-    assert any("node-critic -> node-planner has no edge" in p for p in problems)
+    problems = layout_problems(Layout.model_validate(broken), (2400, 800))
+    assert any(p.startswith(f"{broken['nodes'][1]['id']}: the box") and "leaves" in p
+               for p in problems)  # fmt: skip
     assert any("inside='node-x'" in p for p in problems)
 
 
@@ -319,7 +315,7 @@ def test_submit_layout_compiles_a_figure_that_passes_the_gate(
 ) -> None:
     pack = make_pack(DEMO_SPEC)
     prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
+    start_source(pack, FigureSpec.model_validate(DEMO_SPEC).canvas(CANVAS_WIDTH))
     toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
     # Before the layout is frozen the figure is off limits, to every tool.
     refused = toolkit.execute_tool(
@@ -362,7 +358,7 @@ def test_preview_lists_the_compiled_figures_errors_and_writes_nothing(
 ) -> None:
     pack = make_pack(DEMO_SPEC)
     prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
+    start_source(pack, FigureSpec.model_validate(DEMO_SPEC).canvas(CANVAS_WIDTH))
     toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
     # The group's box stops short of the critic, which still belongs to it
     # (its center is inside): a mistake in the layout that only shows once
@@ -388,7 +384,7 @@ def test_a_failed_compile_leaves_the_layout_open(
 
     pack = make_pack(DEMO_SPEC)
     prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
+    start_source(pack, FigureSpec.model_validate(DEMO_SPEC).canvas(CANVAS_WIDTH))
     toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
     pack.layout_path.write_text(json.dumps(DEMO_LAYOUT), encoding="utf-8")
 
@@ -411,7 +407,7 @@ def test_a_crop_keeps_its_picture_and_paints_out_the_text_the_svg_writes(
 
     pack = make_pack(DEMO_SPEC)
     prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
+    start_source(pack, FigureSpec.model_validate(DEMO_SPEC).canvas(CANVAS_WIDTH))
     toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
     crop = [640, 300, 440, 200]  # the whole Encoder card, its label included
     layout = {
@@ -428,23 +424,6 @@ def test_a_crop_keeps_its_picture_and_paints_out_the_text_the_svg_writes(
     # The label's letters are gone from the picture: the SVG writes them.
     assert painted.reshape(-1, picture.shape[2]).std(axis=0).max() < 3
     assert ">Encoder<" in pack.read_source()
-
-
-def test_drift_from_the_layout_is_a_warning(make_pack, figure_toolkit) -> None:
-    pack = make_pack(DEMO_SPEC)
-    prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
-    toolkit = figure_toolkit(pack=pack, spec=DEMO_SPEC)
-    pack.layout_path.write_text(json.dumps(DEMO_LAYOUT), encoding="utf-8")
-    assert not toolkit.execute_tool("submit_layout", {}).is_error
-    moved = toolkit.execute_tool(
-        "set_attributes",
-        {"id": "node-observation", "attributes": {"transform": "translate(0 30)"}},
-    )
-    report = moved.data["report"]
-    drift = [f for f in report["findings"] if f["check"] == "blueprint_fidelity"]
-    assert drift and drift[0]["severity"] == "warning" and report["passed"]
-    assert "node-observation" in drift[0]["message"]
 
 
 def test_side_by_side_puts_the_blueprint_left() -> None:
@@ -486,7 +465,6 @@ def test_compiling_skips_labels_the_blueprint_lacks_and_ignores_misread_widths()
 ):
     from figo.figure.compile import compile_layout
 
-    spec = FigureSpec.model_validate(DEMO_SPEC)
     pixels = Pixels(BLUEPRINT)
     layout = json.loads(json.dumps(DEMO_LAYOUT))
     del layout["edges"][-1]["label_box"]
@@ -494,7 +472,6 @@ def test_compiling_skips_labels_the_blueprint_lacks_and_ignores_misread_widths()
     layout["edges"][0]["points"] = [[420, 400], [860, 400]]
     compiled = compile_layout(
         Layout.model_validate(layout),
-        spec,
         pixels,
         read_text(BLUEPRINT),
         canvas=(1200, 400),
@@ -514,7 +491,7 @@ def test_an_edited_spec_discards_what_the_old_one_drew(make_pack) -> None:
 
     pack = make_pack(DEMO_SPEC)
     prepare_blueprint(pack)
-    ensure_source(pack, FigureSpec.model_validate(DEMO_SPEC))
+    start_source(pack, FigureSpec.model_validate(DEMO_SPEC).canvas(CANVAS_WIDTH))
     pack.layout_path.write_text(json.dumps(DEMO_LAYOUT), encoding="utf-8")
     adopt_user_spec(pack)  # unchanged: nothing is discarded
     assert pack.blueprint_path.is_file() and pack.source_path.is_file()

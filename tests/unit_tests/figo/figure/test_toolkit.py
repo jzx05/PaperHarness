@@ -21,17 +21,11 @@ def test_render_returns_scene_and_findings(figure_toolkit) -> None:
     assert len(observation.images) == 2  # the render and the ID overlay
 
 
-def test_the_gate_judges_all_six_classes(figure_toolkit) -> None:
+def test_the_gate_judges_every_class_it_checks(figure_toolkit) -> None:
     toolkit = figure_toolkit(GOOD, spec=True)
     verdict = toolkit.verdict()
     assert verdict.passed, verdict.findings
-    assert set(verdict.classes) == {
-        "coverage",
-        "layout",
-        "size",
-        "assets",
-        "export",
-    }
+    assert set(verdict.classes) == {"layout", "assets", "export"}
     # The printed PDF is stored with the judged revision.
     stored = toolkit.history.get(verdict.revision)
     assert "print.pdf" in stored.files and "export.json" in stored.files
@@ -42,15 +36,6 @@ def test_verdict_fails_on_a_broken_figure(figure_toolkit) -> None:
     verdict = figure_toolkit(broken).verdict()
     assert verdict.passed is False
     assert verdict.classes["layout"]["passed"] is False
-
-
-def test_a_blank_figure_fails_once_there_is_a_spec(figure_toolkit) -> None:
-    blank = svg_doc(
-        '<rect x="0" y="0" width="560" height="230" fill="#fff"/>', 560, 230
-    )
-    verdict = figure_toolkit(blank, spec=True).verdict()
-    assert verdict.passed is False
-    assert verdict.classes["coverage"]["errors"] == 3  # two nodes and one relation
 
 
 def test_a_spec_changed_after_freezing_fails_the_gate(figure_toolkit) -> None:

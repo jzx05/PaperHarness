@@ -17,7 +17,7 @@ metadata:
   brand logos.
 - A photo-like object or a small scene is `generate_asset`, not an icon.
 - Add an icon only where the blueprint draws something; never in place of a
-  label the spec requires.
+  label the blueprint writes.
 
 ## Search
 

@@ -32,8 +32,6 @@ needs_tex = pytest.mark.skipif(
     reason="needs XeLaTeX and dvisvgm (apt install texlive-xetex dvisvgm)",
 )
 
-SVG, XLINK = "http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink"
-
 
 def test_the_default_set_is_the_figures_own_face() -> None:
     font = get_font_set(None)
@@ -195,10 +193,6 @@ def _formula_spec():
     )
 
 
-def _node(node_id: str, body: str = "") -> str:
-    return f'<g id="{node_id}" ph-role="node"><rect width="10" height="10"/>{body}</g>'
-
-
 def _fragment(latex: str, tmp_path: Path) -> str:
     from figo.fonts import place_formula
 
@@ -208,73 +202,12 @@ def _fragment(latex: str, tmp_path: Path) -> str:
 
 
 @needs_tex
-def test_a_typeset_formula_in_its_node_passes_and_an_imitation_fails(tmp_path) -> None:
-    from figo.figure.gate import formula_findings
-    from figo.figure.spec import FigureSpec
-
-    spec = FigureSpec.model_validate(_formula_spec())
-
-    def wrap(inner: str) -> str:
-        return f'<svg xmlns="{SVG}" xmlns:xlink="{XLINK}">{inner}</svg>'
-
-    good = wrap(
-        _node("node-a", _fragment("z_t", tmp_path))
-        + _node("node-b", _fragment(r"\hat{a}_t", tmp_path))
-    )
-    assert formula_findings(spec, good, None) == []
-
-    # <text> and <tspan> imitations look right and are not the formula.
-    imitation = wrap(
-        _node("node-a", '<text>z<tspan baseline-shift="sub">t</tspan></text>')
-        + _node("node-b", _fragment(r"\hat{a}_t", tmp_path))
-    )
-    findings = formula_findings(spec, imitation, None)
-    assert len(findings) == 1 and findings[0].ids == ("node-a",)
-    assert "z_t" in findings[0].message and "not typeset" in findings[0].message
-
-    # The right formula in the wrong node does not count for the other one.
-    swapped = wrap(
-        _node("node-a", _fragment(r"\hat{a}_t", tmp_path))
-        + _node("node-b", _fragment("z_t", tmp_path))
-    )
-    assert len(formula_findings(spec, swapped, None)) == 2
-
-
-@needs_tex
 def test_whitespace_in_the_latex_does_not_change_the_formula(tmp_path) -> None:
     from figo.fonts import formula_key
 
     assert formula_key(r"s_t  -  \tau", None) == formula_key(r"s_t - \tau", None)
     assert formula_key(r"s_t - \tau", None) != formula_key(r"s_t + \tau", None)
     assert formula_key("x", "liberation-sans") != formula_key("x", "stix-two")
-
-
-@needs_tex
-def test_a_relation_label_formula_may_sit_anywhere(tmp_path) -> None:
-    from figo.figure.gate import formula_findings
-    from figo.figure.spec import FigureSpec
-    from tests.unit_tests.helpers import spec_data
-
-    spec = FigureSpec.model_validate(
-        spec_data(
-            relations=[
-                {
-                    "source": "node-a",
-                    "target": "node-b",
-                    "label": "$\\tau$",
-                    "ref": "s1",
-                }
-            ]
-        )
-    )
-
-    def wrap(inner: str) -> str:
-        return f'<svg xmlns="{SVG}" xmlns:xlink="{XLINK}">{inner}</svg>'
-
-    without = wrap(_node("node-a") + _node("node-b"))
-    with_it = wrap(_node("node-a") + _node("node-b") + _fragment(r"\tau", tmp_path))
-    assert len(formula_findings(spec, without, None)) == 1
-    assert formula_findings(spec, with_it, None) == []
 
 
 @needs_tex
@@ -289,19 +222,11 @@ def test_two_fragments_in_one_svg_share_no_ids(tmp_path) -> None:
         assert set(re.findall(r"href=['\"]#([^'\"]+)", fragment)) <= ids(fragment)
 
 
-def test_the_gate_asks_for_nothing_a_machine_cannot_draw(monkeypatch) -> None:
-    """Without XeLaTeX the spec may not require formulas, and the gate does not either."""
-    from figo.figure import gate
+def test_without_xelatex_the_spec_may_not_ask_for_formulas(monkeypatch) -> None:
     from figo.figure import spec_tools as spec_toolkit
     from figo.figure.spec import FigureSpec
 
-    monkeypatch.setattr(gate, "tex_available", lambda: False)
     spec = FigureSpec.model_validate(_formula_spec())
-    assert (
-        gate.formula_findings(spec, "<svg xmlns='http://www.w3.org/2000/svg'/>", None)
-        == []
-    )
-
     monkeypatch.setattr(spec_toolkit, "tex_available", lambda: False)
     problems = spec_toolkit.SpecTools._formula_problems(object(), spec)
     assert (
@@ -372,22 +297,6 @@ def test_a_fragment_scales_with_the_text_beside_it(tmp_path: Path) -> None:
 
 
 @needs_tex
-def test_a_figure_that_cannot_be_read_is_not_silently_passed() -> None:
-    from figo.figure.gate import formula_findings
-    from figo.figure.spec import FigureSpec
-
-    spec = FigureSpec.model_validate(_formula_spec())
-    findings = formula_findings(spec, "<svg><g></svg>", None)
-    assert len(findings) == 1 and "cannot be read as XML" in findings[0].message
-    # Nothing to check when the spec has no formulas, readable or not.
-    from tests.unit_tests.helpers import spec_data
-
-    assert (
-        formula_findings(FigureSpec.model_validate(spec_data()), "<svg><g></svg>", None)
-        == []
-    )
-
-
 # ---------------------------------------------------------------------------
 # A formula that cannot compile must not be frozen into the spec
 # ---------------------------------------------------------------------------

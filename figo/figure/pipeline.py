@@ -43,7 +43,6 @@ from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.spec_tools import SpecTools
 from figo.figure.style import add_reference, parse_reference, preset
 from figo.figure.style_tools import StyleTools
-from figo.figure.toolkit import FigureToolkit
 from figo.fonts import get_font_set, tex_available
 from figo.fonts.faces import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
@@ -594,12 +593,6 @@ def make_blueprint(
     return chosen
 
 
-def ensure_source(pack: Pack, spec: FigureSpec) -> None:
-    """Start ``figure.svg`` from the blank template at the spec's aspect ratio,
-    with the text face installed in the pack."""
-    start_source(pack, spec.canvas(CANVAS_WIDTH))
-
-
 def start_source(pack: Pack, canvas: tuple[int, int]) -> None:
     """Start ``figure.svg`` from the blank template on a ``canvas`` of
     (width, height) units, unless it exists, with the text face installed."""
@@ -615,32 +608,6 @@ def start_source(pack: Pack, canvas: tuple[int, int]) -> None:
     }
     template = TEMPLATE.read_text(encoding="utf-8")
     pack.write_source(substitute_text(template, values, strict=True))
-
-
-def figure_toolkit(
-    pack: Pack,
-    spec: FigureSpec | None,
-    renderer: Renderer,
-    *,
-    trace_path: Path | None = None,
-    events: Emit | None = None,
-    images: ImageSettings | None = None,
-) -> FigureToolkit:
-    """The drawing environment of a pack: tools, checks, and the gate.
-
-    With a spec, a pack without ``figure.svg`` starts from the blank template.
-    """
-    if spec is not None:
-        ensure_source(pack, spec)
-    return FigureToolkit(
-        pack=pack,
-        renderer=renderer,
-        spec=spec,
-        paper=pack.paper(),
-        trace_path=trace_path,
-        events=events,
-        asset_model=images.models[0] if images and images.models else None,
-    )
 
 
 def record_session(pack: Pack, record: RunRecord) -> None:

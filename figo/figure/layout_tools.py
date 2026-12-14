@@ -1,10 +1,9 @@
-"""Tools of the draw session's first step: read the blueprint, write and submit the layout.
+"""Tools of the reconstruction's first step: read the blueprint, write and submit the layout.
 
 The agent studies ``blueprint/blueprint.png`` (``read_blueprint`` zooms into a
 region and lists the OCR lines in it), writes ``layout.json``, checks it
 drawn over the blueprint (``preview_layout``), and submits it
-(``submit_layout``). Submitting validates the layout against the spec,
-freezes the file, measures the styles, and compiles the first ``figure.svg``;
+(``submit_layout``). Submitting validates the layout, freezes the file, measures the styles, and compiles the first ``figure.svg``;
 from then on the agent refines that source.
 """
 
@@ -34,7 +33,6 @@ from figo.figure.layout import (
     box,
     layout_problems,
     load_layout,
-    structure,
     targets,
 )
 from figo.fonts.faces import install_fonts
@@ -73,14 +71,10 @@ def layout_context(
     base: FigureContext, layout: Layout, scale: Scale, blueprint: bytes | None
 ) -> FigureContext:
     """``base`` with what ``layout`` decides for the checks: where each object
-    belongs (the fidelity warnings), the structure (coverage), and the
-    relations it shows without an arrow. ``blueprint`` enables the region
-    comparison; ``None`` skips it."""
+    belongs. ``blueprint`` enables the region comparison; ``None`` skips it."""
     return replace(
         base,
         targets=targets(layout, scale),
-        structure=structure(layout),
-        implied=[(i.by, i.source, i.target) for i in layout.implied],
         blueprint=blueprint,
         render=None,
     )
@@ -149,7 +143,7 @@ class LayoutTools:
             layout = load_layout(toolkit.pack.layout_path)
         except ValueError as exc:
             return tool_error("invalid_layout", str(exc))
-        problems = layout_problems(layout, toolkit.spec, self.pixels.size)
+        problems = layout_problems(layout, self.pixels.size)
         compiled = None if problems else self._compiled_errors(layout)
         svg = _preview_svg(
             toolkit.pack.blueprint_path.read_bytes(), self.pixels.size, layout
@@ -179,7 +173,6 @@ class LayoutTools:
         install_fonts(pack.root, layout.font)
         compiled = compile_layout(
             layout,
-            self._toolkit.spec,
             self.pixels,
             load_ocr(pack.blueprint_ocr_path),
             canvas=(round(canvas.w), round(canvas.h)),
@@ -221,7 +214,7 @@ class LayoutTools:
     # Stateful: it freezes the layout and writes the figure.
     @tool
     def submit_layout(self) -> ToolResult:
-        """Validate layout.json against the spec, freeze it, and compile the first figure.svg from it with styles measured from the blueprint's pixels. Fix every reported problem and submit again."""
+        """Validate layout.json, freeze it, and compile the first figure.svg from it with styles measured from the blueprint's pixels. Fix every reported problem and submit again."""
         toolkit = self._toolkit
         pack = toolkit.pack
         if pack.layout_frozen:
@@ -232,7 +225,7 @@ class LayoutTools:
             layout = load_layout(pack.layout_path)
         except ValueError as exc:
             return tool_error("invalid_layout", str(exc))
-        problems = layout_problems(layout, toolkit.spec, self.pixels.size)
+        problems = layout_problems(layout, self.pixels.size)
         if problems:
             return tool_error("invalid_layout", "\n".join(problems))
         try:

@@ -28,6 +28,5 @@ module's internals.
 ## Tracing it
 
 - The callout lines are edges with `head: "none"`, dashed, marked `extra`.
-- The module and its inset form an `implied` relation `by: "inset"`. A
-  relation between the module and one of its parts is shown by the inset
-  too: list it the same way rather than drawing an arrow.
+- The inset is a group whose `zooms` names the module; nothing but the
+  callout lines joins them, so add no arrow the blueprint lacks.
