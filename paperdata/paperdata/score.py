@@ -8,34 +8,79 @@ vocabulary (``structure``, ``topic``) so a later export needs no conversion.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 #: Caption phrases that name a method overview rather than a detail.
 OVERVIEW = (
-    "overview", "framework", "pipeline", "architecture", "workflow",
-    "illustration of", "our method", "our approach", "overall", "schematic",
-    "high-level", "conceptual",
+    "overview",
+    "framework",
+    "pipeline",
+    "architecture",
+    "workflow",
+    "illustration of",
+    "our method",
+    "our approach",
+    "overall",
+    "schematic",
+    "high-level",
+    "conceptual",
 )
 #: Phrases that mark a figure as something else.
 NOT_OVERVIEW = ("ablation", "hyperparameter", "runtime", "wall-clock", "throughput")
 
 TOPICS = {
     "vision_perception": (
-        "image", "video", "visual", "segmentation", "detection", "3d", "point cloud",
-        "diffusion", "vision", "camera", "scene", "render",
+        "image",
+        "video",
+        "visual",
+        "segmentation",
+        "detection",
+        "3d",
+        "point cloud",
+        "diffusion",
+        "vision",
+        "camera",
+        "scene",
+        "render",
     ),
     "agent_reasoning": (
-        "agent", "reasoning", "llm", "language model", "prompt", "planning",
-        "tool", "multi-agent", "chain-of-thought", "rlhf", "alignment",
+        "agent",
+        "reasoning",
+        "llm",
+        "language model",
+        "prompt",
+        "planning",
+        "tool",
+        "multi-agent",
+        "chain-of-thought",
+        "rlhf",
+        "alignment",
     ),
     "generative_learning": (
-        "generative", "diffusion", "flow", "gan", "vae", "sampling", "denoising",
-        "autoregressive", "token", "language model",
+        "generative",
+        "diffusion",
+        "flow",
+        "gan",
+        "vae",
+        "sampling",
+        "denoising",
+        "autoregressive",
+        "token",
+        "language model",
     ),
     "science_applications": (
-        "protein", "molecule", "genome", "climate", "physics", "biology",
-        "medical", "drug", "material", "weather", "astro", "chemistry",
+        "protein",
+        "molecule",
+        "genome",
+        "climate",
+        "physics",
+        "biology",
+        "medical",
+        "drug",
+        "material",
+        "weather",
+        "astro",
+        "chemistry",
     ),
 }
 

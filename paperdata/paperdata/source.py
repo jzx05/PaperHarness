@@ -9,10 +9,9 @@ number and total size of files before writing any.
 
 from __future__ import annotations
 
+import gzip
 import tarfile
 from pathlib import Path
-
-import httpx
 
 from . import http
 from .io import write_json
@@ -58,7 +57,12 @@ def unpack(archive: Path, target: Path) -> Path:
                 raise ValueError(f"{archive.name}: too large ({len(members)} files)")
             for member in members:
                 name = Path(member.name)
-                if name.is_absolute() or ".." in name.parts or member.issym() or member.islnk():
+                if (
+                    name.is_absolute()
+                    or ".." in name.parts
+                    or member.issym()
+                    or member.islnk()
+                ):
                     continue
                 tar.extract(member, target, filter="data")
     except tarfile.TarError:

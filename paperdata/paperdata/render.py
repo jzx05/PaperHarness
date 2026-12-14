@@ -34,7 +34,11 @@ def compile_pdf(project: Path, tex: Path) -> Path:
     Raises:
         RuntimeError: If the engine fails; the message carries its first errors.
     """
-    engine = "lualatex" if "\\usepackage{fontspec}" in tex.read_text(encoding="utf-8", errors="ignore") else "pdflatex"
+    engine = (
+        "lualatex"
+        if "\\usepackage{fontspec}" in tex.read_text(encoding="utf-8", errors="ignore")
+        else "pdflatex"
+    )
     done = None
     for _ in range(2):
         done = subprocess.run(
@@ -62,7 +66,12 @@ def _errors(log: str) -> str:
 
 def render_figure(figure: Figure, pdf: Path | None, out: Path) -> str:
     """Write ``out`` and say how it was made: ``graphic`` or ``page``."""
-    if figure.file is not None and figure.file.suffix.lower() in (".pdf", ".png", ".jpg", ".jpeg"):
+    if figure.file is not None and figure.file.suffix.lower() in (
+        ".pdf",
+        ".png",
+        ".jpg",
+        ".jpeg",
+    ):
         render_file(figure.file, out)
         return "graphic"
     if figure.file is not None and figure.file.suffix.lower() == ".eps":
@@ -77,7 +86,9 @@ def render_file(path: Path, out: Path) -> None:
     """A graphic file as PNG at about :data:`TARGET_PIXELS` on its longest side."""
     with pymupdf.open(path) as doc:
         page = doc[0]
-        zoom = min(4.0, max(0.5, TARGET_PIXELS / max(page.rect.width, page.rect.height)))
+        zoom = min(
+            4.0, max(0.5, TARGET_PIXELS / max(page.rect.width, page.rect.height))
+        )
         pixmap = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
         out.parent.mkdir(parents=True, exist_ok=True)
         pixmap.save(out)
@@ -92,7 +103,9 @@ def crop_from_page(pdf: Path, figure: Figure, out: Path) -> None:
         page, block = located
         rect = _figure_rect(page, pymupdf.Rect(block["bbox"]))
         zoom = min(4.0, max(0.5, TARGET_PIXELS / max(rect.width, rect.height)))
-        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=rect, alpha=False)
+        pixmap = page.get_pixmap(
+            matrix=pymupdf.Matrix(zoom, zoom), clip=rect, alpha=False
+        )
         out.parent.mkdir(parents=True, exist_ok=True)
         pixmap.save(out)
 
@@ -105,7 +118,8 @@ def _find_caption(doc: pymupdf.Document, number: int, caption: str):
             if block.get("type") != 0:
                 continue
             text = " ".join(
-                "".join(span["text"] for span in line["spans"]) for line in block["lines"]
+                "".join(span["text"] for span in line["spans"])
+                for line in block["lines"]
             )
             text = " ".join(text.split())
             start = _CAPTION_START.match(text)
@@ -149,7 +163,9 @@ def _figure_rect(page: pymupdf.Page, caption: pymupdf.Rect) -> pymupdf.Rect:
         if caption.y0 - bottom > 260:
             nearest = max(above, key=lambda r: r.y1)
             top, bottom = nearest.y0, nearest.y1
-        rect = pymupdf.Rect(max(x0, left - 6), max(30, top - 6), min(x1, right + 6), caption.y0 - 4)
+        rect = pymupdf.Rect(
+            max(x0, left - 6), max(30, top - 6), min(x1, right + 6), caption.y0 - 4
+        )
     else:
         rect = pymupdf.Rect(x0, 40, x1, caption.y0 - 4)
     if rect.height < 30:

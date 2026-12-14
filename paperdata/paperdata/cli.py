@@ -16,7 +16,6 @@ stopped can be run again.
 from __future__ import annotations
 
 import argparse
-import json
 import shutil
 import sys
 from pathlib import Path
@@ -111,7 +110,7 @@ def _pairs(args: argparse.Namespace) -> list[tuple[roster.Entry, match.Match]]:
 
 
 def cmd_fetch(args: argparse.Namespace) -> int:
-    for entry, found in _pairs(args):
+    for _, found in _pairs(args):
         package = _papers() / found.arxiv_id
         archive = source.download(found.arxiv_id, _cache())
         try:
@@ -138,7 +137,9 @@ def cmd_extract(args: argparse.Namespace) -> int:
             continue
         paper = _keep_renders(paper, _read_paper(package))
         write_json(package / "paper.json", paper)
-        print(f"{found.arxiv_id}: {len(paper['figures'])} figures, method {len(paper['method'])} chars")
+        print(
+            f"{found.arxiv_id}: {len(paper['figures'])} figures, method {len(paper['method'])} chars"
+        )
     return 0
 
 
@@ -195,7 +196,7 @@ def _extract(entry: roster.Entry, found: match.Match, package: Path) -> dict:
 
 
 def cmd_render(args: argparse.Namespace) -> int:
-    for entry, found in _pairs(args):
+    for _, found in _pairs(args):
         package = _papers() / found.arxiv_id
         paper = _read_paper(package)
         if not paper:
@@ -214,7 +215,10 @@ def cmd_render(args: argparse.Namespace) -> int:
             try:
                 record["source"] = render.render_figure(figure, pdf, out)
                 with pymupdf.open(out) as image:
-                    record["width"], record["height"] = image[0].rect.width, image[0].rect.height
+                    record["width"], record["height"] = (
+                        image[0].rect.width,
+                        image[0].rect.height,
+                    )
                 record["image"] = str(out.relative_to(package))
                 record["error"] = None
                 made += 1
@@ -249,7 +253,7 @@ def _copy_sample(args: argparse.Namespace) -> int:
     target.mkdir(parents=True, exist_ok=True)
     figures = []
     papers = []
-    for entry, found in _pairs(args):
+    for _, found in _pairs(args):
         package = _papers() / found.arxiv_id
         paper = _read_paper(package)
         if not paper:
@@ -265,12 +269,17 @@ def _copy_sample(args: argparse.Namespace) -> int:
             if not verdict.keep:
                 continue
             src = package / figure["image"]
-            dest = target / "figures" / f"{found.arxiv_id}-fig{figure['number']:02d}.png"
+            dest = (
+                target / "figures" / f"{found.arxiv_id}-fig{figure['number']:02d}.png"
+            )
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
             guess = score.guess(
-                figure["number"], figure["caption"], paper["title"],
-                figure.get("width", 0), figure.get("height", 0),
+                figure["number"],
+                figure["caption"],
+                paper["title"],
+                figure.get("width", 0),
+                figure.get("height", 0),
             )
             kept.append(figure["number"])
             figures.append(
@@ -290,7 +299,9 @@ def _copy_sample(args: argparse.Namespace) -> int:
                     "topic": guess.topic,
                 }
             )
-        paper = dict(paper, figures=[f for f in paper["figures"] if f["number"] in kept])
+        paper = dict(
+            paper, figures=[f for f in paper["figures"] if f["number"] in kept]
+        )
         # A paper with no overview figure has nothing for the reviewer.
         if kept:
             papers.append(paper)
@@ -315,14 +326,20 @@ def cmd_select(args: argparse.Namespace) -> int:
     manifest = read_json(sample / "manifest.json") or {}
     selection = read_json(Path(args.file)) or {}
     kept = set(selection.get("kept") or [])
-    figures = [figure for figure in manifest.get("figures") or [] if figure["id"] in kept]
+    figures = [
+        figure for figure in manifest.get("figures") or [] if figure["id"] in kept
+    ]
     ids = {figure["id"].split("/")[1] for figure in figures}
-    papers = [paper for paper in manifest.get("papers") or [] if paper["arxiv_id"] in ids]
+    papers = [
+        paper for paper in manifest.get("papers") or [] if paper["arxiv_id"] in ids
+    ]
     write_json(sample / "selected.json", {"papers": papers, "figures": figures})
     missing = kept - {figure["id"] for figure in figures}
     if missing:
-        print(f"{len(missing)} kept id(s) are not in the manifest, e.g. {sorted(missing)[0]}")
-    print(f"{sample / 'selected.json'}: {len(figures)} figures from {len(papers)} papers")
+        print(f"{len(missing)} kept id(s) are not in the manifest, e.g. {min(missing)}")
+    print(
+        f"{sample / 'selected.json'}: {len(figures)} figures from {len(papers)} papers"
+    )
     return 0
 
 
@@ -339,7 +356,9 @@ def cmd_export(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="paperdata")
-    parser.add_argument("--limit", type=int, default=0, help="stop after this many papers")
+    parser.add_argument(
+        "--limit", type=int, default=0, help="stop after this many papers"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     for name, handler in (
         ("roster", cmd_roster),
@@ -367,7 +386,9 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--file", required=True)
         if name == "export":
             sub.add_argument("--out", required=True)
-            sub.add_argument("--selected", action="store_true", help="export selected.json only")
+            sub.add_argument(
+                "--selected", action="store_true", help="export selected.json only"
+            )
         sub.set_defaults(handler=handler)
     args = parser.parse_args(argv)
     return args.handler(args)

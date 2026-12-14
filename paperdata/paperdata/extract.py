@@ -18,13 +18,13 @@ GRAPHIC_SUFFIXES = (".pdf", ".png", ".jpg", ".jpeg", ".eps")
 
 _MAIN = "\\documentclass"
 _SECTION = re.compile(r"\\section\*?\s*\{")
-_FIGURE = re.compile(r"\\begin\{figure\*?\}(.*?)\\end\{figure\*?\}", re.S)
+_FIGURE = re.compile(r"\\begin\{figure\*?\}(.*?)\\end\{figure\*?\}", re.DOTALL)
 _CAPTION = re.compile(r"\\caption\s*\{")
 _LABEL = re.compile(r"\\label\s*\{([^}]*)\}")
 _INCLUDE = re.compile(r"\\(?:input|include)\s*\{([^}]*)\}")
 _GRAPHIC = re.compile(r"\\includegraphics\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}")
 _WIDTH = re.compile(r"([0-9.]+)\s*\\(?:linewidth|textwidth|columnwidth)")
-_COMMENT = re.compile(r"(?<!\\)%.*$", re.M)
+_COMMENT = re.compile(r"(?<!\\)%.*$", re.MULTILINE)
 
 
 @dataclass
@@ -69,7 +69,12 @@ def inline(project: Path, path: Path, depth: int = 0) -> str:
 
     def splice(match: re.Match[str]) -> str:
         name = match.group(1).strip()
-        for candidate in (base / name, base / f"{name}.tex", project / name, project / f"{name}.tex"):
+        for candidate in (
+            base / name,
+            base / f"{name}.tex",
+            project / name,
+            project / f"{name}.tex",
+        ):
             if candidate.is_file():
                 return inline(project, candidate, depth + 1)
         return ""
@@ -96,7 +101,10 @@ def method_section(found: list[Section]) -> str:
     section" rule, so the search stops at the back matter; within the paper,
     a title that names the method wins over length alone.
     """
-    back = re.compile(r"reference|appendix|supplement|acknowledg|broader impact|reproducib", re.I)
+    back = re.compile(
+        r"reference|appendix|supplement|acknowledg|broader impact|reproducib",
+        re.IGNORECASE,
+    )
     paper = []
     for section in found:
         if back.search(section.title):
@@ -108,7 +116,10 @@ def method_section(found: list[Section]) -> str:
         if any(key in title for key in keys) and len(section.text) > 200:
             return section.text
     # No title says "method": the longest section that is not front or back matter.
-    skip = re.compile(r"introduction|related work|background|experiment|result|evaluation|conclusion|discussion|limitation|preliminar", re.I)
+    skip = re.compile(
+        r"introduction|related work|background|experiment|result|evaluation|conclusion|discussion|limitation|preliminar",
+        re.IGNORECASE,
+    )
     body = [s for s in paper if not skip.search(s.title)]
     return max(body, key=lambda s: len(s.text)).text if body else ""
 
@@ -148,7 +159,9 @@ def _resolve(project: Path, name: str) -> Path | None:
     for directory in (project, *sorted(p.parent for p in project.rglob("*.tex"))):
         for suffix in ("", *GRAPHIC_SUFFIXES):
             candidate = directory / f"{name}{suffix}"
-            if candidate.is_file() and candidate.resolve().is_relative_to(project.resolve()):
+            if candidate.is_file() and candidate.resolve().is_relative_to(
+                project.resolve()
+            ):
                 return candidate
     return None
 

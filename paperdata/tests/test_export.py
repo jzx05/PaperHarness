@@ -51,26 +51,37 @@ def test_ratios_name_the_nearest_tier_and_fall_back_to_a_number() -> None:
 def test_a_selection_keeps_only_the_picked_figures_and_their_papers(tmp_path) -> None:
     import json
 
-    from paperdata import cli
     from paperdata.io import write_json
+
+    from paperdata import cli
 
     write_json(tmp_path / "manifest.json", MANIFEST)
     write_json(tmp_path / "selection.json", {"kept": ["icml2026/2501.00001v2/fig01"]})
-    cli.main(["select", "--dir", str(tmp_path), "--file", str(tmp_path / "selection.json")])
+    cli.main(
+        ["select", "--dir", str(tmp_path), "--file", str(tmp_path / "selection.json")]
+    )
     selected = json.loads((tmp_path / "selected.json").read_text())
-    assert [figure["id"] for figure in selected["figures"]] == ["icml2026/2501.00001v2/fig01"]
+    assert [figure["id"] for figure in selected["figures"]] == [
+        "icml2026/2501.00001v2/fig01"
+    ]
     assert [paper["arxiv_id"] for paper in selected["papers"]] == ["2501.00001v2"]
 
 
 def test_a_sample_keeps_the_papers_it_was_drawn_with(tmp_path, monkeypatch) -> None:
     import argparse
 
-    from paperdata import cli, match, roster
     from paperdata.io import write_json
+
+    from paperdata import cli, match, roster
 
     entries = [roster.Entry(key=f"k{i}", title=f"Paper {i}") for i in range(3)]
     matches = {
-        e.key: {"key": e.key, "arxiv_id": f"2501.0000{i}v1", "arxiv_title": e.title, "authors": []}
+        e.key: {
+            "key": e.key,
+            "arxiv_id": f"2501.0000{i}v1",
+            "arxiv_title": e.title,
+            "authors": [],
+        }
         for i, e in enumerate(entries)
     }
     cache = tmp_path / "cache"
@@ -84,16 +95,21 @@ def test_a_sample_keeps_the_papers_it_was_drawn_with(tmp_path, monkeypatch) -> N
     args = argparse.Namespace(limit=1, name="s")
     assert [f.arxiv_id for _, f in cli._pairs(args)] == ["2501.00000v1"]
     # Later the draw would return other papers; the frozen list still wins.
-    monkeypatch.setattr(cli, "_matched", lambda limit: [(entries[2], match.Match(**matches["k2"]))])
+    monkeypatch.setattr(
+        cli, "_matched", lambda limit: [(entries[2], match.Match(**matches["k2"]))]
+    )
     assert [f.arxiv_id for _, f in cli._pairs(args)] == ["2501.00000v1"]
 
 
 def test_a_selection_names_ids_the_manifest_does_not_have(tmp_path, capsys) -> None:
-    from paperdata import cli
     from paperdata.io import write_json
+
+    from paperdata import cli
 
     write_json(tmp_path / "manifest.json", MANIFEST)
     write_json(tmp_path / "selection.json", {"kept": ["icml2026/gone/fig09"]})
-    cli.main(["select", "--dir", str(tmp_path), "--file", str(tmp_path / "selection.json")])
+    cli.main(
+        ["select", "--dir", str(tmp_path), "--file", str(tmp_path / "selection.json")]
+    )
     assert "not in the manifest" in capsys.readouterr().out
     assert (tmp_path / "selected.json").is_file()

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from paperdata.overview import judge
 
 KEPT = [
@@ -18,7 +17,10 @@ DROPPED = [
     ("", "too short"),
     ("Ablation study on the number of layers in the framework.", "evidence"),
     ("Average test AUC for the proposed method on all datasets.", "evidence"),
-    ("Overview of the constructed DIR benchmark for MLLMs and its splits.", "something else"),
+    (
+        "Overview of the constructed DIR benchmark for MLLMs and its splits.",
+        "something else",
+    ),
     ("Examples of images and their captions from the collected data.", "does not say"),
 ]
 
@@ -30,7 +32,9 @@ def test_a_caption_that_names_the_method_is_kept(caption: str) -> None:
 
 
 @pytest.mark.parametrize(("caption", "why"), DROPPED)
-def test_an_unclear_or_evidence_caption_is_dropped_with_a_reason(caption: str, why: str) -> None:
+def test_an_unclear_or_evidence_caption_is_dropped_with_a_reason(
+    caption: str, why: str
+) -> None:
     verdict = judge(caption, 1600, 800)
     assert not verdict.keep and why in verdict.reason
 
