@@ -489,7 +489,7 @@ api_key = "sk-..."                      # 也可以用 key_env
 
 附加物：做 logo 和二维码（Reel 的 `fit_logos`），不做旁白音频。包内只写真会用到的东西（2026-12-14 定）：模板引用的字体（不再整个 fonts/）、没有页面图（海报读正文和图，不读页面）、每轮修订只留卡片/参数/测量而海报图只留最后一轮、风格海报缩到长边 1600px；海报交付后删掉未选中方向的风格图，只留选中方向和参考图。
 
-- **海报库** `<home>/library/poster/`（2026-12-13 建）：ICLR、ICML 2026 的 660 张会议海报，取自 paperdata（`experiments` 分支上的会议论文收集工具）的 `ccf-a-2026-additional-700`（方法图已删），存成长边 2400px 的 JPEG（原图 1.9GB，缩后约 490MB）。每张记录论文、摘要、来源、原图尺寸，以及按图读出的标签：朝向（由尺寸定）、版式（`columns` 等宽多栏、`wide_center` 中间宽栏放主图、`hero_band` 通栏方法图带、`rows` 按行读、`other`，见 `figo/library/taxonomy.py`）、主栏数和主题。文件夹按 `<朝向>/<版式>/` 分，方便人翻；`index.json` 才是准的。`figo library poster import|label|analyze|list`（`figo/library/posters.py`）导入、用 `[[eval.judges]]` 打标签（每问 4 张拼成一张图，记版式、栏数、主题）、计数。每张另按 `read-poster` 技能（`figo/poster/skills/`）预读一次画法，整段 Markdown 存在 `analysis` 里（2026-12-13 定）：摘要是论文讲什么，海报蓝本借的是别人的设计，所以参考时读的是分析和原图，摘要只用于按主题检索和排除论文自己。海报风格阶段（第 4 步）按朝向和版式检索它、归纳风格；被画的这篇论文自己的海报永远不返回。
+- **海报库** `<home>/library/poster/`（2026-12-13 建）：ICLR、ICML 2026 的 660 张会议海报，取自 paperdata（`experiments` 分支上的会议论文收集工具）的 `ccf-a-2026-additional-700`（方法图已删），存成长边 2400px 的 JPEG（原图 1.9GB，缩后约 490MB）。海报库不进 git（2026-12-14 定），随 `figo library export` 写出的数据集分发。每张记录论文、摘要、来源、原图尺寸，以及按图读出的标签：朝向（由尺寸定）、版式（`columns` 等宽多栏、`wide_center` 中间宽栏放主图、`hero_band` 通栏方法图带、`rows` 按行读、`other`，见 `figo/library/taxonomy.py`）、主栏数和主题。文件夹按 `<朝向>/<版式>/` 分，方便人翻；`index.json` 才是准的。`figo library poster import|label|analyze|list`（`figo/library/posters.py`）导入、用 `[[eval.judges]]` 打标签（每问 4 张拼成一张图，记版式、栏数、主题）、计数。每张另按 `read-poster` 技能（`figo/poster/skills/`）预读一次画法，整段 Markdown 存在 `analysis` 里（2026-12-13 定）：摘要是论文讲什么，海报蓝本借的是别人的设计，所以参考时读的是分析和原图，摘要只用于按主题检索和排除论文自己。海报风格阶段（第 4 步）按朝向和版式检索它、归纳风格；被画的这篇论文自己的海报永远不返回。
 
 ### 21.4 海报里的图
 

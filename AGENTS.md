@@ -80,10 +80,11 @@ disagreements with documentation instead of assuming either is correct.
   hand-picked list; `index.json` and `<set>/<name>.svg`, written by
   `figo icons curate`); the user's own `<set>/<name>.svg` go there too.
   Committed, like `library/`.
-- `library/`: two committed libraries: `paper/`, the exemplar library of
-  other papers' method figures by topic (`agent_reasoning`, ...), and
-  `poster/`, other papers' conference posters by orientation and layout
-  (`figo/library/`; `figo library` and `figo library poster`).
+- `library/`: two libraries: `paper/`, the exemplar library of other
+  papers' method figures by topic (`agent_reasoning`, ...), committed; and
+  `poster/`, other papers' conference posters by orientation and layout,
+  kept out of git (493 MB) and shipped in the dataset `figo library export`
+  writes (`figo/library/`; `figo library` and `figo library poster`).
 - `vendor/drawio/`: draw.io's viewer (Apache-2.0), pinned by SHA-256, which
   draws the draw.io exports for their check; `README.md` says how to update it.
 - `fonts/`: bundled fonts with their licenses (`fonts/README.md`): the
@@ -134,10 +135,12 @@ disagreements with documentation instead of assuming either is correct.
   Keys live only in `config.toml` and pi's `~/.pi/agent/models.json`, both
   outside git (`config.example.toml` and `pi/models.example.json` are the
   templates). Since 2026-11-22 the private repository carries the data a
-  collaborator needs: the exemplar and poster libraries (`library/paper/`,
-  `library/poster/`), favorites (`preferences/`), the packs `.gitignore`
+  collaborator needs: the exemplar library (`library/paper/`), favorites
+  (`preferences/`), the packs `.gitignore`
   lists, and the locked environment (`uv.lock`, `docker/pi/`,
-  `Dockerfile`). Other packs and `cache/` stay out of git. Before the
+  `Dockerfile`). The poster library (`library/poster/`), other packs, and
+  `cache/` stay out of git; the poster library travels in the Hugging Face
+  and ModelScope dataset. Before the
   repository goes public (decided 2026-12-14), the third-party data moves to
   Hugging Face and the public history carries none of it.
 - Write prose about current behavior and real constraints; mark planned

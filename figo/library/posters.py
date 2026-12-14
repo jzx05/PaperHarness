@@ -15,8 +15,9 @@ abstract says what the paper is about, but a poster reference lends its
 design, so the analysis is what a blueprint or a style discussion reads.
 
 Posters are kept as JPEG at :data:`POSTER_SIDE` on their longer side: the
-library is committed, and a poster's text and layout stay readable at that
-size, while the originals (about 4000 px, 3 MB each) would add 2 GB.
+library travels in a dataset (:mod:`figo.library.dataset`; git does not
+carry it), and a poster's text and layout stay readable at that size, while
+the originals (about 4000 px, 3 MB each) would add 2 GB.
 
 The poster style phase (:mod:`figo.poster.style`) reads it: per library
 layout it searches (orientation, layout, topic, and text over the recorded
