@@ -14,6 +14,7 @@ and the record says so.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -42,12 +43,60 @@ from figo.utils.logging import get_logger
 
 logger = get_logger("acquire")
 
+#: Words of the title a project folder keeps.
+NAME_WORDS = 6
+#: A first heading that names a section, not the paper: an idea file holding
+#: only a method section opens with "3 Method".
+_SECTION_HEADING = re.compile(
+    r"(\d+(\.\d+)*\.?\s*)?((our|the|proposed)\s+)?"
+    r"(method(s|ology)?|approach|overview|introduction|abstract|framework|"
+    r"model|preliminar(y|ies)|background)",
+    re.IGNORECASE,
+)
+#: A PDF's metadata title that is not the paper's: an editor's file name or a
+#: placeholder ("Microsoft Word - main.docx", "untitled").
+_JUNK_TITLE = re.compile(
+    r"(.*\.(pdf|docx?|tex|dvi)|untitled|title|microsoft word.*|\s*)", re.IGNORECASE
+)
+
+
+def folder_name(title: str, *, fallback: str, arxiv: str | None = None) -> str:
+    """A short, readable folder name for a paper, safe on any file system.
+
+    A title that gives a short name before a colon or a dash keeps only it
+    ("pixelSplat: 3D Gaussian Splats from Image Pairs" is ``pixelsplat``); any
+    other keeps its first :data:`NAME_WORDS` words. An arXiv paper adds its ID,
+    so two papers with one short name stay apart and the folder says where it
+    came from. Letters of every script are kept (a Chinese title stays
+    Chinese); everything else, slashes and colons among them, becomes a dash.
+    Without a usable title, ``fallback`` (the input's own name) is used.
+    """
+    head = re.split(r"\s*[:：]\s*|\s+[-–—]\s+", title.strip(), maxsplit=1)[0]
+    words = _words(head)
+    if not words or len(words) > 4:
+        words = _words(title)[:NAME_WORDS]
+    name = "-".join(words) or "-".join(_words(fallback)[:NAME_WORDS]) or "paper"
+    if arxiv and not name.startswith(arxiv):
+        name = f"{name}-{arxiv}"
+    return name
+
+
+def _words(text: str) -> list[str]:
+    """Runs of letters or digits in any script; an arXiv ID's dot stays inside it."""
+    return re.findall(r"\d+\.\d+|[^\W_]+", text.lower())
+
+
+def _idea_title(path: Path) -> str:
+    """An idea file's title: its first heading, unless that names a section."""
+    title = load_idea(path).title
+    return "" if title == path.stem or _SECTION_HEADING.fullmatch(title) else title
+
 
 @dataclass
 class Acquired:
     """A paper input, read and ready to be written into a pack."""
 
-    #: The pack's directory is named after it.
+    #: The project's folder name (:func:`folder_name`).
     name: str
     kind: str
     #: The paper's PDF: the user's, or arXiv's. ``None`` for an idea or a LaTeX-only project.
@@ -145,15 +194,18 @@ def acquire(
         return _acquire_arxiv(paper_input, scratch, client or default_arxiv_client())
     assert path is not None
     if kind == "pdf":
+        title = pdf_title(path)
         return Acquired(
-            name=pdf_title(path) or path.stem,
+            name=folder_name(
+                "" if _JUNK_TITLE.fullmatch(title) else title, fallback=path.stem
+            ),
             kind=kind,
             pdf=path,
             meta={"source": str(path), "sha256": _sha(path.read_bytes())},
         )
     if kind == "idea":
         return Acquired(
-            name=paper_input.name,
+            name=folder_name(_idea_title(path), fallback=paper_input.name),
             kind=kind,
             idea=path,
             meta={"source": str(path), "sha256": _sha(path.read_bytes())},
@@ -171,7 +223,7 @@ def _acquire_latex(path: Path, scratch: Path) -> Acquired:
             "does it include files it does not ship?"
         )
     return Acquired(
-        name=paper.title or path.stem,
+        name=folder_name(paper.title, fallback=path.stem),
         kind="latex",
         latex=(paper, project),
         meta={
@@ -220,7 +272,7 @@ def _acquire_arxiv(
     if latex:
         meta["main"] = latex[1].main
     return Acquired(
-        name=record.title,
+        name=folder_name(record.title, fallback=record.id.text, arxiv=record.id.text),
         kind="arxiv",
         pdf=pdf,
         latex=latex,
