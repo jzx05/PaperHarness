@@ -137,8 +137,8 @@ the paper states none). Reuse a figure only as its license allows.
 
 - Figures from [FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench)
   (CC-BY-4.0) and [PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench)
-  (Apache-2.0) carry their dataset's license; the rest were picked from
-  CCF-A 2026 papers and carry their paper's license.
+  (Apache-2.0) carry their dataset's license; the rest (`figo-ref`) were
+  picked from CCF-A 2026 papers and carry their paper's license.
 - Posters were picked from ICLR and ICML 2026's conference sites, which state
   no license; `origin` links each to its poster and paper.
 

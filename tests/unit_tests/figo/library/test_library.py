@@ -181,7 +181,7 @@ def test_a_paperdata_folder_comes_in_kept_with_its_paper(tmp_path) -> None:
     library = Library(tmp_path / "library")
     # The second figure has no image, so only the first comes in.
     assert importers.import_paperdata(library, folder) == 1
-    exemplar = Library(library.root).get("ccf-a-2026/2601.00001v2-fig03")
+    exemplar = Library(library.root).get("figo-ref/2601.00001v2-fig03")
     assert exemplar.review == "keep" and exemplar.paper == "Paper X"
     assert exemplar.caption == "Overview of X."
     assert len(exemplar.text) == importers.TEXT_CHARS
@@ -216,7 +216,7 @@ def test_a_selection_brings_in_only_the_picked_figures_of_a_conference_export(
 
     assert importers.import_paperdata(library, folder, selection=selection) == 1
 
-    exemplar = Library(library.root).get("ccf-a-2026/iclr-1-fig02")
+    exemplar = Library(library.root).get("figo-ref/iclr-1-fig02")
     assert exemplar.review == "keep" and exemplar.text == "Method text 2."
     assert exemplar.topics == ["vision_perception"]
     assert exemplar.origin["proceedings"] == "https://proceedings.example/y.pdf"

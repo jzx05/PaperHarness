@@ -12,7 +12,7 @@ from figo.cli import args as types
 from figo.cli.catalog import Action, Arg
 from figo.cli.output import show, table
 
-SOURCES = ("paperbanana-ref", "figurebench-dev", "ccf-a-2026")
+SOURCES = ("paperbanana-ref", "figurebench-dev", "figo-ref")
 JUDGE = Arg("--model", "Which judge reads?", source="judge", required=False)
 HELP = {
     "library": "the exemplar library: list, label, analyze, import, prune; "
@@ -31,9 +31,9 @@ ACTIONS = (
            effect="one judge question per figure not yet read (paid)", background=True),
     Action("library", "import", ("library", "import"), "add a source's figures",
            (Arg("source", "Which source?", options=SOURCES),
-            Arg("--images", "figurebench-dev: its downloaded image folder; ccf-a-2026: "
+            Arg("--images", "figurebench-dev: its downloaded image folder; figo-ref: "
                 "paperdata's exported folder", required=False),
-            Arg("--select", "ccf-a-2026: the selection.json of picked figures",
+            Arg("--select", "figo-ref: the selection.json of picked figures",
                 required=False)),
            level="confirm", effect="adds the source's figures (a paperdata folder comes "
            "in kept; the others unreviewed)",
@@ -70,19 +70,19 @@ def register(commands: Any) -> None:
         "import",
         help="add a source: paperbanana-ref (PaperBanana-Bench's reference split), "
         "figurebench-dev (FigureBench's development split, images downloaded first), "
-        "or ccf-a-2026 (a paperdata folder of picked conference figures)",
+        "or figo-ref (a paperdata folder of picked conference figures)",
     )
     imported.add_argument("source", choices=SOURCES)
     imported.add_argument(
         "--images",
         type=Path,
-        help="figurebench-dev: the folder of its downloaded images; ccf-a-2026: "
+        help="figurebench-dev: the folder of its downloaded images; figo-ref: "
         "paperdata's exported folder (manifest.json and figures/)",
     )
     imported.add_argument(
         "--select",
         type=Path,
-        help="ccf-a-2026: a review page's selection.json; only its kept figures come in",
+        help="figo-ref: a review page's selection.json; only its kept figures come in",
     )
     imported.add_argument(
         "--since",
@@ -140,7 +140,7 @@ def register(commands: Any) -> None:
         help="paperdata's exported folder (manifest.json and figures/)",
     )  # fmt: skip
     poster_import.add_argument(
-        "--source", default="ccf-a-2026", help="the id prefix (default: ccf-a-2026)"
+        "--source", default="figo-ref", help="the id prefix (default: figo-ref)"
     )
     poster_label = poster_actions.add_parser(
         "label", help="read each poster's layout, columns, and topics with the judge"
@@ -227,11 +227,11 @@ def _library(args: argparse.Namespace) -> int:
             raise ValueError(f"{args.source} needs --images, its folder")
         if args.source == "figurebench-dev":
             added = import_figurebench_dev(library, args.images, since=args.since or "")
-        elif args.source == "ccf-a-2026":
+        elif args.source == "figo-ref":
             added = import_paperdata(library, args.images, selection=args.select)
         else:
             added = import_paperbanana_ref(library)
-        note = "" if args.source == "ccf-a-2026" else "; review them before use"
+        note = "" if args.source == "figo-ref" else "; review them before use"
         show(f"Imported {added} figures into {library.root}{note}.",
              {"imported": added, "library": str(library.root)})  # fmt: skip
     elif args.action == "export":
