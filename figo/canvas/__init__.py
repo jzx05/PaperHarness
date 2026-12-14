@@ -30,8 +30,8 @@ from figo.canvas.svg import SvgParseError, parse_svg
 
 __all__ = [
     "CHECKS",
-    "SCENE_CHECKS",
     "GATE_CLASSES",
+    "SCENE_CHECKS",
     "BBox",
     "CheckContext",
     "CheckReport",

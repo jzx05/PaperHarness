@@ -39,9 +39,12 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
 ## Run repository checks
 
 ```bash
-ruff check . && ruff format --check .
-pytest tests/unit_tests tests/e2e_tests -v
+.venv/bin/poe check    # what CI runs: lint, pyright, core imports, tests, pi, paperdata
 ```
+
+`.venv/bin/poe` lists the single tasks (`lint`, `typecheck`, `core`, `test`,
+`e2e`, `cov`, `pi`, `hooks`) for a narrower check while iterating; finish with
+`poe check`.
 
 ## Report evidence
 

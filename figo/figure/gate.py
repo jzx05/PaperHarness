@@ -208,7 +208,7 @@ def _implied_problem(
                 ),
                 None,
             )
-        )  # fmt: skip
+        )
     }
     callouts = {
         frozenset((edge.edge_from or "", edge.edge_to or ""))
@@ -493,14 +493,15 @@ def provenance_findings(pack: Pack, source: str) -> list[Finding]:
         href = element.get("href") or element.get(f"{{{XLINK_NS}}}href") or ""
         if href.startswith(KNOWN_SOURCES) or href in recorded:
             continue
+        element_id = element.get("id")
         findings.append(
             Finding(
                 "assets",
                 "error",
-                f"<image id={element.get('id')!r}> embeds {href[:60]!r}, whose source "
+                f"<image id={element_id!r}> embeds {href[:60]!r}, whose source "
                 "is unknown: crop pictures from the blueprint in layout.json, or draw "
                 "them with generate_asset.",
-                (element.get("id"),) if element.get("id") else (),
+                (element_id,) if element_id else (),
             )
         )
     return findings

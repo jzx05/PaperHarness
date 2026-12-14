@@ -1,0 +1,2 @@
+# False positives: a memory record's key is an arXiv id (2303.11089-...), not a secret.
+12f9827917c14427edb9b13450ca6c4ada1893e4:memory/task-2303-11089-24a58dac.md:generic-api-key:4

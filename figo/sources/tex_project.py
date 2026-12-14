@@ -37,9 +37,28 @@ MAX_MACRO_DEPTH = 6
 MAX_TEXT_CHARS = 8_000_000
 #: Names a paper may "define" that would change typesetting, not content.
 _STRUCTURAL = frozenset(
-    "section subsection subsubsection paragraph subparagraph chapter part caption "
-    "figurename tablename thefigure thetable thesection maketitle abstractname "
-    "bibname refname baselinestretch arraystretch tabcolsep".split()
+    [
+        "section",
+        "subsection",
+        "subsubsection",
+        "paragraph",
+        "subparagraph",
+        "chapter",
+        "part",
+        "caption",
+        "figurename",
+        "tablename",
+        "thefigure",
+        "thetable",
+        "thesection",
+        "maketitle",
+        "abstractname",
+        "bibname",
+        "refname",
+        "baselinestretch",
+        "arraystretch",
+        "tabcolsep",
+    ]
 )
 
 
@@ -354,6 +373,7 @@ def _parse_definition(text: str, match: re.Match[str]) -> tuple[str, Macro, int]
     if kind in ("def", "gdef"):
         # \def\name#1#2{body}: the parameter text is #1#2.
         parameters = re.compile(r"(?:#\d)*").match(text, cursor)
+        assert parameters is not None  # the pattern matches the empty string
         arity = len(re.findall(r"#\d", parameters.group(0)))
         cursor = parameters.end()
     elif kind != "DeclareMathOperator":

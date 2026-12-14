@@ -142,7 +142,9 @@ class SpecTools(Toolkit):
         self.images = images or ImageSettings()
         #: The clarify step; ``None`` when this session may not ask.
         self.briefing = (
-            BriefTools(pack, asker, subject="figure", writes="the spec and its image prompts")
+            BriefTools(
+                pack, asker, subject="figure", writes="the spec and its image prompts"
+            )
             if asker is not None
             else None
         )
@@ -199,7 +201,9 @@ class SpecTools(Toolkit):
             "groups": len(spec.groups),
         }
         # Research is asked for, not required: the note says when it was skipped.
-        note = research_note(self.pack.sources_path, self.research, own=self._own_paper())
+        note = research_note(
+            self.pack.sources_path, self.research, own=self._own_paper()
+        )
         if note is not None:
             data["research"] = note
         return ToolResult(data=data)
@@ -325,7 +329,10 @@ class SpecTools(Toolkit):
             )
         try:
             crop_page(
-                self.pack.pdf_path, page=page, box=tuple(box), out=self.pack.sketch_path
+                self.pack.pdf_path,
+                page=page,
+                box=(box[0], box[1], box[2], box[3]),
+                out=self.pack.sketch_path,
             )
         except ValueError as exc:
             return tool_error("bad_box", str(exc))

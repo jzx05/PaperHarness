@@ -238,12 +238,21 @@ In `tests/e2e_tests/test_pi_extension.py`, add:
 def test_the_status_line_ticks_while_the_model_waits(tmp_path, home):
     running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
     try:
-        running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec"})
+        running.send(
+            {
+                "id": "1",
+                "type": "prompt",
+                "message": f"/figo-paper {IDEA} --no-ask --stop-after-spec",
+            }
+        )
         statuses = []
         for event in running.events():
             if event.get("method") == "setStatus" and event.get("statusText"):
                 statuses.append((time.monotonic(), event["statusText"]))
-            if any("waiting on model" in text for _, text in statuses) and len(statuses) >= 4:
+            if (
+                any("waiting on model" in text for _, text in statuses)
+                and len(statuses) >= 4
+            ):
                 break
     finally:
         running.close()
@@ -487,7 +496,10 @@ git commit -m "feat(pi): Esc cancels the run, never takes the recommendation"
 def test_archiving_a_pack_hides_it_from_the_picker(isolated_home, make_pack, capsys):
     pack = make_pack()
     assert main(["--json", "archive", str(pack.root)]) == 0
-    assert json.loads((pack.root / "pack.json").read_text(encoding="utf-8"))["archived"] is True
+    assert (
+        json.loads((pack.root / "pack.json").read_text(encoding="utf-8"))["archived"]
+        is True
+    )
     capsys.readouterr()
     assert main(["--json", "choices", "pack"]) == 0
     choices = json.loads(capsys.readouterr().out)

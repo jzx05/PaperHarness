@@ -67,10 +67,10 @@ def test_use_switches_the_drawing_model_and_keeps_the_file(config, capsys) -> No
 
 
 def test_use_writes_nothing_when_the_choice_cannot_run(config) -> None:
-    config.write_text(CONFIG.replace("directions = 2", "directions = 3"), "utf-8")
+    config.write_text(CONFIG.replace("directions = 2", "directions = 4"), "utf-8")
     before = config.read_text(encoding="utf-8")
     with pytest.raises(SystemExit):
-        main(["image", "use", "gemini-image", "gpt-image"])  # 6 candidates
+        main(["image", "use", "gemini-image", "gpt-image"])  # 8 candidates
     with pytest.raises(SystemExit):
         main(["image", "use", "dall-e"])
     assert config.read_text(encoding="utf-8") == before

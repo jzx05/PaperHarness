@@ -104,9 +104,11 @@ def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) ->
     assert "asks for a curved arrow" in refusal(contract=curve)
     assert "mixes structures" in refusal(ids=[*PANELS[:5], "a/loop"])
     assert "not in the library" in refusal(ids=[*PANELS[:5], "a/nope"])
-    with pytest.raises(ValueError):  # too few to share anything
+    # Too few to share anything.
+    with pytest.raises(ValueError, match="at least 4 items"):
         Induction(**_induction(ids=PANELS[:3]))
-    with pytest.raises(ValueError):  # a count of modules is not a hex color
+    # A count of modules is not a hex color.
+    with pytest.raises(ValueError, match="String should match pattern"):
         Induction(**_induction(contract={"palette": [{"hex": "3 panels", "role": "x",
                                                       "evidence": PANELS}] * 3}))  # fmt: skip
     # Nothing refused was kept.

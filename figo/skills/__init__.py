@@ -152,7 +152,7 @@ def section(skill: Skill, heading: str) -> str:
         KeyError: If the skill has no such section.
     """
     text = (skill.path / SKILL_FILE).read_text(encoding="utf-8")
-    parts = re.split(r"^## +(.+?)\s*$", text, flags=re.M)
+    parts = re.split(r"^## +(.+?)\s*$", text, flags=re.MULTILINE)
     for name, body in zip(parts[1::2], parts[2::2], strict=True):
         if name == heading:
             return body.strip()

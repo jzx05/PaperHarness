@@ -187,12 +187,12 @@ def test_drawios_viewer_draws_it_like_the_figure(renderer, tmp_path: Path) -> No
     xml = to_drawio(FIGURE, output.measured, tmp_path)
     assert drawio_check.check(renderer, xml, output.png, (400, 200)) == []
     # A node dropped from the export is found.
-    broken = re.sub(r'<mxCell id="node-decoder".*?</mxCell>', "", xml, flags=re.S)
+    broken = re.sub(r'<mxCell id="node-decoder".*?</mxCell>', "", xml, flags=re.DOTALL)
     broken = re.sub(
         r'<mxCell id="(illus-crop|text-\d+)" [^>]*parent="node-decoder".*?</mxCell>',
         "",
         broken,
-        flags=re.S,
+        flags=re.DOTALL,
     )
     found = drawio_check.check(renderer, broken, output.png, (400, 200))
     # Where the decoder was, the group's fill shows instead of the node's blue.

@@ -88,10 +88,11 @@ def _own_texts(scene: Scene) -> dict[str, list[str]]:
 def _changed_fields(
     before: SceneObject, after: SceneObject, tolerance: float
 ) -> list[str]:
-    fields: list[str] = []
-    for name in ("role", "tag", "label", "parent", "edge_from", "edge_to", "source"):
-        if getattr(before, name) != getattr(after, name):
-            fields.append(name)
+    fields: list[str] = [
+        name
+        for name in ("role", "tag", "label", "parent", "edge_from", "edge_to", "source")
+        if getattr(before, name) != getattr(after, name)
+    ]
     if before.attrs != after.attrs:
         fields.append("style")
     if _moved(before.shape, after.shape, tolerance):

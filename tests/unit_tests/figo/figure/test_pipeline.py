@@ -223,7 +223,7 @@ api_key = "k"
         capsys.readouterr().err
     )
     root = tmp_path / "pack"
-    status, _ = cli(
+    _status, _ = cli(
         SCRIPT, "new", TOY_PAPER, "--pack", root, "--stop-after-spec",
     )  # fmt: skip
     assert Pack.open(root).options.aspect_ratio == pytest.approx(21 / 9)

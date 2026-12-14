@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from typing import Any, cast
 
 from pylatexenc.latex2text import EnvironmentTextSpec, LatexNodes2Text, MacroTextSpec
 from pylatexenc.latex2text import get_default_latex_context_db as text_context_db
@@ -43,21 +44,56 @@ from figo.utils.logging import get_logger
 logger = get_logger("latex")
 
 FIGURE_ENVS = frozenset(
-    "figure figure* wrapfigure wrapfigure* teaserfigure SCfigure sidewaysfigure".split()
+    [
+        "figure",
+        "figure*",
+        "wrapfigure",
+        "wrapfigure*",
+        "teaserfigure",
+        "SCfigure",
+        "sidewaysfigure",
+    ]
 )
-TABLE_ENVS = frozenset("table table* wraptable sidewaystable".split())
+TABLE_ENVS = frozenset(["table", "table*", "wraptable", "sidewaystable"])
 LIST_ENVS = frozenset({"itemize", "enumerate", "description"})
 HEADINGS = {"section": 1, "subsection": 2, "subsubsection": 3}
 MATH_ENVS = frozenset(
-    "equation equation* align align* alignat alignat* gather gather* multline multline* "
-    "eqnarray eqnarray* flalign flalign* displaymath".split()
+    [
+        "equation",
+        "equation*",
+        "align",
+        "align*",
+        "alignat",
+        "alignat*",
+        "gather",
+        "gather*",
+        "multline",
+        "multline*",
+        "eqnarray",
+        "eqnarray*",
+        "flalign",
+        "flalign*",
+        "displaymath",
+    ]
 )
 #: Environments inside a figure that hold sub-figures, whose captions are not the figure's.
 SUB_FIGURE_ENVS = frozenset({"subfigure", "subfloat"})
-CITE_MACROS = (
-    "cite citep citet citealp citealt citeauthor citeyear parencite textcite autocite "
-    "footcite Cite Citep Citet"
-).split()
+CITE_MACROS = [
+    "cite",
+    "citep",
+    "citet",
+    "citealp",
+    "citealt",
+    "citeauthor",
+    "citeyear",
+    "parencite",
+    "textcite",
+    "autocite",
+    "footcite",
+    "Cite",
+    "Citep",
+    "Citet",
+]
 REF_MACROS = {
     "ref": False,
     "eqref": False,
@@ -95,16 +131,38 @@ TITLE_BLOCK_MACROS = {
 }
 #: Macros whose argument is the text, though ``pylatexenc`` does not know them
 #: and would drop it.
-KEEP_ARGUMENT_MACROS = (
-    "texttt textsf textnormal textup textmd textsuperscript textsubscript underline uline "
-    "mbox fbox framebox hl st sout"
-).split()
+KEEP_ARGUMENT_MACROS = [
+    "texttt",
+    "textsf",
+    "textnormal",
+    "textup",
+    "textmd",
+    "textsuperscript",
+    "textsubscript",
+    "underline",
+    "uline",
+    "mbox",
+    "fbox",
+    "framebox",
+    "hl",
+    "st",
+    "sout",
+]
+
+
+def _macro(name: str, arguments: str) -> MacroSpec:
+    # pylatexenc takes the argument spec as a string, though its stubs ask for a parser.
+    return MacroSpec(name, cast(Any, arguments))
+
+
+def _environment(name: str, arguments: str) -> EnvironmentSpec:
+    return EnvironmentSpec(name, cast(Any, arguments))
 
 
 def _declarations() -> tuple[list[MacroSpec], list[EnvironmentSpec]]:
     """How many arguments the macros and environments papers use take, for the parser."""
     macros = [
-        MacroSpec(name, spec)
+        _macro(name, spec)
         for name, spec in {
             "caption": "*[{",
             "paragraph": "*[{",
@@ -130,10 +188,10 @@ def _declarations() -> tuple[list[MacroSpec], list[EnvironmentSpec]]:
             "pageref": "*{",
         }.items()
     ]
-    macros += [MacroSpec(name, "*[[{") for name in CITE_MACROS]
-    macros += [MacroSpec(name, "{") for name in KEEP_ARGUMENT_MACROS]
+    macros += [_macro(name, "*[[{") for name in CITE_MACROS]
+    macros += [_macro(name, "{") for name in KEEP_ARGUMENT_MACROS]
     environments = [
-        EnvironmentSpec(name, spec)
+        _environment(name, spec)
         for name, spec in {
             "minipage": "[{",
             "wrapfigure": "[{{",
@@ -190,13 +248,14 @@ class _Text(LatexNodes2Text):
 
     def math_node_to_text(self, node: LatexNode) -> str:
         text = node.latex_verbatim()
-        if node.isNodeType(LatexEnvironmentNode):
+        if isinstance(node, LatexEnvironmentNode):
             name = node.environmentname
             body = text[len(rf"\begin{{{name}}}") : len(text) - len(rf"\end{{{name}}}")]
             return _display(body)
-        opening, closing = node.delimiters
+        math = cast(LatexMathNode, node)
+        opening, closing = math.delimiters
         body = text[len(opening) : len(text) - len(closing)]
-        return _display(body) if node.displaytype == "display" else f"${body.strip()}$"
+        return _display(body) if math.displaytype == "display" else f"${body.strip()}$"
 
 
 def _display(body: str) -> str:
@@ -457,7 +516,7 @@ class _Reader:
         return f"[{', '.join(keys)}]" if keys else ""
 
     def _run_in_heading(self, node: LatexMacroNode, l2tobj: LatexNodes2Text) -> str:
-        return f"\n\n**{l2tobj.node_arg_to_text(node, 2).strip()}** "
+        return f"\n\n**{cast(str, l2tobj.node_arg_to_text(node, 2)).strip()}** "
 
     def _figure(self, node: LatexEnvironmentNode, l2tobj: LatexNodes2Text) -> str:
         caption = _caption(node)

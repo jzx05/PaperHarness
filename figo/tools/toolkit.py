@@ -143,8 +143,9 @@ class Toolkit:
         self._access = access
         self._variables = dict(variables or {})
         self._trace_path = trace_path
-        #: Optional event stream for live viewers (under pi, the bridge).
-        self._events = events
+        #: Optional event stream for live viewers (under pi, the bridge). Called
+        #: ``(kind, data)``, plus ``revision=`` where the event belongs to one.
+        self._events: Callable[..., None] | None = events
         self._trace_lock = threading.Lock()
         self._finish: dict[str, Any] | None = None
         #: Times the gate has sent the agent back (see :meth:`stop_decision`).

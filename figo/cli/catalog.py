@@ -88,8 +88,11 @@ def _packs() -> list[dict[str, str]]:
             project = read_json(path)
             current = project.get("current")
             item = next(
-                (figure for figure in project.get("figures") or []
-                 if figure["id"] == current),
+                (
+                    figure
+                    for figure in project.get("figures") or []
+                    if figure["id"] == current
+                ),
                 None,
             )
             if item is None:

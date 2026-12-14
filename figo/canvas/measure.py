@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from functools import reduce
+from itertools import pairwise
 from statistics import mean, median, pstdev
 from typing import Any
 
@@ -219,12 +220,13 @@ class Pixels:
         if not mask.any():
             return None
         ys, xs = np.where(mask.reshape(block.shape[:2]))
-        return BBox(
-            x0 + xs.min(), y0 + ys.min(), xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
-        )  # fmt: skip
+        left, top, right, bottom = (
+            int(v) for v in (xs.min(), ys.min(), xs.max(), ys.max())
+        )
+        return BBox(x0 + left, y0 + top, right - left + 1, bottom - top + 1)
 
     def at(self, x: float, y: float) -> Any | None:
-        ix, iy = int(round(x)), int(round(y))
+        ix, iy = round(x), round(y)
         if 0 <= ix < self.width and 0 <= iy < self.height:
             return self.array[iy, ix]
         return None
@@ -528,7 +530,7 @@ class Pixels:
             (item.x2 - 1, item.y2 - 1, -1, -1),
         )
         for cx, cy, dx, dy in corners:
-            for d in range(0, limit):
+            for d in range(limit):
                 pixel = self.at(cx + dx * d, cy + dy * d)
                 if pixel is not None and _distance(pixel, self.background) > INK:
                     distances.append(d)
@@ -587,11 +589,12 @@ class Pixels:
                 continue
             far = _ink(block, behind)
             ink.append(block[far])
-            if is_prose(line.text) or not some_prose:
-                if size := line_size(far, line.text, self.width_factor):
-                    sizes.append(size)
-                    if width := stem(far, size):
-                        stems.append(width / size)
+            if (is_prose(line.text) or not some_prose) and (
+                size := line_size(far, line.text, self.width_factor)
+            ):
+                sizes.append(size)
+                if width := stem(far, size):
+                    stems.append(width / size)
         # Without ink, fall back to the last OCR box, about 1.3 em tall.
         size = median(sizes) if sizes else lines[-1].box.h / 1.3
         bold = bool(stems) and median(stems) > BOLD_STEM_EM
@@ -616,7 +619,7 @@ class Pixels:
         import numpy as np
 
         runs, ink = [], []
-        for (x0, y0), (x1, y1) in zip(points, points[1:], strict=False):
+        for (x0, y0), (x1, y1) in pairwise(points):
             length = math.hypot(x1 - x0, y1 - y0)
             if length < 6:
                 continue
@@ -725,9 +728,7 @@ class Pixels:
         looks at the pixels around it for the line's color; the first and
         last tenth (the frames, the head) are left out.
         """
-        steps = [
-            p for a, b in zip(points, points[1:], strict=False) for p in _along(a, b)
-        ]
+        steps = [p for a, b in pairwise(points) for p in _along(a, b)]
         steps = steps[len(steps) // 10 : len(steps) - len(steps) // 10]
         marks = [
             any(
@@ -853,7 +854,7 @@ def colors(region: Any) -> list[dict[str, Any]]:
         return []
     bins = (region // COLOR_BIN).astype(np.int32)
     keys = bins[:, 0] * 65536 + bins[:, 1] * 256 + bins[:, 2]
-    values, inverse, counts = np.unique(keys, return_inverse=True, return_counts=True)
+    _values, inverse, counts = np.unique(keys, return_inverse=True, return_counts=True)
     found = []
     for index in np.argsort(counts)[::-1][:MAX_COLORS]:
         share = counts[index] / len(region)

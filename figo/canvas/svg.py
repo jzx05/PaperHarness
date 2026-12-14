@@ -354,7 +354,7 @@ def _build_objects(scene: Scene, infos: list[_Info]) -> None:
             continue
         scene.objects[element_id] = SceneObject(
             id=element_id,
-            role=role if role else "element",
+            role=role or "element",
             tag=info.tag,
             # <svg> elements measure as their viewport, not as drawn content.
             bbox=info.box if info.tag != "svg" else None,
@@ -452,9 +452,13 @@ def _frame_shape(obj: SceneObject, infos: list[_Info]) -> _Info | None:
     if own is not None and own.tag in FRAME_TAGS:
         return own if own.box is not None else None
     for info in infos:
-        if info.owner == obj.id and info.tag in FRAME_TAGS and info.box is not None:
-            if info.element.get(ROLE_ATTR) is None:
-                return info
+        if (
+            info.owner == obj.id
+            and info.tag in FRAME_TAGS
+            and info.box is not None
+            and info.element.get(ROLE_ATTR) is None
+        ):
+            return info
     return None
 
 

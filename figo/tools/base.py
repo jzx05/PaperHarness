@@ -247,8 +247,8 @@ def _parse_docstring(docstring: str | None) -> tuple[str, dict[str, str]]:
         match = _ARG_LINE.match(line)
         if match and (argument_indent is None or indent <= argument_indent):
             argument_indent = indent
-            current = match.group(1)
-            arguments[current] = match.group(3).strip()
+            current = name = match.group(1)
+            arguments[name] = match.group(3).strip()
         elif current is not None:
             arguments[current] = f"{arguments[current]} {line.strip()}".strip()
     return "\n".join(summary).strip(), arguments

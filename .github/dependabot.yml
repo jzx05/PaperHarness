@@ -1,0 +1,31 @@
+# Monthly, one grouped pull request per ecosystem; CI decides whether it lands.
+# The Docker image pins what the author's machine runs and is updated by hand
+# (Dockerfile, docker/pi).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+    # .pre-commit-config.yaml pins the same ruff, so bump both by hand.
+    ignore:
+      - dependency-name: ruff
+
+  - package-ecosystem: npm
+    directory: /pi
+    schedule:
+      interval: monthly
+    groups:
+      pi:
+        patterns: ["*"]

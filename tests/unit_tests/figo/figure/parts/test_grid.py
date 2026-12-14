@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import pathlib
 
 import pytest
 from PIL import Image, ImageDraw
@@ -75,8 +76,7 @@ def run(
     ]}), encoding="utf-8")  # fmt: skip
     offline(script)
     main(["--json", "edit", str(DEMO_DIR / "blueprint.png"), "--svg-only"])
-    data = json.loads(capsys.readouterr().out.strip().splitlines()[-1])["data"]
-    return data
+    return json.loads(capsys.readouterr().out.strip().splitlines()[-1])["data"]
 
 
 def demo_layout(**changes) -> dict:
@@ -91,7 +91,7 @@ def test_trace_part_draws_a_grid_into_the_figure(
         "id": "part-observation", "kind": "grid", "region": [40, 300, 380, 200], "rows": 1, "cols": 1,
         "into": "node-observation"}}  # fmt: skip
     data = run(isolated_home, tmp_path, capsys, offline, demo_layout(), [grid])
-    figure = open(data["figure"], encoding="utf-8").read()
+    figure = pathlib.Path(data["figure"]).read_text(encoding="utf-8")
     assert '<g id="part-observation"><rect id="part-observation-r1c1"' in figure
 
 
@@ -117,7 +117,7 @@ def test_a_crop_holding_text_and_arrow_ends_fails(
 
 
 def test_the_cells_are_found_where_the_pixels_put_them() -> None:
-    xs, ys, gapped = cell_spans(Region.read(matrix(), BBox(50, 50, 92, 92)), 3, 3)
+    xs, _ys, gapped = cell_spans(Region.read(matrix(), BBox(50, 50, 92, 92)), 3, 3)
     assert not gapped and [round(a) for a, _ in xs] == [0, 30, 60]
     # Uneven gaps, as an image model draws them: each cell found in place.
     image = Image.new("RGB", (300, 60), "white")
@@ -135,5 +135,5 @@ def test_trace_part_draws_the_cells_it_is_told_to_count(
         "id": "part-observation", "kind": "grid", "region": [40, 300, 380, 200], "into": "node-observation",
         "rows": 1, "cols": 3}}  # fmt: skip
     data = run(isolated_home, tmp_path, capsys, offline, demo_layout(), [grid])
-    figure = open(data["figure"], encoding="utf-8").read()
+    figure = pathlib.Path(data["figure"]).read_text(encoding="utf-8")
     assert figure.count('id="part-observation-r') == 3

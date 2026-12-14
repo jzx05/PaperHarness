@@ -188,7 +188,7 @@ def align(edited: Any, dx: float, dy: float) -> Any:
     from PIL import Image
 
     pixels = np.asarray(edited)
-    matrix = np.float32([[1, 0, -dx], [0, 1, -dy]])
+    matrix = np.array([[1, 0, -dx], [0, 1, -dy]], dtype=np.float32)
     moved = cv2.warpAffine(
         pixels, matrix, (pixels.shape[1], pixels.shape[0]),
         flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,

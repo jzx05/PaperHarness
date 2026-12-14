@@ -109,7 +109,8 @@ class EditPack:
             files[name] = sha256(target.read_bytes())
         paper = source.paper()
         method = [
-            section for section in paper.sections
+            section
+            for section in paper.sections
             if any(
                 word in section.title.casefold()
                 for word in ("method", "approach", "proposed")
@@ -120,9 +121,7 @@ class EditPack:
                 f"## {section.title}\n\n{section.text.strip()}" for section in method
             )
             (self.context_dir / "method.md").write_text(text + "\n", encoding="utf-8")
-            files["method.md"] = sha256(
-                (self.context_dir / "method.md").read_bytes()
-            )
+            files["method.md"] = sha256((self.context_dir / "method.md").read_bytes())
         self.meta["context"] = {"source_pack": str(source.root), "files": files}
         self.save()
 

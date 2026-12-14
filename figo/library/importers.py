@@ -141,7 +141,7 @@ def import_figurebench_dev(
 
 
 #: A LaTeX figure environment, starred or not.
-_FIGURES = re.compile(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", re.S)
+_FIGURES = re.compile(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", re.DOTALL)
 
 
 def _caption(latex: str, stem: str) -> str:
@@ -367,7 +367,7 @@ def _analysis_prompt(instructions: str) -> str:
 
 
 def parse_labels(answer: str) -> dict[int, dict]:
-    match = re.search(r"\{.*\}", answer, re.S)
+    match = re.search(r"\{.*\}", answer, re.DOTALL)
     if not match:
         return {}
     try:

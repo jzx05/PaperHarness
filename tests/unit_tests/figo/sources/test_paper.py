@@ -80,7 +80,7 @@ def test_a_mask_removes_the_region_everywhere_the_agent_looks(tmp_path: Path) ->
 def test_masks_are_parsed_strictly() -> None:
     assert Mask.parse("5:0.17,0.11,0.80,0.29") == Mask(5, (0.17, 0.11, 0.80, 0.29))
     for text in ("5:0.9,0.1,0.2,0.3", "0.1,0.1,0.2,0.2", "2:0,0,1"):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="a mask looks like"):
             Mask.parse(text)
 
 
@@ -171,7 +171,10 @@ def test_a_second_figure_reuses_the_project_extraction(isolated_home: Path) -> N
     assert second.paper_path.resolve() == first.paper_path.resolve()
     assert marker.read_text(encoding="utf-8") == "shared"
     assert project.current["id"] == "fig-training-loop"
-    assert [item["id"] for item in project.figures] == ["fig-method", "fig-training-loop"]
+    assert [item["id"] for item in project.figures] == [
+        "fig-method",
+        "fig-training-loop",
+    ]
     assert second.input_dir != first.input_dir
     # The paper is shared, but the sketch and brief stay with their figure.
     assert not (second.input_dir / "idea.md").exists()

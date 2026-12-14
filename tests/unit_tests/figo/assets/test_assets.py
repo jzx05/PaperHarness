@@ -198,7 +198,7 @@ def test_the_build_keeps_what_renders_alike_and_search_finds_it(
     assert "linearGradient" in text and icon.recolor is False
     assert library.svg("demo/database")[1].license == "MIT"
     for bad in ("database", "demo/../x", "demo/missing"):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"an icon is|no icon"):
             library.svg(bad)
     sheet = library.sheet(library.search("data"), renderer)
     assert sheet is not None and sheet.startswith(b"\x89PNG")

@@ -39,7 +39,7 @@ def test_review_points_are_read_from_the_reviewers_answer() -> None:
         Point("And it.", major=True),
     ]
     assert parse_points("[]") == []
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="no JSON array of points"):
         parse_points("Looks great.")
     assert "JSON array" in REVIEW_PROMPT and '"minor"' in REVIEW_PROMPT
 

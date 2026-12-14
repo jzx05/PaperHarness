@@ -50,6 +50,13 @@ def test_revise_announces_its_stage(monkeypatch, tmp_path) -> None:
     assert summary["status"] == "edited"
 
 
+def test_editing_without_an_asker_fails_before_any_request(tmp_path) -> None:
+    # Without an asker the flow defaults to editing, whose rounds ask the
+    # user; it must stop at once, not crash on the first question.
+    with pytest.raises(ValueError, match="needs an asker"):
+        edit_flow.run(SimpleNamespace(root=tmp_path), asker=None)
+
+
 def test_a_failing_stage_is_still_closed(monkeypatch, tmp_path) -> None:
     seen: list[tuple[str, dict]] = []
 

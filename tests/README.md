@@ -36,7 +36,10 @@ tests/
 ## 运行
 
 ```bash
-pytest tests/unit_tests tests/e2e_tests -v
+.venv/bin/poe test        # 单元测试
+.venv/bin/poe e2e         # 端到端测试
+.venv/bin/poe cov         # 两者一起跑，带分支覆盖率
+.venv/bin/poe core        # 屏蔽全部 extra 后检查导入（tests/unit_tests/figo/test_core_imports.py）
 ```
 
 - 测试用的浏览器和正式运行一样，依次找 Edge、Chrome、Playwright 的 Chromium；要固定某一个，设置 `FIGO_BROWSER`（例如 `chromium`）。

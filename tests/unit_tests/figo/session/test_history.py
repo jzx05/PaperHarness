@@ -48,7 +48,7 @@ def test_delivery_keeps_the_images_of_the_revisions_worth_seeing(make_pack) -> N
 
     pack = make_pack()
     history = pack.history
-    images = {name: b"png" for name in REVISION_IMAGES}
+    images = dict.fromkeys(REVISION_IMAGES, b"png")
     for action in ("baseline", "submit_layout", "edit", "edit", "edit", "edit"):
         history.record(action=action, source_name="figure.svg", source=b"<svg/>",
                        artifacts={**images, "report.json": {}})  # fmt: skip

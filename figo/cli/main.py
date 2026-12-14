@@ -71,6 +71,7 @@ def _utf8_console() -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    assert __doc__ is not None  # the module docstring above
     parser = argparse.ArgumentParser(prog="figo", description=__doc__.splitlines()[0])
     parser.add_argument("--log-level", default="INFO")
     parser.add_argument(

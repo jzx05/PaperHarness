@@ -41,7 +41,7 @@ def test_spec_ids_and_references_are_validated() -> None:
 def test_load_spec_lists_every_problem(tmp_path: Path) -> None:
     path = tmp_path / "figure_spec.json"
     path.write_text(json.dumps(spec_data(aspect_ratio=9, title="")), encoding="utf-8")
-    with pytest.raises(ValueError) as error:
+    with pytest.raises(ValueError, match="title:") as error:
         load_spec(path)
     lines = str(error.value).splitlines()
     assert any(line.startswith("title:") for line in lines)

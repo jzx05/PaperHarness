@@ -59,12 +59,12 @@ class Plan(BaseModel):
 
     request: str = Field(description="The user's words; written by the harness.")
     summary: str = Field(
-        "",
+        default="",
         description="What will change, in English, with every "
         "detail you settled that the user did not say.",
     )
     style: str = Field(
-        "",
+        default="",
         description="The figure's look in English, for the image model: shapes, "
         "fills, outlines, line weights, fonts, icon style.",
     )

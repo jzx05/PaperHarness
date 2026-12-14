@@ -325,4 +325,3 @@ def test_unused_construction_tools_are_gone(figure_toolkit) -> None:
         "delete_objects",
     }
     assert "set_attributes" in names
-

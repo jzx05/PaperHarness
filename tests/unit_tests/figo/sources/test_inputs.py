@@ -64,13 +64,13 @@ def test_a_path_that_exists_wins_over_an_arxiv_id(tmp_path: Path, monkeypatch) -
 def test_a_typo_is_a_missing_file_and_a_bad_suffix_says_what_is_accepted(
     tmp_path: Path,
 ) -> None:
-    with pytest.raises(FileNotFoundError, match="no such file: papr.pdf.*arXiv ID"):
+    with pytest.raises(FileNotFoundError, match=r"no such file: papr\.pdf.*arXiv ID"):
         classify_input("papr.pdf")
     # Text no file system takes as a name is just not a file.
     with pytest.raises(FileNotFoundError):
         classify_input("an idea " * 100)
     (tmp_path / "paper.docx").write_text("x")
-    with pytest.raises(ValueError, match="cannot use paper.docx"):
+    with pytest.raises(ValueError, match=r"cannot use paper\.docx"):
         classify_input(tmp_path / "paper.docx")
 
 
@@ -320,7 +320,7 @@ def test_a_project_with_no_paper_in_it_is_an_error_and_leaves_nothing(
     tmp_path: Path,
 ) -> None:
     folder = _write_project(tmp_path / "empty", {"notes.txt": b"x"})
-    with pytest.raises(LatexSourceError, match="no .tex file"):
+    with pytest.raises(LatexSourceError, match=r"no \.tex file"):
         pipeline.create_pack(folder, options=_options(), root=tmp_path / "pack")
     thin = _write_project(
         tmp_path / "thin",

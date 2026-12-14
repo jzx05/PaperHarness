@@ -55,7 +55,7 @@ class Markers:
 
     def __init__(self, defs: ET.Element) -> None:
         self._defs = defs
-        self._made: dict[tuple[str, float, str], str] = {}
+        self._made: dict[tuple[str, tuple[float, float, float], str], str] = {}
         # A figure may already carry markers (the compiler's, or one the
         # template defines); a new name must not shadow any of them.
         self._names = {

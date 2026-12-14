@@ -54,8 +54,11 @@ def render_blueprint_report(pack: Pack) -> str:
     ]
     if chosen:
         candidate = next(
-            (item for item in blueprint.get("candidates") or []
-             if item["name"] == chosen),
+            (
+                item
+                for item in blueprint.get("candidates") or []
+                if item["name"] == chosen
+            ),
             None,
         )
         by = {
@@ -301,9 +304,11 @@ def _first_sentence(text: str, limit: int = 200) -> str:
 
 def _style(pack: Pack) -> str | None:
     """Where the look came from: references, favorites, a built-in style (§9)."""
-    sources = {
-        record.get("style") for record in pack.blueprint.get("candidates") or []
-    } - {None}
+    sources: set[str] = {
+        style
+        for record in pack.blueprint.get("candidates") or []
+        if (style := record.get("style")) is not None
+    }
     references = references_of(pack)
     if not sources and not references:
         return None

@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import time
 from collections.abc import Iterator
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -167,7 +168,7 @@ def test_paper_runs_the_spec_phase_in_pi(pi: Pi, home: Path) -> None:
 
 def test_the_status_line_ticks_while_the_model_waits(
     tmp_path: Path, home: Path
-) -> None:  # noqa: F811
+) -> None:
     running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
     try:
         running.send(
@@ -187,12 +188,12 @@ def test_the_status_line_ticks_while_the_model_waits(
         running.close()
     waits = [t for t, text in statuses if "waiting on model" in text]
     assert len(waits) >= 2
-    gaps = [b - a for a, b in zip(waits, waits[1:], strict=False)]
+    gaps = [b - a for a, b in pairwise(waits)]
     # The ticker is 1 s; a loaded full-suite run can delay a tick, so allow 3.5 s.
     assert max(gaps) < 3.5
 
 
-def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
     running = Pi(tmp_path)
     notes: list[dict] = []
     statuses: list[str] = []
@@ -238,7 +239,7 @@ def test_auto_mode_takes_the_recommendation(tmp_path: Path, home: Path) -> None:
     assert any(note["title"] == "Auto answer" for note in notes)
 
 
-def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) -> None:
     running = Pi(tmp_path)
     statuses: list[str] = []
     notes: list[dict] = []
@@ -264,7 +265,7 @@ def test_ask_without_a_run_keeps_the_status_clean(tmp_path: Path, home: Path) ->
     assert answer["lines"] == ["model: faux/script"]
 
 
-def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:
     # The first model reply is held back so the stop lands mid-run.
     running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
     started = None
@@ -304,7 +305,7 @@ def test_stopping_acks_then_ends_the_run(tmp_path: Path, home: Path) -> None:  #
     assert exited is not None and exited < 2.0
 
 
-def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:
     # The extension asks `figo commands` while loading; only the run ignores INT.
     real = ROOT / ".venv" / "bin" / "figo"
     script = tmp_path / "stubborn.sh"
@@ -330,12 +331,13 @@ def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:  # noqa
     try:
         running.send({"id": "1", "type": "prompt", "message": f"/figo-paper {IDEA}"})
         for event in running.events():
-            if event.get("method") == "setStatus" and event.get("statusText"):
-                if "preparing the paper" in event["statusText"]:
-                    started = time.monotonic()
-                    running.send(
-                        {"id": "stop", "type": "prompt", "message": "/figo-stop"}
-                    )
+            if (
+                event.get("method") == "setStatus"
+                and event.get("statusText")
+                and "preparing the paper" in event["statusText"]
+            ):
+                started = time.monotonic()
+                running.send({"id": "stop", "type": "prompt", "message": "/figo-stop"})
             entry = event.get("entry") or {}
             if entry.get("customType") == "figo-note":
                 notes.append(entry["data"])
@@ -351,7 +353,7 @@ def test_a_stubborn_child_is_forced(tmp_path: Path, home: Path) -> None:  # noqa
 
 def test_escape_asks_before_cancelling_and_keep_waiting_reopens(
     tmp_path: Path, home: Path
-) -> None:  # noqa: F811
+) -> None:
     running = Pi(tmp_path)
     waiting, statuses, notes = False, [], []
     question_title = None
@@ -655,9 +657,10 @@ def test_a_failed_figo_shows_one_line(tmp_path: Path, home: Path) -> None:
             if event.get("method") == "setStatus" and event.get("statusText"):
                 statuses.append(event["statusText"])
             entry = event.get("entry") or {}
-            if entry.get("customType") == "figo-note":
-                if entry["data"]["title"].startswith("figo failed"):
-                    failed = entry["data"]
+            if entry.get("customType") == "figo-note" and entry["data"][
+                "title"
+            ].startswith("figo failed"):
+                failed = entry["data"]
             if failed and any("error" in text for text in statuses):
                 break
     finally:
@@ -681,17 +684,20 @@ def test_one_run_at_a_time(tmp_path: Path, home: Path) -> None:
         )
         started = False
         for event in running.events():
-            if event.get("method") == "setStatus" and event.get("statusText"):
-                if not started:
-                    started = True
-                    running.send(
-                        {
-                            "id": "2",
-                            "type": "prompt",
-                            "message": f"/figo-paper {IDEA}",
-                            "streamingBehavior": "steer",
-                        }
-                    )
+            if (
+                event.get("method") == "setStatus"
+                and event.get("statusText")
+                and not started
+            ):
+                started = True
+                running.send(
+                    {
+                        "id": "2",
+                        "type": "prompt",
+                        "message": f"/figo-paper {IDEA}",
+                        "streamingBehavior": "steer",
+                    }
+                )
             if event.get("method") == "notify":
                 warned = warned or "A figure task is running" in json.dumps(event)
             if warned:
@@ -796,7 +802,7 @@ def test_figo_commands_run_from_pi_and_ask_before_acting(
 
 def test_status_while_running_shows_the_phase_and_cost(
     tmp_path: Path, home: Path
-) -> None:  # noqa: F811
+) -> None:
     running = Pi(tmp_path, env={"FIGO_FAUX_DELAY_MS": "6000"})
     note = None
     try:
@@ -839,13 +845,15 @@ def test_status_while_running_shows_the_phase_and_cost(
     assert any(line.startswith("pack: ") for line in note["lines"])
 
 
-def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> None:
     running = _paper(tmp_path, "--no-ask")
     try:
         running.until_figo_exits()
         (project,) = (home / "packs" / "paper").iterdir()
         pack = _figure(project)
-        running.send({"id": "s", "type": "prompt", "message": f"/figo-status {project}"})
+        running.send(
+            {"id": "s", "type": "prompt", "message": f"/figo-status {project}"}
+        )
         note = None
         for event in running.events():
             entry = event.get("entry") or {}
@@ -863,7 +871,7 @@ def test_status_shows_a_finished_pack_by_path(tmp_path: Path, home: Path) -> Non
     assert any(line.startswith("log: ") for line in note["lines"])
 
 
-def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_history_lists_the_packs_and_their_state(tmp_path: Path, home: Path) -> None:
     running = _paper(tmp_path, "--no-ask")
     try:
         running.until_figo_exits()
@@ -928,7 +936,7 @@ def test_revise_saves_the_edited_spec_without_running(tmp_path: Path) -> None:
     assert backup.read_text(encoding="utf-8") == '{"old": true}'
 
 
-def test_view_renders_the_current_figure(tmp_path: Path, home: Path) -> None:  # noqa: F811
+def test_view_renders_the_current_figure(tmp_path: Path, home: Path) -> None:
     running = _paper(tmp_path, "--no-ask")
     try:
         running.until_figo_exits()

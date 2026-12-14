@@ -219,10 +219,9 @@ class ArxivClient:
             ArxivError: If the paper has no LaTeX source (a PDF-only
                 submission) or arXiv does not return one.
         """
-        path = self._fetch(
+        return self._fetch(
             arxiv_id, "source.gz", SOURCE_URL, b"\x1f\x8b", "the LaTeX source"
         )
-        return path
 
     # ------------------------------------------------------------------
     # Download and cache

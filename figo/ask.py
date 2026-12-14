@@ -48,7 +48,7 @@ class Question(BaseModel):
         min_length=1, description="What you need to know, one question, in English."
     )
     why: str = Field(
-        "",
+        default="",
         description="Why the answer changes the figure; one line, shown to the user.",
     )
     options: list[str] = Field(
@@ -60,7 +60,7 @@ class Question(BaseModel):
         default=0, ge=0, description="Index of the option you would choose."
     )
     field: Literal["aspect"] | None = Field(
-        None,
+        default=None,
         description="Marks the answer binding for a spec field ('aspect': the canvas "
         "width / height). The harness cannot read a ratio out of prose, so the agent "
         "must copy the chosen number into the spec. Leave empty for advice.",
@@ -177,6 +177,7 @@ class Asker(Protocol):
             question: What to ask, with its options and recommendation.
             accepted: The answers so far, for context.
         """
+        ...
 
 
 class DefaultAsker:

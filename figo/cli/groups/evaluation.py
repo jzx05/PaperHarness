@@ -172,7 +172,10 @@ def _batch(args: argparse.Namespace) -> int:
     write_json_atomic(study.root / batch.SUMMARY, totals)
     running = " (running)" if batch.running_pid(study) is not None else ""
     head = {k: v for k, v in totals.items() if k != "rows"}
-    show(f"**{study.name}**{running}\n\n{reporting.table(rows)}\n\n{fields(head)}", totals)
+    show(
+        f"**{study.name}**{running}\n\n{reporting.table(rows)}\n\n{fields(head)}",
+        totals,
+    )
     return 0
 
 
@@ -195,10 +198,7 @@ def _eval(args: argparse.Namespace) -> int:
     out = study / f"{args.item}.{judge.model}.json"
     sources = {name: Path(path) for name, path in paths.items()}
     write_json_atomic(out, record(judge, item, sources, results, args.repeats))
-    rows = [
-        {"image": name, **{k: v for k, v in c.scores.items()}}
-        for name, c in results.items()
-    ]
+    rows = [{"image": name, **c.scores} for name, c in results.items()]
     columns = ["image", *next(iter(results.values())).scores]
     show(f"Judged by {judge.model} against {args.item} (0 = the original wins, "
          f"100 = the figure wins)\n\n{table(rows, columns)}\n\nSaved: {out}",

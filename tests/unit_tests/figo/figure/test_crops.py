@@ -36,6 +36,7 @@ def test_crops_lose_the_arrows_and_text_the_svg_draws() -> None:
     # The gradient under them is filled back, not flattened.
     assert abs(cleaned[50, 190, 2] - picture[30, 190, 2]) < 12
 
+
 def test_a_crop_takes_in_the_outline_it_stops_short_of() -> None:
     def card(pen: ImageDraw.ImageDraw) -> None:
         pen.rounded_rectangle((200, 150, 500, 400), radius=12, fill=(220, 235, 250),
@@ -53,4 +54,3 @@ def test_a_crop_takes_in_the_outline_it_stops_short_of() -> None:
         100,
         80,
     ]
-

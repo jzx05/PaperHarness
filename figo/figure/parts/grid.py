@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import Any
 
 from figo.canvas.colors import hex_color, rgb_color
@@ -84,7 +85,7 @@ def measure_grid(image: Any, box: BBox, rows: int, cols: int) -> list[list[Cell]
                 box=BBox(region.x + c.box.x, region.y + c.box.y, c.box.w, c.box.h),
                 stroke=color,
                 stroke_width=width,
-            )  # fmt: skip
+            )
             for c in row
         ]
         for row in cells
@@ -219,12 +220,12 @@ def _shared_outline(cells: list[list[Cell]]) -> tuple[str, float] | None:
     their colors and widths (each cell reads its own slightly differently)."""
     import numpy as np
 
-    outlined = [c for row in cells for c in row if c.stroke]
+    outlined = [(c.stroke, c.stroke_width) for row in cells for c in row if c.stroke]
     if len(outlined) * 2 <= sum(len(row) for row in cells):
         return None
-    colors = np.array([rgb_color(c.stroke) for c in outlined])
+    colors = np.array([rgb_color(stroke) for stroke, _ in outlined])
     return hex_color(np.median(colors, axis=0)), float(
-        np.median([c.stroke_width for c in outlined])
+        np.median([width for _, width in outlined])
     )
 
 
@@ -245,12 +246,12 @@ def _shared_lines(region: Region, cells: list[list[Cell]]) -> tuple[str, float] 
             widths.append(int((far >= far.max() / 2).sum()))
 
     for row in cells:
-        for left, right in zip(row, row[1:], strict=False):
+        for left, right in pairwise(row):
             boundaries += 1
             x = round(right.box.x)
             for y in _middle(left.box.y, left.box.h):
                 across(pixels[y, x - reach : x + reach + 1], left.fill, right.fill)
-    for upper, lower in zip(cells, cells[1:], strict=False):
+    for upper, lower in pairwise(cells):
         for above, below in zip(upper, lower, strict=True):
             boundaries += 1
             y = round(below.box.y)

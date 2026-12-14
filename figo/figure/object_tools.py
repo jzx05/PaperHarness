@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import xml.etree.ElementTree as ET
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -100,9 +101,7 @@ def _marker_head(root: ET.Element, marker: str | None) -> str:
     definition = find_by_id(root, marker)
     if definition is None:
         return "filled"
-    shape = next(
-        (child for child in definition.iter() if _tag(child) == "path"), None
-    )
+    shape = next((child for child in definition.iter() if _tag(child) == "path"), None)
     return "open" if shape is not None and shape.get("fill") == "none" else "filled"
 
 
@@ -276,7 +275,9 @@ class ObjectTools:
         # tree changes, so it describes the same source the route was drawn on.
         scene = self._toolkit.current_scene()
         if scene is None:
-            return tool_error("unmeasurable", "the current figure could not be measured")
+            return tool_error(
+                "unmeasurable", "the current figure could not be measured"
+            )
         source_object = scene.objects.get(source)
         target_object = scene.objects.get(target)
         if source_object is None or source_object.shape is None:
@@ -296,11 +297,11 @@ class ObjectTools:
             )
         except ValueError as exc:
             return tool_error("bad_arrow", str(exc))
-        if not any(
-            math.dist(a, b) > 1e-6 for a, b in zip(route, route[1:], strict=False)
-        ):
+        if not any(math.dist(a, b) > 1e-6 for a, b in pairwise(route)):
             return tool_error("bad_arrow", "the arrow has no length")
-        color = color or (line.get("stroke") if line is not None else None) or DEFAULT_LINE
+        color = (
+            color or (line.get("stroke") if line is not None else None) or DEFAULT_LINE
+        )
         width = (
             width
             if width is not None
@@ -406,6 +407,7 @@ class ObjectTools:
             # element. ``ph-formula`` holds the normalized LaTeX, so the same
             # formula placed again for one element replaces the earlier copy.
             owner, key = target.get("id"), element.get("ph-formula")
+            assert owner is not None  # the target was found by its id
             for child in list(layer):
                 if child.get(OWNER_ATTR) == owner and child.get("ph-formula") == key:
                     layer.remove(child)

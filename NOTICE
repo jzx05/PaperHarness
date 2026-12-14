@@ -1,0 +1,26 @@
+Figo
+Copyright 2026 Figo Contributors
+
+This product is licensed under the Apache License, Version 2.0 (LICENSE).
+
+It includes or adapts the following third-party works, each under its own
+license, which sits beside it in this repository:
+
+- draw.io viewer and draw.io's MathJax build (vendor/drawio/):
+  Apache License 2.0, (c) JGraph Ltd and The MathJax Consortium.
+- PaperBanana-Bench judge prompts (figo/evaluation/paperbanana_prompts.py):
+  Apache License 2.0, (c) 2026 Google LLC; copied unchanged.
+- ResearchStudio-Reel's paper2assets and paper2poster (reference/reel/):
+  MIT License; kept as a reference implementation, not called by Figo.
+- Fonts (fonts/): TeX Gyre Termes and Latin Modern (GUST Font License),
+  Arimo, Carlito, and Inter (SIL Open Font License 1.1), DejaVu Sans
+  (Bitstream Vera license). See fonts/README.md.
+- Icons (icons/): curated from Tabler, Material Design Icons, Fluent Emoji,
+  Lucide, IconPark, Carbon, Health Icons, Logos, Simple Icons, and Bioicons,
+  under MIT, Apache-2.0, ISC, CC0-1.0, CC-BY-3.0, and CC-BY-4.0. Each icon's
+  set, author, license, and source are recorded in icons/index.json.
+- Agent skills (.agents/skills/, .claude/skills/): brave-search and
+  browser-tools, MIT License, (c) Mario Zechner (badlogic/pi-skills);
+  diagnose-run, handoff, codebase-design, prototype, and writing-for-agents
+  adapted from Matt Pocock's skills, MIT License; find-skills from
+  vercel-labs/skills.

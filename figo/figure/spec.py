@@ -126,6 +126,16 @@ class FigureSpec(Strict):
                     )
         return self
 
+    def texts(self) -> list[str]:
+        """Every text the spec names for the figure: its title, the component and
+        group labels, and the relation labels that are set."""
+        return [
+            self.title,
+            *(c.label for c in self.components),
+            *(g.label for g in self.groups),
+            *(r.label for r in self.relations if r.label),
+        ]
+
     def canvas(self, width: int) -> tuple[int, int]:
         """Canvas size in SVG units for a given width, with the spec's aspect ratio."""
         return width, max(1, round(width / self.aspect_ratio))
@@ -177,13 +187,13 @@ def spec_markdown(spec: FigureSpec) -> str:
         "| Component | Label | Kind | From | Note |",
         "|---|---|---|---|---|",
     ]
-    for c in spec.components:
-        # The label is the exact text ph-label must carry, so the note
-        # gets its own column instead of sharing the label's cell.
-        lines.append(
-            f"| `{c.id}` | {table_cell(c.label)} | {c.kind} | "
-            f"{table_cell(c.ref)} | {table_cell(c.note)} |"
-        )
+    # The label is the exact text ph-label must carry, so the note
+    # gets its own column instead of sharing the label's cell.
+    lines.extend(
+        f"| `{c.id}` | {table_cell(c.label)} | {c.kind} | "
+        f"{table_cell(c.ref)} | {table_cell(c.note)} |"
+        for c in spec.components
+    )
     if spec.relations:
         lines += ["", "| Relation | Label | Kind | From |", "|---|---|---|---|"]
         for r in spec.relations:
