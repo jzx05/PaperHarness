@@ -74,7 +74,7 @@ def poster_dir() -> Path:
 class Poster:
     """One conference poster of another paper, with how it is laid out."""
 
-    #: ``<source>/<name>``, e.g. ``ccf-a-2026/iclr-10006907``.
+    #: ``<source>/<name>``, e.g. ``figo-ref/iclr-10006907``.
     id: str
     paper: str
     abstract: str

@@ -178,9 +178,9 @@ def _png(data: bytes) -> bytes:
     return buffer.getvalue()
 
 
-#: A collection made by ``paperdata/`` (2026 CCF-A conference papers whose
-#: method figures a person picked), read from its exported folder.
-PAPERDATA_SOURCE = "ccf-a-2026"
+#: Figo's own references: figures a person picked from conference papers
+#: (2026 CCF-A so far), collected by paperdata and read from its exported folder.
+PAPERDATA_SOURCE = "figo-ref"
 
 
 def import_paperdata(

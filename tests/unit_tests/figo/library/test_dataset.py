@@ -19,13 +19,13 @@ def _libraries(tmp_path) -> tuple[Library, PosterLibrary]:
     papers = Library(tmp_path / "library" / "paper")
     figures = {
         "figurebench-dev/2403.1": {"dataset": "WestlakeNLP/FigureBench"},
-        "ccf-a-2026/open-fig01": {"dataset": "paperdata", "license": "CC BY 4.0"},
-        "ccf-a-2026/arxiv-fig01": {
+        "figo-ref/open-fig01": {"dataset": "paperdata", "license": "CC BY 4.0"},
+        "figo-ref/arxiv-fig01": {
             "dataset": "paperdata",
             "license": "arXiv nonexclusive-distrib 1.0",
             "arxiv": "https://arxiv.org/abs/2605.1",
         },
-        "ccf-a-2026/unknown-fig01": {"dataset": "paperdata", "license": ""},
+        "figo-ref/unknown-fig01": {"dataset": "paperdata", "license": ""},
     }
     for exemplar_id, origin in figures.items():
         papers.add(
@@ -34,11 +34,11 @@ def _libraries(tmp_path) -> tuple[Library, PosterLibrary]:
                      origin=origin, review="keep", analysis="Two rows."),
             PNG,
         )  # fmt: skip
-    papers.add(Exemplar("ccf-a-2026/dropped", "B", "c", review="drop"), PNG)
+    papers.add(Exemplar("figo-ref/dropped", "B", "c", review="drop"), PNG)
     papers.save()
     posters = PosterLibrary(tmp_path / "library" / "poster")
     posters.add(
-        Poster("ccf-a-2026/iclr-1", "A paper", "The abstract.", "landscape",
+        Poster("figo-ref/iclr-1", "A paper", "The abstract.", "landscape",
                2000, 1000, origin={"image": "https://iclr.cc/p.png"}, review="keep"),
         _png(400, 200),
     )  # fmt: skip
@@ -66,14 +66,14 @@ def test_export_ships_every_kept_figure_and_poster(tmp_path) -> None:
     assert counts == {"figures": 4, "posters": 1}
     rows = _rows(out / "paper" / "records.jsonl")
     # Only kept figures go out, each with its picture, text, and license.
-    assert "ccf-a-2026/dropped" not in rows
+    assert "figo-ref/dropped" not in rows
     for row in rows.values():
         assert (out / "paper" / row["image"]).read_bytes() == PNG
         assert row["caption"] and row["text"] and row["analysis"] == "Two rows."
     assert rows["figurebench-dev/2403.1"]["license"] == "CC-BY-4.0"
-    assert rows["ccf-a-2026/open-fig01"]["license"] == "CC-BY-4.0"
-    assert rows["ccf-a-2026/arxiv-fig01"]["license"] == "arXiv-nonexclusive-distrib-1.0"
-    poster = _rows(out / "poster" / "records.jsonl")["ccf-a-2026/iclr-1"]
+    assert rows["figo-ref/open-fig01"]["license"] == "CC-BY-4.0"
+    assert rows["figo-ref/arxiv-fig01"]["license"] == "arXiv-nonexclusive-distrib-1.0"
+    poster = _rows(out / "poster" / "records.jsonl")["figo-ref/iclr-1"]
     assert (out / "poster" / poster["image"]).is_file()
     assert poster["abstract"] == "The abstract."
     card = (out / "README.md").read_text(encoding="utf-8")
