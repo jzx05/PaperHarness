@@ -18,7 +18,7 @@ import { TASK } from "./packs.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
 import { type Attached, consult } from "./side.ts";
 import { formatElapsed, StatusLine, Ticker } from "./status.ts";
-import { addStage, renderStrip, type Stage } from "./strip.ts";
+import { renderStrip, Trail } from "./strip.ts";
 import { formatTitle } from "./title.ts";
 import { ask, Drawing, type Note, note, type Progress, progressNote, type Question, type Reply } from "./ui.ts";
 
@@ -93,8 +93,8 @@ export class FigureTask {
 
 	private runStartedAt = 0;
 	private stopReason: "stopped" | "cancelled" | undefined;
-	/** The stages the run has entered, for the run strip. */
-	private readonly stages: Stage[] = [];
+	/** The run's stages, for the run strip: figo's plan, moved along by its stage events. */
+	private readonly trail = new Trail();
 	/** The candidates being drawn, until the user is asked to pick one. */
 	private drawing: Drawing | undefined;
 	/** The last tool action shown, to collapse repeats inside 400 ms. */
@@ -249,7 +249,7 @@ export class FigureTask {
 				return renderStrip(
 					{
 						pack: this.packLabel(),
-						stages: this.stages,
+						stages: this.trail.stages,
 						step: this.asking ? "waiting for you" : snap.step,
 						elapsedMs: snap.elapsedMs,
 						cost: this.totalCost(),
@@ -285,7 +285,7 @@ export class FigureTask {
 		this.notifiedWaiting = "";
 		this.notifiedDone = false;
 		this.notifiedFailure = false;
-		this.stages.length = 0;
+		this.trail.clear();
 		this.ticker.stop();
 		this.statusLine.start(first);
 		this.step = first;
@@ -518,8 +518,11 @@ export class FigureTask {
 	/** The pipeline's events worth a line in the transcript; tool calls show themselves. */
 	private shown(type: string, data: any): void {
 		const { pi, packRoot } = this;
-		if (type === "stage") {
-			addStage(this.stages, data.stage, Boolean(data.done));
+		if (type === "plan") {
+			this.trail.plan(data.stages ?? [], data.done ?? []);
+		} else if (type === "stage") {
+			// A name outside the plan is a step inside the current stage.
+			this.trail.stage(data.stage, Boolean(data.done));
 			if (!data.done) {
 				this.status(data.stage);
 				this.remember(`stage ${data.stage}`);

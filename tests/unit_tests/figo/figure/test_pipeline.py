@@ -249,3 +249,27 @@ def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, cli) -> N
         pack.spec_path.read_text(encoding="utf-8") + "\n", encoding="utf-8"
     )
     assert isinstance(ASKER(args, False), BridgeAsker)
+
+
+def test_the_plan_names_the_stages_and_what_a_resumed_pack_has(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from figo.figure import pipeline
+
+    images = SimpleNamespace(directions=1)
+    monkeypatch.setattr(pipeline, "_needs_style", lambda pack, directions: False)
+    fresh = SimpleNamespace(spec_frozen=False, chosen=None)
+    assert pipeline._stages(fresh, images, False, False) == (
+        ["prepare", "spec", "style", "blueprint", "deliver"],
+        [],
+    )
+    assert pipeline._stages(fresh, images, True, False)[0] == ["prepare", "spec"]
+    # A frozen spec, a library with nothing to choose from: only the blueprint is left.
+    specced = SimpleNamespace(spec_frozen=True, chosen=None)
+    assert pipeline._stages(specced, images, False, False)[1] == ["spec", "style"]
+    chosen = SimpleNamespace(spec_frozen=True, chosen="c1")
+    assert pipeline._stages(chosen, images, False, False)[1] == [
+        "spec",
+        "style",
+        "blueprint",
+    ]

@@ -27,7 +27,8 @@ def test_reconstruct_announces_its_stage(monkeypatch, tmp_path) -> None:
         events=lambda kind, data: seen.append((kind, data)),
     )
 
-    assert seen[0] == ("stage", {"stage": "reconstruct"})
+    assert seen[0] == ("plan", {"stages": ["reconstruct"], "done": []})
+    assert seen[1] == ("stage", {"stage": "reconstruct"})
     assert seen[-1] == ("stage", {"stage": "reconstruct", "done": True})
     assert summary["status"] == "passed"
 
@@ -45,7 +46,8 @@ def test_revise_announces_its_stage(monkeypatch, tmp_path) -> None:
         events=lambda kind, data: seen.append((kind, data)),
     )
 
-    assert seen[0] == ("stage", {"stage": "edit"})
+    assert seen[0] == ("plan", {"stages": ["edit"], "done": []})
+    assert seen[1] == ("stage", {"stage": "edit"})
     assert seen[-1] == ("stage", {"stage": "edit", "done": True})
     assert summary["status"] == "edited"
 

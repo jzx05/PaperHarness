@@ -1,8 +1,8 @@
-"""Stage events: enter and leave, and a missing sink."""
+"""Stage events: the plan, enter and leave, and a missing sink."""
 
 from __future__ import annotations
 
-from figo.session.events import enter, leave
+from figo.session.events import enter, leave, plan
 
 
 def test_stage_events_carry_the_name_and_done() -> None:
@@ -18,6 +18,19 @@ def test_stage_events_carry_the_name_and_done() -> None:
     ]
 
 
+def test_the_plan_lists_the_stages_in_order_and_those_done() -> None:
+    seen: list[tuple[str, dict]] = []
+    plan(
+        lambda kind, data: seen.append((kind, data)),
+        ["a", "b", "c"],
+        done={"c", "a", "x"},
+    )
+
+    # Done stages keep the plan's order; a name outside the plan is dropped.
+    assert seen == [("plan", {"stages": ["a", "b", "c"], "done": ["a", "c"]})]
+
+
 def test_no_events_means_no_calls() -> None:
+    plan(None, ["spec"])
     enter(None, "spec")
     leave(None, "spec")
