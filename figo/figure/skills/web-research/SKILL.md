@@ -41,8 +41,9 @@ the three points above.
 2. **Find pages** with `web_search(query, kind="pages")` when you need a
    project page or a paper's HTML page; it answers from Bing.
 3. **Open a result** with `web_fetch`: the page is saved under `notes/web/`
-   and its text comes back. An image URL is saved and shown to you, so you can
-   look at the figure itself.
+   and its text comes back with its figures, each one's image URLs and
+   caption. Open a figure's image URL with `web_fetch` to see it; there is no
+   need to parse a saved page yourself.
 4. **Read text** of a page when you need a fact; keep it short.
 
 When the run also has MCP search tools (`mcp__*`), use them first for pages:

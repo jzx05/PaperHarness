@@ -4,7 +4,8 @@ The paper says what the method is; it rarely says how to draw it. Related
 papers, project pages, and their figures show how authors drew the same
 robots, data, and modules. ``web_search`` looks them up (OpenAlex for papers,
 Bing for pages; neither needs a key) and ``web_fetch`` saves a page or image
-under ``notes/web/`` and returns its text or the image itself.
+under ``notes/web/`` and returns its text and its figures (each one's image
+URLs and caption, :func:`page_figures`), or the image itself.
 
 These tools give every backend the same way to look, so a run without a shell
 can still research. The pi backend may also expose MCP search tools
@@ -23,9 +24,10 @@ import html
 import json
 import re
 from dataclasses import asdict, dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Annotated, Any, Literal
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from pydantic import Field
@@ -135,6 +137,105 @@ def page_text(markup: str) -> str:
     return _visible(_SCRIPTS.sub(" ", markup))[:MAX_PAGE_TEXT]
 
 
+@dataclass(frozen=True)
+class PageFigure:
+    """One figure of a page: its id, its pictures' absolute URLs, its caption."""
+
+    images: list[str]
+    caption: str = ""
+    id: str | None = None
+
+
+#: Figures ``web_fetch`` lists per page, and the caption length it keeps.
+MAX_FIGURES = 20
+MAX_CAPTION = 300
+#: An ``<img>`` outside a ``<figure>`` this small (by its width or height
+#: attribute, in pixels) is an icon or a logo, not a figure.
+MIN_IMAGE_PX = 100
+
+
+class _FigureParser(HTMLParser):
+    """Collects a page's outermost ``<figure>`` elements, and the ``<img>``
+    tags outside any figure for pages without them (project pages)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.base: str | None = None
+        self.figures: list[dict[str, Any]] = []
+        self.loose: list[tuple[str, str]] = []
+        self._depth = 0
+        self._captions = 0
+        self._skip = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name: value or "" for name, value in attrs}
+        if tag == "base" and self.base is None and values.get("href"):
+            self.base = values["href"]
+        elif tag in ("script", "style"):
+            self._skip += 1
+        elif tag == "figure":
+            if self._depth == 0:
+                self.figures.append(
+                    {"id": values.get("id") or None, "images": [], "caption": []}
+                )
+            self._depth += 1
+        elif tag == "figcaption" and self._depth:
+            self._captions += 1
+        elif (
+            tag == "img" and (src := values.get("src")) and not src.startswith("data:")
+        ):
+            if self._depth:
+                self.figures[-1]["images"].append(src)
+            elif all(
+                _pixels(values.get(side)) >= MIN_IMAGE_PX
+                for side in ("width", "height")
+            ):
+                self.loose.append((src, values.get("alt", "")))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style") and self._skip:
+            self._skip -= 1
+        elif tag == "figure" and self._depth:
+            self._depth -= 1
+        elif tag == "figcaption" and self._captions:
+            self._captions -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._captions and not self._skip:
+            self.figures[-1]["caption"].append(data)
+
+
+def _pixels(value: str | None) -> float:
+    """A width or height attribute in pixels; a missing or relative one passes."""
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(px)?\s*", value or "")
+    return float(match.group(1)) if match else float("inf")
+
+
+def page_figures(markup: str, url: str) -> list[PageFigure]:
+    """The figures of an HTML page fetched from ``url``, in page order, with
+    image URLs made absolute (against the page's ``<base>`` when it has one,
+    as arXiv's HTML pages do), so ``web_fetch`` can open them. A page without
+    ``<figure>`` elements lists its larger ``<img>`` tags with their alt text."""
+    parser = _FigureParser()
+    parser.feed(markup)
+    base = urljoin(url, parser.base) if parser.base else url
+    figures = [
+        PageFigure(
+            images=[urljoin(base, src) for src in figure["images"]],
+            caption=_visible(" ".join(figure["caption"]))[:MAX_CAPTION],
+            id=figure["id"],
+        )
+        for figure in parser.figures
+        if figure["images"]
+    ]
+    if not figures:
+        figures = [
+            PageFigure(images=[urljoin(base, src)], caption=_visible(alt)[:MAX_CAPTION])
+            for src, alt in parser.loose
+        ]
+    return figures[:MAX_FIGURES]
+
+
 def _visible(fragment: str) -> str:
     """Text with its tags and entities resolved, whitespace collapsed."""
     text = " ".join(html.unescape(_TAGS.sub(" ", fragment)).split())
@@ -237,7 +338,7 @@ class WebTools:
 
     @tool
     def web_fetch(self, url: str, name: str = "") -> ToolResult:
-        """Download a page or image into notes/web/ and return its text, or show the image.
+        """Download a page or image into notes/web/; a page returns its text and its figures (each one's image URLs and caption, ready for web_fetch), an image is shown.
 
         Args:
             url: An http or https address.
@@ -274,6 +375,13 @@ class WebTools:
         if suffix in _TEXT_SUFFIXES:
             text = page_text(response.text) if suffix == ".html" else response.text
             data["text"] = text[:MAX_PAGE_TEXT]
+        if suffix == ".html":
+            # The page's figures, so the agent can open one by its URL instead
+            # of parsing the saved page itself.
+            data["figures"] = [
+                asdict(figure)
+                for figure in page_figures(response.text, str(response.url))
+            ]
         return ToolResult(data=data)
 
     # ------------------------------------------------------------------
