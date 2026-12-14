@@ -37,19 +37,13 @@ from figo.figure.blueprint import choose_blueprint, make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.export import copy_into_project, export_figure
 from figo.figure.pack import FigureOptions, Pack, Project, figure_dir_name
-from figo.figure.prompts import (
-    draw_prompts,
-    spec_prompts,
-    style_prompts,
-    with_skills,
-)
+from figo.figure.prompts import spec_prompts, style_prompts, with_skills
 from figo.figure.report import write_blueprint_report, write_report
-from figo.figure.review import ConsultReviewer, Reviewer
 from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.spec_tools import SpecTools
 from figo.figure.style import add_reference, parse_reference, preset
 from figo.figure.style_tools import StyleTools
-from figo.figure.toolkit import GUIDES_DIR, FigureToolkit
+from figo.figure.toolkit import FigureToolkit
 from figo.fonts import get_font_set, tex_available
 from figo.fonts.faces import FONT_FAMILY, font_face_css, install_fonts
 from figo.imagegen import ImageSettings
@@ -65,7 +59,6 @@ from figo.sources.paper import Mask, Paper
 from figo.tools.file_tools import IMAGE_SUFFIXES, png_bytes
 from figo.utils.clock import now
 from figo.utils.config import get_font_set_name, packs_dir
-from figo.utils.images import image_size
 from figo.utils.io import (
     fresh_dir,
     read_json,
@@ -97,12 +90,6 @@ class AgentOptions:
     #: blueprint; ``None`` runs without the ``ask_user`` tool and takes the
     #: best-screened candidate. A live object, so not a command-line value.
     asker: Asker | None = field(default=None, compare=False)
-
-    def reviewer(self) -> Reviewer | None:
-        """The visual reviewer: a fresh session of the same agent, for backends
-        that offer one (:meth:`~figo.planner.base.Planner.consultant`)."""
-        consult = self.consultant()
-        return ConsultReviewer(consult) if consult is not None else None
 
     def consultant(self) -> Consult | None:
         from figo.planner.pi import PiPlanner
@@ -637,7 +624,6 @@ def figure_toolkit(
     *,
     trace_path: Path | None = None,
     events: Emit | None = None,
-    reviewer: Reviewer | None = None,
     images: ImageSettings | None = None,
 ) -> FigureToolkit:
     """The drawing environment of a pack: tools, checks, and the gate.
@@ -653,56 +639,8 @@ def figure_toolkit(
         paper=pack.paper(),
         trace_path=trace_path,
         events=events,
-        reviewer=reviewer,
         asset_model=images.models[0] if images and images.models else None,
     )
-
-
-def draw(
-    pack: Pack,
-    spec: FigureSpec,
-    agent: AgentOptions,
-    renderer: Renderer,
-    *,
-    events: Emit | None = None,
-    images: ImageSettings | None = None,
-) -> RunRecord:
-    """The draw session: the agent draws ``figure.svg`` until the gate lets it stop."""
-    run_dir = pack.new_run_dir("draw")
-    toolkit = figure_toolkit(
-        pack,
-        spec,
-        renderer,
-        trace_path=run_dir / "trace.jsonl",
-        events=events,
-        reviewer=agent.reviewer(),
-        images=images,
-    )
-    try:
-        width, height = spec.canvas(CANVAS_WIDTH)
-        system, user = draw_prompts(
-            pack,
-            spec,
-            canvas=(width, height),
-            guides_dir=str(GUIDES_DIR),
-            blueprint_size=image_size(pack.blueprint_path),
-        )
-        planner = agent.planner_for(pack, run_dir, "draw")
-        record = run_session(
-            phase="draw",
-            workdir=pack.root,
-            history=pack.history,
-            run_dir=run_dir,
-            toolkit=toolkit,
-            planner=planner,
-            system_prompt=with_skills(system, "draw"),
-            user_message=user,
-            events=events,
-        )
-    finally:
-        toolkit.close()
-    record_session(pack, record)
-    return record
 
 
 def record_session(pack: Pack, record: RunRecord) -> None:
@@ -785,8 +723,8 @@ def slim_revisions(pack: Pack, delivered: int | None) -> None:
     A session records a revision for every edit, each with three images
     (about 1.5 MB): a run of 30 edits left 50 MB. The images serve the agent
     while it works; afterwards only a few states matter: the session's start,
-    the compiled layout, each state the visual review saw, and the delivered
-    and final ones. Every revision keeps its source, scene, and report.
+    the compiled layout, each state a residual round looked at
+    (:mod:`figo.edit.reconstruct.feedback`), and the delivered and final ones. Every revision keeps its source, scene, and report.
     """
     history = pack.history
     revisions = history.all()
@@ -794,7 +732,7 @@ def slim_revisions(pack: Pack, delivered: int | None) -> None:
         return
     keep = {revisions[0].index, revisions[-1].index}
     keep |= {r.index for r in revisions if r.action in ("baseline", "submit_layout")}
-    keep |= {entry["revision"] for entry in pack.review_rounds}
+    keep |= {entry["revision"] for entry in pack.meta.get("residual_rounds") or []}
     if delivered is not None:
         keep.add(delivered)
     freed = history.prune(REVISION_IMAGES, keep=keep)

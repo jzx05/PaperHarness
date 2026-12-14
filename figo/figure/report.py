@@ -108,7 +108,7 @@ def render_report(pack: Pack) -> str:
         _blueprint(pack),
         _style(pack),
         _assets(pack),
-        _review(pack),
+        _residual(pack),
         _questions(pack),
         _summary(pack),
         _spec_section(pack, spec) if spec else None,
@@ -382,43 +382,28 @@ def _assets(pack: Pack) -> str | None:
     return "\n".join(lines)
 
 
-def _review(pack: Pack) -> str | None:
-    """Each round of the visual review, its points, and what the agent did (§11)."""
-    rounds = pack.review_rounds
+def _residual(pack: Pack) -> str | None:
+    """The residual rounds of a reconstruction (:mod:`figo.edit.reconstruct.feedback`):
+    how much of the figure still differed from the original, round by round."""
+    rounds = pack.meta.get("residual_rounds") or []
     if not rounds:
         return None
-    lines = ["## Visual review", ""]
-    for number, entry in enumerate(rounds, 1):
-        heading = f"Round {number}, revision r{entry['revision']:03d}"
-        if entry.get("error"):
-            lines += [f"{heading}: the reviewer failed ({entry['error']}).", ""]
-            continue
-        notes = entry.get("notes", [])
-        if not entry["points"] and not notes:
-            lines += [f"{heading}: no points.", ""]
-            continue
-        lines += [f"{heading}:", ""]
-        if entry["points"]:
-            answers = {answer["point"]: answer for answer in entry.get("answers", [])}
-            lines += ["| # | Major point | Answer |", "|---|---|---|"]
-            for index, point in enumerate(entry["points"], 1):
-                said = _answer_text(answers.get(index))
-                lines.append(f"| {index} | {table_cell(point)} | {table_cell(said)} |")
-            lines.append("")
-        if notes:
-            # Minor points never reach the agent: they are the user's to apply.
-            lines += ["Minor points, left for you:", ""]
-            lines += [f"- {note}" for note in notes]
-            lines.append("")
-    return "\n".join(lines).rstrip()
-
-
-def _answer_text(answer: dict[str, Any] | None) -> str:
-    """``fixed: 2 px``, ``declined``, or ``not answered``."""
-    if answer is None:
-        return "not answered"
-    reason = answer.get("reason", "").strip()
-    return f"{answer['action']}: {reason}" if reason else answer["action"]
+    stops = {
+        "clean": "nothing left to point at",
+        "rounds": "the rounds were used up",
+        "no_progress": "the last round did not pay",
+    }
+    lines = ["## Residual rounds", "", "| Revision | Differs | Regions sent |",
+             "|---|---|---|"]  # fmt: skip
+    lines += [
+        f"| r{e['revision']:03d} | {e['share']:.1%} | {len(e['regions'])} |"
+        for e in rounds
+    ]
+    last = rounds[-1]
+    ended = stops.get(
+        last.get("stop", ""), "the agent stopped on a revision it was told about"
+    )
+    return "\n".join([*lines, "", f"They ended because {ended}."])
 
 
 def _blueprint(pack: Pack) -> str:

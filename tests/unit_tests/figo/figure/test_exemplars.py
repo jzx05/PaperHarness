@@ -212,12 +212,12 @@ def test_screening_counts_text_the_spec_does_not_name() -> None:
     assert found["extra"] == ["Memory Retriever"] and found["extra_lines"] == 1
 
 
-def test_a_run_keeps_its_style_between_spec_and_drawing(
+def test_a_run_keeps_its_style_between_spec_and_blueprint(
     tmp_path: Path, capsys, isolated_home: Path, offline
 ) -> None:
     _library(isolated_home / "library" / "paper")
     demo = json.loads((DEMO_DIR / "script.json").read_text(encoding="utf-8"))
-    for steps in (demo["spec"], demo["draw"]):
+    for steps in (demo["spec"],):
         for step in steps:
             if "content_file" in step.get("args", {}):
                 step["args"]["content_file"] = str(

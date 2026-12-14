@@ -1,4 +1,4 @@
-"""Prompts of the two agent sessions: writing the spec, then drawing the figure.
+"""Prompts of the paper task's agent sessions: the spec, then the style.
 
 Each builder returns ``(system prompt, user message)`` rendered with
 :func:`~figo.prompt.render.format_prompt`. Rendering is strict about
@@ -17,7 +17,7 @@ from typing import Any
 from figo.ask import MAX_QUESTIONS, load_brief, load_questions
 from figo.figure.exemplars import SET_SIZE, SET_TARGET
 from figo.figure.pack import Pack
-from figo.figure.spec import FigureSpec, extract_spec_formulas, spec_markdown
+from figo.figure.spec import FigureSpec
 from figo.figure.style import preferences_block, preferences_text, references_of
 from figo.imagegen import ImageSettings, parse_ratio
 from figo.prompt.render import Numbered, format_prompt
@@ -489,7 +489,7 @@ def style_prompts(pack: Pack, spec: FigureSpec, *, directions: int) -> tuple[str
     )
 
 
-#: The layout format, shown to the draw session as one example (blueprint pixels).
+#: The layout format, shown to the reconstruction as one example (blueprint pixels).
 LAYOUT_EXAMPLE = {
     "nodes": [
         {"id": "node-image", "box": [40, 300, 260, 220],
@@ -513,214 +513,3 @@ LAYOUT_EXAMPLE = {
     "illustrations": [{"id": "illus-photo", "box": [70, 360, 200, 140],
                        "inside": "node-image"}],
 }  # fmt: skip
-
-
-def draw_prompts(
-    pack: Pack,
-    spec: FigureSpec,
-    *,
-    canvas: tuple[int, int],
-    guides_dir: str,
-    blueprint_size: tuple[int, int],
-) -> tuple[str, str]:
-    """Prompts of the draw session: the blueprint into a layout, then the figure refined."""
-    options = pack.options
-    formula_owners = list(extract_spec_formulas(spec))
-    variables: dict[str, Any] = {
-        "pack": pack.root,
-        "width": canvas[0],
-        "height": canvas[1],
-        "bw": blueprint_size[0],
-        "bh": blueprint_size[1],
-        "aspect": f"{spec.aspect_ratio:.2f}",
-        "width_cm": f"{options.width_cm:g}",
-        "guides": guides_dir,
-        "spec": spec_markdown(spec),
-        "style": options.style,
-        "example": json.dumps(LAYOUT_EXAMPLE, indent=1),
-    }
-    layout_done = pack.layout_frozen
-    system = {
-        "Role": """
-            You are a scientific-figure engineer. An image model drew this paper's method
-            figure and the user chose that drawing as the blueprint. You reproduce it as
-            SVG code, component by component, keeping its layout and look: the SVG is the
-            deliverable, editable by hand, so its structure matters as much as its look.
-        """,
-        "Pack": [
-            "Working directory: `{{pack}}`.",
-            "`blueprint/blueprint.png`: the blueprint, {{bw}} x {{bh}} pixels. "
-            "`read_blueprint` shows it, or zooms into a region, with the OCR text lines "
-            "and their boxes.",
-            "`figure_spec.json`: the frozen spec, reproduced below. It decides the content: "
-            "where the blueprint misspells, omits, or adds something, follow the spec.",
-            "`layout.json`: you write it in step 1; it is frozen once submitted."
-            if not layout_done
-            else "`layout.json`: the frozen layout of the blueprint, already compiled.",
-            "`figure.svg`: the source of truth, a {{width}} x {{height}} canvas. "
-            + (
-                "`submit_layout` writes it; you may edit it only after that."
-                if not layout_done
-                else "Edit it with your file tools or the operations below."
-            ),
-            "`extracted/paper.md`: the paper (or idea), for names and symbols.",
-            "Guides: `{{guides}}`. Read `svg_conventions.md` before editing the SVG and "
-            "`figure_style.md` before styling: text is the canvas's serif, at the "
-            "blueprint's size and weight.",
-        ],
-        "The spec": "{{spec}}",
-        "Step 1: the layout": None
-        if layout_done
-        else [
-            "Write `layout.json`: the blueprint as a scene graph, in blueprint pixels "
-            "`[x, y, w, h]` (origin top-left). For example:\n\n```json\n{{example}}\n```",
-            "`nodes`: one per spec component, with its `id`. `box` sits tight on the drawn "
-            "outline. `shape` defaults to auto: a regular shape fitted to the outline, or "
-            "the outline traced when it is irregular (a trapezoid, a hexagon, stacked "
-            "cards); name rect, rounded, ellipse, circle, diamond, traced, or none (no "
-            "outline) to override. `lines` is the visible text as the blueprint breaks "
-            "it, without formulas; omit it to draw the spec label on one line.",
-            "`groups`: one per spec group: its frame and `title_box`, the title's place. A "
-            "group holds the components whose boxes it holds, so draw each where the "
-            "blueprint does. `zooms` names the node or extra a zoom-in inset opens up.",
-            "`extras`: boxes the blueprint draws that the spec has no component for (an "
-            "overview box of a stage, say), with `extra-` ids; their text is read off the "
-            "blueprint unless `lines` gives it. Keep them: dropping them breaks the flow.",
-            "`edges`: the blueprint's arrows. `points` follow one from its start through "
-            "every bend to its tip, at any angle. A spec relation's arrow has its `source` "
-            "and `target` (an arrow into a module instead of a part its inset shows, or "
-            "the reverse, stands for it); mark an arrow the spec has no relation for "
-            "`extra`. Color, width, and dashes are measured; set `curve`, `head` (filled, "
-            "open, none), `both`, or `block` (a broad filled arrow) where the blueprint "
-            "shows them, and `label_box` where it shows the relation's label.",
-            "`implied`: spec relations the blueprint shows without an arrow, each with "
-            "`by`: group (a group holds the other end), inset (an inset and its module), "
-            "adjacent (side by side in reading order), or callout (an extra edge joins "
-            "them). The gate checks the claim on the drawing; add no arrow the blueprint "
-            "lacks.",
-            "`labels`: other text of the blueprint worth keeping (panel titles, notes), "
-            "with `label-` ids.",
-            "`illustrations`: anything hard to redraw faithfully, cropped from the "
-            "blueprint as it is: photos, plots, scatter diagrams, small schematics. Text "
-            "in a crop that the spec does not name (axes, legends, notes) stays in the "
-            "picture; spec labels in it are painted out and written as SVG text. `inside` "
-            "names the node, extra, or group it belongs to.",
-            "`parts`: what is made of flat shapes, drawn as vectors measured from the "
-            "pixels instead of cropped, `part-` ids, `inside` as above: `grid` (token "
-            "rows, matrices, heatmaps, color bars, legend swatches; give `rows` and "
-            "`cols`), `stack` (layers: `layers`, and `style` sheets or slices), "
-            "`cylinder` (a database). You count; the compiler measures the rest.",
-            "`font`: `serif` (Termes, the Roman face) always. The figure task never "
-            "chooses another face; only an image reconstruction may.",
-            "Every spec component, group, and relation needs an entry, also where the "
-            "blueprint lacks it. The `trace-blueprint` skill says how to read the "
-            "blueprint into this file.",
-            "Check with `preview_layout` (it also lists the compiled figure's gate "
-            "errors), fix what it shows or lists, then call "
-            "`submit_layout`. It measures colors, outlines, radii, text sizes, and arrow "
-            "widths from the pixels and compiles `figure.svg`.",
-        ],
-        "Step 2: refine": [
-            "After every change to `figure.svg`, the harness renders it, runs the checks, "
-            "and records a revision; you get the findings, the blueprint and the render "
-            "side by side, and an overlay of every object's ID and box. Look at them.",
-            "Aim for the blueprint's look; leave it only to fix a gate error or a content "
-            "error. The `trace-blueprint` skill says how to refine. Gradients are fine "
-            "(`linearGradient` in `<defs>`); `filter` and `pattern` are not, because they "
-            "make the PDF a picture.",
-            "Formulas: the labels of "
-            + ", ".join(formula_owners)
-            + " contain `$...$`. Place each with `place_formulas` (LaTeX exactly as "
-            "written in the label, `into` the component's node), which writes the "
-            "fragment into figure.svg; never copy fragments by hand or imitate math "
-            "with `<text>`: the gate checks every formula is placed this way."
-            if formula_owners
-            else None,
-            "Pictures the figure lacks or redrew poorly: `place_crop` places a region of "
-            "the blueprint as it is; `find_icons` shows matching vector icons on a numbered "
-            "sheet (line icons, logos, colored icons, biology and chemistry) and "
-            "`place_icon` places one (preferred for simple symbols); `generate_asset` "
-            "draws an isolated picture "
-            "with the image model. Each places its element itself and records its "
-            "source, which the gate requires of every `<image>`.",
-            "Details the full view blurs (line widths, arrowheads, corners, text size): "
-            "`compare_region` zooms into one region of the blueprint and the render side by "
-            "side; `measure_region` reads a region's colors, outline, radius, and text size, "
-            "and a line's width and arrowhead, from the blueprint's pixels in canvas units.",
-            "`inspect_objects` lists measured boxes, `diff_revisions` compares revisions, "
-            "`restore_revision` undoes, and `view_revision(compare=True)` shows a stored "
-            "comparison. `set_attributes` edits an object's attributes by ID; prefer small "
-            "edits to rewriting "
-            "the file. `draw_arrow` draws a new arrow or redraws one by id from its ends "
-            "and route; it snaps the ends to the frames and sizes the head from the line "
-            "width, so never write an arrow marker by hand.",
-        ],
-        "Representation contract": [
-            'Each component: `<g id="<component id>" ph-role="node" ph-label="<component '
-            'label>">`, its frame shape first, then its content.',
-            'Each relation: `<g id="edge-..." ph-role="edge" ph-from="<source>" '
-            'ph-to="<target>">` with one path from the source frame to the target frame.',
-            'Each group: `<g id="<group id>" ph-role="group">`, a background frame first, '
-            "then its members.",
-            'Each extra: `<g id="extra-..." ph-role="extra">`, its frame first; an extra '
-            'arrow is `ph-role="extra-edge"`.',
-            'All text, formulas included, sits in the last group, `<g id="layer-text">`, '
-            "naming its object with `ph-owner`; pictures go below arrows, arrows below "
-            "text.",
-            "Keep IDs stable across edits. No `<foreignObject>`.",
-        ],
-        "The gate": [
-            "The figure is done only when all five classes of checks pass.",
-            "Coverage: every spec component, relation, and group is drawn with its id and "
-            "label, each component inside the group the layout puts it in; every formula "
-            "is typeset.",
-            "Layout: nodes do not overlap; text stays inside its frame and off other text; "
-            "arrows end on frames; groups contain their members; everything stays on the "
-            "canvas; no edge passes through a node other than its ends or across text, "
-            "and no edge label lies on another edge or a node.",
-            "Size: the canvas keeps the spec's aspect ratio, {{aspect}}:1, within 3%.",
-            "Assets: every referenced file exists. Export: one-page vector PDF with fonts.",
-            "Warnings, not errors: crossing edges, an edge entering a group twice, drift "
-            "from the blueprint's layout, and regions that look unlike the blueprint. "
-            "Clear them when you can.",
-            "`finish`, and ending your turn, are refused while the gate fails, up to five "
-            "times; after that the figure goes to the user with its failures listed.",
-            "Once the gate passes, a visual reviewer who sees only the render and the "
-            "spec may send major problems back before you stop (minor ones go to the "
-            "report). Fix them, answer every point with `answer_review` (fixed, or "
-            "declined with the reason), and stop again.",
-        ],
-        "Workflow": Numbered(
-            [
-                "Look at the blueprint with `read_blueprint`."
-                if not layout_done
-                else "Look at the latest revision with `view_revision(compare=True)`.",
-                "Write `layout.json`, check it with `preview_layout`, and `submit_layout`."
-                if not layout_done
-                else None,
-                "Compare the compiled figure with the blueprint; fix every error finding.",
-                "Bring the look closer to the blueprint, a few objects per edit.",
-                "Call `finish`.",
-            ]
-        ),
-        "Quality bar": [
-            "Faithful to the spec: its labels and arrows, nothing it does not have.",
-            "Faithful to the blueprint: a reader putting the two side by side sees the "
-            "same figure, drawn crisply.",
-            "Style wanted by the user: {{style}}" if options.style else None,
-        ],
-        "Output discipline": DISCIPLINE,
-    }
-    user = {
-        "Task": [
-            "Reproduce the blueprint as `figure.svg` ({{width}} x {{height}}).",
-            "Printed width: {{width_cm}} cm.",
-        ],
-        "Begin": "Read the blueprint, write and submit the layout, then refine until the "
-        "gate passes."
-        if not layout_done
-        else "The layout is frozen; refine `figure.svg` until the gate passes.",
-    }
-    return format_prompt(system, variables=variables), format_prompt(
-        user, variables=variables
-    )

@@ -83,6 +83,7 @@ def test_the_image_is_reconstructed_in_its_own_face(
     # Once the gate passed, the residual was measured and recorded.
     assert 0 <= measured["residual_share"] < 1
     assert meta["residual_rounds"][0]["share"] >= measured["residual_share"]
+    assert "## Residual rounds" in (root / "report.md").read_text(encoding="utf-8")
 
 
 def test_a_missing_node_fails_on_its_text_and_region(

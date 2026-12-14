@@ -4,7 +4,7 @@
 
 Every other step is the product's own: the spec session, the candidate (one,
 the demo blueprint), its OCR screening, the choice (taken as recommended),
-the layout and its compilation, the gate, and delivery. No model, no network.
+and delivery of the blueprint, where the paper run stops. No model, no network.
 ``FIGO_HOME`` decides where the pack goes, as for the CLI; the image
 models of ``config.toml`` are replaced by one placeholder that is never called.
 """

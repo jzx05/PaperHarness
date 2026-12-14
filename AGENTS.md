@@ -12,7 +12,7 @@ The project was repositioned on 2026-11-10. [docs/design.md](docs/design.md)
 records the decisions, and [docs/roadmap.md](docs/roadmap.md) the milestones
 (M0–M11; M8, the baseline evaluation, is not part of this repository's roadmap). M0–M2.1 are done (foundation, core loop, clarification; the M2
 dashboard was deleted on 2026-11-20); M3 is partly done (LaTeX input); M3.5 (the image-model blueprint) and M4
-(style and visual review) are built and wait for a confirmed real run.
+(style) are built and wait for a confirmed real run.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, testing, and
 commits. Use the implementation and its callers to verify behavior; report
 disagreements with documentation instead of assuming either is correct.
@@ -31,7 +31,7 @@ disagreements with documentation instead of assuming either is correct.
 - `figo/figure/`: the method-figure task: spec and clarifying questions,
   the blueprint (candidates, layout, pixel measurement, compile), style inputs
   (references, favorites, built-in styles), each direction's exemplar set and
-  its shared style, the visual review, gate, the spec, style, and figure
+  its shared style, the gate, the spec, style, and figure
   toolkits, semantic edit operations, the draw.io export and its check against
   the figure (`docs/drawio.md`), prompts and skills, the project/pack pipeline
   from input to the chosen blueprint, the report, and the model-facing guides

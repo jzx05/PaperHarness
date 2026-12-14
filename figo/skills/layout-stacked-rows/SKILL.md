@@ -2,7 +2,7 @@
 name: layout-stacked-rows
 description: Stacked-rows layout, full-width bands one above the other, such as training above inference or one band per data stream. Use when the method has two modes or parallel paths sharing modules, whether writing the image prompt or tracing the blueprint.
 metadata:
-  phases: spec, draw, reconstruct
+  phases: spec, reconstruct
 ---
 
 # Layout: stacked rows

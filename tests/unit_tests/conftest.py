@@ -109,7 +109,6 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
         spec: bool | dict[str, Any] = False,
         renderer: object | None = None,
         pack: Pack | None = None,
-        reviewer: Any = None,
         **assets: Any,
     ) -> FigureToolkit:
         data = spec_data() if spec is True else (spec or None)
@@ -122,7 +121,6 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
             spec=FigureSpec.model_validate(data) if data else None,
             paper=pack.paper(),
             trace_path=pack.state_dir / "trace.jsonl",
-            reviewer=reviewer,
             **assets,
         )
         created.append(toolkit)

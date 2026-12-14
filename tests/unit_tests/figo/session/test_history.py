@@ -52,10 +52,10 @@ def test_delivery_keeps_the_images_of_the_revisions_worth_seeing(make_pack) -> N
     for action in ("baseline", "submit_layout", "edit", "edit", "edit", "edit"):
         history.record(action=action, source_name="figure.svg", source=b"<svg/>",
                        artifacts={**images, "report.json": {}})  # fmt: skip
-    pack.update(review={"rounds": [{"revision": 3, "points": [], "answers": []}]})
+    pack.update(residual_rounds=[{"revision": 3, "share": 0.02, "regions": []}])
     slim_revisions(pack, delivered=4)
     with_images = [r.index for r in history.all() if "render.png" in r.files]
-    assert with_images == [0, 1, 3, 4, 5]  # start, layout, reviewed, delivered, last
+    assert with_images == [0, 1, 3, 4, 5]  # start, layout, residual round, delivered, last
     pruned = history.get(2)
     assert pruned.files == ["figure.svg", "report.json"]  # source and report stay
     assert not (history.directory(2) / "compare.png").exists()

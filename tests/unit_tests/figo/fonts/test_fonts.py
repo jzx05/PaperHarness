@@ -320,24 +320,8 @@ def test_the_gate_asks_for_nothing_a_machine_cannot_draw(monkeypatch) -> None:
     )
 
 
-def test_the_formula_prompt_follows_what_the_spec_contains(make_pack) -> None:
-    from figo.figure.prompts import draw_prompts
-    from figo.figure.spec import FigureSpec
-    from tests.unit_tests.helpers import spec_data
-
+def test_the_spec_prompt_follows_what_the_machine_can_typeset(make_pack) -> None:
     pack = make_pack()
-    plain = FigureSpec.model_validate(spec_data())
-    with_math = FigureSpec.model_validate(_formula_spec())
-    args = {
-        "canvas": (1200, 480),
-        "guides_dir": "guides",
-        "blueprint_size": (2400, 960),
-    }
-    assert "Formulas:" not in draw_prompts(pack, plain, **args)[0]
-    text = draw_prompts(pack, with_math, **args)[0]
-    assert (
-        "Formulas: the labels of node-a, node-b" in text and "`place_formulas`" in text
-    )
     # The spec session is told not to write formulas on a machine that cannot typeset them.
     from figo.figure.prompts import spec_prompts
 

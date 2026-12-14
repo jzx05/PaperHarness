@@ -344,7 +344,7 @@ class Toolkit:
     def critique(self) -> str | None:
         """A last word before the agent stops, once the gate has passed: what to
         improve beyond the gate, or ``None``. The base toolkit has none; the
-        figure toolkit asks a visual reviewer. Callers hold the exclusive lock."""
+        figure toolkit asks its critic. Callers hold the exclusive lock."""
         return None
 
     def _critique_passed(self, verdict: Verdict | None) -> str | None:
