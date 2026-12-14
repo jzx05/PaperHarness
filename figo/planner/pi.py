@@ -8,7 +8,9 @@ the child's stdin and stdout, one JSON object per line. Either side may send:
 - a notification ``{"method": m, "params": {...}}``, which gets no answer.
 
 figo asks pi for ``session`` (run one agent phase in the open pi session;
-answered once the agent has settled and the gate let it stop), ``ask`` (one
+answered once the agent has settled and the gate let it stop; its
+``python_bin`` is the folder of figo's own Python, which pi puts first on the
+agent's PATH for the phase), ``ask`` (one
 question for the user), and ``consult`` (one question to pi's model about some
 files: the edit's region and judge, the poster's review; an optional
 ``title`` names the note pi shows the answer under), and notifies ``event``
@@ -224,6 +226,11 @@ class PiPlanner(Planner):
             "user_message": user_message,
             "allow_bash": self._allow_bash,
             "allow_web": self._allow_web,
+            # The folder of the Python running figo (not resolved: a venv's
+            # bin/python is a link, and the venv's folder is the one wanted).
+            # pi puts it first on the agent's PATH for the phase, so `python`
+            # in its shell has figo's libraries whatever the user's own is.
+            "python_bin": str(Path(sys.executable).parent),
             "tools": [
                 {"name": t.name, "description": t.description, "input_schema": t.input_schema}
                 for t in toolkit.list_tools()

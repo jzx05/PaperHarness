@@ -24,6 +24,8 @@ export interface SessionRequest {
 	allow_bash: boolean;
 	/** Start the user's MCP search servers for this phase. */
 	allow_web: boolean;
+	/** The folder of the Python running figo; first on the agent's PATH for the phase. */
+	python_bin?: string;
 	tools: ToolSpec[];
 }
 
