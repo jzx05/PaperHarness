@@ -58,6 +58,15 @@ UPLOAD_SUFFIXES = frozenset(
 #: browser from closing a quiet connection.
 PING_S = 15.0
 BUSY = "A figure task is running; stop it first."
+#: pi's built-ins that RPC runs only as commands of their own (``/new`` is
+#: ``new_session``, ``/compact`` is ``compact``); the server routes them.
+BUILTINS = [
+    {"name": "new", "source": "pi",
+     "description": "Start a new session; a running figure task stops and its pack is kept"},
+    {"name": "compact", "source": "pi",
+     "description": "Summarize the conversation to free context; add instructions after it"},
+]  # fmt: skip
+
 #: Served pack files never run as pages of this origin: a script planted in
 #: an SVG (by a paper, through the agent) and opened in its own tab would
 #: otherwise reach the API with the cookie, and pi runs with --approve.
@@ -246,8 +255,36 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    @app.get("/api/commands")
+    def commands() -> dict:
+        """What ``/`` offers: pi's own list (extension commands, prompt
+        templates, skills), then the built-ins the server runs itself. A pi
+        that cannot answer leaves the built-ins."""
+        try:
+            listed = (relay.request({"type": "get_commands"}) or {}).get("commands", [])
+        except (RuntimeError, TimeoutError, OSError):
+            listed = []
+        found = [{"name": c["name"], "description": c.get("description") or "",
+                  "source": c.get("source") or "extension"}
+                 for c in listed if isinstance(c, dict) and c.get("name")]  # fmt: skip
+        return {"commands": found + BUILTINS}
+
     @app.post("/api/prompt")
     def prompt(body: PromptBody) -> dict:
+        # pi's built-ins are not prompts in RPC mode: sent as one, /new and
+        # /compact would reach the model as plain text.
+        name, _, rest = body.text.strip().partition(" ")
+        if name == "/new" and not rest.strip():
+            return {"ok": True, "new": run_pi(relay.new_session)}
+        if name == "/compact":
+            command = {"type": "compact"}
+            if rest.strip():
+                command["customInstructions"] = rest.strip()
+            # Compacting is one model call over the whole conversation.
+            return {
+                "ok": True,
+                "compact": run_pi(lambda: relay.request(command, timeout=600.0)),
+            }
         relay.prompt(body.text)
         return {"ok": True}
 
@@ -275,8 +312,12 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
         return {"ok": True}
 
     def ask_pi(command: dict) -> Any:
+        return run_pi(lambda: relay.request(command))
+
+    def run_pi(call: Callable[[], Any]) -> Any:
+        """``call`` a request to pi; its refusal and silence become HTTP errors."""
         try:
-            return relay.request(command)
+            return call()
         except RuntimeError as error:
             raise HTTPException(400, str(error)) from error
         except TimeoutError as error:

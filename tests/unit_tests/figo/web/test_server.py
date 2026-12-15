@@ -362,3 +362,65 @@ def test_progress_assets_are_served_by_the_file_route(app) -> None:
     assert reply.json()["figure"] == "科研/fig-method"
     (image,) = reply.json()["images"]
     assert client.get("/api/file", params={"path": image}).content == b"png"
+
+
+PI_COMMANDS = {"commands": [
+    {"name": "figo-paper", "description": "Make a method figure", "source": "extension",
+     "sourceInfo": {"path": "/x/index.ts"}},
+    {"name": "skill:figure-brief", "description": "Plan a figure", "source": "skill"},
+]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [{"data:get_commands": PI_COMMANDS}])
+def test_commands_list_pi_s_and_the_built_ins(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    commands = client.get("/api/commands").json()["commands"]
+    assert [(c["name"], c["source"]) for c in commands] == [
+        ("figo-paper", "extension"),
+        ("skill:figure-brief", "skill"),
+        ("new", "pi"),
+        ("compact", "pi"),
+    ]
+    assert all(set(c) == {"name", "description", "source"} for c in commands)
+
+
+@pytest.mark.parametrize("scenario", [{"fail:get_commands": "busy"}])
+def test_commands_survive_a_pi_that_refuses(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    reply = client.get("/api/commands")
+    assert reply.status_code == 200
+    assert [c["name"] for c in reply.json()["commands"]] == ["new", "compact"]
+
+
+COMPACTED = {"tokensBefore": 150000, "estimatedTokensAfter": 32000, "summary": "s"}
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [{"data:new_session": {"cancelled": False}, "data:compact": COMPACTED}],
+)
+def test_new_and_compact_go_to_pi_s_rpc_commands(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    assert client.post("/api/prompt", json={"text": "/new"}).json()["ok"] is True
+    reply = client.post("/api/prompt", json={"text": "/compact  keep the brief "})
+    assert reply.json()["compact"]["tokensBefore"] == 150000
+    assert client.post("/api/prompt", json={"text": "/compact"}).status_code == 200
+    assert len(_sent(tmp_path, "new_session")) == 1
+    first, second = _sent(tmp_path, "compact")
+    assert first["customInstructions"] == "keep the brief"
+    assert "customInstructions" not in second
+    # Neither reached the model as a message; a lookalike still does.
+    assert _sent(tmp_path, "prompt") == []
+    client.post("/api/prompt", json={"text": "/newer idea"})
+    assert [p["message"] for p in _sent(tmp_path, "prompt")] == ["/newer idea"]
+
+
+@pytest.mark.parametrize("scenario", [{"fail:compact": "Nothing to compact"}])
+def test_a_refused_compact_is_400(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    reply = client.post("/api/prompt", json={"text": "/compact"})
+    assert reply.status_code == 400 and "Nothing to compact" in reply.json()["error"]
