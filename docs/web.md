@@ -25,6 +25,13 @@ who can reach the port still needs the token.
 
 ## The page
 
+The page wears a sunrise: soft peach, coral and butter light drifts slowly
+behind milky panels, and one orange accent marks what is live. Pictures
+always sit on white sheets. It follows the system's light or dark setting
+(dark is the same light before dawn, over deep plum), and with reduced
+motion set, nothing moves. Motion is quick and shared: 150 to 300 ms on one
+curve, transform and opacity only.
+
 - **Left: figures.** Every project and figure pack under `packs/paper/`,
   newest first, with its state. *New figure* takes a dropped PDF or LaTeX
   archive, an arXiv ID, URL or path, or an idea typed into the box (saved as
@@ -35,25 +42,36 @@ who can reach the port still needs the token.
   and the extension asks whether to continue the pack.
 - **Middle, on top: the drafting table.** While a figure task runs, the
   run's stages on a timeline (done with their time, the current one marked
-  and timed, the rest ahead), what happens now under the current stage, and
+  and timed, the rest ahead; the current stage's mark says whose move it is:
+  a pulsing orange dot while figo works, a violet ring with *Your turn*
+  while it waits for an answer, an amber ring while the run stops), what
+  happens now under the current stage, and
   the run's time and cost; beside them the newest picture of the stage as a
   sheet, with the stage's other pictures in a strip under it: the paper's
   pages, the figures the agent opened while researching and then the brief
   as it is written, each direction's exemplars, the picked references, then
   one slot per candidate (hatched while drawn, *retrying* after a failed
-  try, *failed* with its error once no try is left). Hovering a thumbnail
-  shows it on the sheet; clicking the sheet opens it full size. A question
+  try, *failed* with its error and a cross once no try is left). Hovering a
+  thumbnail shows it on the sheet; clicking it makes the sheet grow out of
+  the thumbnail; clicking the sheet opens it full size, growing out of the
+  sheet (every picture on the page opens full size from where it was
+  clicked). A question
   with pictures is asked here: clicking a thumbnail answers with it, and the
   extension's own options ("Type an answer…", "Done: take the
   recommendations…") and *Skip* are buttons under the strip. With no run,
   the board is one line naming the figure worked on last.
 - **Middle: the run.** The agent's replies as they stream, each tool call as
   one line (name, arguments, time, ok or error) that opens to the full
-  arguments and result, and figo's notes in their tone. A question without
+  arguments and result, and figo's notes in their tone. Consecutive tool
+  calls fold into one line ("3 tool calls", their time, ok or error) that
+  stays open while a call runs and folds when the agent next speaks;
+  opening or closing it by hand keeps it that way. A question without
   pictures is a form above the input box; *Skip* cancels. Typing `/` in the
   input box (or pressing `/` anywhere outside a text field, or Ctrl+K / ⌘K)
   opens the command menu: every command pi can run (figo's commands, prompt
-  templates, skills) with its description, filtered as you type. `↑`/`↓`
+  templates, skills) with its description, filtered as you type. With
+  nothing typed, the last three commands sent come first as *Recent*
+  (remembered in this browser only). `↑`/`↓`
   move, `Tab` completes the name, `Enter` completes it or runs a command
   typed in full, `Esc` closes. A figo command sent without arguments asks
   for them in dialogs. Two of pi's own commands are there too: `/new` starts
@@ -74,7 +92,10 @@ who can reach the port still needs the token.
   its own, and when the default in pi's `settings.json` does not name one of
   its models exactly, pi falls back to a model you may have no access to
   (the run then waits on a model that keeps refusing). The menu lists pi's
-  models (`get_available_models`) and switches with `set_model`.
+  models (`get_available_models`) and switches with `set_model`. Toasts
+  stack in the corner, newest in front with two more peeking out behind;
+  hovering the stack fans it out and holds every toast until the pointer
+  leaves.
 
 ## How it is built
 

@@ -96,18 +96,107 @@ async function api(path, body) {
   return data;
 }
 
+// -- toasts ---------------------------------------------------------------------
+// A stack, newest in front: two older ones peek out behind it, the rest wait
+// hidden. Hovering the stack fans it out and stops every toast's clock, so a
+// message is never taken away while it is being read.
+
+const TOAST_SHOWN = 3;
+const TOAST_STEP_MS = 250;
+const toasts = { list: [], hover: false }; // list: {node, left}, oldest first
+
 function toast(message, level = "info") {
-  const node = el("div", { class: `toast ${level}`, role: level === "error" ? "alert" : "status" }, message);
+  const node = el("div", { class: `toast ${level} enter`, role: level === "error" ? "alert" : "status" }, message);
+  const item = { node, left: level === "error" ? 9000 : 5000 };
+  toasts.list.push(item);
   $("#toasts").append(node);
-  setTimeout(() => node.remove(), level === "error" ? 9000 : 5000);
+  stackToasts();
+  requestAnimationFrame(() => requestAnimationFrame(() => node.classList.remove("enter")));
+  const tick = () => {
+    if (!toasts.list.includes(item)) return;
+    // Only a toast in view counts down: one waiting hidden behind the stack
+    // gets its whole time once it comes forward.
+    if (!toasts.hover && Number(node.dataset.depth) < TOAST_SHOWN) item.left -= TOAST_STEP_MS;
+    if (item.left <= 0) dropToast(item);
+    else setTimeout(tick, TOAST_STEP_MS);
+  };
+  setTimeout(tick, TOAST_STEP_MS);
 }
 
-function showPicture(src, caption) {
+function dropToast(item) {
+  toasts.list.splice(toasts.list.indexOf(item), 1);
+  item.node.classList.add("leave");
+  item.node.removeAttribute("data-depth");
+  setTimeout(() => item.node.remove(), parseFloat(motion("--slow")) || 300);
+  stackToasts();
+}
+
+/** Place each toast by its depth (0 = newest): tucked behind the newest, or,
+ * fanned out, stacked upward by the real heights of the newer ones. */
+function stackToasts() {
+  const tray = $("#toasts");
+  tray.classList.toggle("fanned", toasts.hover);
+  let rise = 0;
+  [...toasts.list].reverse().forEach((item, depth) => {
+    const { node } = item;
+    node.dataset.depth = String(depth);
+    node.style.zIndex = String(TOAST_SHOWN + 10 - depth);
+    const hidden = depth >= TOAST_SHOWN;
+    if (hidden) node.setAttribute("aria-hidden", "true");
+    else node.removeAttribute("aria-hidden");
+    const y = toasts.hover ? rise : depth * 10;
+    node.style.setProperty("--y", `${y}px`);
+    node.style.setProperty("--s", toasts.hover ? "1" : String(1 - Math.min(depth, TOAST_SHOWN) * 0.05));
+    if (!hidden) rise += node.offsetHeight + 8;
+  });
+  // The toasts are placed absolutely, so the tray has no height of its own.
+  // Give it the stack's, gaps included: the pointer then never leaves the
+  // tray on its way from one fanned toast to the next.
+  const front = toasts.list.at(-1)?.node;
+  const peeks = Math.min(toasts.list.length, TOAST_SHOWN) - 1;
+  tray.style.height = !front ? "0" : toasts.hover ? `${rise - 8}px` : `${front.offsetHeight + peeks * 10}px`;
+}
+
+/** Open a picture full size; given the element it was clicked on, the
+ * picture grows out of it. */
+function showPicture(src, caption, from = null) {
   const box = $("#lightbox");
-  $("img", box).src = src;
-  $("img", box).alt = caption || "";
+  const img = $("img", box);
+  const rect = from?.getBoundingClientRect() || null;
+  img.src = src;
+  img.alt = caption || "";
   $(".caption", box).textContent = caption || "";
   box.showModal();
+  // The dialog grows, not the picture in it: a modal dialog clips what moves
+  // inside it. The dialog takes its size from the picture, so wait until the
+  // picture is decoded; one that fails to load simply opens without motion.
+  img.decode().then(() => grow(box, rect), () => {});
+}
+
+// -- motion -------------------------------------------------------------------
+// Scripted motion reads its duration and curve from the CSS tokens, so CSS
+// and script move alike; reduced motion skips it, as the CSS does.
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function motion(token) {
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+}
+
+/** FLIP: play ``node`` from the box ``from`` (a DOMRect) to where it is now.
+ * One scale on both axes, centers aligned, so a picture is never squashed;
+ * transform and opacity only, so it stays on the compositor. */
+function grow(node, from) {
+  if (!node || !from || reducedMotion.matches || !node.animate) return;
+  const to = node.getBoundingClientRect();
+  if (!to.width || !to.height || !from.width) return;
+  const scale = from.width / to.width;
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  node.animate([
+    { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.6 },
+    { transform: "none", opacity: 1 },
+  ], { duration: parseFloat(motion("--slow")) || 300, easing: motion("--ease") || "ease-out" });
 }
 
 function oneLine(value, max = TOOL_ARGS_MAX) {
@@ -133,11 +222,21 @@ function seconds(ms) {
 
 const transcript = $("#transcript");
 
+/** Make a change at the transcript's end, keeping it scrolled to the
+ * bottom when it was there. */
+function keepBottom(change) {
+  const stick = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 80;
+  change();
+  if (stick) transcript.scrollTop = transcript.scrollHeight;
+}
+
 function append(node) {
   $("#empty")?.remove();
-  const stick = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 80;
-  transcript.append(node);
-  if (stick) transcript.scrollTop = transcript.scrollHeight;
+  // Whatever follows a group of tool calls (the agent's reply, a note) folds
+  // it, unless the user opened or closed it by hand.
+  const last = transcript.lastElementChild;
+  if (last?.matches("details.tools") && !last.dataset.held) last.open = false;
+  keepBottom(() => transcript.append(node));
 }
 
 function addNote(note) {
@@ -151,7 +250,7 @@ function addNote(note) {
   if (note.images?.length) {
     node.append(el("div", { class: "thumbs" }, note.images.map((path) => {
       const name = path.split("/").pop();
-      return el("button", { type: "button", title: name, onclick: () => showPicture(fileUrl(path), name) },
+      return el("button", { type: "button", title: name, onclick: (event) => showPicture(fileUrl(path), name, event.currentTarget) },
         el("img", { src: fileUrl(path), alt: name, loading: "lazy" }));
     })));
   }
@@ -204,17 +303,22 @@ function onEvent(record) {
       }
       break;
     }
-    case "tool_execution_start":
-      toolRow(record).classList.add("running");
+    case "tool_execution_start": {
+      const row = toolRow(record);
+      row.classList.add("running");
+      drawGroupOf(row);
       break;
+    }
     case "tool_execution_update":
       break;
     case "tool_execution_end": {
       const row = toolRow(record);
       row.classList.remove("running");
       row.classList.toggle("failed", Boolean(record.isError));
+      row.dataset.ms = String(record.durationMs ?? 0);
       $(".ok", row).textContent = `${record.isError ? "error" : "ok"} ${seconds(record.durationMs)}`.trim();
       $(".result", row).textContent = resultText(record.result);
+      drawGroupOf(row);
       break;
     }
     default:
@@ -235,8 +339,45 @@ function toolRow(record) {
     el("pre", { class: "args" }, JSON.stringify(args, null, 2)),
     el("pre", { class: "result" }, ""));
   page.tools.set(record.toolCallId, row);
-  append(row);
+  groupTools(row);
   return row;
+}
+
+/** Place a new tool row. A second call in a row folds both into one group;
+ * later calls join it; a call after anything else stands alone, so a lone
+ * call still reads as one line. */
+function groupTools(row) {
+  const last = transcript.lastElementChild;
+  if (last?.matches("details.tools")) {
+    keepBottom(() => last.append(row));
+  } else if (last?.matches("details.tool")) {
+    const group = el("details", { class: "tools" },
+      el("summary", { onclick: () => { group.dataset.held = "1"; } }));
+    keepBottom(() => { last.replaceWith(group); group.append(last, row); });
+  } else {
+    append(row);
+  }
+}
+
+function drawGroupOf(row) {
+  const group = row.parentElement;
+  if (group?.matches("details.tools")) drawGroup(group);
+}
+
+/** One line for a group: how many calls, their time, and how they went. It
+ * opens while a call runs, so the work in progress is in view. */
+function drawGroup(group) {
+  const rows = [...group.querySelectorAll(":scope > .tool")];
+  const running = rows.some((row) => row.classList.contains("running"));
+  const failed = rows.some((row) => row.classList.contains("failed"));
+  const ms = rows.reduce((sum, row) => sum + Number(row.dataset.ms || 0), 0);
+  group.classList.toggle("running", running);
+  group.classList.toggle("failed", failed);
+  put($(":scope > summary", group),
+    el("span", { class: "count" }, `${rows.length} tool calls`),
+    ms ? el("span", { class: "took" }, seconds(ms)) : null,
+    el("span", { class: "ok" }, running ? "…" : failed ? "error" : "ok"));
+  if (running && !group.dataset.held) group.open = true;
 }
 
 // -- the drafting table: the run's progress ----------------------------------
@@ -402,15 +543,20 @@ function drawTimeline(snap) {
   now.classList.toggle("waiting", Boolean(snap.waiting && !snap.stopping));
   now.classList.toggle("stopping", Boolean(snap.stopping));
   const timeline = $("#board-timeline");
-  const sig = JSON.stringify(snap.stages.map((s) => [s.name, s.state, s.state === "done" ? s.elapsed_ms : 0]));
+  // The current stage also says whose move it is: the user's (waiting on an
+  // answer) or nobody's (stopping). A stop outranks a pending question.
+  const mood = snap.stopping ? "stopping" : snap.waiting ? "ask" : "";
+  const sig = JSON.stringify([mood, snap.stages.map((s) => [s.name, s.state, s.state === "done" ? s.elapsed_ms : 0])]);
   if (changed("timeline", sig)) {
     put(timeline, snap.stages.map((stage) => {
       const state = { done: "done", current: "now" }[stage.state] || "pending";
       let time = null;
       if (state === "done") time = el("span", { class: "time" }, stage.elapsed_ms === null ? "–" : clock(stage.elapsed_ms));
       if (state === "now") time = el("span", { class: "time", "data-tick": "" });
-      return el("li", { class: state, "data-stage": stage.name, "aria-current": state === "now" ? "step" : undefined },
-        el("div", { class: "row" }, el("span", { class: "label", title: stage.name }, stageName(stage.name)), time));
+      const now = state === "now";
+      return el("li", { class: now && mood ? `now ${mood}` : state, "data-stage": stage.name, "aria-current": now ? "step" : undefined },
+        el("div", { class: "row" }, el("span", { class: "label", title: stage.name }, stageName(stage.name)), time),
+        now && mood === "ask" ? el("span", { class: "pill" }, "Your turn") : null);
     }));
   }
   // The live line sits under the current stage; between stages, under the timeline.
@@ -485,7 +631,7 @@ function drawingView(snap) {
         type: hero ? "button" : undefined,
         title: c.error || (hero ? `Show ${c.name}` : `${c.name} is being drawn`),
         "aria-label": hero ? `Show ${c.name}` : undefined,
-        onclick: hero ? () => preview(key) : undefined,
+        onclick: hero ? (event) => preview(key, $(".pic", event.currentTarget)) : undefined,
         onmouseenter: hero ? () => preview(key) : undefined,
       },
       el("span", { class: "pic" }, pic),
@@ -548,15 +694,17 @@ function previewThumb(key, hero, name) {
     "data-name": name,
     title: name,
     "aria-label": `Show ${name}`,
-    onclick: () => preview(key),
+    onclick: (event) => preview(key, $(".pic", event.currentTarget)),
     onmouseenter: () => preview(key),
   }, el("span", { class: "pic" }, el("img", { src: hero.src, alt: "", loading: "lazy" })), el("span", { class: "name" }, name));
 }
 
-/** Show a strip item in the hero, until the strip changes. */
-function preview(key) {
+/** Show a strip item in the hero, until the strip changes. A click passes
+ * the thumbnail's picture, and the hero grows out of it; a hover only
+ * swaps (fading in), so sweeping the strip never sets the board moving. */
+function preview(key, from = null) {
   board.pick = key;
-  drawHero();
+  drawHero(from?.getBoundingClientRect() || null);
 }
 
 function drawAsk(ask) {
@@ -601,19 +749,25 @@ function drawStrip(items) {
   board.pick = null;
 }
 
-function drawHero() {
+/** Draw the hero; ``from`` (a DOMRect) is where a click came from. A click
+ * grows the sheet even when the hover already showed that picture: the
+ * click is the choice, and it should feel like one. */
+function drawHero(from = null) {
   const view = board.view;
   if (!view) return;
   const picked = board.pick && view.items.find((item) => item.key === board.pick && item.hero);
   const hero = picked?.hero || view.hero;
   const shownKey = picked?.key || view.items.find((item) => item.hero === view.hero)?.key;
   for (const node of $("#board-strip").children) node.classList.toggle("shown", node.dataset.key === shownKey);
-  if (!changed("hero", JSON.stringify(hero))) return;
+  if (!changed("hero", JSON.stringify(hero))) {
+    grow($("#board-hero .sheet"), from);
+    return;
+  }
   let sheet;
   if (hero.src) {
     sheet = el("div", { class: "sheet" }, el("img", {
       src: hero.src, alt: hero.caption || "", class: "appear", title: "Open larger",
-      onclick: () => showPicture(hero.src, hero.caption),
+      onclick: (event) => showPicture(hero.src, hero.caption, event.currentTarget),
     }));
   } else if (hero.text) {
     sheet = el("div", { class: "sheet text" }, markdown(hero.text));
@@ -621,6 +775,7 @@ function drawHero() {
     sheet = el("div", { class: "sheet empty" }, el("div", {}, el("strong", {}, "No pictures yet"), hero.hint || null));
   }
   put($("#board-hero"), sheet, hero.caption ? el("figcaption", {}, hero.caption) : null);
+  grow(sheet, from);
 }
 
 // -- the question --------------------------------------------------------------
@@ -921,7 +1076,7 @@ async function drawCandidates(figure) {
       return el("button", {
         type: "button",
         class: `card${c.chosen ? " chosen" : ""}`,
-        onclick: () => c.image && showPicture(packUrl(figure, c.image), `${c.name}${meta ? ` (${meta})` : ""}`),
+        onclick: (event) => c.image && showPicture(packUrl(figure, c.image), `${c.name}${meta ? ` (${meta})` : ""}`, $(".sheet", event.currentTarget)),
       },
       el("div", { class: "sheet" }, c.image ? el("img", { src: packUrl(figure, c.image), alt: c.name, loading: "lazy" }) : null),
       el("strong", {}, c.chosen ? `${c.name}, chosen` : c.name),
@@ -935,7 +1090,7 @@ async function drawCandidates(figure) {
     parts.push(el("div", { class: "grid" }, ref.images.map((image, index) => el("button", {
       type: "button",
       class: `card${image === ref.reference ? " chosen" : ""}`,
-      onclick: () => showPicture(packUrl(figure, image), ref.ids[index] || image),
+      onclick: (event) => showPicture(packUrl(figure, image), ref.ids[index] || image, $(".sheet", event.currentTarget)),
     },
     el("div", { class: "sheet" }, el("img", { src: packUrl(figure, image), alt: ref.ids[index] || image, loading: "lazy" })),
     el("span", { class: "meta" }, ref.ids[index] || image.split("/").pop())))));
@@ -1030,8 +1185,32 @@ async function drawReport(figure) {
 
 const prompter = $("#input");
 const menu = $("#command-menu");
-const GROUP_NAMES = { extension: "Commands", pi: "pi", prompt: "Prompts", skill: "Skills" };
+const GROUP_NAMES = { recent: "Recent", extension: "Commands", pi: "pi", prompt: "Prompts", skill: "Skills" };
 const GROUP_ORDER = Object.keys(GROUP_NAMES);
+// The last commands sent, newest first, kept in this browser only.
+const RECENT_KEY = "figo-recent-commands";
+const RECENT_MAX = 3;
+
+/** The remembered command names; none when storage is blocked or holds
+ * something else. */
+function recentNames() {
+  try {
+    const names = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(names) ? names.filter((name) => typeof name === "string").slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+function remember(name) {
+  if (!name) return; // a bare "/" names no command
+  const names = [name, ...recentNames().filter((other) => other !== name)].slice(0, RECENT_MAX);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(names));
+  } catch {
+    // Storage blocked: the menu simply has no recent group.
+  }
+}
 
 const palette = {
   commands: null, // [{name, description, source}], once loaded
@@ -1090,10 +1269,16 @@ function match(name, query) {
 
 function rankRows(commands, query) {
   const rows = [];
+  // With nothing typed, the commands sent last come first, newest on top;
+  // a name pi no longer lists is skipped. Typing ranks by the match alone.
+  const recent = query ? [] : recentNames();
   commands.forEach((command, order) => {
     const found = match(command.name, query);
-    const group = GROUP_NAMES[command.source] ? command.source : "extension";
-    if (found) rows.push({ command, group, order, ...found });
+    if (!found) return;
+    const at = recent.indexOf(command.name);
+    const own = GROUP_NAMES[command.source] && command.source !== "recent" ? command.source : "extension";
+    if (at >= 0) rows.push({ command, group: "recent", order, ...found, score: RECENT_MAX - at + 1 });
+    else rows.push({ command, group: own, order, ...found });
   });
   // Groups by their best match (in pi's order when nothing is typed), rows
   // by theirs; ties keep pi's order.
@@ -1284,6 +1469,7 @@ async function sendPrompt(text) {
       toast(`Compacted: ${k(reply.compact.tokensBefore)} tokens down to about ${k(reply.compact.estimatedTokensAfter)}.`);
     }
     if (reply.new === false) toast("An extension kept this session.", "warning");
+    if (text.startsWith("/")) remember(text.slice(1).split(/\s/)[0]);
     if (text.startsWith("/") && !builtin) append(el("div", { class: "msg user" }, text));
   } catch (error) {
     if (!prompter.value) prompter.value = text;
@@ -1294,6 +1480,9 @@ async function sendPrompt(text) {
 // -- forms ------------------------------------------------------------------------
 
 function wire() {
+  const tray = $("#toasts");
+  tray.addEventListener("mouseenter", () => { toasts.hover = true; stackToasts(); });
+  tray.addEventListener("mouseleave", () => { toasts.hover = false; stackToasts(); });
   for (const tab of document.querySelectorAll(".tabs button")) {
     tab.addEventListener("click", () => showTab(tab.dataset.tab));
   }

@@ -136,6 +136,126 @@ def _picture_question(settings: Settings) -> dict:
     ]}  # fmt: skip
 
 
+# -- the look -------------------------------------------------------------------
+
+#: The WCAG 2 contrast ratio of two color tokens, resolved in the page.
+CONTRAST_JS = """([fg, bg]) => {
+  const rgb = (token) => {
+    const probe = document.createElement("div");
+    probe.style.color = `var(${token})`;
+    document.body.append(probe);
+    const parts = getComputedStyle(probe).color.match(/[\\d.]+/g).slice(0, 3).map(Number);
+    probe.remove();
+    return parts;
+  };
+  const lum = (c) => {
+    const [r, g, b] = c.map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [a, b] = [lum(rgb(fg)), lum(rgb(bg))];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}"""
+
+
+def _token(page, name: str) -> str:
+    return page.evaluate(
+        "name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()",
+        name,
+    )
+
+
+def test_the_page_wears_the_sunrise_palette(page, live: Live) -> None:
+    page.goto(live.url)
+    assert _token(page, "--accent") == "#e8590c"
+    assert _token(page, "--ask") == "#7c3aed"
+    assert _token(page, "--blue") == ""
+    ground = page.evaluate(
+        "getComputedStyle(document.body, '::before').backgroundImage"
+    )
+    assert "radial-gradient" in ground
+    drift = page.evaluate("getComputedStyle(document.body, '::before').animationName")
+    assert drift == "drift"
+
+
+def test_the_dark_sunrise_keeps_text_readable(page, live: Live) -> None:
+    page.emulate_media(color_scheme="dark")
+    page.goto(live.url)
+    assert _token(page, "--accent") not in ("", "#e8590c")
+    assert page.evaluate(CONTRAST_JS, ["--ink", "--paper"]) >= 4.5
+    assert page.evaluate(CONTRAST_JS, ["--ink-2", "--paper"]) >= 4.5
+
+
+def test_reduced_motion_stops_the_drift(page, live: Live) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(live.url)
+    name = page.evaluate("getComputedStyle(document.body, '::before').animationName")
+    assert name == "none"
+
+
+def test_toasts_stack_and_wait_while_hovered(page, live: Live) -> None:
+    page.clock.install()
+    page.goto(live.url)
+    page.evaluate(
+        "() => { for (const m of ['one', 'two', 'three', 'four']) toast(m); }"
+    )
+    toasts = page.locator("#toasts .toast")
+    sync_api.expect(toasts).to_have_count(4)
+    sync_api.expect(page.locator("#toasts .toast[data-depth='0']")).to_have_text("four")
+    # Three show, newest in front; the fourth waits behind them, hidden.
+    sync_api.expect(page.locator("#toasts .toast[aria-hidden='true']")).to_have_count(1)
+    page.locator("#toasts .toast[data-depth='0']").hover()
+    sync_api.expect(page.locator("#toasts")).to_have_class(re.compile(r"\bfanned\b"))
+    page.clock.run_for(8000)
+    sync_api.expect(toasts).to_have_count(4)
+    page.mouse.move(0, 0)
+    sync_api.expect(page.locator("#toasts")).not_to_have_class(
+        re.compile(r"\bfanned\b")
+    )
+    page.clock.run_for(6000)
+    # The three shown are gone; the hidden one only now comes forward, with
+    # its whole time still ahead: a burst never loses a message unseen.
+    sync_api.expect(toasts).to_have_count(1)
+    sync_api.expect(page.locator("#toasts .toast[data-depth='0']")).to_have_text("one")
+    page.clock.run_for(6000)
+    sync_api.expect(toasts).to_have_count(0)
+
+
+def test_the_fanned_stack_holds_across_its_gaps(page, live: Live) -> None:
+    page.goto(live.url)
+    page.evaluate("() => { for (const m of ['one', 'two', 'three']) toast(m); }")
+    front = page.locator("#toasts .toast[data-depth='0']")
+    front.hover()
+    tray = page.locator("#toasts")
+    sync_api.expect(tray).to_have_class(re.compile(r"\bfanned\b"))
+    page.wait_for_timeout(450)  # the fan-out transition
+    a = front.bounding_box()
+    b = page.locator("#toasts .toast[data-depth='1']").bounding_box()
+    assert a and b and b["y"] + b["height"] < a["y"]
+    # Up from the front toast to the next one, through the gap between them.
+    page.mouse.move(a["x"] + 30, (b["y"] + b["height"] + a["y"]) / 2)
+    page.wait_for_timeout(100)
+    sync_api.expect(tray).to_have_class(re.compile(r"\bfanned\b"))
+
+
+def test_the_light_sunrise_keeps_accent_text_readable(page, live: Live) -> None:
+    page.goto(live.url)
+    assert page.evaluate(CONTRAST_JS, ["--on-accent", "--accent"]) >= 4.5
+    assert page.evaluate(CONTRAST_JS, ["--accent-ink", "--paper"]) >= 4.5
+    assert page.evaluate(CONTRAST_JS, ["--success", "--paper"]) >= 4.5
+    started = page.evaluate(
+        """() => { const e = document.createElement("span"); e.className = "state started";
+        document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }"""
+    )
+    ink = page.evaluate(
+        """() => { const e = document.createElement("span"); e.style.color = "var(--accent-ink)";
+        document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }"""
+    )
+    assert started == ink
+
+
 # -- the drafting table: the run's progress ----------------------------------
 
 STAGES = ["prepare", "spec", "style", "blueprint", "deliver"]
@@ -188,16 +308,43 @@ def test_the_board_draws_the_timeline_and_the_now_line(page, live: Live) -> None
     sync_api.expect(page.locator("#board-now")).to_contain_text("searching the web")
 
 
+def _waiting(settings: Settings) -> dict:
+    at = _snapshot(pack=str(_fig(settings)), stages=_stages("spec"), waiting=True)
+    return {"start": [at]}
+
+
+def _stopping(settings: Settings) -> dict:
+    at = _snapshot(pack=str(_fig(settings)), stages=_stages("spec"), stopping=True)
+    return {"start": [at]}
+
+
+@pytest.mark.parametrize("scenario", [_waiting])
+def test_the_users_turn_stands_out_on_the_timeline(page, live: Live) -> None:
+    page.goto(live.url)
+    now = page.locator("#board-timeline li.now")
+    sync_api.expect(now).to_have_class(re.compile(r"\bask\b"))
+    sync_api.expect(now.locator(".pill")).to_have_text("Your turn")
+
+
+@pytest.mark.parametrize("scenario", [_stopping])
+def test_a_stopping_run_marks_its_stage(page, live: Live) -> None:
+    page.goto(live.url)
+    now = page.locator("#board-timeline li.now")
+    sync_api.expect(now).to_have_class(re.compile(r"\bstopping\b"))
+    sync_api.expect(now.locator(".pill")).to_have_count(0)
+
+
 def _drawing(settings: Settings) -> dict:
     candidates = _fig(settings) / "blueprint" / "candidates"
     candidates.mkdir(parents=True)
     (candidates / "c1.png").write_bytes(PNG)
-    drawing = {"what": "blueprint", "total": 3, "models": ["m1"], "candidates": [
+    drawing = {"what": "blueprint", "total": 4, "models": ["m1"], "candidates": [
         {"name": "c1", "model": "m1", "direction": 1, "state": "drawn",
          "image": "blueprint/candidates/c1.png"},
         {"name": "c2", "model": "m1", "direction": 2, "state": "retrying", "attempt": 1,
          "error": "HTTP 429 too many requests"},
         {"name": "c3", "model": "m1", "direction": 3, "state": "drawing"},
+        {"name": "c4", "model": "m1", "direction": 4, "state": "failed", "error": "HTTP 500"},
     ]}  # fmt: skip
     return {"start": [_snapshot(pack=str(_fig(settings)), stages=_stages("blueprint"),
                                 drawing=drawing, step="drawing 1 of 3")]}  # fmt: skip
@@ -207,14 +354,27 @@ def _drawing(settings: Settings) -> dict:
 def test_drawn_candidates_fill_the_strip_and_the_hero(page, live: Live) -> None:
     page.goto(live.url)
     strip = page.locator("#board-strip")
-    sync_api.expect(strip.locator("[data-name]")).to_have_count(3)
+    sync_api.expect(strip.locator("[data-name]")).to_have_count(4)
     sync_api.expect(strip.locator("[data-name=c1] img")).to_have_count(1)
     sync_api.expect(strip.locator("[data-name=c2]")).to_contain_text("retrying")
     sync_api.expect(strip.locator("[data-name=c3]")).to_have_class(
         re.compile(r"\bdrawing\b")
     )
+    failed = strip.locator("[data-name=c4]")
+    sync_api.expect(failed).to_have_class(re.compile(r"\bfailed\b"))
+    sync_api.expect(failed).to_contain_text("HTTP 500")
+    # A failed slot is marked by more than its color: a cross on the picture.
+    cross = failed.locator(".pic").evaluate(
+        "e => getComputedStyle(e, '::before').backgroundImage"
+    )
+    assert "linear-gradient" in cross
     sync_api.expect(page.locator("#board-hero img")).to_have_attribute(
         "src", re.compile(r"c1\.png$")
+    )
+    # Pictures stay on white paper, whatever the theme.
+    sheet = page.locator("#board-hero .sheet")
+    assert sheet.evaluate("e => getComputedStyle(e).backgroundColor") == (
+        "rgb(255, 255, 255)"
     )
 
 
@@ -264,6 +424,54 @@ def test_the_hero_follows_the_newest_candidate_after_a_preview(
     page.fill("#input", "next")  # the fake pi answers a prompt with c3 drawn
     page.press("#input", "Enter")
     sync_api.expect(hero).to_have_attribute("src", re.compile(r"c3\.png$"))
+
+
+#: How many scripted animations move something now. CSS transitions and
+#: animations don't count: a pressed button's own scale is not a morph.
+MOVING = """() => document.getAnimations().filter((a) =>
+  !(a instanceof CSSTransition) && !(a instanceof CSSAnimation)
+  && a.effect?.getKeyframes().some((k) => k.transform && k.transform !== "none")).length"""
+
+
+#: The ids of the elements scripted animations move now.
+MOVING_IDS = """() => document.getAnimations().filter((a) =>
+  !(a instanceof CSSTransition) && !(a instanceof CSSAnimation)
+  && a.effect?.getKeyframes().some((k) => k.transform && k.transform !== "none"))
+  .map((a) => a.effect.target.id)"""
+
+
+@pytest.mark.parametrize("scenario", [_two_drawn_then_three])
+def test_a_clicked_candidate_grows_into_the_hero(page, live: Live) -> None:
+    page.goto(live.url)
+    hero = page.locator("#board-hero img")
+    sync_api.expect(hero).to_have_attribute("src", re.compile(r"c2\.png$"))
+    page.locator("#board-strip [data-name=c1]").hover()
+    sync_api.expect(hero).to_have_attribute("src", re.compile(r"c1\.png$"))
+    assert page.evaluate(MOVING) == 0
+    page.locator("#board-strip [data-name=c2]").click()
+    assert page.evaluate(MOVING) >= 1
+    sync_api.expect(hero).to_have_attribute("src", re.compile(r"c2\.png$"))
+
+
+@pytest.mark.parametrize("scenario", [_two_drawn_then_three])
+def test_reduced_motion_swaps_the_hero_without_moving(page, live: Live) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(live.url)
+    page.locator("#board-strip [data-name=c1]").click()
+    assert page.evaluate(MOVING) == 0
+    sync_api.expect(page.locator("#board-hero img")).to_have_attribute(
+        "src", re.compile(r"c1\.png$")
+    )
+
+
+@pytest.mark.parametrize("scenario", [_two_drawn_then_three])
+def test_the_lightbox_grows_from_the_hero(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#board-hero img").click()
+    sync_api.expect(page.locator("#lightbox")).to_be_visible()
+    # The whole dialog grows: an image moved inside it would be clipped by it.
+    moving = page.evaluate(MOVING_IDS)
+    assert moving == ["lightbox"]
 
 
 def _drawn_and_a_text_question(settings: Settings) -> dict:
@@ -390,6 +598,68 @@ def test_a_tool_call_opens_to_its_arguments(page, live: Live) -> None:
     sync_api.expect(row.locator(".result")).to_contain_text("How to ask about intent.")
 
 
+def _three_calls_then_text(_settings: Settings) -> dict:
+    calls = []
+    for i, name in enumerate(["read_skill", "write_spec", "image_generate"], 1):
+        calls += [
+            {"type": "tool_execution_start", "toolCallId": f"t{i}", "toolName": name,
+             "args": {}},
+            {"type": "tool_execution_end", "toolCallId": f"t{i}", "toolName": name,
+             "result": {"content": []}, "isError": name == "image_generate",
+             "durationMs": 1000},
+        ]  # fmt: skip
+    text = {
+        "type": "message_end",
+        "message": {"role": "assistant", "content": "Drawn."},
+    }
+    return {"start": [*calls, text]}
+
+
+@pytest.mark.parametrize("scenario", [_three_calls_then_text])
+def test_consecutive_tool_calls_fold_into_one_row(page, live: Live) -> None:
+    page.goto(live.url)
+    group = page.locator("#transcript details.tools")
+    sync_api.expect(group).to_have_count(1)
+    summary = group.locator(":scope > summary")
+    sync_api.expect(summary).to_contain_text("3 tool calls")
+    sync_api.expect(summary).to_contain_text("3.0 s")
+    sync_api.expect(group).to_have_class(re.compile(r"\bfailed\b"))
+    assert group.get_attribute("open") is None
+    sync_api.expect(group.locator(".tool")).to_have_count(3)
+    sync_api.expect(page.locator("#transcript .msg.assistant")).to_contain_text(
+        "Drawn."
+    )
+
+
+@pytest.mark.parametrize("scenario", [_three_calls_then_text])
+def test_a_reload_folds_the_same_tool_calls(page, live: Live) -> None:
+    page.goto(live.url)
+    sync_api.expect(page.locator("#transcript details.tools .tool")).to_have_count(3)
+    page.reload()
+    sync_api.expect(page.locator("#transcript details.tools")).to_have_count(1)
+    sync_api.expect(page.locator("#transcript .tool")).to_have_count(3)
+
+
+def _two_calls_running(_settings: Settings) -> dict:
+    return {"start": [
+        {"type": "tool_execution_start", "toolCallId": "t1", "toolName": "read_skill",
+         "args": {}},
+        {"type": "tool_execution_end", "toolCallId": "t1", "toolName": "read_skill",
+         "result": {"content": []}, "isError": False, "durationMs": 500},
+        {"type": "tool_execution_start", "toolCallId": "t2", "toolName": "image_generate",
+         "args": {}},
+    ]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_two_calls_running])
+def test_a_group_stays_open_while_a_call_runs(page, live: Live) -> None:
+    page.goto(live.url)
+    group = page.locator("#transcript details.tools")
+    sync_api.expect(group).to_have_count(1)
+    sync_api.expect(group).to_have_attribute("open", "")
+    sync_api.expect(group.locator(":scope > summary")).to_contain_text("2 tool calls")
+
+
 def _two_models(_settings: Settings) -> dict:
     models = [
         {"provider": "deepseek", "id": "deepseek-v4-pro", "name": "DeepSeek V4 Pro"},
@@ -512,6 +782,43 @@ def test_text_with_arguments_closes_the_menu(page, live: Live) -> None:
     while not live.commands("prompt") and time.monotonic() < deadline:
         time.sleep(0.05)
     assert [c["message"] for c in live.commands("prompt")] == ["/figo-paper 2401.01234"]
+
+
+@pytest.mark.parametrize("scenario", [_commands])
+def test_a_command_run_comes_back_as_recent(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#input").click()
+    page.keyboard.type("/figo-stop")
+    page.keyboard.press("Enter")
+    sync_api.expect(page.locator("#input")).to_have_value("")
+    page.keyboard.type("/")
+    menu = page.locator("#command-menu")
+    sync_api.expect(menu.locator(".group").first).to_have_text("Recent")
+    assert _names(page)[0] == "/figo-stop"
+    assert _names(page).count("/figo-stop") == 1
+    # Typing ranks by the match alone: no recent group then.
+    page.keyboard.type("lib")
+    sync_api.expect(menu.locator(".group", has_text="Recent")).to_have_count(0)
+
+
+@pytest.mark.parametrize("scenario", [_commands])
+def test_bad_stored_recents_are_ignored(page, live: Live) -> None:
+    page.add_init_script("localStorage.setItem('figo-recent-commands', '{not json')")
+    page.goto(live.url)
+    page.locator("#input").click()
+    page.keyboard.type("/")
+    menu = page.locator("#command-menu")
+    sync_api.expect(menu.locator("[role=option]").first).to_be_visible()
+    sync_api.expect(menu.locator(".group", has_text="Recent")).to_have_count(0)
+    page.keyboard.press("Escape")
+    page.keyboard.press("Backspace")
+    page.evaluate(
+        "localStorage.setItem('figo-recent-commands', JSON.stringify(['gone', 'figo-paper']))"
+    )
+    page.keyboard.type("/")
+    sync_api.expect(menu.locator(".group").first).to_have_text("Recent")
+    assert _names(page)[0] == "/figo-paper"
+    assert "/gone" not in _names(page)
 
 
 @pytest.mark.parametrize("scenario", [_commands])
