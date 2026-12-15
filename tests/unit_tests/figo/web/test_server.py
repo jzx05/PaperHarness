@@ -305,3 +305,34 @@ def test_a_model_pi_refuses_is_400(app) -> None:
     reply = client.post("/api/model", json={"model": "x/y"})
     assert reply.status_code == 400 and "Model not found" in reply.json()["error"]
     assert client.post("/api/model", json={"model": "no-slash"}).status_code == 422
+
+
+def test_a_pasted_quoted_path_loses_its_quotes(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    assert (
+        client.post("/api/new", json={"input": '"/data/科研 项目/a.pdf"'}).status_code
+        == 200
+    )
+    (prompt,) = _sent(tmp_path, "prompt")
+    assert prompt["message"] == '/figo-paper "/data/科研 项目/a.pdf"'
+
+
+def test_pack_files_cannot_run_scripts_on_this_origin(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    fig = settings.packs / "paper" / "proj" / "figures" / "fig-method"
+    fig.mkdir(parents=True)
+    (fig / "pack.json").write_text("{}", encoding="utf-8")
+    (fig / "figure.svg").write_text(
+        "<svg><script>alert(1)</script></svg>", encoding="utf-8"
+    )
+    # A picture a paper planted a script in, opened in its own tab, must not
+    # reach the API with the cookie: pi runs with --approve.
+    for reply in (
+        client.get("/api/figures/proj/fig-method/file", params={"path": "figure.svg"}),
+        client.get("/api/file", params={"path": str(fig / "figure.svg")}),
+    ):
+        assert reply.status_code == 200
+        assert reply.headers["content-security-policy"] == "sandbox"
+        assert reply.headers["x-content-type-options"] == "nosniff"

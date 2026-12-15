@@ -58,6 +58,13 @@ UPLOAD_SUFFIXES = frozenset(
 #: browser from closing a quiet connection.
 PING_S = 15.0
 BUSY = "A figure task is running; stop it first."
+#: Served pack files never run as pages of this origin: a script planted in
+#: an SVG (by a paper, through the agent) and opened in its own tab would
+#: otherwise reach the API with the cookie, and pi runs with --approve.
+FILE_HEADERS = {
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 class PromptBody(BaseModel):
@@ -312,7 +319,9 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
     @app.post("/api/new")
     def new(body: NewBody) -> dict:
         idle()
-        source = body.input.strip()
+        # A path copied from a file manager often comes quoted; /figo-paper
+        # strips one pair the same way (pi/figo/args.ts, ``unquote``).
+        source = re.sub(r"^([\"'])(.*)\1$", r"\2", body.input.strip(), flags=re.DOTALL)
         if body.idea.strip():
             path = _new_folder(settings.uploads, _idea_name(body.idea)) / "idea.md"
             path.write_text(body.idea, encoding="utf-8")
@@ -350,9 +359,8 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
             for root in (settings.packs, settings.uploads):
                 root = root.resolve()
                 try:
-                    return FileResponse(
-                        packs.safe_file(root, str(wanted.relative_to(root)))
-                    )
+                    found = packs.safe_file(root, str(wanted.relative_to(root)))
+                    return FileResponse(found, headers=FILE_HEADERS)
                 except (ValueError, packs.NotFound):
                     continue
         raise HTTPException(404, f"{path} is not a file in the packs or the uploads")
@@ -383,7 +391,8 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
     @app.get("/api/figures/{figure_id:path}/file")
     def file(figure_id: str, path: str) -> FileResponse:
         try:
-            return FileResponse(packs.safe_file(figure(figure_id), path))
+            found = packs.safe_file(figure(figure_id), path)
+            return FileResponse(found, headers=FILE_HEADERS)
         except packs.NotFound as error:
             raise HTTPException(404, str(error)) from error
 

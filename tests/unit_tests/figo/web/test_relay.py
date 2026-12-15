@@ -270,3 +270,42 @@ def test_a_summary_note_stays_a_note(tmp_path: Path) -> None:
         assert item["facts"] == [["status", "x"]]
     finally:
         relay.stop()
+
+
+def test_only_notes_right_before_a_dialog_are_its_question(tmp_path: Path) -> None:
+    tick = {"type": "extension_ui_request", "id": "s", "method": "setStatus",
+            "statusKey": "figo-run", "statusText": "figo · asking you"}  # fmt: skip
+    confirm = {"type": "extension_ui_request", "id": "c", "method": "confirm",
+               "title": "Run figo pack archive?", "message": "Archives the pack."}  # fmt: skip
+    tool = {"type": "tool_execution_end", "toolCallId": "t", "toolName": "read",
+            "result": {}, "isError": False}  # fmt: skip
+    relay = _relay(tmp_path, {"start": [
+        # An old answer (/figo-ask) is no part of a confirm that comes later.
+        note(title="Answer", markdown="An old answer."), tool, confirm,
+    ], "prompt:next": [
+        # A status tick between a question's notes and its dialog keeps them.
+        note(title="Pick one", markdown="Two were drawn."), tick,
+        note(title="Candidates", images=["/p/c1.png"]), select("ui-9", "Pick one", ["c1"]),
+    ]})  # fmt: skip
+    try:
+        items = relay.subscribe()
+        first = _until(items, "dialog")
+        assert first["id"] == "c" and first["question"] is None
+        relay.answer("c", confirmed=True)
+        relay.prompt("next")  # the fake pi then plays the picture question
+        second = _until(items, "dialog")
+        assert second["question"] == {"title": "Pick one", "markdown": "Two were drawn.",
+                                      "images": ["/p/c1.png"]}  # fmt: skip
+    finally:
+        relay.stop()
+
+
+def test_a_command_pi_refuses_is_told_to_the_page(tmp_path: Path) -> None:
+    relay = _relay(tmp_path, {"fail:prompt": "No model selected"})
+    try:
+        items = relay.subscribe()
+        relay.prompt("hello")
+        told = _until(items, "notify")
+        assert told["level"] == "error" and "No model selected" in told["message"]
+    finally:
+        relay.stop()
