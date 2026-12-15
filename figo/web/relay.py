@@ -300,6 +300,20 @@ class Relay:
             )
         return response.get("data")
 
+    def new_session(self) -> bool:
+        """pi's ``/new``, which RPC runs only as ``new_session``. Unless an
+        extension cancels it, the old session's transcript and open question
+        go, and pages are told to clear theirs; False when cancelled."""
+        data = self.request({"type": "new_session"}, timeout=30.0) or {}
+        if data.get("cancelled"):
+            return False
+        with self._lock:
+            self._history.clear()
+            self._dialog = None
+            self._question = None
+        self._publish({"kind": "session", "state": "new"}, keep=False)
+        return True
+
     def abort(self) -> None:
         self._send({"type": "abort"})
 

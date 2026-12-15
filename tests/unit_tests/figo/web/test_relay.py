@@ -186,6 +186,32 @@ def test_widgets_are_cleared_when_pi_stops(tmp_path: Path) -> None:
         relay.stop()
 
 
+def test_a_new_session_clears_the_history(tmp_path: Path) -> None:
+    relay = _relay(tmp_path, {"start": QUESTION,
+                              "data:new_session": {"cancelled": False}})  # fmt: skip
+    try:
+        items = relay.subscribe()
+        _until(items, "dialog")
+        assert relay.new_session() is True
+        assert _until(items, "session")["state"] == "new"
+        state = relay.state()
+        assert state["history"] == [] and state["dialog"] is None
+    finally:
+        relay.stop()
+
+
+def test_a_cancelled_new_session_keeps_it(tmp_path: Path) -> None:
+    relay = _relay(tmp_path, {"start": QUESTION,
+                              "data:new_session": {"cancelled": True}})  # fmt: skip
+    try:
+        items = relay.subscribe()
+        _until(items, "dialog")
+        assert relay.new_session() is False
+        assert relay.state()["history"] and relay.state()["dialog"]
+    finally:
+        relay.stop()
+
+
 def test_history_is_bounded(tmp_path: Path) -> None:
     records = [note(title=f"n{i}") for i in range(6)]
     relay = _relay(tmp_path, {"start": records}, history=3)
