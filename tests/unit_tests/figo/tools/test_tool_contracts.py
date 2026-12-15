@@ -177,12 +177,13 @@ def test_ending_the_turn_without_finish_is_judged_too(tmp_path: Path) -> None:
 
 def test_a_claim_the_critic_sends_back_is_kept_as_such(tmp_path: Path) -> None:
     class Critical(_Toolkit):
-        notes = ["the arrow into node-b is 12 px off"]
+        notes: list[str]
 
         def critique(self) -> str | None:
             return self.notes.pop() if self.notes else None
 
     toolkit = Critical(tmp_path)
+    toolkit.notes = ["the arrow into node-b is 12 px off"]
     reviewed = toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
     assert reviewed.data["error"]["code"] == "review"
     toolkit.execute_tool("finish", {"status": "success", "summary": "done"})
