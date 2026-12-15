@@ -419,7 +419,11 @@ def test_a_new_session_stops_the_task_and_pi_lives_on(pi: Pi) -> None:
             pi.send({"id": "2", "type": "new_session"})
             break
     replies = []
+    cleared = set()
     for event in pi.events():
+        # The new session clears the stopped task's progress board (figo web).
+        if event.get("method") == "setWidget" and not event.get("widgetLines"):
+            cleared.add(event.get("widgetKey"))
         if event.get("type") == "response" and event.get("id") == "2":
             # Asked after the old runtime is gone: pi still answers.
             pi.send({"id": "3", "type": "get_state"})
@@ -428,6 +432,7 @@ def test_a_new_session_stops_the_task_and_pi_lives_on(pi: Pi) -> None:
             break
     assert replies and replies[0]["success"] is True
     assert pi.process.poll() is None
+    assert "figo-progress" in cleared
 
 
 def test_a_long_question_keeps_its_dialog_short(tmp_path: Path, home: Path) -> None:

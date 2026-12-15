@@ -9,6 +9,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { installFooter } from "./footer.ts";
 import { inPack, pausedPack } from "./packs.ts";
 import { type FigureTask, READ_TOOLS, WRITE_TOOLS } from "./task.ts";
+import { PROGRESS_WIDGET } from "./progress.ts";
 import { note } from "./ui.ts";
 
 /** The message the gate sends back when the agent may not stop yet (rendered in index.ts). */
@@ -38,6 +39,12 @@ export function installRules(pi: ExtensionAPI, task: FigureTask): void {
 		task.paused = pausedPack(ctx);
 		task.failedPack = "";
 		task.updateTitle();
+		// After /reload or /new the stopped task's last progress board would
+		// stay on a front end (figo web), clocks still counting: the old
+		// runtime may no longer touch its stale ctx, and pi keeps widgets
+		// across sessions. The fresh session clears it. (Not the figo-run
+		// status: its clear means "figo exited" to RPC clients and the tests.)
+		if (ctx.mode === "rpc" && !task.bridge) ctx.ui.setWidget(PROGRESS_WIDGET, undefined);
 		if (task.paused) {
 			note(pi, {
 				title: "Figure task paused",

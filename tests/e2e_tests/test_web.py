@@ -218,6 +218,71 @@ def test_drawn_candidates_fill_the_strip_and_the_hero(page, live: Live) -> None:
     )
 
 
+@pytest.mark.parametrize("scenario", [_at_spec])
+def test_the_current_stage_reads_like_the_others(page, live: Live) -> None:
+    """The current stage is marked, not shrunk: the live line's style must not
+    reach the stage's own row."""
+    page.goto(live.url)
+    sync_api.expect(page.locator("#board-timeline li")).to_have_count(5)
+    size = "e => getComputedStyle(e).fontSize"
+    now = page.locator("#board-timeline li.now .label").evaluate(size)
+    ahead = page.locator("#board-timeline li.pending .label").first.evaluate(size)
+    assert now == ahead
+
+
+def _drawn(settings: Settings, names: list[str], drawing: list[str]) -> dict:
+    candidates = _fig(settings) / "blueprint" / "candidates"
+    candidates.mkdir(parents=True, exist_ok=True)
+    slots = []
+    for name in names:
+        (candidates / f"{name}.png").write_bytes(PNG)
+        slots.append({"name": name, "model": "m1", "state": "drawn",
+                      "image": f"blueprint/candidates/{name}.png"})  # fmt: skip
+    slots += [{"name": name, "model": "m1", "state": "drawing"} for name in drawing]
+    total = len(slots)
+    return _snapshot(pack=str(_fig(settings)), stages=_stages("blueprint"),
+                     drawing={"what": "blueprint", "total": total, "models": ["m1"],
+                              "candidates": slots})  # fmt: skip
+
+
+def _two_drawn_then_three(settings: Settings) -> dict:
+    return {
+        "start": [_drawn(settings, ["c1", "c2"], ["c3"])],
+        "prompt": [_drawn(settings, ["c1", "c2", "c3"], [])],
+    }
+
+
+@pytest.mark.parametrize("scenario", [_two_drawn_then_three])
+def test_the_hero_follows_the_newest_candidate_after_a_preview(
+    page, live: Live
+) -> None:
+    page.goto(live.url)
+    hero = page.locator("#board-hero img")
+    sync_api.expect(hero).to_have_attribute("src", re.compile(r"c2\.png$"))
+    page.locator("#board-strip [data-name=c1]").hover()
+    sync_api.expect(hero).to_have_attribute("src", re.compile(r"c1\.png$"))
+    page.fill("#input", "next")  # the fake pi answers a prompt with c3 drawn
+    page.press("#input", "Enter")
+    sync_api.expect(hero).to_have_attribute("src", re.compile(r"c3\.png$"))
+
+
+def _drawn_and_a_text_question(settings: Settings) -> dict:
+    return {"start": [
+        _drawn(settings, ["c1", "c2"], []),
+        {"type": "extension_ui_request", "id": "ui-9", "method": "select",
+         "title": "Keep the legend?", "options": ["Yes", "No"]},
+    ]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_drawn_and_a_text_question])
+def test_answering_a_question_leaves_the_strip_usable(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#dialog button", has_text="Yes").click()
+    sync_api.expect(page.locator("#dialog")).to_be_hidden()
+    sync_api.expect(page.locator("#board-strip [data-name=c1]")).to_be_enabled()
+    sync_api.expect(page.locator("#board-strip [data-name=c2]")).to_be_enabled()
+
+
 def _picture_at_blueprint(settings: Settings) -> dict:
     question = _picture_question(settings)
     at = _snapshot(pack=str(_fig(settings)), stages=_stages("blueprint"), waiting=True)

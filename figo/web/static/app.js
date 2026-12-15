@@ -449,7 +449,7 @@ function questionView(dialog) {
       hero: { src: fileUrl(path), caption: recommended ? `${label}, recommended` : label },
       make: () => el("button", {
         type: "button",
-        class: `thumb${recommended ? " recommended" : ""}`,
+        class: `thumb ask${recommended ? " recommended" : ""}`,
         "data-name": label,
         title: `Choose ${label}`,
         "aria-label": `Choose ${label}`,
@@ -597,7 +597,8 @@ function drawStrip(items) {
   } else {
     put(strip, nodes);
   }
-  if (board.pick && !items.some((item) => item.key === board.pick)) board.pick = null;
+  // A new picture (or slot) takes the hero back from a preview.
+  board.pick = null;
 }
 
 function drawHero() {
@@ -645,7 +646,8 @@ function picturesOf(dialog) {
 async function answer(reply) {
   const id = page.dialog?.id;
   if (!id) return;
-  for (const button of document.querySelectorAll("#dialog button, #board-ask button, #board-strip button, #board-options button")) {
+  // Only the open question's own controls: the board's other thumbnails stay usable.
+  for (const button of document.querySelectorAll("#dialog button, #board-ask button, #board-strip button.ask, #board-options button")) {
     button.disabled = true;
   }
   try {
