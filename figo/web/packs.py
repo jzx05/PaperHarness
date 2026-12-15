@@ -223,3 +223,79 @@ def safe_file(root: Path, rel: str) -> Path:
 def report(fig: Path) -> str:
     path = fig / "report.md"
     return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+#: Picture files a stage may show.
+PICTURES = (".png", ".jpg", ".jpeg", ".webp")
+#: How much of an idea the board shows while the paper is prepared.
+IDEA_CHARS = 600
+
+
+def figure_id(root: Path, pack: str) -> str | None:
+    """``"<project>/<figure>"`` for a figure pack under ``root/paper`` that
+    has its ``pack.json``; ``None`` for anything else (an edit or poster
+    pack, a pack not written yet, a path outside the packs)."""
+    if not pack:
+        return None
+    path = Path(pack)
+    try:
+        parts = path.resolve().relative_to((root / "paper").resolve()).parts
+    except ValueError:
+        return None
+    if len(parts) != 3 or parts[1] != "figures" or not (path / "pack.json").is_file():
+        return None
+    return f"{parts[0]}/{parts[2]}"
+
+
+def _pictures(folder: Path, *, by_time: bool = False) -> list[Path]:
+    if not folder.is_dir():
+        return []
+    found = [
+        p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in PICTURES
+    ]
+    return sorted(
+        found, key=lambda p: (p.stat().st_mtime, p.name) if by_time else p.name
+    )
+
+
+def stage_assets(fig: Path, stage: str) -> dict[str, Any]:
+    """What a run's stage has made so far, for the page's board: picture
+    paths (absolute, for the packs-wide file route; the newest last) and a
+    text when the stage makes words rather than pictures.
+
+    ``prepare`` shows the paper's pages or its own figures, or the idea's
+    first lines; ``spec`` the figures of other papers the agent opened and
+    the brief; ``style`` the exemplar sets; ``references`` the picked ones;
+    ``blueprint`` the candidates as drawn; ``deliver`` the chosen blueprint.
+    """
+    project = fig.parent.parent
+    images: list[Path] = []
+    text = None
+    if stage == "prepare":
+        extracted = project / "extracted"
+        images = _pictures(extracted / "pages") or _pictures(extracted / "figures")
+        if not images:
+            idea = next(
+                (
+                    p
+                    for p in sorted((project / "input").glob("*"))
+                    if p.suffix in (".md", ".txt")
+                ),
+                None,
+            )
+            text = idea.read_text(encoding="utf-8")[:IDEA_CHARS] if idea else None
+    elif stage == "spec":
+        images = _pictures(fig / "notes" / "web", by_time=True)
+        brief = fig / "notes" / "brief.md"
+        text = brief.read_text(encoding="utf-8") if brief.is_file() else None
+    elif stage == "style":
+        images = [p for p in _pictures(fig / "exemplars") if p.name.startswith("set-")]
+    elif stage == "references":
+        records = _json(fig / "exemplars" / "exemplars.json") or []
+        images = [fig / "exemplars" / r["reference"] for r in records
+                  if isinstance(r, dict) and r.get("reference")]  # fmt: skip
+    elif stage == "blueprint":
+        images = _pictures(fig / "blueprint" / "candidates", by_time=True)
+    elif stage == "deliver":
+        images = [p for p in [fig / "blueprint" / "blueprint.png"] if p.is_file()]
+    return {"images": [str(p) for p in images], "text": text}

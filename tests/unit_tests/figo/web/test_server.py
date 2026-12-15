@@ -336,3 +336,29 @@ def test_pack_files_cannot_run_scripts_on_this_origin(app) -> None:
         assert reply.status_code == 200
         assert reply.headers["content-security-policy"] == "sandbox"
         assert reply.headers["x-content-type-options"] == "nosniff"
+
+
+def test_progress_assets_never_fail_for_other_packs(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    for pack in (str(settings.packs / "edit" / "e1"), "", "/etc"):
+        reply = client.get(
+            "/api/progress/assets", params={"pack": pack, "stage": "spec"}
+        )
+        assert reply.status_code == 200, pack
+        assert reply.json() == {"figure": None, "images": [], "text": None}
+
+
+def test_progress_assets_are_served_by_the_file_route(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    fig = settings.packs / "paper" / "科研" / "figures" / "fig-method"
+    (fig / "notes" / "web").mkdir(parents=True)
+    (fig / "pack.json").write_text("{}", encoding="utf-8")
+    (fig / "notes" / "web" / "a.png").write_bytes(b"png")
+    reply = client.get(
+        "/api/progress/assets", params={"pack": str(fig), "stage": "spec"}
+    )
+    assert reply.json()["figure"] == "科研/fig-method"
+    (image,) = reply.json()["images"]
+    assert client.get("/api/file", params={"path": image}).content == b"png"
