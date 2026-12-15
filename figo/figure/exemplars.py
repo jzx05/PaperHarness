@@ -79,12 +79,6 @@ PICKED_LOOK = (
     "styles, its typefaces, and how it fills regions and parts. Color the data "
     "marks (cells, bars, vectors) the way it does."
 )
-#: The analysis names that figure's own parts to say where a color or a line
-#: goes; this keeps them out of the drawing.
-PICKED_INTRO = (
-    "How the attached figure looks. Its own parts are named only to show where "
-    "each color and line goes; draw none of them."
-)
 #: The sections of a library analysis that describe the look; Composition and
 #: Visual vocabulary describe that figure's layout and parts, and stay out.
 LOOK_SECTIONS = ("Palette", "Text", "Arrows", "Depth and finish")
@@ -234,7 +228,7 @@ def _picked_lines(analysis: str) -> tuple[str, ...]:
     sections = look_sections(analysis)
     if not sections:
         return (PICKED_LOOK,)
-    return (PICKED_LOOK, PICKED_INTRO, *(f"{h}: {t}" for h, t in sections))
+    return (PICKED_LOOK, *(f"{h}: {t}" for h, t in sections))
 
 
 #: One section of a judge's analysis: ``**Palette**: ...``, sometimes
