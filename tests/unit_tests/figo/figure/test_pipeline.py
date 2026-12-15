@@ -102,6 +102,31 @@ def test_stop_after_spec_then_resume_with_the_users_edits(tmp_path: Path, cli) -
     assert exited.value.code == 2
 
 
+def test_stop_after_candidates_then_pick_without_drawing_again(
+    tmp_path: Path, cli, monkeypatch
+) -> None:
+    from figo.figure import pipeline
+
+    root = tmp_path / "pack"
+    status, out = cli(
+        SCRIPT, "new", TOY_PAPER, "--pack", root, "--no-ask", "--stop-after-candidates",
+    )  # fmt: skip
+    assert status == 0 and out["status"] == "spec_ready"
+    pack = Pack.open(root)
+    drawn = [c["name"] for c in pack.blueprint["candidates"] if c.get("image")]
+    assert drawn and pack.chosen is None and not pack.blueprint_path.exists()
+
+    # The pick comes later; the candidates are not drawn again for it.
+    def redraw(*args, **kwargs):
+        raise AssertionError("the candidates were drawn again")
+
+    monkeypatch.setattr(pipeline, "make_candidates", redraw)
+    status, out = cli(None, "resume", root)
+    assert status == 0 and out["status"] == "blueprint_ready"
+    pack = Pack.open(root)
+    assert pack.chosen in drawn and pack.blueprint_path.is_file()
+
+
 def test_a_spec_the_user_gives_skips_the_spec_session(tmp_path: Path, cli) -> None:
     root = tmp_path / "pack"
     status, _ = cli(
@@ -264,6 +289,9 @@ def test_the_plan_names_the_stages_and_what_a_resumed_pack_has(monkeypatch) -> N
         [],
     )
     assert pipeline._stages(fresh, images, True, False)[0] == ["prepare", "spec"]
+    assert pipeline._stages(fresh, images, False, False, True)[0] == [
+        "prepare", "spec", "style", "blueprint",
+    ]  # fmt: skip
     # A frozen spec, a library with nothing to choose from: only the blueprint is left.
     specced = SimpleNamespace(spec_frozen=True, chosen=None)
     assert pipeline._stages(specced, images, False, False)[1] == ["spec", "style"]

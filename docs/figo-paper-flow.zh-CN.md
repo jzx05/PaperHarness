@@ -26,9 +26,9 @@ flowchart TD
     E -.->|之后由用户运行| F["/figo-edit <project>: reconstruct → 可编辑 SVG"]
 ```
 
-`pipeline.run(pack, agent, renderer, stop_after_spec, stop_after_style, events, images)` 按顺序执行：准备、spec 会话、style 会话（可选）、每个方向选参考图、`make_blueprint`、`deliver_blueprint`。阶段事件是 `prepare, spec, style, blueprint, deliver`。paper 线没有 draw 会话。
+`pipeline.run(pack, agent, renderer, stop_after_spec, stop_after_style, stop_after_candidates, events, images)` 按顺序执行：准备、spec 会话、style 会话（可选）、每个方向选参考图、`make_blueprint`、`deliver_blueprint`。阶段事件是 `prepare, spec, style, blueprint, deliver`。paper 线没有 draw 会话。
 
-`run` 在 spec 没冻结、`stop_after_spec`、style 未集齐每个方向、`stop_after_style` 或没有选出蓝本时提前返回；其余情况在 `deliver_blueprint` 后返回 `blueprint_ready`。
+`run` 在 spec 没冻结、`stop_after_spec`、style 未集齐每个方向、`stop_after_style`、`stop_after_candidates`（候选图画完就停，下次运行直接让人选，不重画）或没有选出蓝本时提前返回；其余情况在 `deliver_blueprint` 后返回 `blueprint_ready`。
 
 两个 agent 会话（spec、style）各是一次 `run_session`（`figo/session/runner.py`），在 pi 里各占一个 pi 会话，每次的提示词、工具清单和转录写进 `.figo/runs/<时间>-<phase>/`。blueprint 和交付是 harness 自己做的，没有 agent。`spec` 和 `style` 的 `finish` 不是成功标准：spec 要冻结，style 要覆盖每个方向；蓝本要由用户选定或按推荐选出。
 

@@ -26,9 +26,9 @@ flowchart TD
     E -.->|run by the user afterwards| F["/figo-edit <project>: reconstruct → editable SVG"]
 ```
 
-`pipeline.run(pack, agent, renderer, stop_after_spec, stop_after_style, events, images)` runs in order: prepare, the spec session, the style session (optional), the reference-image choice for each direction, `make_blueprint`, `deliver_blueprint`. The stage events are `prepare, spec, style, blueprint, deliver`. The paper route has no draw session.
+`pipeline.run(pack, agent, renderer, stop_after_spec, stop_after_style, stop_after_candidates, events, images)` runs in order: prepare, the spec session, the style session (optional), the reference-image choice for each direction, `make_blueprint`, `deliver_blueprint`. The stage events are `prepare, spec, style, blueprint, deliver`. The paper route has no draw session.
 
-`run` returns early when the spec is not frozen, on `stop_after_spec`, when the style is not complete for every direction, on `stop_after_style`, or when no blueprint was chosen; otherwise it returns `blueprint_ready` after `deliver_blueprint`.
+`run` returns early when the spec is not frozen, on `stop_after_spec`, when the style is not complete for every direction, on `stop_after_style`, on `stop_after_candidates` once the candidates are drawn (the next run asks for the pick without drawing them again), or when no blueprint was chosen; otherwise it returns `blueprint_ready` after `deliver_blueprint`.
 
 The two agent sessions (spec, style) are each one `run_session` (`figo/session/runner.py`) and each takes one pi session in pi, with its prompt, tool list and transcript written to `.figo/runs/<time>-<phase>/`. The blueprint and the delivery are done by the harness, with no agent. `finish` in `spec` and `style` is not the success criterion: the spec must be frozen, the style must cover every direction, and the blueprint must be chosen by the user or picked by recommendation.
 

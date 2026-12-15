@@ -347,6 +347,7 @@ def run(
     renderer: Renderer,
     stop_after_spec: bool = False,
     stop_after_style: bool = False,
+    stop_after_candidates: bool = False,
     events: Emit | None = None,
     images: ImageSettings | None = None,
 ) -> str:
@@ -354,7 +355,9 @@ def run(
 
     The run stops early at ``new`` when the spec session ends without a frozen
     spec, and at ``spec_ready`` with ``stop_after_spec``, when the style
-    session ends without every direction's set, or with ``stop_after_style``.
+    session ends without every direction's set, with ``stop_after_style``, or
+    with ``stop_after_candidates`` once the candidates are drawn: the next run
+    asks for the pick without drawing them again.
 
     Args:
         images: The image models; read from ``config.toml`` when omitted.
@@ -371,7 +374,8 @@ def run(
         )
     # A missing or broken image configuration fails before any paid session.
     images = images or ImageSettings.from_config()
-    plan(events, *_stages(pack, images, stop_after_spec, stop_after_style))
+    stops = (stop_after_spec, stop_after_style, stop_after_candidates)
+    plan(events, *_stages(pack, images, *stops))
     enter(events, "prepare")
     if pack.spec_frozen:
         adopt_user_spec(pack)
@@ -399,6 +403,9 @@ def run(
         choose_references(pack, agent.asker, events)
     if pack.chosen is None:
         enter(events, "blueprint")
+        if stop_after_candidates:
+            draw_candidates(pack, spec, images, events=events)
+            return pack.status
         make_blueprint(pack, spec, images, agent.asker, events=events)
         leave(events, "blueprint")
     enter(events, "deliver")
@@ -411,7 +418,11 @@ def run(
 
 
 def _stages(
-    pack: Pack, images: ImageSettings, stop_after_spec: bool, stop_after_style: bool
+    pack: Pack,
+    images: ImageSettings,
+    stop_after_spec: bool,
+    stop_after_style: bool,
+    stop_after_candidates: bool = False,
 ) -> tuple[list[str], list[str]]:
     """The stages :func:`run` goes through, and those the pack already has. A
     spec the user edited since may discard some; the run then enters them again."""
@@ -420,6 +431,8 @@ def _stages(
         stages = stages[:2]
     elif stop_after_style:
         stages = stages[:3]
+    elif stop_after_candidates:
+        stages = stages[:4]
     done = ["spec"] if pack.spec_frozen else []
     if pack.chosen is not None:
         done += ["style", "blueprint"]
@@ -592,14 +605,29 @@ def make_blueprint(
     Raises:
         BlueprintError: If no candidate could be drawn.
     """
-    if not any(c.get("image") for c in pack.blueprint.get("candidates", [])):
-        make_candidates(pack, spec, images, events=events)
-    if events is not None:
-        events("candidates", {"candidates": pack.blueprint["candidates"]})
+    draw_candidates(pack, spec, images, events=events)
     chosen = choose_blueprint(pack, spec, images, asker)
     if events is not None:
         events("blueprint", {"chosen": chosen["name"], "image": chosen["image"]})
     return chosen
+
+
+def draw_candidates(
+    pack: Pack,
+    spec: FigureSpec,
+    images: ImageSettings,
+    *,
+    events: Emit | None = None,
+) -> None:
+    """Draw the candidates, unless a previous run did, and show them.
+
+    Raises:
+        BlueprintError: If no candidate could be drawn.
+    """
+    if not any(c.get("image") for c in pack.blueprint.get("candidates", [])):
+        make_candidates(pack, spec, images, events=events)
+    if events is not None:
+        events("candidates", {"candidates": pack.blueprint["candidates"]})
 
 
 # ---------------------------------------------------------------------------
