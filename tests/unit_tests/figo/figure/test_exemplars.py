@@ -184,7 +184,12 @@ def test_each_direction_sends_its_own_contract_and_reference(
     assert "Palette: Stage cards in figure 2 are mint (#C1E3D0)." in prompt
     for section in ("Text: Bold", "Arrows: Thin", "Depth and finish: Pale"):
         assert section in prompt
-    assert "Color the data marks" in prompt and "draw none of them" in prompt
+    assert "Color the data marks" in prompt
+    # The look sections follow the LOOK paragraph directly, with no preamble.
+    assert (
+        "draw none of them" not in prompt
+        and "How the attached figure looks" not in prompt
+    )
     assert "COMPOSITION-ONLY" not in prompt and "VOCABULARY-ONLY" not in prompt
     assert "shared by" not in prompt and "#dbe8f7" not in prompt
     assert "For this figure" not in prompt  # the prompt says what is drawn
