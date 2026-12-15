@@ -346,6 +346,16 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
 
     # -- packs --------------------------------------------------------------
 
+    @app.get("/api/progress/assets")
+    def progress_assets(pack: str = "", stage: str = "") -> dict:
+        """The pictures and text a running stage made so far, for the board.
+        A pack that is not a figure pack under the packs (edit, poster, not
+        written yet) has none: an empty answer, never an error."""
+        figure_id = packs.figure_id(settings.packs, pack)
+        if figure_id is None:
+            return {"figure": None, "images": [], "text": None}
+        return {"figure": figure_id, **packs.stage_assets(figure(figure_id), stage)}
+
     @app.get("/api/projects")
     def projects() -> list:
         return packs.projects(settings.packs)

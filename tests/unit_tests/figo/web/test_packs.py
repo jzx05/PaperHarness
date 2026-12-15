@@ -132,3 +132,70 @@ def test_the_report_is_read_or_empty(root: Path) -> None:
     assert packs.report(fig) == ""
     _write(fig / "report.md", "# The blueprint")
     assert packs.report(fig) == "# The blueprint"
+
+
+def test_a_pack_path_names_its_figure(root: Path, tmp_path: Path) -> None:
+    fig = root / "paper" / "proj" / "figures" / "fig-method"
+    assert packs.figure_id(root, str(fig)) == "proj/fig-method"
+    assert packs.figure_id(root, str(fig) + "/") == "proj/fig-method"
+    edit = root / "edit" / "e1"
+    _write(edit / "edit.json", {})
+    assert packs.figure_id(root, str(edit)) is None
+    assert packs.figure_id(root, str(fig / ".." / ".." / ".." / "proj")) is None
+    bare = root / "paper" / "proj" / "figures" / "fig-new"
+    bare.mkdir(parents=True)
+    assert packs.figure_id(root, str(bare)) is None  # pack.json not written yet
+    assert packs.figure_id(root, "") is None
+
+
+def _touch(path: Path, mtime: float) -> None:
+    import os
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"png")
+    os.utime(path, (mtime, mtime))
+
+
+def test_each_stage_lists_its_pictures(root: Path) -> None:
+    project = root / "paper" / "proj"
+    fig = project / "figures" / "fig-method"
+    (fig / "extracted").symlink_to(Path("..") / ".." / "extracted")
+    for n in (2, 1):
+        _touch(project / "extracted" / "pages" / f"p{n}.png", 100 + n)
+    _touch(fig / "notes" / "web" / "b.png", 300)
+    _touch(fig / "notes" / "web" / "a.jpg", 200)
+    _write(fig / "notes" / "brief.md", "# Brief\n\n- Show the loop.")
+    _touch(fig / "exemplars" / "set-1-2.png", 1)
+    _touch(fig / "exemplars" / "set-1-1.png", 1)
+    _write(fig / "exemplars" / "exemplars.json",
+           [{"direction": 1, "reference": "set-1-2.png"}, {"direction": 2, "reference": None}])  # fmt: skip
+    _touch(fig / "blueprint" / "candidates" / "c1.png", 400)
+    _touch(fig / "blueprint" / "candidates" / "c2.png", 500)
+    _touch(fig / "blueprint" / "blueprint.png", 600)
+
+    def names(stage: str) -> list[str]:
+        found = packs.stage_assets(fig, stage)["images"]
+        assert all(Path(p).is_absolute() for p in found)
+        return [Path(p).name for p in found]
+
+    assert names("prepare") == ["p1.png", "p2.png"]
+    assert names("spec") == ["a.jpg", "b.png"]  # oldest first: the newest is last
+    assert packs.stage_assets(fig, "spec")["text"] == "# Brief\n\n- Show the loop."
+    assert names("style") == ["set-1-1.png", "set-1-2.png"]
+    assert names("references") == ["set-1-2.png"]
+    assert names("blueprint") == ["c1.png", "c2.png"]
+    assert names("deliver") == ["blueprint.png"]
+    assert packs.stage_assets(fig, "nonsense") == {"images": [], "text": None}
+
+
+def test_an_idea_shows_its_first_lines(root: Path) -> None:
+    project = root / "paper" / "proj"
+    fig = project / "figures" / "fig-method"
+    _write(
+        project / "input" / "科研 idea.md",
+        "# TinyLoop\n\nA planner and a critic." + "x" * 2000,
+    )
+    found = packs.stage_assets(fig, "prepare")
+    assert found["images"] == []
+    assert found["text"].startswith("# TinyLoop\n\nA planner and a critic.")
+    assert len(found["text"]) <= 600
