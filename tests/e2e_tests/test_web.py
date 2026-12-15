@@ -419,6 +419,117 @@ def test_the_model_menu_switches_pi_s_model(page, live: Live) -> None:
     )
 
 
+# -- the command palette ------------------------------------------------------
+
+COMMANDS = {"commands": [
+    {"name": "figo-paper", "description": "Make a method figure from a paper", "source": "extension"},
+    {"name": "figo-stop", "description": "Stop the running figure task", "source": "extension"},
+    {"name": "figo-library", "description": "The exemplar library", "source": "extension"},
+    {"name": "skill:figure-brief", "description": "Plan a figure", "source": "skill"},
+]}  # fmt: skip
+
+
+def _commands(_settings: Settings) -> dict:
+    return {
+        "start": [{"type": "entry_appended", "entry": {"type": "custom",
+                   "customType": "figo-note", "data": {"title": "Earlier note"}}}],
+        "data:get_commands": COMMANDS,
+        "data:new_session": {"cancelled": False},
+    }  # fmt: skip
+
+
+def _names(page) -> list[str]:
+    return page.locator("#command-menu [role=option] .cmd").all_inner_texts()
+
+
+@pytest.mark.parametrize("scenario", [_commands])
+def test_slash_opens_the_command_menu(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#input").click()
+    page.keyboard.type("/")
+    menu = page.locator("#command-menu")
+    sync_api.expect(menu).to_be_visible()
+    sync_api.expect(page.locator("#input")).to_have_attribute("aria-expanded", "true")
+    names = _names(page)
+    assert {"/figo-paper", "/skill:figure-brief", "/new", "/compact"} <= set(names)
+    page.keyboard.type("fig")
+    sync_api.expect(menu.locator("[role=option]")).to_have_count(4)
+    names = _names(page)
+    assert names[0].startswith("/figo-") and "/new" not in names
+    # The typed letters stand out in each name.
+    assert menu.locator("[role=option] .cmd b").first.inner_text() == "fig"
+
+
+@pytest.mark.parametrize("scenario", [_commands])
+def test_keys_move_and_complete(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#input").click()
+    page.keyboard.type("/figo")
+    options = page.locator("#command-menu [role=option]")
+    sync_api.expect(options).to_have_count(3)
+    sync_api.expect(options.nth(0)).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("ArrowDown")
+    sync_api.expect(options.nth(1)).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("ArrowUp")  # wraps to the last
+    sync_api.expect(options.nth(2)).to_have_attribute("aria-selected", "true")
+    chosen = options.nth(2).locator(".cmd").inner_text()
+    page.keyboard.press("Tab")
+    sync_api.expect(page.locator("#input")).to_have_value(f"{chosen} ")
+    sync_api.expect(page.locator("#command-menu")).to_be_hidden()
+    page.locator("#input").fill("")
+    page.keyboard.type("/")
+    sync_api.expect(page.locator("#command-menu")).to_be_visible()
+    page.keyboard.press("Escape")
+    sync_api.expect(page.locator("#command-menu")).to_be_hidden()
+    sync_api.expect(page.locator("#input")).to_have_value("/")
+
+
+@pytest.mark.parametrize("scenario", [_commands])
+def test_enter_runs_a_complete_command(page, live: Live) -> None:
+    page.goto(live.url)
+    sync_api.expect(page.locator(".note")).to_have_count(1)
+    page.locator("#input").click()
+    page.keyboard.type("/new")
+    sync_api.expect(page.locator("#command-menu")).to_be_visible()
+    page.keyboard.press("Enter")
+    deadline = time.monotonic() + 5
+    while not live.commands("new_session") and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert live.commands("new_session") and not live.commands("prompt")
+    sync_api.expect(page.locator(".note")).to_have_count(0)  # the transcript cleared
+    sync_api.expect(page.locator("#input")).to_have_value("")
+
+
+@pytest.mark.parametrize("scenario", [_commands])
+def test_text_with_arguments_closes_the_menu(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#input").click()
+    page.keyboard.type("/figo-paper 2401.01234")
+    sync_api.expect(page.locator("#command-menu")).to_be_hidden()
+    page.keyboard.press("Enter")
+    deadline = time.monotonic() + 5
+    while not live.commands("prompt") and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert [c["message"] for c in live.commands("prompt")] == ["/figo-paper 2401.01234"]
+
+
+@pytest.mark.parametrize("scenario", [_commands])
+def test_ctrl_k_opens_the_menu_from_anywhere(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator(".brand").click()
+    page.keyboard.press("Control+k")
+    sync_api.expect(page.locator("#input")).to_be_focused()
+    sync_api.expect(page.locator("#input")).to_have_value("/")
+    sync_api.expect(page.locator("#command-menu")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.locator(".brand").click()
+    page.locator("#input").fill("")
+    page.locator(".brand").click()
+    page.keyboard.press("/")
+    sync_api.expect(page.locator("#command-menu")).to_be_visible()
+
+
 # -- the real pi -------------------------------------------------------------
 
 ROOT = Path(__file__).resolve().parents[2]

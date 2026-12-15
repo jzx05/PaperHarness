@@ -71,11 +71,21 @@
       </div>
     </section>
     <div id="transcript" class="transcript">
-      <p id="empty" class="empty">Start a figure on the left, or continue one. Questions, notes, and every tool call show up here.</p>
+      <p id="empty" class="empty">Start a figure on the left, or continue one. Questions, notes, and every tool call show up here. Type / for commands.</p>
     </div>
     <form id="dialog" class="dialog" hidden aria-live="assertive"></form>
     <form id="composer" class="composer">
-      <textarea id="input" rows="2" placeholder="Message the agent. Enter sends, Shift+Enter starts a new line."></textarea>
+      <div id="command-menu" class="palette" role="listbox" aria-label="Commands" hidden>
+        <div class="palette-list"></div>
+        <div class="palette-keys" aria-hidden="true">
+          <span><kbd>↑</kbd><kbd>↓</kbd> Move</span>
+          <span><kbd>Tab</kbd> Complete</span>
+          <span><kbd>Enter</kbd> Run</span>
+          <span><kbd>Esc</kbd> Close</span>
+        </div>
+      </div>
+      <textarea id="input" rows="2" role="combobox" aria-autocomplete="list" aria-controls="command-menu" aria-expanded="false"
+        placeholder="Message the agent, or type / for commands. Enter sends, Shift+Enter starts a new line."></textarea>
       <div class="composer-actions">
         <button class="primary" type="submit">Send</button>
         <button id="stop" class="danger" type="button" title="Stop the run; the pack is kept">Stop</button>
