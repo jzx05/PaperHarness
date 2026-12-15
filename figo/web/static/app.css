@@ -311,7 +311,7 @@ textarea { resize: vertical; }
 .timeline li.now .label { font-weight: 600; }
 .timeline .time { flex-shrink: 0; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .timeline li.now .time { color: var(--blue); }
-.now {
+.live {
   margin: 2px 0 0;
   color: var(--ink-2);
   font-size: 12.5px;
@@ -322,9 +322,9 @@ textarea { resize: vertical; }
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.board-side > .now { margin: 0 0 8px 22px; }
-.now.waiting { color: var(--blue); }
-.now.stopping { color: var(--warning); }
+.board-side > .live { margin: 0 0 8px 22px; }
+.live.waiting { color: var(--blue); }
+.live.stopping { color: var(--warning); }
 .clock {
   display: flex;
   align-items: baseline;
