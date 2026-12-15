@@ -183,22 +183,52 @@ def test_history_is_bounded(tmp_path: Path) -> None:
         relay.stop()
 
 
-def test_status_and_widget_text_lose_terminal_colors(tmp_path: Path) -> None:
+def test_status_and_widgets_live_in_the_state_without_colors(tmp_path: Path) -> None:
     colored = "\x1b[38;5;3m⏵⏵ auto mode\x1b[39m"
+    ticks = [
+        {
+            "type": "extension_ui_request",
+            "id": f"s{i}",
+            "method": "setStatus",
+            "statusKey": "figo-run",
+            "statusText": f"figo · spec · {i}s",
+        }
+        for i in range(5)
+    ]
     relay = _relay(tmp_path, {"start": [
-        {"type": "extension_ui_request", "id": "s", "method": "setStatus",
+        *ticks,
+        {"type": "extension_ui_request", "id": "m", "method": "setStatus",
          "statusKey": "figo-mode", "statusText": colored},
         {"type": "extension_ui_request", "id": "w", "method": "setWidget",
          "widgetKey": "figo", "widgetLines": [colored]},
+        note(title="last"),
     ]})  # fmt: skip
     try:
         deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and len(relay.state()["history"]) < 2:
+        while time.monotonic() < deadline and not relay.state()["history"]:
             time.sleep(0.05)
         state = relay.state()
-        assert state["status"] == {"figo-mode": "⏵⏵ auto mode"}
-        (widget,) = [h for h in state["history"] if h["kind"] == "widget"]
-        assert widget["lines"] == ["⏵⏵ auto mode"]
+        assert state["status"] == {
+            "figo-run": "figo · spec · 4s",
+            "figo-mode": "⏵⏵ auto mode",
+        }
+        assert state["widgets"] == {"figo": ["⏵⏵ auto mode"]}
+        # The status line ticks every second during a run: kept in the
+        # history, ten minutes of ticks would push every note out of it.
+        assert [h["kind"] for h in state["history"]] == ["note"]
+    finally:
+        relay.stop()
+
+
+def test_a_request_returns_pi_s_response(tmp_path: Path) -> None:
+    models = [{"provider": "deepseek", "id": "deepseek-v4-pro", "name": "DeepSeek"}]
+    relay = _relay(tmp_path, {"data:get_available_models": {"models": models},
+                              "fail:set_model": "Model not found"})  # fmt: skip
+    try:
+        reply = relay.request({"type": "get_available_models"})
+        assert reply["models"] == models
+        with pytest.raises(RuntimeError, match="Model not found"):
+            relay.request({"type": "set_model", "provider": "x", "modelId": "y"})
     finally:
         relay.stop()
 
@@ -222,5 +252,21 @@ def test_stream_deltas_reach_the_page_but_not_the_history(tmp_path: Path) -> Non
             if h["kind"] == "event"
         ]
         assert kept == ["message_end"]
+    finally:
+        relay.stop()
+
+
+def test_a_summary_note_stays_a_note(tmp_path: Path) -> None:
+    summary = note(
+        title="Run stopped", kind="summary", tone="error", facts=[["status", "x"]]
+    )
+    relay = _relay(tmp_path, {"start": [summary]})
+    try:
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not relay.state()["history"]:
+            time.sleep(0.05)
+        (item,) = relay.state()["history"]
+        assert item["kind"] == "note" and item["note_kind"] == "summary"
+        assert item["facts"] == [["status", "x"]]
     finally:
         relay.stop()

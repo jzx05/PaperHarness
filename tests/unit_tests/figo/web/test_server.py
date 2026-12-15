@@ -267,3 +267,41 @@ def test_a_note_s_picture_is_served_from_the_packs_or_uploads(
         "relative.png",
     ):
         assert client.get("/api/file", params={"path": bad}).status_code == 404, bad
+
+
+MODELS = [
+    {"provider": "deepseek", "id": "deepseek-v4-pro", "name": "DeepSeek V4 Pro"},
+    {"provider": "commonstack", "id": "openai/gpt-6.3-astra", "name": "GPT-6.3 Astra"},
+]
+
+
+@pytest.mark.parametrize("scenario", [{
+    "data:get_available_models": {"models": MODELS},
+    "data:get_state": {"model": MODELS[1], "isStreaming": False},
+}])  # fmt: skip
+def test_the_page_lists_and_switches_pi_s_model(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    listed = client.get("/api/models").json()
+    assert listed["current"] == "commonstack/openai/gpt-6.3-astra"
+    assert [m["ref"] for m in listed["models"]] == [
+        "deepseek/deepseek-v4-pro", "commonstack/openai/gpt-6.3-astra"]  # fmt: skip
+    reply = client.post(
+        "/api/model", json={"model": "commonstack/openai/gpt-6.3-astra"}
+    )
+    assert reply.status_code == 200
+    (sent,) = _sent(tmp_path, "set_model")
+    # The provider is the part before the first slash; a model id may hold more.
+    assert (sent["provider"], sent["modelId"]) == (
+        "commonstack",
+        "openai/gpt-6.3-astra",
+    )
+
+
+@pytest.mark.parametrize("scenario", [{"fail:set_model": "Model not found: x/y"}])
+def test_a_model_pi_refuses_is_400(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    reply = client.post("/api/model", json={"model": "x/y"})
+    assert reply.status_code == 400 and "Model not found" in reply.json()["error"]
+    assert client.post("/api/model", json={"model": "no-slash"}).status_code == 422

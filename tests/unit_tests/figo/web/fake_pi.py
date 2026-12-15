@@ -7,7 +7,8 @@ key exists, else ``"prompt"``), then a ``response`` carrying the command's
 ``id``, as pi does. An ``extension_ui_response`` gets no response record
 (pi's rpc.md: it "does not produce a normal command response"); the
 scenario's ``"answer"`` records follow it instead. ``"start"`` records are
-written once at startup. Every command it reads is appended to the file
+written once at startup. A response carries ``"data:<type>"`` as its data;
+``"fail:<type>"`` makes it a failure with that error. Every command it reads is appended to the file
 named by ``$FAKE_PI_LOG``, so a test can see what reached pi. A command of
 type ``"exit"`` makes it exit at once.
 """
@@ -44,8 +45,13 @@ def main() -> None:
             continue
         key = f"prompt:{command.get('message')}" if kind == "prompt" else kind
         write(scenario.get(key, scenario.get(kind, [])))
-        write([{"type": "response", "id": command.get("id"), "command": kind,
-                "success": True}])  # fmt: skip
+        response = {"type": "response", "id": command.get("id"), "command": kind,
+                    "success": True}  # fmt: skip
+        if f"data:{kind}" in scenario:
+            response["data"] = scenario[f"data:{kind}"]
+        if f"fail:{kind}" in scenario:
+            response.update(success=False, error=scenario[f"fail:{kind}"])
+        write([response])
 
 
 if __name__ == "__main__":
