@@ -34,6 +34,19 @@ test("a silent run turns into waiting, and an event clears it", () => {
 	assert.match(seen.at(-1)!, /spec/);
 });
 
+test("a step after a silence shows as itself, as an error must", () => {
+	let now = 0;
+	const seen: (string | undefined)[] = [];
+	const line = new StatusLine((text) => seen.push(text), () => now);
+	line.start("blueprint");
+	now = 40_000;
+	line.tick();
+	assert.match(seen.at(-1)!, /waiting on image model/);
+	// figo failed in RPC mode: the client reads "error" off the line.
+	line.step("error");
+	assert.equal(seen.at(-1), "figo · error · 40s · $0.00 · /figo-stop");
+});
+
 test("the snapshot carries the same waiting step as the line", () => {
 	let now = 0;
 	const line = new StatusLine(() => {}, () => now);

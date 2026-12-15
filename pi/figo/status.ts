@@ -63,10 +63,14 @@ export class StatusLine {
 		this.tick();
 	}
 
+	/** A new step is news: it shows as it is, not as "waiting on" after a
+	 * silence. A client reads the step off the line (``error`` when figo failed
+	 * in RPC mode), so it must not be masked. */
 	step(text: string): void {
 		if (!this.active) return;
 		this.state.step = text;
 		this.state.waiting = undefined;
+		this.state.lastEventAt = this.now();
 		this.tick();
 	}
 
