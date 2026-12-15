@@ -42,8 +42,9 @@ REFERENCE_PROMPT = (
     "of icons; "
     "never copy their content, labels, or text."
 )
-#: Looks the image system prompt excludes (``guides/image_system.md``: a white
-#: canvas, a flat finish, square corners, straight arrows). A
+#: Looks the image rules exclude (``guides/image_system.md``: a white canvas,
+#: a flat finish; ``guides/image_shapes.md``, unless a picture sets the look:
+#: square corners, straight arrows). A
 #: style contract or an image prompt that asks for one contradicts the rules
 #: the image model gets, so the style and spec sessions send it back. The patterns name the look, not a word that
 #: also names content: "gradients" alone is a training signal, "3D" alone may be
@@ -173,12 +174,13 @@ class StyleInputs:
         (``--ref`` or favorites), ``preferences.md``, or ``--style``."""
         return bool(self.images or self.preferences or self.note)
 
-    def lines(self) -> list[str]:
-        """The paragraphs the user prompt ends with."""
+    def lines(self, *, preferences: bool = True) -> list[str]:
+        """The paragraphs the user prompt ends with; ``preferences=False``
+        leaves the standing preferences out (a picked figure sets the look)."""
         lines = [REFERENCE_PROMPT] if self.images else []
         if self.preset is not None:
             lines.append(f"Style ({self.preset.title}): {self.preset.prompt}")
-        if self.preferences:
+        if self.preferences and preferences:
             lines.append(preferences_block(self.preferences))
         if self.note:
             lines.append(f"Style: {self.note}")

@@ -165,41 +165,79 @@ def test_each_direction_sends_its_own_contract_and_reference(
     assert [n for n, _ in calls[0]["references"]] == ["set-1-2.png"]
     assert [n for n, _ in calls[1]["references"]] == ["set-2-5.png"]
     prompt = calls[0]["prompt"]
-    assert (
-        "shared by 6 method figures" in prompt and "one of them is attached" in prompt
-    )
-    assert "- #dbe8f7: stage fills" in prompt
+    # The picked figure speaks for the look: the prompt points at it and names
+    # its measured colors, not what the whole set shares.
+    assert "look of the attached figure" in prompt
+    assert "fills #" in prompt and "lines and text #" in prompt
+    assert "shared by" not in prompt and "#dbe8f7" not in prompt
     assert "For this figure" not in prompt  # the prompt says what is drawn
-    assert "never their modules, labels, or text" in prompt
+    assert "never its modules, labels, or text" in prompt
     # The figures' own text and the evidence stay out of the request.
     assert SECRET not in prompt and "a/panels" not in prompt
-    # Without the user's own style, nothing overrides the shared one.
+    # Without the user's own style, nothing overrides the picked figure.
     assert "Where looks differ" not in prompt
     assert {r["exemplar"] for r in records} == {",".join(PANELS)}
 
 
-@pytest.mark.parametrize("own", ["reference", "preferences", "note"])
-def test_the_users_own_style_wins_over_the_shared_one(
+@pytest.mark.parametrize("own", ["reference", "note"])
+def test_the_users_own_style_wins_over_the_picked_figure(
     make_pack, tmp_path, fake_image_model, isolated_home, own
 ) -> None:
     pack = make_pack(DEMO_SPEC, style="thick outlines" if own == "note" else "")
     if own == "reference":
         pack.references_dir.mkdir(exist_ok=True)
         (pack.references_dir / "ref-1.png").write_bytes(PNG)
-    if own == "preferences":
-        (isolated_home / "preferences").mkdir(exist_ok=True)
-        (isolated_home / "preferences" / "preferences.md").write_text(
-            "Serif labels; thick dark outlines.", encoding="utf-8"
-        )
     tools = ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1)
     tools.induce_style([Induction(**_induction())])
     choose_references(pack, None)  # no asker: the recommended figure
     spec = load_spec(pack.spec_path)
     make_candidates(pack, spec, _settings())
     (call,) = fake_image_model
-    assert "Where looks differ, follow this order" in call["prompt"]
+    first = (
+        "the user's style note" if own == "note" else "the user's own reference images"
+    )
+    order = f"Where looks differ, follow this order: {first}, then the attached figure"
+    assert f"{order} from the library." in call["prompt"]
     assert call["prompt"].rstrip().endswith("the rules you were given.")
     assert [n for n, _ in call["references"]][-1] == "set-1-1.png"
+
+
+def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
+    make_pack, tmp_path, fake_image_model, isolated_home
+) -> None:
+    """With a reference picked, its colors and shapes win: the standing palette
+    and the house shapes (square corners, right-angle arrows) stay out. With
+    none picked, both stay, as before."""
+    (isolated_home / "preferences").mkdir(exist_ok=True)
+    (isolated_home / "preferences" / "preferences.md").write_text(
+        "PALETTE\n- Fills: #CAD7E5 #FBDDBF", encoding="utf-8"
+    )
+    picked = make_pack(DEMO_SPEC)
+    ExemplarTools(picked, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    choose_references(picked, Replies(0))
+    make_candidates(picked, load_spec(picked.spec_path), _settings())
+    (call,) = fake_image_model
+    assert "#CAD7E5" not in call["prompt"] and PREFERENCES_HEADING not in call["prompt"]
+    assert "look of the attached figure" in call["prompt"]
+    assert (
+        "square corners" not in call["system"] and "never a curve" not in call["system"]
+    )
+    assert "COMPOSITION" in call["system"]  # the rules every figure keeps
+    # No picture picked: the standing palette, the set's style, the house shapes.
+    none = make_pack(DEMO_SPEC)
+    ExemplarTools(none, _library(tmp_path), own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    choose_references(none, Replies(6))  # the last option: no reference image
+    make_candidates(none, load_spec(none.spec_path), _settings())
+    call = fake_image_model[1]
+    assert call["references"] == []
+    assert (
+        "#CAD7E5" in call["prompt"] and "shared by 6 method figures" in call["prompt"]
+    )
+    assert "square corners" in call["system"] and "never a curve" in call["system"]
 
 
 def test_screening_counts_text_the_spec_does_not_name() -> None:
@@ -374,7 +412,8 @@ def test_a_redraw_sends_the_reference_its_prompt_names(
     # One candidate: option 1 is "draw again", then the user takes the first.
     choose_blueprint(pack, spec, _settings(), Replies(1, 0))
     first, redraw = fake_image_model
-    assert "one of them is attached" in redraw["prompt"]
+    assert "look of the attached figure" in redraw["prompt"]
+    assert "square corners" not in redraw["system"]
     assert redraw["references"] == first["references"]
     assert [n for n, _ in redraw["references"]] == ["set-1-3.png"]
 
