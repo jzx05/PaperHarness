@@ -361,7 +361,9 @@ def make_candidates(
 ) -> list[dict[str, Any]]:
     """Draw every model x direction once, in parallel, and record them in ``pack.json``.
 
-    With ``events``, a ``drawing`` event announces the jobs and each candidate
+    A candidate an earlier call drew for the same model and direction is kept,
+    so a run whose relay dropped some requests draws only those again. With
+    ``events``, a ``drawing`` event announces the jobs and each candidate
     reports its progress (:func:`_draw`).
 
     Raises:
@@ -380,14 +382,25 @@ def make_candidates(
     style = style_inputs(pack)
     exemplars = exemplar_inputs(pack)
     jobs = [(m, d) for m in settings.models for d in range(settings.directions)]
-    logger.info("drawing %d candidate(s)", len(jobs))
+    drawn_before = {
+        c["name"]: c
+        for c in pack.blueprint.get("candidates") or []
+        if c.get("image") and (pack.root / c["image"]).is_file()
+    }
+    kept = {
+        name: record
+        for index, (model, direction) in enumerate(jobs, 1)
+        if (record := drawn_before.get(name := f"c{index}"))
+        and (record.get("model"), record.get("direction")) == (model.model, direction)
+    }
+    logger.info("drawing %d candidate(s), keeping %d", len(jobs) - len(kept), len(kept))
     if events is not None:
         models = sorted({model.model for model in settings.models})
-        events("drawing", {"total": len(jobs), "models": models})
+        events("drawing", {"total": len(jobs) - len(kept), "models": models})
     # Requests wait on the network for minutes, so they run side by side.
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-        futures = [
-            pool.submit(
+        futures = {
+            name: pool.submit(
                 _draw,
                 pack,
                 f"c{index}",
@@ -416,8 +429,12 @@ def make_candidates(
                 events=events,
             )
             for index, (model, direction) in enumerate(jobs, 1)
+            if (name := f"c{index}") not in kept
+        }
+        records = [
+            kept[name] if name in kept else futures[name].result()
+            for name in (f"c{index}" for index in range(1, len(jobs) + 1))
         ]
-        records = [future.result() for future in futures]
     pack.update(blueprint={"candidates": records, "chosen": None, "rounds": []})
     drawn = [record for record in records if record["image"]]
     if not drawn:

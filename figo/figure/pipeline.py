@@ -619,12 +619,13 @@ def draw_candidates(
     *,
     events: Emit | None = None,
 ) -> None:
-    """Draw the candidates, unless a previous run did, and show them.
+    """Draw the candidates a previous run did not, and show them all.
 
     Raises:
         BlueprintError: If no candidate could be drawn.
     """
-    if not any(c.get("image") for c in pack.blueprint.get("candidates", [])):
+    candidates = pack.blueprint.get("candidates") or []
+    if not candidates or not all(c.get("image") for c in candidates):
         make_candidates(pack, spec, images, events=events)
     if events is not None:
         events("candidates", {"candidates": pack.blueprint["candidates"]})
