@@ -123,7 +123,7 @@ pi（TUI，pi/figo/index.ts）                 figo（Python 子进程）
   - figo 在某个阶段中途意外退出时，扩展同时中断 agent 当前这一轮，免得它继续调用已经移除的工具。
 - **运行记录**：`result.json` 照常写，planner 记成 `pi`。`planner_stats` 里有模型（`provider/id`）、轮数、token 用量、花费和 pi 会话文件。对话全文在 pi 自己的会话文件里。
 - **阶段之外**：没有 agent 阶段在跑时，pi 是平常的 pi。任务还在进行的话，系统提示词末尾会附上任务状态（素材包、当前步骤、出图进度、等你回答的问题），所以问它"现在在干嘛"，它能如实回答。
-- **footer、运行条和标题**：扩展用 `ctx.ui.setFooter` 换掉 pi 的 footer，保留 pwd/会话、token/context、model/thinking 三行，去掉 git 分支；figo 在 footer 里只留模式，加上后台命令的最后一行。运行状态改放在输入框上方的两行运行条里：素材包（项目和这张图）、时长和花费、由 `plan` 事件画出的阶段链（`◉` 正在做、`◆` 等你决定、`■` 正在停，后面的阶段空心 `○`；没有 plan 或链太宽时用一行 `✓`/`●`/`○` 轨迹），以及正在画的候选。终端标题在运行中显示 `figo · 阶段 · 时长`，等你回答、暂停、出错各有自己的标题，空闲恢复 pi 的标题。RPC 模式没有 footer/标题，继续用 `setStatus`，e2e 靠它。
+- **footer、运行条和标题**：扩展用 `ctx.ui.setFooter` 换掉 pi 的 footer，保留 pwd/会话、token/context、model/thinking 三行，去掉 git 分支；figo 在 footer 里只留模式，加上后台命令的最后一行。运行状态改放在输入框上方的两行运行条里：素材包（项目和这张图）、时长和花费、由 `plan` 事件画出的阶段链（`◉` 正在做、`◆` 等你决定、`■` 正在停，后面的阶段空心 `○`；没有 plan 或链太宽时用一行 `✓`/`●`/`○` 轨迹），以及正在画的候选。终端标题在运行中显示 `figo · 阶段 · 时长`，等你回答、暂停、出错各有自己的标题，空闲恢复 pi 的标题。RPC 模式没有 footer/标题，继续用 `setStatus`，e2e 靠它；它不画运行条，而是把画图任务的进度写成一个 JSON 快照，放在小部件 `figo-progress` 里发出（`progress.ts`：各阶段和用时、当前这一行、时钟和花费、每个候选的状态、参考图、选中的蓝图），最多每 250 ms 一次，任务结束时清掉；`figo web` 把它画成绘图台（`docs/web.md`）。
 - **图片问题**：`ui.ts` 在 TUI 且问题带图时用 `PicturePicker`（`picker.ts`），只预览选中的候选；RPC、`reply=text` 和没有图的问题继续用 `select`/`input`，所以 e2e 不受影响。
 - **提示条**：figo 写进对话的每一行（回答、判定、运行汇总）都是一条提示，左侧竖线取结果的颜色，事实按对齐的标签/值排列；运行汇总以结果为标题，kind 是 `summary`。每次回答都留一行 `↳ ...`。
 - **工具行**：figo 的工具和 `figo_command` 都有 `renderCall`/`renderResult`，对话里显示“figo 正在读技能/确认 brief”这样的动作和结果首行，不显示原始参数 JSON。`/figo-ask` 的 note 头一行写明实际回答的模型；`FIGO_SIDE_MODEL` 指定但不可用时标 `fallback`。

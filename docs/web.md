@@ -33,13 +33,24 @@ who can reach the port still needs the token.
   `/figo-paper <input> [--aspect ...] [--style ...]`. While a task runs a new
   one is refused. *Continue this figure* sends `/figo-paper <figure folder>`,
   and the extension asks whether to continue the pack.
+- **Middle, on top: the drafting table.** While a figure task runs, the
+  run's stages on a timeline (done with their time, the current one marked
+  and timed, the rest ahead), what happens now under the current stage, and
+  the run's time and cost; beside them the newest picture of the stage as a
+  sheet, with the stage's other pictures in a strip under it: the paper's
+  pages, the figures the agent opened while researching and then the brief
+  as it is written, each direction's exemplars, the picked references, then
+  one slot per candidate (hatched while drawn, *retrying* after a failed
+  try, *failed* with its error once no try is left). Hovering a thumbnail
+  shows it on the sheet; clicking the sheet opens it full size. A question
+  with pictures is asked here: clicking a thumbnail answers with it, and the
+  extension's own options ("Type an answer…", "Done: take the
+  recommendations…") and *Skip* are buttons under the strip. With no run,
+  the board is one line naming the figure worked on last.
 - **Middle: the run.** The agent's replies as they stream, each tool call as
   one line (name, arguments, time, ok or error) that opens to the full
-  arguments and result, and figo's notes in their tone. A question is a form
-  above the input box. A question with pictures shows them as large sheets,
-  and clicking one answers with that candidate (right-click opens it full
-  size); the extension's own options ("Type an answer…", "Done: take the
-  recommendations…") are buttons, and *Skip* cancels. The input box steers
+  arguments and result, and figo's notes in their tone. A question without
+  pictures is a form above the input box; *Skip* cancels. The input box steers
   the agent while it works and prompts it between turns. *Stop* asks first,
   then sends `/figo-stop`; the pack is kept.
 - **Right: the selected figure.** *Candidates*: the blueprint candidates and
@@ -63,7 +74,7 @@ who can reach the port still needs the token.
 | Where the checkout, packs, uploads and pi's sessions are | `figo/web/settings.py` |
 | pi as a child: the argv, JSONL in and out (split only on `\n`) | `figo/web/rpc.py` |
 | The relay: the open dialog, pairing a question's notes with its dialog, the history, fan-out | `figo/web/relay.py` |
-| Reading packs: projects, candidates, runs, files, report | `figo/web/packs.py` |
+| Reading packs: projects, candidates, runs, files, report, a running stage's pictures | `figo/web/packs.py` |
 | The routes, the token, the event stream | `figo/web/server.py` |
 | The page (no build step; `marked` 12.0.2 vendored, MIT) | `figo/web/static/` |
 | The command | `figo/cli/groups/web.py` |
@@ -88,6 +99,19 @@ who can reach the port still needs the token.
   the state holds the latest status and widget, and the run's status line
   ticks every second, which would push the notes out of the history within
   minutes. A page that reconnects redraws from the state.
+- **Progress.** In RPC mode the extension sends a figure task's progress
+  as one JSON snapshot, the only line of the widget `figo-progress`
+  (`pi/figo/progress.ts`; version `v: 1`), at most every 250 ms, and clears
+  it when the task ends. It is a view of figo's own events: the stages and
+  their times, the live line, the clock and cost, every candidate's state,
+  the picked references and the chosen blueprint. The relay keeps it in the
+  state like any widget and drops it if pi exits, so a page opened or
+  reloaded mid-run draws the same board. The page reads no stage from the
+  files; it asks `GET /api/progress/assets?pack=&stage=` for the pictures a
+  stage made so far (on entering a stage, and every 3 s during `prepare`,
+  `spec` and `style`), and a pack outside `packs/paper/<project>/figures/`
+  (an edit or poster pack) gets an empty answer. A snapshot the page cannot
+  read (not JSON, another version) leaves the board collapsed.
 - **Files.** Pack files are served only from inside the figure's pack, and a
   note's pictures only from `packs/` or the uploads, after resolving the path;
   symlinks are refused. Uploads keep a cleaned copy of their name (figo names
@@ -95,12 +119,8 @@ who can reach the port still needs the token.
 
 ## Not yet
 
-- **The stage chain.** The extension draws its chain (`◉` working, `◆`
-  waiting, `○` ahead) only on pi's terminal strip; in RPC mode it sends
-  just the status line. The page already draws a `figo` widget's lines, so
-  the chain appears there once the extension sends its strip with
-  `setWidget("figo", lines)` in RPC mode.
 - **The command menu.** The other `/figo-<group>` commands work when typed
   into the input box; there is no menu built from `figo commands` yet.
 - **Edit and poster.** The page starts and continues `/figo-paper` figures;
-  `/figo-edit` and `/figo-poster` can be typed, but their packs are not listed.
+  `/figo-edit` and `/figo-poster` can be typed, but their packs are not listed,
+  and the board shows their stages but not their pictures.
