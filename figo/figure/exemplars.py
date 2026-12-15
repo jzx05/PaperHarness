@@ -29,6 +29,7 @@ figure of the user's choice, or none.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,19 +69,25 @@ SET_GUARD = (
     "Take only the look from these figures: never their modules, labels, or text."
 )
 #: The look when the user picked a figure of the set: the picture speaks for
-#: it, and the prompt names its colors as measured from its pixels
-#: (:mod:`figo.figure.measure`). The set's shared style would describe an
-#: average of figures that contradicts the one picture attached.
+#: it, with the look sections of its own library analysis (colors with their
+#: roles, text, arrows, finish), which a vision model wrote from the figure at
+#: full size. The set's shared style would describe an average of figures that
+#: contradicts the one picture attached.
 PICKED_LOOK = (
     "LOOK\nDraw this figure in the look of the attached figure, a method figure "
     "from a top-venue paper: its shapes and corners, its outline and arrow "
-    "styles, its typefaces, and how it fills regions and parts."
+    "styles, its typefaces, and how it fills regions and parts. Color the data "
+    "marks (cells, bars, vectors) the way it does."
 )
-PICKED_COLORS = "Its colors, measured from it: fills {fills}; lines and text {ink}."
-PICKED_FILLS = "Its fill colors, measured from it: {fills}."
-PICKED_GUARD = (
-    "Take only the look from the attached figure: never its modules, labels, or text."
+#: The analysis names that figure's own parts to say where a color or a line
+#: goes; this keeps them out of the drawing.
+PICKED_INTRO = (
+    "How the attached figure looks. Its own parts are named only to show where "
+    "each color and line goes; draw none of them."
 )
+#: The sections of a library analysis that describe the look; Composition and
+#: Visual vocabulary describe that figure's layout and parts, and stay out.
+LOOK_SECTIONS = ("Palette", "Text", "Arrows", "Depth and finish")
 #: With a picked figure, what the user says for this figure comes first.
 PICKED_PRECEDENCE = (
     "Where looks differ, follow this order: {own}, then the attached figure from "
@@ -206,7 +213,8 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
         if name := record.get("reference"):
             original = (folder / name).read_bytes()
             images = ((name, scale_png(original, max_side=REFERENCE_SIDE)),)
-            lines = _picked_lines(original)
+            picked = record["ids"][record["images"].index(name)]
+            lines = _picked_lines(_kept_analysis(pack, picked))
         else:
             images = ()
             lines = _contract_lines(
@@ -220,19 +228,45 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
     return ExemplarInputs(inputs)
 
 
-def _picked_lines(png: bytes) -> tuple[str, ...]:
-    """The look of a picked figure: the picture, and its measured colors."""
-    from figo.figure.measure import reference_colors
+def _picked_lines(analysis: str) -> tuple[str, ...]:
+    """The look of a picked figure: the picture, and the look sections of its
+    analysis. An analysis without them leaves the picture to speak alone."""
+    sections = look_sections(analysis)
+    if not sections:
+        return (PICKED_LOOK,)
+    return (PICKED_LOOK, PICKED_INTRO, *(f"{h}: {t}" for h, t in sections))
 
-    colors = reference_colors(png)
-    fills = ", ".join(colors.fills)
-    if fills and colors.ink:
-        named = (PICKED_COLORS.format(fills=fills, ink=colors.ink),)
-    elif fills:
-        named = (PICKED_FILLS.format(fills=fills),)
-    else:
-        named = ()
-    return (PICKED_LOOK, *named, PICKED_GUARD)
+
+#: One section of a judge's analysis: ``**Palette**: ...``, sometimes
+#: numbered (``3. **Palette**: ...``); it runs to the next section.
+SECTION = re.compile(
+    r"^(?:\d+\.\s*)?\*\*([^*\n]+)\*\*:\s*(.*?)(?=\n\s*\n(?:\d+\.\s*)?\*\*|\Z)",
+    flags=re.MULTILINE | re.DOTALL,
+)
+
+
+def look_sections(analysis: str) -> list[tuple[str, str]]:
+    """The :data:`LOOK_SECTIONS` of a library analysis, in that order; a
+    heading's capitals do not matter (``Depth and Finish``)."""
+    found = {
+        m.group(1).strip().lower(): " ".join(m.group(2).split())
+        for m in SECTION.finditer(analysis)
+    }
+    return [(h, found[h.lower()]) for h in LOOK_SECTIONS if found.get(h.lower())]
+
+
+def _kept_analysis(pack: Pack, exemplar_id: str) -> str:
+    """A figure's library analysis as the pack kept it with its set
+    (``analysis.md``, under ``### `<id>```), so a resumed run sends the same
+    words even after the library changes."""
+    path = pack.exemplars_analysis_path
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    match = re.search(
+        rf"^### `{re.escape(exemplar_id)}`\n\n(.*?)(?=\n#{{2,3}} |\Z)",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    return match.group(1) if match else ""
 
 
 def _contract_lines(

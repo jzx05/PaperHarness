@@ -27,6 +27,18 @@ PANELS = [f"a/panels-{n}" for n in range(1, 7)]
 SECRET = "a caption only the library knows"
 
 
+def _analysis(exemplar_id: str) -> str:
+    """A library analysis in the judge's format: layout first, then the look."""
+    return (
+        f"1. **Composition**: COMPOSITION-ONLY three columns.\n\n"
+        f"2. **Visual vocabulary**: VOCABULARY-ONLY token squares.\n\n"
+        f"3. **Palette**: Stage cards in figure {exemplar_id[-1]} are mint (#C1E3D0).\n\n"
+        f"4. **Depth and Finish**: Pale stage cards with soft shadows.\n\n"
+        f"5. **Text**: Bold sans-serif stage titles.\n\n"
+        f"6. **Arrows**: Thin black elbows with filled heads."
+    )
+
+
 @pytest.fixture(autouse=True)
 def replay(quiet_asker):
     """Every run here is a replayed figure task: no model, no dialogs."""
@@ -39,7 +51,7 @@ def _library(root: Path) -> Library:
         library.add(
             Exemplar(exemplar_id, f"Paper {exemplar_id}", f"{SECRET} {exemplar_id}",
                      structure="stage_panels", review="keep",
-                     analysis="Pale stage cards with soft shadows."),
+                     analysis=_analysis(exemplar_id)),
             PNG,
         )  # fmt: skip
     library.add(
@@ -165,13 +177,18 @@ def test_each_direction_sends_its_own_contract_and_reference(
     assert [n for n, _ in calls[0]["references"]] == ["set-1-2.png"]
     assert [n for n, _ in calls[1]["references"]] == ["set-2-5.png"]
     prompt = calls[0]["prompt"]
-    # The picked figure speaks for the look: the prompt points at it and names
-    # its measured colors, not what the whole set shares.
+    # The picked figure (the second of direction 1) speaks for the look: the
+    # prompt points at it and carries the look sections of its own analysis,
+    # not what the whole set shares, and never its layout or parts.
     assert "look of the attached figure" in prompt
-    assert "fills #" in prompt and "lines and text #" in prompt
+    assert "Palette: Stage cards in figure 2 are mint (#C1E3D0)." in prompt
+    for section in ("Text: Bold", "Arrows: Thin", "Depth and finish: Pale"):
+        assert section in prompt
+    assert "Color the data marks" in prompt and "draw none of them" in prompt
+    assert "COMPOSITION-ONLY" not in prompt and "VOCABULARY-ONLY" not in prompt
     assert "shared by" not in prompt and "#dbe8f7" not in prompt
     assert "For this figure" not in prompt  # the prompt says what is drawn
-    assert "never its modules, labels, or text" in prompt
+    assert "Take only the look" not in prompt
     # The figures' own text and the evidence stay out of the request.
     assert SECRET not in prompt and "a/panels" not in prompt
     # Without the user's own style, nothing overrides the picked figure.
@@ -200,6 +217,25 @@ def test_the_users_own_style_wins_over_the_picked_figure(
     assert f"{order} from the library." in call["prompt"]
     assert call["prompt"].rstrip().endswith("the rules you were given.")
     assert [n for n, _ in call["references"]][-1] == "set-1-1.png"
+
+
+def test_a_picked_figure_without_look_sections_sends_its_picture_alone(
+    make_pack, tmp_path, fake_image_model
+) -> None:
+    library = _library(tmp_path)
+    for exemplar_id in PANELS:  # analyses written before the judge's format
+        library.get(exemplar_id).analysis = "Pale stage cards, drawn loosely."
+    library.save()
+    pack = make_pack(DEMO_SPEC)
+    ExemplarTools(pack, library, own_paper="", directions=1).induce_style(
+        [Induction(**_induction())]
+    )
+    choose_references(pack, Replies(0))
+    make_candidates(pack, load_spec(pack.spec_path), _settings())
+    prompt = fake_image_model[0]["prompt"]
+    assert "look of the attached figure" in prompt
+    assert "Palette:" not in prompt and "draw none of them" not in prompt
+    assert "drawn loosely" not in prompt
 
 
 def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
