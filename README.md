@@ -124,6 +124,11 @@ Every other command starts with `/figo-`; type `/figo-` to list them.
 Commands that spend money or change data ask first. Each figure's result is
 in `packs/paper/<project>/figures/<figure>/report.md`.
 
+To run the same flow from a browser, start `figo web` in the checkout. It
+prints a local URL with a token, drives pi in RPC mode behind the page, and
+shows the run, its questions (pick a candidate by clicking it), and each
+figure's candidates, sessions, files and report. See [docs/web.md](docs/web.md).
+
 ## Development
 
 ```bash
@@ -148,6 +153,7 @@ human and agent contributors follow.
 | `figo/` | The core: packs, inputs, image models, the canvas environment (parse, render, check), the tool layer, the CLI |
 | `figo/figure/`, `figo/edit/`, `figo/poster/` | The tasks: method figures, editing and reconstruction, posters |
 | `pi/` | The pi extension (TypeScript): `/figo-paper` and the other `/figo-` commands |
+| `figo/web/` | `figo web`: the browser page and the server that drives pi for it |
 | `tests/`, `examples/` | Offline tests; an offline demo |
 | `icons/` | Curated icons, each with its set, author and license |
 | `figo/fonts/data/`, `figo/vector/drawio/viewer/` | The bundled text faces and draw.io's viewer, shipped inside the package so a pip install runs without the checkout |

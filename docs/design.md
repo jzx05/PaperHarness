@@ -305,6 +305,7 @@ Since 2026-11-20 the entry point is `/figo-paper` in pi ([pi.md](pi.md)); the fo
 - **Mid-run** you can interject (pi's Enter / Alt+Enter), but the agent's spec stays frozen, and course correction goes through revision (§13).
 - To see how a run went, read `transcript.jsonl`, `result.json`, and pi's own session files in the asset pack; `.figo/events.jsonl` no longer exists.
 - **The other commands are in pi too** (decided 2026-11-21): every command starts with `/figo-` (`/paper`, `/ask`, `/stop` were renamed to `/figo-paper`, `/figo-ask`, `/figo-stop`), grouped by object: draw, ask, stop, plus `/figo-pack`, `/figo-icons`, `/figo-library`, `/figo-doctor`, and others, with the operation chosen inside the group (there were also `/figo-batch` and `/figo-eval` for evaluation then; they are on the `experiments` branch now). Commands are generated from the Python catalog (`figo/cli/catalog.py`), and the extension hard-codes none of them. Anything that costs money, takes time, or changes data asks first, and only one background command runs at a time. The chat model calls the same set of commands through the `figo_command` tool, with the same rules. Extend pi, never fork it. Details in [pi.md](pi.md).
+- **The browser** (decided 2026-12-14): `figo web` runs the same `/figo-paper` flow from a page ([web.md](web.md)). It starts `pi --mode rpc` with the extension and relays between pi and the page, so the questions, the rules, resume and stop are the extension's own and no pipeline logic moves into the web server. This reverses the 2026-11-20 call that pi's terminal is the only front end (§19), not the reasons for deleting the dashboard: that one ran its own pipeline beside pi's, and this one has none.
 
 ## 13. Revisions and variants
 
@@ -435,7 +436,7 @@ The development set (FigureBench, PaperBanana-Bench, Paper2Poster), the PaperBan
 | Execution memory (RPent's three layers: repair, layout, paper) | Removed 2026-12-11, recoverable from git history | The paper flow stops after the blueprint, so the drawing session it hung on no longer runs, reconstruction never wired it up, and the auto-merge was never called; stay simple for now |
 | Mid-run course correction | Not in v1 | Conflicts with the fully autonomous principle; revisions replace it |
 | Claude Code plugin entry point | Not in v1 | pi is the only entry point since 2026-11-20 |
-| Dashboard (built in M2, `figo dashboard`) | Deleted 2026-11-20 | Only pi is used now; the other planner backends (Claude Code, Codex, DeepSeek Harness) and `figo mcp` were deleted the same day, not hidden behind a switch |
+| Dashboard (built in M2, `figo dashboard`) | Deleted 2026-11-20; a browser front end came back on 2026-12-14 as `figo web`, which drives pi instead (§12) | Only pi is used now; the other planner backends (Claude Code, Codex, DeepSeek Harness) and `figo mcp` were deleted the same day, not hidden behind a switch |
 | Chinese UI and Chinese labels | Not doing it | The product is all English |
 | Generated images as the final version | Not doing it | Bitmap, may misspell text, can't be edited; it is the blueprint, and the deliverable is the reconstructed, gated SVG |
 | The SVG route that laid out freely from the spec | Deleted 2026-11-16 | The layout is decided by the blueprint now; a generation failure errors out instead of falling back to pure code drawing |

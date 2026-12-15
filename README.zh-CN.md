@@ -82,7 +82,7 @@ pi 要装 1.10.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 
 ## 画一张图
 
-只能在 pi 里跑。进 pi 后输入：
+在 pi 里跑（也可以用浏览器，见下文）。进 pi 后输入：
 
 ```text
 /figo-paper 2302.03004                  # arXiv 编号、PDF、LaTeX 工程或 idea.md
@@ -101,6 +101,10 @@ pi 要装 1.10.0（`figo doctor` 会检查），然后 `pi install ./pi` 注册�
 | `/figo-stop` | 停止 |
 
 花钱或改数据的命令会先弹框确认。结果在 `packs/paper/<项目>/figures/<figure>/report.md`；独立编辑包在 `packs/edit/`。
+
+也可以在浏览器里跑同一个流程：在仓库目录里运行 `figo web`。它打印一个带令牌的本地地址，
+在页面背后以 RPC 模式驱动 pi，显示运行过程、提问（点图片就能选候选），以及每张图的候选、
+会话、文件和报告。见 [docs/web.zh-CN.md](docs/web.zh-CN.md)。
 
 ## 开发
 
@@ -129,6 +133,7 @@ python examples/scripts/figure_demo/offline_demo.py      # 离线演示：不用
 | `figo/` | 核心：素材包、输入、生图、canvas 环境（解析、渲染、检查）、工具层、命令行 |
 | `figo/figure/` | 方法图任务：规格、蓝本、编译、门槛、两个会话的工具、提示词和技能、流水线 |
 | `pi/` | pi 扩展（TypeScript）：`/figo-paper` 和其他 `/figo-` 命令 |
+| `figo/web/` | `figo web`：浏览器页面，以及替它驱动 pi 的服务器 |
 | `tests/`、`examples/` | 离线测试；离线演示 |
 | `Dockerfile`、`docker/pi/`、`uv.lock` | 锁定版本的环境 |
 
