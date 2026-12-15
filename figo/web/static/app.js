@@ -335,6 +335,7 @@ function onStatus(key, text) {
 
 function onWidget(key, lines) {
   if (key !== "figo") return;
+  // The extension's run strip: the stage chain, once it sends one in RPC mode.
   const strip = $("#strip");
   strip.hidden = !lines?.length;
   strip.textContent = (lines || []).join("\n");
@@ -360,7 +361,7 @@ function take(item) {
     case "status": onStatus(item.key, item.text); break;
     case "notify": toast(item.message, item.level); break;
     case "widget": onWidget(item.key, item.lines); break;
-    case "pi": onPi(item.state); break;
+    case "pi": onPi(item.state); if (item.state === "running") loadModels(); break;
     default: break;
   }
 }
@@ -379,8 +380,10 @@ function redraw(state) {
   page.assistant = null;
   page.status = { ...(state.status || {}) };
   onStatus("", null);
+  onWidget("figo", (state.widgets || {}).figo);
   page.busy = state.busy;
   onPi(state.pi);
+  if (state.pi === "running") loadModels();
   if (state.dialog) showDialog(state.dialog);
 }
 
@@ -391,6 +394,31 @@ function connect() {
   source.onerror = () => {
     $("#pi-state").textContent = "reconnecting…";
   };
+}
+
+// -- pi's model ------------------------------------------------------------
+
+// In RPC mode pi has no model picker of its own, and a default it cannot
+// resolve falls back to a model the user may have no access to.
+async function loadModels() {
+  const menu = $("#model");
+  let data;
+  try {
+    data = await api("/api/models");
+  } catch (error) {
+    put(menu, el("option", { value: "" }, "Unavailable"));
+    menu.title = error.message;
+    return;
+  }
+  const groups = new Map();
+  for (const model of data.models) {
+    if (!groups.has(model.provider)) groups.set(model.provider, el("optgroup", { label: model.provider }));
+    groups.get(model.provider).append(el("option", { value: model.ref }, model.name));
+  }
+  put(menu, data.current ? null : el("option", { value: "" }, "Choose a model"), [...groups.values()]);
+  if (!data.models.length) put(menu, el("option", { value: "" }, "No models in pi"));
+  menu.value = data.current || "";
+  menu.title = data.current || "";
 }
 
 // -- projects -------------------------------------------------------------------
@@ -655,6 +683,18 @@ function wire() {
     } catch (error) {
       toast(error.message, "warning");
     }
+  });
+
+  $("#model").addEventListener("change", async (event) => {
+    const chosen = event.target.value;
+    if (!chosen) return;
+    try {
+      await api("/api/model", { model: chosen });
+      toast(`pi now uses ${chosen}.`);
+    } catch (error) {
+      toast(error.message, "error");
+    }
+    loadModels();
   });
 
   $("#auto").addEventListener("change", async (event) => {

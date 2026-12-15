@@ -86,6 +86,11 @@ class NewBody(BaseModel):
     ref: list[str] = []
 
 
+class ModelBody(BaseModel):
+    #: ``provider/id``; the id may itself hold slashes.
+    model: str
+
+
 class ResumeBody(BaseModel):
     figure: str
 
@@ -260,6 +265,37 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
     @app.post("/api/stop")
     def stop() -> dict:
         relay.prompt("/figo-stop")
+        return {"ok": True}
+
+    def ask_pi(command: dict) -> Any:
+        try:
+            return relay.request(command)
+        except RuntimeError as error:
+            raise HTTPException(400, str(error)) from error
+        except TimeoutError as error:
+            raise HTTPException(504, str(error)) from error
+
+    def ref(model: dict | None) -> str | None:
+        return f"{model['provider']}/{model['id']}" if model else None
+
+    @app.get("/api/models")
+    def models() -> dict:
+        """pi's models and the session's: in RPC mode pi has no picker, and a
+        default it cannot resolve falls back to a model the user may not have."""
+        available = (ask_pi({"type": "get_available_models"}) or {}).get("models", [])
+        current = (ask_pi({"type": "get_state"}) or {}).get("model")
+        return {
+            "current": ref(current),
+            "models": [{"ref": ref(m), "name": m.get("name") or m["id"],
+                        "provider": m["provider"]} for m in available],
+        }  # fmt: skip
+
+    @app.post("/api/model")
+    def model(body: ModelBody) -> dict:
+        provider, _, model_id = body.model.partition("/")
+        if not provider or not model_id:
+            raise HTTPException(422, f"{body.model}: give the model as provider/id")
+        ask_pi({"type": "set_model", "provider": provider, "modelId": model_id})
         return {"ok": True}
 
     @app.post("/api/upload")

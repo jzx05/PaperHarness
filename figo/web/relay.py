@@ -6,10 +6,12 @@ page understands, each ``{"seq": n, "kind": ..., ...}``:
 - ``event``: a session event, passed through as ``record`` (assistant text,
   tool calls, turns; pi's ``docs/json.md``);
 - ``note``: a figo note (``entry_appended`` with ``customType`` "figo-note"),
-  its data flattened in;
+  its data flattened in, the note's own ``kind`` as ``note_kind``;
 - ``dialog`` / ``dialog_closed``: a dialog the extension opened (``select``,
   ``confirm``, ``input``, ``editor``), and when it is answered or dropped;
-- ``status``: a status line by key; ``notify``: a notification;
+- ``status`` / ``widget``: a status line or a widget's lines, by key; the
+  state holds the latest of each, so neither goes into the history (the run's
+  status line ticks every second); ``notify``: a notification;
 - ``pi``: pi stopped or (re)started.
 
 A figo question reaches pi as notes followed by a dialog: a note with the
@@ -70,6 +72,10 @@ class Relay:
         self._dialog: dict | None = None
         self._question: dict | None = None
         self._status: dict[str, str] = {}
+        self._widgets: dict[str, list[str]] = {}
+        # Commands waiting for pi's response, by id: the event the waiter
+        # blocks on and the slot the reader fills (``request``).
+        self._waiting: dict[str, tuple[threading.Event, list[dict]]] = {}
         self._streaming = False
         self._stopping = False
         self._reader: threading.Thread | None = None
@@ -103,6 +109,7 @@ class Relay:
                 self._question = None
                 self._streaming = False
                 self._status.clear()
+                self._widgets.clear()
             self._publish({"kind": "pi", "state": "stopped"})
             if restarts == 0:
                 return
@@ -124,6 +131,11 @@ class Relay:
             self._ui(record)
             return
         if kind == "response":
+            with self._lock:
+                waiter = self._waiting.pop(str(record.get("id")), None)
+            if waiter is not None:
+                waiter[1].append(record)
+                waiter[0].set()
             return
         if kind == "agent_start":
             self._streaming = True
@@ -139,7 +151,9 @@ class Relay:
                 pending = self._pending()
                 pending["title"] = data.get("title", "")
                 pending["markdown"] = data["markdown"]
-        self._publish({"kind": "note", **data})
+        # A note's own ``kind`` ("summary": a run's outcome) must not replace
+        # the item's; it travels as ``note_kind``.
+        self._publish({**data, "kind": "note", "note_kind": data.get("kind")})
 
     def _pending(self) -> dict:
         if self._question is None:
@@ -171,15 +185,24 @@ class Relay:
                     self._status.pop(key, None)
                 else:
                     self._status[key] = text
-            self._publish({"kind": "status", "key": key, "text": text})
+            self._publish({"kind": "status", "key": key, "text": text}, keep=False)
         elif method == "notify":
             self._publish({"kind": "notify", "message": record.get("message", ""),
                            "level": record.get("notifyType", "info")})  # fmt: skip
         elif method == "setWidget":
-            self._publish({"kind": "widget", "key": record.get("widgetKey", ""),
-                           "lines": [_plain(line) for line in lines]
-                                    if isinstance(lines := record.get("widgetLines"), list)
-                                    else None})  # fmt: skip
+            key = record.get("widgetKey", "")
+            lines = record.get("widgetLines")
+            plain = (
+                [_plain(str(line)) or "" for line in lines]
+                if isinstance(lines, list)
+                else None
+            )
+            with self._lock:
+                if plain is None:
+                    self._widgets.pop(key, None)
+                else:
+                    self._widgets[key] = plain
+            self._publish({"kind": "widget", "key": key, "lines": plain}, keep=False)
 
     # -- fan-out ----------------------------------------------------------
 
@@ -213,6 +236,7 @@ class Relay:
                 "history": list(self._history),
                 "busy": self._streaming or RUN_STATUS in self._status,
                 "status": dict(self._status),
+                "widgets": dict(self._widgets),
                 "pi": "running" if self.pi.alive else "stopped",
             }
 
@@ -228,6 +252,34 @@ class Relay:
         if self._streaming:
             record["streamingBehavior"] = "steer"
         self._send(record)
+
+    def request(self, command: dict, timeout: float = 10.0) -> Any:
+        """Send ``command`` and wait for pi's response; return its data.
+
+        Raises:
+            RuntimeError: If pi answers with a failure.
+            TimeoutError: If no response arrives within ``timeout`` seconds.
+            BrokenPipeError: If pi is not running.
+        """
+        command_id = f"web-{next(self._commands)}"
+        done, slot = threading.Event(), []
+        with self._lock:
+            self._waiting[command_id] = (done, slot)
+        try:
+            self.pi.send({**command, "id": command_id})
+            if not done.wait(timeout):
+                raise TimeoutError(
+                    f"pi did not answer {command.get('type')} in {timeout:g} s"
+                )
+        finally:
+            with self._lock:
+                self._waiting.pop(command_id, None)
+        (response,) = slot
+        if not response.get("success", False):
+            raise RuntimeError(
+                response.get("error") or f"pi refused {command.get('type')}"
+            )
+        return response.get("data")
 
     def abort(self) -> None:
         self._send({"type": "abort"})
