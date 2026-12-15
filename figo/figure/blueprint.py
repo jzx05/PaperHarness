@@ -286,7 +286,8 @@ def _draw(
     draws; the record names the one that did (``model``, ``api``, and
     ``fallback``, its place among the fallbacks, ``None`` for the model's own).
     With ``events``, each failed attempt and the finished drawing are reported
-    as ``candidate`` events, so a front end shows progress while requests wait.
+    as ``candidate`` events, so a front end shows progress while requests wait;
+    the failure of the last try carries ``final``.
     """
     directory = pack.candidates_dir
     directory.mkdir(parents=True, exist_ok=True)
@@ -315,8 +316,11 @@ def _draw(
             "%s attempt %d (%s) failed: %s", name, attempt, model.base_url, result.error
         )
         if events is not None:
+            failure = {"name": name, "attempt": attempt, "error": result.error}
+            # The last try: the candidate stays undrawn; a front end shows it failed.
             events(
-                "candidate", {"name": name, "attempt": attempt, "error": result.error}
+                "candidate",
+                failure | ({"final": True} if attempt == len(tries) else {}),
             )
     assert result is not None
     used, model = tries[attempt - 1]
@@ -396,7 +400,14 @@ def make_candidates(
     logger.info("drawing %d candidate(s), keeping %d", len(jobs) - len(kept), len(kept))
     if events is not None:
         models = sorted({model.model for model in settings.models})
-        events("drawing", {"total": len(jobs) - len(kept), "models": models})
+        # Every job is named up front, so each slot is labeled before it is
+        # drawn; directions count from 1 here, as the reference event's do.
+        named = [
+            {"name": f"c{index}", "model": model.model, "direction": direction + 1}
+            for index, (model, direction) in enumerate(jobs, 1)
+            if f"c{index}" not in kept
+        ]
+        events("drawing", {"total": len(named), "models": models, "jobs": named})
     # Requests wait on the network for minutes, so they run side by side.
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         futures = {

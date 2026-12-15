@@ -16,7 +16,10 @@ files: the edit's region and judge, the poster's review; an optional
 ``title`` names the note pi shows the answer under), and notifies ``event``
 (the run's progress, shown in pi: first the ``plan``, the run's stages in
 order and those already done, then each ``stage`` entered and left, tool
-calls, gate verdicts, candidates; :mod:`figo.session.events`)
+calls, gate verdicts, candidates: ``drawing`` names every job up front
+(``jobs``: name, model, direction counted from 1) and each failed
+``candidate`` attempt carries ``final`` once no try is left;
+:mod:`figo.session.events`)
 and ``summary`` (the run's outcome). During a session pi asks figo for
 ``call_tool``, ``guard`` (may pi's own file tools touch a path),
 ``after_edit``, and ``before_stop``: the three hooks, run by the extension
