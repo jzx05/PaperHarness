@@ -16,7 +16,7 @@ module's internals.
 
 - **Band**: the input picture, the stages in reading order, the output
   picture. The key module is one emphasized block in it, slightly larger or
-  tinted. Keep the band calm: few parts, generous spacing.
+  tinted. Keep the band calm: few parts, evenly and closely spaced.
 - **Inset**: a framed region at least the band's height, under or to the
   right of the band, with a short title. Inside it, the module's parts and
   their flow, exactly as far as the paper states them. It is the densest,

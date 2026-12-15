@@ -58,7 +58,7 @@ the same glyph) and a changed motif where the method changes something; the
 reader compares by looking. The summary's `Drawing` section already names
 these pictures; carry them over and make them more concrete, never fewer.
 
-## Size every part
+## Size and place every part
 
 The image model fills empty space by enlarging what it has, so say how large
 each part is:
@@ -70,7 +70,11 @@ each part is:
   own unless the summary asks for one;
 - where a region has room, ask for more inside its parts (more cells, one
   more step, a second view), never for bigger shapes;
-- give the regions comparable weight: none crowded, none nearly empty.
+- place each part against its neighbors, one small even gap away ("directly
+  right of the encoder, its top edge level with it"), so the parts pack
+  into tight, aligned rows and columns;
+- size each region to what it holds: a region with few parts is narrow or
+  short, never a large frame around a little content.
 
 ## Write it
 
@@ -80,7 +84,8 @@ Short paragraphs, in this order:
    the message, and what the eye meets first.
 2. **Each region in turn** (a panel, a row, the main flow, an inset): for
    each component its label exactly as the spec names it, what is drawn
-   inside and beside it, its size next to its neighbors, and where it sits.
+   inside and beside it, its size next to its neighbors, and where it sits
+   against them.
 3. **The connections**: which part flows into which, which paths are dashed
    (losses, gradients, auxiliary), and which flows the placement already
    shows without an arrow.

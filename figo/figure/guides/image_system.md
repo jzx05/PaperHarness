@@ -37,7 +37,9 @@ COMPOSITION
 - Follow the layout the brief names: side-by-side panels, stacked bands, a
   main flow with a zoom-in inset, or the method's own shape (a loop, mirrored
   branches, a hub).
-- Keep one reading direction, with parts aligned in rows and columns.
+- Keep one reading direction, with parts on a shared grid: their edges and
+  centers line up in rows and columns, and arrows between neighbors are
+  short.
 - Each region has a short title and an outline. Letter regions (a), (b), (c)
   only when the brief asks.
 - An inset opens a part into the two or three steps the brief states for it,
@@ -50,8 +52,13 @@ SIZE AND DENSITY
 - Fill space with detail, not size: where a region has room, draw more inside
   its parts (more cells, a few steps, a small glyph). Never enlarge a shape or
   a picture to fill a gap.
-- Balance the regions so none is crowded while another is nearly empty. White
-  space separates groups; it is never a large blank area.
+- Pack the parts tightly and evenly: neighbors sit one small gap apart, about
+  a label's height, and the gap is the same throughout a region. A region's
+  outline hugs its parts with a narrow margin.
+- Size each region to its content: a region with less to show is narrower
+  or shorter, never stretched to match a neighbor, so no frame holds an
+  empty corner or strip. White space separates groups; it is never a large
+  blank area.
 
 LOOK
 - Boxes are rectangles with sharp, square corners, never rounded: modules,

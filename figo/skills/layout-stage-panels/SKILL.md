@@ -16,7 +16,9 @@ fits methods in distinct phases.
 - **Titles**: each panel has a short title in a title strip or at its top
   left, in words (letters only if the user asked for them).
 - **Proportions**: panels share a height and a top edge; widths follow their
-  content, and the panel holding the key module is the widest.
+  content, and the panel holding the key module is the widest. A stage with
+  only a few parts gets a narrow panel, or a short strip under its
+  neighbor, so no panel stands mostly empty.
 - **Color**: one hue per panel, a light tint of it as the panel's fill,
   reused for the panel's parts.
 - **Flow**: the arrows between panels are few and short, each stage's output
