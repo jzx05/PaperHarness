@@ -190,10 +190,47 @@ def test_drawing_reports_each_attempt_and_each_drawing(make_pack, monkeypatch) -
         _settings(),
         events=lambda t, d: events.append((t, d)),
     )
+    jobs = [{"name": "c1", "model": "m0", "direction": 1}]
     assert events == [
-        ("drawing", {"total": 1, "models": ["m0"]}),
+        ("drawing", {"total": 1, "models": ["m0"], "jobs": jobs}),
         ("candidate", {"name": "c1", "attempt": 1, "error": "HTTP 429: busy"}),
         ("candidate", {"name": "c1", "image": "blueprint/candidates/c1.png"}),
+    ]
+
+
+def test_drawing_events_name_each_job_and_mark_the_last_failure(
+    make_pack, monkeypatch
+) -> None:
+    """A front end labels every slot from the start, and knows when a
+    candidate has no try left (pi/figo/progress.ts)."""
+    from figo.figure import blueprint
+
+    real = blueprint.generate_image
+
+    def m1_down(prompt: str, **kwargs: Any) -> ImageResult:
+        if kwargs["model"].model == "m1":
+            return ImageResult(None, {"error": "HTTP 503: down\nretry later"})
+        return real(prompt, **kwargs)
+
+    monkeypatch.setattr(blueprint, "generate_image", m1_down)
+    events: list[tuple[str, dict]] = []
+    pack = make_pack(DEMO_SPEC)
+    make_candidates(
+        pack,
+        load_spec(pack.spec_path),
+        _settings(models=2),
+        events=lambda t, d: events.append((t, d)),
+    )
+    (drawing,) = [d for t, d in events if t == "drawing"]
+    # Directions count from 1, as the reference event's do.
+    assert drawing["jobs"] == [
+        {"name": "c1", "model": "m0", "direction": 1},
+        {"name": "c2", "model": "m1", "direction": 1},
+    ]
+    failed = [d for t, d in events if t == "candidate" and d["name"] == "c2"]
+    assert len(failed) == blueprint.ATTEMPTS
+    assert [d.get("final", False) for d in failed] == [False] * (len(failed) - 1) + [
+        True
     ]
 
 
