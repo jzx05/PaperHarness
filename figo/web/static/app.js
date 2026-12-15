@@ -755,15 +755,21 @@ function take(item) {
     case "notify": toast(item.message, item.level); break;
     case "widget": onWidget(item.key, item.lines); break;
     case "pi": onPi(item.state); if (item.state === "running") loadModels(); break;
+    case "session": clearTranscript(); closeDialog(); toast("New session started."); break;
     default: break;
   }
 }
 
-function redraw(state) {
-  transcript.replaceChildren(el("p", { id: "empty", class: "empty" }, $("#empty")?.textContent
-    || "Start a figure on the left, or continue one. Questions, notes, and every tool call show up here."));
+const EMPTY = "Start a figure on the left, or continue one. Questions, notes, and every tool call show up here. Type / for commands.";
+
+function clearTranscript() {
+  transcript.replaceChildren(el("p", { id: "empty", class: "empty" }, EMPTY));
   page.tools.clear();
   page.assistant = null;
+}
+
+function redraw(state) {
+  clearTranscript();
   page.status = {};
   closeDialog();
   for (const item of state.history || []) {
@@ -1016,6 +1022,275 @@ async function drawReport(figure) {
   put(panel, report.markdown ? markdown(report.markdown) : el("p", { class: "hint" }, "No report yet. figo writes it when the run ends."));
 }
 
+// -- the command palette -------------------------------------------------------
+// "/" in the input box lists what pi can run: /api/commands, pi's own list
+// (extension commands, prompt templates, skills) plus /new and /compact, which
+// the server routes to pi's RPC commands. The page only filters and ranks;
+// arguments are asked for by the command itself, through dialogs.
+
+const prompter = $("#input");
+const menu = $("#command-menu");
+const GROUP_NAMES = { extension: "Commands", pi: "pi", prompt: "Prompts", skill: "Skills" };
+const GROUP_ORDER = Object.keys(GROUP_NAMES);
+
+const palette = {
+  commands: null, // [{name, description, source}], once loaded
+  loading: null, // the request in flight
+  open: false,
+  query: "", // the text after "/"
+  rows: [], // what is shown: {command, group, score, marks}, in order
+  index: 0, // the selected row
+};
+
+/** Ask for the list each time the menu opens: an extension reload or a pi
+ * restart may change it. The last list shows meanwhile. */
+function loadCommands() {
+  palette.loading ??= api("/api/commands")
+    .then((data) => { palette.commands = data.commands; })
+    .catch(() => { palette.commands ??= []; })
+    .finally(() => {
+      palette.loading = null;
+      if (palette.open) drawPalette();
+    });
+}
+
+/** How well ``query`` matches a command's name, and which letters to mark;
+ * null when it does not. A name prefix (4) beats a word start after - or :
+ * (3), which beats any substring (2), which beats the letters in order
+ * (below 1). */
+function match(name, query) {
+  const lower = name.toLowerCase();
+  const q = query.toLowerCase();
+  const span = (at) => Array.from({ length: q.length }, (_, i) => at + i);
+  if (!q) return { score: 1, marks: [] };
+  if (lower.startsWith(q)) return { score: 4, marks: span(0) };
+  for (let at = lower.indexOf(q, 1); at > 0; at = lower.indexOf(q, at + 1)) {
+    if (/[-:_ ]/.test(lower[at - 1])) return { score: 3, marks: span(at) };
+  }
+  const at = lower.indexOf(q);
+  if (at >= 0) return { score: 2, marks: span(at) };
+  // The letters in order, each at the next word start when there is one:
+  // "fp" is figo-paper before figo-export. More word starts rank higher.
+  const marks = [];
+  let from = 0;
+  let starts = 0;
+  for (const ch of q) {
+    let found = -1;
+    for (let i = lower.indexOf(ch, from); i >= 0; i = lower.indexOf(ch, i + 1)) {
+      if (i === 0 || /[-:_ ]/.test(lower[i - 1])) { found = i; break; }
+    }
+    if (found >= 0) starts += 1;
+    else found = lower.indexOf(ch, from);
+    if (found < 0) return null;
+    marks.push(found);
+    from = found + 1;
+  }
+  return { score: starts / (q.length + 1), marks };
+}
+
+function rankRows(commands, query) {
+  const rows = [];
+  commands.forEach((command, order) => {
+    const found = match(command.name, query);
+    const group = GROUP_NAMES[command.source] ? command.source : "extension";
+    if (found) rows.push({ command, group, order, ...found });
+  });
+  // Groups by their best match (in pi's order when nothing is typed), rows
+  // by theirs; ties keep pi's order.
+  const best = {};
+  for (const row of rows) best[row.group] = Math.max(best[row.group] ?? 0, row.score);
+  const rank = (group) => [-(query ? best[group] : 0), GROUP_ORDER.indexOf(group)];
+  return rows.sort((a, b) => {
+    const [ga, gb] = [rank(a.group), rank(b.group)];
+    return ga[0] - gb[0] || ga[1] - gb[1] || b.score - a.score || a.order - b.order;
+  });
+}
+
+/** "/name" with the matched letters in bold, consecutive ones together. */
+function markedName(row) {
+  const name = `/${row.command.name}`;
+  const marked = new Set(row.marks.map((i) => i + 1));
+  const parts = [];
+  let run = "";
+  let bold = false;
+  for (let i = 0; i <= name.length; i++) {
+    const isBold = marked.has(i);
+    if (i === name.length || isBold !== bold) {
+      if (run) parts.push(bold ? el("b", {}, run) : run);
+      run = "";
+      bold = isBold;
+    }
+    if (i < name.length) run += name[i];
+  }
+  return parts;
+}
+
+function drawPalette() {
+  const list = $(".palette-list", menu);
+  const commands = palette.commands;
+  if (!commands) {
+    put(list, el("p", { class: "none" }, "Loading commands…"));
+    return;
+  }
+  palette.rows = rankRows(commands, palette.query);
+  palette.index = Math.min(palette.index, Math.max(0, palette.rows.length - 1));
+  if (!palette.rows.length) {
+    prompter.removeAttribute("aria-activedescendant");
+    put(list, el("p", { class: "none" }, "No command matches ", el("b", {}, `/${palette.query}`), ". Enter sends it as typed."));
+    return;
+  }
+  const nodes = [el("div", { class: "glide", "aria-hidden": "true" })];
+  let group = null;
+  palette.rows.forEach((row, i) => {
+    if (row.group !== group) {
+      group = row.group;
+      nodes.push(el("div", { class: "group", role: "presentation" }, GROUP_NAMES[group]));
+    }
+    nodes.push(el("div", {
+      id: `command-${i}`,
+      class: "opt",
+      role: "option",
+      "aria-selected": "false",
+      // pointermove, not enter: a list scrolling under a still mouse must
+      // not steal the selection from the keys.
+      onpointermove: () => { if (palette.index !== i) select(i); },
+      // mousedown keeps the focus in the input box.
+      onmousedown: (event) => { event.preventDefault(); select(i); complete(); },
+    },
+    el("span", { class: "cmd" }, markedName(row)),
+    el("span", { class: "desc" }, row.command.description)));
+  });
+  put(list, nodes);
+  select(palette.index, { glide: false });
+}
+
+/** Select row ``index``: the accent bar slides to it (or jumps, on a redraw). */
+function select(index, { glide = true } = {}) {
+  palette.index = index;
+  const rows = menu.querySelectorAll("[role=option]");
+  rows.forEach((row, i) => row.setAttribute("aria-selected", String(i === index)));
+  const row = rows[index];
+  const bar = $(".glide", menu);
+  if (!row || !bar) return;
+  if (!glide) bar.style.transition = "none";
+  bar.style.transform = `translateY(${row.offsetTop}px)`;
+  bar.style.height = `${row.offsetHeight}px`;
+  if (!glide) {
+    void bar.offsetHeight; // apply the jump before the transition returns
+    bar.style.transition = "";
+  }
+  row.scrollIntoView({ block: "nearest" });
+  prompter.setAttribute("aria-activedescendant", row.id);
+}
+
+/** Open, filter, or close the menu from what is in the input box: open
+ * while it holds a slash and one word, nothing after. */
+function syncPalette() {
+  const text = prompter.value;
+  if (!text.startsWith("/") || /\s/.test(text) || document.activeElement !== prompter) {
+    closePalette();
+    return;
+  }
+  const query = text.slice(1);
+  if (query !== palette.query) palette.index = 0;
+  palette.query = query;
+  if (!palette.open) {
+    palette.open = true;
+    menu.hidden = false;
+    prompter.setAttribute("aria-expanded", "true");
+    loadCommands();
+  }
+  drawPalette();
+}
+
+function closePalette() {
+  if (!palette.open) return;
+  palette.open = false;
+  menu.hidden = true;
+  prompter.setAttribute("aria-expanded", "false");
+  prompter.removeAttribute("aria-activedescendant");
+}
+
+/** Put the selected command in the input box, ready for its arguments. */
+function complete() {
+  const row = palette.rows[palette.index];
+  if (!row) return;
+  prompter.value = `/${row.command.name} `;
+  closePalette();
+  prompter.focus();
+  prompter.setSelectionRange(prompter.value.length, prompter.value.length);
+}
+
+/** The menu's keys; true when the key was the menu's. Enter on a command
+ * already typed in full runs it (the input box sends it). */
+function paletteKey(event) {
+  if (!palette.open || event.isComposing) return false;
+  const count = palette.rows.length;
+  const move = (step) => { if (count) select((palette.index + step + count) % count); };
+  switch (event.key) {
+    case "ArrowDown": move(1); break;
+    case "ArrowUp": move(-1); break;
+    case "n": case "p":
+      if (!event.ctrlKey || event.metaKey || event.altKey) return false;
+      move(event.key === "n" ? 1 : -1);
+      break;
+    case "Tab":
+      if (!count || event.shiftKey) return false;
+      complete();
+      break;
+    case "Enter": {
+      if (event.shiftKey) return false;
+      const row = palette.rows[palette.index];
+      if (!row || prompter.value.trim() === `/${row.command.name}`) {
+        closePalette();
+        return false;
+      }
+      complete();
+      break;
+    }
+    case "Escape": closePalette(); break;
+    default: return false;
+  }
+  event.preventDefault();
+  return true;
+}
+
+/** "/" anywhere outside a text field, or Ctrl+K / Cmd+K, opens the menu. */
+function summonPalette(event) {
+  const typing = event.target.closest?.("input, textarea, select, [contenteditable]");
+  const chord = (event.key === "k" || event.key === "K") && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
+  const slash = event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey;
+  if ((!chord && !slash) || $("#lightbox").open) return;
+  event.preventDefault();
+  prompter.focus();
+  // A draft the user is writing is kept: the menu opens only on an empty box.
+  if (!prompter.value) prompter.value = "/";
+  prompter.setSelectionRange(prompter.value.length, prompter.value.length);
+  syncPalette();
+}
+
+/** Send what is in the input box. pi's built-ins come back with their own
+ * results: /compact's token counts, /new cancelled by an extension. */
+async function sendPrompt(text) {
+  const builtin = /^\/(new|compact)(\s|$)/.exec(text)?.[1];
+  if (builtin === "new" && page.status["figo-run"]
+      && !confirm("Start a new session? The running figure task stops; figo keeps its pack.")) return;
+  prompter.value = "";
+  if (builtin === "compact") toast("Compacting the conversation…");
+  try {
+    const reply = await api("/api/prompt", { text });
+    if (reply.compact) {
+      const k = (n) => `${Math.round((n || 0) / 1000)}k`;
+      toast(`Compacted: ${k(reply.compact.tokensBefore)} tokens down to about ${k(reply.compact.estimatedTokensAfter)}.`);
+    }
+    if (reply.new === false) toast("An extension kept this session.", "warning");
+    if (text.startsWith("/") && !builtin) append(el("div", { class: "msg user" }, text));
+  } catch (error) {
+    if (!prompter.value) prompter.value = text;
+    toast(error.message, "error");
+  }
+}
+
 // -- forms ------------------------------------------------------------------------
 
 function wire() {
@@ -1105,19 +1380,18 @@ function wire() {
 
   const input = $("#input");
   const composer = $("#composer");
-  composer.addEventListener("submit", async (event) => {
+  composer.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
-    try {
-      await api("/api/prompt", { text });
-      if (text.startsWith("/")) append(el("div", { class: "msg user" }, text));
-      input.value = "";
-    } catch (error) {
-      toast(error.message, "error");
-    }
+    closePalette();
+    if (text) sendPrompt(text);
   });
+  input.addEventListener("input", syncPalette);
+  input.addEventListener("focus", syncPalette);
+  input.addEventListener("blur", closePalette);
+  document.addEventListener("keydown", summonPalette);
   input.addEventListener("keydown", (event) => {
+    if (paletteKey(event)) return;
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       composer.requestSubmit();

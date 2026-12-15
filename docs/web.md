@@ -50,7 +50,16 @@ who can reach the port still needs the token.
 - **Middle: the run.** The agent's replies as they stream, each tool call as
   one line (name, arguments, time, ok or error) that opens to the full
   arguments and result, and figo's notes in their tone. A question without
-  pictures is a form above the input box; *Skip* cancels. The input box steers
+  pictures is a form above the input box; *Skip* cancels. Typing `/` in the
+  input box (or pressing `/` anywhere outside a text field, or Ctrl+K / ⌘K)
+  opens the command menu: every command pi can run (figo's commands, prompt
+  templates, skills) with its description, filtered as you type. `↑`/`↓`
+  move, `Tab` completes the name, `Enter` completes it or runs a command
+  typed in full, `Esc` closes. A figo command sent without arguments asks
+  for them in dialogs. Two of pi's own commands are there too: `/new` starts
+  a new session (asking first while a figure task runs; the task stops, its
+  pack is kept) and clears the transcript, and `/compact [instructions]`
+  summarizes the conversation. The input box steers
   the agent while it works and prompts it between turns. *Stop* asks first,
   then sends `/figo-stop`; the pack is kept.
 - **Right: the selected figure.** *Candidates*: the blueprint candidates and
@@ -75,7 +84,7 @@ who can reach the port still needs the token.
 | pi as a child: the argv, JSONL in and out (split only on `\n`) | `figo/web/rpc.py` |
 | The relay: the open dialog, pairing a question's notes with its dialog, the history, fan-out | `figo/web/relay.py` |
 | Reading packs: projects, candidates, runs, files, report, a running stage's pictures | `figo/web/packs.py` |
-| The routes, the token, the event stream | `figo/web/server.py` |
+| The routes, the token, the event stream, the commands and pi's built-ins | `figo/web/server.py` |
 | The page (no build step; `marked` 12.0.2 vendored, MIT) | `figo/web/static/` |
 | The command | `figo/cli/groups/web.py` |
 
@@ -112,6 +121,14 @@ who can reach the port still needs the token.
   `spec` and `style`), and a pack outside `packs/paper/<project>/figures/`
   (an edit or poster pack) gets an empty answer. A snapshot the page cannot
   read (not JSON, another version) leaves the board collapsed.
+- **Commands.** `GET /api/commands` answers pi's `get_commands` (extension
+  commands, prompt templates, skills) plus `/new` and `/compact`. pi runs
+  those two in RPC mode only as the commands `new_session` and `compact`, so
+  `POST /api/prompt` routes them there; sent as a prompt they would reach the
+  model as plain text. After a new session the relay drops its history and
+  tells the pages (`{"kind": "session"}`); a session an extension keeps
+  (`cancelled`) keeps it too. pi's other built-ins (`/settings`, `/reload`,
+  ...) do nothing in RPC mode and are not listed.
 - **Files.** Pack files are served only from inside the figure's pack, and a
   note's pictures only from `packs/` or the uploads, after resolving the path;
   symlinks are refused. Uploads keep a cleaned copy of their name (figo names
@@ -119,8 +136,6 @@ who can reach the port still needs the token.
 
 ## Not yet
 
-- **The command menu.** The other `/figo-<group>` commands work when typed
-  into the input box; there is no menu built from `figo commands` yet.
 - **Edit and poster.** The page starts and continues `/figo-paper` figures;
   `/figo-edit` and `/figo-poster` can be typed, but their packs are not listed,
   and the board shows their stages but not their pictures.
