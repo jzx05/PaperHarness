@@ -6,8 +6,8 @@
 [clean-pastel]
 title = "Clean Pastel"
 prompt = """White background; soft pastel fills (light blue, light green, light peach) \
-with one hue per stage; thin dark-gray outlines; square-cornered rectangles; flat, airy, \
-generous spacing."""
+with one hue per stage; thin dark-gray outlines; square-cornered rectangles; flat, \
+compact, evenly spaced."""
 
 [mono-accent]
 title = "Mono Accent"
