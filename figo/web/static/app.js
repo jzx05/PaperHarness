@@ -271,7 +271,8 @@ function showDialog(dialog) {
   const parts = [el("p", { class: "head" }, head)];
   if (why.length) parts.push(el("p", { class: "why" }, why.join("\n")));
   if (question.markdown) parts.push(el("div", { class: "question" }, markdown(question.markdown)));
-  else if (dialog.message) parts.push(el("div", { class: "question" }, markdown(dialog.message)));
+  // A confirmation's message says what will run: it is always shown.
+  if (dialog.message) parts.push(el("div", { class: "question" }, markdown(dialog.message)));
 
   const pictures = (question.images || []).map((path, index) => ({ path, option: options[index] }))
     .filter(({ option }) => option !== undefined && !EXTRA_OPTIONS.includes(option));

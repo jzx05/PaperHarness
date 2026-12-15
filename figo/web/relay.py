@@ -18,8 +18,11 @@ A figo question reaches pi as notes followed by a dialog: a note with the
 question's body (``markdown``) and, for a question with pictures, a note
 titled "Candidates" or "Picture" with their paths; then the dialog itself,
 whose title is only the question's first paragraph (pi/figo/ui.ts,
-``dialog``). The relay holds those notes and gives them to the next dialog
-as its ``question``, so the page draws a picture question with its pictures.
+``ask``). The relay holds those notes and gives them to the dialog that
+directly follows as its ``question``, so the page draws a picture question
+with its pictures. Any other note or session event in between drops them:
+an old note with Markdown (a ``/figo-ask`` answer) is no part of a later
+confirmation. Status lines and notifications do not count.
 
 Thread safety: the reader thread and the server's request threads share the
 open dialog, the pending question, the history, and the subscribers; one
@@ -136,7 +139,19 @@ class Relay:
             if waiter is not None:
                 waiter[1].append(record)
                 waiter[0].set()
+            elif not record.get("success", True):
+                # A prompt pi refused (no model, or sent as the agent began
+                # streaming): nothing else would tell the page.
+                error = (
+                    record.get("error")
+                    or f"pi refused {record.get('command', 'a command')}"
+                )
+                self._publish({"kind": "notify", "message": error, "level": "error"})
             return
+        with self._lock:
+            # Session activity between a note and a dialog means the note was
+            # not that dialog's question.
+            self._question = None
         if kind == "agent_start":
             self._streaming = True
         elif kind == "agent_settled":
@@ -145,20 +160,24 @@ class Relay:
 
     def _note(self, data: dict) -> None:
         with self._lock:
+            pending = self._question
             if data.get("images") and data.get("title") in PICTURE_NOTES:
-                self._pending()["images"] = list(data["images"])
+                # The pictures follow their question's body, or stand alone
+                # when the question is one paragraph (pi/figo/ui.ts, ``ask``).
+                if pending is None or pending["images"]:
+                    pending = {"title": "", "markdown": "", "images": []}
+                pending["images"] = list(data["images"])
             elif data.get("markdown"):
-                pending = self._pending()
-                pending["title"] = data.get("title", "")
-                pending["markdown"] = data["markdown"]
+                pending = {"title": data.get("title", ""), "markdown": data["markdown"],
+                           "images": []}  # fmt: skip
+            else:
+                pending = (
+                    None  # an unrelated note: whatever was pending is not a question
+                )
+            self._question = pending
         # A note's own ``kind`` ("summary": a run's outcome) must not replace
         # the item's; it travels as ``note_kind``.
         self._publish({**data, "kind": "note", "note_kind": data.get("kind")})
-
-    def _pending(self) -> dict:
-        if self._question is None:
-            self._question = {"title": "", "markdown": "", "images": []}
-        return self._question
 
     def _ui(self, record: dict) -> None:
         method = record.get("method")
