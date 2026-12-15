@@ -17,7 +17,7 @@ export type CandidateState = "drawing" | "retrying" | "drawn" | "failed";
 export interface ProgressStage {
 	name: string;
 	state: StageState;
-	/** How long the stage ran in this run; null for one done in an earlier run. */
+	/** How long the stage ran in this run (the current one: so far); null for one done in an earlier run. */
 	elapsed_ms: number | null;
 }
 
@@ -120,7 +120,12 @@ export class ProgressBoard {
 			v: 1,
 			pack: this.pack,
 			command: this.command,
-			stages: this.stages.map(({ name, state, elapsedMs }) => ({ name, state, elapsed_ms: elapsedMs })),
+			stages: this.stages.map(({ name, state, startedAt, elapsedMs }) => ({
+				name,
+				state,
+				// The current stage's time so far; the page ticks it on between snapshots.
+				elapsed_ms: state === "current" && startedAt !== undefined ? this.now() - startedAt : elapsedMs,
+			})),
 			step: live.step,
 			waiting: live.waiting,
 			stopping: live.stopping,
