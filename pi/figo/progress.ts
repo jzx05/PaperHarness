@@ -88,6 +88,11 @@ export class ProgressBoard {
 		this.chosen = null;
 	}
 
+	/** The pack's folder, known once figo opens it (after the run started). */
+	setPack(pack: string): void {
+		this.pack = pack;
+	}
+
 	/** Take one of figo's events; true when the snapshot changed. */
 	event(type: string, data: any): boolean {
 		data = data && typeof data === "object" ? data : {};
