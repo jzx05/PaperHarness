@@ -11,8 +11,8 @@ A paper run creates one **project** and, inside it, one pack per figure
         input/          this figure's sketch.png and brief.json
         extracted -> ../../extracted
         figure_spec.json  the figure spec; frozen once submitted
-        blueprint/      candidates/<name>.png|.txt|.json, blueprint.png (the chosen one,
-                        moved out of candidates/), ocr.json
+        blueprint/      candidates/<name>.png|.txt|.json, blueprint.png (a copy of
+                        the chosen one), ocr.json
         layout.json     the blueprint as a scene graph; frozen once submitted
         figure.svg      the editable source of truth
         assets/         images the SVG references
@@ -166,8 +166,9 @@ class Pack:
         return self.blueprint_dir / "candidates"
 
     def candidate_image(self, name: str) -> Path:
-        """Candidate ``name``'s image: its own file, or ``blueprint.png`` once
-        it was chosen (the record says which)."""
+        """Candidate ``name``'s image, where its record says. A pack chosen
+        between 2026-12-14 and 2026-12-15 kept the chosen one only as
+        ``blueprint.png``, and its record points there."""
         for candidate in self.blueprint.get("candidates", []):
             if candidate["name"] == name and candidate.get("image"):
                 return self.root / candidate["image"]

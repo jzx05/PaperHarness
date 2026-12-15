@@ -166,12 +166,12 @@ def test_without_an_asker_the_best_screened_candidate_becomes_the_blueprint(
     assert chosen["name"] == "c1"
     assert pack.blueprint_path.read_bytes() == BLUEPRINT
     assert pack.meta["blueprint"]["chosen_by"] == "default"
-    # The chosen image is kept once: its record points at blueprint.png.
-    assert not (pack.candidates_dir / "c1.png").exists()
+    # Every candidate stays in candidates/, the chosen one too: blueprint.png
+    # is a copy, so the pick can be compared with the rest afterwards.
+    assert (pack.candidates_dir / "c1.png").read_bytes() == BLUEPRINT
     (record,) = pack.meta["blueprint"]["candidates"]
-    assert record["image"] == "blueprint/blueprint.png"
-    assert pack.candidate_image("c1") == pack.blueprint_path
-    # Its prompt and provenance stay beside the others.
+    assert record["image"] == "blueprint/candidates/c1.png"
+    assert pack.candidate_image("c1") == pack.candidates_dir / "c1.png"
     assert (pack.candidates_dir / "c1.json").is_file()
     ocr = json.loads(pack.blueprint_ocr_path.read_text(encoding="utf-8"))
     assert {line["text"] for line in ocr["lines"]} >= {"Encoder", "Planner", "Critic"}

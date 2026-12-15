@@ -15,9 +15,9 @@ spec's labels, and lists the text lines no spec text accounts for
 it never discards. The user picks one, or writes
 feedback that an image edit applies to one candidate, which adds a new
 candidate (``c1-e1``, ``c1-e2``, ...) to choose from. The chosen image is
-moved to ``blueprint/blueprint.png`` (its record points there, so the pack
-holds it once) and its text lines go to ``blueprint/ocr.json``, which the
-draw session reads.
+copied to ``blueprint/blueprint.png``; every candidate, the chosen one too,
+stays in ``blueprint/candidates/`` so the pick can be compared with the rest.
+Its text lines go to ``blueprint/ocr.json``.
 
 Every step lands in ``pack.json`` (``blueprint``) before the next one starts,
 so an interrupted run resumes without drawing again.
@@ -602,8 +602,7 @@ def choose_blueprint(
     """Let the user pick the blueprint, editing candidates on request.
 
     Without an asker the best-screened candidate is taken and the record says
-    nobody chose. The chosen image becomes ``blueprint/blueprint.png``, and
-    its candidate record points there instead of keeping a second copy.
+    nobody chose. The chosen image is copied to ``blueprint/blueprint.png``.
     """
     request = {"generate": generate or generate_image, "transport": transport}
     blueprint = pack.blueprint
@@ -647,29 +646,18 @@ def choose_blueprint(
         by = "user"
     if chosen is None:
         chosen = options[0]
-    # The chosen candidate becomes blueprint.png and is not kept twice: copy
-    # it, point its record there, then drop the candidate's own file. A run
-    # stopped between the steps leaves a spare copy at worst, never none.
-    source = pack.root / chosen["image"]
-    shutil.copyfile(source, pack.blueprint_path)
+    shutil.copyfile(pack.candidate_image(chosen["name"]), pack.blueprint_path)
     lines = _candidate_file(pack, chosen["name"]).get("ocr", [])
     write_json_atomic(
         pack.blueprint_ocr_path, {"blueprint": chosen["name"], "lines": lines}
     )
-    chosen = {**chosen, "image": pack.relative(pack.blueprint_path)}
     pack.update(
         blueprint={
             **pack.blueprint,
-            "candidates": [
-                chosen if c["name"] == chosen["name"] else c
-                for c in pack.blueprint["candidates"]
-            ],
             "rounds": rounds,
             "chosen": chosen["name"],
             "chosen_by": by,
         }
     )
-    if source != pack.blueprint_path:
-        source.unlink(missing_ok=True)
     logger.info("blueprint: %s (%s)", chosen["name"], by)
     return chosen
