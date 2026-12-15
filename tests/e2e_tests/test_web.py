@@ -7,6 +7,7 @@ page with the token, as a user opening the URL ``figo web`` prints would.
 from __future__ import annotations
 
 import json
+import re
 import socket
 import sys
 import threading
@@ -135,16 +136,106 @@ def _picture_question(settings: Settings) -> dict:
     ]}  # fmt: skip
 
 
-@pytest.mark.parametrize("scenario", [_picture_question])
-def test_answer_a_picture_question_by_clicking(page, live: Live) -> None:
+# -- the drafting table: the run's progress ----------------------------------
+
+STAGES = ["prepare", "spec", "style", "blueprint", "deliver"]
+
+
+def _widget(line: str) -> dict:
+    return {"type": "extension_ui_request", "id": "w-progress", "method": "setWidget",
+            "widgetKey": "figo-progress", "widgetLines": [line]}  # fmt: skip
+
+
+def _snapshot(**fields) -> dict:
+    """The extension's progress widget (pi/figo/progress.ts), with ``fields``
+    over a snapshot of a run that has just started."""
+    snapshot = {"v": 1, "pack": "", "command": "figo-paper", "stages": [], "step": "",
+                "waiting": False, "stopping": False, "elapsed_ms": 0, "cost_usd": 0,
+                "drawing": None, "references": [], "chosen": None, **fields}  # fmt: skip
+    return _widget(json.dumps(snapshot))
+
+
+def _stages(current: str, elapsed: dict[str, int] | None = None) -> list[dict]:
+    """The plan's stages: those before ``current`` done, the rest pending."""
+    at = STAGES.index(current)
+    return [
+        {"name": name, "state": "done" if i < at else "current" if i == at else "pending",
+         "elapsed_ms": (elapsed or {}).get(name)}
+        for i, name in enumerate(STAGES)
+    ]  # fmt: skip
+
+
+def _fig(settings: Settings) -> Path:
+    return settings.packs / "paper" / "科研" / "figures" / "fig-method"
+
+
+def _at_spec(settings: Settings) -> dict:
+    return {"start": [_snapshot(
+        pack=str(_fig(settings)), stages=_stages("spec", {"prepare": 42000, "spec": 5000}),
+        step="searching the web", elapsed_ms=47000, cost_usd=0.12)]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_at_spec])
+def test_the_board_draws_the_timeline_and_the_now_line(page, live: Live) -> None:
     page.goto(live.url)
-    pictures = page.locator("#dialog .pictures button")
-    sync_api.expect(pictures).to_have_count(2)
-    sync_api.expect(page.locator("#dialog .question")).to_contain_text(
-        "keeps the inset"
+    stages = page.locator("#board-timeline li")
+    sync_api.expect(stages).to_have_count(5)
+    sync_api.expect(page.locator("#board")).not_to_have_class(re.compile("collapsed"))
+    sync_api.expect(stages.nth(0)).to_have_class(re.compile(r"\bdone\b"))
+    sync_api.expect(stages.nth(0)).to_contain_text("0:42")
+    sync_api.expect(stages.nth(1)).to_have_class(re.compile(r"\bnow\b"))
+    sync_api.expect(stages.nth(2)).to_have_class(re.compile(r"\bpending\b"))
+    sync_api.expect(page.locator("#board-now")).to_contain_text("searching the web")
+
+
+def _drawing(settings: Settings) -> dict:
+    candidates = _fig(settings) / "blueprint" / "candidates"
+    candidates.mkdir(parents=True)
+    (candidates / "c1.png").write_bytes(PNG)
+    drawing = {"what": "blueprint", "total": 3, "models": ["m1"], "candidates": [
+        {"name": "c1", "model": "m1", "direction": 1, "state": "drawn",
+         "image": "blueprint/candidates/c1.png"},
+        {"name": "c2", "model": "m1", "direction": 2, "state": "retrying", "attempt": 1,
+         "error": "HTTP 429 too many requests"},
+        {"name": "c3", "model": "m1", "direction": 3, "state": "drawing"},
+    ]}  # fmt: skip
+    return {"start": [_snapshot(pack=str(_fig(settings)), stages=_stages("blueprint"),
+                                drawing=drawing, step="drawing 1 of 3")]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_drawing])
+def test_drawn_candidates_fill_the_strip_and_the_hero(page, live: Live) -> None:
+    page.goto(live.url)
+    strip = page.locator("#board-strip")
+    sync_api.expect(strip.locator("[data-name]")).to_have_count(3)
+    sync_api.expect(strip.locator("[data-name=c1] img")).to_have_count(1)
+    sync_api.expect(strip.locator("[data-name=c2]")).to_contain_text("retrying")
+    sync_api.expect(strip.locator("[data-name=c3]")).to_have_class(
+        re.compile(r"\bdrawing\b")
     )
-    pictures.nth(1).click()
+    sync_api.expect(page.locator("#board-hero img")).to_have_attribute(
+        "src", re.compile(r"c1\.png$")
+    )
+
+
+def _picture_at_blueprint(settings: Settings) -> dict:
+    question = _picture_question(settings)
+    at = _snapshot(pack=str(_fig(settings)), stages=_stages("blueprint"), waiting=True)
+    return {"start": [at, *question["start"]]}
+
+
+@pytest.mark.parametrize("scenario", [_picture_at_blueprint])
+def test_a_picture_question_is_answered_in_the_board(page, live: Live) -> None:
+    page.goto(live.url)
+    pictures = page.locator("#board-strip button")
+    sync_api.expect(pictures).to_have_count(2)
     sync_api.expect(page.locator("#dialog")).to_be_hidden()
+    sync_api.expect(page.locator("#board")).to_contain_text("keeps the inset")
+    sync_api.expect(
+        page.locator("#board-options button", has_text="Type an answer…")
+    ).to_have_count(1)
+    pictures.nth(1).click()
+    sync_api.expect(pictures).to_have_count(0)
     deadline = time.monotonic() + 5
     while not live.commands("extension_ui_response") and time.monotonic() < deadline:
         time.sleep(0.05)
@@ -152,6 +243,64 @@ def test_answer_a_picture_question_by_clicking(page, live: Live) -> None:
         {"type": "extension_ui_response", "id": "ui-7",
          "value": "c2 main flow  (recommended)"}
     ]  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_picture_question])
+def test_a_picture_question_without_a_run_still_opens_the_board(
+    page, live: Live
+) -> None:
+    page.goto(live.url)
+    sync_api.expect(page.locator("#board-strip button")).to_have_count(2)
+    sync_api.expect(page.locator("#dialog")).to_be_hidden()
+
+
+@pytest.mark.parametrize("scenario", [_at_spec])
+def test_a_reload_redraws_the_board(page, live: Live) -> None:
+    page.goto(live.url)
+    sync_api.expect(page.locator("#board-timeline li")).to_have_count(5)
+    page.reload()
+    # No new records come: the board is drawn from the state alone.
+    sync_api.expect(page.locator("#board-timeline li")).to_have_count(5)
+    sync_api.expect(page.locator("#board-now")).to_contain_text("searching the web")
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        lambda _s: {"start": [_widget("not json")]},
+        lambda _s: {"start": [_widget(json.dumps({"v": 2, "stages": "new shape"}))]},
+    ],
+)
+def test_a_bad_snapshot_keeps_the_board_collapsed(page, live: Live) -> None:
+    page.goto(live.url)
+    sync_api.expect(page.locator("#board")).to_have_class(re.compile("collapsed"))
+    page.wait_for_timeout(300)
+    sync_api.expect(page.locator("#board")).to_have_class(re.compile("collapsed"))
+
+
+def _edit_pack(settings: Settings) -> dict:
+    pack = settings.packs / "edit" / "photo"
+    return {"start": [_snapshot(pack=str(pack), command="figo-edit",
+                                stages=_stages("spec"), step="planning")]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_edit_pack])
+def test_an_edit_pack_shows_no_pictures(page, live: Live) -> None:
+    failed: list[str] = []
+    asked: list[int] = []
+    page.on("console", lambda m: m.type == "error" and failed.append(m.text))
+    page.on("response", lambda r: r.status >= 400 and failed.append(r.url))
+    page.on(
+        "response", lambda r: "/api/progress/assets" in r.url and asked.append(r.status)
+    )
+    page.goto(live.url)
+    sync_api.expect(page.locator("#board-hero")).to_contain_text("No pictures yet")
+    sync_api.expect(page.locator("#board-now")).to_contain_text("planning")
+    deadline = time.monotonic() + 5
+    while not asked and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert asked == [200] or set(asked) == {200}
+    assert failed == []
 
 
 def _tool_call(_settings: Settings) -> dict:

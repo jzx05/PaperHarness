@@ -159,15 +159,6 @@ textarea { resize: vertical; }
 /* -- the run ------------------------------------------------------------- */
 
 .run { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.strip {
-  padding: 8px 20px;
-  border-bottom: 1px solid var(--rule);
-  font-family: var(--mono);
-  font-size: 12.5px;
-  white-space: pre;
-  overflow-x: auto;
-  background: var(--sheet);
-}
 .transcript { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
 .transcript > * { max-width: 780px; margin-left: auto; margin-right: auto; }
 .empty { color: var(--ink-2); margin-top: 20vh; text-align: center; }
@@ -198,7 +189,7 @@ textarea { resize: vertical; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .thumbs button { padding: 4px; width: 180px; height: 130px; background: #fff; }
-.thumbs img, .pictures img, .grid img {
+.thumbs img, .grid img {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -237,6 +228,223 @@ textarea { resize: vertical; }
   overflow-wrap: anywhere;
 }
 
+/* -- the drafting table: the run's progress ------------------------------- */
+/* The run's stages on the left, the newest picture pinned as a sheet on the
+   right with the stage's other pictures under it. Only work in progress
+   moves: the current stage's mark, and the hatching of a slot an image
+   model is drawing; a new picture fades in once. */
+
+.board {
+  flex-shrink: 0;
+  max-height: 64vh;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+.board-line { display: none; }
+.board.collapsed .board-body { display: none; }
+.board.collapsed .board-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet);
+  color: var(--ink-2);
+  text-align: left;
+}
+.board-line:disabled { cursor: default; }
+.board-line .line-name { color: var(--ink); font-weight: 600; }
+.board-line .line-project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+
+.board-body {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 22px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px 20px 14px;
+}
+.board.bare .board-body { grid-template-columns: minmax(0, 1fr); }
+.board-side { display: flex; flex-direction: column; min-width: 0; padding-top: 9px; }
+.board-main { min-width: 0; }
+
+/* The timeline: one mark per stage on a drawn line. */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { position: relative; padding: 0 0 13px 22px; }
+.timeline li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 3px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--rule);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.timeline li::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 15px;
+  bottom: -6px;
+  width: 1px;
+  background: var(--rule);
+}
+.timeline li:last-child { padding-bottom: 4px; }
+.timeline li:last-child::after { display: none; }
+.timeline li.done::before { border-color: var(--ink-2); background: var(--ink-2); }
+.timeline li.done::after { background: var(--ink-2); }
+.timeline li.now::before { border-color: var(--blue); background: var(--blue); animation: pulse 1.8s ease-out infinite; }
+@keyframes pulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 50%, transparent); }
+  to { box-shadow: 0 0 0 7px color-mix(in srgb, var(--blue) 0%, transparent); }
+}
+.timeline .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.timeline .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline li.pending .label { color: var(--ink-2); }
+.timeline li.now .label { font-weight: 600; }
+.timeline .time { flex-shrink: 0; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.timeline li.now .time { color: var(--blue); }
+.now {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.board-side > .now { margin: 0 0 8px 22px; }
+.now.waiting { color: var(--blue); }
+.now.stopping { color: var(--warning); }
+.clock {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+.clock .total { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.clock .cost { color: var(--ink-2); }
+
+/* The hero: a sheet pinned to the table, crop marks at its corners. */
+.plate {
+  --mark: var(--ink-2);
+  margin: 0;
+  padding: 9px;
+  background:
+    linear-gradient(var(--mark), var(--mark)) left top / 10px 1px,
+    linear-gradient(var(--mark), var(--mark)) left top / 1px 10px,
+    linear-gradient(var(--mark), var(--mark)) right top / 10px 1px,
+    linear-gradient(var(--mark), var(--mark)) right top / 1px 10px,
+    linear-gradient(var(--mark), var(--mark)) left bottom / 10px 1px,
+    linear-gradient(var(--mark), var(--mark)) left bottom / 1px 10px,
+    linear-gradient(var(--mark), var(--mark)) right bottom / 10px 1px,
+    linear-gradient(var(--mark), var(--mark)) right bottom / 1px 10px;
+  background-repeat: no-repeat;
+}
+.plate .sheet {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 21 / 9;
+  max-height: 34vh;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: #fff;
+}
+.plate .sheet img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.plate .sheet.text {
+  /* The brief is read, not glanced at: a taller sheet than a picture's. */
+  aspect-ratio: auto;
+  height: min(40vh, 300px);
+  max-height: none;
+  place-items: start stretch;
+  padding: 12px 18px;
+  overflow-y: auto;
+  background: var(--sheet);
+  font-size: 13px;
+}
+.plate .sheet.text .md > :first-child { margin-top: 0; }
+.plate .sheet.text h1, .plate .sheet.text h2, .plate .sheet.text h3 { font-size: 14px; margin: 0.8em 0 0.3em; }
+.plate .sheet.empty { border-style: dashed; background: transparent; color: var(--ink-2); text-align: center; padding: 12px; }
+.plate .sheet.empty strong { display: block; color: var(--ink); font-weight: 600; }
+.plate figcaption {
+  margin: 7px 0 -3px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appear { animation: appear 360ms ease-out; }
+@keyframes appear { from { opacity: 0; } }
+
+/* The strip: every picture of the stage, or every candidate's slot. */
+.board-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 9px 4px; }
+.thumb {
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.thumb .pic {
+  display: grid;
+  place-items: center;
+  height: 54px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  text-align: center;
+  padding: 0 4px;
+}
+.thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+button.thumb:hover { border: 0; }
+button.thumb:hover .pic, .thumb.shown .pic { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.thumb .name, .thumb .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thumb .name { font-size: 12px; }
+.thumb .meta { color: var(--ink-2); font-size: 11px; }
+.thumb .rec { color: var(--blue); font-size: 11px; }
+.thumb.recommended .pic { border-color: var(--blue); }
+.thumb.drawing .pic, .thumb.retrying .pic {
+  border-style: dashed;
+  background-color: var(--sheet);
+  background-image: linear-gradient(135deg, var(--blue-wash) 25%, transparent 25% 50%, var(--blue-wash) 50% 75%, transparent 75%);
+  background-size: 12px 12px;
+}
+.thumb.drawing .pic { border-color: var(--blue); color: var(--blue); animation: hatch 1.4s linear infinite; }
+@keyframes hatch { to { background-position: 12px 0; } }
+.thumb.retrying .pic { border-color: var(--warning); color: var(--warning); }
+.thumb.failed .pic { border-color: var(--error); background: var(--sheet); color: var(--error); }
+
+/* A picture question, asked on the board itself. */
+.board-ask { padding: 0 9px 10px; }
+.board-ask .head { margin: 0; padding-left: 10px; border-left: 3px solid var(--blue); font-size: 15px; font-weight: 600; white-space: pre-wrap; }
+.board-ask .why { margin: 4px 0 0 13px; color: var(--ink-2); }
+.board-ask .question { max-height: 128px; margin: 4px 0 0 13px; overflow-y: auto; color: var(--ink); }
+.board-options { padding: 6px 9px 0; }
+.board-options .options { margin: 0; }
+
 /* -- a question: the one loud thing on the page --------------------------- */
 
 .dialog {
@@ -250,25 +458,6 @@ textarea { resize: vertical; }
 .dialog .head { font-size: 16px; font-weight: 600; margin: 0 auto 2px; white-space: pre-wrap; }
 .dialog .why { color: var(--ink-2); margin: 0 auto 6px; }
 .dialog .question { color: var(--ink); }
-.pictures {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
-  margin: 12px auto;
-}
-.pictures button {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 8px;
-  text-align: left;
-}
-.pictures .sheet { aspect-ratio: 4 / 3; background: #fff; border-radius: 4px; }
-.pictures button:hover { box-shadow: 0 0 0 2px var(--blue); border-color: var(--blue); }
-.pictures button.recommended { border-color: var(--blue); }
-.pictures .label { font-size: 13px; }
-.rec { color: var(--blue); font-size: 12px; }
 .options { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px auto 0; }
 .options button.recommended { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
 .dialog textarea { margin-top: 8px; }
@@ -366,6 +555,9 @@ textarea { resize: vertical; }
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 220px 1fr; }
   .sidebar { display: none; }
+}
+@media (max-width: 720px) {
+  .board-body { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

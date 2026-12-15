@@ -54,7 +54,22 @@
   </aside>
 
   <section class="run" aria-label="Run">
-    <div id="strip" class="strip" hidden></div>
+    <section id="board" class="board collapsed" aria-label="Run progress">
+      <button id="board-line" class="board-line" type="button"></button>
+      <div class="board-body">
+        <div id="board-side" class="board-side">
+          <ol id="board-timeline" class="timeline" aria-label="Stages"></ol>
+          <p id="board-now" class="now" aria-live="polite"></p>
+          <p id="board-clock" class="clock"></p>
+        </div>
+        <div class="board-main">
+          <div id="board-ask" class="board-ask" hidden></div>
+          <figure id="board-hero" class="plate"></figure>
+          <div id="board-strip" class="board-strip" hidden></div>
+          <div id="board-options" class="board-options" hidden></div>
+        </div>
+      </div>
+    </section>
     <div id="transcript" class="transcript">
       <p id="empty" class="empty">Start a figure on the left, or continue one. Questions, notes, and every tool call show up here.</p>
     </div>

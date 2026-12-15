@@ -26,6 +26,9 @@ test("stages carry their state and elapsed time", () => {
 	stages = b.snapshot(LIVE).stages;
 	assert.deepEqual(stages[0], { name: "prepare", state: "done", elapsed_ms: 5_000 });
 	assert.equal(stages[2].state, "current");
+	// The current stage carries its time so far, so a page can tick it.
+	clock.t = 6_500;
+	assert.deepEqual(b.snapshot(LIVE).stages[2], { name: "style", state: "current", elapsed_ms: 1_500 });
 	clock.t = 8_000;
 	b.event("stage", { stage: "style", done: true });
 	assert.deepEqual(b.snapshot(LIVE).stages[2], { name: "style", state: "done", elapsed_ms: 3_000 });

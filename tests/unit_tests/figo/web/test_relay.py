@@ -167,6 +167,25 @@ def test_pi_exit_is_published_and_pi_restarts(tmp_path: Path) -> None:
         relay.stop()
 
 
+def test_widgets_are_cleared_when_pi_stops(tmp_path: Path) -> None:
+    """A run's progress dies with pi: a page that reconnects after the exit
+    must not draw the last snapshot as if the run went on."""
+    widget = {"type": "extension_ui_request", "id": "w", "method": "setWidget",
+              "widgetKey": "figo-progress", "widgetLines": ['{"v": 1}']}  # fmt: skip
+    # Sent on a prompt, not at start: the restarted pi must not send it again.
+    relay = _relay(tmp_path, {"prompt": [widget, note(title="shown")]})
+    try:
+        items = relay.subscribe()
+        relay.prompt("go")
+        _until(items, "note")
+        assert relay.state()["widgets"] == {"figo-progress": ['{"v": 1}']}
+        relay.pi.send({"type": "exit"})
+        assert _until(items, "pi")["state"] == "stopped"
+        assert relay.state()["widgets"] == {}
+    finally:
+        relay.stop()
+
+
 def test_history_is_bounded(tmp_path: Path) -> None:
     records = [note(title=f"n{i}") for i in range(6)]
     relay = _relay(tmp_path, {"start": records}, history=3)

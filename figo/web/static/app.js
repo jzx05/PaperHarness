@@ -239,6 +239,389 @@ function toolRow(record) {
   return row;
 }
 
+// -- the drafting table: the run's progress ----------------------------------
+// The extension sends a figure task's progress as one JSON snapshot, the
+// only line of the widget figo-progress (pi/figo/progress.ts), and clears it
+// when the task ends. The board draws it: the stages on the left, on the
+// right the newest picture as a sheet and the stage's pictures under it. The
+// pictures come from the snapshot (candidates, references) or from the pack
+// (/api/progress/assets); what stage the run is in comes only from figo.
+
+const PROGRESS = "figo-progress";
+const STAGE_NAMES = {
+  prepare: "Read paper", spec: "Brief & spec", style: "Style sets", blueprint: "Candidates", deliver: "Deliver",
+};
+// Stages whose pictures appear while they run: the page asks for them again.
+const POLLED_STAGES = new Set(["prepare", "spec", "style"]);
+const POLL_MS = 3000;
+
+const board = {
+  snap: null, // the last snapshot, or null with no task running
+  at: 0, // when it came: the clocks tick on from it
+  assets: null, // {figure, images, text} of the stage in assetsFor
+  assetsFor: "", // "<pack>\n<stage>" the assets were asked for
+  drawn: [], // candidate names in the order they were drawn: the newest is the hero
+  pick: null, // the strip item the hero shows instead of its default, by key
+  view: null, // what drawBoard last drew, for a preview without a redraw
+  sigs: {}, // what each part was drawn from, so an unchanged part is left alone
+};
+
+function stageName(name) {
+  return STAGE_NAMES[name] || String(name).replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+/** 372000 → "6:12"; an hour or more → "1:02:03". */
+function clock(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
+  const pad = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+/** The snapshot in a widget's lines, or null for one this page cannot read
+ * (not JSON, another version): the board then stays collapsed. */
+function readSnapshot(lines) {
+  if (!lines?.length) return null;
+  let snap;
+  try {
+    snap = JSON.parse(lines[0]);
+  } catch {
+    return null;
+  }
+  if (!snap || snap.v !== 1 || !Array.isArray(snap.stages)) return null;
+  snap.references = Array.isArray(snap.references) ? snap.references : [];
+  if (snap.drawing && !Array.isArray(snap.drawing.candidates)) snap.drawing = null;
+  return snap;
+}
+
+function setSnapshot(snap) {
+  board.snap = snap;
+  board.at = Date.now();
+  if (!snap?.drawing) board.drawn = [];
+  for (const c of snap?.drawing?.candidates || []) {
+    if (c.state === "drawn" && !board.drawn.includes(c.name)) board.drawn.push(c.name);
+  }
+  const wanted = snap?.pack ? `${snap.pack}\n${assetStage(snap)}` : "";
+  if (wanted !== board.assetsFor) {
+    board.assetsFor = wanted;
+    board.assets = null;
+    board.pick = null;
+    loadAssets();
+  }
+  drawBoard();
+}
+
+/** The stage whose pictures the hero shows: the current one; between style
+ * and blueprint (no stage current) the picked references; after the
+ * blueprint, the chosen one. */
+function assetStage(snap) {
+  const current = snap.stages.find((stage) => stage.state === "current");
+  if (current) return current.name;
+  const done = snap.stages.filter((stage) => stage.state === "done").map((stage) => stage.name);
+  if (done.includes("blueprint")) return "deliver";
+  if (snap.references.length) return "references";
+  return done.at(-1) || "";
+}
+
+async function loadAssets() {
+  const key = board.assetsFor;
+  if (!key) return;
+  const [pack, stage] = key.split("\n");
+  try {
+    const data = await api(`/api/progress/assets?pack=${encodeURIComponent(pack)}&stage=${encodeURIComponent(stage)}`);
+    if (board.assetsFor !== key) return;
+    board.assets = data;
+    drawBoard();
+  } catch {
+    // The board keeps what it has; the next poll asks again.
+  }
+}
+
+/** A file of the running pack, by its pack-relative path. */
+function runFile(rel) {
+  return fileUrl(`${board.snap.pack.replace(/\/$/, "")}/${rel}`);
+}
+
+function drawBoard() {
+  const snap = board.snap;
+  const ask = picturesOf(page.dialog).length ? page.dialog : null;
+  const node = $("#board");
+  node.classList.toggle("collapsed", !snap && !ask);
+  node.classList.toggle("bare", !snap);
+  $("#board-side").hidden = !snap;
+  if (!snap && !ask) {
+    board.sigs = {};
+    board.view = null;
+    drawLine();
+    return;
+  }
+  if (snap) drawTimeline(snap);
+  let view;
+  if (ask) view = questionView(ask);
+  else if (snap.drawing?.candidates.length) view = drawingView(snap);
+  else if (assetStage(snap) === "references" && snap.references.some((r) => r.image)) view = referencesView(snap);
+  else view = assetsView(snap);
+  board.view = view;
+  drawAsk(ask);
+  drawStrip(view.items);
+  drawHero();
+  tick();
+}
+
+/** One line for a board with no run: the figure most recently worked on. */
+function drawLine() {
+  const line = $("#board-line");
+  let last = null;
+  for (const figure of page.figures.values()) if (!last || figure.updated > last.updated) last = figure;
+  line.disabled = !last;
+  line.onclick = last ? () => selectFigure(last.id) : null;
+  if (!last) {
+    put(line, el("span", {}, "No figure is running. Start one on the left."));
+    return;
+  }
+  const [project, name] = last.id.split("/");
+  const [css, label] = stateLabel(last.state);
+  put(line,
+    el("span", { class: "line-name" }, name.replace(/^fig-/, "")),
+    el("span", { class: "line-project", title: project }, project),
+    el("span", { class: `state ${css}` }, label));
+}
+
+/** Rebuild a part only when what it is drawn from changed: a snapshot comes
+ * every quarter second, and a rebuilt picture would fade in again. */
+function changed(part, sig) {
+  if (board.sigs[part] === sig) return false;
+  board.sigs[part] = sig;
+  return true;
+}
+
+function drawTimeline(snap) {
+  const now = $("#board-now");
+  const line = snap.stopping ? "Stopping…" : snap.waiting ? "Waiting for your answer" : snap.step || "Working";
+  if (now.textContent !== line) now.textContent = line;
+  now.classList.toggle("waiting", Boolean(snap.waiting && !snap.stopping));
+  now.classList.toggle("stopping", Boolean(snap.stopping));
+  const timeline = $("#board-timeline");
+  const sig = JSON.stringify(snap.stages.map((s) => [s.name, s.state, s.state === "done" ? s.elapsed_ms : 0]));
+  if (changed("timeline", sig)) {
+    put(timeline, snap.stages.map((stage) => {
+      const state = { done: "done", current: "now" }[stage.state] || "pending";
+      let time = null;
+      if (state === "done") time = el("span", { class: "time" }, stage.elapsed_ms === null ? "–" : clock(stage.elapsed_ms));
+      if (state === "now") time = el("span", { class: "time", "data-tick": "" });
+      return el("li", { class: state, "data-stage": stage.name, "aria-current": state === "now" ? "step" : undefined },
+        el("div", { class: "row" }, el("span", { class: "label", title: stage.name }, stageName(stage.name)), time));
+    }));
+  }
+  // The live line sits under the current stage; between stages, under the timeline.
+  const current = $("li.now", timeline);
+  const home = current || $("#board-side");
+  if (now.parentElement !== home) (current ? current.append(now) : timeline.after(now));
+  const ticking = current ? $(".time", current) : null;
+  if (ticking) ticking.dataset.base = String(snap.stages.find((s) => s.state === "current")?.elapsed_ms ?? 0);
+  put($("#board-clock"),
+    el("span", { class: "total", "data-tick": "", "data-base": String(snap.elapsed_ms || 0) }),
+    el("span", { class: "cost", title: "What the run's models cost so far" }, `$${Number(snap.cost_usd || 0).toFixed(2)}`));
+}
+
+/** The clocks run on between snapshots, from the time each one came. */
+function tick() {
+  if (!board.snap) return;
+  const since = Date.now() - board.at;
+  for (const span of document.querySelectorAll("#board [data-tick]")) {
+    const text = clock(Number(span.dataset.base || 0) + since);
+    if (span.textContent !== text) span.textContent = text;
+  }
+}
+
+// A view is what the board shows: strip items ({key, sig, hero, make}) and
+// the hero by default ({src | text, caption} or {empty, hint}).
+
+function questionView(dialog) {
+  const pictures = picturesOf(dialog);
+  const items = pictures.map(({ path, option }) => {
+    const label = option.replace(RECOMMENDED, "");
+    const recommended = RECOMMENDED.test(option);
+    const key = `q:${option}`;
+    return {
+      key,
+      sig: `${dialog.id}|${path}`,
+      hero: { src: fileUrl(path), caption: recommended ? `${label}, recommended` : label },
+      make: () => el("button", {
+        type: "button",
+        class: `thumb${recommended ? " recommended" : ""}`,
+        "data-name": label,
+        title: `Choose ${label}`,
+        "aria-label": `Choose ${label}`,
+        onclick: () => answer({ value: option }),
+        onmouseenter: () => preview(key),
+        onfocus: () => preview(key),
+      },
+      el("span", { class: "pic" }, el("img", { src: fileUrl(path), alt: "" })),
+      el("span", { class: "name" }, label),
+      recommended ? el("span", { class: "rec" }, "Recommended") : null),
+    };
+  });
+  const first = items[pictures.findIndex(({ option }) => RECOMMENDED.test(option))] || items[0];
+  return { items, hero: first.hero };
+}
+
+function drawingView(snap) {
+  const drawing = snap.drawing;
+  const items = drawing.candidates.map((c) => {
+    const key = `c:${c.name}`;
+    const meta = [c.model, c.direction ? `direction ${c.direction}` : ""].filter(Boolean).join(", ");
+    const hero = c.state === "drawn" && c.image ? { src: runFile(c.image), caption: [c.name, meta].filter(Boolean).join(", ") } : null;
+    const status = { drawing: "drawing", retrying: "retrying", failed: "failed" }[c.state];
+    const note = { retrying: `attempt ${c.attempt ?? 1}: ${c.error || "failed"}`, failed: c.error || "failed" }[c.state];
+    const pic = hero ? el("img", { src: hero.src, alt: "", class: "appear" }) : status;
+    return {
+      key,
+      sig: JSON.stringify([c.state, c.image, c.attempt, c.error, meta]),
+      hero,
+      make: () => el(hero ? "button" : "div", {
+        class: `thumb ${c.state}`,
+        "data-name": c.name,
+        type: hero ? "button" : undefined,
+        title: c.error || (hero ? `Show ${c.name}` : `${c.name} is being drawn`),
+        "aria-label": hero ? `Show ${c.name}` : undefined,
+        onclick: hero ? () => preview(key) : undefined,
+        onmouseenter: hero ? () => preview(key) : undefined,
+      },
+      el("span", { class: "pic" }, pic),
+      el("span", { class: "name" }, c.name),
+      el("span", { class: "meta" }, note || meta)),
+    };
+  });
+  const byName = (name) => items.find((item) => item.key === `c:${name}` && item.hero);
+  const shown = byName(snap.chosen) || byName(board.drawn.at(-1));
+  const models = drawing.models?.length ? ` with ${drawing.models.join(", ")}` : "";
+  return {
+    items,
+    hero: shown?.hero || { empty: true, hint: `Drawing ${drawing.total || items.length} candidates${models}. Each one shows here as it finishes.` },
+  };
+}
+
+function referencesView(snap) {
+  const items = snap.references.filter((r) => r.image).map((r) => {
+    const key = `r:${r.direction}`;
+    const hero = { src: runFile(`exemplars/${r.image}`), caption: `Reference for direction ${r.direction}` };
+    return { key, sig: r.image, hero, make: () => previewThumb(key, hero, `Direction ${r.direction}`) };
+  });
+  return { items, hero: items.at(-1).hero };
+}
+
+const ASSET_HINTS = {
+  prepare: "The paper's pages show here once they are read.",
+  spec: "Figures the agent opens while it researches show here, then the brief.",
+  style: "Each direction's exemplar figures show here.",
+};
+
+function assetsView(snap) {
+  const stage = assetStage(snap);
+  const data = board.assets || {};
+  const images = data.images || [];
+  const caption = (path, index) => {
+    const file = path.split("/").pop();
+    if (stage === "prepare") return path.includes("/pages/") ? `Page ${index + 1} of ${images.length}` : `From the paper: ${file}`;
+    if (stage === "spec") return `Opened while researching: ${file}`;
+    if (stage === "style") return `Exemplars, direction ${file.match(/^set-(\d+)/)?.[1] ?? "?"}`;
+    if (stage === "deliver") return snap.chosen ? `The chosen blueprint, ${snap.chosen}` : "The chosen blueprint";
+    return file;
+  };
+  const items = images.map((path, index) => {
+    const key = `a:${path}`;
+    const hero = { src: fileUrl(path), caption: caption(path, index) };
+    return { key, sig: path, hero, make: () => previewThumb(key, hero, path.split("/").pop()) };
+  });
+  let hero;
+  if (data.text) hero = { text: data.text, caption: stage === "spec" ? "The brief, as it is written" : "The idea" };
+  else if (items.length) hero = (stage === "prepare" ? items[0] : items.at(-1)).hero;
+  else hero = { empty: true, hint: data.figure ? ASSET_HINTS[stage] || "" : "" };
+  return { items: items.length > 1 || data.text ? items : [], hero };
+}
+
+function previewThumb(key, hero, name) {
+  return el("button", {
+    type: "button",
+    class: "thumb",
+    "data-name": name,
+    title: name,
+    "aria-label": `Show ${name}`,
+    onclick: () => preview(key),
+    onmouseenter: () => preview(key),
+  }, el("span", { class: "pic" }, el("img", { src: hero.src, alt: "", loading: "lazy" })), el("span", { class: "name" }, name));
+}
+
+/** Show a strip item in the hero, until the strip changes. */
+function preview(key) {
+  board.pick = key;
+  drawHero();
+}
+
+function drawAsk(ask) {
+  const head = $("#board-ask");
+  const options = $("#board-options");
+  head.hidden = options.hidden = !ask;
+  if (!changed("ask", ask ? ask.id : "")) return;
+  if (!ask) {
+    head.replaceChildren();
+    options.replaceChildren();
+    return;
+  }
+  put(head, questionText(ask));
+  const rest = (ask.options || []).filter((option) => !picturesOf(ask).some((p) => p.option === option));
+  put(options, el("div", { class: "options" },
+    rest.length ? [...optionButtons(rest).children] : null,
+    el("button", { type: "button", onclick: () => answer({ cancelled: true }) }, "Skip")));
+}
+
+function drawStrip(items) {
+  const strip = $("#board-strip");
+  strip.hidden = !items.length;
+  if (!changed("strip", JSON.stringify(items.map((item) => [item.key, item.sig])))) return;
+  const kept = new Map([...strip.children].map((node) => [node.dataset.key, node]));
+  const nodes = items.map((item) => {
+    const old = kept.get(item.key);
+    if (old && old.dataset.sig === item.sig) return old;
+    const made = item.make();
+    made.dataset.key = item.key;
+    made.dataset.sig = item.sig;
+    return made;
+  });
+  // Same slots in the same order: swap only what changed, so the others'
+  // pictures are not inserted (and faded in) again.
+  const slots = [...strip.children];
+  if (nodes.length === slots.length && nodes.every((node, i) => slots[i].dataset.key === node.dataset.key)) {
+    nodes.forEach((node, i) => { if (slots[i] !== node) slots[i].replaceWith(node); });
+  } else {
+    put(strip, nodes);
+  }
+  if (board.pick && !items.some((item) => item.key === board.pick)) board.pick = null;
+}
+
+function drawHero() {
+  const view = board.view;
+  if (!view) return;
+  const picked = board.pick && view.items.find((item) => item.key === board.pick && item.hero);
+  const hero = picked?.hero || view.hero;
+  const shownKey = picked?.key || view.items.find((item) => item.hero === view.hero)?.key;
+  for (const node of $("#board-strip").children) node.classList.toggle("shown", node.dataset.key === shownKey);
+  if (!changed("hero", JSON.stringify(hero))) return;
+  let sheet;
+  if (hero.src) {
+    sheet = el("div", { class: "sheet" }, el("img", {
+      src: hero.src, alt: hero.caption || "", class: "appear", title: "Open larger",
+      onclick: () => showPicture(hero.src, hero.caption),
+    }));
+  } else if (hero.text) {
+    sheet = el("div", { class: "sheet text" }, markdown(hero.text));
+  } else {
+    sheet = el("div", { class: "sheet empty" }, el("div", {}, el("strong", {}, "No pictures yet"), hero.hint || null));
+  }
+  put($("#board-hero"), sheet, hero.caption ? el("figcaption", {}, hero.caption) : null);
+}
+
 // -- the question --------------------------------------------------------------
 
 const dialogForm = $("#dialog");
@@ -248,12 +631,23 @@ function closeDialog(id) {
   page.dialog = null;
   dialogForm.hidden = true;
   dialogForm.replaceChildren();
+  drawBoard();
+}
+
+/** A question's pictures, each with the option it answers: ``images[i]``
+ * pairs with ``options[i]``, the extension's extra options excluded. */
+function picturesOf(dialog) {
+  const options = dialog?.options || [];
+  return (dialog?.question?.images || []).map((path, index) => ({ path, option: options[index] }))
+    .filter(({ option }) => option !== undefined && !EXTRA_OPTIONS.includes(option));
 }
 
 async function answer(reply) {
   const id = page.dialog?.id;
   if (!id) return;
-  for (const button of dialogForm.querySelectorAll("button")) button.disabled = true;
+  for (const button of document.querySelectorAll("#dialog button, #board-ask button, #board-strip button, #board-options button")) {
+    button.disabled = true;
+  }
   try {
     await api("/api/answer", { id, ...reply });
     closeDialog(id);
@@ -263,44 +657,40 @@ async function answer(reply) {
   }
 }
 
-function showDialog(dialog) {
-  page.dialog = dialog;
+/** A select's options as buttons; each answers with its own text. */
+function optionButtons(options) {
+  return el("div", { class: "options" }, options.map((option) => el("button", {
+    type: "button",
+    class: RECOMMENDED.test(option) ? "recommended" : undefined,
+    onclick: () => answer({ value: option }),
+  }, option.replace(RECOMMENDED, "  · recommended"))));
+}
+
+/** A question's head, its why, and the notes that asked it. */
+function questionText(dialog) {
   const [head, ...why] = String(dialog.title || "").split("\n");
-  const question = dialog.question || {};
-  const options = dialog.options || [];
   const parts = [el("p", { class: "head" }, head)];
   if (why.length) parts.push(el("p", { class: "why" }, why.join("\n")));
-  if (question.markdown) parts.push(el("div", { class: "question" }, markdown(question.markdown)));
+  if (dialog.question?.markdown) parts.push(el("div", { class: "question" }, markdown(dialog.question.markdown)));
   // A confirmation's message says what will run: it is always shown.
   if (dialog.message) parts.push(el("div", { class: "question" }, markdown(dialog.message)));
+  return parts;
+}
 
-  const pictures = (question.images || []).map((path, index) => ({ path, option: options[index] }))
-    .filter(({ option }) => option !== undefined && !EXTRA_OPTIONS.includes(option));
-  if (pictures.length) {
-    parts.push(el("div", { class: "pictures" }, pictures.map(({ path, option }) => {
-      const recommended = RECOMMENDED.test(option);
-      const label = option.replace(RECOMMENDED, "");
-      return el("button", {
-        type: "button",
-        class: recommended ? "recommended" : undefined,
-        title: `Choose ${label}`,
-        onclick: () => answer({ value: option }),
-        oncontextmenu: (event) => { event.preventDefault(); showPicture(fileUrl(path), label); },
-      },
-      el("div", { class: "sheet" }, el("img", { src: fileUrl(path), alt: label })),
-      el("span", { class: "label" }, label),
-      recommended ? el("span", { class: "rec" }, "Recommended") : null);
-    })));
+function showDialog(dialog) {
+  page.dialog = dialog;
+  board.pick = null;
+  if (picturesOf(dialog).length) {
+    // A picture question is asked on the board, where its pictures are.
+    dialogForm.hidden = true;
+    dialogForm.replaceChildren();
+    drawBoard();
+    return;
   }
+  const options = dialog.options || [];
+  const parts = questionText(dialog);
 
-  const rest = options.filter((option) => !pictures.some((picture) => picture.option === option));
-  if (dialog.method === "select" && rest.length) {
-    parts.push(el("div", { class: "options" }, rest.map((option) => el("button", {
-      type: "button",
-      class: RECOMMENDED.test(option) ? "recommended" : undefined,
-      onclick: () => answer({ value: option }),
-    }, option.replace(RECOMMENDED, "  · recommended")))));
-  }
+  if (dialog.method === "select" && options.length) parts.push(optionButtons(options));
   if (dialog.method === "confirm") {
     parts.push(el("div", { class: "options" },
       el("button", { type: "button", class: "primary", onclick: () => answer({ confirmed: true }) }, "Yes"),
@@ -316,6 +706,7 @@ function showDialog(dialog) {
     text ? el("button", { type: "submit", class: "primary" }, "Send answer") : null,
     el("button", { type: "button", onclick: () => answer({ cancelled: true }) }, "Skip")));
   put(dialogForm, parts);
+  drawBoard();
   dialogForm.onsubmit = (event) => {
     event.preventDefault();
     if (text) answer({ value: text.value });
@@ -335,11 +726,7 @@ function onStatus(key, text) {
 }
 
 function onWidget(key, lines) {
-  if (key !== "figo") return;
-  // The extension's run strip: the stage chain, once it sends one in RPC mode.
-  const strip = $("#strip");
-  strip.hidden = !lines?.length;
-  strip.textContent = (lines || []).join("\n");
+  if (key === PROGRESS) setSnapshot(readSnapshot(lines));
 }
 
 function onPi(state) {
@@ -350,7 +737,10 @@ function onPi(state) {
   const banner = $("#banner");
   banner.hidden = running;
   banner.textContent = running ? "" : "pi stopped. Figo web restarts it once; if this stays, restart figo web.";
-  if (!running) closeDialog();
+  if (!running) {
+    closeDialog();
+    setSnapshot(null); // the run died with pi; the relay dropped its widgets
+  }
 }
 
 function take(item) {
@@ -381,7 +771,7 @@ function redraw(state) {
   page.assistant = null;
   page.status = { ...(state.status || {}) };
   onStatus("", null);
-  onWidget("figo", (state.widgets || {}).figo);
+  onWidget(PROGRESS, (state.widgets || {})[PROGRESS]);
   page.busy = state.busy;
   onPi(state.pi);
   if (state.pi === "running") loadModels();
@@ -429,6 +819,11 @@ const STATE_LABELS = {
   passed: "passed", failed: "failed", delivered: "delivered",
 };
 
+/** A figure's state as its CSS class and its words. */
+function stateLabel(state = "new") {
+  return [state === "blueprint_ready" ? "ready" : state, STATE_LABELS[state] || state.replace(/_/g, " ")];
+}
+
 async function loadProjects() {
   let projects;
   try {
@@ -447,8 +842,7 @@ async function loadProjects() {
     el("div", { class: "project-name", title: project.id }, project.id),
     project.figures.map((figure) => {
       page.figures.set(figure.id, figure);
-      const state = figure.state || "new";
-      const css = state === "blueprint_ready" ? "ready" : state;
+      const [css, label] = stateLabel(figure.state);
       return el("button", {
         type: "button",
         class: "figure-row",
@@ -457,8 +851,9 @@ async function loadProjects() {
         onclick: () => selectFigure(figure.id),
       },
       el("span", { class: "name", title: figure.title || figure.id }, figure.id.split("/")[1].replace(/^fig-/, "")),
-      el("span", { class: `state ${css}` }, STATE_LABELS[state] || state.replace(/_/g, " ")));
+      el("span", { class: `state ${css}` }, label));
     }))));
+  drawBoard();
   if (!page.figure && projects[0]?.figures[0]) selectFigure(projects[0].figures[0].id);
   else if (page.figure) markSelected();
 }
@@ -746,3 +1141,7 @@ connect();
 loadProjects();
 showTab("candidates");
 setInterval(() => { if (page.busy || page.status["figo-run"]) loadProjects(); }, 15000);
+setInterval(tick, 1000);
+setInterval(() => {
+  if (board.snap?.pack && POLLED_STAGES.has(assetStage(board.snap))) loadAssets();
+}, POLL_MS);
