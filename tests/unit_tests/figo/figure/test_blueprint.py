@@ -97,6 +97,47 @@ def test_a_candidate_that_fails_twice_is_recorded_and_none_drawn_stops_the_run(
     assert (pack.candidates_dir / "c1.txt").is_file()  # the prompt is kept anyway
 
 
+def test_a_second_call_draws_only_the_candidates_the_relay_dropped(
+    make_pack, monkeypatch, fake_image_model
+) -> None:
+    from figo.figure import blueprint
+
+    drawn = blueprint.generate_image  # the fake: every request is drawn
+    dropped: list[str] = []
+
+    def drop_the_second(prompt: str, **kwargs: Any) -> ImageResult:
+        if "x" * 60 in prompt:
+            dropped.append(prompt)
+            return ImageResult(None, {"error": "HTTP 503: no available channel"})
+        return drawn(prompt, **kwargs)
+
+    spec_data = {
+        **DEMO_SPEC,
+        "image_prompts": [DEMO_SPEC["image_prompts"][0], "x" * 60],
+    }
+    pack = make_pack(spec_data)
+    spec = load_spec(pack.spec_path)
+    monkeypatch.setattr(blueprint, "generate_image", drop_the_second)
+    first = make_candidates(pack, spec, _settings(directions=2))
+    assert [bool(r["image"]) for r in first] == [True, False] and len(dropped) == 2
+    kept = (pack.root / first[0]["image"]).read_bytes()
+
+    monkeypatch.setattr(blueprint, "generate_image", drawn)
+    fake_image_model.clear()
+    second = make_candidates(pack, spec, _settings(directions=2))
+    # Only c2 is asked for again; c1 keeps its record and its picture.
+    (asked,) = fake_image_model
+    assert "x" * 60 in asked["prompt"]
+    assert (
+        second[0] == first[0] and (pack.root / second[0]["image"]).read_bytes() == kept
+    )
+    assert second[1]["image"] and pack.meta["blueprint"]["candidates"] == second
+    # A second model adds its own candidates; m0's stay as they were.
+    fake_image_model.clear()
+    make_candidates(pack, spec, _settings(models=2, directions=2))
+    assert sorted(call["model"].model for call in fake_image_model) == ["m1", "m1"]
+
+
 def test_a_failing_endpoint_hands_the_candidate_to_the_fallback(
     make_pack, monkeypatch
 ) -> None:
