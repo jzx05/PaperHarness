@@ -299,6 +299,7 @@ agent 同时写出给生图模型的提示词：每个版式方向一条，方�
 - **运行中途**可以插话（pi 的 Enter / Alt+Enter），但 agent 的规格仍冻结，纠偏走修订（§13）。
 - 想看运行的过程，读素材包里的 `transcript.jsonl`、`result.json` 和 pi 自己的会话文件；`.figo/events.jsonl` 已不存在。
 - **其他命令也在 pi 里**（2026-11-21 定）：所有命令以 `/figo-` 开头（`/paper`、`/ask`、`/stop` 改名为 `/figo-paper`、`/figo-ask`、`/figo-stop`），按对象分组：画图、提问、停止，加上 `/figo-pack`、`/figo-icons`、`/figo-library`、`/figo-doctor` 等，组内再选操作（当时还有评测用的 `/figo-batch`、`/figo-eval`，现在在 `experiments` 分支）。命令由 Python 的目录生成（`figo/cli/catalog.py`），扩展不写死；花钱、耗时、改数据的先确认，后台命令同时只跑一个。聊天里的模型通过 `figo_command` 工具调用同一套命令，规则一样。只扩展、不 fork pi。细节见 [pi.md](pi.zh-CN.md)。
+- **浏览器**（2026-12-14 定）：`figo web` 在网页里跑同一个 `/figo-paper` 流程（[web.md](web.zh-CN.md)）。它启动带扩展的 `pi --mode rpc`，在 pi 和页面之间转发，所以提问、规则、续跑和停止都是扩展自己的，流水线逻辑一点也不搬进 web 服务器。这推翻了 2026-11-20「只有 pi 终端一个前端」的决定（§19），但没有推翻删除 Dashboard 的理由：那个 Dashboard 在 pi 之外自己跑一套流水线，这个没有。
 
 ## 13. 修订与变体
 
@@ -429,7 +430,7 @@ api_key = "sk-..."                      # 也可以用 key_env
 | 执行记忆（照 RPent 的修复、版式、论文三层） | 2026-12-11 撤掉，git 历史里能找回 | 论文流程停在蓝本后它挂的绘图会话不再运行，重建没接它，自动合并从没调用；先保持简单 |
 | 运行中途纠偏 | v1 不做 | 和全自主的原则冲突；用修订代替 |
 | Claude Code 插件入口 | v1 不做 | 2026-11-20 起 pi 是唯一入口 |
-| Dashboard（M2 做过，`figo dashboard`） | 2026-11-20 删除 | 现在只用 pi；其他 planner 后端（Claude Code、Codex、DeepSeek Harness）和 `figo mcp` 同日删除，不放在开关后面 |
+| Dashboard（M2 做过，`figo dashboard`） | 2026-11-20 删除；2026-12-14 以 `figo web` 的形式回来一个浏览器前端，它驱动 pi 而不是自己跑流程（§12） | 现在只用 pi；其他 planner 后端（Claude Code、Codex、DeepSeek Harness）和 `figo mcp` 同日删除，不放在开关后面 |
 | 中文界面和中文标签 | 不做 | 产品全英文 |
 | 生图直接当正式版 | 不做 | 位图、可能写错字、没法编辑；它是蓝本，正式交付物是还原出来、过了门槛的 SVG |
 | 按规格自由排版的 SVG 路线 | 2026-11-16 删除 | 版式改由蓝本决定；生图失败就报错，不再退回纯代码画 |
