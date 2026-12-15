@@ -10,7 +10,7 @@ What the image model sees when a blueprint candidate goes out. Below is a comple
 
 | Part | Contents | Source |
 | --- | --- | --- |
-| System prompt | Content and structure rules; plus the default look when there is no style input at all | `figo/figure/guides/image_system.md`, `figo/figure/guides/image_look.md` |
+| System prompt | Content and structure rules; the house shapes (square corners, right-angle arrows) unless a picture sets the look; the default look when there is no style input at all | `figo/figure/guides/image_system.md`, `image_shapes.md`, `image_look.md` |
 | User prompt | Direction prompt, style inputs, contract, guard, precedence (see below) | `compose_prompt` |
 | Input image | The sketch, or the parent candidate when editing; none in this example | `_sketch(pack)` |
 | Reference image | Style references (`--ref` or favorites, none here) plus the 1 reference image the user picked from this direction's 5 (picking none is allowed), long side scaled to 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
@@ -87,23 +87,28 @@ SIZE AND DENSITY
   blank area.
 
 LOOK
-- Boxes are rectangles with sharp, square corners, never rounded: modules,
-  region frames, insets, and data cards alike. Outlines may be thin or bold,
-  solid or dashed, as the style chooses. A shape that carries meaning keeps
-  it: a tapered encoder, a round node, a database cylinder.
+- Outlines may be thin or bold, solid or dashed, as the style chooses. A
+  shape that carries meaning keeps it: a tapered encoder, a round node, a
+  database cylinder.
 - Flat, plain fills. No shadows, gradients, glow, glossy surfaces, or 3D
   blocks; a stack of feature maps is drawn as offset flat sheets.
 
 ARROWS
-- Every arrow runs straight or bends at right angles, feedback and loops
-  included; never a curve. Route a loop around the parts in right-angle
-  segments.
 - Solid for data flow; dashed for losses, gradients, and auxiliary paths.
 - An arrow starts and ends on the parts it connects. It never crosses a shape,
   a picture, or text, and avoids crossing other arrows. Where placement
   already shows the flow (a part inside its stage, a module beside the next),
   leave the arrow out.
+
+SHAPES
+- Boxes are rectangles with sharp, square corners, never rounded: modules,
+  region frames, insets, and data cards alike.
+- Every arrow runs straight or bends at right angles, feedback and loops
+  included; never a curve. Route a loop around the parts in right-angle
+  segments.
 ```
+
+`SHAPES` (`figo/figure/guides/image_shapes.md`) is the house shape and is added only when the request carries no picture to take the look from. A reference the user picked from the library, the user's own `--ref`, and the parent candidate of an edit all leave it out: the picture's own corners and curves win there (since 2026-12-15).
 
 ## The user prompt (verbatim)
 
@@ -157,7 +162,7 @@ Where looks differ, follow this order: the user's reference images, then the use
 
 ## Reference image
 
-The user prompt says "one of them is attached": the 1 image the user picked goes after the user prompt; when the user picks "none", that sentence loses "one of them is attached" and no image is sent. The pack's `exemplars/` keeps the original, and it is scaled to a long side of 1600 px only when sent to the image model (`REFERENCE_SIDE`).
+The 1 image the user picked goes after the user prompt, and the prompt's `LOOK` section points at it (since 2026-12-15; the example above predates that and still shows the shared style). When the user picks "none", the shared style is sent instead and no image. The pack's `exemplars/` keeps the original, and it is scaled to a long side of 1600 px only when sent to the image model (`REFERENCE_SIDE`).
 
 | File | Figure in the library | Original size | Sent size |
 | --- | --- | --- | --- |
@@ -169,11 +174,25 @@ In order (`compose_prompt`):
 
 1. **Sketch redraw line**: only when `input/sketch.png` exists.
 2. **Direction prompt**: the image prompt the agent wrote for this direction in the spec session (`image_prompts` in `figure_spec.json`), written to the `image-prompt` skill: what is drawn inside and beside each component, how large it is relative to its neighbors, where it sits, how it connects, and the novel mechanism as a small picture; no colors, finish, background or arrow shapes. A complete method figure runs 700 to 800 words; `submit_spec` rejects a direction prompt that gives under 40 words per component (the requirement caps at 600), contains an excluded look term, or has text in `labelled '…'` that the spec does not have.
-3. **Style input**: the reference-image sentence (with `--ref` or favorites), the `--style-preset` snippet, the hand-written `preferences.md` (its own block starting with "The user's standing preferences:", holding PALETTE / COLOR USE), and the `--style` note.
-4. **Shared style contract**: starts with `SHARED STYLE`, then palette, richness, finish, lines and text, and ends with the guard "Take only the look ..." (`SET_GUARD`). When `preferences.md` has hex values, the palette block is not sent at all—one request carries one palette, and which part takes which color is left to the model. The contract does not say what a part is drawn as; that is the direction prompt's job. It comes from `exemplars.json`; `induce_style` refuses entries that ask for an excluded look.
-5. **One line of precedence** (`PRECEDENCE`, added only when the user has styles of their own): when looks conflict, the user's reference images come first, then the user's preferences and note, then the shared style; no style changes which modules, arrows and labels the figure has, or the rules that were given.
+3. **Style input**: the reference-image sentence (with `--ref` or favorites), the `--style-preset` snippet, the hand-written `preferences.md` (its own block starting with "The user's standing preferences:", holding PALETTE / COLOR USE; left out when the user picked a library figure for this direction), and the `--style` note.
+4. **The picked figure's look** (when the user picked one): `LOOK`, "draw this figure in the look of the attached figure", then its colors as measured from its pixels (`figo/figure/measure.py`: the paper along the edge set aside, the dark ink of outlines and text, up to 8 fills by area), then the guard "Take only the look from the attached figure ...". It replaces items 4 and 5 below.
+4. **Shared style contract** (when no figure is picked): starts with `SHARED STYLE`, then palette, richness, finish, lines and text, and ends with the guard "Take only the look ..." (`SET_GUARD`). When `preferences.md` has hex values, the palette block is not sent at all—one request carries one palette, and which part takes which color is left to the model. The contract does not say what a part is drawn as; that is the direction prompt's job. It comes from `exemplars.json`; `induce_style` refuses entries that ask for an excluded look.
+5. **One line of precedence**: with a picked figure, `PICKED_PRECEDENCE`, only when the user has a `--style` note, a preset or their own `--ref`: those first, then the attached figure. Without one, `PRECEDENCE`, added only when the user has styles of their own: when looks conflict, the user's reference images come first, then the user's preferences and note, then the shared style; no style changes which modules, arrows and labels the figure has, or the rules that were given.
 
 The STRUCTURE section is not sent to the image model; components and connections stay only in `figure_spec.json`, for the later SVG reconstruction and the gate.
+
+## The 2026-12-15 change: a picked figure sets the look
+
+Candidates drawn with a picked reference still looked far from it in color and shape (`packs/paper/a-pre-training-framework-for-relational-2`: three references in soft lavender and yellow, per-column tints, red and yellow; three candidates all in the same red, teal and navy, with square corners and grey panels). The text was overruling the picture:
+
+| Problem | Fix |
+| --- | --- |
+| The standing palette in `preferences.md` outranked the reference's own colors, so every direction came out in one palette | With a picked figure, `preferences.md` is left out and the prompt names the figure's colors as measured from its pixels |
+| The system prompt always demanded square corners and right-angle arrows; the references had rounded corners and curved callouts | Those two rules moved to `image_shapes.md`, added only when no picture sets the look |
+| The shared style described an average of 5 figures ("very light borderless fields" became grey panels) and called the attached one "one of them" | With a picked figure the shared style is not sent; the prompt says "draw in the look of the attached figure" |
+| The `--style` note ranked below reference images | The note, then the user's own `--ref`, then the picked figure |
+
+With "none" picked, nothing changed: palette, shared style and house shapes as before.
 
 ## The 2026-11-29 cleanup
 

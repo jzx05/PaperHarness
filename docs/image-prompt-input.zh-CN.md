@@ -10,7 +10,7 @@
 
 | 部分 | 内容 | 来源 |
 | --- | --- | --- |
-| 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`figo/figure/guides/image_look.md` |
+| 系统提示 | 内容和结构规则；没有图片决定风格时加固定形状（直角、直角箭头）；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`image_shapes.md`、`image_look.md` |
 | 用户提示 | 方向提示、风格输入、契约、护栏、优先级（见下） | `compose_prompt` |
 | 输入图 | 草图，或编辑时的父候选；本例无 | `_sketch(pack)` |
 | 参考图 | 风格参考（`--ref` 或收藏，本例无）加用户从这个方向的 5 张里选的 1 张参考图（可以不选），长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
@@ -87,23 +87,28 @@ SIZE AND DENSITY
   blank area.
 
 LOOK
-- Boxes are rectangles with sharp, square corners, never rounded: modules,
-  region frames, insets, and data cards alike. Outlines may be thin or bold,
-  solid or dashed, as the style chooses. A shape that carries meaning keeps
-  it: a tapered encoder, a round node, a database cylinder.
+- Outlines may be thin or bold, solid or dashed, as the style chooses. A
+  shape that carries meaning keeps it: a tapered encoder, a round node, a
+  database cylinder.
 - Flat, plain fills. No shadows, gradients, glow, glossy surfaces, or 3D
   blocks; a stack of feature maps is drawn as offset flat sheets.
 
 ARROWS
-- Every arrow runs straight or bends at right angles, feedback and loops
-  included; never a curve. Route a loop around the parts in right-angle
-  segments.
 - Solid for data flow; dashed for losses, gradients, and auxiliary paths.
 - An arrow starts and ends on the parts it connects. It never crosses a shape,
   a picture, or text, and avoids crossing other arrows. Where placement
   already shows the flow (a part inside its stage, a module beside the next),
   leave the arrow out.
+
+SHAPES
+- Boxes are rectangles with sharp, square corners, never rounded: modules,
+  region frames, insets, and data cards alike.
+- Every arrow runs straight or bends at right angles, feedback and loops
+  included; never a curve. Route a loop around the parts in right-angle
+  segments.
 ```
+
+`SHAPES`（`figo/figure/guides/image_shapes.md`）是我们的固定形状，只在请求里没有可以学风格的图片时才加上。用户从范例库选的参考图、用户自己的 `--ref`、以图改图时的父候选，都不加它：那时以图片自己的圆角和曲线为准（2026-12-15 起）。
 
 ## 用户提示（原文）
 
@@ -157,7 +162,7 @@ Where looks differ, follow this order: the user's reference images, then the use
 
 ## 参考图
 
-用户提示里说 "one of them is attached"：用户选的那 1 张，排在用户提示之后；选了“不选”时这句话没有 "one of them is attached"，也不发图。pack 里的 `exemplars/` 保存原图，送去生图时才缩到长边 1600 px（`REFERENCE_SIDE`）。
+用户选的那 1 张排在用户提示之后，用户提示里的 `LOOK` 段指向它（2026-12-15 起；上面的例子在这之前，仍是共享风格的写法）。选了“不选”时发共享风格，不发图。pack 里的 `exemplars/` 保存原图，送去生图时才缩到长边 1600 px（`REFERENCE_SIDE`）。
 
 | 文件 | 库里的图 | 原始尺寸 | 发送尺寸 |
 | --- | --- | --- | --- |
@@ -169,11 +174,25 @@ Where looks differ, follow this order: the user's reference images, then the use
 
 1. **草图重画句**：只有 `input/sketch.png` 时才有。
 2. **方向提示**：spec 会话里 agent 为这个方向写的图像提示（`figure_spec.json` 的 `image_prompts`），按 `image-prompt` 技能写：每个组件里面和旁边画什么、相对邻居多大、在哪、怎么连，新意机制画成一张小图；不写配色、质感、底色和箭头形状。完整方法图 700 到 800 词；`submit_spec` 退回每个组件不足 40 词（上限 600）、含被排除外观词、或 `labelled '…'` 里有 spec 没有的文字的方向提示。
-3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、手写的 `preferences.md`（独立一段，以 "The user's standing preferences:" 开头，内容是 PALETTE / COLOR USE）、`--style` 备注。
-4. **共享风格契约**：`SHARED STYLE` 开头，随后是调色板、丰富度、质感、线条和文字，最后是护栏 "Take only the look ..."（`SET_GUARD`）。`preferences.md` 里有 hex 时调色板整段不发，一份请求只有一套调色板，哪个部件用哪个颜色由模型自己定。契约不写部件画成什么，那是方向提示的事。来自 `exemplars.json`；`induce_style` 拒收要求被排除外观的条目。
-5. **优先级一句话**（`PRECEDENCE`，仅有用户自己的风格时才加）：外观冲突时，用户的参考图，其次用户的偏好和备注，其次共享风格；任何风格都不改变图有哪些模块、箭头和标签，也不改变给出的规则。
+3. **风格输入**：参考图说明句（有 `--ref` 或收藏时）、`--style-preset` 的片段、手写的 `preferences.md`（独立一段，以 "The user's standing preferences:" 开头，内容是 PALETTE / COLOR USE）（这个方向选了范例库的图时不发）、`--style` 备注。
+4. **选中那张图的风格**（选了图时）：`LOOK`，"draw this figure in the look of the attached figure"，随后是从它的像素量出的颜色（`figo/figure/measure.py`：去掉边缘那圈纸色，取轮廓和文字的深色墨色，再按面积取最多 8 种填充色），最后是护栏 "Take only the look from the attached figure ..."。它替代下面的 4 和 5。
+4. **共享风格契约**（没选图时）：`SHARED STYLE` 开头，随后是调色板、丰富度、质感、线条和文字，最后是护栏 "Take only the look ..."（`SET_GUARD`）。`preferences.md` 里有 hex 时调色板整段不发，一份请求只有一套调色板，哪个部件用哪个颜色由模型自己定。契约不写部件画成什么，那是方向提示的事。来自 `exemplars.json`；`induce_style` 拒收要求被排除外观的条目。
+5. **优先级一句话**：选了图时是 `PICKED_PRECEDENCE`，只在用户有 `--style` 备注、预设或自己的 `--ref` 时才加：这些在前，选中的图在后。没选图时是 `PRECEDENCE`，仅有用户自己的风格时才加：外观冲突时，用户的参考图，其次用户的偏好和备注，其次共享风格；任何风格都不改变图有哪些模块、箭头和标签，也不改变给出的规则。
 
 STRUCTURE 段不发给生图模型；组件和连接只留在 `figure_spec.json` 里，供后面的 SVG 重建和门槛使用。
+
+## 2026-12-15 的改动：选中的图决定风格
+
+选了参考图画出来的候选，颜色和形状仍和参考图差得远（`packs/paper/a-pre-training-framework-for-relational-2`：三张参考图分别是淡紫淡黄、每栏一种浅色、红配黄；三张候选却都是同一套红、青、深蓝，直角，灰底板）。原因是文字压过了图片：
+
+| 问题 | 改法 |
+| --- | --- |
+| `preferences.md` 里的固定色板压过了参考图自己的颜色，三个方向都是同一套色 | 选了图时不发 `preferences.md`，提示词写出从这张图像素量出的颜色 |
+| 系统提示一直要求直角和直角箭头，参考图却是圆角、弯曲的引出线 | 这两条挪到 `image_shapes.md`，只在没有图片决定风格时才加 |
+| 共享风格描述 5 张图的平均（"很浅的无边框底色块"成了灰底板），还说附上的是"其中一张" | 选了图时不发共享风格，提示词改成"照附上这张图的风格画" |
+| `--style` 备注排在参考图后面 | 备注在先，其次用户自己的 `--ref`，最后是选中的图 |
+
+选"不选"时一切照旧：色板、共享风格和固定形状都在。
 
 ## 2026-11-29 的整理
 

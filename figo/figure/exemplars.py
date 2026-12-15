@@ -58,15 +58,34 @@ SET_TARGET = 5
 SET_SIZE = (4, 8)
 SET_PROMPT = (
     "SHARED STYLE\nThe look below is shared by {count} method figures of this "
-    "layout from top-venue papers{attached}. Draw this figure in that look."
+    "layout from top-venue papers. Draw this figure in that look."
 )
-ATTACHED = "; one of them is attached"
 #: What the user answers to take no reference picture.
 NO_REFERENCE = "None: no reference image"
 
 #: The system prompt already says what to draw; this guards the set's content.
 SET_GUARD = (
     "Take only the look from these figures: never their modules, labels, or text."
+)
+#: The look when the user picked a figure of the set: the picture speaks for
+#: it, and the prompt names its colors as measured from its pixels
+#: (:mod:`figo.figure.measure`). The set's shared style would describe an
+#: average of figures that contradicts the one picture attached.
+PICKED_LOOK = (
+    "LOOK\nDraw this figure in the look of the attached figure, a method figure "
+    "from a top-venue paper: its shapes and corners, its outline and arrow "
+    "styles, its typefaces, and how it fills regions and parts."
+)
+PICKED_COLORS = "Its colors, measured from it: fills {fills}; lines and text {ink}."
+PICKED_FILLS = "Its fill colors, measured from it: {fills}."
+PICKED_GUARD = (
+    "Take only the look from the attached figure: never its modules, labels, or text."
+)
+#: With a picked figure, what the user says for this figure comes first.
+PICKED_PRECEDENCE = (
+    "Where looks differ, follow this order: {own}, then the attached figure from "
+    "the library. No style changes which modules, arrows, and labels the figure "
+    "has, or the rules you were given."
 )
 #: Added when the user's own style comes with the request (``--ref`` or
 #: favorites, ``preferences.md``, ``--style``): where it speaks, it wins over
@@ -180,31 +199,46 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
         return ExemplarInputs({})
     folder = pack.exemplars_dir
     with_palette = not has_palette(preferences_text())
-    return ExemplarInputs({
-        record["direction"]: ExemplarInput(
-            id=",".join(record["ids"]),
-            images=tuple(
-                (name, scale_png((folder / name).read_bytes(), max_side=REFERENCE_SIDE))
-                for name in [record.get("reference")]
-                if name
-            ),
-            lines=_contract_lines(
+    inputs = {}
+    for record in read_json(pack.exemplars_path):
+        if "contract" not in record:
+            continue
+        if name := record.get("reference"):
+            original = (folder / name).read_bytes()
+            images = ((name, scale_png(original, max_side=REFERENCE_SIDE)),)
+            lines = _picked_lines(original)
+        else:
+            images = ()
+            lines = _contract_lines(
                 StyleContract(**record["contract"]),
                 len(record["ids"]),
-                attached=bool(record.get("reference")),
                 with_palette=with_palette,
-            ),
+            )
+        inputs[record["direction"]] = ExemplarInput(
+            id=",".join(record["ids"]), images=images, lines=lines
         )
-        for record in read_json(pack.exemplars_path)
-        if "contract" in record
-    })  # fmt: skip
+    return ExemplarInputs(inputs)
+
+
+def _picked_lines(png: bytes) -> tuple[str, ...]:
+    """The look of a picked figure: the picture, and its measured colors."""
+    from figo.figure.measure import reference_colors
+
+    colors = reference_colors(png)
+    fills = ", ".join(colors.fills)
+    if fills and colors.ink:
+        named = (PICKED_COLORS.format(fills=fills, ink=colors.ink),)
+    elif fills:
+        named = (PICKED_FILLS.format(fills=fills),)
+    else:
+        named = ()
+    return (PICKED_LOOK, *named, PICKED_GUARD)
 
 
 def _contract_lines(
     contract: StyleContract,
     count: int,
     *,
-    attached: bool = False,
     with_palette: bool = True,
 ) -> tuple[str, ...]:
     """The contract as the image request reads it; the evidence stays in the pack."""
@@ -217,7 +251,7 @@ def _contract_lines(
         ("Lines and text", [t.what for t in contract.lines_and_text]),
     ]
     return (
-        SET_PROMPT.format(count=count, attached=ATTACHED if attached else ""),
+        SET_PROMPT.format(count=count),
         *(f"{s[0]}:\n{_bullets(s[1])}" for s in sections if s is not None),
         SET_GUARD,
     )

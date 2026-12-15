@@ -9,11 +9,12 @@ metadata:
 
 The image model draws the blueprint the figure is reproduced from. Every
 request carries fixed rules beside your prompt: draw only the named parts,
-little text, small data pictures, flat fills and square corners, straight
-or right-angle arrows. The user's preferences add the palette, and
-a style shared by figures of the layout adds the rest of the look. Your prompt
-is the brief: what this figure shows, how it is laid out, and what each part
-is drawn as. Leave the look to the rules and the style.
+little text, small data pictures, flat fills. The look comes from the
+figure the user picks as the reference, or, without one, from the user's
+palette, a style shared by figures of the layout, square corners and
+right-angle arrows. Your prompt is the brief: what this figure shows, how it
+is laid out, and what each part is drawn as. Leave the look to the rules and
+the style.
 
 ## Distill
 

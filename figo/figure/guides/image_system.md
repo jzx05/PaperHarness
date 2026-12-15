@@ -61,17 +61,13 @@ SIZE AND DENSITY
   blank area.
 
 LOOK
-- Boxes are rectangles with sharp, square corners, never rounded: modules,
-  region frames, insets, and data cards alike. Outlines may be thin or bold,
-  solid or dashed, as the style chooses. A shape that carries meaning keeps
-  it: a tapered encoder, a round node, a database cylinder.
+- Outlines may be thin or bold, solid or dashed, as the style chooses. A
+  shape that carries meaning keeps it: a tapered encoder, a round node, a
+  database cylinder.
 - Flat, plain fills. No shadows, gradients, glow, glossy surfaces, or 3D
   blocks; a stack of feature maps is drawn as offset flat sheets.
 
 ARROWS
-- Every arrow runs straight or bends at right angles, feedback and loops
-  included; never a curve. Route a loop around the parts in right-angle
-  segments.
 - Solid for data flow; dashed for losses, gradients, and auxiliary paths.
 - An arrow starts and ends on the parts it connects. It never crosses a shape,
   a picture, or text, and avoids crossing other arrows. Where placement
