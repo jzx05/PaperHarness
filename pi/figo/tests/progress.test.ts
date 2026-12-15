@@ -113,3 +113,13 @@ test("sends are throttled with a trailing send", () => {
 	for (const p of pending.splice(1)) p.fn();
 	assert.equal(sent, 3);
 });
+
+test("the pack is named once figo opens it, without losing the run so far", () => {
+	const b = new ProgressBoard(() => 0);
+	b.start("", "figo-paper");
+	b.event("plan", { stages: ["prepare", "spec"], done: [] });
+	b.setPack("/p/packs/paper/proj/figures/fig-method");
+	const snap = b.snapshot(LIVE);
+	assert.equal(snap.pack, "/p/packs/paper/proj/figures/fig-method");
+	assert.equal(snap.stages.length, 2);
+});

@@ -213,11 +213,12 @@ IDEA = ROOT / "examples" / "papers" / "tinyloop.md"
 REAL_TIMEOUT_S = 120
 
 
-def test_a_figure_runs_in_the_real_pi_and_reaches_the_page(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The real pi and the real extension behind the server, with the scripted
-    model: what the page receives is what a run really sends."""
+def _scripted_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, delay_ms: int = 0
+) -> tuple[list[dict], list]:
+    """Run the toy idea's spec phase in the real pi with the scripted model,
+    behind the server; return every item the page would get and the project
+    list afterwards. ``delay_ms`` makes each model reply wait that long."""
     import shutil
 
     from fastapi.testclient import TestClient
@@ -242,7 +243,10 @@ def test_a_figure_runs_in_the_real_pi_and_reaches_the_page(
         "--model",
         "script",
     ]
-    relay = Relay(PiProcess(argv, cwd=settings.checkout, log=tmp_path / "pi.log"))
+    env = {"FIGO_FAUX_DELAY_MS": str(delay_ms)} if delay_ms else None
+    relay = Relay(
+        PiProcess(argv, cwd=settings.checkout, env=env, log=tmp_path / "pi.log")
+    )
     relay.start()
     items = relay.subscribe()
     try:
@@ -251,30 +255,61 @@ def test_a_figure_runs_in_the_real_pi_and_reaches_the_page(
         command = f"/figo-paper {IDEA} --no-ask --stop-after-spec"
         assert client.post("/api/prompt", json={"text": command}).status_code == 200
         seen: list[dict] = []
-        ran = False
+        ran, ended = False, None
         deadline = time.monotonic() + REAL_TIMEOUT_S
-        while time.monotonic() < deadline:
+        # Read until figo is gone (the extension clears its status line), then
+        # a moment longer for what the extension sends as the task ends.
+        while time.monotonic() < (deadline if ended is None else ended + 1.0):
             try:
-                item = items.get(timeout=1)
+                item = items.get(timeout=0.2)
             except Exception:  # queue.Empty
                 continue
             seen.append(item)
             if item["kind"] == "status" and item["key"] == "figo-run":
                 ran = ran or item["text"] is not None
-                if ran and item["text"] is None:
-                    break  # the extension clears the line once figo is gone
-        else:
+                if ran and item["text"] is None and ended is None:
+                    ended = time.monotonic()
+        if ended is None:
             raise AssertionError(f"figo did not finish; last items: {seen[-5:]}")
-        tools = [i["record"]["toolName"] for i in seen
-                 if i["kind"] == "event" and i["record"]["type"] == "tool_execution_end"]  # fmt: skip
-        assert "confirm_brief" in tools
-        # The run's outcome is a summary note: it reaches the page as a note.
-        summaries = [
-            i for i in seen if i["kind"] == "note" and i.get("note_kind") == "summary"
-        ]
-        assert summaries and summaries[0]["facts"], [i["kind"] for i in seen]
-        # The page's project list sees the pack the run made.
-        (project,) = client.get("/api/projects").json()
-        assert project["figures"] and project["figures"][0]["state"] != "new"
+        return seen, client.get("/api/projects").json()
     finally:
         relay.stop()
+
+
+def test_a_figure_runs_in_the_real_pi_and_reaches_the_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real pi and the real extension behind the server, with the scripted
+    model: what the page receives is what a run really sends."""
+    seen, projects = _scripted_run(tmp_path, monkeypatch)
+    tools = [i["record"]["toolName"] for i in seen
+             if i["kind"] == "event" and i["record"]["type"] == "tool_execution_end"]  # fmt: skip
+    assert "confirm_brief" in tools
+    # The run's outcome is a summary note: it reaches the page as a note.
+    summaries = [
+        i for i in seen if i["kind"] == "note" and i.get("note_kind") == "summary"
+    ]
+    assert summaries and summaries[0]["facts"], [i["kind"] for i in seen]
+    # The page's project list sees the pack the run made.
+    (project,) = projects
+    assert project["figures"] and project["figures"][0]["state"] != "new"
+
+
+def test_the_run_sends_its_progress_to_the_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In RPC mode the extension sends the run's progress as the widget
+    figo-progress: one JSON snapshot, cleared when the task ends. The model
+    waits a little on each reply, as a real one does: sends are throttled to
+    one per 250 ms, and an instant run would show no stage in progress."""
+    seen, _ = _scripted_run(tmp_path, monkeypatch, delay_ms=600)
+    progress = [
+        i for i in seen if i["kind"] == "widget" and i["key"] == "figo-progress"
+    ]
+    snapshots = [json.loads(i["lines"][0]) for i in progress if i["lines"]]
+    assert snapshots, [i["kind"] for i in seen]
+    assert all(s["v"] == 1 for s in snapshots)
+    assert [s["name"] for s in snapshots[-1]["stages"]][:2] == ["prepare", "spec"]
+    assert any(s["state"] == "current" for snap in snapshots for s in snap["stages"])
+    assert snapshots[-1]["pack"].rstrip("/").endswith("fig-method")
+    assert progress[-1]["lines"] is None  # cleared once the task ended

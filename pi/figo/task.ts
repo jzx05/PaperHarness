@@ -16,6 +16,7 @@ import { modeLabel } from "./footer.ts";
 import { notify } from "./notify.ts";
 import { TASK } from "./packs.ts";
 import { Phase, type SessionRequest, type SessionStats, type ToolSpec } from "./phase.ts";
+import { PROGRESS_WIDGET, ProgressBoard, Throttle } from "./progress.ts";
 import { prependPath } from "./python-path.ts";
 import { type Attached, consult } from "./side.ts";
 import { formatElapsed, StatusLine, Ticker } from "./status.ts";
@@ -90,7 +91,13 @@ export class FigureTask {
 		// setStatus re-renders the footer; the title changes only when its text does.
 		this.statusLine.tick();
 		this.updateTitle();
+		this.requestProgress();
 	});
+	/** The run's progress for a front end over RPC (figo web): one snapshot in
+	 * the widget figo-progress, throttled; nothing is sent in the terminal. */
+	private readonly progress = new ProgressBoard();
+	private readonly progressSends = new Throttle(() => this.sendProgress());
+	private progressOn = false;
 
 	private runStartedAt = 0;
 	private stopReason: "stopped" | "cancelled" | undefined;
@@ -131,10 +138,7 @@ export class FigureTask {
 		const ui = this.ui;
 		if (ui?.mode !== "tui") return;
 		const snap = this.statusLine.snapshot();
-		// A silent model wait is a liveness detail for the footer; the title keeps
-		// the last real step so a glance still says which phase is running.
-		const display =
-			!this.asking && this.step && snap.step.startsWith("waiting on ") ? this.step : snap.step;
+		const display = this.displayStep(snap.step);
 		const next = formatTitle({
 			base: this.baseTitle(),
 			running: snap.active
@@ -152,6 +156,38 @@ export class FigureTask {
 		if (next === this.shownTitle) return;
 		this.shownTitle = next;
 		ui.ui.setTitle(next);
+	}
+
+	/** A silent model wait is a liveness detail for the footer; the title and
+	 * the progress keep the last real step so a glance still says which phase
+	 * is running. */
+	private displayStep(step: string): string {
+		return !this.asking && this.step && step.startsWith("waiting on ") ? this.step : step;
+	}
+
+	private requestProgress(): void {
+		if (this.progressOn) this.progressSends.request();
+	}
+
+	private sendProgress(): void {
+		if (!this.live || !this.progressOn || this.ui?.mode !== "rpc") return;
+		const snap = this.statusLine.snapshot();
+		const line = this.progress.snapshot({
+			step: this.displayStep(snap.step),
+			waiting: Boolean(this.asking),
+			stopping: this.stopping,
+			elapsedMs: snap.elapsedMs,
+			costUsd: this.totalCost(),
+		});
+		this.ui.ui.setWidget(PROGRESS_WIDGET, [JSON.stringify(line)]);
+	}
+
+	/** The task ended: the last state goes out (a throttled send may be
+	 * pending), then the front end's board goes with the task. */
+	private clearProgress(): void {
+		if (this.progressOn) this.progressSends.flush();
+		this.progressOn = false;
+		if (this.live && this.ui?.mode === "rpc") this.ui.ui.setWidget(PROGRESS_WIDGET, undefined);
 	}
 
 	/** A native notice for a run the user may not be watching. TUI only: RPC stdout is JSON. */
@@ -293,6 +329,9 @@ export class FigureTask {
 		this.ticker.start();
 		this.updateTitle();
 		this.showStrip();
+		this.progress.start("", command);
+		this.progressOn = true;
+		this.requestProgress();
 		const task = new Bridge(
 			figoCommand(),
 			argv,
@@ -318,6 +357,7 @@ export class FigureTask {
 		this.step = "stopping";
 		this.statusLine.stop();
 		this.updateTitle();
+		this.requestProgress();
 		task.stop();
 		this.phase?.end({ error: "figo exited" });
 		if (this.ui && !this.ui.isIdle()) this.ui.abort();
@@ -349,6 +389,7 @@ export class FigureTask {
 		} catch {}
 		this.endDrawing();
 		this.hideStrip();
+		this.clearProgress();
 		if (this.stopping) {
 			const title =
 				this.stopReason === "cancelled" ? "Cancelled" : task.forced ? "Stopped (forced)" : "Stopped";
@@ -388,6 +429,8 @@ export class FigureTask {
 	private opened({ pack: root, progress }: { pack: string; progress: Progress }): { session_file?: string } {
 		this.packRoot = root;
 		this.pack = basename(root);
+		this.progress.setPack(root);
+		this.requestProgress();
 		this.paused = undefined;
 		if (this.live) {
 			this.pi.appendEntry(TASK, { root, running: true });
@@ -521,6 +564,7 @@ export class FigureTask {
 
 	/** The pipeline's events worth a line in the transcript; tool calls show themselves. */
 	private shown(type: string, data: any): void {
+		if (this.progress.event(type, data)) this.requestProgress();
 		const { pi, packRoot } = this;
 		if (type === "plan") {
 			this.trail.plan(data.stages ?? [], data.done ?? []);
@@ -607,6 +651,7 @@ export class FigureTask {
 		}
 		this.asking = question.question;
 		this.statusLine.waiting("waiting for you");
+		this.requestProgress();
 		if (question.id !== this.notifiedWaiting) {
 			this.notifiedWaiting = question.id;
 			this.alert(`waiting for you: ${question.question.split("\n")[0]}`);
@@ -631,6 +676,7 @@ export class FigureTask {
 			this.asking = undefined;
 			this.statusLine.event();
 			this.updateTitle();
+			this.requestProgress();
 		}
 	}
 
