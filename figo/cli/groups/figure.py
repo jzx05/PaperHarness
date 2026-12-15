@@ -139,6 +139,12 @@ def _run_options(parser: Any) -> None:
         help="stop once every layout direction has its set of exemplars and style",
     )
     parser.add_argument(
+        "--stop-after-candidates",
+        action="store_true",
+        help="stop once the blueprint candidates are drawn, to pick one later "
+        "(the next run asks, without drawing them again)",
+    )
+    parser.add_argument(
         "--allow-bash",
         action="store_true",
         help="give every session a shell, not only the spec session (which always "
@@ -289,6 +295,7 @@ def _run(
             renderer=renderer,
             stop_after_spec=args.stop_after_spec,
             stop_after_style=args.stop_after_style,
+            stop_after_candidates=args.stop_after_candidates,
             images=images,
             events=bridge.event if bridge else None,
         )
