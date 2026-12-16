@@ -5,8 +5,9 @@ name: CI
 # the locked environment works. Each step runs a `poe` task from
 # pyproject.toml, the same command a developer runs locally. No job reaches a
 # model or a paid service: pi's end-to-end tests use its offline `faux`
-# provider. TeX Live is not installed, so the formula tests in
-# tests/unit_tests/figo/fonts skip.
+# provider. TeX Live is not installed in the test job, so the formula tests in
+# tests/unit_tests/figo/fonts skip there; the image job runs them in the full
+# Docker image.
 
 on:
   pull_request:
@@ -139,6 +140,63 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+
+  image:
+    # Both Dockerfile targets build, and each is checked inside: the
+    # blueprint image runs figo and says why it cannot typeset formulas; the
+    # full image typesets one formula with every font set (none skipped).
+    # Each image's size goes to the run's summary: the README states no size
+    # CI has not measured. Nothing is pushed; release.yml pushes on a tag.
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the blueprint image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: blueprint
+          tags: figo:blueprint
+          load: true
+          cache-from: type=gha,scope=blueprint
+          cache-to: type=gha,mode=max,scope=blueprint
+      - name: Build the full image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: full
+          tags: figo:full
+          load: true
+          cache-from: |
+            type=gha,scope=blueprint
+            type=gha,scope=full
+          cache-to: type=gha,mode=max,scope=full
+      - name: The blueprint image runs figo and names the missing TeX
+        run: |
+          docker run --rm figo:blueprint figo --help > /dev/null
+          docker run --rm figo:blueprint python -c "
+          from figo.fonts.texrender import _check_tex_available
+          ok, why = _check_tex_available()
+          assert not ok and 'xelatex' in why, (ok, why)
+          print(why)"
+      - name: The full image typesets formulas with every font set
+        run: |
+          docker run --rm figo:full pytest tests/unit_tests/figo/fonts -q -rs | tee fonts.log
+          ! grep -q SKIPPED fonts.log
+      - name: Image sizes
+        run: |
+          {
+            echo "## Docker images"
+            echo
+            echo "| Target | Size |"
+            echo "|---|---|"
+            for target in blueprint full; do
+              bytes=$(docker image inspect -f '{{.Size}}' "figo:$target")
+              echo "| $target | $((bytes / 1000000)) MB |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
   secrets:
     # Every commit, not just the change: a key that once landed in history

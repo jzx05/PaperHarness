@@ -2,9 +2,11 @@ name: Release
 
 # Pushing a tag vX.Y.Z publishes a GitHub release of that version, with the
 # version's section of CHANGELOG.md as its notes; GitHub attaches the source
-# archives. Figo runs from a checkout (its fonts, draw.io viewer, and pi
-# extension sit beside the package), so no wheel is attached. The tag must
-# match figo.__version__.
+# archives. Then both Docker targets are pushed to GitHub's container
+# registry: ghcr.io/<owner>/figo:X.Y.Z and :latest (blueprint),
+# :X.Y.Z-full and :latest-full (full). Figo runs from a checkout (its fonts,
+# draw.io viewer, and pi extension sit beside the package), so no wheel is
+# attached. The tag must match figo.__version__.
 #
 #   (bump __version__ in figo/__init__.py, move CHANGELOG's Unreleased items under
 #   the new version, commit)
@@ -46,3 +48,47 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --title "Figo $GITHUB_REF_NAME" --notes-file notes.md
+
+  images:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Image names must be lowercase; the owner may not be.
+      - name: Image name and version
+        id: image
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/figo" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Push the blueprint image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: blueprint
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ steps.image.outputs.version }}
+            ${{ steps.image.outputs.name }}:latest
+          cache-from: type=gha,scope=blueprint
+      - name: Push the full image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: full
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ steps.image.outputs.version }}-full
+            ${{ steps.image.outputs.name }}:latest-full
+          cache-from: |
+            type=gha,scope=blueprint
+            type=gha,scope=full

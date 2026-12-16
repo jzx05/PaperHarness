@@ -8,109 +8,143 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**Figo turns a paper into an editable method figure.** Give it an arXiv ID, a
-LaTeX project, a PDF, or a clearly written idea:
-
-1. **`/figo-paper`** writes a frozen figure spec from the paper, has image
-   models draw several whole-figure candidates, and lets you pick one as the
-   **blueprint**.
-2. **`/figo-edit`** has a coding agent rebuild the blueprint, component by
-   component, as an **editable SVG**, in an environment that renders,
-   measures, and checks every step. It exports SVG, PDF, PNG, and draw.io.
-3. **A hard gate decides success.** The agent saying "done" does not count;
-   the checks on the final artifact do.
+**Figo turns a paper into a method figure you can edit.** Give it an arXiv
+ID, a LaTeX project, a PDF, or a clearly written idea. It writes a frozen
+spec of the figure, has an image model draw several whole-figure candidates,
+and lets you pick the **blueprint**. A coding agent can then rebuild the
+blueprint as an editable SVG in an environment that measures and checks
+every step.
 
 <p align="center">
-  <img src="docs/assets/example-2212.09561.png" alt="A method figure Figo drew for arXiv 2212.09561" width="100%">
+  <img src="docs/assets/showcase/c3.jpg" alt="A method figure Figo drew for CoPDT: a constraint prioritized prompt encoder above, return-to-go generation and a Decision Transformer policy below" width="100%">
 </p>
-<p align="center"><sub>Drawn for arXiv 2212.09561. The deliverable is the SVG: every box, arrow, and label is a separate, editable object.</sub></p>
+<p align="center"><sub>The blueprint Figo drew for <a href="https://neurips.cc/virtual/2025/loc/san-diego/poster/118870"><i>Adaptable Safe Policy Learning from Multi-task Data with Constraint Prioritized Decision Transformer</i></a> (CoPDT; Xue et al., NeurIPS 2025). Drawn by <code>gemini-3-pro-image</code> from the paper's method text.</sub></p>
+
+### One real run
+
+The figure above is candidate c3 of one figure pack. The spec session took
+9 min and picking the style 4 min; from that spec and style the image model
+drew three candidates in parallel. Each was read back with OCR against the
+spec (16 of 18 labels found in each). Figo recommended c2; we picked c3.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/assets/showcase/c1.jpg" alt="Candidate c1: three columns"></td>
+    <td width="33%"><img src="docs/assets/showcase/c2.jpg" alt="Candidate c2: one flow with two zoomed insets"></td>
+    <td width="33%"><img src="docs/assets/showcase/c3.jpg" alt="Candidate c3: two bands"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>c1</sub></td>
+    <td align="center"><sub>c2 · Figo's recommendation</sub></td>
+    <td align="center"><sub><b>c3 · picked</b></sub></td>
+  </tr>
+</table>
+
+The same run in `figo web`, the browser front end: the stages advance, the
+candidates come in, and the pick is made on the board.
+
+<p align="center">
+  <img src="docs/assets/showcase/replay.gif" alt="figo web replaying the CoPDT run: the stages, three candidates, and the pick" width="100%">
+</p>
+<p align="center"><sub>A replay, not a live recording: the page plays back this run's real stages, times, and candidates (<code>examples/scripts/readme_replay/</code>).</sub></p>
 
 ## How it works
 
-- **One project per paper.** The paper is extracted once into a frozen
-  **figure pack**. The first agent session reads the paper and writes the
-  **figure spec**: components, relations, groups, reading direction, and
-  aspect ratio, each with its source in the paper. Once submitted, the spec
-  is frozen.
-- **Blueprint first.** Image models draw **candidates** from the spec; OCR
-  checks their labels against it; you pick one as the **blueprint**.
-- **Reconstruction in a measured environment.** `/figo-edit` parses the
-  blueprint into a layout, measures colors, stroke widths, and font sizes
-  from its pixels, and compiles a first SVG. The agent then refines it with
-  tools that render, check, diff, and make semantic edits, all measured in
-  a real browser.
-- **A five-part hard gate**: spec coverage, layout, sizes, assets, and
-  exports. A failing figure is sent back; after five failed attempts, you
-  decide.
+<p align="center">
+  <img src="docs/assets/overview.svg" alt="Figo's pipeline: paper, spec, blueprint candidates, pick, SVG reconstruction, hard gate" width="100%">
+</p>
+
+1. **`/figo-paper`** reads the paper once into a **project**, then an agent
+   writes the **figure spec**: components, relations, groups, reading
+   direction, and aspect ratio, each traced to the paper. Once submitted the
+   spec is frozen.
+2. **Blueprint first.** An image model draws **candidates** from the spec,
+   guided by exemplar figures from other papers. OCR checks their labels
+   against the spec, and you pick one as the **blueprint**.
+3. **`/figo-edit`** has a coding agent rebuild the blueprint, component by
+   component, as an **SVG**, with tools that render, measure, diff, and make
+   semantic edits in a real browser. It exports SVG, PDF, PNG, and draw.io.
 
 Principles:
 
-- The environment judges; the agent only claims.
-- The spec comes first and is frozen, so the agent cannot pass by dropping
-  a component that is hard to draw.
-- The SVG is the artifact, annotated with `ph-*` attributes and measured
-  exactly by the browser.
-- Mature tools only: Playwright, PyMuPDF, pylatexenc.
+- **The environment judges; the agent only claims.** A hard gate on the
+  final artifact (spec coverage, layout, sizes, assets, exports) decides
+  success, not the agent saying "done".
+- **The spec comes first and is frozen**, so the agent cannot pass by
+  dropping a component that is hard to draw.
+- **Mature tools only:** Playwright, PyMuPDF, pylatexenc.
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together, and
-[docs/design.md](docs/design.md) for every design decision.
-
-## Status
-
-| | |
-|---|---|
-| **Works** | `/figo-paper` in pi end to end: clarifying questions → frozen figure spec → image-model candidates and the blueprint pick → blueprint report. `/figo-edit <project>` takes the blueprint, the spec, the brief, and the method excerpt, rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)) |
-| **Built, awaiting a confirmed real run** | One directory per paper project; the compiler places node names as the blueprint does and measures text widths in the browser; the curated icon library and its `place-icons` skill |
-| **Planned** | PPTX export (M7), revisions and variants (M6) |
-
-Milestones are in [docs/roadmap.md](docs/roadmap.md).
+[ARCHITECTURE.md](ARCHITECTURE.md) shows how the pieces fit together;
+[docs/design.md](docs/design.md) records every design decision.
 
 ## Quick start
 
-**Docker (recommended; the exact versions the project is developed with):**
-Python 3.14, uv 0.13.0, Node 24, pi 1.10.0, TeX Live 2022, and the Python
-packages locked in `uv.lock`. The image is about 4.5 GB.
+Figo runs on Linux. A real run needs your own keys for an image model and a
+vision model in `config.toml`, and for pi's chat model in
+`~/.pi/agent/models.json`. Keys never enter the repository: copy the
+templates `figo/config.example.toml` and `pi/models.example.json`.
+
+### 1. Without Docker
+
+Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and Node for pi.
 
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
-docker build -t figo .
-cp figo/config.example.toml config.toml                     # your image-model and vision-model keys
-mkdir -p ~/.pi/agent/sessions
-cp -n pi/models.example.json ~/.pi/agent/models.json   # the models pi uses
-docker run --rm -v "$PWD":/work figo figo doctor       # checks every prerequisite and prints fixes
-docker run --rm -v "$PWD":/work figo figo library pull # the exemplar and poster libraries, about 1.1 GB
+uv sync --frozen --all-extras
+.venv/bin/playwright install chromium       # the browser that renders and measures
+cp figo/config.example.toml config.toml     # your image-model and vision-model keys
+.venv/bin/figo doctor                       # checks every prerequisite and prints fixes
+.venv/bin/figo library pull                 # the exemplar and poster libraries, about 1.1 GB
+```
+
+Then install pi 1.10.0 and register the extension with `pi install ./pi`
+(see [docs/pi.md](docs/pi.md)). `/figo-paper` needs nothing more.
+
+Formulas in the SVG need TeX; without it a figure just writes them as
+plain text:
+
+```bash
+sudo apt install texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre fonts-texgyre-math
+docker/formula-fonts.sh ~/texmf             # three more formula font sets, pinned by SHA-256
+```
+
+### 2. A published image
+
+Each release publishes two images to GitHub's container registry, with
+Python, uv, Node, pi, Chromium, and the locked packages inside:
+
+| Image | For |
+|---|---|
+| `ghcr.io/jzx05/figo:latest` | `/figo-paper` up to the blueprint, `figo web`, and SVG without formulas |
+| `ghcr.io/jzx05/figo:latest-full` | everything, with TeX for formulas |
+
+```bash
+docker pull ghcr.io/jzx05/figo:latest
+cp figo/config.example.toml config.toml
+mkdir -p ~/.pi/agent/sessions && cp -n pi/models.example.json ~/.pi/agent/models.json
+docker run --rm -v "$PWD":/work ghcr.io/jzx05/figo:latest figo doctor
 
 # Start pi, then type /figo-paper <paper>
 docker run -it --rm -v "$PWD":/work \
   -v "$HOME/.pi/agent/models.json":/root/.pi/agent/models.json \
   -v "$HOME/.pi/agent/sessions":/root/.pi/agent/sessions \
-  figo pi
+  ghcr.io/jzx05/figo:latest pi
 ```
 
-**Without Docker** (Linux, Python ≥ 3.12):
+Run it from a checkout: the image holds the code's environment, and the
+checkout mounted at `/work` holds your config, packs, and libraries.
+
+### 3. Build the image
 
 ```bash
-uv sync --frozen --all-extras
-.venv/bin/playwright install chromium
-sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation fonts-texgyre fonts-texgyre-math   # formulas
-cp figo/config.example.toml config.toml && .venv/bin/figo doctor
-.venv/bin/figo library pull                             # the exemplar and poster libraries, about 1.1 GB
+docker build --target blueprint -t figo .   # no TeX
+docker build -t figo:full .                 # with TeX; the default target
 ```
 
-A real run needs every extra: with pip, `pip install 'figo[all]'`. `figo new`,
-`resume`, `edit` and `poster` check them before anything is spent and name
-the one that is missing; `figo doctor` lists them too.
-
-Then install pi 1.10.0 and register the extension with `pi install ./pi`
-(see [docs/pi.md](docs/pi.md)).
-
-**Keys never enter the repository.** Fill in `config.toml` and pi's
-`~/.pi/agent/models.json` yourself, from `figo/config.example.toml` and
-`pi/models.example.json`.
+The `Dockerfile` header lists the pinned versions.
 
 ## Drawing a figure
 
-Figo runs inside [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent).
 In pi:
 
 ```text
@@ -125,9 +159,38 @@ Commands that spend money or change data ask first. Each figure's result is
 in `packs/paper/<project>/figures/<figure>/report.md`.
 
 To run the same flow from a browser, start `figo web` in the checkout. It
-prints a local URL with a token, drives pi in RPC mode behind the page, and
-shows the run, its questions (pick a candidate by clicking it), and each
-figure's candidates, sessions, files and report. See [docs/web.md](docs/web.md).
+prints a local URL with a token, drives pi behind the page, and shows the
+run, its questions (pick a candidate by clicking it), and each figure's
+candidates, sessions, files and report. See [docs/web.md](docs/web.md).
+
+## Status
+
+| | |
+|---|---|
+| **Works** | `/figo-paper` in pi and in `figo web`, end to end: clarifying questions → frozen spec → image-model candidates and the pick → blueprint report. `/figo-edit <project>` rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)) |
+| **Built, awaiting a confirmed real run** | The compiler placing node names as the blueprint does; the curated icon library and its `place-icons` skill |
+| **Planned** | PPTX export (M7), revisions and variants (M6) |
+
+Milestones are in [docs/roadmap.md](docs/roadmap.md).
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the pieces fit together |
+| [docs/design.md](docs/design.md) | Every design decision and why |
+| [docs/figo-paper-flow.md](docs/figo-paper-flow.md) | `/figo-paper` step by step |
+| [docs/edit.md](docs/edit.md) | `/figo-edit`: editing an image and rebuilding it as SVG |
+| [docs/web.md](docs/web.md) | `figo web`, the browser front end |
+| [docs/pi.md](docs/pi.md) | The pi extension: install, commands, protocol |
+| [docs/representation.md](docs/representation.md) | The SVG annotation contract |
+| [docs/skills.md](docs/skills.md) | The skills the product's agents read |
+| [docs/retrieval.md](docs/retrieval.md) | Exemplar retrieval |
+| [docs/fonts.md](docs/fonts.md) | Fonts and formulas |
+| [docs/drawio.md](docs/drawio.md) | The draw.io export and its check |
+| [docs/roadmap.md](docs/roadmap.md) | Milestones |
+
+Each document has a Chinese copy beside it (`*.zh-CN.md`).
 
 ## Development
 
@@ -140,62 +203,39 @@ npm ci --prefix pi && .venv/bin/pre-commit install
 `poe check` runs ruff, pyright, an import check of the core without its
 optional dependencies, the offline unit and end-to-end tests (in a real
 browser, with no network or model calls), and the pi extension's typecheck
-and tests. CI runs the same tasks on Python 3.12 and 3.14, reports branch
-coverage, and scans the whole git history for secrets.
+and tests. CI also builds both Docker images and reports their sizes.
 [CONTRIBUTING.md](CONTRIBUTING.md) has the conventions;
-[CLAUDE.md](CLAUDE.md) has the repository map and principles that both
-human and agent contributors follow.
-
-## Repository layout
-
-| Path | |
-|---|---|
-| `figo/` | The core: packs, inputs, image models, the canvas environment (parse, render, check), the tool layer, the CLI |
-| `figo/figure/`, `figo/edit/`, `figo/poster/` | The tasks: method figures, editing and reconstruction, posters |
-| `pi/` | The pi extension (TypeScript): `/figo-paper` and the other `/figo-` commands |
-| `figo/web/` | `figo web`: the browser page and the server that drives pi for it |
-| `tests/`, `examples/` | Offline tests; an offline demo |
-| `icons/` | Curated icons, each with its set, author and license |
-| `figo/fonts/data/`, `figo/vector/drawio/viewer/` | The bundled text faces and draw.io's viewer, shipped inside the package so a pip install runs without the checkout |
-| `docs/` | Design, architecture, representation contract, roadmap (English; each has a `*.zh-CN.md` original) |
-| `Dockerfile`, `docker/pi/`, `uv.lock` | The locked environment |
+[CLAUDE.md](CLAUDE.md) has the repository map and principles that human
+and agent contributors follow.
 
 ## Data
 
-The exemplar library takes figures from three sources:
-[FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) (its
-dev split), [PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench)
-(its reference split), and `figo-ref`, figures picked from conference papers
-and imported from a paperdata-exported folder. `figo library import`
-downloads the first two at pinned commits, checked by SHA-256
-(`figo/library/importers.py`, `figo/utils/hub.py`).
-
+The exemplar library takes figures from
+[FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) (dev
+split), [PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench)
+(reference split), and `figo-ref`, figures picked from conference papers.
 The curated libraries are published as the dataset
 [`jzx005/figo-libraries`](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
-on ModelScope, in Parquet, with three configs:
+on ModelScope; `figo library pull` downloads them, checking every file
+against a manifest pinned by SHA-256. Each figure's record names the
+license it came under; reuse a figure only as that license allows.
 
-| Config | Rows | What |
-|---|---|---|
-| `paper` | 648 | method figures, labeled by topic and structure, each with a read of how it is drawn |
-| `poster` | 660 | conference posters, labeled by orientation and layout |
-| `test` | 292 | PaperBanana-Bench's test split, for evaluation; never imported into the libraries |
+## Citation
 
-`figo library pull` downloads `paper` and `poster` into `library/`, checking
-every file against a manifest pinned by SHA-256 in `figo/library/dataset.py`,
-so a checkout reads exactly the release it was made for. While the dataset is
-private, set `MODELSCOPE_API_TOKEN`; `--hub huggingface` reads a Hugging Face
-copy with `HF_TOKEN`. `figo library export <folder>` writes the dataset from
-the local libraries. Each figure's record names the license it came under;
-reuse a figure only as that license allows.
+If you use Figo in your research, please cite it as described in
+[CITATION.cff](CITATION.cff).
 
 ## License and acknowledgements
 
 Figo is licensed under the [Apache License 2.0](LICENSE). Third-party
 components keep their own licenses; [NOTICE](NOTICE) lists them.
 
-- The overall organization follows RPent (Apache-2.0).
-- The poster templates and parts of the poster task are ported from
-  ResearchStudio-Reel's paper2poster and paper2assets
+- The overall organization follows Harness VLA (RPent, Apache-2.0).
+- Several mechanisms, the poster templates, and parts of the poster task
+  come from ResearchStudio-Reel
   ([upstream](https://github.com/microsoft/ResearchStudio), MIT).
+- The showcase figure is drawn for CoPDT by Ruiqi Xue, Ziqian Zhang, Lihe
+  Li, Cong Guan, Lei Yuan, and Yang Yu (NeurIPS 2025). The figure is
+  Figo's; the method is theirs.
 - Icons come from open icon sets; each one's source and license is in
   `icons/index.json`.

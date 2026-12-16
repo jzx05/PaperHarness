@@ -1,0 +1,43 @@
+{
+  "title": "Adaptable Safe Policy Learning from Multi-task Data with Constraint Prioritized Decision Transformer",
+  "short": "CoPDT",
+  "authors": "Ruiqi Xue, Ziqian Zhang, Lihe Li, Cong Guan, Lei Yuan, Yang Yu",
+  "venue": "NeurIPS 2025",
+  "url": "https://neurips.cc/virtual/2025/loc/san-diego/poster/118870",
+  "model": "gemini-3-pro-image",
+  "candidates": [
+    {
+      "name": "c1",
+      "image": "c1.jpg",
+      "labels_found": 16,
+      "labels": 18,
+      "chosen": false,
+      "recommended": false
+    },
+    {
+      "name": "c2",
+      "image": "c2.jpg",
+      "labels_found": 16,
+      "labels": 18,
+      "chosen": false,
+      "recommended": true
+    },
+    {
+      "name": "c3",
+      "image": "c3.jpg",
+      "labels_found": 16,
+      "labels": 18,
+      "chosen": true,
+      "recommended": false
+    }
+  ],
+  "spec_minutes": 9,
+  "style_minutes": 4,
+  "stages": [
+    "prepare",
+    "spec",
+    "style",
+    "blueprint",
+    "deliver"
+  ]
+}
