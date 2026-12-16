@@ -102,7 +102,7 @@ def extract(figure: Path, chosen: str, out: Path) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(description=str(__doc__).split("\n\n")[0])
     parser.add_argument("--figure", type=Path, required=True, help="the figure pack")
     parser.add_argument(
         "--chosen", required=True, help="the candidate the README shows as picked"

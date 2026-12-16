@@ -180,6 +180,7 @@ def test_a_project_adds_a_second_figure_without_extracting_again(
     assert second.root.name == "fig-training-loop"
     assert second.extracted_dir.resolve() == current.extracted_dir.resolve()
     assert extracted.read_text(encoding="utf-8") == before
+    assert current.current is not None
     assert current.current["id"] == "fig-training-loop"
     assert [item["id"] for item in current.figures] == [
         "fig-method",
@@ -276,27 +277,30 @@ def test_a_resume_with_nothing_left_to_ask_asks_nobody(tmp_path: Path, cli) -> N
     assert isinstance(ASKER(args, False), BridgeAsker)
 
 
-def test_the_plan_names_the_stages_and_what_a_resumed_pack_has(monkeypatch) -> None:
-    from types import SimpleNamespace
-
+def test_the_plan_names_the_stages_and_what_a_resumed_pack_has(
+    monkeypatch, make_pack
+) -> None:
     from figo.figure import pipeline
+    from figo.imagegen import ImageModel, ImageSettings
 
-    images = SimpleNamespace(directions=1)
+    images = ImageSettings(models=[ImageModel(api="gemini", model="m", base_url="-")])
     monkeypatch.setattr(pipeline, "_needs_style", lambda pack, directions: False)
-    fresh = SimpleNamespace(spec_frozen=False, chosen=None)
-    assert pipeline._stages(fresh, images, False, False) == (
+    pack = make_pack()
+    assert pipeline._stages(pack, images, False, False) == (
         ["prepare", "spec", "style", "blueprint", "deliver"],
         [],
     )
-    assert pipeline._stages(fresh, images, True, False)[0] == ["prepare", "spec"]
-    assert pipeline._stages(fresh, images, False, False, True)[0] == [
+    assert pipeline._stages(pack, images, True, False)[0] == ["prepare", "spec"]
+    assert pipeline._stages(pack, images, False, False, True)[0] == [
         "prepare", "spec", "style", "blueprint",
     ]  # fmt: skip
     # A frozen spec, a library with nothing to choose from: only the blueprint is left.
-    specced = SimpleNamespace(spec_frozen=True, chosen=None)
+    specced = make_pack(
+        json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
+    )
     assert pipeline._stages(specced, images, False, False)[1] == ["spec", "style"]
-    chosen = SimpleNamespace(spec_frozen=True, chosen="c1")
-    assert pipeline._stages(chosen, images, False, False)[1] == [
+    specced.update(blueprint={"candidates": [], "chosen": "c1"})
+    assert pipeline._stages(specced, images, False, False)[1] == [
         "spec",
         "style",
         "blueprint",

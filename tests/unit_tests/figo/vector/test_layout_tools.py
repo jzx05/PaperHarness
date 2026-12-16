@@ -71,10 +71,10 @@ def test_a_condensed_blueprint_font_reads_at_its_true_size() -> None:
     before = condensed.text(narrow[:1]).size
     condensed.calibrate(narrow)
     # Uncalibrated, Arial's widths read the narrow font 20% small.
-    assert before == pytest.approx(0.8 * plain.text(lines[:1]).size, rel=0.05)
-    assert condensed.text(narrow[:1]).size == pytest.approx(
-        plain.text(lines[:1]).size, rel=0.03
-    )
+    measured = plain.text(lines[:1]).size
+    assert before is not None and measured is not None
+    assert before == pytest.approx(0.8 * measured, rel=0.05)
+    assert condensed.text(narrow[:1]).size == pytest.approx(measured, rel=0.03)
     # A box that took in a mark above the line (the row above, an icon): the
     # height reads tall, the calibrated width still caps it.
     from figo.canvas.geometry import BBox

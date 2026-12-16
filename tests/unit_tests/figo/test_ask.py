@@ -78,7 +78,9 @@ def test_each_answer_is_on_disk_before_the_next_question(tmp_path) -> None:
     )
     save_brief(path, brief)
     reloaded = load_brief(path)
-    assert reloaded.answered("q-aspect").answer.startswith("2.4")
+    assert reloaded is not None
+    answer = reloaded.answered("q-aspect")
+    assert answer is not None and answer.answer.startswith("2.4")
     assert load_brief(tmp_path / "missing.json") is None
 
 
@@ -94,7 +96,9 @@ def test_ask_user_records_answers_and_never_repeats_one(make_pack) -> None:
     # The second call reads the record instead of asking again.
     again = toolkit.execute_tool("ask_user", {"question_id": "q-aspect"}).data
     assert again["accepted_default"] and "Already answered" in again["note"]
-    assert load_brief(pack.answers_path).answered("q-aspect").answer.startswith("2.4")
+    brief = load_brief(pack.answers_path)
+    answer = brief.answered("q-aspect") if brief is not None else None
+    assert answer is not None and answer.answer.startswith("2.4")
 
     unknown = toolkit.execute_tool("ask_user", {"question_id": "q-missing"}).data
     assert unknown["error"]["code"] == "unknown_question"

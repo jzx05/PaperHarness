@@ -404,7 +404,7 @@ def test_escape_asks_before_cancelling_and_keep_waiting_reopens(
     assert kept, "Escape did not ask before cancelling"
     assert question_again, "Keep waiting did not reopen the question"
     # The body note is written once, not again on the reopened dialog.
-    head = question_title.split("\n")[0]
+    head = str(question_title).split("\n")[0]
     assert sum(note["title"] == head for note in notes) <= 1
     assert any(note["title"] == "Cancelled" for note in notes)
     (project,) = (home / "packs" / "paper").iterdir()

@@ -13,14 +13,17 @@ from figo.poster.limits import FIGURE_MIN_FILL
 HOOKS = ("{{STYLE_CSS}}", "{{HEADER}}", "{{SCAN_SECTION}}")
 
 
-def _page(**parts: str) -> str:
-    args = {
-        "layout": "portrait-full",
-        "style": "solid",
-        "titlebar": "pv1",
-        "theme": "slate",
-    }
-    return templates.page(**{**args, **parts})
+def _page(
+    *,
+    layout: str = "portrait-full",
+    style: str = "solid",
+    titlebar: str = "pv1",
+    theme: str = "slate",
+    scan: str | None = None,
+) -> str:
+    return templates.page(
+        layout=layout, style=style, titlebar=titlebar, theme=theme, scan=scan
+    )
 
 
 def test_every_layout_composes_with_its_defaults() -> None:

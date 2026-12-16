@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -176,13 +175,16 @@ def test_the_targets_take_the_spec_spelling(tmp_path) -> None:
         TextBox("Crtic", BBox(0, 0, 50, 10), 0.9),
         TextBox("Observation", BBox(0, 20, 80, 10), 0.9),
     ]
-    edit = SimpleNamespace(context_dir=tmp_path)
+    edit = EditPack.create(DEMO_DIR / "blueprint.png", tmp_path / "packs")
     # Without a spec, every line stays as read.
     assert [line["text"] for line in reconstruct.target_lines(read, edit)] == [
         "Crtic",
         "Observation",
     ]
-    (tmp_path / "figure_spec.json").write_bytes((DEMO_DIR / "spec.json").read_bytes())
+    # A pack edited from a paper figure carries its spec as context.
+    edit.context_dir.mkdir()
+    spec = (DEMO_DIR / "spec.json").read_bytes()
+    (edit.context_dir / "figure_spec.json").write_bytes(spec)
     lines = reconstruct.target_lines(read, edit)
     assert lines[0]["text"] == "Critic" and lines[0]["ocr"] == "Crtic"
     assert lines[1]["text"] == "Observation" and "ocr" not in lines[1]

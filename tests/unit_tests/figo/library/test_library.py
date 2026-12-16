@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+from collections.abc import Mapping
 
 import httpx
 import pytest
@@ -12,7 +13,7 @@ import pytest
 from figo.figure.style_tools import ExemplarTools
 from figo.library import importers
 from figo.library.search import search
-from figo.library.store import Exemplar, Library
+from figo.library.store import Exemplar, Library, Review
 from tests.unit_tests.helpers import DEMO_DIR
 
 DEMO_SPEC = json.loads((DEMO_DIR / "spec.json").read_text(encoding="utf-8"))
@@ -81,7 +82,9 @@ def test_the_reference_split_imports_pinned_and_labels_are_read(
     assert exemplar.topics == ["vision_perception"] and exemplar.paper == "Some Paper"
     assert library.image_path(exemplar.id).read_bytes()[:4] == b"\x89PNG"
 
-    def consult(prompt: str, files: dict[str, bytes]) -> str:
+    def consult(
+        prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+    ) -> str:
         assert list(files) == ["figures.jpg"] and "Caption" not in prompt
         return 'Labels: {"0": {"topics": ["science_applications"], "structure": "linear_pipeline"}}'
 
@@ -265,7 +268,9 @@ def test_kept_figures_are_analyzed_once_and_the_analysis_is_searched(tmp_path) -
     instructions = section(reader, "Read")
     asked = []
 
-    def consult(prompt: str, files: dict[str, bytes]) -> str:
+    def consult(
+        prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+    ) -> str:
         asked.append(prompt)
         assert list(files) == ["figure.jpg"] and files["figure.jpg"][:2] == b"\xff\xd8"
         return "**Palette**: pale lavender cards with soft shadows."
@@ -288,12 +293,13 @@ def test_prune_deletes_only_the_unkept_figures_of_its_source(
 
     png = (DEMO_DIR / "blueprint.png").read_bytes()
     library = Library.default()
-    for exemplar_id, review in [
+    reviews: list[tuple[str, Review]] = [
         ("figurebench-dev/kept", "keep"),
         ("figurebench-dev/dropped", "drop"),
         ("figurebench-dev/unreviewed", ""),
         ("figo-ref/dropped", "drop"),  # another source: untouched
-    ]:
+    ]
+    for exemplar_id, review in reviews:
         library.add(Exemplar(exemplar_id, "P", "c", review=review), png)
     library.save()
     dropped_file = library.image_path("figurebench-dev/dropped")

@@ -48,7 +48,7 @@ def test_a_valid_spec_is_frozen_and_becomes_read_only(make_pack) -> None:
     assert (
         toolkit.execute_tool("submit_spec", {}).data["error"]["code"] == "spec_frozen"
     )
-    assert "read-only" in toolkit.guard_edit(pack.spec_path)
+    assert "read-only" in str(toolkit.guard_edit(pack.spec_path))
 
 
 def test_the_session_may_not_end_without_a_spec(make_pack) -> None:

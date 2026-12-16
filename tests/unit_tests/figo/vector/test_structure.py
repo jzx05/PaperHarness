@@ -78,7 +78,8 @@ def _picture() -> tuple[Pixels, bytes]:
 def test_frames_fit_a_regular_shape_or_are_traced() -> None:
     pixels, _ = _picture()
     trapezoid = pixels.frame(BBox(100, 100, 200, 300), shape="auto")
-    assert trapezoid.shape == "traced" and 4 <= len(trapezoid.outline) <= 6
+    assert trapezoid.shape == "traced" and trapezoid.outline is not None
+    assert 4 <= len(trapezoid.outline) <= 6
     assert pixels.frame(BBox(600, 200, 250, 150), shape="auto").shape == "rect"
 
 

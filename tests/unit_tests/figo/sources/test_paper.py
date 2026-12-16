@@ -110,7 +110,7 @@ def test_a_sketch_image_is_stored_as_png(tmp_path: Path, renderer) -> None:
         root=tmp_path / "pack",
     )
     assert pack.sketch_path.read_bytes().startswith(b"\x89PNG")
-    assert pack.sketch["kind"] == "image"
+    assert pack.sketch is not None and pack.sketch["kind"] == "image"
 
 
 def test_a_new_pack_lives_in_a_paper_project(isolated_home: Path) -> None:
@@ -123,6 +123,7 @@ def test_a_new_pack_lives_in_a_paper_project(isolated_home: Path) -> None:
     assert second.project is not None
     assert second.project.root.name == "tinyloop-2"
     assert first.root.name == second.root.name == "fig-method"
+    assert project.current is not None
     assert project.current["id"] == "fig-method"
     assert project.current["path"] == "figures/fig-method"
     assert (project.input_dir / "idea.md").is_file()
@@ -170,6 +171,7 @@ def test_a_second_figure_reuses_the_project_extraction(isolated_home: Path) -> N
     assert second.idea_path == first.idea_path
     assert second.paper_path.resolve() == first.paper_path.resolve()
     assert marker.read_text(encoding="utf-8") == "shared"
+    assert project.current is not None
     assert project.current["id"] == "fig-training-loop"
     assert [item["id"] for item in project.figures] == [
         "fig-method",

@@ -79,6 +79,7 @@ def test_an_arrowhead_is_measured_and_the_line_stops_inside_it() -> None:
         pen.polygon([(576, 292), (600, 300), (576, 308)], fill=(20, 20, 20))
 
     style = Pixels(_png(arrow)).line([(100, 300), (600, 300)])
+    assert style is not None and style.head is not None
     length, width = style.head
     assert 18 <= length <= 30 and 13 <= width <= 20
     # Drawn: the line stops short of the tip, and the head's refX puts the
@@ -86,10 +87,11 @@ def test_an_arrowhead_is_measured_and_the_line_stops_inside_it() -> None:
     root = ET.Element("svg")
     element = draw(root, Arrow([(0.0, 0.0), (100.0, 0.0)], "#000", 2.0, head_size=(12.0, 8.0)),
                    Markers(sub_element(root, "defs")))  # fmt: skip
-    end = float(re.findall(r"[\d.]+", element.get("d"))[-2])
+    end = float(re.findall(r"[\d.]+", element.attrib["d"])[-2])
     marker = root.find(".//{*}marker")
+    assert marker is not None
     assert end == 90.0  # 100 - (12 - 2)
-    assert abs(float(marker.get("refX")) - 10 * (1 - 10 / 12)) < 0.05
+    assert abs(float(marker.attrib["refX"]) - 10 * (1 - 10 / 12)) < 0.05
     assert (marker.get("markerWidth"), marker.get("markerHeight")) == ("12", "8")
 
 

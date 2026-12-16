@@ -42,6 +42,7 @@ def test_the_default_set_is_the_figures_own_face() -> None:
     assert 'font-family="{{font_family}}"' in root and "font-weight" not in root
     assert FONT_FAMILY.startswith(FAMILY) and "TeX Gyre Termes" in FONT_FAMILY
     # The labels' faces are the formula set's own, as TrueType.
+    assert font.bold_font is not None
     assert {Path(name).stem for name in FACES.values()} == {
         Path(font.text_font).stem,
         Path(font.bold_font).stem,
@@ -222,27 +223,22 @@ def test_two_fragments_in_one_svg_share_no_ids(tmp_path) -> None:
         assert set(re.findall(r"href=['\"]#([^'\"]+)", fragment)) <= ids(fragment)
 
 
-def test_without_xelatex_the_spec_may_not_ask_for_formulas(monkeypatch) -> None:
+def test_without_xelatex_the_spec_may_not_ask_for_formulas(
+    monkeypatch, make_pack
+) -> None:
     from figo.figure import spec_tools as spec_toolkit
     from figo.figure.spec import FigureSpec
+    from tests.unit_tests.helpers import spec_data
 
-    spec = FigureSpec.model_validate(_formula_spec())
     monkeypatch.setattr(spec_toolkit, "tex_available", lambda: False)
-    problems = spec_toolkit.SpecTools._formula_problems(object(), spec)
+    pack = make_pack()
+    toolkit = spec_toolkit.SpecTools(pack=pack, paper=pack.paper())
+    spec = FigureSpec.model_validate(_formula_spec())
+    problems = toolkit._formula_problems(spec)
     assert (
         len(problems) == 1 and "node-a" in problems[0] and "plain text" in problems[0]
     )
-    assert (
-        spec_toolkit.SpecTools._formula_problems(
-            object(),
-            FigureSpec.model_validate(
-                __import__(
-                    "tests.unit_tests.helpers", fromlist=["spec_data"]
-                ).spec_data()
-            ),
-        )
-        == []
-    )
+    assert toolkit._formula_problems(FigureSpec.model_validate(spec_data())) == []
 
 
 def test_the_spec_prompt_follows_what_the_machine_can_typeset(make_pack) -> None:
@@ -282,7 +278,9 @@ def test_a_placed_fragment_is_well_formed_svg(latex: str, tmp_path: Path) -> Non
     ]
     assert len(nested) == 1
     assert nested[0].get("ph-formula") == latex
-    assert float(nested[0].get("width")) > 0 and float(nested[0].get("height")) > 0
+    assert (
+        float(nested[0].attrib["width"]) > 0 and float(nested[0].attrib["height"]) > 0
+    )
 
 
 @needs_tex

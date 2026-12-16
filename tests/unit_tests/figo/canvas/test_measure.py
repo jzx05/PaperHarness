@@ -37,5 +37,7 @@ def test_arrow_dashes_are_measured() -> None:
         pen.line((100, 400, 700, 400), fill=(20, 20, 20), width=3)
 
     pixels = Pixels(_png(dashed))
-    assert pixels.line([(100, 300), (700, 300)]).dash is not None
-    assert pixels.line([(100, 400), (700, 400)]).dash is None
+    dashed_line = pixels.line([(100, 300), (700, 300)])
+    solid_line = pixels.line([(100, 400), (700, 400)])
+    assert dashed_line is not None and dashed_line.dash is not None
+    assert solid_line is not None and solid_line.dash is None

@@ -39,7 +39,7 @@ Every check is a [Poe the Poet](https://poethepoet.natn.io/) task in
 |---|---|
 | `poe check` | Everything CI runs, in order: the tasks below |
 | `poe lint` / `poe format` | ruff's checks / ruff's fixes and formatting |
-| `poe typecheck` | pyright on `figo/` |
+| `poe typecheck` | pyright on `figo/`, `tests/`, and `examples/` |
 | `poe core` | With every extra blocked, each module imports and each `--help` builds |
 | `poe test` / `poe e2e` | Unit tests / end-to-end tests, in parallel |
 | `poe cov` | All tests with branch coverage into `coverage.xml`; below the `fail_under` floor (85%) it fails, and the floor only goes up |

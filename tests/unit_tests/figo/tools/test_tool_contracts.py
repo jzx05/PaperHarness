@@ -166,7 +166,7 @@ def test_finish_is_refused_while_the_gate_fails_at_most_five_times(
 
 def test_ending_the_turn_without_finish_is_judged_too(tmp_path: Path) -> None:
     toolkit = _Toolkit(tmp_path, passed=False)
-    assert "refusal 1 of 5" in toolkit.before_stop()
+    assert "refusal 1 of 5" in str(toolkit.before_stop())
     toolkit.passed = True
     assert toolkit.before_stop() is None
     assert [(c["via"], c["passed"], c["outcome"]) for c in toolkit.claims] == [

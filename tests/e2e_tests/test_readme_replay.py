@@ -10,7 +10,7 @@ import re
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -25,7 +25,9 @@ RUN = json.loads((ASSETS / "run.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
-def live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple]:
+def live(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[Live, Callable[[], None]]]:
     """The server on the replay, and a callable that finishes its pack."""
     import uvicorn
 
@@ -81,9 +83,11 @@ def page() -> Iterator:
         assert errors == [], errors
 
 
-def test_the_replay_plays_the_showcase_run_on_the_board(page, live: tuple) -> None:
-    live, finish = live
-    page.goto(live.url)
+def test_the_replay_plays_the_showcase_run_on_the_board(
+    page, live: tuple[Live, Callable[[], None]]
+) -> None:
+    server, finish = live
+    page.goto(server.url)
     # The side panel must not give the ending away before the pick: wait
     # until it has drawn the figure's candidates tab, then look.
     sync_api.expect(page.locator("#figure-title")).to_have_text("Method figure")
@@ -115,4 +119,4 @@ def test_the_replay_plays_the_showcase_run_on_the_board(page, live: tuple) -> No
     sync_api.expect(page.locator("#transcript")).to_contain_text("Blueprint ready")
     page.locator(".tabs button[data-tab=candidates]").click()
     sync_api.expect(page.locator("#panel")).to_contain_text(f"{chosen}, chosen")
-    assert live.commands("extension_ui_response")[0]["value"] == chosen
+    assert server.commands("extension_ui_response")[0]["value"] == chosen

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import io
 import json
+from collections.abc import Mapping
 
 from figo.library import posters
-from figo.library.posters import Poster, PosterLibrary
+from figo.library.posters import Orientation, Poster, PosterLibrary
 
 
 def _png(width: int, height: int) -> bytes:
@@ -75,7 +76,9 @@ def test_labels_are_read_from_a_sheet_and_move_the_file(tmp_path) -> None:
     library.save()
     asked = []
 
-    def consult(prompt, files) -> str:
+    def consult(
+        prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+    ) -> str:
         asked.append(prompt)
         assert (
             list(files) == ["posters.jpg"] and files["posters.jpg"][:2] == b"\xff\xd8"
@@ -130,7 +133,9 @@ def test_kept_posters_are_read_once_for_how_they_are_drawn(tmp_path) -> None:
     instructions = section(reader, "Read")
     asked = []
 
-    def consult(prompt, files) -> str:
+    def consult(
+        prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+    ) -> str:
         asked.append(prompt)
         assert list(files) == ["poster.jpg"] and files["poster.jpg"][:2] == b"\xff\xd8"
         return "**Page structure**: three columns under one title bar."
@@ -146,7 +151,7 @@ def test_kept_posters_are_read_once_for_how_they_are_drawn(tmp_path) -> None:
 
 def test_search_keeps_the_orientation_layout_and_other_papers(tmp_path) -> None:
     library = PosterLibrary(tmp_path / "posters")
-    data = [
+    data: list[tuple[str, str, Orientation, str, list[str], str]] = [
         ("src/a", "Diffusion Policy for Robots", "landscape", "columns",
          ["generative_learning"], "**Page structure**: three columns of cards."),
         ("src/b", "A Poster About Time Series", "landscape", "columns",

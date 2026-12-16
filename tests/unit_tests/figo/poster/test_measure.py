@@ -95,7 +95,8 @@ def test_a_letterboxed_figure_counts_at_its_painted_size(renderer, tmp_path) -> 
 
     cards = {c.id: c for c in render_poster(renderer, path).cards}
 
-    assert cards["wide"].figure["h"] == pytest.approx(65)
+    figure = cards["wide"].figure
+    assert figure is not None and figure["h"] == pytest.approx(65)
     assert cards["wide"].figure_fill == pytest.approx(1.0)
     assert cards["narrow"].figure_fill == pytest.approx(100 / 260)
     findings = fill_findings(list(cards.values()))

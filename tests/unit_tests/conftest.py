@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from figo.canvas.checks import SCENE_CHECKS
+from figo.canvas.render import Renderer
 from figo.figure.pack import FigureOptions, Pack
 from figo.figure.pipeline import create_pack
 from figo.vector.gate import FigureContext
@@ -111,7 +112,7 @@ def figure_toolkit(make_pack, renderer) -> Iterator[Callable[..., FigureToolkit]
         svg: str | None = None,
         *,
         spec: bool | dict[str, Any] = False,
-        renderer: object | None = None,
+        renderer: Renderer | None = None,
         pack: Pack | None = None,
         **assets: Any,
     ) -> FigureToolkit:

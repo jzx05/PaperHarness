@@ -6,7 +6,7 @@ import io
 from pathlib import Path
 
 from figo.ask import Answer, DefaultAsker
-from figo.library.posters import Poster, PosterLibrary
+from figo.library.posters import Orientation, Poster, PosterLibrary
 from figo.poster import templates
 from figo.poster.pack import PosterPack
 from figo.poster.style import contract, parts
@@ -26,7 +26,9 @@ def _png(width: int, height: int) -> bytes:
 def _library(tmp_path: Path, *, own: bool = True) -> PosterLibrary:
     library = PosterLibrary(tmp_path / "posters")
 
-    def add(pid: str, orientation: str, layout: str, paper: str | None = None) -> None:
+    def add(
+        pid: str, orientation: Orientation, layout: str, paper: str | None = None
+    ) -> None:
         size = (2000, 1000) if orientation == "landscape" else (1000, 2000)
         library.add(
             Poster(
@@ -77,7 +79,7 @@ def _induction(direction: str, ids: list[str], **change) -> Induction:
     return Induction(direction=direction, ids=ids, contract=_contract(ids, **change))
 
 
-def _toolkit(tmp_path: Path, *, orientation: str = "landscape") -> StyleTools:
+def _toolkit(tmp_path: Path, *, orientation: Orientation = "landscape") -> StyleTools:
     return StyleTools(
         _pack(tmp_path),
         _library(tmp_path),

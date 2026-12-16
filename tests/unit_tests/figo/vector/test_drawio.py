@@ -52,15 +52,19 @@ def drawio(renderer, tmp_path: Path) -> ET.Element:
 
 
 def _cells(root: ET.Element) -> dict[str, ET.Element]:
-    return {c.get("id"): c for c in root.iter("mxCell")}
+    return {c.attrib["id"]: c for c in root.iter("mxCell")}
+
+
+def _find(element: ET.Element, path: str) -> ET.Element:
+    """The element at ``path``; a test fails when the export left it out."""
+    found = element.find(path)
+    assert found is not None, path
+    return found
 
 
 def _style(cell: ET.Element) -> dict[str, str]:
-    return dict(
-        item.split("=", 1) if "=" in item else (item, "")
-        for item in (cell.get("style") or "").split(";")
-        if item
-    )
+    pairs = (item.partition("=") for item in cell.get("style", "").split(";") if item)
+    return {key: value for key, _, value in pairs}
 
 
 def test_objects_keep_their_meaning(drawio: ET.Element) -> None:
@@ -90,7 +94,7 @@ def test_objects_keep_their_meaning(drawio: ET.Element) -> None:
 def test_texts_are_editable_and_pictures_embedded(drawio: ET.Element) -> None:
     cells = _cells(drawio)
     texts = {
-        c.get("value"): c for c in cells.values() if c.get("id").startswith("text-")
+        c.get("value"): c for c in cells.values() if c.attrib["id"].startswith("text-")
     }
     assert set(texts) == {"Encoder", "hᵢ", "latent"}  # a subscript in Unicode
     encoder = texts["Encoder"]
@@ -102,7 +106,8 @@ def test_texts_are_editable_and_pictures_embedded(drawio: ET.Element) -> None:
     )  # the text's size, not the subscript's
     # Never a label of several lines or HTML: draw.io's viewer drops pictures after one.
     assert all(
-        _style(t)["html"] == "0" and "\n" not in t.get("value") for t in texts.values()
+        _style(t)["html"] == "0" and "\n" not in t.attrib["value"]
+        for t in texts.values()
     )
     # An edge's label is written free, marked for draw.io to hang on its edge.
     assert texts["latent"].get("parent") == "1"
@@ -111,13 +116,13 @@ def test_texts_are_editable_and_pictures_embedded(drawio: ET.Element) -> None:
     assert crop.startswith("data:image/svg+xml,")
     assert "data:image/png;base64," in base64.b64decode(crop.split(",", 1)[1]).decode()
     # A formula is draw.io's own math, editable there, at the size it was set at.
-    (formula,) = [c for c in cells.values() if c.get("id").startswith("formula-")]
+    (formula,) = [c for c in cells.values() if c.attrib["id"].startswith("formula-")]
     assert (
         formula.get("value") == "\\(x_t\\)" and formula.get("parent") == "node-encoder"
     )
     assert _style(formula)["html"] == "1"
     assert float(_style(formula)["fontSize"]) == pytest.approx(12 / 0.9, abs=0.01)
-    assert drawio.find(".//mxGraphModel").get("math") == "1"
+    assert _find(drawio, ".//mxGraphModel").get("math") == "1"
 
 
 def test_text_the_figure_hides_is_not_drawn(renderer, tmp_path: Path) -> None:
@@ -143,7 +148,7 @@ def test_text_the_figure_hides_is_not_drawn(renderer, tmp_path: Path) -> None:
 
 
 def test_the_page_and_the_stacking_follow_the_figure(drawio: ET.Element) -> None:
-    model = drawio.find(".//mxGraphModel")
+    model = _find(drawio, ".//mxGraphModel")
     assert model.get("background") == "#fafafa"  # the canvas-wide rect
     assert (model.get("pageWidth"), model.get("pageHeight")) == ("400", "200")
     order = [c.get("id") for c in drawio.iter("mxCell")]
@@ -152,7 +157,7 @@ def test_the_page_and_the_stacking_follow_the_figure(drawio: ET.Element) -> None
                for c in drawio.iter("mxCell") if c.get("parent"))  # fmt: skip
     # The unowned square painted last stays on top.
     assert order[-1] == "art-page"
-    geometry = _cells(drawio)["node-encoder"].find("mxGeometry")
+    geometry = _find(_cells(drawio)["node-encoder"], "mxGeometry")
     # A child's box is relative to its parent's: (30, 60) in a group at (10, 10).
     assert (geometry.get("x"), geometry.get("y")) == ("20", "50")
 
@@ -210,8 +215,8 @@ def test_drawio_hangs_an_edge_label_on_its_edge_where_it_sits(
     )
     # On its edge, at a place along it and an offset draw.io computed.
     assert label.get("parent") == "edge-encoder-decoder"
-    assert "figoEdge" not in label.get("style")
-    geometry = label.find("mxGeometry")
+    assert "figoEdge" not in label.attrib["style"]
+    geometry = _find(label, "mxGeometry")
     assert geometry.get("relative") == "1" and geometry.find("mxPoint") is not None
     # draw.io draws it where the figure does.
     assert compare.check(renderer, hung, output.png, (400, 200)) == []
@@ -229,7 +234,9 @@ def test_formulas_are_sized_by_drawios_mathjax_and_checked(
     fitted = engine.fit_formulas(renderer, xml, (400, 200))
     # MathJax, offline from the checkout, typesets the formula as tall as the figure's.
     (want,) = engine.formula_boxes(fitted)
-    _, typeset = engine.render(renderer, fitted, (400, 200))
+    drawn = engine.render(renderer, fitted, (400, 200))
+    assert drawn is not None  # the viewer drew the export
+    _, typeset = drawn
     assert len(typeset) == 1 and typeset[0][3] == pytest.approx(want.h, rel=0.1)
     # (The pictures differ where it is: this figure's "formula" is a stroke,
     # not glyphs; real ones are typeset, see docs/drawio.md.)

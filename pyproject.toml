@@ -153,7 +153,17 @@ known-first-party = ["figo"]
 convention = "google"
 
 [tool.pyright]
-include = ["figo"]
+include = ["figo", "tests", "examples"]
+# Two edit test files still pass loose fakes where figo's types are strict;
+# they change on another branch and are typed when it lands. Remove an entry
+# once its file checks clean; never add one to pass CI.
+exclude = [
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.*",
+    "tests/unit_tests/figo/edit/revise/test_pipeline.py",
+    "tests/unit_tests/figo/edit/test_pipeline.py",
+]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 venvPath = "."
@@ -185,7 +195,7 @@ PARALLEL = "-n auto --maxprocesses 4"
 [tool.poe.tasks]
 lint = { sequence = ["ruff check .", "ruff format --check .", "lint-imports"], default_item_type = "cmd", help = "ruff lint and format check, and the package layers" }
 format = { sequence = ["ruff check --fix .", "ruff format ."], default_item_type = "cmd", help = "apply ruff fixes and formatting" }
-typecheck = { cmd = "pyright", help = "pyright on figo/" }
+typecheck = { cmd = "pyright", help = "pyright on figo/, tests/, and examples/" }
 test = { cmd = "pytest tests/unit_tests $PARALLEL", help = "offline unit tests" }
 e2e = { cmd = "pytest tests/e2e_tests $PARALLEL", help = "pi and browser end-to-end tests" }
 core = { cmd = "pytest tests/unit_tests/figo/test_core_imports.py", help = "the core imports without the extras" }

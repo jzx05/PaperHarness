@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -187,10 +188,8 @@ def test_pull_writes_both_libraries_back(isolated_home, tmp_path, monkeypatch) -
     figure = pulled.get("figo-ref/open-fig01")
     assert figure.topics == ["agent_reasoning"] and figure.review == "keep"
     assert figure.analysis == "Two rows." and figure.text == "The method."
-    assert (
-        json.loads(figure.origin and json.dumps(figure.origin))["dataset"]
-        == "paperdata"
-    )
+    # The origin comes back as JSON data, as the dataset stores it.
+    assert json.loads(json.dumps(figure.origin))["dataset"] == "paperdata"
     assert pulled.image_path("figo-ref/open-fig01").read_bytes() == PNG
     poster = PosterLibrary.default().get("figo-ref/iclr-1")
     assert poster.width == 2000 and poster.abstract == "The abstract."
@@ -272,7 +271,7 @@ def test_the_command_pulls_into_both_libraries(
     assert len(Library.default()) == 4 and len(PosterLibrary.default()) == 1
 
 
-def _benchmark(tmp_path) -> object:
+def _benchmark(tmp_path: Path) -> Path:
     """A folder shaped like PaperBanana-Bench's test split."""
     import pyarrow as pa
     import pyarrow.parquet as pq

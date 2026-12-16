@@ -32,7 +32,8 @@ sys.path.insert(0, str(ROOT))
 
 ASSETS = ROOT / "docs" / "assets" / "showcase"
 FAKE = ROOT / "tests" / "unit_tests" / "figo" / "web" / "fake_pi.py"
-VIEWPORT = {"width": 1280, "height": 720}
+#: The page's size in CSS pixels.
+PAGE_WIDTH, PAGE_HEIGHT = 1280, 720
 #: Screenshots at twice the CSS pixels, as a retina screen draws the page:
 #: the README shows the GIF at its column's full width (about 830 CSS px,
 #: 1660 device px), so a smaller GIF is blown up and its text blurs.
@@ -105,7 +106,10 @@ def record(out: Path) -> int:
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
-                page = browser.new_page(viewport=VIEWPORT, device_scale_factor=SCALE)
+                page = browser.new_page(
+                    viewport={"width": PAGE_WIDTH, "height": PAGE_HEIGHT},
+                    device_scale_factor=SCALE,
+                )
                 # Reduced motion stops the page's drifting aurora and pulses
                 # (app.css): a moving background makes every frame differ
                 # everywhere, so no frame compresses and the GIF grows tenfold.
@@ -141,7 +145,7 @@ def record(out: Path) -> int:
     # shared palette Pillow stores each frame as only the rectangle that
     # changed (the ticking clock, a new candidate), not the whole picture.
     # Identical frames merge into one longer frame.
-    height = round(VIEWPORT["height"] * WIDTH / VIEWPORT["width"])
+    height = round(PAGE_HEIGHT * WIDTH / PAGE_WIDTH)
     scaled = [f.resize((WIDTH, height), Image.Resampling.LANCZOS) for f in frames]
     tile = (WIDTH // 4, height // 4)
     mosaic = Image.new("RGB", (tile[0], tile[1] * len(scaled)))
@@ -167,7 +171,7 @@ def record(out: Path) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(description=str(__doc__).split("\n\n")[0])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     count = record(args.out)

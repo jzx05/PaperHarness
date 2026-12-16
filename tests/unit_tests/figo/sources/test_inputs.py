@@ -361,7 +361,7 @@ def test_acquire_alone_writes_no_pack(tmp_path: Path) -> None:
     assert (
         acquired.kind == "latex" and acquired.pdf is None and acquired.text_from_latex
     )
-    assert isinstance(acquired.latex[0], Paper)
+    assert acquired.latex is not None and isinstance(acquired.latex[0], Paper)
     assert not Pack.is_pack(tmp_path)
     assert json.dumps(acquired.meta)  # what pack.json will hold must be serializable
 

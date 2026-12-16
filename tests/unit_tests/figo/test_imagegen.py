@@ -191,7 +191,7 @@ def test_gemini_sends_the_ratio_tier_and_input_images_and_reads_inline_data() ->
         model=GEMINI,
         transport=_transport([], body={"candidates": [{"finishReason": "SAFETY"}]}),
     )
-    assert refused.png is None and "SAFETY" in refused.error
+    assert refused.png is None and "SAFETY" in str(refused.error)
 
 
 def test_failures_come_back_in_the_result() -> None:
@@ -201,12 +201,12 @@ def test_failures_come_back_in_the_result() -> None:
         model=OPENAI,
         transport=_transport([], status=400, body={"error": "bad size"}),
     )
-    assert error.png is None and error.error.startswith("HTTP 400")
+    assert error.png is None and str(error.error).startswith("HTTP 400")
     assert error.provenance["size"] == "2048x2048"  # recorded even when it fails
     empty = generate_image(
         "x", aspect_ratio=1, model=OPENAI, transport=_transport([], body={"data": [{}]})
     )
-    assert empty.png is None and "no image" in empty.error
+    assert empty.png is None and "no image" in str(empty.error)
 
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("offline")
@@ -214,7 +214,7 @@ def test_failures_come_back_in_the_result() -> None:
     offline = generate_image(
         "x", aspect_ratio=1, model=OPENAI, transport=httpx.MockTransport(refuse)
     )
-    assert offline.png is None and "ConnectError" in offline.error
+    assert offline.png is None and "ConnectError" in str(offline.error)
 
 
 def test_settings_list_the_models_and_refuse_what_cannot_run() -> None:
@@ -362,7 +362,7 @@ def test_a_fallback_names_only_its_relay_and_inherits_the_rest() -> None:
 
 
 def test_a_disabled_model_stays_configured_but_draws_nothing() -> None:
-    models = [
+    models: list[dict[str, str | bool]] = [
         {"base_url": "https://g/v1beta", "model": "a", "api_key": "k1"},
         {"api": "openai", "base_url": "https://o/v1", "model": "b", "api_key": "k2"},
     ]

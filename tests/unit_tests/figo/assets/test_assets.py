@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -52,12 +53,19 @@ def _drawn(png: bytes):
     return generate
 
 
+def _alpha(image: Any, xy: tuple[int, int]) -> int:
+    """The alpha of one RGBA pixel."""
+    pixel = image.getpixel(xy)
+    assert isinstance(pixel, tuple) and len(pixel) == 4, pixel
+    return pixel[3]
+
+
 def test_the_background_clears_from_the_border_and_keeps_white_inside() -> None:
     from PIL import Image
 
     image = Image.open(io.BytesIO(trim(clear_background(_shape_png()))))
     assert image.mode == "RGBA" and image.size[0] < 200
-    assert image.getpixel((0, 0))[3] == 0  # the background
+    assert _alpha(image, (0, 0)) == 0  # the background
     middle = image.getpixel((image.width // 2, image.height // 2))
     assert middle == (255, 255, 255, 255)  # the white dot inside the disc
 
@@ -72,9 +80,9 @@ def test_a_coloured_panel_backdrop_is_cleared_and_the_object_kept() -> None:
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     cleared = Image.open(io.BytesIO(clear_background(buffer.getvalue())))
-    assert cleared.getpixel((5, 5))[3] == 0  # the panel's fill
-    assert cleared.getpixel((100, 75))[3] == 255  # the box, pale as it is
-    assert cleared.getpixel((50, 75))[3] == 255  # its outline
+    assert _alpha(cleared, (5, 5)) == 0  # the panel's fill
+    assert _alpha(cleared, (100, 75)) == 255  # the box, pale as it is
+    assert _alpha(cleared, (50, 75)) == 255  # its outline
 
 
 def test_a_generated_picture_is_transparent_and_refused_with_text() -> None:
@@ -132,9 +140,18 @@ def test_an_icon_is_cleaned_and_placed_in_its_own_scope() -> None:
         )
 
 
-def _entry(name: str, body: str, **meta: str) -> Entry:
+def _entry(
+    name: str,
+    body: str,
+    *,
+    icon_set: str = "demo",
+    aliases: tuple[str, ...] = (),
+    category: str = "",
+    license: str = "",
+    author: str = "",
+) -> Entry:
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{body}</svg>'
-    return Entry(set=meta.pop("set", "demo"), name=name, svg=svg, **meta)
+    return Entry(icon_set, name, svg, aliases, category, license, author)
 
 
 def test_the_build_keeps_what_renders_alike_and_search_finds_it(
@@ -152,8 +169,8 @@ def test_the_build_keeps_what_renders_alike_and_search_finds_it(
             aliases=("db-store",),
             category="Storage",
             license="MIT",
-        ),  # type: ignore[arg-type]
-        _entry("gradient-logo", gradient, set="logos"),
+        ),
+        _entry("gradient-logo", gradient, icon_set="logos"),
         # Painted by an element selector the cleaning cannot carry: it would
         # change color, so the build leaves it out.
         _entry(
