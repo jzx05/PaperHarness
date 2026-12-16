@@ -1,8 +1,8 @@
 """docs/extending.md, the guide to extending Figo, names real code.
 
 The guide tells a newcomer which files and names to touch. A rename or a
-deletion would leave it pointing at nothing, as the older docs did with
-``FIGURE_CHECKS`` and ``planner/runtime.py``; this test fails first. It
+deletion would leave it pointing at a name that does not exist (such as
+``FIGURE_CHECKS`` or ``planner/runtime.py``); this test fails first. It
 checks the guide's code spans that are repository paths or ``figo.``
 dotted names, and leaves other code spans (commands, config values) alone.
 """

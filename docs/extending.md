@@ -21,8 +21,12 @@ leaves this guide behind fails CI.
 
 ## A gate check
 
-A check reads a measured SVG scene and yields findings; the hard gate is the
-checks a task runs, plus the exports.
+A check reads a measured SVG scene and yields findings. The hard gate is
+the checks a task runs, the frozen files' integrity, and the exports.
+
+Only one task runs SVG checks: `/figo-edit`'s reconstruction, which
+redraws a blueprint as SVG (`/figo-paper` stops at the blueprint). Its list,
+`figo.edit.reconstruct.session.CHECKS`, is the whole gate.
 
 1. Write a function `(scene, context) -> Iterable[Finding]` and decorate it
    with `figo.canvas.checks.register_check`, naming the check and its class
@@ -31,10 +35,11 @@ checks a task runs, plus the exports.
    blueprint, `figo/vector/gate.py`; the original image of a
    reconstruction, `figo/edit/reconstruct/gate.py`.
 2. **Registering a check does not run it.** Add its name to a list that
-   runs: `figo.canvas.checks.SCENE_CHECKS` for every SVG task, or
-   `figo.edit.reconstruct.session.CHECKS` for reconstruction only.
+   runs. A scene-only check goes in `figo.canvas.checks.SCENE_CHECKS`, which
+   the reconstruction's list includes; a pack, blueprint, or original-image
+   check goes in `figo.edit.reconstruct.session.CHECKS` itself.
    `tests/unit_tests/figo/canvas/test_check_registry.py` fails while a
-   registered check is in no list.
+   registered check is in no list that runs.
 3. Test it in `tests/unit_tests/figo/canvas/test_checks.py`: an SVG that
    trips it, and one that does not. A finding names the object and the
    amount ("edge end is 40 units away from node-planner").
@@ -128,36 +133,43 @@ skill.
 
 ## Layers
 
-A package imports only the packages below it. The order, top to bottom:
+A package imports only the packages below it. Every package is in exactly
+one layer; packages on one line are siblings that do not import each other.
+Top to bottom:
 
 | Layer | Packages |
 |---|---|
-| Front ends | `figo/cli/`, then `figo/web/` (the `figo web` command starts the server) |
-| Tasks | `figo/edit/` and `figo/poster/`, then `figo/vector/`, then `figo/figure/` |
-| Data | `figo/library/`, then `figo/assets/` |
-| Inputs and skills | `figo/sources/`, `figo/skills/` |
-| Agent runtime | `figo/planner/`, `figo/session/`, `figo/tools/` |
+| Front ends | `figo/cli/` |
+| | `figo/web/` (the `figo web` command starts its server) |
+| Tasks | `figo/edit/` and `figo/poster/` |
+| | `figo/vector/` (rebuilds a figure pack's blueprint as SVG) |
+| | `figo/figure/` |
+| Data | `figo/library/` |
+| | `figo/assets/` |
+| Inputs and skills | `figo/sources/` and `figo/skills/` |
+| Agent runtime | `figo/session/` (runs a planner over a toolkit) |
+| | `figo/planner/` (drives a toolkit) |
+| | `figo/tools/` |
 | Questions | `figo/ask.py` |
-| Measuring | `figo/canvas/`, `figo/ocr.py` |
+| Measuring | `figo/canvas/` |
+| | `figo/ocr.py` |
 | Leaves | `figo/fonts/`, `figo/imagegen.py`, `figo/judge.py`, `figo/prompt/` |
 | Base | `figo/utils/` |
 
-Two layers hold packages that import each other, so they share a level:
+Two imports go upward, each allowed by name and nothing else:
 
-- `figo/canvas/` and `figo/ocr.py`: measuring reads OCR's text boxes
-  (`figo/canvas/measure.py`), and a text box's position is the canvas's
-  `figo.canvas.geometry.BBox`.
-- `figo/tools/`, `figo/session/`, and `figo/planner/`: a planner drives a
-  toolkit, a session runs a planner (`figo/session/runner.py`), and the
-  brief's tools hash files with `figo.session.history.sha256`.
+- `figo/tools/brief_tools.py` hashes files with
+  `figo.session.history.sha256`, a `hashlib` wrapper that belongs in
+  `figo/utils/` (moving it removes the exception).
+- `figo/ocr.py` places a text box with the canvas's
+  `figo.canvas.geometry.BBox`, while the canvas's measuring
+  (`figo/canvas/measure.py`) reads OCR's text boxes.
 
-The figure task also may not import the tasks built on it (`figo/vector/`,
-`figo/edit/`, `figo/poster/`).
-
-`pyproject.toml` holds these as import-linter contracts; `poe lint` and CI
-run `lint-imports`, and `tests/unit_tests/test_layers.py` runs them too. A
-failure names each import that breaks a contract, with its line, for
-example `figo.canvas.geometry -> figo.figure.pack (l.169)`. Move the code
-down to the layer both sides can import, or pass what the lower code needs
-in as an argument. Change a contract only when the layering itself should
-change, and say why in the commit.
+`pyproject.toml` holds the order as an import-linter contract (`exhaustive`:
+a new package must be given a layer); `poe lint` and CI run `lint-imports`,
+and `tests/unit_tests/test_layers.py` runs it too. A failure names each
+import that breaks the order, with its line, for example
+`figo.canvas.geometry -> figo.figure.pack (l.169)`. Move the code down to a
+layer both sides can import, or pass what the lower code needs in as an
+argument. Change the order only when the layering itself should change, and
+say why in the commit.

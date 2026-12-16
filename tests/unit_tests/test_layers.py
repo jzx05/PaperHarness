@@ -64,3 +64,27 @@ def test_an_upward_import_is_caught(tmp_path: Path) -> None:
     result = _lint(tmp_path, config)
     assert result.returncode != 0
     assert "toy.low.base -> toy.high" in result.stdout
+
+
+def _figo_config() -> str:
+    return (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_every_package_is_placed() -> None:
+    """exhaustive: a new package in no layer fails, rather than being free to
+    import anything."""
+    assert "exhaustive = true" in _figo_config()
+
+
+def test_only_the_named_exceptions_break_the_order() -> None:
+    """Each exception is one import, named; a new upward import is not
+    covered by an existing one."""
+    config = _figo_config()
+    start = config.index("ignore_imports = [")
+    block = config[start : config.index("]", start)]
+    lines = [line.strip() for line in block.splitlines()]
+    imports = [line.strip('",') for line in lines if line.startswith('"')]
+    assert imports == [
+        "figo.tools.brief_tools -> figo.session.history",
+        "figo.ocr -> figo.canvas.geometry",
+    ]

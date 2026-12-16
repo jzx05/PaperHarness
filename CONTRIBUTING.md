@@ -28,8 +28,10 @@ extras breaks a run in progress. Always sync with `--all-extras`.
 Or open the repository in a dev container (VS Code's "Reopen in
 Container"): `.devcontainer/devcontainer.json` builds the Dockerfile's
 `full` image, mounts the checkout at `/work`, and installs the pi
-extension's packages, so `poe check` runs as soon as it opens. It needs no
-keys; a real run still needs your `config.toml` and pi's `models.json`.
+extension's packages into a volume of their own (so the host's
+`pi/node_modules` is left alone), so `poe check` runs as soon as it opens.
+A proxy set on the host (`HTTPS_PROXY`) is passed in. It needs no keys; a
+real run still needs your `config.toml` and pi's `models.json`.
 
 Every check is a [Poe the Poet](https://poethepoet.natn.io/) task in
 `pyproject.toml` (`[tool.poe.tasks]`); CI runs the same tasks, and
