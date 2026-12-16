@@ -389,7 +389,7 @@ def test_the_agent_is_told_where_the_figure_files_are(tmp_path: Path) -> None:
 
 
 def test_a_latex_only_pack_is_not_described_as_an_idea(tmp_path: Path) -> None:
-    """Regression: a pack with no pages was taken for an idea."""
+    """A pack with no pages is not taken for an idea."""
     from figo.figure.prompts import spec_prompts
 
     folder = _write_project(tmp_path / "paper", project_files(tmp_path))
@@ -467,7 +467,7 @@ def _without_pylatexenc(code: str) -> str:
 
 
 def test_the_command_line_starts_without_the_latex_extra() -> None:
-    """Regression: ``pipeline`` imported ``pylatexenc`` at module level, so even ``--help`` failed."""
+    """``pipeline`` imports ``pylatexenc`` at its use site, so even ``--help`` works without it."""
     out = _without_pylatexenc(
         "import figo.cli.main as cli\ncli.main(['new', '--help'])"
     )

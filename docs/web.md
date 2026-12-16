@@ -155,7 +155,7 @@ curve, transform and opacity only.
   symlinks are refused. Uploads keep a cleaned copy of their name (figo names
   the pack after it) in a folder of their own under `cache/web-uploads/`.
 
-## Not yet
+## Limits
 
 - **Edit and poster.** The page starts and continues `/figo-paper` figures;
   `/figo-edit` and `/figo-poster` can be typed, but their packs are not listed,

@@ -34,6 +34,7 @@ from figo.imagegen import (
     parse_ratio,
 )
 from figo.ocr import TextBox
+from figo.session.history import sha256
 from figo.utils.images import encode_png, open_rgb
 
 ORANGE, BLUE = (240, 160, 80), (150, 190, 240)
@@ -152,7 +153,21 @@ class Planner:
 
     def __call__(self, folder, request, history, image=None, failed=""):
         self.requests.append((request, list(history), image, failed))
-        return self.plans.pop(0)
+        plan = self.plans.pop(0)
+        if plan is not None:
+            # What the real plan session leaves: plan.json, confirmed as it is.
+            (folder / "plan.json").write_text(plan.model_dump_json(), encoding="utf-8")
+            digest = sha256((folder / "plan.json").read_bytes())
+            RoundRecord(folder).add(
+                "confirmations", {"answer": "yes", "plan_sha256": digest}
+            )
+        return plan
+
+
+def down() -> httpx.MockTransport:
+    """A relay with no channel for the model: every request answers 503."""
+    return httpx.MockTransport(lambda request: httpx.Response(
+        503, json={"error": {"code": "model_not_found"}}))  # fmt: skip
 
 
 @pytest.fixture(autouse=True)
@@ -363,7 +378,7 @@ def test_a_planned_edit_is_kept_as_a_version(pack) -> None:
     ]
     version = pack.versions[-1]
     assert version["summary"] == PLAN.summary and version["edit"] == "rounds/1/1.png"
-    assert pack.rounds == [{"folder": "rounds/1", "status": "kept",
+    assert pack.rounds == [{"folder": "rounds/1", "status": "kept", "version": 0,
                             "request": "make the middle box light blue"}]  # fmt: skip
     keep = asker.questions[1]
     assert keep.question == f"Keep this edit? {pack.root / 'rounds' / '1' / '1.png'}"
@@ -412,6 +427,69 @@ def test_a_failed_edit_is_replanned_once_from_the_drawing(pack) -> None:
     assert [r["status"] for r in pack.rounds] == ["failed", "failed"]
     choice = asker.questions[1]
     assert choice.options == [session.KEEP_ANYWAY, session.DISCARD, session.REPLAN]
+
+
+def test_a_confirmed_round_that_drew_nothing_is_offered_again(pack) -> None:
+    # The relay answered 503 every time: the round failed with no image.
+    asker = Asker(edit=["make it blue", ""], keep=[0])
+    session.run(pack, EditSettings([MODEL]), Consult(), asker, Planner(PLAN),
+                transport=down())  # fmt: skip
+    folder = pack.unfinished_round()
+    assert folder is not None and folder.name == "1"
+    # On resume the confirmed plan is drawn again, with no new plan session.
+    asker, planner = Asker(resume=[0], keep=[0], edit=[""]), Planner()
+    kept = session.run(pack, EditSettings([MODEL]), Consult(), asker, planner,
+                       transport=model(recolored))  # fmt: skip
+    assert kept == 1 and planner.requests == []
+    assert asker.questions[0].options == [session.REDRAW, session.DROP]
+    assert pack.rounds[-1] == {"folder": "rounds/2", "status": "kept", "version": 0,
+                               "request": "make it blue", "redraw_of": "rounds/1"}  # fmt: skip
+    assert pack.unfinished_round() is None
+
+
+def test_a_round_recorded_before_versions_were_kept_is_offered(pack) -> None:
+    # Packs from before rounds named their version: with no edit kept before
+    # it, the round can only have edited the original.
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
+                Planner(PLAN), transport=down())  # fmt: skip
+    del pack.rounds[-1]["version"]
+    pack.save()
+    assert pack.unfinished_round() == pack.root / "rounds" / "1"
+    pack.rounds.insert(0, {"folder": "rounds/0", "status": "kept", "request": "x"})
+    assert pack.unfinished_round() is None
+
+
+def test_a_dropped_round_is_not_offered_again(pack) -> None:
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
+                Planner(PLAN), transport=down())  # fmt: skip
+    asker = Asker(resume=[1], edit=[""])
+    assert session.run(pack, EditSettings([MODEL]), Consult(), asker, Planner()) == 0
+    assert pack.rounds[-1]["status"] == "dropped" and pack.unfinished_round() is None
+
+
+def test_a_round_whose_version_moved_on_is_not_offered(pack) -> None:
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
+                Planner(PLAN), transport=down())  # fmt: skip
+    pack.add_version(encode_png(figure()), summary="another edit")
+    assert pack.unfinished_round() is None
+
+
+def test_a_round_that_drew_an_image_is_not_offered_again(pack) -> None:
+    # Drawn and discarded: the user saw it, so there is nothing to pick up.
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[1]),
+                Planner(PLAN), transport=model(recolored))  # fmt: skip
+    assert pack.rounds[-1]["status"] == "discarded" and pack.unfinished_round() is None
+
+
+def test_progress_says_where_the_edit_stands(pack) -> None:
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
+                Planner(PLAN), transport=down())  # fmt: skip
+    progress = pack.progress()
+    assert progress["status"] == "version 0"
+    assert progress["blueprint"] == str(pack.current)
+    assert progress["sessions"] == [{"phase": "round 1", "request": "make it blue",
+                                     "gate_passed": False}]  # fmt: skip
+    assert "unfinished round" in progress["next"]
 
 
 # -- settings and pack ------------------------------------------------------------------

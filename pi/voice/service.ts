@@ -1,5 +1,5 @@
 // Adapted from cc-voice (github.com/jzx05/cc-voice) hooks/service.ts at 17e4b53:
-// the curl upload is gone (pi runs on Node, whose fetch sends multipart), and
+// the upload uses fetch's multipart (pi runs on Node) instead of curl, and
 // the key hints name pi-voice's variables.
 // The two network calls: an OpenAI-compatible transcription of the WAV, and an
 // optional chat completion that corrects it.

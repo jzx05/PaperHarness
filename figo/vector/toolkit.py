@@ -144,7 +144,7 @@ class FigureToolkit(Toolkit):
         )
         ops = ObjectTools(self)
         self.add_tools(iter_tools(ops))
-        # Icons and generated pictures (M5); without a model configured,
+        # Icons and generated pictures; without a model configured,
         # generate_asset says so instead of disappearing.
         assets = AssetTools(
             self,

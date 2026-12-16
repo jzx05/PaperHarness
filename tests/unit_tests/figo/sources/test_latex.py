@@ -1,8 +1,8 @@
 """LaTeX to a Paper: what a reader sees, with math kept as LaTeX.
 
 Cases come from constructs found in real arXiv sources (RS-GNN, GL-LFGNN,
-NoPA); the three papers themselves are checked by hand and recorded in
-``docs/roadmap.md`` M3, since the tests never reach the network.
+NoPA); the three papers themselves are checked by hand, since the tests
+never reach the network.
 """
 
 from __future__ import annotations

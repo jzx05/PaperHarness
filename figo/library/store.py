@@ -16,8 +16,7 @@ across sources; adding an id again replaces it.
 Every figure is reviewed by a person before it is used: only those marked
 ``keep`` (:meth:`Library.usable`) are searched and sent to the image model.
 An imported figure waits unreviewed; a blurry or badly cropped one is marked
-``drop`` and stays out. The review is written into the index by hand (the
-review page did its job: every figure was reviewed by 2026-11-20).
+``drop`` and stays out. The review is written into the index by hand.
 """
 
 from __future__ import annotations

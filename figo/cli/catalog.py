@@ -63,8 +63,8 @@ class Action:
 def _packs() -> list[dict[str, str]]:
     """Figure packs, latest first; a project appears through its current figure.
 
-    New paper packs live under ``packs/paper/``; packs made before the task
-    folders existed stay directly under ``packs/`` and remain selectable.
+    Paper packs live under ``packs/paper/``; a standalone pack directly under
+    ``packs/`` is listed too.
     """
     roots = (packs_dir(), packs_dir("paper"))
     found: list[tuple[Path, dict[str, str]]] = []
@@ -113,6 +113,39 @@ def _packs() -> list[dict[str, str]]:
     return [item for _, item in found]
 
 
+def _edit_packs() -> list[dict[str, str]]:
+    """Edit packs in ``packs/edit/`` that are not archived, latest first."""
+    root = packs_dir("edit")
+    metas = sorted(
+        (p for p in root.glob("*/edit.json") if not read_json(p).get("archived")),
+        key=lambda p: p.stat().st_mtime, reverse=True,
+    ) if root.is_dir() else []  # fmt: skip
+    found = []
+    for path in metas:
+        data = read_json(path)
+        versions, rounds = len(data["versions"]) - 1, len(data.get("rounds", []))
+        found.append({"value": str(path.parent), "label": path.parent.name,
+                      "description": f"v{versions}, {rounds} rounds"})  # fmt: skip
+    return found
+
+
+def _poster_packs() -> list[dict[str, str]]:
+    """Unfinished poster packs in ``packs/poster/``, latest first."""
+    from figo.poster.pack import PosterPack
+
+    root = packs_dir("poster")
+    found: list[tuple[float, dict[str, str]]] = []
+    for path in root.glob("*/pack.json") if root.is_dir() else []:
+        if not PosterPack.is_pack(path.parent) or read_json(path).get("archived"):
+            continue
+        status = PosterPack.open(path.parent).status
+        if status != "passed":
+            item = {"value": str(path.parent), "label": path.parent.name,
+                    "description": status.replace("_", " ")}  # fmt: skip
+            found.append((path.stat().st_mtime, item))
+    return [item for _, item in sorted(found, key=lambda pair: -pair[0])]
+
+
 def _stage(path: Path) -> str:
     data = read_json(path)
     if result := data.get("result"):
@@ -123,13 +156,9 @@ def _stage(path: Path) -> str:
 def _judges() -> list[dict[str, str]]:
     from figo.judge import judge_tables
 
-    try:
-        tables = judge_tables(load_config())
-    except ValueError:
-        return []  # the old key: `figo doctor` and the command itself say so
     return [
         {"value": j["model"], "label": j["model"], "description": j.get("base_url", "")}
-        for j in tables
+        for j in judge_tables(load_config())
     ]
 
 
@@ -176,6 +205,8 @@ def _candidates(pack: str | None) -> list[dict[str, str]]:
 #: pack argument, for choices that depend on it.
 SOURCES: dict[str, Callable[[str | None], list[dict[str, str]]]] = {
     "pack": lambda _: _packs(),
+    "edit-pack": lambda _: _edit_packs(),
+    "poster-pack": lambda _: _poster_packs(),
     "judge": lambda _: _judges(),
     "image-model": lambda _: _image_models(),
     "edit-model": lambda _: _edit_models(),

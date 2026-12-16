@@ -59,11 +59,11 @@ MAX_CANDIDATES = 6
 SIZES = ("1K", "2K", "4K")
 DEFAULT_SIZE = "2K"
 OPENAI_PIXELS = {"1K": 1024 * 1024, "2K": 2048 * 2048, "4K": 8_200_000}
-#: gpt-image size rules (OpenAI image guide, 2026-11): both edges multiples of
+#: gpt-image size rules (OpenAI image guide): both edges multiples of
 #: 16, at most 3840, long:short at most 3, and this many pixels in total.
 OPENAI_MIN_PIXELS, OPENAI_MAX_PIXELS = 655_360, 8_294_400
 OPENAI_MAX_EDGE, OPENAI_MAX_RATIO = 3840, 3.0
-#: Aspect ratios every Gemini image model accepts (Gemini image guide, 2026-11).
+#: Aspect ratios every Gemini image model accepts (Gemini image guide).
 GEMINI_ASPECTS = (
     "1:1",
     "2:3",
@@ -362,7 +362,7 @@ def blank_canvas(aspect_ratio: float, size: str = DEFAULT_SIZE) -> bytes:
     """A white PNG of the gpt-image size for ``aspect_ratio`` at tier ``size``.
 
     A gpt-image request without input images is sent as an edit of this canvas
-    rather than as a plain generation. The relay in use (2026-11-16) puts a
+    rather than as a plain generation. A relay may put a
     model in front of the image endpoint that reads a prompt describing photos
     inside a figure ("a small photo of a desk") as a request to edit a photo it
     was not given, and refuses it; the same prompt with a blank canvas attached

@@ -1,4 +1,4 @@
-"""The frozen poster spec (design §21.3, §21.5).
+"""The frozen poster spec (design §18.3, §18.5).
 
 ``poster_spec.json`` is written once, confirmed by the user, and never changed
 in the fill loop. Per section (a card of the template, by the same id) it

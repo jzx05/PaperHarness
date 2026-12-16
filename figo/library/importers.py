@@ -194,7 +194,7 @@ def import_paperdata(
     its code. A person picked every figure that comes in, so they come in
     kept: every figure in the manifest, or with ``selection`` (a review
     page's ``selection.json``, ``{"kept": [figure id, ...]}``) only those.
-    Papers are keyed by ``paper_id`` (a conference id) or, in older exports,
+    Papers are keyed by ``paper_id`` (a conference id) or by
     ``arxiv_id``; the method text is the figure's own when it has one. A topic
     the collector could not tell (``unknown``) is left for :func:`label`. A
     missing image is skipped.

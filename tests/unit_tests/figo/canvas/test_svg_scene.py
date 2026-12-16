@@ -31,7 +31,7 @@ def test_objects_roles_and_frames(measure) -> None:
 def test_a_frame_marked_inside_a_member_is_not_the_groups_frame(measure) -> None:
     # A member with a shadow marks its own frame with ph-frame. The group
     # around it has none: its frame is still its own first shape, not the
-    # member's (on 2026-11-19 every member "stuck out" of that small frame).
+    # member's (otherwise every member "sticks out" of that small frame).
     scene = measure(svg_doc(
         '<g id="group-g" ph-role="group"><rect x="0" y="0" width="300" height="200"/>'
         '<g id="node-a" ph-role="node"><rect x="22" y="22" width="80" height="40"/>'

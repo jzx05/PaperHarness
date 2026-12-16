@@ -1,4 +1,4 @@
-"""M5: vector icons, generated pictures, and their provenance."""
+"""Vector icons, generated pictures, and their provenance."""
 
 from __future__ import annotations
 

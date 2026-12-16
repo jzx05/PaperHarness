@@ -64,8 +64,7 @@ def register(commands: Any) -> None:
 
     export = commands.add_parser(
         "export",
-        help="write the delivered figure's exports again (PDF, PNG, draw.io), e.g. "
-        "for a pack delivered before an export existed",
+        help="write the delivered figure's exports again (PDF, PNG, draw.io)",
     )
     export.add_argument("pack", type=Path)
     export.set_defaults(handler=_export)
@@ -193,8 +192,21 @@ def _view(args: argparse.Namespace) -> int:
 
 
 def _archive(args: argparse.Namespace) -> int:
-    pack = resolve_pack(args.pack)
-    pack.update(archived=True)
+    from figo.edit.pack import EditPack
+    from figo.poster.pack import PosterPack
+
+    # Each task's pack hides from its own picker the same way.
+    pack: Any
+    if EditPack.is_pack(args.pack):
+        pack = EditPack.open(args.pack)
+        pack.meta["archived"] = True
+        pack.save()
+    elif PosterPack.is_pack(args.pack):
+        pack = PosterPack.open(args.pack)
+        pack.update(archived=True)
+    else:
+        pack = resolve_pack(args.pack)
+        pack.update(archived=True)
     summary = {"pack": str(pack.root), "archived": True}
     show(f"Archived {pack.root.name}; its files are unchanged.", summary)
     return 0

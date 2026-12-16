@@ -19,12 +19,6 @@ text never go in, so the image model takes the look, not the content. The
 sets are copied into the pack (``exemplars/``) when they are kept, with the
 library's analyses, so the pack shows what the model saw even after the
 library changes.
-
-This replaced one exemplar per direction, chosen in the spec session, on
-2026-11-23: on three passed packs the user picked a set-induced blueprint in
-5 of 6 blind choices, the one sending two representatives the agent picked.
-On 2026-11-24 the two became one
-figure of the user's choice, or none.
 """
 
 from __future__ import annotations
@@ -130,8 +124,7 @@ class StyleContract(BaseModel):
     """The style a set of figures shares, as the ``induce-style`` skill reads it.
 
     What each part is drawn as belongs to the image prompt, which names this
-    figure's parts; the contract says only how the drawing looks. A record
-    written before 2026-11-29 still holds ``vocabulary``, which is ignored.
+    figure's parts; the contract says only how the drawing looks.
     """
 
     palette: list[Swatch] = Field(min_length=3, max_length=8)
@@ -189,11 +182,9 @@ class ExemplarInputs:
 
 
 def exemplar_inputs(pack: Pack) -> ExemplarInputs:
-    """Each direction's input, from ``exemplars.json``. A record of the single
-    exemplar a pack made before 2026-11-23 is not read: such a pack's
-    candidates are drawn already. A direction whose ``reference`` is missing
-    (not asked yet, or a pack that kept two representatives) or ``null`` (the
-    user took none) sends no picture. The contract's palette is sent only
+    """Each direction's input, from ``exemplars.json``. A direction whose
+    ``reference`` is missing (not asked yet) or ``null`` (the user took none)
+    sends no picture. The contract's palette is sent only
     when nothing else colors the figure: the user's preferences name no hex,
     and the user's own pictures keep the default look out. Otherwise it stays
     in the pack, so one request never names two palettes."""
@@ -204,8 +195,6 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
     with_palette = own_pictures and not has_palette(preferences_text())
     inputs = {}
     for record in read_json(pack.exemplars_path):
-        if "contract" not in record:
-            continue
         if name := record.get("reference"):
             original = (folder / name).read_bytes()
             images = ((name, scale_png(original, max_side=REFERENCE_SIDE)),)
@@ -295,7 +284,7 @@ def styles_missing(pack: Pack, directions: int) -> list[int]:
     """The directions, from 1, that have no set yet."""
     path = pack.exemplars_path
     records = read_json(path) if path.is_file() else []
-    kept = {r["direction"] for r in records if "contract" in r}
+    kept = {r["direction"] for r in records}
     return sorted(set(range(1, directions + 1)) - kept)
 
 
@@ -362,7 +351,7 @@ def choose_references(
     records = read_json(pack.exemplars_path)
     changed = False
     for record in records:
-        if "contract" not in record or "reference" in record:
+        if "reference" in record:
             continue
         support = _support(record)
         best = max(range(len(record["ids"])), key=lambda n: (support[n], -n))

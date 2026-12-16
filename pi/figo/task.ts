@@ -78,7 +78,7 @@ export class FigureTask {
 	asking: string | undefined;
 	/** Auto mode takes figo's recommendation instead of opening a dialog. */
 	auto = false;
-	/** A pack whose task stopped with the pi that ran it; /figo-paper continues it. */
+	/** A pack whose task stopped with the pi that ran it; /figo-paper, /figo-edit or /figo-poster continues it. */
 	paused: string | undefined;
 	/** The pack of a run that ended with a crash, shown in the title until the next run. */
 	failedPack = "";

@@ -22,7 +22,7 @@ the originals (about 4000 px, 3 MB each) would add 2 GB.
 The poster style phase (:mod:`figo.poster.style`) reads it: per library
 layout it searches (orientation, layout, topic, and text over the recorded
 analysis), keeps a set, and induces the look the templates then follow. The
-paper being drawn is never returned. The image-model blueprint (design §21.3
+paper being drawn is never returned. The image-model blueprint (design §18.3
 step 4) may use the same sets later.
 """
 

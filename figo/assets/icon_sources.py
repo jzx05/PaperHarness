@@ -172,7 +172,7 @@ def _json(client: httpx.Client, url: str, *, missing_ok: bool = False) -> dict:
     return response.json()
 
 
-#: The library, in search order (2026-11-21 versions).
+#: The library, in search order, each set at a pinned version.
 SOURCES: tuple[IconifySet | Bioicons, ...] = (
     IconifySet(
         "mdi", "1.2.3", "Material Design: the widest set, science and computing"

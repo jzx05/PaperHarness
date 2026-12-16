@@ -56,7 +56,7 @@ from figo.tools.toolkit import Toolkit, Verdict
 
 #: Words an image prompt spends per spec component, up to the cap: enough to
 #: say what is drawn inside and beside each part and how large it is. Prompts
-#: of 450 words for 15 components (2026-11-29, test_6) drew large, empty cards.
+#: of 450 words for 15 components drew large, empty cards.
 WORDS_PER_COMPONENT = 40
 MIN_PROMPT_WORDS_CAP = 600
 #: Text an image prompt asks the figure to carry: ``labelled 'X'``.
@@ -258,8 +258,7 @@ class SpecTools(Toolkit):
     def _aspect_question_problems(self) -> list[str]:
         """The aspect ratio must be asked when the command line did not give one.
 
-        The user's choice (2026-11-16): an aspect ratio nobody stated is asked,
-        always, even when the input suggests one ("approximately 3:1"); the
+        An aspect ratio nobody stated is asked, always, even when the input suggests one ("approximately 3:1"); the
         suggestion becomes the recommended answer. Only a run that may ask is
         held to this, and the user may end the questions before it.
         """

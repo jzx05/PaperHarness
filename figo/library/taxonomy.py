@@ -3,13 +3,13 @@ poster's layout (:data:`POSTER_LAYOUTS`).
 
 **Topics** are PaperBanana-Bench's four categories for now, which its data
 already carries, so importing it needs no topic labeling. A finer set of 17,
-unifying the tracks of the CCF-A AI conferences, was drafted on 2026-11; it
-replaces these once retrieval by topic shows it pays off.
+unifying the tracks of the CCF-A AI conferences, is drafted; it would
+replace these once retrieval by topic shows it pays off.
 
 **Structures** say how a figure is composed. PaperBanana found that matching
 a figure's visual structure helps more than matching its topic, so retrieval
 ranks by structure within a topic (:mod:`figo.library.search`). The
-ids come from a study of PaperBanana's 298 reference figures (2026-11);
+ids come from a study of PaperBanana's 298 reference figures;
 the first four, which compose 82% of
 them, are the layout directions a blueprint is drawn in (the
 ``image-prompt`` skill), so a direction's exemplars are searched by its id.
@@ -61,7 +61,7 @@ assert set(get_args(Topic)) == set(TOPICS) and set(get_args(Structure)) == set(
 
 
 #: How a conference poster is laid out, read from the picture. The ids follow
-#: what the posters of ICLR and ICML 2026 do (2026-12-13): most stack cards in
+#: what the posters of ICLR and ICML 2026 do: most stack cards in
 #: columns; the rest give the method figure a wide column or a full-width band
 #: (figo's poster layouts ``half`` and ``full``), or read in rows.
 PosterLayout = Literal["columns", "wide_center", "hero_band", "rows", "other"]

@@ -1,4 +1,4 @@
-"""The poster template parts, and the page they compose (design §21.3 step 4).
+"""The poster template parts, and the page they compose (design §18.3 step 5).
 
 A page is four parts, composed once when a run is created and frozen there:
 
@@ -292,7 +292,7 @@ def candidates(
 
 
 def capacity(card_w: float, free_h: float, line_px: float) -> tuple[int, int]:
-    """The word range a card's text area holds (design §21.8): its width by the
+    """The word range a card's text area holds (design §18.8): its width by the
     height left after the heading and figure, in words of the card's body text.
 
     Args:

@@ -8,10 +8,10 @@ border colour and flood-fills from every border pixel of that colour, so only
 backdrop connected to the edge goes; white or fill inside the subject (the
 white of an eye, the gaps of a grid) stays.
 
-No model, no GPU: Pillow only, milliseconds per picture. On the blueprint
-crops of 2026-11-20 this beat rembg's ``isnet-general-use`` (which guesses the
+No model, no GPU: Pillow only, milliseconds per picture. On blueprint
+crops this beats rembg's ``isnet-general-use`` (which guesses the
 salient subject): rembg turned stacks of feature maps half-transparent and
-erased a waveform and a grid, while the flood fill kept all three whole. Its
+erased a waveform and a grid, while the flood fill keeps all three whole. Its
 limit: backdrop enclosed by the subject (between a scatter plot's edges)
 keeps its colour. A plot, heatmap, or photo is content edge to edge and is
 never cleared; the caller decides.

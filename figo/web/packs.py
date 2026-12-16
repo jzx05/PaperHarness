@@ -117,8 +117,6 @@ def candidates(fig: Path) -> dict:
     ]
     references = []
     for record in _json(fig / "exemplars" / "exemplars.json") or []:
-        if "ids" not in record:
-            continue
         reference = record.get("reference")
         references.append({
             "direction": record.get("direction"),

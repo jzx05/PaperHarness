@@ -109,7 +109,7 @@ def pi(tmp_path: Path, home: Path) -> Iterator[Pi]:
 
 
 def _figure(project: Path) -> Path:
-    """The current figure pack inside a project, or an old standalone pack."""
+    """The current figure pack inside a project, or a standalone pack."""
     return resolve_pack(project).root
 
 

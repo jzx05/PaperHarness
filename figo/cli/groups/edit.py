@@ -110,7 +110,14 @@ def _edit(args: argparse.Namespace) -> int:
     from figo.planner.pi import BridgeAsker, connect
 
     bridge, asker = connect(), BridgeAsker()
-    bridge.request("pack", {"pack": str(pack.root), "progress": {"status": "editing"}})
+    # The extension shows where the pack stands and names the pi session it
+    # runs in; a later `/figo-edit <pack>` goes back to that session.
+    reply = bridge.request(
+        "pack", {"pack": str(pack.root), "progress": pack.progress()}
+    )
+    if session := (reply or {}).get("session_file"):
+        pack.meta["pi_session"] = session
+        pack.save()
     events = bridge.event
     summary = run_edit(
         pack,

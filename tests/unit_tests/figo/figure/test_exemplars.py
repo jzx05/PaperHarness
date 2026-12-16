@@ -144,9 +144,7 @@ def test_the_set_and_its_contract_are_kept_in_the_pack(make_pack, tmp_path) -> N
     (record,) = json.loads(pack.exemplars_path.read_text(encoding="utf-8"))
     assert record["ids"] == PANELS
     assert record["structure"] == "stage_panels"
-    assert (
-        "representatives" not in record and "reference" not in record
-    )  # not asked yet
+    assert "reference" not in record  # not asked yet
     assert sorted(p.name for p in pack.exemplars_dir.glob("set-*.png")) == [
         f"set-1-{n}.png" for n in range(1, 7)
     ]
@@ -541,18 +539,13 @@ def test_a_stored_reference_is_not_asked_again_and_a_new_set_clears_it(
     assert "reference" not in record
 
 
-def test_a_pack_that_kept_representatives_sends_no_picture(
+def test_a_set_whose_reference_is_not_asked_yet_sends_no_picture(
     make_pack, tmp_path, fake_image_model
 ) -> None:
     pack = make_pack(DEMO_SPEC)
     ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
-    path = pack.exemplars_path
-    (record,) = json.loads(path.read_text(encoding="utf-8"))
-    record["representatives"] = ["set-1-1.png", "set-1-2.png"]
-    record["contract"]["borrow"] = ["x", "y", "z"]
-    path.write_text(json.dumps([record]), encoding="utf-8")
     make_candidates(pack, load_spec(pack.spec_path), _settings())
     (call,) = fake_image_model
     assert call["references"] == [] and "attached" not in call["prompt"]
