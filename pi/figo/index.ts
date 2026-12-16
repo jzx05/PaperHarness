@@ -27,7 +27,7 @@ import { answer } from "./side.ts";
 import { FigureTask, KICKOFF } from "./task.ts";
 import { note, NoteView, registerRenderers } from "./ui.ts";
 
-/** Private: the user already chose Resume before `/figo-paper` switched sessions. */
+/** Private: the user already chose Resume before a command switched sessions. */
 const RESUME = "--figo-resume";
 const USAGE = "/figo-paper <arXiv ID | PDF | LaTeX project | idea.md | project folder> [--figure NAME] [figo new options]";
 const BUSY = "A figure task is running; /figo-stop ends it, then run this again.";
@@ -65,14 +65,21 @@ export default function figo(pi: ExtensionAPI): void {
 	commands.register();
 	registerPackCommands(pi, task, catalog);
 
-	/** What /figo-paper runs on when nothing was typed: a pack to go on with, or a paper or idea. */
-	async function pickInput(ctx: ExtensionContext): Promise<string | undefined> {
-		const packs = (await catalog.choices("pack")).filter((p) => p.description !== "passed");
-		const TYPE = "A paper or idea… (arXiv ID, PDF, LaTeX project, idea.md)";
-		const labels = [TYPE, ...packs.map((p) => `Go on with ${p.label}  ·  ${p.description}`)];
-		const picked = await ctx.ui.select("Draw a method figure", labels);
+	/** What a command runs on when nothing was typed: one of its unfinished packs
+	 * (from `figo choices <source>`), or a new input typed in. */
+	async function pickInput(
+		ctx: ExtensionContext,
+		source: string,
+		title: string,
+		type: string,
+		prompt: string,
+		command: string,
+	): Promise<string | undefined> {
+		const packs = (await catalog.choices(source)).filter((p) => p.description !== "passed");
+		const labels = [type, ...packs.map((p) => `Go on with ${p.label}  ·  ${p.description}`)];
+		const picked = await ctx.ui.select(title, labels);
 		if (picked === undefined) return undefined;
-		if (picked === TYPE) return typedInput(await ctx.ui.input("Paper or idea"), "figo-paper") || undefined;
+		if (picked === type) return typedInput(await ctx.ui.input(prompt), command) || undefined;
 		return packs[labels.indexOf(picked) - 1].value;
 	}
 
@@ -98,6 +105,42 @@ export default function figo(pi: ExtensionAPI): void {
 		return !switched.cancelled;
 	}
 
+	/** Going on with an existing pack, the same for every task: Resume, Start new,
+	 * or Archive, then back to the pi session the pack ran in. "resume" to go on
+	 * here, "new" when the user wants a fresh start (the caller asks for its
+	 * input), undefined when there is nothing more to do here. */
+	async function carryOn(
+		ctx: ExtensionCommandContext,
+		path: string,
+		command: string,
+		args: string,
+		resumePicked: boolean,
+	): Promise<"resume" | "new" | undefined> {
+		if (!resumePicked) {
+			const state = packState(path);
+			if (state === "passed") {
+				ctx.ui.notify("This pack is already delivered.", "info");
+				return undefined;
+			}
+			const labels = state === "archived" ? ["Resume", "Start new"] : ["Resume", "Start new", "Archive"];
+			const choice = await ctx.ui.select("Continue this pack?", labels);
+			if (choice === undefined) return undefined;
+			if (choice === "Archive") {
+				await archivePack(ctx, path);
+				return undefined;
+			}
+			if (choice === "Start new") return "new";
+		}
+		const previous = piSession(path);
+		const current = ctx.sessionManager.getSessionFile();
+		// After the switch the marker is set, so this never switches twice.
+		if (!resumePicked && previous && previous !== current && existsSync(previous)) {
+			if (await backToSession(ctx, previous, `${command} ${args}`)) return undefined;
+		}
+		task.recap = previous !== current;
+		return "resume";
+	}
+
 	pi.registerCommand("figo-paper", {
 		description: `Draw a method figure, or go on with a pack: ${USAGE}`,
 		handler: async (args, ctx) => {
@@ -107,40 +150,35 @@ export default function figo(pi: ExtensionAPI): void {
 			// A session switch reloads this extension: the marker carries the choice.
 			const resumePicked = typed.includes(RESUME);
 			const words = typed.filter((word) => word !== RESUME);
-			const input = words[0] ?? (await pickInput(ctx));
+			const input =
+				words[0] ??
+				(await pickInput(
+					ctx,
+					"pack",
+					"Draw a method figure",
+					"A paper or idea… (arXiv ID, PDF, LaTeX project, idea.md)",
+					"Paper or idea",
+					"figo-paper",
+				));
 			const figoOptions = words.slice(1);
 			if (!input) return;
 			// A picked path goes on as one argument, spaces and all.
 			if (!words.length) args = `"${input}"`;
 			const path = resolve(ctx.cwd, input);
-			if (packKind(path) === "poster") return ctx.ui.notify("This is a poster pack; /figo-poster goes on with it.", "info");
-			const resuming = existsSync(join(path, "pack.json"));
-			let carryOn = false;
-			if (resuming && resumePicked) {
-				carryOn = true;
-			} else if (resuming) {
-				const state = packState(path);
-				if (state === "passed") return ctx.ui.notify("This pack is already delivered.", "info");
-				const labels = state === "archived" ? ["Resume", "Start new"] : ["Resume", "Start new", "Archive"];
-				const choice = await ctx.ui.select("Continue this pack?", labels);
-				if (choice === undefined) return;
-				if (choice === "Archive") return archivePack(ctx, path);
-				if (choice === "Start new") {
-					const fresh = typedInput(await ctx.ui.input("Paper or idea"), "figo-paper");
-					if (!fresh) return;
-					task.recap = false;
-					task.start(["new", fresh, ...figoOptions], ctx.cwd);
-					return;
-				}
-				carryOn = true;
+			const kind = packKind(path);
+			if (kind === "poster") return ctx.ui.notify("This is a poster pack; /figo-poster goes on with it.", "info");
+			if (kind === "edit") return ctx.ui.notify("This is an edit pack; /figo-edit goes on with it.", "info");
+			if (kind === "figure") {
+				const next = await carryOn(ctx, path, "/figo-paper", args, resumePicked);
+				if (next === undefined) return;
+				if (next === "resume") return task.start(["resume", path, ...figoOptions], ctx.cwd);
+				const fresh = typedInput(await ctx.ui.input("Paper or idea"), "figo-paper");
+				if (!fresh) return;
+				task.recap = false;
+				return task.start(["new", fresh, ...figoOptions], ctx.cwd);
 			}
-			const previous = resuming ? piSession(path) : undefined;
-			const current = ctx.sessionManager.getSessionFile();
-			if (carryOn && previous && previous !== current && existsSync(previous)) {
-				if (await backToSession(ctx, previous, `/figo-paper ${args}`)) return;
-			}
-			task.recap = carryOn && previous !== current;
-			task.start([...(carryOn ? ["resume", path] : ["new", input]), ...figoOptions], ctx.cwd);
+			task.recap = false;
+			task.start(["new", input, ...figoOptions], ctx.cwd);
 		},
 	});
 
@@ -150,9 +188,35 @@ export default function figo(pi: ExtensionAPI): void {
 			task.ui = ctx;
 			if (task.bridge) return ctx.ui.notify(BUSY, "warning");
 			const typed = split(args);
-			const input = typed[0] ?? typedInput(await ctx.ui.input("Image to edit (PNG or JPEG), or an edit pack"), "figo-edit");
+			const resumePicked = typed.includes(RESUME);
+			const words = typed.filter((word) => word !== RESUME);
+			const input =
+				words[0] ??
+				(await pickInput(
+					ctx,
+					"edit-pack",
+					"Edit an image",
+					"An image… (PNG or JPEG, or a paper project)",
+					"Image to edit (PNG or JPEG)",
+					"figo-edit",
+				));
 			if (!input) return;
-			task.start(["edit", input, ...typed.slice(1)], ctx.cwd, "figo-edit", "opening the image");
+			if (!words.length) args = `"${input}"`;
+			const options = words.slice(1);
+			const path = resolve(ctx.cwd, input);
+			if (packKind(path) === "edit") {
+				const next = await carryOn(ctx, path, "/figo-edit", args, resumePicked);
+				if (next === undefined) return;
+				if (next === "new") {
+					const fresh = typedInput(await ctx.ui.input("Image to edit (PNG or JPEG)"), "figo-edit");
+					if (!fresh) return;
+					task.recap = false;
+					return task.start(["edit", fresh, ...options], ctx.cwd, "figo-edit", "opening the image");
+				}
+				return task.start(["edit", path, ...options], ctx.cwd, "figo-edit", "opening the image");
+			}
+			task.recap = false;
+			task.start(["edit", input, ...options], ctx.cwd, "figo-edit", "opening the image");
 		},
 	});
 
@@ -164,22 +228,31 @@ export default function figo(pi: ExtensionAPI): void {
 			const typed = split(args);
 			const resumePicked = typed.includes(RESUME);
 			const words = typed.filter((word) => word !== RESUME);
-			const input = words[0] ?? typedInput(await ctx.ui.input("Paper (PDF, arXiv ID, LaTeX project) or poster pack"), "figo-poster");
+			const input =
+				words[0] ??
+				(await pickInput(
+					ctx,
+					"poster-pack",
+					"Make a poster",
+					"A paper… (PDF, arXiv ID, LaTeX project, project folder)",
+					"Paper (PDF, arXiv ID, LaTeX project)",
+					"figo-poster",
+				));
 			if (!input) return;
 			if (!words.length) args = `"${input}"`;
 			const options = words.slice(1);
 			const path = resolve(ctx.cwd, input);
-			if (packKind(path) !== "poster") {
-				task.start(["poster", "new", input, ...options], ctx.cwd, "figo-poster", "preparing the paper");
-				return;
+			const fresh = (paper: string) => {
+				task.recap = false;
+				task.start(["poster", "new", paper, ...options], ctx.cwd, "figo-poster", "preparing the paper");
+			};
+			if (packKind(path) !== "poster") return fresh(input);
+			const next = await carryOn(ctx, path, "/figo-poster", args, resumePicked);
+			if (next === undefined) return;
+			if (next === "new") {
+				const paper = typedInput(await ctx.ui.input("Paper (PDF, arXiv ID, LaTeX project)"), "figo-poster");
+				return paper ? fresh(paper) : undefined;
 			}
-			if (packState(path) === "passed" && !resumePicked) return ctx.ui.notify("This poster is already delivered.", "info");
-			const previous = piSession(path);
-			const current = ctx.sessionManager.getSessionFile();
-			if (!resumePicked && previous && previous !== current && existsSync(previous)) {
-				if (await backToSession(ctx, previous, `/figo-poster ${args}`)) return;
-			}
-			task.recap = previous !== undefined && previous !== current;
 			task.start(["poster", "resume", path, ...options], ctx.cwd, "figo-poster", "opening the poster");
 		},
 	});

@@ -77,7 +77,7 @@ def test_the_token_in_the_url_sets_a_cookie(app) -> None:
     client, settings, *_ = app
     page = client.get(f"/?token={settings.token}")
     assert page.status_code == 200 and "<title>Figo" in page.text
-    # The cookie alone now opens the API.
+    # The cookie alone opens the API.
     assert client.get("/api/projects").status_code == 200
 
 

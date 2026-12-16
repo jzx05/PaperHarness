@@ -1,7 +1,6 @@
 # Built-in styles (docs/design.md §9): one image-prompt fragment each, used
-# only when a run has neither reference images nor favorites. DRAFT
-# (2026-11-17): names and fragments await the user's review; example images
-# come after.
+# only when a run has neither reference images nor favorites. DRAFT:
+# names and fragments await review; example images are not made yet.
 
 [clean-pastel]
 title = "Clean Pastel"

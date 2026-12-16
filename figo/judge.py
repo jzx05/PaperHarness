@@ -42,17 +42,7 @@ Part = str | bytes
 
 
 def judge_tables(config: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    """The ``[[judges]]`` tables of ``config``.
-
-    Raises:
-        ValueError: If the config still names them ``[[eval.judges]]``, the key
-            used before evaluation left the product (2026-12-14).
-    """
-    if (config.get("eval") or {}).get("judges"):
-        raise ValueError(
-            "config.toml: rename the [[eval.judges]] tables to [[judges]] "
-            "(the same fields)"
-        )
+    """The ``[[judges]]`` tables of ``config``."""
     return list(config.get("judges") or [])
 
 

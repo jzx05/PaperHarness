@@ -1,4 +1,4 @@
-"""Every threshold of the poster task, in one place (design §21.5).
+"""Every threshold of the poster task, in one place (design §18.5).
 
 Docs refer to these names instead of copying the numbers; Reel's README and
 code disagreed on its fill bands, and this module exists so Figo's cannot.
@@ -46,7 +46,7 @@ CROP_DPI = 300
 # poster distance: 24 pt, the usual floor for an A0 poster's smallest text.
 MIN_TEXT_PX = 32.0
 
-# The fill loop (design §21.7). Levers are continuous adjustments within
+# The fill loop (design §18.7). Levers are continuous adjustments within
 # (low, high). A card's own:
 #   gap           space between the card's blocks, CSS px
 #   figure_scale  the card's figure, times the size the template fits it to
@@ -74,7 +74,7 @@ OSCILLATION_WINDOW = 3
 FULL_VIEW_LONG_EDGE = 2576
 CARD_VIEW_WIDTH = 1000
 
-# The template step (design §21.8): a card's word range from its area. One word
+# The template step (design §18.8): a card's word range from its area. One word
 # of body text takes about this many squared lines (calibrated on paper 001's
 # A0 portrait: ~125 px per word on a ~70 px line, 125 × 70 / 70² ≈ 1.8), and a
 # card holds this fraction of the words that would tile its text area: gaps

@@ -259,7 +259,7 @@ def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
 
     Some relays and models do not resolve references: an agent that sees
     ``items: {"$ref": ...}`` sees no field names, types, or descriptions, and
-    guesses (2026-11-20: ``direction`` sent as a layout name instead of its
+    guesses (for example ``direction`` sent as a layout name instead of its
     number). Argument models are not recursive, so inlining ends.
     """
     defs = schema.pop("$defs", {})

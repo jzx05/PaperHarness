@@ -30,7 +30,16 @@ def test_poster_fills_a_card_in_pi(tmp_path: Path, home: Path) -> None:  # noqa:
         tools = []
         statuses = []
         notes = []
+        asked = []
         for event in running.events():
+            # Going on with a pack asks first, as /figo-paper does.
+            if (
+                event.get("type") == "extension_ui_request"
+                and event.get("title") == "Continue this pack?"
+            ):
+                asked.append(event["options"])
+                running.send({"type": "extension_ui_response", "id": event["id"],
+                              "value": "Resume"})  # fmt: skip
             if event.get("type") == "tool_execution_end":
                 tools.append((event["toolName"], event["isError"]))
             if event.get("method") == "setStatus" and event.get("statusText"):
@@ -43,6 +52,7 @@ def test_poster_fills_a_card_in_pi(tmp_path: Path, home: Path) -> None:  # noqa:
     finally:
         running.close()
 
+    assert asked == [["Resume", "Start new", "Archive"]]
     assert tools == [("write", False)]
     assert any("fill" in text for text in statuses)
     assert any("gate passed" in text for text in statuses)

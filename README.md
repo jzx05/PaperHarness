@@ -95,7 +95,7 @@ cp figo/config.example.toml config.toml     # your image-model and vision-model 
 .venv/bin/figo library pull                 # the exemplar and poster libraries, about 1.1 GB
 ```
 
-The libraries' dataset is private for now: `figo library pull` needs
+The libraries' dataset is private: `figo library pull` needs
 `MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
 
 Then install pi 1.10.0 and register the extension with `pi install ./pi`
@@ -112,9 +112,8 @@ docker/formula-fonts.sh ~/texmf             # three more formula font sets, pinn
 ### 2. A published image
 
 Each tagged release publishes two images to GitHub's container registry,
-with Python, uv, Node, pi, Chromium, and the locked packages inside. None is
-published yet: they arrive with the first tagged release, so until then
-build the image yourself (3, below).
+with Python, uv, Node, pi, Chromium, and the locked packages inside. Until a
+release is tagged, build the image yourself (3, below).
 
 | Image | For | Size |
 |---|---|---|
@@ -175,9 +174,6 @@ candidates, sessions, files and report. See [docs/web.md](docs/web.md).
 |---|---|
 | **Works** | `/figo-paper` in pi and in `figo web`, end to end: clarifying questions → frozen spec → image-model candidates and the pick → blueprint report. `/figo-edit <project>` rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)) |
 | **Built, awaiting a confirmed real run** | The compiler placing node names as the blueprint does; the curated icon library and its `place-icons` skill |
-| **Planned** | PPTX export (M7), revisions and variants (M6) |
-
-Milestones are in [docs/roadmap.md](docs/roadmap.md).
 
 ## Documentation
 
@@ -195,7 +191,6 @@ Milestones are in [docs/roadmap.md](docs/roadmap.md).
 | [docs/retrieval.md](docs/retrieval.md) | Exemplar retrieval |
 | [docs/fonts.md](docs/fonts.md) | Fonts and formulas |
 | [docs/drawio.md](docs/drawio.md) | The draw.io export and its check |
-| [docs/roadmap.md](docs/roadmap.md) | Milestones |
 
 ## Development
 

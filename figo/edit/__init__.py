@@ -1,4 +1,4 @@
-"""Editing an existing image (M10, ``docs/edit.md``), apart from the figure task.
+"""Editing an existing image (``docs/edit.md``), apart from the figure task.
 
 Revise stage, inner to outer:
 

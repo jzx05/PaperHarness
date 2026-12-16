@@ -6,8 +6,8 @@ description: Prepare one real figo run in pi (paper, arXiv ID, LaTeX project, or
 # Run one real figure
 
 A real run spends money and time: several image-model calls plus two agent
-sessions, about US$4 and 20–40 minutes for a dense 3:1 figure (2026-11). State
-the estimate before the user starts one. It changes no code.
+sessions (spec and style). Say so before the user starts one. It changes no
+code.
 
 You cannot start the run yourself: `/figo-paper` is an extension command the user
 types, and while it runs pi's model is figo's agent, not you. Your part is
@@ -66,6 +66,3 @@ Report in this shape:
   or threshold). Use `/skill:diagnose-run` when the cause is not obvious.
 - **Cost**: time and US$ per phase and in total.
 - **Open**: what waits for the user's decision (`/figo-pack decide`).
-
-Record a run worth remembering (a new failure, a record, a regression) in
-`docs/roadmap.md` under the milestone it bears on.

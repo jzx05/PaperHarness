@@ -1,11 +1,10 @@
 """What the spec session found on the web, and whether it looked at other papers' figures.
 
-Runs that looked up how other papers draw the same parts drew better figures
-(2026-12-13), so the spec session is told to research before it writes the
-brief (the spec prompt and the ``web-research`` skill): open the closest
-prior work's method figure and a reference for each concrete thing, and cite
-them in ``notes/sources.md``. It is an instruction, not a gate (the user's
-decision, 2026-12-13): ``submit_spec`` freezes the spec either way, and
+Looking up how other papers draw the same parts gives better figures, so the
+spec session is told to research before it writes the brief (the spec prompt
+and the ``web-research`` skill): open the closest prior work's method figure
+and a reference for each concrete thing, and cite them in ``notes/sources.md``.
+It is an instruction, not a gate: ``submit_spec`` freezes the spec either way, and
 :func:`research_note` says in its result when no other paper was looked at.
 
 The evidence is the fetch log (:class:`FetchLog`), which only the web tools
@@ -23,7 +22,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
-#: How much one spec session may look up (the user's cap, 2026-12-13): enough
+#: How much one spec session may look up (a cap on lookups per spec session): enough
 #: for a baseline and each concrete entity, not an open-ended crawl.
 MAX_SEARCHES = 8
 MAX_FETCHES = 6

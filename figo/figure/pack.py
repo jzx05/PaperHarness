@@ -24,8 +24,8 @@ A paper run creates one **project** and, inside it, one pack per figure
 
 The paper line stops after ``blueprint/``; the layout, SVG, assets, exports,
 and gate belong to ``/figo-edit``, which makes an edit pack under ``edits/``.
-An old standalone pack directly under ``<packs>/<YYYYMMDD>-<name>/`` still
-opens the same way; its ``input/`` and ``extracted/`` are real directories.
+A standalone pack, one with no project, keeps ``input/`` and ``extracted/`` as
+real directories.
 
 The pack is the agent's working directory. Everything except ``figure.svg``,
 ``assets/``, ``notes/``, and the spec and the layout before they are frozen is
@@ -148,7 +148,7 @@ class Pack:
 
     @property
     def generated_dir(self) -> Path:
-        """Pictures drawn for the figure by ``generate_asset`` (M5)."""
+        """Pictures drawn for the figure by ``generate_asset``."""
         return self.assets_dir / "generated"
 
     @property
@@ -172,12 +172,7 @@ class Pack:
         return self.blueprint_dir / "candidates"
 
     def candidate_image(self, name: str) -> Path:
-        """Candidate ``name``'s image, where its record says. A pack chosen
-        between 2026-12-14 and 2026-12-15 kept the chosen one only as
-        ``blueprint.png``, and its record points there."""
-        for candidate in self.blueprint.get("candidates", []):
-            if candidate["name"] == name and candidate.get("image"):
-                return self.root / candidate["image"]
+        """Candidate ``name``'s image."""
         return self.candidates_dir / f"{name}.png"
 
     @property
@@ -219,8 +214,7 @@ class Pack:
     @property
     def exemplars_dir(self) -> Path:
         """The library figures chosen for the image requests, copied as sent:
-        ``set-<direction>-<n>.png`` (``exemplar-<direction>.png`` in packs made
-        before 2026-11-23), :attr:`exemplars_path`, and
+        ``set-<direction>-<n>.png``, :attr:`exemplars_path`, and
         :attr:`exemplars_analysis_path`."""
         return self.root / "exemplars"
 
@@ -228,7 +222,7 @@ class Pack:
     def exemplars_path(self) -> Path:
         """Each direction's set: ids, structure, images, contract, and
         ``reference`` (the picture the user picked, or null; absent until
-        asked). Before 2026-11-23, one exemplar: id, image, borrow list."""
+        asked)."""
         return self.exemplars_dir / "exemplars.json"
 
     @property
@@ -409,11 +403,7 @@ class Pack:
 
     @property
     def options(self) -> FigureOptions:
-        # Options a newer version dropped are ignored, so older packs still open.
-        known = FigureOptions.__dataclass_fields__
-        return FigureOptions(
-            **{k: v for k, v in self.meta["options"].items() if k in known}
-        )
+        return FigureOptions(**self.meta["options"])
 
     @property
     def sketch(self) -> dict[str, Any] | None:

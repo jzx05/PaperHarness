@@ -5,8 +5,7 @@ user picks a blueprint drawn by an image model; a coding agent redraws it as
 SVG; a fixed set of measuring and checking tools decides whether the result
 passes. This page is the map: the layers, what each package owns, and the
 contracts that hold between them. The decisions behind it are recorded in
-[design.md](docs/design.md) and the milestones in
-[roadmap.md](docs/roadmap.md).
+[design.md](docs/design.md).
 
 ## The one rule
 
@@ -55,13 +54,13 @@ sides can see is a protocol method, defined in `figo/planner/pi.py` first.
 
 | Package | Owns |
 | --- | --- |
-| `figo/planner/` | The planner registry and the pi planner (`pi.py`, the extension's child process), plus the transcript. |
+| `figo/planner/` | The planner interface and the pi planner (`pi.py`, the extension's child process), plus the transcript. |
 | `figo/session/` | One agent session: the prompt it writes, the planner it starts, the gate it computes at the end, the run record it keeps. Revision history and events live here too. |
 | `figo/tools/` | The `@tool` decorator, toolkit dispatch and observation, the stop protocol shared by `finish` and the Stop hook, and the shared file tools with their path policy. |
 | `figo/figure/` | The method-figure task up to the blueprint: spec and clarifying questions, style inputs, each direction's exemplars and shared style, blueprint candidates and the choice, web research, prompts, skills, the project and figure pack pipeline, the report. |
 | `figo/vector/` | Image to editable SVG on a figure pack: the layout traced on the image, pixel-measured parts, the compiler, the toolkit and its tool sets (semantic edits, details, assets, revisions), the gate's figure checks, exports with the draw.io export, and delivery of `figure.svg`. |
 | `figo/edit/` | Editing an existing image, `/figo-edit`: the shared pack, versions and rounds (`pack.py`, `rounds.py`); `revise/` takes one round from request to a checked repaint; `reconstruct/` redraws an image as SVG in a figure pack of its own, held to the original. |
-| `figo/poster/` | Conference posters, `/figo-poster`: the frozen poster spec, template and style choice, HTML fill, browser-measured slack and polish, the gate, PDF/PNG/PPTX. |
+| `figo/poster/` | Conference posters, `/figo-poster`: the frozen poster spec, template and style choice, HTML fill, browser-measured slack and polish, the gate, PDF and PNG. |
 | `figo/canvas/` | The measuring environment: SVG parsing, the browser renderer, the scene model, checks, diffs, overlays, region zoom, text metrics. |
 | `figo/sources/` | PDF, LaTeX project, arXiv and idea extraction, masking, sketch crops. |
 | `figo/assets/` | Vector icons (a curated set and a catalog built from pinned sources), isolated pictures drawn by an image model with their background cleared, and provenance. |
@@ -108,7 +107,7 @@ reconstruction repeatable on any image.
    into an edit pack's `context/`, and an agent session traces the blueprint
    into `layout.json`, compiles `figure.svg`, and refines it until the gate
    passes.
-6. **Deliver.** PDF, PNG and PPTX are exported; the draw.io export is drawn
+6. **Deliver.** SVG, PDF and PNG are exported; the draw.io export is drawn
    by a pinned viewer and checked against the figure.
 
 ## Layout on disk

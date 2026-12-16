@@ -35,15 +35,14 @@ def home_dir() -> Path:
     return CHECKOUT if IN_CHECKOUT else Path.home() / ".figo"
 
 
-#: The task folders under ``packs/``; old packs stay directly in ``packs/``.
+#: The task folders under ``packs/``.
 PACK_KINDS = ("paper", "edit", "poster")
 
 
 def packs_dir(kind: str | None = None) -> Path:
     """Directory that holds packs, by task kind (``paper``, ``edit``, ``poster``).
 
-    New packs go in ``packs/<kind>/``; ``kind=None`` is the root, which still
-    opens packs made before the task folders existed.
+    Packs go in ``packs/<kind>/``; ``kind=None`` is the root.
     """
     root = home_dir() / "packs"
     if kind is None:

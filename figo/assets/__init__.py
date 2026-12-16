@@ -1,4 +1,4 @@
-"""Local assets of a figure: vector icons and generated pictures (M5).
+"""Local assets of a figure: vector icons and generated pictures.
 
 The blueprint's own illustrations are cropped by the figure task; this package
 covers what the blueprint lacks or draws badly. It knows nothing of figures or

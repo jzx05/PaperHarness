@@ -36,7 +36,7 @@ shape in its own package.
    `edit/reconstruct/gate.py`. Registering does not run a check: list it in
    `SCENE_CHECKS` or in the reconstruction's `CHECKS`
    (`figo/edit/reconstruct/session.py`), the one list production runs. Every
-   check belongs to one of the five gate classes (docs/design.md §8). Keep
+   check belongs to one of the gate's kinds (docs/design.md §8). Keep
    findings specific: which object, and by how much.
 2. **Tools.** Methods decorated with `@tool` on an owner class, registered by
    the toolkit. Stateful tools (those that change the source) are followed by

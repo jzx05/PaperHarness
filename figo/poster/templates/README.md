@@ -1,7 +1,7 @@
 # Poster template parts
 
 A page is composed from four parts when a run is created, then frozen in the
-run's `template.html` (`figo/poster/templates.py`, design §21.3 step 4):
+run's `template.html` (`figo/poster/templates.py`, design §18.3 step 5):
 
 | Part | Folder | What it is |
 |---|---|---|
@@ -15,7 +15,7 @@ the composed page's `:root` block carries. Both orientations share the styles;
 portrait leaves out `underline` and `double-rule`, whose horizontal rules read
 as section dividers in its narrow columns.
 
-The composed page's contract with the fill loop (design §21.7):
+The composed page's contract with the fill loop (design §18.7):
 
 - `@page { size: <w>px <h>px }`: the canvas the page is measured and printed at.
 - `data-measure-role="card"` on every card, its id in `data-section`, and one
@@ -56,6 +56,6 @@ on; the one-off converter that made them is not kept):
   holds the `method` card beside it (the section around both is
   `method-band`), so every layout has the same card ids.
 
-Reel's fixes from §21.8 are carried in these parts: `@page` in px; the Headline
+Reel's fixes from §18.8 are carried in these parts: `@page` in px; the Headline
 tiles' fixed height and `overflow: hidden` removed; and `fit()`'s figure floor
 computed after the caption is taken out, at 91% of the card's width.

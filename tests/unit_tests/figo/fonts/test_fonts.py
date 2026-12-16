@@ -264,11 +264,11 @@ def test_the_spec_prompt_follows_what_the_machine_can_typeset(make_pack) -> None
     [r"\hat{a}_t", "z_t", r"\mathcal{L}_{\text{critic}}", r"\delta_t = s_t - \tau"],
 )
 def test_a_placed_fragment_is_well_formed_svg(latex: str, tmp_path: Path) -> None:
-    """Regression: the fragment once kept dvisvgm's XML declaration and root tag.
+    """The fragment drops dvisvgm's XML declaration and root tag.
 
     The first ``>`` of a dvisvgm file ends its XML declaration, not its ``<svg>``
-    tag, so slicing after it left ``<svg><svg>...</svg></svg>`` and a figure
-    that pasted the fragment could not be parsed at all.
+    tag, so slicing after it would leave ``<svg><svg>...</svg></svg>`` and a
+    figure that pasted the fragment could not be parsed at all.
     """
     from xml.etree import ElementTree
 
@@ -304,7 +304,7 @@ def test_a_fragment_scales_with_the_text_beside_it(tmp_path: Path) -> None:
 
 @needs_tex
 def test_submit_spec_refuses_a_formula_that_does_not_compile(make_pack) -> None:
-    """Regression: a frozen formula nobody can typeset left the gate unpassable.
+    """A frozen formula nobody can typeset would leave the gate unpassable.
 
     The spec is read-only after ``submit_spec``, and the gate requires each of
     its formulas to be typeset, so the only moment to catch ``\\unknown`` is

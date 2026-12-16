@@ -1,4 +1,4 @@
-"""The fill phase's tools and gate over one poster run (design §21.7).
+"""The fill phase's tools and gate over one poster run (design §18.7).
 
 The agent writes ``cards/<id>.html`` with its own file tools; the write is
 measured (:func:`figo.poster.fill.run_round`, once per change however many
@@ -202,6 +202,6 @@ class PosterToolkit(Toolkit):
 
     def stop_decision(self) -> tuple[bool, Verdict | None]:
         """The base protocol; a spent round budget also lets the agent stop, and
-        the poster goes to the user with its findings (design §21.3)."""
+        the poster goes to the user with its findings (design §18.3)."""
         may_stop, verdict = super().stop_decision()
         return may_stop or self.rounds >= limits.FILL_ROUNDS, verdict

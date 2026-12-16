@@ -43,9 +43,6 @@ def test_the_judge_comes_from_the_config() -> None:
         Judge.from_config("second", config, {})
     with pytest.raises(ValueError, match="no judge configured"):
         Judge.from_config(config={}, environ={})
-    # The key from before evaluation left the product is named, not ignored.
-    with pytest.raises(ValueError, match=r"rename the \[\[eval\.judges\]\]"):
-        Judge.from_config(config={"eval": config}, environ={})
 
 
 def test_the_openai_route_sends_each_file_after_its_name(monkeypatch) -> None:

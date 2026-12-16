@@ -1,4 +1,4 @@
-"""Draw-session tools that place icons, blueprint crops, and generated pictures (M5).
+"""Draw-session tools that place icons, blueprint crops, and generated pictures.
 
 The blueprint's illustrations are cropped when the layout compiles; these
 tools fill what it lacks or crops badly. Each places its element into the

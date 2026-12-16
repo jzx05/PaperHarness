@@ -7,7 +7,7 @@
 import { resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { installFooter } from "./footer.ts";
-import { inPack, pausedPack } from "./packs.ts";
+import { continueCommand, inPack, pausedPack } from "./packs.ts";
 import { type FigureTask, READ_TOOLS, WRITE_TOOLS } from "./task.ts";
 import { PROGRESS_WIDGET } from "./progress.ts";
 import { note } from "./ui.ts";
@@ -25,7 +25,7 @@ function pausedState(root: string): string {
 		"# Figure task paused",
 		`This session ran a figure task on ${root}; it stopped when the pi running it closed.`,
 		"figo is not running: its tools (preview_layout, render, submit_layout, ...) are unavailable and the pack is read-only.",
-		`Do not continue the task yourself. If the user wants it continued, tell them to type: /figo-paper ${root}`,
+		`Do not continue the task yourself. If the user wants it continued, tell them to type: ${continueCommand(root)} ${root}`,
 	].join("\n");
 }
 
@@ -49,7 +49,7 @@ export function installRules(pi: ExtensionAPI, task: FigureTask): void {
 			note(pi, {
 				title: "Figure task paused",
 				tone: "warning",
-				lines: [`It stopped when the pi running it closed. /figo-paper ${task.paused} continues it.`],
+				lines: [`It stopped when the pi running it closed. ${continueCommand(task.paused)} ${task.paused} continues it.`],
 			});
 		}
 	});
@@ -85,7 +85,7 @@ export function installRules(pi: ExtensionAPI, task: FigureTask): void {
 		if (!phase && write) {
 			const path = resolve(ctx.cwd, (event.input as { path?: string }).path ?? "");
 			if (inPack(path)) {
-				const resume = task.paused ? ` /figo-paper ${task.paused} continues the task.` : "";
+				const resume = task.paused ? ` ${continueCommand(task.paused)} ${task.paused} continues the task.` : "";
 				return { block: true, reason: `No figure task is running, so its pack is read-only.${resume}` };
 			}
 			return;

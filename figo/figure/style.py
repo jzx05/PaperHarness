@@ -44,7 +44,7 @@ REFERENCE_PROMPT = (
 )
 #: Looks the image rules exclude (``guides/image_system.md``'s LOOK: no drop
 #: shadow, glow, gloss, or 3D block; gradients, rounded corners, and curved
-#: arrows are the style's to choose since 2026-12-16). A style contract or an
+#: arrows are the style's to choose). A style contract or an
 #: image prompt that asks for one contradicts the rules the image model gets,
 #: so the style and spec sessions send it back. The patterns name the look, not
 #: a word that also names content: "3D" alone may be a point cloud.

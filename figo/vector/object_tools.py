@@ -6,9 +6,8 @@ round trip leaves it: element order, attribute order, and comments survive;
 the XML declaration, DOCTYPE, and processing instructions are dropped, and
 quoting, attribute spacing, and character references are normalized. The
 toolkit renders and checks the result like any other edit. The agent edits
-the file directly for everything else: since the compiler writes the first
-draft, object-by-object construction tools went unused and were removed
-(2026-11-18).
+the file directly for everything else: the compiler writes the first draft,
+so there are no object-by-object construction tools.
 """
 
 from __future__ import annotations

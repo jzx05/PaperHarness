@@ -62,7 +62,7 @@ logger = get_logger("blueprint")
 #: to reproduce it. The user prompt (the spec's image prompt) says what this
 #: figure shows.
 SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "guides" / "image_system.md"
-#: The look a figure gets unless a picture sets it (since 2026-12-16): the
+#: The look a figure gets unless a picture sets it: the
 #: user's words (preferences, note, preset) come before it where they speak,
 #: and a set's shared style only adds what it leaves open; the file says so
 #: to the image model.
@@ -122,8 +122,8 @@ def compose_prompt(
     exemplar: ExemplarInput | None = None,
 ) -> str:
     """The user prompt of one candidate: a request to redraw the sketch if there
-    is one, the spec's direction, the style (:mod:`figo.figure.style`), and what
-    to borrow from the direction's exemplar (:mod:`figo.figure.exemplars`).
+    is one, the spec's direction, the style (:mod:`figo.figure.style`), and
+    the look its exemplar set gives (:mod:`figo.figure.exemplars`).
     The rules live in :func:`system_prompt`."""
     parts = []
     if sketch:

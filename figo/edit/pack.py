@@ -4,8 +4,10 @@ Layout::
 
     <packs>/edit/<YYYYMMDD>-edit-<name>/
       edit.json         the versions, latest last, each with the round and the
-                        attempt that made it; every round's request and how it
-                        ended (kept, discarded, failed, cancelled)
+                        attempt that made it; every round's request, the version
+                        it edited, and how it ended (kept, discarded, failed,
+                        cancelled, dropped); what the user chose to do
+                        (``mode``) and the pi session it runs in
       versions/vN.png   v0 is the original as PNG; each kept edit adds one
       rounds/N/         one edit round:
         plan.json, questions.json   the agent's: its plan and its questions
@@ -159,9 +161,71 @@ class EditPack:
         return RevisionHistory(self.state_dir)
 
     def record_round(self, folder: Path, **outcome: Any) -> None:
-        """Note how the round in ``folder`` ended (kept, discarded, failed, cancelled)."""
-        self.rounds.append({"folder": self.relative(folder), **outcome})
+        """Note how the round in ``folder`` ended (kept, discarded, failed,
+        cancelled, dropped), and the version it edited."""
+        self.rounds.append(
+            {"folder": self.relative(folder), "version": self.version, **outcome}
+        )
         self.save()
+
+    @property
+    def version(self) -> int:
+        """The number of the latest version (0: the original)."""
+        return len(self.versions) - 1
+
+    def unfinished_round(self) -> Path | None:
+        """The last round's folder if its confirmed plan drew nothing, so a
+        resumed run can draw it again; ``None`` otherwise.
+
+        That is a round that ended ``failed`` with no attempt holding an image
+        (the image model never answered), whose ``plan.json`` is still the one
+        the user confirmed, and whose version is still the latest: after an
+        undo or a kept edit, its regions would point at another image. A round
+        recorded before rounds named their version counts as an edit of the
+        original only while no edit was ever kept.
+        """
+        if not self.rounds:
+            return None
+        last = self.rounds[-1]
+        never_kept = not any(r.get("status") == "kept" for r in self.rounds)
+        version = last.get("version", 0 if never_kept else None)
+        if last.get("status") != "failed" or version != self.version:
+            return None
+        folder = self.root / last["folder"]
+        plan = folder / "plan.json"
+        record = RoundRecord(folder).data
+        confirmed = (record["confirmations"] or [{}])[-1]
+        if any(a.get("image") for a in record["attempts"]) or not plan.is_file():
+            return None
+        if confirmed.get("answer") != "yes":
+            return None
+        return (
+            folder
+            if confirmed.get("plan_sha256") == sha256(plan.read_bytes())
+            else None
+        )
+
+    def progress(self) -> dict[str, Any]:
+        """Where the edit stands, for a front end that resumes it: the latest
+        version, each round's request and outcome, and what comes next."""
+        mode = self.meta.get("mode")
+        if mode == "svg":
+            upcoming = "the SVG reconstruction"
+        elif self.unfinished_round() is not None:
+            upcoming = "the unfinished round: draw its confirmed plan again, or drop it"
+        else:
+            upcoming = "the next edit request"
+        return {
+            "status": f"version {self.version}",
+            "next": upcoming,
+            "blueprint": str(self.current),
+            "mode": mode,
+            "sessions": [
+                {"phase": f"round {Path(r['folder']).name}", "request": r.get("request"),
+                 "gate_passed": r.get("status") == "kept"}
+                for r in self.rounds
+            ],
+        }  # fmt: skip
 
     @property
     def current(self) -> Path:

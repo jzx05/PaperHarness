@@ -6,11 +6,19 @@ from types import SimpleNamespace
 
 import pytest
 
+from figo.ask import Answer
 from figo.edit import pipeline as edit_flow
+from figo.edit.pack import EditPack
+from figo.utils.images import encode_png
 
 
 def _events() -> list[tuple[str, dict]]:
     return []
+
+
+def stand_in(root) -> SimpleNamespace:
+    """An edit pack with no file behind it: where it is, and its metadata."""
+    return SimpleNamespace(root=root, meta={}, save=lambda: None)
 
 
 def test_reconstruct_announces_its_stage(monkeypatch, tmp_path) -> None:
@@ -21,7 +29,7 @@ def test_reconstruct_announces_its_stage(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(edit_flow, "_reconstruct", reconstruct)
     summary = edit_flow.run(
-        SimpleNamespace(root=tmp_path),
+        stand_in(tmp_path),
         asker=None,
         svg_only=True,
         events=lambda kind, data: seen.append((kind, data)),
@@ -41,7 +49,7 @@ def test_revise_announces_its_stage(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(edit_flow, "_revise", revise)
     summary = edit_flow.run(
-        SimpleNamespace(root=tmp_path),
+        stand_in(tmp_path),
         asker=None,
         events=lambda kind, data: seen.append((kind, data)),
     )
@@ -56,7 +64,7 @@ def test_editing_without_an_asker_fails_before_any_request(tmp_path) -> None:
     # Without an asker the flow defaults to editing, whose rounds ask the
     # user; it must stop at once, not crash on the first question.
     with pytest.raises(ValueError, match="needs an asker"):
-        edit_flow.run(SimpleNamespace(root=tmp_path), asker=None)
+        edit_flow.run(stand_in(tmp_path), asker=None)
 
 
 def test_a_failing_stage_is_still_closed(monkeypatch, tmp_path) -> None:
@@ -68,7 +76,7 @@ def test_a_failing_stage_is_still_closed(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(edit_flow, "_reconstruct", reconstruct)
     with pytest.raises(RuntimeError, match="boom"):
         edit_flow.run(
-            SimpleNamespace(root=tmp_path),
+            stand_in(tmp_path),
             asker=None,
             svg_only=True,
             events=lambda kind, data: seen.append((kind, data)),
@@ -90,3 +98,32 @@ def test_an_edit_pack_from_a_figure_carries_the_paper_context(
     assert (edit.context_dir / "figure_spec.json").is_file()
     assert (edit.context_dir / "method.md").is_file()
     assert edit.meta["context"]["source_pack"] == str(pack.root)
+
+
+class OneAnswer:
+    """The user: picks ``option`` once; a second question fails the test."""
+
+    def __init__(self, option: int) -> None:
+        self.option, self.asked = option, 0
+
+    def ask(self, question, *, accepted):
+        self.asked += 1
+        assert self.asked == 1, f"asked again: {question.id}"
+        return Answer(question.id, question.options[self.option], option=self.option)
+
+
+def test_the_mode_is_asked_once_and_kept(monkeypatch, tmp_path) -> None:
+    from PIL import Image
+
+    image = tmp_path / "figure.png"
+    image.write_bytes(encode_png(Image.new("RGB", (40, 20), "white")))
+    pack = EditPack.create(image, tmp_path / "packs")
+    monkeypatch.setattr(
+        edit_flow, "_reconstruct", lambda p, e: {"svg_status": "passed"}
+    )
+    asker = OneAnswer(option=1)
+    edit_flow.run(pack, asker=asker)
+    assert EditPack.open(pack.root).meta["mode"] == "svg"
+    # A resumed run does the same without asking.
+    summary = edit_flow.run(EditPack.open(pack.root), asker=asker)
+    assert summary["status"] == "passed" and asker.asked == 1

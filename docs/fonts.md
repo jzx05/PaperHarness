@@ -8,9 +8,8 @@ whether the viewing machine has the font installed.
 ## The default face
 
 The method figure's default is `tex-gyre-termes` (a Times-like serif):
-labels and formulas are both set in TeX Gyre Termes (decided 2026-11-17,
-replacing Liberation Sans). A blueprint still uses the image model's own
-font; only the SVG switches to Termes.
+labels and formulas are both set in TeX Gyre Termes. A blueprint still uses
+the image model's own font; only the SVG switches to Termes.
 
 - **It travels with the pack.** The canvas root's font stack is
   `PH Termes, TeX Gyre Termes, Times New Roman, serif`, and the
@@ -119,11 +118,10 @@ come from Latin Modern Math and are slightly thinner than the letters.
    formula into the same element again replaces it, which is how it is
    moved. Strokes scale with the letters, so a formula is as heavy as its
    labels.
-   Why the agent does not paste them (changed 2026-11-17): one formula
-   fragment is a few KB up to 27 KB; in one real run, 22 fragments came to
-   179 KB, and the agent had to rewrite them along with the whole figure in
-   one reply — the reply ran for 15 minutes, was cut off by the relay three
-   times, and the session ended because of it.
+   Why the agent does not paste them: one formula fragment is a few KB up to
+   27 KB, and a figure can carry dozens. Pasting means rewriting them along
+   with the whole figure in one reply, which can stream for so long that the
+   relay cuts it off and the session ends.
 3. Compiling: XeLaTeX produces an `.xdv`, dvisvgm turns it into an SVG of
    paths only (`--no-fonts --exact-bbox`), and the result is cached. Every id
    in the fragment is prefixed `ph-f<key>-`, so several formulas can share
@@ -149,7 +147,7 @@ sets. The other three sets' fonts come from `docker/formula-fonts.tsv`, a
 manifest of TeX Live 2024 archives pinned by SHA-256;
 `docker/formula-fonts.sh` downloads each, checks it, and copies only the
 listed fonts into a TEXMF tree (`~/texmf` for one user; the full Docker image
-uses `/usr/local/share/texmf`). This replaces `texlive-fonts-extra`, which
+uses `/usr/local/share/texmf`). It is used instead of `texlive-fonts-extra`, which
 installs 1.7 GB for these 15 files. `tests/unit_tests/figo/fonts/test_formula_fonts.py`
 checks that every face a set names is installed by apt or the manifest.
 
@@ -159,11 +157,9 @@ XeLaTeX. The `full` image has everything above.
 
 ## The gate
 
-Formulas are not gated (since 2026-12-14): previously, when a figure was
-drawn from a spec, the gate required every formula in the spec to be placed
-with `place_formulas`; a reconstruction has no spec, the original's formulas
-are laid out by the agent in its image's likeness, and text recall only
-checks ordinary text lines.
+Formulas are not gated: a reconstruction has no spec, the original's
+formulas are laid out by the agent in its image's likeness, and text recall
+only checks ordinary text lines.
 
 Symbols in labels that have no `$`, such as `score < τ` on an arrow, are
 written as text as usual.
@@ -181,4 +177,3 @@ written as text as usual.
 - Only inline math `$...$` is supported; `$$...$$` is not.
 - Custom packages and preambles are not supported; do not write
   `\usepackage` inside a formula.
-- With a non-default font set, label text is still sans.
