@@ -74,5 +74,5 @@ in `pi/node_modules/@earendil-works/pi-coding-agent/docs/` (`extensions.md`,
    small idea (or a resumed pack) to see dialogs, pictures, and the status
    line. Tested with pi 1.10.0;
    `figo doctor` reports the installed version.
-5. Update `docs/pi.md` (Chinese) when commands, keys, or the protocol change,
+5. Update `docs/pi.md` when commands, keys, or the protocol change,
    then follow [verify-change](../verify-change/SKILL.md).

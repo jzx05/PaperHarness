@@ -6,8 +6,7 @@ SVG; a fixed set of measuring and checking tools decides whether the result
 passes. This page is the map: the layers, what each package owns, and the
 contracts that hold between them. The decisions behind it are recorded in
 [design.md](docs/design.md) and the milestones in
-[roadmap.md](docs/roadmap.md); every doc has a Chinese copy beside it
-(`*.zh-CN.md`).
+[roadmap.md](docs/roadmap.md).
 
 ## The one rule
 
@@ -159,4 +158,4 @@ packs/
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, conventions and the
 checks CI runs. Product text — prompts, reports, and the text inside
-figures — is English; the docs are English with Chinese copies.
+figures — is English, and so are the docs.
