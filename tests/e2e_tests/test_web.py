@@ -785,6 +785,26 @@ def test_text_with_arguments_closes_the_menu(page, live: Live) -> None:
 
 
 @pytest.mark.parametrize("scenario", [_commands])
+def test_a_command_is_recent_before_pi_answers(page, live: Live) -> None:
+    """The input clears at once, and the command is recent from then on: a
+    slash typed before pi's reply arrives (a slow machine, a busy pi) must
+    already find it in the menu."""
+    held: list = []
+    page.route("**/api/prompt", lambda route: held.append(route))
+    page.goto(live.url)
+    page.locator("#input").click()
+    page.keyboard.type("/figo-stop")
+    page.keyboard.press("Enter")
+    sync_api.expect(page.locator("#input")).to_have_value("")
+    page.keyboard.type("/")
+    menu = page.locator("#command-menu")
+    sync_api.expect(menu.locator(".group").first).to_have_text("Recent")
+    assert _names(page)[0] == "/figo-stop"
+    for route in held:
+        route.continue_()
+
+
+@pytest.mark.parametrize("scenario", [_commands])
 def test_a_command_run_comes_back_as_recent(page, live: Live) -> None:
     page.goto(live.url)
     page.locator("#input").click()

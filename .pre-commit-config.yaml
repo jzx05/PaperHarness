@@ -1,10 +1,15 @@
 default_install_hook_types: [pre-commit]
 # Data and third-party files are committed as they came: the exemplar and
-# poster libraries, icons, fonts, vendored viewers, and the pi-skills copied
-# from badlogic and vercel-labs.
+# poster libraries, icons, the bundled fonts and their license texts, the
+# vendored draw.io viewer and web libraries, and the pi-skills copied from
+# badlogic and vercel-labs. The fonts and viewers ship inside the package
+# (figo/...), so the patterns name those paths, not only top-level folders.
 exclude: |
   (?x)^(
-    (library|icons|fonts|vendor)/
+    (library|icons)/
+    | figo/fonts/data/
+    | figo/vector/drawio/viewer/
+    | figo/web/static/vendor/
     | \.agents/skills/(brave-search|browser-tools|find-skills)/
   )
 
