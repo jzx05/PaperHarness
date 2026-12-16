@@ -154,3 +154,13 @@ def test_clean_text_unwraps_short_subscripts_and_colour_words() -> None:
     assert clean("loss L_{dis} and S_{s}") == "loss L_dis and S_s"
     assert clean("In red{Stage 1}, we") == "In Stage 1, we"
     assert clean("LaST_{0}: Latent") == "LaST_0: Latent"
+
+
+def test_an_arxiv_field_that_is_already_a_url_is_used_as_it_is() -> None:
+    to_record = _load().to_record
+    entry = _entry(
+        origin={"dataset": "paperdata", "arxiv": "https://arxiv.org/abs/2605.08329v1"}
+    )
+    assert to_record(entry, "s", (1, 1))["paperUrl"] == (
+        "https://arxiv.org/abs/2605.08329v1"
+    )

@@ -70,6 +70,13 @@ def _first_sentence(caption: str) -> str:
     return (match.group(1) if match else caption.strip()).replace("\n", " ")
 
 
+def _paper_url(arxiv: str) -> str | None:
+    """The index holds a bare id ("2403.07304") or, for paperdata, a full abs URL."""
+    if not arxiv:
+        return None
+    return arxiv if arxiv.startswith("http") else f"https://arxiv.org/abs/{arxiv}"
+
+
 def to_record(entry: dict, slug: str, size: tuple[int, int]) -> dict:
     """One library figure as the page reads it; ``size`` is the thumbnail's."""
     origin = entry.get("origin") or {}
@@ -85,9 +92,7 @@ def to_record(entry: dict, slug: str, size: tuple[int, int]) -> dict:
         "structure": structure,
         "source": origin.get("dataset", ""),
         "license": origin.get("license") or None,
-        "paperUrl": (
-            f"https://arxiv.org/abs/{origin['arxiv']}" if origin.get("arxiv") else None
-        ),
+        "paperUrl": _paper_url(origin.get("arxiv") or ""),
         "caption": caption,
         "analysis": _strip_markdown_bold((entry.get("analysis") or "").strip()),
         "thumb": f"img/library/thumbs/{slug}.webp",
