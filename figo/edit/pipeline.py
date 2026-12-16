@@ -23,6 +23,10 @@ EDIT, SVG, BOTH = (
 )  # fmt: skip
 
 
+#: How ``edit.json`` stores the choice, so a resumed run does not ask again.
+STORED = {EDIT: "edit", SVG: "svg", BOTH: "both"}
+
+
 def ask_mode(asker: Asker | None) -> str:
     """Whether to edit, reconstruct, or both; :data:`EDIT` without an asker."""
     if asker is None:
@@ -48,8 +52,17 @@ def run(
     svg_only: bool = False,
     request: str | None = None,
 ) -> dict[str, Any]:
-    """Do what the user chose; the summary the CLI shows."""
-    mode = SVG if svg_only else ask_mode(asker)
+    """Do what the user chose; the summary the CLI shows.
+
+    The choice is asked once per pack and kept in ``edit.json``.
+    """
+    stored = {name: mode for mode, name in STORED.items()}.get(
+        pack.meta.get("mode", "")
+    )
+    mode = SVG if svg_only else stored or ask_mode(asker)
+    if pack.meta.get("mode") != STORED[mode]:
+        pack.meta["mode"] = STORED[mode]
+        pack.save()
     summary: dict[str, Any] = {"pack": str(pack.root)}
     plan(
         events,
