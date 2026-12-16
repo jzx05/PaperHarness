@@ -147,3 +147,68 @@ def test_the_index_lists_each_example_once_in_the_order_added(tmp_path: Path) ->
 def test_a_slug_that_is_not_a_plain_name_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="slug"):
         _extract(_pack(tmp_path / "pack"), tmp_path / "site", "../escape", "x")
+
+
+def _poster_pack(root: Path, *, passed: bool = True, pages: int = 1) -> Path:
+    """A poster pack: a printed poster.pdf, its template choice, header, fill verdict."""
+    import pymupdf
+
+    root.mkdir(parents=True)
+    doc = pymupdf.open()
+    for _ in range(pages):
+        page = doc.new_page(width=300, height=420)
+        page.insert_text((40, 60), "Poster title")
+    doc.save(root / "poster.pdf")
+    meta = {
+        "kind": "poster",
+        "template": {
+            "layout": "portrait-full",
+            "style": "framed",
+            "theme": "mono",
+            "direction": "hero_band",
+        },
+        "fill": {"passed": passed, "rounds": 5, "findings": []},
+        "sessions": [
+            {"phase": "brief", "elapsed_s": 300.0},
+            {"phase": "fill", "elapsed_s": 340.0},
+        ],
+    }
+    (root / "pack.json").write_text(json.dumps(meta), encoding="utf-8")
+    header = {"title": "A Poster Paper", "authors": "Ann<sup>1</sup>, Bo<sup>2</sup>"}
+    (root / "header.json").write_text(json.dumps(header), encoding="utf-8")
+    return root
+
+
+def _extract_poster(pack: Path, out: Path):
+    return _load("extract_poster").extract_poster(pack, out)
+
+
+def test_a_passed_poster_is_rendered_and_described(tmp_path: Path) -> None:
+    out = tmp_path / "site"
+    data = _extract_poster(_poster_pack(tmp_path / "pack"), out)
+
+    assert data["title"] == "A Poster Paper"
+    assert data["authors"] == "Ann, Bo"  # markup dropped
+    assert data["orientation"] == "portrait"
+    assert data["layout"] == "full"
+    assert data["style"] == "framed"
+    assert data["theme"] == "mono"
+    assert data["rounds"] == 5
+    assert data["minutes"] == 11  # 640 s of sessions, rounded
+    assert data["image"] == "img/poster/poster.jpg"
+    with Image.open(out / data["image"]) as image:
+        assert image.format == "JPEG" and image.width == 1800
+        assert image.height == round(1800 * 420 / 300)
+    assert (out / "img" / "poster" / "poster.pdf").read_bytes()[:4] == b"%PDF"
+    written = json.loads((out / "data" / "poster.json").read_text(encoding="utf-8"))
+    assert written == data
+
+
+def test_a_poster_whose_gate_did_not_pass_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="did not pass"):
+        _extract_poster(_poster_pack(tmp_path / "pack", passed=False), tmp_path / "s")
+
+
+def test_a_poster_printed_on_more_than_one_page_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="2 pages"):
+        _extract_poster(_poster_pack(tmp_path / "pack", pages=2), tmp_path / "s")
