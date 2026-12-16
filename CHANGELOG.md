@@ -34,6 +34,12 @@ The first public release.
   version tag pushes both to GitHub's container registry as
   `ghcr.io/<owner>/figo:<version>` and `:latest`, and `:<version>-full` and
   `:latest-full`; CI builds both on every change and reports their sizes.
+- `docker/figo-docker` runs any command in the image on the checkout, as
+  you, with your `~/.pi/agent`; the README's Docker steps go from a fresh
+  clone to a run with it.
+- `figo library pull` also writes the dataset's benchmark (PaperBanana-Bench's
+  test split) to `devset/test/<id>/`: the method section as a run's input,
+  the paper's figure, and its caption.
 
 ### Changed
 
