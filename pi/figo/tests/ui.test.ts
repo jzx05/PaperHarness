@@ -88,3 +88,13 @@ test("an edit's recap lists each round's request and outcome", async () => {
 		["next", "the next edit request"],
 	]);
 });
+
+test("an edit's recap names what the user chose to do", async () => {
+	const { progressNote } = await import("../ui.ts");
+	const shown = progressNote({ status: "version 0", next: "the next edit request", mode: "both", sessions: [] });
+	assert.deepEqual(shown.facts, [
+		["status", "version 0"],
+		["mode", "edit, then reconstruct as SVG"],
+		["next", "the next edit request"],
+	]);
+});

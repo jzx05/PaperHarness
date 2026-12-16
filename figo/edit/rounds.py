@@ -111,7 +111,7 @@ class _Drawing:
         """Offer a round whose confirmed plan drew nothing: draw it again in a
         new round, or drop it. What it kept, and the next request if any."""
         pack = self.pack
-        text = pack.rounds[-1].get("request") or ""
+        text = pack.request_of(unfinished)
         answer = self.asker.ask(
             Question(
                 id="q-resume",
@@ -124,7 +124,10 @@ class _Drawing:
             ),
             accepted=Brief(),
         )  # fmt: skip
-        if answer.option != 0:
+        if answer.option is None:
+            # Escape: no choice was made, so the round stays on offer.
+            return 0, None
+        if answer.option == 1:
             pack.record_round(unfinished, request=text, status="dropped")
             return 0, None
         folder = pack.new_round()

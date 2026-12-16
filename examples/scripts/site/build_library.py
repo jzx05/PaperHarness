@@ -1,12 +1,13 @@
-"""Build the showcase site's library data from ``library/paper/``.
+"""Build the showcase site's library data from ``library/paper/`` and ``library/poster/``.
 
 Usage::
 
     python examples/scripts/site/build_library.py --out <site repository>
 
-Writes ``data/library.json``, a 480 px thumbnail and a 1400 px large image
-(both WebP) per figure under ``img/library/``. An image whose output is newer
-than its source is left alone, so a rerun changes nothing in git.
+Writes ``data/library.json`` with a 480 px thumbnail and a 1400 px large image
+(both WebP) per method figure under ``img/library/``, and ``data/posters.json``
+with the same per conference poster under ``img/posters/``. An image whose
+output is newer than its source is left alone, so a rerun changes nothing in git.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from PIL import Image
 
 THUMB_WIDTH = 480
 LARGE_WIDTH = 1400
+POSTER_LARGE = 1400
 WEBP_QUALITY = 80
 
 
@@ -130,13 +132,73 @@ def build(library: Path, out: Path) -> int:
             source, out / f"img/library/thumbs/{slug}.webp", THUMB_WIDTH
         )
         items.append(to_record(entry, slug, size))
-    target = out / "data" / "library.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        json.dumps({"count": len(items), "items": items}, ensure_ascii=False, indent=1),
-        encoding="utf-8",
-    )
+    _write_index(out, "library", items)
     return len(items)
+
+
+def to_poster_record(entry: dict, slug: str, size: tuple[int, int]) -> dict:
+    """One conference poster as the page reads it; ``size`` is the thumbnail's."""
+    origin = entry.get("origin") or {}
+    abstract = clean_text(entry.get("abstract") or "")
+    return {
+        "id": entry["id"],
+        "title": clean_title(entry["paper"]),
+        "subtitle": _first_sentence(abstract) if abstract else entry["layout"],
+        "topics": list(entry["topics"]),
+        "structure": entry["layout"],
+        "orientation": entry["orientation"],
+        "venue": origin.get("venue", ""),
+        "source": origin.get("dataset", ""),
+        "license": None,
+        "paperUrl": origin.get("paper") or None,
+        "caption": abstract,
+        "analysis": _strip_markdown_bold((entry.get("analysis") or "").strip()),
+        "thumb": f"img/posters/thumbs/{slug}.webp",
+        "large": f"img/posters/large/{slug}.webp",
+        "w": size[0],
+        "h": size[1],
+    }
+
+
+def build_posters(library: Path, out: Path) -> int:
+    """Write the site's poster data and images; return the number of posters."""
+    entries = json.loads((library / "index.json").read_text(encoding="utf-8"))
+    items = []
+    for entry in entries:
+        dataset, name = entry["id"].split("/", 1)
+        (source,) = library.glob(f"{entry['orientation']}/*/{dataset}/{name}.jpg")
+        slug = entry["id"].replace("/", "__")
+        _write_resized(source, out / f"img/posters/large/{slug}.webp", POSTER_LARGE)
+        size = _write_resized(
+            source, out / f"img/posters/thumbs/{slug}.webp", THUMB_WIDTH
+        )
+        items.append(to_poster_record(entry, slug, size))
+    _write_index(out, "posters", items)
+    return len(items)
+
+
+# What the grid needs to draw a card stays in the index; the long text goes beside it.
+LONG_TEXT = ("caption", "analysis")
+
+
+def _write_index(out: Path, name: str, items: list[dict]) -> None:
+    """Write ``data/<name>.json`` (the grid) and ``data/<name>-text.json`` (the text).
+
+    The grid file is what the page waits for, so it holds only what a card shows;
+    the caption and analysis, most of the bytes, load after it for search and the
+    dialog, keyed by figure id.
+    """
+    data = out / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    text = {item["id"]: {k: item.pop(k) for k in LONG_TEXT} for item in items}
+    index = {"count": len(items), "text": f"data/{name}-text.json", "items": items}
+    # Compact separators: these files are fetched by every visitor.
+    (data / f"{name}.json").write_text(
+        json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    (data / f"{name}-text.json").write_text(
+        json.dumps(text, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
 
 
 def main() -> None:
@@ -145,8 +207,10 @@ def main() -> None:
     )
     parser.add_argument("--out", type=Path, required=True, help="the site repository")
     parser.add_argument("--library", type=Path, default=Path("library/paper"))
+    parser.add_argument("--posters", type=Path, default=Path("library/poster"))
     args = parser.parse_args()
     print(f"{build(args.library, args.out)} figures written to {args.out}")
+    print(f"{build_posters(args.posters, args.out)} posters written to {args.out}")
 
 
 if __name__ == "__main__":

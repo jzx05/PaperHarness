@@ -54,15 +54,23 @@ def run(
 ) -> dict[str, Any]:
     """Do what the user chose; the summary the CLI shows.
 
-    The choice is asked once per pack and kept in ``edit.json``.
+    The choice is asked once per pack and kept in ``edit.json``; it is asked
+    again when only reconstructing was chosen and the latest version's
+    reconstruction already passed, since redoing it would change nothing.
+    ``svg_only`` reconstructs this once and keeps the stored choice.
     """
     stored = {name: mode for mode, name in STORED.items()}.get(
         pack.meta.get("mode", "")
     )
-    mode = SVG if svg_only else stored or ask_mode(asker)
-    if pack.meta.get("mode") != STORED[mode]:
-        pack.meta["mode"] = STORED[mode]
-        pack.save()
+    if stored == SVG and pack.reconstructed():
+        stored = None
+    if svg_only:
+        mode = SVG
+    else:
+        mode = stored or ask_mode(asker)
+        if pack.meta.get("mode") != STORED[mode]:
+            pack.meta["mode"] = STORED[mode]
+            pack.save()
     summary: dict[str, Any] = {"pack": str(pack.root)}
     plan(
         events,

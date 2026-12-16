@@ -156,7 +156,10 @@ class Planner:
         plan = self.plans.pop(0)
         if plan is not None:
             # What the real plan session leaves: plan.json, confirmed as it is.
-            (folder / "plan.json").write_text(plan.model_dump_json(), encoding="utf-8")
+            written = plan.model_copy(update={"request": request})
+            (folder / "plan.json").write_text(
+                written.model_dump_json(), encoding="utf-8"
+            )
             digest = sha256((folder / "plan.json").read_bytes())
             RoundRecord(folder).add(
                 "confirmations", {"answer": "yes", "plan_sha256": digest}
@@ -195,6 +198,20 @@ def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
     # The original fits without stretching: one scale for both sides.
     assert surface.content[0] <= surface.width and surface.content[1] <= surface.height
     assert abs(surface.content[0] / surface.content[1] - size[0] / size[1]) < 0.02
+
+
+@pytest.mark.parametrize(
+    ("size", "canvas"),
+    [((1920, 912), (2048, 1024)), ((800, 400), (2048, 1024)), ((1000, 1000), (2048, 2048)),
+     ((1600, 900), (2048, 1152)), ((900, 1600), (1152, 2048)), ((1500, 1000), (1536, 1024)),
+     ((3000, 500), (2048, 1024)), ((120, 90), (1536, 1024))],
+)  # fmt: skip
+def test_the_gpt_image_canvas_pads_to_its_closest_listed_size(size, canvas) -> None:
+    # A relay takes only listed sizes ("1920x912" came back HTTP 400), so the
+    # original is padded to the closest one, as for Gemini, not cut to its own.
+    surface = paste.canvas_for(*size, "openai")
+    assert (surface.width, surface.height) == canvas
+    assert (surface.width, surface.height) in paste.OPENAI_CANVASES
 
 
 @pytest.mark.parametrize("size", [(800, 400), (1919, 899), (3000, 500), (500, 900)])
@@ -310,11 +327,11 @@ def test_a_round_keeps_what_it_sent_and_its_attempt(tmp_path) -> None:
     assert (sent / "prompt.txt").read_text(encoding="utf-8") == revise.compose_prompt(
         PLAN
     )
-    # 800 x 400 is scaled to 1152 x 576 for the API, so the canvas is kept too.
+    # 800 x 400 is scaled to the listed 2048 x 1024 for the API, so the canvas is kept too.
     assert (sent / "canvas-openai.png").is_file() and not (sent / "mask.png").exists()
     assert len(requests) == 1
     body = requests[0].content
-    assert b'name="mask"' not in body and b"1152x576" in body
+    assert b'name="mask"' not in body and b"2048x1024" in body
     (attempt,) = RoundRecord(tmp_path).data["attempts"]
     assert attempt["image"] == "1.png" and attempt["raw"] == "1-raw.png"
     assert attempt["model"] == "gpt-image-test" and attempt["findings"] == []
@@ -454,9 +471,55 @@ def test_a_round_recorded_before_versions_were_kept_is_offered(pack) -> None:
                 Planner(PLAN), transport=down())  # fmt: skip
     del pack.rounds[-1]["version"]
     pack.save()
+    record = RoundRecord(pack.root / "rounds" / "1")
+    del record.data["version"]
+    record.save()
     assert pack.unfinished_round() == pack.root / "rounds" / "1"
     pack.rounds.insert(0, {"folder": "rounds/0", "status": "kept", "request": "x"})
     assert pack.unfinished_round() is None
+
+
+class StopAt:
+    """The user stopping the run at a question (pi closed, /figo-stop): the
+    asker raises, as figo does when it is interrupted mid-question."""
+
+    def __init__(self, question_id: str, **replies: list[int | str]) -> None:
+        self.inner, self.stop = Asker(**replies), question_id
+
+    def ask(self, question, *, accepted):
+        if question.id.startswith(self.stop):
+            raise KeyboardInterrupt
+        return self.inner.ask(question, accepted=accepted)
+
+
+def test_a_confirmed_round_stopped_before_its_record_is_offered(pack) -> None:
+    # 503 on every try, then the user stops at "No edit was drawn." instead of
+    # answering: edit.json never hears of the round.
+    with pytest.raises(KeyboardInterrupt):
+        session.run(pack, EditSettings([MODEL]), Consult(), StopAt("q-keep", edit=["make it blue"]),
+                    Planner(PLAN), transport=down())  # fmt: skip
+    assert pack.rounds == []
+    assert pack.unfinished_round() == pack.root / "rounds" / "1"
+    asker = Asker(resume=[0], keep=[0], edit=[""])
+    kept = session.run(pack, EditSettings([MODEL]), Consult(), asker, Planner(),
+                       transport=model(recolored))  # fmt: skip
+    assert kept == 1 and pack.rounds[-1]["request"] == "make it blue"
+    assert pack.rounds[-1]["redraw_of"] == "rounds/1"
+
+
+def test_a_round_stopped_before_its_plan_was_confirmed_is_not_offered(pack) -> None:
+    pack.new_round()  # the plan session was cut off: no plan.json, no confirmation
+    assert pack.unfinished_round() is None
+
+
+def test_escaping_the_redraw_question_keeps_the_round(pack) -> None:
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
+                Planner(PLAN), transport=down())  # fmt: skip
+    # Escape (then Cancel run) reaches figo as no option: not a choice to drop.
+    asker = Asker(resume=["done"], edit=[""])
+    session.run(pack, EditSettings([MODEL]), Consult(), asker, Planner())
+    assert pack.rounds[-1]["status"] == "failed"
+    assert pack.unfinished_round() == pack.root / "rounds" / "1"
 
 
 def test_a_dropped_round_is_not_offered_again(pack) -> None:

@@ -118,6 +118,8 @@ export interface Progress {
 	brief?: string;
 	blueprint?: string;
 	render?: string;
+	/** An edit pack's kept choice: ``edit``, ``svg``, or ``both``. */
+	mode?: string | null;
 	/** Agent sessions; an edit's rounds carry their ``request`` instead of time and cost. */
 	sessions: {
 		phase: string;
@@ -127,6 +129,13 @@ export interface Progress {
 		request?: string | null;
 	}[];
 }
+
+/** An edit pack's kept choice, as the recap shows it. */
+const MODES: Record<string, string> = {
+	edit: "edit the image",
+	svg: "reconstruct as SVG",
+	both: "edit, then reconstruct as SVG",
+};
 
 /** The recap a resumed pack opens with: the sessions so far, the brief, the blueprint, the latest render. */
 export function progressNote(progress: Progress): Note {
@@ -142,7 +151,12 @@ export function progressNote(progress: Progress): Note {
 	} catch {}
 	return {
 		title: "Where this task stands",
-		facts: [["status", progress.status.replace(/_/g, " ")], ...sessions, ["next", progress.next]],
+		facts: [
+			["status", progress.status.replace(/_/g, " ")],
+			...(progress.mode ? [["mode", MODES[progress.mode] ?? progress.mode] as [string, string]] : []),
+			...sessions,
+			["next", progress.next],
+		],
 		markdown: brief || undefined,
 		images: [progress.blueprint, progress.render].filter((path): path is string => Boolean(path)),
 	};

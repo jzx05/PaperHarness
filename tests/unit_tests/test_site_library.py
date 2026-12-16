@@ -164,3 +164,100 @@ def test_an_arxiv_field_that_is_already_a_url_is_used_as_it_is() -> None:
     assert to_record(entry, "s", (1, 1))["paperUrl"] == (
         "https://arxiv.org/abs/2605.08329v1"
     )
+
+
+def _poster_entry(**over: object) -> dict:
+    entry = {
+        "id": "figo-ref/iclr-1",
+        "paper": "A Poster Paper",
+        "abstract": "We study posters. They are large.",
+        "orientation": "landscape",
+        "width": 4320,
+        "height": 2880,
+        "layout": "wide_center",
+        "columns": 3,
+        "topics": ["agent_reasoning"],
+        "origin": {
+            "dataset": "paperdata",
+            "paper": "https://openreview.net/forum?id=abc",
+            "venue": "ICLR 2026",
+        },
+        "review": "keep",
+        "analysis": "1. **Page structure**: a white page.",
+    }
+    entry.update(over)
+    return entry
+
+
+def test_a_poster_record_reads_its_venue_layout_and_paper_link() -> None:
+    record = _load().to_poster_record(_poster_entry(), "p", (480, 320))
+    assert record["title"] == "A Poster Paper"
+    assert record["subtitle"] == "We study posters."
+    assert record["venue"] == "ICLR 2026"
+    assert record["orientation"] == "landscape"
+    assert record["structure"] == "wide_center"
+    assert record["paperUrl"] == "https://openreview.net/forum?id=abc"
+    assert record["analysis"] == "1. Page structure: a white page."
+    assert record["thumb"] == "img/posters/thumbs/p.webp"
+    assert record["large"] == "img/posters/large/p.webp"
+
+
+def test_build_posters_writes_the_index_and_both_image_sizes(tmp_path: Path) -> None:
+    library = tmp_path / "library" / "poster"
+    folder = library / "landscape" / "wide_center" / "figo-ref"
+    folder.mkdir(parents=True)
+    Image.new("RGB", (3000, 2000), "white").save(folder / "iclr-1.jpg")
+    (library / "index.json").write_text(json.dumps([_poster_entry()]), "utf-8")
+    out = tmp_path / "site"
+
+    count = _load().build_posters(library, out)
+
+    index = json.loads((out / "data" / "posters.json").read_text(encoding="utf-8"))
+    assert count == 1 and index["count"] == 1
+    item = index["items"][0]
+    assert (item["w"], item["h"]) == (480, 320)
+    assert (out / item["thumb"]).is_file() and (out / item["large"]).is_file()
+    with Image.open(out / item["large"]) as large:
+        assert large.width == 1400  # readable, and half the bytes of 2000 px
+
+
+def test_the_index_holds_what_the_grid_shows_and_the_long_text_sits_beside_it(
+    tmp_path: Path,
+) -> None:
+    # The grid needs titles and pictures; the caption and analysis are read for search
+    # and the dialog, so they load after the grid, from one file per collection.
+    library = tmp_path / "library" / "paper"
+    folder = library / "vision_perception" / "figo-ref"
+    folder.mkdir(parents=True)
+    Image.new("RGB", (1000, 400), "white").save(folder / "a.png")
+    long = "**Composition**: " + "x" * 5000
+    entry = _entry(id="figo-ref/a", analysis=long, caption="Figure 1: The model. More.")
+    (library / "index.json").write_text(json.dumps([entry]), "utf-8")
+    out = tmp_path / "site"
+    _load().build(library, out)
+
+    index = json.loads((out / "data" / "library.json").read_text(encoding="utf-8"))
+    item = index["items"][0]
+    assert "analysis" not in item and "caption" not in item
+    assert item["subtitle"] == "Figure 1: The model."
+    assert index["text"] == "data/library-text.json"
+    assert len(json.dumps(index)) < 1200
+    text = json.loads((out / index["text"]).read_text(encoding="utf-8"))
+    assert text["figo-ref/a"]["caption"] == "Figure 1: The model. More."
+    assert text["figo-ref/a"]["analysis"].startswith("Composition: ")
+
+
+def test_the_poster_index_sets_its_long_text_aside_the_same_way(tmp_path: Path) -> None:
+    library = tmp_path / "library" / "poster"
+    folder = library / "landscape" / "wide_center" / "figo-ref"
+    folder.mkdir(parents=True)
+    Image.new("RGB", (3000, 2000), "white").save(folder / "iclr-1.jpg")
+    (library / "index.json").write_text(json.dumps([_poster_entry()]), "utf-8")
+    out = tmp_path / "site"
+    _load().build_posters(library, out)
+
+    index = json.loads((out / "data" / "posters.json").read_text(encoding="utf-8"))
+    assert "analysis" not in index["items"][0] and "caption" not in index["items"][0]
+    assert index["text"] == "data/posters-text.json"
+    text = json.loads((out / index["text"]).read_text(encoding="utf-8"))
+    assert text["figo-ref/iclr-1"]["caption"].startswith("We study posters.")

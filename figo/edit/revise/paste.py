@@ -25,15 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from figo.canvas.geometry import BBox
-from figo.imagegen import (
-    OPENAI_MAX_EDGE,
-    OPENAI_MAX_PIXELS,
-    OPENAI_MAX_RATIO,
-    OPENAI_MIN_PIXELS,
-    Api,
-    gemini_aspect,
-    parse_ratio,
-)
+from figo.imagegen import Api, gemini_aspect, parse_ratio
 from figo.utils.images import encode_png
 
 #: Width, in pixels, of the band inside the region's edge over which the edit
@@ -43,6 +35,13 @@ FEATHER = 6
 #: corrected as a tint when pasting (:func:`paste`).
 MAX_TINT = 24
 RED = (230, 0, 0)
+#: The sizes a gpt-image edit is sent at. OpenAI takes any multiple of 16, but
+#: the relay in use takes only a list ("1920x912" is refused with HTTP 400);
+#: these all came back 200, so an original is padded to one of them.
+OPENAI_CANVASES = (
+    (1024, 1024), (1536, 1024), (1024, 1536), (2048, 1152), (1152, 2048),
+    (2048, 1024), (1024, 2048), (2048, 2048),
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -62,28 +61,21 @@ def canvas_for(width: int, height: int, api: Api) -> Canvas:
 
     Gemini answers at one of its fixed aspect ratios, whatever the input's, so
     the original is padded to the closest one (:func:`_gemini_canvas`).
-    gpt-image takes edges in multiples of 16, at most 3840, long:short at most
-    3, and a pixel count in a range (``figo.imagegen``). The original is scaled
-    into the pixel range, then padded up to the next multiples of 16 and, if it
-    is longer than 3:1, to 3:1. Padding instead of stretching keeps its shapes.
+    gpt-image is sent at one of :data:`OPENAI_CANVASES`: the one whose ratio
+    is closest on a log scale (the least padding), the larger on a tie. The
+    original is scaled to fit it whole and padded right or bottom. Padding
+    instead of stretching keeps its shapes.
     """
     if api == "gemini":
         return _gemini_canvas(width, height)
-    scale = min(
-        max(1.0, math.sqrt(OPENAI_MIN_PIXELS / (width * height))),
-        math.sqrt(OPENAI_MAX_PIXELS / (width * height)),
-        OPENAI_MAX_EDGE / max(width, height),
+    ratio = math.log(width / height)
+    w, h = min(
+        OPENAI_CANVASES,
+        key=lambda size: (abs(math.log(size[0] / size[1]) - ratio), -size[0] * size[1]),
     )
-    while True:
-        content = (math.ceil(width * scale), math.ceil(height * scale))
-        w, h = (_sixteen(v) for v in content)
-        if w > OPENAI_MAX_RATIO * h:
-            h = _sixteen(w / OPENAI_MAX_RATIO)
-        elif h > OPENAI_MAX_RATIO * w:
-            w = _sixteen(h / OPENAI_MAX_RATIO)
-        if w * h <= OPENAI_MAX_PIXELS and max(w, h) <= OPENAI_MAX_EDGE:
-            return Canvas(w, h, scale, content)
-        scale *= 0.98  # padding pushed it over a limit; shrink a little
+    scale = min(w / width, h / height)
+    content = (min(w, math.ceil(width * scale)), min(h, math.ceil(height * scale)))
+    return Canvas(w, h, scale, content)
 
 
 def _gemini_canvas(width: int, height: int) -> Canvas:
@@ -96,10 +88,6 @@ def _gemini_canvas(width: int, height: int) -> Canvas:
     else:
         size = (width, math.ceil(width / tier))
     return Canvas(*size, 1.0, (width, height))
-
-
-def _sixteen(value: float) -> int:
-    return max(16, math.ceil(value / 16) * 16)
 
 
 def on_canvas(image: Any, canvas: Canvas) -> Any:
