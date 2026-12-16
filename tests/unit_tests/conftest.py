@@ -162,7 +162,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeBridge]:
     ask, so the figure task runs without ``ask_user``, as a purely scripted run would
     (the question flow has its own tests).
     """
-    import figo.figure.pipeline as pipeline
+    import figo.figure.session as figure_session
     from figo.planner import base, pi
 
     def use(script: Path, answers: dict | None = None) -> FakeBridge:
@@ -183,7 +183,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Callable[..., FakeBridge]:
 
         monkeypatch.setattr(pi, "connect", lambda: bridge)
         monkeypatch.setattr(base, "build_planner", build)
-        monkeypatch.setattr(pipeline, "build_planner", build)
+        monkeypatch.setattr(figure_session, "build_planner", build)
         return bridge
 
     return use

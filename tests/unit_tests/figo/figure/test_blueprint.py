@@ -320,7 +320,7 @@ def test_an_edited_spec_discards_what_the_old_one_drew(make_pack) -> None:
 
 
 def test_the_inset_direction_wins_a_near_tie() -> None:
-    from figo.figure.blueprint import _ranked
+    from figo.figure.blueprint import ranked
 
     def drawn(name: str, direction: int, score: float) -> dict:
         return {
@@ -331,6 +331,6 @@ def test_the_inset_direction_wins_a_near_tie() -> None:
         }
 
     panels, inset = drawn("c1", 1, 0.97), drawn("c2", 0, 0.95)
-    assert [c["name"] for c in _ranked([panels, inset])] == ["c2", "c1"]
+    assert [c["name"] for c in ranked([panels, inset])] == ["c2", "c1"]
     clearly_better = drawn("c1", 1, 0.99)
-    assert _ranked([clearly_better, drawn("c2", 0, 0.80)])[0]["name"] == "c1"
+    assert ranked([clearly_better, drawn("c2", 0, 0.80)])[0]["name"] == "c1"

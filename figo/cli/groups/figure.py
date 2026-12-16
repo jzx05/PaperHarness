@@ -20,7 +20,7 @@ from figo.cli.catalog import Action
 from figo.cli.output import fields, show
 from figo.figure import pipeline
 from figo.figure.pack import Pack, Project, resolve_pack
-from figo.figure.pipeline import AgentOptions
+from figo.figure.session import AgentOptions
 from figo.figure.style import MAX_REFERENCES, builtin_styles
 from figo.fonts import DEFAULT_FONT, FONT_SETS
 from figo.imagegen import ImageSettings

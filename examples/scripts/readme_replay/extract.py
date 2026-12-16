@@ -26,7 +26,7 @@ from pathlib import Path
 from PIL import Image
 
 # figo's own screening order (the recommendation the pick question shows).
-from figo.figure.blueprint import _ranked as ranked
+from figo.figure.blueprint import ranked
 
 TITLE = (
     "Adaptable Safe Policy Learning from Multi-task Data with Constraint "

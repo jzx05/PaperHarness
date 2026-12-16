@@ -24,10 +24,13 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
 - pi extension or `figo/planner/pi.py` changes: the checks in the
   [pi-extension](../pi-extension/SKILL.md) skill. Never print or log a key
   or relay token while debugging.
-- End-to-end flow: the scripted demo, in a scratch home:
+- End-to-end flow: the replayed figure task, from a paper to the chosen
+  blueprint through the CLI (the script is
+  `examples/scripts/figure_demo/script.json`, replayed by
+  `tests/unit_tests/fake_planner.py`):
 
   ```bash
-  python examples/scripts/figure_demo/offline_demo.py
+  pytest tests/unit_tests/figo/figure/test_pipeline.py
   ```
 
 - A change that needs the real image model or agent: ask the user to run it

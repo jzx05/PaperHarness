@@ -108,7 +108,7 @@ def _reconstruct(pack: EditPack, events: Any) -> dict[str, Any]:
     """The current version as SVG; where it ended."""
     from figo.canvas.render import open_renderer
     from figo.edit.reconstruct import pipeline as reconstruct
-    from figo.figure.pipeline import AgentOptions
+    from figo.figure.session import AgentOptions
 
     svg = reconstruct.svg_pack(pack)
     agent = AgentOptions()

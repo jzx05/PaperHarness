@@ -40,7 +40,7 @@ logger = get_logger("blueprint")
 SCORE_TIE = 0.05
 
 
-def _ranked(candidates: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+def ranked(candidates: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """Drawn candidates, best screening first; near ties go to the one with
     fewer lines the spec does not name, then the earlier direction, then the
     drawing order."""
@@ -113,8 +113,7 @@ def choose_blueprint(
     request = {"generate": generate, "transport": transport}
     blueprint = pack.blueprint
     rounds: list[dict[str, Any]] = list(blueprint.get("rounds") or [])
-    ranked = _ranked(blueprint["candidates"])
-    options = ranked[:4]
+    options = ranked(blueprint["candidates"])[:4]
     chosen, by = None, "default"
     while asker is not None and chosen is None:
         question = _question(options, len(rounds) + 1, pack)

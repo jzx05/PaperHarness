@@ -105,7 +105,7 @@ There is only one planner, `pi` (`figo/planner/pi.py`); `build_planner` construc
 
 ### B. The spec session and clarification
 
-- Code: `figo/figure/spec_tools.py` (`SpecTools`), `spec.py` (`FigureSpec`), `figo/ask.py` (`Question`, `Answer`, `Brief`, `Asker`, `DefaultAsker`), `prompts.py` (`spec_prompts`), `figo/skills/__init__.py`.
+- Code: `figo/figure/session.py` (`write_spec`, `AgentOptions`), `figo/figure/spec_tools.py` (`SpecTools`), `spec.py` (`FigureSpec`), `figo/ask.py` (`Question`, `Answer`, `Brief`, `Asker`, `DefaultAsker`), `prompts.py` (`spec_prompts`), `figo/skills/__init__.py`.
 - Tools (as registered):
   - Paper: `paper_outline`, `read_paper` (`sources/paper.py`)
   - Files: `read_text_file`, `write_text_file`, `list_dir`, `view_image` (`tools/file_tools.py`, added by the `Toolkit` base class)
@@ -123,7 +123,7 @@ There is only one planner, `pi` (`figo/planner/pi.py`); `build_planner` construc
 ### C. The style session (optional)
 
 - Runs only when the library has usable figures and some direction has no set yet (`write_style`).
-- Code: `style_tools.py` (`StyleTools`), `exemplars.py` (`Induction`, `StyleContract`), `figo/library/*`, `style.py`.
+- Code: `session.py` (`write_style`), `style_tools.py` (`StyleTools`), `exemplars.py` (`Induction`, `StyleContract`), `figo/library/*`, `style.py`.
 - Tools: `find_exemplars`, `view_exemplar`, `compare_exemplars`, `induce_style`, `web_search`/`web_fetch`, plus `read_skill` (`induce-style`, `read-exemplar`, `web-research`), the basic file tools and `finish`. File access is read-only with no writable root; `induce_style` copies each direction's set into `exemplars/`.
 - `induce_style`'s argument shape: `sets[i] = {direction, ids, contract{palette, richness, finish, lines_and_text}}` (the contract says how the drawing looks; the direction prompt says what each part is drawn as). The style session's prompt carries `preferences.md`, and the contract agrees with it; when `preferences.md` has colors, the contract's palette exists only in the pack and is not sent to the image model.
 - Writes: `exemplars/`, `exemplars.json`, `analysis.md`.

@@ -13,8 +13,10 @@ task is two packages.
   session's tools (`spec_tools.py`), style inputs and exemplars (`style.py`,
   `exemplars.py`, `style_tools.py`), web research (`research.py`,
   `web_tools.py`), the image candidates (`candidates.py`), their screening
-  (`measure.py`), and the choice (`blueprint.py`), prompts (`prompts.py`), the pipeline (`pipeline.py`), the report
-  (`report.py`), the image guides (`guides/`), and the sessions' `skills/`.
+  (`measure.py`), and the choice (`blueprint.py`), prompts (`prompts.py`),
+  the spec and style sessions (`session.py`), the pipeline (`pipeline.py`),
+  the report (`report.py`), the image guides (`guides/`), and the sessions'
+  `skills/`.
 - [figo/vector/](../../../figo/vector/) turns an image into editable SVG;
   `/figo-edit`'s reconstruction (`figo/edit/reconstruct/`) drives it: the
   layout (`layout.py`, `layout_tools.py`), the compiler (`compile.py`),
@@ -47,8 +49,8 @@ shape in its own package.
    `before_stop`; keep those entry points consistent with the harness file
    tools' `FileAccess` policy.
 4. **Spec fields.** Change `FigureSpec`, the example and rules in
-   `figure/prompts.py`, the blueprint screening that reads them (`screen`), and
-   `spec_markdown` together.
+   `figure/prompts.py`, the screening that reads them (`screen` in
+   `figure/measure.py`), and `spec_markdown` together.
 5. **Prompts, skills, and guides.** All model-facing and user-facing text is
    English. The prompt states the session's task, its tools, and the rules
    the harness checks; the skills (`figure/skills/`, listed per session by
@@ -68,6 +70,8 @@ shape in its own package.
 
 Extend the tests under `tests/unit_tests/figo/figure/` and
 `tests/unit_tests/figo/vector/` (they use the
-session browser and never reach the network). Update the scripted demo under
-`examples/scripts/figure_demo/` when the end-to-end flow changes. Then follow
+session browser and never reach the network). Update the replayed script,
+`examples/scripts/figure_demo/script.json`, and
+`tests/unit_tests/figo/figure/test_pipeline.py` when the end-to-end flow
+changes. Then follow
 [verify-change](../verify-change/SKILL.md).

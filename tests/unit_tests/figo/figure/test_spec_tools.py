@@ -163,18 +163,18 @@ def test_a_thin_prompt_an_excluded_look_or_unnamed_text_is_returned(
 
 def test_the_spec_session_gets_a_shell_for_web_research(make_pack, monkeypatch) -> None:
     """Only the spec session looks things up on the web by default."""
-    from figo.figure import pipeline
+    from figo.figure import session
 
     calls: list[dict] = []
-    monkeypatch.setattr(pipeline, "build_planner", lambda **kw: calls.append(kw))
+    monkeypatch.setattr(session, "build_planner", lambda **kw: calls.append(kw))
     pack = make_pack()
-    options = pipeline.AgentOptions()
+    options = session.AgentOptions()
     for phase in ("spec", "style"):
         options.planner_for(pack, pack.root, phase)
     assert [c["allow_bash"] for c in calls] == [True, False]
     assert [c["allow_web"] for c in calls] == [True, True]
     system, _ = spec_prompts(pack, pack.paper(), may_ask=True)
-    assert "web-research" in pipeline.with_skills(system, "spec")
+    assert "web-research" in session.with_skills(system, "spec")
 
 
 def test_the_spec_session_registers_the_web_tools(make_pack) -> None:

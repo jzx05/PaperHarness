@@ -7,10 +7,10 @@ a run stopped (``docs/design.md`` §5):
    extracts it once; :func:`add_figure` adds another figure to that project
    without fetching or extracting again. A masked run removes the paper's own
    method figure first.
-2. :func:`write_spec`: the first agent session writes the spec, which is
-   frozen once accepted. A spec the user gives or edits is validated and
-   frozen instead (:func:`adopt_user_spec`). :func:`write_style` then
-   chooses each direction's set of library figures and the style it shares
+2. :func:`~figo.figure.session.write_spec`: the first agent session
+   writes the spec, which is frozen once accepted. A spec the user gives or
+   edits is validated and frozen instead (:func:`adopt_user_spec`).
+   :func:`~figo.figure.session.write_style` then chooses each direction's set of library figures and the style it shares
    (:mod:`figo.figure.exemplars`), when the library holds reviewed figures.
 3. :func:`make_blueprint`: every configured image model draws every layout
    direction of the spec (with the sketch as input image, if any); OCR
@@ -27,7 +27,6 @@ from __future__ import annotations
 import shutil
 import tempfile
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -37,19 +36,14 @@ from figo.figure.blueprint import choose_blueprint
 from figo.figure.candidates import make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.pack import FigureOptions, Pack, Project, figure_dir_name
-from figo.figure.prompts import spec_prompts, style_prompts, with_skills
 from figo.figure.report import write_blueprint_report
+from figo.figure.session import AgentOptions, write_spec, write_style
 from figo.figure.spec import FigureSpec, load_spec
-from figo.figure.spec_tools import SpecTools
 from figo.figure.style import add_reference, parse_reference, preset
-from figo.figure.style_tools import StyleTools
-from figo.fonts import get_font_set, tex_available
+from figo.fonts import get_font_set
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
-from figo.planner.base import Consult, Planner, build_planner
 from figo.session.events import Emit, enter, leave, plan
-from figo.session.run_record import RunRecord
-from figo.session.runner import run_session
 from figo.sources.acquire import acquire, extract_paper
 from figo.sources.arxiv import ArxivClient
 from figo.sources.inputs import PaperInput, classify_input
@@ -65,36 +59,6 @@ from figo.utils.io import (
 from figo.utils.logging import get_logger
 
 logger = get_logger("pipeline")
-
-
-@dataclass(frozen=True)
-class AgentOptions:
-    """How the sessions run; from the command line."""
-
-    #: Give the agent a shell (``--allow-bash``); the harness cannot guard it.
-    allow_bash: bool = False
-    #: Who answers the spec session's clarifying questions and picks the
-    #: blueprint; ``None`` runs without the ``ask_user`` tool and takes the
-    #: best-screened candidate. A live object, so not a command-line value.
-    asker: Asker | None = field(default=None, compare=False)
-
-    def consultant(self) -> Consult | None:
-        from figo.planner.pi import PiPlanner
-
-        return PiPlanner.consultant()
-
-    def planner_for(self, pack: Pack, run_dir: Path, phase: str) -> Planner:
-        # The spec and style sessions research the web (the `web-research`
-        # skill): related papers and their figures show how to draw the method.
-        # Their own tools are guarded; the spec session's shell is not, and the
-        # spec's freeze hash still catches a rewrite.
-        return build_planner(
-            cwd=pack.root,
-            run_dir=run_dir,
-            phase=phase,
-            allow_bash=self.allow_bash or phase == "spec",
-            allow_web=phase in ("spec", "style"),
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -503,91 +467,10 @@ def adopt_user_spec(pack: Pack) -> None:
     logger.info("froze the spec the user gave")
 
 
-def write_spec(
-    pack: Pack,
-    agent: AgentOptions,
-    images: ImageSettings,
-    *,
-    events: Emit | None = None,
-) -> RunRecord:
-    """The spec session: the agent reads the inputs, asks what only you know, and submits the spec."""
-    paper = pack.paper()
-    run_dir = pack.new_run_dir("spec")
-    toolkit = SpecTools(
-        pack=pack,
-        paper=paper,
-        asker=agent.asker,
-        images=images,
-        trace_path=run_dir / "trace.jsonl",
-        events=events,
-    )
-    try:
-        system, user = spec_prompts(
-            pack,
-            paper,
-            may_ask=agent.asker is not None,
-            formulas=tex_available(),
-            images=images,
-        )
-        planner = agent.planner_for(pack, run_dir, "spec")
-        record = run_session(
-            phase="spec",
-            workdir=pack.root,
-            history=pack.history,
-            run_dir=run_dir,
-            toolkit=toolkit,
-            planner=planner,
-            system_prompt=with_skills(system, "spec"),
-            user_message=user,
-            events=events,
-        )
-    finally:
-        toolkit.close()
-    pack.record_session(record)
-    return record
-
-
 def _needs_style(pack: Pack, directions: int) -> bool:
     """Whether the style session has work: a direction without its set, and
     reviewed figures in the library to choose from."""
     return bool(styles_missing(pack, directions)) and bool(Library.default().usable())
-
-
-def write_style(
-    pack: Pack,
-    spec: FigureSpec,
-    agent: AgentOptions,
-    images: ImageSettings,
-    *,
-    events: Emit | None = None,
-) -> RunRecord:
-    """The style session: each direction's set of library figures and the style it shares."""
-    run_dir = pack.new_run_dir("style")
-    toolkit = StyleTools(
-        pack=pack,
-        library=Library.default(),
-        own_paper=pack.paper().title,
-        directions=images.directions,
-        trace_path=run_dir / "trace.jsonl",
-        events=events,
-    )
-    try:
-        system, user = style_prompts(pack, spec, directions=images.directions)
-        record = run_session(
-            phase="style",
-            workdir=pack.root,
-            history=pack.history,
-            run_dir=run_dir,
-            toolkit=toolkit,
-            planner=agent.planner_for(pack, run_dir, "style"),
-            system_prompt=with_skills(system, "style"),
-            user_message=user,
-            events=events,
-        )
-    finally:
-        toolkit.close()
-    pack.record_session(record)
-    return record
 
 
 def make_blueprint(
