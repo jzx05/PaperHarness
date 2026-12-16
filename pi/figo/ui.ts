@@ -118,12 +118,20 @@ export interface Progress {
 	brief?: string;
 	blueprint?: string;
 	render?: string;
-	sessions: { phase: string; elapsed_s?: number; gate_passed?: boolean | null; cost_usd?: number | null }[];
+	/** Agent sessions; an edit's rounds carry their ``request`` instead of time and cost. */
+	sessions: {
+		phase: string;
+		elapsed_s?: number;
+		gate_passed?: boolean | null;
+		cost_usd?: number | null;
+		request?: string | null;
+	}[];
 }
 
 /** The recap a resumed pack opens with: the sessions so far, the brief, the blueprint, the latest render. */
 export function progressNote(progress: Progress): Note {
 	const sessions = progress.sessions.map((s): [string, string] => {
+		if (s.request != null) return [s.phase, `${s.request} (${s.gate_passed ? "kept" : "not kept"})`];
 		const gate = s.gate_passed == null ? "" : s.gate_passed ? ", gate passed" : ", gate failed";
 		const cost = s.cost_usd ? `, $${s.cost_usd.toFixed(2)}` : "";
 		return [s.phase, `${Math.round(s.elapsed_s ?? 0)} s${gate}${cost}`];
