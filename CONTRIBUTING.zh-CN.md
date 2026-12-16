@@ -17,6 +17,8 @@ npm ci --prefix pi                           # pi 扩展的类型检查和测试
 
 始终装全部 extra：真实运行需要 `figo[all]`，而仓库的 `.venv` 和从这里启动的 pi 共用，少带 extra 的 `uv sync` 会弄坏正在跑的任务。同步时一律加 `--all-extras`。
 
+也可以在开发容器里打开仓库（VS Code 的 "Reopen in Container"）：`.devcontainer/devcontainer.json` 会构建 Dockerfile 的 `full` 镜像，把仓库挂载到 `/work`，并装好 pi 扩展的依赖，打开后就能直接跑 `poe check`。它不需要任何 key；真实运行仍然要你自己的 `config.toml` 和 pi 的 `models.json`。
+
 常用命令都是 [Poe the Poet](https://poethepoet.natn.io/) 任务，定义在 `pyproject.toml` 的 `[tool.poe.tasks]`，CI 跑的也是这些任务（`.venv/bin/poe` 列出全部）：
 
 | 任务 | 做什么 |
