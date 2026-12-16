@@ -9,6 +9,7 @@ that pipes its output would then pass whatever the checks found.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -89,3 +90,18 @@ def test_the_blueprint_image_has_no_tex() -> None:
 def test_the_full_image_is_the_default_target() -> None:
     """A plain ``docker build .`` builds the last stage: keep it the full one."""
     assert list(_stages())[-1] == "full"
+
+
+def test_the_dev_container_builds_the_full_image() -> None:
+    """A newcomer opening the repository in VS Code gets the full image, with
+    the checkout at /work as the Dockerfile expects, and no keys baked in."""
+    path = ROOT / ".devcontainer" / "devcontainer.json"
+    config = json.loads(path.read_text(encoding="utf-8"))
+    build = config["build"]
+    assert build["dockerfile"] == "../Dockerfile" and build["context"] == ".."
+    assert build["target"] == "full" and build["target"] in _stages()
+    assert config["workspaceFolder"] == "/work"
+    assert "target=/work" in config["workspaceMount"]
+    secret = ("KEY", "TOKEN", "SECRET", "PASSWORD")
+    names = [*config.get("containerEnv", {}), *config.get("remoteEnv", {})]
+    assert not [n for n in names if any(word in n.upper() for word in secret)]

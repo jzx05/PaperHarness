@@ -1,0 +1,22 @@
+{
+  "name": "Figo",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": "..",
+    "target": "full"
+  },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
+  "workspaceFolder": "/work",
+  "postCreateCommand": "npm ci --prefix pi",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python"
+      }
+    }
+  }
+}
