@@ -212,3 +212,68 @@ def test_a_poster_whose_gate_did_not_pass_is_refused(tmp_path: Path) -> None:
 def test_a_poster_printed_on_more_than_one_page_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="2 pages"):
         _extract_poster(_poster_pack(tmp_path / "pack", pages=2), tmp_path / "s")
+
+
+def _edit_pack(root: Path, *, kept: bool = True) -> Path:
+    """An edit pack: v0, and (when kept) a v1 from round 2 with its plan."""
+    (root / "versions").mkdir(parents=True)
+    Image.new("RGB", (2000, 900), "white").save(root / "versions" / "v0.png")
+    versions: list[dict[str, object]] = [{"image": "versions/v0.png"}]
+    if kept:
+        Image.new("RGB", (2000, 900), "green").save(root / "versions" / "v1.png")
+        versions.append(
+            {"image": "versions/v1.png", "summary": "Make both boxes green.",
+             "round": "rounds/2", "passed": True}
+        )  # fmt: skip
+    (root / "rounds" / "2").mkdir(parents=True)
+    plan = {
+        "request": "把两个框改成绿色",
+        "summary": "Make both boxes green.",
+        "changes": [
+            {"id": "c1", "target": "Upper box", "region": [10, 20, 30, 40]},
+            {"id": "c2", "target": "Lower box", "region": [10, 80, 30, 40]},
+        ],
+    }
+    (root / "rounds" / "2" / "plan.json").write_text(json.dumps(plan), "utf-8")
+    attempts = [{"attempt": 1, "model": "an-image-model", "seconds": 19.4}]
+    (root / "rounds" / "2" / "round.json").write_text(
+        json.dumps({"attempts": attempts}), "utf-8"
+    )
+    rounds = [
+        {"folder": "rounds/1", "request": "把两个框改成绿色", "status": "failed"},
+        {
+            "folder": "rounds/2",
+            "request": "把两个框改成绿色",
+            "status": "kept" if kept else "failed",
+        },
+    ]
+    meta = {"task": "edit", "versions": versions, "rounds": rounds}
+    (root / "edit.json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
+    return root
+
+
+def test_a_kept_edit_round_is_copied_as_before_and_after(tmp_path: Path) -> None:
+    out = tmp_path / "site"
+    data = _load("extract_edit").extract_edit(_edit_pack(tmp_path / "pack"), out)
+
+    assert data["request"] == "把两个框改成绿色"  # the user's own words
+    assert data["summary"] == "Make both boxes green."
+    assert data["changes"] == [
+        {"id": "c1", "target": "Upper box", "region": [10, 20, 30, 40]},
+        {"id": "c2", "target": "Lower box", "region": [10, 80, 30, 40]},
+    ]
+    assert data["model"] == "an-image-model"
+    assert data["rounds"] == 2  # the run took two rounds to pass
+    assert data["size"] == [2000, 900]  # region coordinates are in this size
+    for name in ("before", "after"):
+        with Image.open(out / data[name]) as image:
+            assert image.format == "JPEG" and image.width == 1600
+    written = json.loads((out / "data" / "edit.json").read_text(encoding="utf-8"))
+    assert written == data
+
+
+def test_an_edit_with_no_kept_round_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="no kept round"):
+        _load("extract_edit").extract_edit(
+            _edit_pack(tmp_path / "pack", kept=False), tmp_path / "site"
+        )
