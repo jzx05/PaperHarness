@@ -335,3 +335,16 @@ def test_only_the_latest_revision_keeps_its_picture(tmp_path: Path) -> None:
     assert (pack.revision(1) / "measure.json").is_file()
     assert not (pack.revision(1) / "poster.png").exists()
     assert (pack.revision(2) / "poster.png").read_bytes() == b"second"
+
+
+def test_progress_lists_sessions_even_before_the_first(tmp_path: Path) -> None:
+    from figo.poster.pipeline import progress
+
+    pack = PosterPack.create(tmp_path / "poster", source={"kind": "pdf"})
+    shown = progress(pack)
+    assert shown["status"] == "new" and shown["sessions"] == []
+    assert shown["next"] == "the brief session"
+    pack.update(sessions=[{"phase": "brief", "elapsed_s": 12.0, "cost_usd": 0.1}])
+    assert progress(pack)["sessions"] == [
+        {"phase": "brief", "elapsed_s": 12.0, "cost_usd": 0.1, "gate_passed": None}
+    ]

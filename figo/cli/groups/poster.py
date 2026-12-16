@@ -81,7 +81,7 @@ def _run(args: argparse.Namespace, pack: Any, bridge: Any = None) -> int:
     # The extension names the pi session this pack runs in; a later
     # `/figo-poster <pack>` goes back to it.
     reply = bridge.request(
-        "pack", {"pack": str(pack.root), "progress": {"status": pack.status}}
+        "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
     )
     if session := (reply or {}).get("session_file"):
         pack.update(pi_session=session)

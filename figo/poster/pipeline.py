@@ -408,6 +408,37 @@ def _aspect(path: Path) -> float:
     return width / height if height else 0.0
 
 
+#: What a resumed run does next, by status (:attr:`PosterPack.status`).
+NEXT = {
+    "new": "the brief session",
+    "spec_ready": "the look, then a template",
+    "styled": "a template",
+    "filling": "the fill",
+    "needs_decision": "the fill again, from its cards",
+    "passed": "nothing: the poster was delivered",
+}
+
+
+def progress(pack: PosterPack) -> dict[str, Any]:
+    """Where a pack stands, for a front end that resumes it: its status, the
+    sessions so far, and what the run does next."""
+    status = pack.status
+    shown: dict[str, Any] = {
+        "status": status,
+        "next": NEXT.get(status, status),
+        "sessions": [
+            {"phase": s.get("phase"), "elapsed_s": s.get("elapsed_s"),
+             "cost_usd": s.get("cost_usd"), "gate_passed": None}
+            for s in pack.meta.get("sessions", [])
+        ],
+    }  # fmt: skip
+    if fill := pack.meta.get("fill"):
+        poster = pack.revision(fill["rounds"]) / "poster.png"
+        if poster.is_file():
+            shown["blueprint"] = str(poster)
+    return shown
+
+
 def summary(pack: PosterPack, status: str) -> dict[str, Any]:
     """Where a run ended and what to do next."""
     meta = pack.meta
