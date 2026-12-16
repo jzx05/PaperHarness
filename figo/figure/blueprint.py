@@ -66,19 +66,11 @@ SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "guides" / "image_system.
 #: density. With any style (the user's images, preferences or note, a preset,
 #: or a shared style) the look is the style's alone, so these lines stay out.
 DEFAULT_LOOK_PATH = Path(__file__).resolve().parent / "guides" / "image_look.md"
-#: The house shapes: square corners and right-angle arrows. They hold unless
-#: the request carries a picture whose look the figure takes (a reference the
-#: user picked or gave, or the candidate an edit starts from): the picture's
-#: own corners and curves win there (docs/design.md §9).
-SHAPES_PATH = Path(__file__).resolve().parent / "guides" / "image_shapes.md"
 
 
-def system_prompt(*, styled: bool, shapes: bool = True) -> str:
-    """The rules of every request, the house shapes unless a picture sets the
-    look, then the default look unless a style speaks."""
+def system_prompt(*, styled: bool) -> str:
+    """The rules of every request, then the default look unless a style speaks."""
     parts = [SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()]
-    if shapes:
-        parts.append(SHAPES_PATH.read_text(encoding="utf-8").strip())
     if not styled:
         parts.append(DEFAULT_LOOK_PATH.read_text(encoding="utf-8").strip())
     return "\n\n".join(parts)
@@ -277,7 +269,6 @@ def _draw(
     transport: httpx.BaseTransport | None,
     extra: dict[str, Any],
     styled: bool,
-    shapes: bool = True,
     events: Emit | None = None,
 ) -> dict[str, Any]:
     """Draw and screen one candidate, writing its three files; the record goes into ``pack.json``.
@@ -293,7 +284,7 @@ def _draw(
     directory.mkdir(parents=True, exist_ok=True)
     # The prompt is written before the request, so it is on disk even when
     # the request fails or the run is interrupted.
-    system = system_prompt(styled=styled, shapes=shapes)
+    system = system_prompt(styled=styled)
     write_text_atomic(directory / f"{name}.txt", prompt_record(system, prompt))
     # Every try in order: each endpoint ATTEMPTS times, the model's own first.
     tries = [
@@ -429,7 +420,6 @@ def make_candidates(
                 generate=generate,
                 transport=transport,
                 styled=is_styled(style, exemplars.for_prompt(direction)),
-                shapes=not [*style.images, *exemplars.for_prompt(direction).images],
                 extra={
                     "direction": direction,
                     "parent": None,
@@ -473,7 +463,6 @@ def _edit(
         images=[_image_of(pack, parent)],
         references=(),  # the parent already has the look
         styled=True,  # so no default look comes on top of it
-        shapes=False,  # nor the house shapes over the parent's own
         extra={"parent": parent["name"], "feedback": feedback.strip()},
         **request,
     )
@@ -504,7 +493,6 @@ def _redraw(
         # references and its direction's reference picture, if the user took one.
         references=() if source else [*style.images, *exemplar.images],
         styled=bool(source) or is_styled(style, exemplar),
-        shapes=not (source or style.images or exemplar.images),
         extra={
             "parent": parent.get("parent"),
             "feedback": parent.get("feedback"),
@@ -528,7 +516,6 @@ def _derive(
     transport: httpx.BaseTransport | None,
     references: Sequence[tuple[str, bytes]],
     styled: bool,
-    shapes: bool,
 ) -> dict[str, Any]:
     """Draw a candidate made from ``parent`` with the parent's model, and add it."""
     model = next(
@@ -546,7 +533,6 @@ def _derive(
         generate=generate,
         transport=transport,
         styled=styled,
-        shapes=shapes,
         extra={"direction": parent.get("direction"), **extra},
     )
     blueprint = pack.blueprint

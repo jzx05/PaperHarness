@@ -30,8 +30,7 @@ TEXT
   sublabels, or arrow captions the brief does not name.
 - Formulas only where the brief names one, with real subscripts and
   superscripts, never LaTeX source.
-- English only, every letter in a Roman serif face like Times, regular or
-  bold.
+- English only.
 
 COMPOSITION
 - Follow the layout the brief names: side-by-side panels, stacked bands, a
@@ -64,8 +63,9 @@ LOOK
 - Outlines may be thin or bold, solid or dashed, as the style chooses. A
   shape that carries meaning keeps it: a tapered encoder, a round node, a
   database cylinder.
-- Flat, plain fills. No shadows, gradients, glow, glossy surfaces, or 3D
-  blocks; a stack of feature maps is drawn as offset flat sheets.
+- Fills may be flat or softly graded, and corners square or rounded, as the
+  style chooses. No drop shadows, glow, glossy surfaces, or 3D blocks; a
+  stack of feature maps is drawn as offset sheets.
 
 ARROWS
 - Solid for data flow; dashed for losses, gradients, and auxiliary paths.

@@ -10,7 +10,7 @@
 
 | 部分 | 内容 | 来源 |
 | --- | --- | --- |
-| 系统提示 | 内容和结构规则；没有图片决定风格时加固定形状（直角、直角箭头）；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`image_shapes.md`、`image_look.md` |
+| 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`image_look.md` |
 | 用户提示 | 方向提示、风格输入、契约、护栏、优先级（见下） | `compose_prompt` |
 | 输入图 | 草图，或编辑时的父候选；本例无 | `_sketch(pack)` |
 | 参考图 | 风格参考（`--ref` 或收藏，本例无）加用户从这个方向的 5 张里选的 1 张参考图（可以不选），长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
@@ -21,7 +21,7 @@ gpt-image（`_openai`）没有系统提示字段，系统提示拼在用户提�
 
 ## 系统提示（原文）
 
-这个例子有风格输入（偏好和契约），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：只有一条默认配色（每个色相标一类部件、一个强调色）。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
+这个例子有风格输入（偏好和契约），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：一套柔和的手写风格（粉彩配色加一个暖色强调、带浅色渐变的圆角模块、带斜线底纹的圆角区域框、随意的手写体标签；2026-12-16 起）。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
 
 ```text
 You draw the method overview figure of a machine-learning paper, as an expert
@@ -56,8 +56,7 @@ TEXT
   sublabels, or arrow captions the brief does not name.
 - Formulas only where the brief names one, with real subscripts and
   superscripts, never LaTeX source.
-- English only, every letter in a Roman serif face like Times, regular or
-  bold.
+- English only.
 
 COMPOSITION
 - Follow the layout the brief names: side-by-side panels, stacked bands, a
@@ -90,8 +89,9 @@ LOOK
 - Outlines may be thin or bold, solid or dashed, as the style chooses. A
   shape that carries meaning keeps it: a tapered encoder, a round node, a
   database cylinder.
-- Flat, plain fills. No shadows, gradients, glow, glossy surfaces, or 3D
-  blocks; a stack of feature maps is drawn as offset flat sheets.
+- Fills may be flat or softly graded, and corners square or rounded, as the
+  style chooses. No drop shadows, glow, glossy surfaces, or 3D blocks; a
+  stack of feature maps is drawn as offset sheets.
 
 ARROWS
 - Solid for data flow; dashed for losses, gradients, and auxiliary paths.
@@ -99,16 +99,9 @@ ARROWS
   a picture, or text, and avoids crossing other arrows. Where placement
   already shows the flow (a part inside its stage, a module beside the next),
   leave the arrow out.
-
-SHAPES
-- Boxes are rectangles with sharp, square corners, never rounded: modules,
-  region frames, insets, and data cards alike.
-- Every arrow runs straight or bends at right angles, feedback and loops
-  included; never a curve. Route a loop around the parts in right-angle
-  segments.
 ```
 
-`SHAPES`（`figo/figure/guides/image_shapes.md`）是我们的固定形状，只在请求里没有可以学风格的图片时才加上。用户从范例库选的参考图、用户自己的 `--ref`、以图改图时的父候选，都不加它：那时以图片自己的圆角和曲线为准（2026-12-15 起）。
+2026-12-16 起，系统提示不再规定字体、扁平填充、直角和直角箭头（`SHAPES` 一段和 `image_shapes.md` 已删除），由参考图、用户的风格或默认外观决定。仍然排除的只有投影、发光、光泽和 3D 方块。
 
 ## 用户提示（原文）
 

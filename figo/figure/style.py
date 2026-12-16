@@ -42,32 +42,19 @@ REFERENCE_PROMPT = (
     "of icons; "
     "never copy their content, labels, or text."
 )
-#: Looks the image rules exclude (``guides/image_system.md``: a white canvas,
-#: a flat finish; ``guides/image_shapes.md``, unless a picture sets the look:
-#: square corners, straight arrows). A
-#: style contract or an image prompt that asks for one contradicts the rules
-#: the image model gets, so the style and spec sessions send it back. The patterns name the look, not a word that
-#: also names content: "gradients" alone is a training signal, "3D" alone may be
-#: a point cloud.
+#: Looks the image rules exclude (``guides/image_system.md``'s LOOK: no drop
+#: shadow, glow, gloss, or 3D block; gradients, rounded corners, and curved
+#: arrows are the style's to choose since 2026-12-16). A style contract or an
+#: image prompt that asks for one contradicts the rules the image model gets,
+#: so the style and spec sessions send it back. The patterns name the look, not
+#: a word that also names content: "3D" alone may be a point cloud.
 EXCLUDED_LOOKS = {
     "a shadow": r"\bshadows?\b",
-    "a gradient fill": (
-        r"\b(?:soft|subtle|light|smooth|linear|radial|colou?r) gradients?\b"
-        r"|\bgradients? (?:fills?|shading|backgrounds?)\b|\bgradient-filled\b"
-    ),
     "a 3D block": (
         r"\b3-?d (?:blocks?|slabs?|boxes|cubes?|cards?|modules?|shapes?)\b"
         r"|\bextruded\b"
     ),
     "a glossy or glowing finish": r"\bglossy\b|\bglow(?:s|ing)?\b",
-    "a curved arrow": (
-        r"\b(?:curved|curving|arced|circular) "
-        r"(?:arrows?|links?|connectors?|lines?|paths?)\b"
-    ),
-    "rounded corners": (
-        r"\brounded (?:corners?|rectangles?|boxes|cards?|edges|frames?|panels?)\b"
-        r"|\bcorner radi(?:us|i)\b|\bpill-shaped\b"
-    ),
 }
 #: A hex color: a palette in the user's preferences.
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}\b")

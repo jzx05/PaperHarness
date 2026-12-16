@@ -9,12 +9,11 @@ metadata:
 
 The image model draws the blueprint the figure is reproduced from. Every
 request carries fixed rules beside your prompt: draw only the named parts,
-little text, small data pictures, flat fills. The look comes from the
-figure the user picks as the reference, or, without one, from the user's
-palette, a style shared by figures of the layout, square corners and
-right-angle arrows. Your prompt is the brief: what this figure shows, how it
-is laid out, and what each part is drawn as. Leave the look to the rules and
-the style.
+little text, small data pictures. The look comes from the figure the user
+picks as the reference, or, without one, from the user's palette and a style
+shared by figures of the layout. Your prompt is the brief: what this figure
+shows, how it is laid out, and what each part is drawn as. Leave the look to
+the rules and the style.
 
 ## Distill
 
@@ -117,9 +116,8 @@ that has an arrow or a part "labelled" with words the spec does not name.
 Palette, depth, finish, frames, and arrow shapes come from the fixed rules,
 the user's preferences, and the shared style. Do not describe them; a look
 you invent contradicts theirs. `submit_spec` returns a prompt that asks for a
-shadow, a gradient fill, a 3D block, a glossy or glowing finish, a rounded
-corner, or a curved arrow. Carry a look only when the user asked for one, in
-their words.
+shadow, a 3D block, or a glossy or glowing finish. Carry a look only when
+the user asked for one, in their words.
 
 ## Layouts and domain style
 

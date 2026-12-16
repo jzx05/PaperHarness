@@ -10,7 +10,7 @@ What the image model sees when a blueprint candidate goes out. Below is a comple
 
 | Part | Contents | Source |
 | --- | --- | --- |
-| System prompt | Content and structure rules; the house shapes (square corners, right-angle arrows) unless a picture sets the look; the default look when there is no style input at all | `figo/figure/guides/image_system.md`, `image_shapes.md`, `image_look.md` |
+| System prompt | Content and structure rules; the default look when there is no style input at all | `figo/figure/guides/image_system.md`, `image_look.md` |
 | User prompt | Direction prompt, style inputs, contract, guard, precedence (see below) | `compose_prompt` |
 | Input image | The sketch, or the parent candidate when editing; none in this example | `_sketch(pack)` |
 | Reference image | Style references (`--ref` or favorites, none here) plus the 1 reference image the user picked from this direction's 5 (picking none is allowed), long side scaled to 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
@@ -21,7 +21,7 @@ gpt-image (`_openai`) has no system-prompt field, so the system prompt is put in
 
 ## The system prompt (verbatim)
 
-This example has style input (preferences and contract), so there is no `DEFAULT LOOK` section. With no style input at all, the end of the system prompt also gets `figo/figure/guides/image_look.md`: a single default palette (one class of part per hue, plus one accent color). Editing a candidate (the user gave feedback) does not add the default look; the parent candidate already has its own.
+This example has style input (preferences and contract), so there is no `DEFAULT LOOK` section. With no style input at all, the end of the system prompt also gets `figo/figure/guides/image_look.md`: a soft hand-lettered look (pastel palette with one warm accent, rounded modules with a light color wash, hatched rounded region frames, an informal label face; since 2026-12-16). Editing a candidate (the user gave feedback) does not add the default look; the parent candidate already has its own.
 
 ```text
 You draw the method overview figure of a machine-learning paper, as an expert
@@ -56,8 +56,7 @@ TEXT
   sublabels, or arrow captions the brief does not name.
 - Formulas only where the brief names one, with real subscripts and
   superscripts, never LaTeX source.
-- English only, every letter in a Roman serif face like Times, regular or
-  bold.
+- English only.
 
 COMPOSITION
 - Follow the layout the brief names: side-by-side panels, stacked bands, a
@@ -90,8 +89,9 @@ LOOK
 - Outlines may be thin or bold, solid or dashed, as the style chooses. A
   shape that carries meaning keeps it: a tapered encoder, a round node, a
   database cylinder.
-- Flat, plain fills. No shadows, gradients, glow, glossy surfaces, or 3D
-  blocks; a stack of feature maps is drawn as offset flat sheets.
+- Fills may be flat or softly graded, and corners square or rounded, as the
+  style chooses. No drop shadows, glow, glossy surfaces, or 3D blocks; a
+  stack of feature maps is drawn as offset sheets.
 
 ARROWS
 - Solid for data flow; dashed for losses, gradients, and auxiliary paths.
@@ -99,16 +99,9 @@ ARROWS
   a picture, or text, and avoids crossing other arrows. Where placement
   already shows the flow (a part inside its stage, a module beside the next),
   leave the arrow out.
-
-SHAPES
-- Boxes are rectangles with sharp, square corners, never rounded: modules,
-  region frames, insets, and data cards alike.
-- Every arrow runs straight or bends at right angles, feedback and loops
-  included; never a curve. Route a loop around the parts in right-angle
-  segments.
 ```
 
-`SHAPES` (`figo/figure/guides/image_shapes.md`) is the house shape and is added only when the request carries no picture to take the look from. A reference the user picked from the library, the user's own `--ref`, and the parent candidate of an edit all leave it out: the picture's own corners and curves win there (since 2026-12-15).
+Since 2026-12-16 the system prompt fixes neither the typeface, nor flat fills, nor square corners and right-angle arrows (the `SHAPES` section, `image_shapes.md`, is deleted): a reference picture, the user's style, or the default look decides them. What it still excludes is drop shadows, glow, gloss, and 3D blocks.
 
 ## The user prompt (verbatim)
 
