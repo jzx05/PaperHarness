@@ -187,6 +187,7 @@ Milestones are in [docs/roadmap.md](docs/roadmap.md).
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the pieces fit together |
 | [docs/design.md](docs/design.md) | Every design decision and why |
+| [docs/extending.md](docs/extending.md) | How to add a check, tool, model, font, task, backend, command, or skill |
 | [docs/figo-paper-flow.md](docs/figo-paper-flow.md) | `/figo-paper` step by step |
 | [docs/edit.md](docs/edit.md) | `/figo-edit`: editing an image and rebuilding it as SVG |
 | [docs/web.md](docs/web.md) | `figo web`, the browser front end |
