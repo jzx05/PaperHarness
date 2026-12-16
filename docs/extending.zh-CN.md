@@ -71,4 +71,25 @@ Figo 目前只有一个后端：pi（`figo/planner/pi.py`）。要再加一个�
 
 ## 分层
 
-分层规则和报错怎么读，会和导入检查一起加上（第一阶段第 3 项）。
+一个包只能引用它下层的包。从上到下的顺序：
+
+| 层 | 包 |
+|---|---|
+| 前端 | `figo/cli/`，再下面是 `figo/web/`（`figo web` 命令要启动服务器） |
+| 任务 | `figo/edit/` 和 `figo/poster/`，再下面是 `figo/vector/`，再下面是 `figo/figure/` |
+| 数据 | `figo/library/`，再下面是 `figo/assets/` |
+| 输入和技能 | `figo/sources/`、`figo/skills/` |
+| agent 运行时 | `figo/planner/`、`figo/session/`、`figo/tools/` |
+| 提问 | `figo/ask.py` |
+| 测量 | `figo/canvas/`、`figo/ocr.py` |
+| 叶子模块 | `figo/fonts/`、`figo/imagegen.py`、`figo/judge.py`、`figo/prompt/` |
+| 基础 | `figo/utils/` |
+
+有两层里的包互相引用，所以放在同一级：
+
+- `figo/canvas/` 和 `figo/ocr.py`：测量要读 OCR 的文字框（`figo/canvas/measure.py`），而文字框的位置用的是画布的 `figo.canvas.geometry.BBox`。
+- `figo/tools/`、`figo/session/` 和 `figo/planner/`：planner 驱动 toolkit，会话运行 planner（`figo/session/runner.py`），简报的工具用 `figo.session.history.sha256` 给文件算哈希。
+
+此外，figure 任务不能引用建立在它之上的任务（`figo/vector/`、`figo/edit/`、`figo/poster/`）。
+
+这些规则以 import-linter 契约的形式写在 `pyproject.toml` 里；`poe lint` 和 CI 都会跑 `lint-imports`，`tests/unit_tests/test_layers.py` 也会跑。失败时它会列出每一条破坏契约的引用和行号，例如 `figo.canvas.geometry -> figo.figure.pack (l.169)`。处理办法是把代码挪到两边都能引用的那一层，或者把下层代码需要的东西作为参数传进去。只有在分层本身确实该变的时候才改契约，并在提交说明里写清楚原因。

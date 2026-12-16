@@ -51,6 +51,8 @@ jobs:
         env:
           SKIP: pi-typecheck,gitleaks
       - run: uv run --no-sync poe typecheck
+      # The package layers (pyproject.toml [tool.importlinter]; docs/extending.md).
+      - run: uv run --no-sync lint-imports
 
   core:
     # A bare `pip install figo`: no extras. Every module that is not an

@@ -44,18 +44,21 @@
 ```python
 GUIDES = [ROOT / "docs/extending.md", ROOT / "docs/extending.zh-CN.md"]
 
+
 @pytest.mark.parametrize("guide", GUIDES, ids=lambda p: p.name)
 def test_every_code_reference_exists(guide):
     refs = references(guide.read_text(encoding="utf-8"))
-    assert len(refs) >= 20            # the guide names real code
+    assert len(refs) >= 20  # the guide names real code
     missing = [r for r in refs if not resolves(r)]
     assert missing == []
+
 
 def test_a_removed_name_is_caught():
     assert not resolves("figo.canvas.checks.FIGURE_CHECKS")
     assert not resolves("figo/planner/runtime.py")
     assert resolves("figo.canvas.checks.SCENE_CHECKS")
     assert resolves("figo/planner/pi.py")
+
 
 def test_both_copies_name_the_same_code():
     en, zh = (set(references(g.read_text(encoding="utf-8"))) for g in GUIDES)
@@ -109,9 +112,10 @@ Expected: PASS.
 
 ```python
 def test_every_registered_check_runs_somewhere():
-    import_all_figo_modules()          # pkgutil.walk_packages over figo; a module whose optional import fails is skipped
+    import_all_figo_modules()  # pkgutil.walk_packages over figo; a module whose optional import fails is skipped
     run = set(SCENE_CHECKS) | set(RECONSTRUCTION_CHECKS) | {"blueprint_regions"}
     assert sorted(set(CHECKS) - run) == []
+
 
 def test_an_unlisted_check_is_caught(monkeypatch):
     monkeypatch.setitem(CHECKS, "never_run", ("layout", lambda scene, ctx: ()))
@@ -191,7 +195,9 @@ Run `lint-imports` until it passes with the fewest exceptions; record each excep
 
 ```python
 def test_the_dev_container_builds_the_full_image():
-    config = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text(encoding="utf-8"))
+    config = json.loads(
+        (ROOT / ".devcontainer/devcontainer.json").read_text(encoding="utf-8")
+    )
     assert config["build"]["dockerfile"] == "../Dockerfile"
     assert config["build"]["target"] == "full"
     assert config["build"]["target"] in _stages()

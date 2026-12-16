@@ -53,7 +53,7 @@ poster = ["segno>=1.6"]
 # `figo web`: the local server that runs the figure flow from a browser.
 web = ["fastapi>=0.110", "uvicorn>=0.27"]
 test = ["pytest>=8", "pytest-timeout>=2.3", "pytest-cov>=6", "pytest-xdist>=3.6"]
-dev = ["figo[test]", "ruff>=0.6", "pre-commit>=3.7", "pyright[nodejs]>=1.1.414", "poethepoet>=0.37"]
+dev = ["figo[test]", "ruff>=0.6", "pre-commit>=3.7", "pyright[nodejs]>=1.1.414", "poethepoet>=0.37", "import-linter>=2.3"]
 all = ["figo[render,pdf,latex,blueprint,library,poster,web]"]
 
 [project.urls]
@@ -183,7 +183,7 @@ exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
 PARALLEL = "-n auto --maxprocesses 4"
 
 [tool.poe.tasks]
-lint = { sequence = ["ruff check .", "ruff format --check ."], default_item_type = "cmd", help = "ruff lint and format check" }
+lint = { sequence = ["ruff check .", "ruff format --check .", "lint-imports"], default_item_type = "cmd", help = "ruff lint and format check, and the package layers" }
 format = { sequence = ["ruff check --fix .", "ruff format ."], default_item_type = "cmd", help = "apply ruff fixes and formatting" }
 typecheck = { cmd = "pyright", help = "pyright on figo/" }
 test = { cmd = "pytest tests/unit_tests $PARALLEL", help = "offline unit tests" }
@@ -197,3 +197,35 @@ check = { sequence = ["lint", "typecheck", "core", "test", "e2e", "pi"], help = 
 help = "unit and end-to-end tests with line and branch coverage of figo/"
 # pytest-cov combines the subprocesses' data itself.
 cmd = "pytest tests/unit_tests tests/e2e_tests $PARALLEL --cov --cov-report=term --cov-report=xml"
+
+# Package layers, top to bottom: a layer may import those below it, never
+# above (`poe lint` runs lint-imports; tests/unit_tests/test_layers.py too).
+# Layers joined by `:` import each other and share a level; docs/extending.md
+# ("Layers") says why each pair does.
+[tool.importlinter]
+root_package = "figo"
+
+[[tool.importlinter.contracts]]
+name = "Package layers"
+type = "layers"
+layers = [
+    "figo.cli",
+    "figo.web",
+    "figo.edit | figo.poster",
+    "figo.vector",
+    "figo.figure",
+    "figo.library",
+    "figo.assets",
+    "figo.skills | figo.sources",
+    "figo.planner : figo.session : figo.tools",
+    "figo.ask",
+    "figo.canvas : figo.ocr",
+    "figo.fonts | figo.imagegen | figo.judge | figo.prompt",
+    "figo.utils",
+]
+
+[[tool.importlinter.contracts]]
+name = "The figure task stands on its own"
+type = "forbidden"
+source_modules = ["figo.figure"]
+forbidden_modules = ["figo.vector", "figo.edit", "figo.poster"]
