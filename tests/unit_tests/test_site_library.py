@@ -50,6 +50,28 @@ def test_clean_title_unwraps_latex_and_leaves_plain_titles() -> None:
     assert clean("A plain title") == "A plain title"
 
 
+def test_clean_text_turns_latex_markup_into_plain_text() -> None:
+    clean = _load().clean_text
+    assert clean(r"\textbf{Left: the encoder.} We use $\mathcal{L}_{dis}$.") == (
+        "Left: the encoder. We use L_{dis}."
+    )
+    assert clean(r"see Fig.~\ref{fig:a} and \cite{x}") == "see Fig. and"
+    assert clean("plain text") == "plain text"
+
+
+def test_the_analysis_loses_its_markdown_bold_markers() -> None:
+    to_record = _load().to_record
+    record = to_record(_entry(analysis="**Composition**: a wide figure."), "s", (1, 1))
+    assert record["analysis"] == "Composition: a wide figure."
+
+
+def test_a_caption_with_latex_is_cleaned_in_the_record() -> None:
+    to_record = _load().to_record
+    record = to_record(_entry(caption=r"\textbf{Overview.} The model."), "s", (1, 1))
+    assert record["caption"] == "Overview. The model."
+    assert record["subtitle"] == "Overview."
+
+
 def test_an_arxiv_id_title_gets_the_first_caption_sentence_as_subtitle() -> None:
     record = _load().to_record(
         _entry(paper="arXiv:2404.18033"), "figo-ref__iclr-1", (480, 200)

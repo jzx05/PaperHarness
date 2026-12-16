@@ -23,11 +23,26 @@ LARGE_WIDTH = 1400
 WEBP_QUALITY = 80
 
 
+def clean_text(text: str) -> str:
+    """Captions come from LaTeX: ``\\textbf{Left: x.} We use $\\mathcal{L}$`` -> ``Left: x. We use L``."""
+    text = re.sub(r"\\(?:cite|citep|citet|ref|cref|Cref|label)\*?\{[^{}]*\}", "", text)
+    text = text.replace("~", " ").replace("$", "")
+    # Unwrap \cmd{...} from the inside out, so nested commands lose their wrappers too.
+    previous = None
+    while previous != text:
+        previous = text
+        text = re.sub(r"\\[A-Za-z]+\*?\{([^{}]*)\}", r"\1", text)
+    text = re.sub(r"\\[A-Za-z]+\*?", "", text).replace("\\", "")
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
 def clean_title(title: str) -> str:
     """Titles in the library carry LaTeX: ``$\\mathcal{X}^2$-DFD`` -> ``X^2-DFD``."""
-    title = title.replace("$", "")
-    title = re.sub(r"\\[A-Za-z]+\{([^{}]*)\}", r"\1", title)
-    return title.replace("\\", "")
+    return clean_text(title)
+
+
+def _strip_markdown_bold(text: str) -> str:
+    return re.sub(r"\*\*([^*]+)\*\*", r"\1", text)
 
 
 def _first_sentence(caption: str) -> str:
@@ -39,7 +54,7 @@ def _first_sentence(caption: str) -> str:
 def to_record(entry: dict, slug: str, size: tuple[int, int]) -> dict:
     """One library figure as the page reads it; ``size`` is the thumbnail's."""
     origin = entry.get("origin") or {}
-    caption = (entry.get("caption") or "").strip()
+    caption = clean_text(entry.get("caption") or "")
     structure = entry["structure"]
     return {
         "id": entry["id"],
@@ -53,7 +68,7 @@ def to_record(entry: dict, slug: str, size: tuple[int, int]) -> dict:
             f"https://arxiv.org/abs/{origin['arxiv']}" if origin.get("arxiv") else None
         ),
         "caption": caption,
-        "analysis": (entry.get("analysis") or "").strip(),
+        "analysis": _strip_markdown_bold((entry.get("analysis") or "").strip()),
         "thumb": f"img/library/thumbs/{slug}.webp",
         "large": f"img/library/large/{slug}.webp",
         "w": size[0],
