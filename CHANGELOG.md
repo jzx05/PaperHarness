@@ -27,3 +27,16 @@ The first public release.
 - Engineering: ruff and pyright in CI, a test of the core without its
   extras, branch coverage with a floor, pre-commit hooks with a secret scan,
   Dependabot, and this release workflow.
+- A README built around one real run: the CoPDT blueprint, its three
+  candidates, and a replay of `figo web` playing the run back
+  (`examples/scripts/readme_replay/`, assets in `docs/assets/showcase/`).
+- Two Docker targets, `blueprint` (no TeX) and `full` (TeX for formulas). A
+  version tag pushes both to GitHub's container registry as
+  `ghcr.io/<owner>/figo:<version>` and `:latest`, and `:<version>-full` and
+  `:latest-full`; CI builds both on every change and reports their sizes.
+
+### Changed
+
+- The formula fonts that `texlive-fonts-extra` (1.7 GB) supplied (STIX Two,
+  New Computer Modern, Libertinus) come from `docker/formula-fonts.tsv`, a
+  manifest pinned by SHA-256, installed by `docker/formula-fonts.sh`.

@@ -1,9 +1,18 @@
-# figo's development environment, at the versions its author runs.
+# figo's environment, at the versions its author runs, in two targets:
 #
-#   docker build -t figo .
-#   (behind a proxy: docker build --network host --build-arg HTTPS_PROXY=http://host:port -t figo .)
+#   blueprint  /figo-paper from paper to chosen blueprint, figo web, and the
+#              SVG reconstruction without formulas. No TeX.
+#   full       blueprint plus TeX for formulas (XeLaTeX, dvisvgm, the formula
+#              fonts). The last stage, so a plain `docker build .` builds it.
+#
+#   docker build --target blueprint -t figo .
+#   docker build -t figo:full .
+#   (behind a proxy: add --network host --build-arg HTTPS_PROXY=http://host:port)
 #   docker run -it --rm -v "$PWD":/work figo            # a shell in the checkout
 #   docker run -it --rm -v "$PWD":/work figo pi         # pi with the figo extension
+#
+# Released images: ghcr.io/<owner>/figo:<version> (blueprint) and
+# :<version>-full, pushed by .github/workflows/release.yml on a version tag.
 #
 # The checkout is mounted at /work, so edits on the host take effect at once:
 # figo is installed in editable mode from /work. Keys stay out of the image:
@@ -18,18 +27,12 @@
 FROM node:24-bookworm-slim AS node
 FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
 
-FROM python:3.14-slim-bookworm
+FROM python:3.14-slim-bookworm AS blueprint
 
-# Formulas need XeLaTeX and dvisvgm; Liberation fonts back the blueprint's
-# Arial metrics; git lets figo record the commit a run used.
+# Liberation fonts back the blueprint's Arial metrics; git lets figo record
+# the commit a run used; libatomic is for Node (pi, and Playwright's driver).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation git ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-# Formulas set in TeX Gyre (its text and math faces, which texlive-xetex
-# lacks), and libatomic for Node (pi, and Playwright's driver). Their own
-# layer, so the large TeX layer above stays cached.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        tex-gyre fonts-texgyre fonts-texgyre-math libatomic1 \
+        fonts-liberation git ca-certificates libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=uv /uv /uvx /usr/local/bin/
@@ -61,3 +64,16 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --all-extras \
     && pi install /work/pi
 
 CMD ["bash"]
+
+FROM blueprint AS full
+
+# Formulas: XeLaTeX and dvisvgm, with TeX Gyre's text and math faces (which
+# texlive-xetex lacks). Latin Modern comes with texlive-xetex; curl and
+# xz-utils fetch and unpack the fonts below.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        texlive-xetex dvisvgm tex-gyre fonts-texgyre fonts-texgyre-math curl xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+# The other formula font sets (STIX Two, New Computer Modern, Libertinus),
+# pinned and checked by SHA-256, in place of texlive-fonts-extra (1.7 GB).
+# /usr/local/share/texmf is Debian's TEXMFLOCAL.
+RUN /work/docker/formula-fonts.sh /usr/local/share/texmf

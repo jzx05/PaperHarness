@@ -72,8 +72,13 @@ set = "tex-gyre-termes"
 公式是可选功能。没有 TeX Live 时图里就没有公式，其余照常；`place_formulas` 返回 `place_failed`。
 
 ```bash
-sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
+sudo apt install texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre fonts-texgyre-math
+docker/formula-fonts.sh ~/texmf     # STIX Two、New Computer Modern、Libertinus
 ```
+
+apt 包管 Liberation Sans、Latin Modern 和 TeX Gyre Termes 三套。另外三套的字体文件来自 `docker/formula-fonts.tsv`：一份 TeX Live 2024 归档的清单，每个归档都钉了 SHA-256。`docker/formula-fonts.sh` 逐个下载、校验，只把清单里列出的字体拷进 TEXMF 目录（单个用户用 `~/texmf`，完整版 Docker 镜像用 `/usr/local/share/texmf`）。它取代了 `texlive-fonts-extra`：那个包为这 15 个文件要装 1.7 GB。`tests/unit_tests/figo/fonts/test_formula_fonts.py` 检查每套字体用到的每个字面都由 apt 或这份清单装上。
+
+`blueprint` 版 Docker 镜像不带 TeX：规格里有公式时，会要求把这些标签写成纯文本，理由里点明缺的是 XeLaTeX。`full` 版镜像上面的都有。
 
 ## 门槛
 
@@ -86,7 +91,7 @@ sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
 | 现象 | 处理 |
 |---|---|
 | `xelatex not found`、`dvisvgm not found` | 装上面的包 |
-| `fontspec Error: The font "..." cannot be found` | 缺字体：`fonts-liberation`，或 `texlive-fonts-extra` |
+| `fontspec Error: The font "..." cannot be found` | 缺字体：`fonts-liberation`，或运行 `docker/formula-fonts.sh ~/texmf`（它装哪些字面见 `docker/formula-fonts.tsv`） |
 | `XeLaTeX failed: ! Undefined control sequence. l.9 $\unknown` | 公式写错了。报错只给 TeX 的第一条错误和它指向的那一行，fontspec 的字体特性警告已经略掉 |
 
 ## 限制

@@ -140,8 +140,22 @@ Formulas are optional. Without TeX Live a figure simply has none and
 everything else runs; `place_formulas` returns `place_failed`.
 
 ```bash
-sudo apt install texlive-xetex texlive-fonts-extra dvisvgm fonts-liberation
+sudo apt install texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre fonts-texgyre-math
+docker/formula-fonts.sh ~/texmf     # STIX Two, New Computer Modern, Libertinus
 ```
+
+The apt packages cover the Liberation Sans, Latin Modern, and TeX Gyre Termes
+sets. The other three sets' fonts come from `docker/formula-fonts.tsv`, a
+manifest of TeX Live 2024 archives pinned by SHA-256;
+`docker/formula-fonts.sh` downloads each, checks it, and copies only the
+listed fonts into a TEXMF tree (`~/texmf` for one user; the full Docker image
+uses `/usr/local/share/texmf`). This replaces `texlive-fonts-extra`, which
+installs 1.7 GB for these 15 files. `tests/unit_tests/figo/fonts/test_formula_fonts.py`
+checks that every face a set names is installed by apt or the manifest.
+
+The `blueprint` Docker image has no TeX: a spec with formulas there is asked
+to write those labels as plain text, and the reason names the missing
+XeLaTeX. The `full` image has everything above.
 
 ## The gate
 
@@ -159,7 +173,7 @@ written as text as usual.
 | Symptom | Fix |
 |---|---|
 | `xelatex not found`, `dvisvgm not found` | install the packages above |
-| `fontspec Error: The font "..." cannot be found` | a missing face: `fonts-liberation`, or `texlive-fonts-extra` |
+| `fontspec Error: The font "..." cannot be found` | a missing face: `fonts-liberation`, or run `docker/formula-fonts.sh ~/texmf` (the faces it installs are listed in `docker/formula-fonts.tsv`) |
 | `XeLaTeX failed: ! Undefined control sequence. l.9 $\unknown` | the formula is wrong. The error reports only TeX's first error and the line it points at; fontspec's font-feature warnings are dropped |
 
 ## Limits
