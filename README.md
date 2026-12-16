@@ -118,10 +118,13 @@ with Python, uv, Node, pi, Chromium, and the locked packages inside. None is
 published yet: they arrive with the first tagged release, so until then
 build the image yourself (3, below).
 
-| Image | For |
-|---|---|
-| `ghcr.io/jzx05/figo:latest` | `/figo-paper` up to the blueprint, `figo web`, and SVG without formulas |
-| `ghcr.io/jzx05/figo:latest-full` | everything, with TeX for formulas |
+| Image | For | Size |
+|---|---|---|
+| `ghcr.io/jzx05/figo:latest` | `/figo-paper` up to the blueprint, `figo web`, and SVG without formulas | 1097 MB |
+| `ghcr.io/jzx05/figo:latest-full` | everything, with TeX for formulas | 1335 MB |
+
+Sizes are on disk once pulled, as CI measured them on 2026-12-16; the
+download is compressed and smaller.
 
 ```bash
 docker pull ghcr.io/jzx05/figo:latest

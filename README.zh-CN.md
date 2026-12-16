@@ -89,10 +89,12 @@ docker/formula-fonts.sh ~/texmf             # 另外三套公式字体，按 SHA
 
 每次打版本标签发布，都会往 GitHub 的容器仓库推两个镜像，里面装好了 Python、uv、Node、pi、Chromium 和锁定版本的 Python 包。目前还没有发布：第一个版本标签之后才有，在那之前请自己构建（见下面第 3 步）。
 
-| 镜像 | 用途 |
-|---|---|
-| `ghcr.io/jzx05/figo:latest` | `/figo-paper` 到蓝本、`figo web`、不含公式的 SVG |
-| `ghcr.io/jzx05/figo:latest-full` | 全部功能，带公式用的 TeX |
+| 镜像 | 用途 | 体积 |
+|---|---|---|
+| `ghcr.io/jzx05/figo:latest` | `/figo-paper` 到蓝本、`figo web`、不含公式的 SVG | 1097 MB |
+| `ghcr.io/jzx05/figo:latest-full` | 全部功能，带公式用的 TeX | 1335 MB |
+
+体积是拉取后在磁盘上占的空间，由 CI 在 2026-12-16 测得；下载时经过压缩，会小一些。
 
 ```bash
 docker pull ghcr.io/jzx05/figo:latest
