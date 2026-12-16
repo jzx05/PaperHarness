@@ -51,7 +51,7 @@ candidates come in, and the pick is made on the board.
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/overview.svg" alt="Figo's pipeline: paper, spec, blueprint candidates, pick, SVG reconstruction, hard gate" width="100%">
+  <img src="docs/assets/overview.svg" alt="How Figo works: /figo-paper goes from the paper to a project, a frozen spec, image-model candidates, OCR screening, and the blueprint you pick; /figo-edit traces and measures it, compiles a first SVG, has a coding agent refine it behind a hard gate, and exports SVG, PDF, PNG, and draw.io" width="100%">
 </p>
 
 1. **`/figo-paper`** reads the paper once into a **project**, then an agent

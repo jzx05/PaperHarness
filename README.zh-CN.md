@@ -42,7 +42,7 @@
 ## 工作原理
 
 <p align="center">
-  <img src="docs/assets/overview.svg" alt="Figo 的流程：论文、规格、蓝本候选、选图、SVG 重建、硬门槛" width="100%">
+  <img src="docs/assets/overview.svg" alt="Figo 的工作原理：/figo-paper 从论文到项目、冻结的规格、生图候选、OCR 筛查和你挑的蓝本；/figo-edit 描摹并测量蓝本，编译出初版 SVG，由 coding agent 在硬门槛把关下精修，导出 SVG、PDF、PNG 和 draw.io" width="100%">
 </p>
 
 1. **`/figo-paper`** 把论文读取一次存成**项目**，再由 agent 写出**图规格**：组件、关系、分组、阅读方向和宽高比，每项都标明在论文里的出处。规格提交后冻结。
