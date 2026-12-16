@@ -197,6 +197,20 @@ def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
     assert abs(surface.content[0] / surface.content[1] - size[0] / size[1]) < 0.02
 
 
+@pytest.mark.parametrize(
+    ("size", "canvas"),
+    [((1920, 912), (2048, 1024)), ((800, 400), (2048, 1024)), ((1000, 1000), (2048, 2048)),
+     ((1600, 900), (2048, 1152)), ((900, 1600), (1152, 2048)), ((1500, 1000), (1536, 1024)),
+     ((3000, 500), (2048, 1024)), ((120, 90), (1536, 1024))],
+)  # fmt: skip
+def test_the_gpt_image_canvas_pads_to_its_closest_listed_size(size, canvas) -> None:
+    # A relay takes only listed sizes ("1920x912" came back HTTP 400), so the
+    # original is padded to the closest one, as for Gemini, not cut to its own.
+    surface = paste.canvas_for(*size, "openai")
+    assert (surface.width, surface.height) == canvas
+    assert (surface.width, surface.height) in paste.OPENAI_CANVASES
+
+
 @pytest.mark.parametrize("size", [(800, 400), (1919, 899), (3000, 500), (500, 900)])
 def test_the_gemini_canvas_pads_to_its_closest_ratio(size) -> None:
     surface = paste.canvas_for(size[0], size[1], "gemini")
@@ -310,11 +324,11 @@ def test_a_round_keeps_what_it_sent_and_its_attempt(tmp_path) -> None:
     assert (sent / "prompt.txt").read_text(encoding="utf-8") == revise.compose_prompt(
         PLAN
     )
-    # 800 x 400 is scaled to 1152 x 576 for the API, so the canvas is kept too.
+    # 800 x 400 is scaled to the listed 2048 x 1024 for the API, so the canvas is kept too.
     assert (sent / "canvas-openai.png").is_file() and not (sent / "mask.png").exists()
     assert len(requests) == 1
     body = requests[0].content
-    assert b'name="mask"' not in body and b"1152x576" in body
+    assert b'name="mask"' not in body and b"2048x1024" in body
     (attempt,) = RoundRecord(tmp_path).data["attempts"]
     assert attempt["image"] == "1.png" and attempt["raw"] == "1-raw.png"
     assert attempt["model"] == "gpt-image-test" and attempt["findings"] == []
