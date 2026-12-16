@@ -447,6 +447,18 @@ def test_a_confirmed_round_that_drew_nothing_is_offered_again(pack) -> None:
     assert pack.unfinished_round() is None
 
 
+def test_a_round_recorded_before_versions_were_kept_is_offered(pack) -> None:
+    # Packs from before rounds named their version: with no edit kept before
+    # it, the round can only have edited the original.
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
+                Planner(PLAN), transport=down())  # fmt: skip
+    del pack.rounds[-1]["version"]
+    pack.save()
+    assert pack.unfinished_round() == pack.root / "rounds" / "1"
+    pack.rounds.insert(0, {"folder": "rounds/0", "status": "kept", "request": "x"})
+    assert pack.unfinished_round() is None
+
+
 def test_a_dropped_round_is_not_offered_again(pack) -> None:
     session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
                 Planner(PLAN), transport=down())  # fmt: skip

@@ -174,12 +174,16 @@ class EditPack:
         That is a round that ended ``failed`` with no attempt holding an image
         (the image model never answered), whose ``plan.json`` is still the one
         the user confirmed, and whose version is still the latest: after an
-        undo or a kept edit, its regions would point at another image.
+        undo or a kept edit, its regions would point at another image. A round
+        recorded before rounds named their version counts as an edit of the
+        original only while no edit was ever kept.
         """
         if not self.rounds:
             return None
         last = self.rounds[-1]
-        if last.get("status") != "failed" or last.get("version") != self.version:
+        never_kept = not any(r.get("status") == "kept" for r in self.rounds)
+        version = last.get("version", 0 if never_kept else None)
+        if last.get("status") != "failed" or version != self.version:
             return None
         folder = self.root / last["folder"]
         plan = folder / "plan.json"
