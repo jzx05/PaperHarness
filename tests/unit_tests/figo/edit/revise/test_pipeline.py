@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -118,7 +119,9 @@ class Consult:
         self.problem = problem
         self.prompts: list[str] = []
 
-    def __call__(self, prompt: str, files: dict[str, bytes]) -> str:
+    def __call__(
+        self, prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+    ) -> str:
         assert set(files) == {"before.png", "after.png"}
         self.prompts.append(prompt)
         return json.dumps({"changes": [
@@ -151,17 +154,24 @@ class Planner:
         self.plans = list(plans)
         self.requests: list[tuple[str, list[str], Path | None, str]] = []
 
-    def __call__(self, folder, request, history, image=None, failed=""):
+    def __call__(
+        self,
+        round_dir: Path,
+        request: str,
+        history: Sequence[str],
+        image: Path | None = None,
+        failed: str = "",
+    ) -> Plan | None:
         self.requests.append((request, list(history), image, failed))
         plan = self.plans.pop(0)
         if plan is not None:
             # What the real plan session leaves: plan.json, confirmed as it is.
             written = plan.model_copy(update={"request": request})
-            (folder / "plan.json").write_text(
+            (round_dir / "plan.json").write_text(
                 written.model_dump_json(), encoding="utf-8"
             )
-            digest = sha256((folder / "plan.json").read_bytes())
-            RoundRecord(folder).add(
+            digest = sha256((round_dir / "plan.json").read_bytes())
+            RoundRecord(round_dir).add(
                 "confirmations", {"answer": "yes", "plan_sha256": digest}
             )
         return plan
@@ -190,8 +200,8 @@ def pack(tmp_path) -> EditPack:
 
 
 @pytest.mark.parametrize("size", [(800, 400), (4000, 3000), (3000, 500), (120, 90)])
-def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
-    surface = paste.canvas_for(*size, "openai")
+def test_the_canvas_follows_the_gpt_image_size_rules(size: tuple[int, int]) -> None:
+    surface = paste.canvas_for(size[0], size[1], "openai")
     assert surface.width % 16 == 0 and surface.height % 16 == 0
     assert OPENAI_MIN_PIXELS <= surface.width * surface.height <= OPENAI_MAX_PIXELS
     assert max(surface.width, surface.height) <= 3 * min(surface.width, surface.height)
@@ -206,10 +216,12 @@ def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
      ((1600, 900), (2048, 1152)), ((900, 1600), (1152, 2048)), ((1500, 1000), (1536, 1024)),
      ((3000, 500), (2048, 1024)), ((120, 90), (1536, 1024))],
 )  # fmt: skip
-def test_the_gpt_image_canvas_pads_to_its_closest_listed_size(size, canvas) -> None:
+def test_the_gpt_image_canvas_pads_to_its_closest_listed_size(
+    size: tuple[int, int], canvas: tuple[int, int]
+) -> None:
     # A relay takes only listed sizes ("1920x912" came back HTTP 400), so the
     # original is padded to the closest one, as for Gemini, not cut to its own.
-    surface = paste.canvas_for(*size, "openai")
+    surface = paste.canvas_for(size[0], size[1], "openai")
     assert (surface.width, surface.height) == canvas
     assert (surface.width, surface.height) in paste.OPENAI_CANVASES
 
@@ -285,7 +297,12 @@ def test_the_judge_answers_change_by_change() -> None:
     )
 
     def judge(answer: str) -> list[str]:
-        return [f.message for f in checks.judge(lambda p, f: answer, two, b"", b"")]
+        def consult(
+            prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+        ) -> str:
+            return answer
+
+        return [f.message for f in checks.judge(consult, two, b"", b"")]
 
     done = {"id": "c1", "done": True, "problem": ""}
     assert judge(json.dumps({"changes": [done, {**done, "id": "c2"}]})) == []
@@ -321,6 +338,7 @@ def test_a_round_keeps_what_it_sent_and_its_attempt(tmp_path) -> None:
     edit = revise.draw(figure(), PLAN, [MODEL], Consult(), tmp_path,
                        transport=model(recolored, requests))  # fmt: skip
     assert edit.passed and edit.attempts == 1 and edit.image == tmp_path / "1.png"
+    assert edit.image is not None
     assert open_rgb(edit.image.read_bytes()).getpixel((400, 200)) == (153, 193, 243)
     # What the attempt sent is on disk; the request carried no mask and the canvas size.
     sent = tmp_path / "request"
@@ -343,7 +361,8 @@ def test_gemini_edits_on_its_own_canvas(tmp_path) -> None:
     edit = revise.draw(figure(), PLAN, [GEMINI], Consult(), tmp_path,
                        transport=model(recolored, requests))  # fmt: skip
     # Its answer, twice the canvas's size, is brought back to the original's pixels.
-    assert edit.passed and open_rgb(edit.image.read_bytes()).size == (800, 400)
+    assert edit.passed and edit.image is not None
+    assert open_rgb(edit.image.read_bytes()).size == (800, 400)
     assert open_rgb(edit.image.read_bytes()).getpixel((400, 200)) == (153, 193, 243)
     # 800 x 400 is 2:1, closest to 16:9, so it went padded to 800 x 450.
     (request,) = requests

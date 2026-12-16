@@ -153,17 +153,9 @@ known-first-party = ["figo"]
 convention = "google"
 
 [tool.pyright]
+# The tests and scripts too: a fake that does not match the interface it
+# stands in for hides a mismatch the product code would be refused for.
 include = ["figo", "tests", "examples"]
-# Two edit test files still pass loose fakes where figo's types are strict;
-# they change on another branch and are typed when it lands. Remove an entry
-# once its file checks clean; never add one to pass CI.
-exclude = [
-    "**/node_modules",
-    "**/__pycache__",
-    "**/.*",
-    "tests/unit_tests/figo/edit/revise/test_pipeline.py",
-    "tests/unit_tests/figo/edit/test_pipeline.py",
-]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 venvPath = "."

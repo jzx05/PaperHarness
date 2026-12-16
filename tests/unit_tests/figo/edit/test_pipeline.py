@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from figo.ask import Answer
 from figo.edit import pipeline as edit_flow
@@ -16,9 +17,13 @@ def _events() -> list[tuple[str, dict]]:
     return []
 
 
-def stand_in(root) -> SimpleNamespace:
-    """An edit pack with no file behind it: where it is, and its metadata."""
-    return SimpleNamespace(root=root, meta={}, save=lambda: None)
+def stand_in(root: Path) -> EditPack:
+    """A fresh edit pack on a small picture, its mode not chosen yet."""
+    picture = root / "figure.png"
+    picture.write_bytes(encode_png(Image.new("RGB", (80, 40), "white")))
+    pack = EditPack.create(picture, root / "packs")
+    assert "mode" not in pack.meta
+    return pack
 
 
 def test_reconstruct_announces_its_stage(monkeypatch, tmp_path) -> None:
