@@ -155,16 +155,18 @@ def test_preferences_are_one_hand_written_file(isolated_home: Path) -> None:
 def test_the_excluded_looks_name_a_finish_not_a_topic() -> None:
     from figo.figure.style import look_violations
 
-    asked = look_violations(
-        "soft drop shadows, a 3D block, a glowing card, "
-        "a curved arrow back to the planner, and rounded cards"
-    )
+    asked = look_violations("soft drop shadows, a 3D block, a glowing card")
     assert [item.split(" (")[0] for item in asked] == [
-        "a shadow", "a 3D block",
-        "a glossy or glowing finish", "a curved arrow", "rounded corners",
+        "a shadow", "a 3D block", "a glossy or glowing finish",
     ]  # fmt: skip
-    # A region's fill is the style's to decide.
-    assert look_violations("each stage sits in a pale tinted band") == []
+    # Fills, corners, and the arrows' course are the style's to decide.
+    assert (
+        look_violations(
+            "each stage sits in a pale tinted band; rounded cards with a soft "
+            "gradient fill; a curved arrow back to the planner"
+        )
+        == []
+    )
     # Content that shares a word with a look is not a look.
     assert (
         look_violations(

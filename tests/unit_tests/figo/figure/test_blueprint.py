@@ -268,9 +268,8 @@ def test_feedback_edits_a_candidate_and_redraw_draws_it_again(
     edit = fake_image_model[1]
     assert "make the arrows thinner" in edit["prompt"]
     assert [name for name, _ in edit["images"]] == ["c1.png"]
-    # c1 drew with the house shapes; an edit keeps whatever c1 has instead.
-    assert "square corners" in fake_image_model[0]["system"]
-    assert "square corners" not in edit["system"]
+    # An edit keeps c1's look: no default look comes on top of it.
+    assert edit["system"] == system_prompt(styled=True)
     # Then the redraw option drew the edit again from the same prompt and input.
     second = asker.questions[1]
     assert second.options[0].startswith("c1-e1:") and second.options[-1] == REDRAW

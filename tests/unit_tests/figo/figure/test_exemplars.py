@@ -10,7 +10,7 @@ import pytest
 
 from figo.canvas.geometry import BBox
 from figo.cli.main import main
-from figo.figure.blueprint import make_candidates, screen
+from figo.figure.blueprint import make_candidates, screen, system_prompt
 from figo.figure.exemplars import Induction, choose_references
 from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, load_spec
@@ -112,8 +112,8 @@ def test_a_trait_fewer_than_half_the_set_show_is_refused(make_pack, tmp_path) ->
     )
     shadow = {"finish": [_trait("soft drop shadows under the cards", PANELS[:3])]}
     assert "asks for a shadow" in refusal(contract=shadow)
-    curve = {"lines_and_text": [_trait("curved arrows for feedback", PANELS[:3])]}
-    assert "asks for a curved arrow" in refusal(contract=curve)
+    glossy = {"finish": [_trait("glossy module cards", PANELS[:3])]}
+    assert "asks for a glossy or glowing finish" in refusal(contract=glossy)
     assert "mixes structures" in refusal(ids=[*PANELS[:5], "a/loop"])
     assert "not in the library" in refusal(ids=[*PANELS[:5], "a/nope"])
     # Too few to share anything.
@@ -246,9 +246,9 @@ def test_a_picked_figure_without_look_sections_sends_its_picture_alone(
 def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
     make_pack, tmp_path, fake_image_model, isolated_home
 ) -> None:
-    """With a reference picked, its colors and shapes win: the standing palette
-    and the house shapes (square corners, right-angle arrows) stay out. With
-    none picked, both stay, as before."""
+    """With a reference picked, its colors win: the standing palette stays
+    out. With none picked, it stays, as before. Neither request fixes the
+    corners or the arrows' course, and neither gets the default look."""
     (isolated_home / "preferences").mkdir(exist_ok=True)
     (isolated_home / "preferences" / "preferences.md").write_text(
         "PALETTE\n- Fills: #CAD7E5 #FBDDBF", encoding="utf-8"
@@ -262,11 +262,9 @@ def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
     (call,) = fake_image_model
     assert "#CAD7E5" not in call["prompt"] and PREFERENCES_HEADING not in call["prompt"]
     assert "look of the attached figure" in call["prompt"]
-    assert (
-        "square corners" not in call["system"] and "never a curve" not in call["system"]
-    )
+    assert call["system"] == system_prompt(styled=True)
     assert "COMPOSITION" in call["system"]  # the rules every figure keeps
-    # No picture picked: the standing palette, the set's style, the house shapes.
+    # No picture picked: the standing palette and the set's style.
     none = make_pack(DEMO_SPEC)
     ExemplarTools(none, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
@@ -278,7 +276,7 @@ def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
     assert (
         "#CAD7E5" in call["prompt"] and "shared by 6 method figures" in call["prompt"]
     )
-    assert "square corners" in call["system"] and "never a curve" in call["system"]
+    assert call["system"] == system_prompt(styled=True)
 
 
 def test_screening_counts_text_the_spec_does_not_name() -> None:
@@ -454,7 +452,7 @@ def test_a_redraw_sends_the_reference_its_prompt_names(
     choose_blueprint(pack, spec, _settings(), Replies(1, 0))
     first, redraw = fake_image_model
     assert "look of the attached figure" in redraw["prompt"]
-    assert "square corners" not in redraw["system"]
+    assert redraw["system"] == first["system"]
     assert redraw["references"] == first["references"]
     assert [n for n, _ in redraw["references"]] == ["set-1-3.png"]
 
