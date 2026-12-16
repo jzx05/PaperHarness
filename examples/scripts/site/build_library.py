@@ -132,12 +132,7 @@ def build(library: Path, out: Path) -> int:
             source, out / f"img/library/thumbs/{slug}.webp", THUMB_WIDTH
         )
         items.append(to_record(entry, slug, size))
-    target = out / "data" / "library.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        json.dumps({"count": len(items), "items": items}, ensure_ascii=False, indent=1),
-        encoding="utf-8",
-    )
+    _write_index(out, "library", items)
     return len(items)
 
 
@@ -178,13 +173,32 @@ def build_posters(library: Path, out: Path) -> int:
             source, out / f"img/posters/thumbs/{slug}.webp", THUMB_WIDTH
         )
         items.append(to_poster_record(entry, slug, size))
-    target = out / "data" / "posters.json"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        json.dumps({"count": len(items), "items": items}, ensure_ascii=False, indent=1),
-        encoding="utf-8",
-    )
+    _write_index(out, "posters", items)
     return len(items)
+
+
+# What the grid needs to draw a card stays in the index; the long text goes beside it.
+LONG_TEXT = ("caption", "analysis")
+
+
+def _write_index(out: Path, name: str, items: list[dict]) -> None:
+    """Write ``data/<name>.json`` (the grid) and ``data/<name>-text.json`` (the text).
+
+    The grid file is what the page waits for, so it holds only what a card shows;
+    the caption and analysis, most of the bytes, load after it for search and the
+    dialog, keyed by figure id.
+    """
+    data = out / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    text = {item["id"]: {k: item.pop(k) for k in LONG_TEXT} for item in items}
+    index = {"count": len(items), "text": f"data/{name}-text.json", "items": items}
+    # Compact separators: these files are fetched by every visitor.
+    (data / f"{name}.json").write_text(
+        json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    (data / f"{name}-text.json").write_text(
+        json.dumps(text, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
 
 
 def main() -> None:
