@@ -8,6 +8,7 @@ newcomer following it would look for something that does not exist.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -45,3 +46,34 @@ def test_the_guide_still_resolves_them_as_missing() -> None:
     assert not resolves("figo.planner.base.Planner.from_context")
     assert not resolves("figo/planner/runtime.py")
     assert resolves("figo.planner.transcript.TranscriptWriter")
+
+
+#: A citation of a design.md section: "design.md §8", "design §18.3",
+#: "[design.md](design.md) §9".
+DESIGN_CITE = re.compile(
+    r"design(?:\.md)?(?:`{1,2}|\]\(design\.md\))?\s+§(\d+(?:\.\d+)?)"
+)
+
+
+def _design_sections() -> set[str]:
+    text = (ROOT / "docs" / "design.md").read_text(encoding="utf-8")
+    return set(re.findall(r"^#{2,3} (\d+(?:\.\d+)?)[. ]", text, flags=re.MULTILINE))
+
+
+def test_every_cited_design_section_exists() -> None:
+    """Code and docs cite design.md by section number; a renumbered or
+    removed section leaves the citation pointing at the wrong decision."""
+    sections = _design_sections()
+    files = [
+        *DOCS,
+        *(ROOT / "figo").rglob("*.py"),
+        *(ROOT / "figo").rglob("*.md"),
+        *(ROOT / "pi").glob("*/*.ts"),
+    ]
+    dangling = sorted(
+        f"{path.relative_to(ROOT)}: §{number}"
+        for path in files
+        for number in DESIGN_CITE.findall(path.read_text(encoding="utf-8"))
+        if number not in sections
+    )
+    assert len(sections) > 20 and dangling == []
