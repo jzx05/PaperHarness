@@ -22,7 +22,8 @@ trap 'rm -rf "$work"' EXIT
 grep -v '^#' "$manifest" | while IFS=$'\t' read -r url sha members; do
     [ -n "$url" ] || continue
     archive="$work/$(basename "$url")"
-    curl -fsSL --retry 3 -o "$archive" "$url"
+    # A stalled transfer gives up after 5 minutes instead of hanging the build.
+    curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$archive" "$url"
     echo "$sha  $archive" | sha256sum -c --quiet - || {
         echo "checksum mismatch for $url" >&2
         exit 1
@@ -35,4 +36,4 @@ grep -v '^#' "$manifest" | while IFS=$'\t' read -r url sha members; do
         cp "$work/$file" "$texmf/fonts/opentype/public/$family/"
     done
 done
-mktexlsr "$texmf" >/dev/null 2>&1
+mktexlsr "$texmf" >/dev/null

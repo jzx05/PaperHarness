@@ -37,7 +37,7 @@
 <p align="center">
   <img src="docs/assets/showcase/replay.gif" alt="figo web 回放这次 CoPDT 运行：各阶段、三张候选和最终选图" width="100%">
 </p>
-<p align="center"><sub>这是回放，不是现场录制：页面重放了这次运行的真实阶段、时间和候选（<code>examples/scripts/readme_replay/</code>）。</sub></p>
+<p align="center"><sub>这是回放，不是现场录制：页面重放了这次运行的真实阶段、时间和候选；最后的选图是为这份 README 做的（<code>examples/scripts/readme_replay/</code>）。</sub></p>
 
 ## 工作原理
 
@@ -74,6 +74,8 @@ cp figo/config.example.toml config.toml     # 填生图模型和看图模型的 
 .venv/bin/figo library pull                 # 范例库和海报库，约 1.1 GB
 ```
 
+库的数据集目前是私有的：`figo library pull` 要设 `MODELSCOPE_API_TOKEN`（或用 `--hub huggingface` 加 `HF_TOKEN`）。
+
 再装 pi 1.10.0，用 `pi install ./pi` 注册扩展（见 [docs/pi.zh-CN.md](docs/pi.zh-CN.md)）。跑 `/figo-paper` 到这里就够了。
 
 SVG 里的公式要用 TeX；没有 TeX 时，公式标签写成纯文字：
@@ -85,7 +87,7 @@ docker/formula-fonts.sh ~/texmf             # 另外三套公式字体，按 SHA
 
 ### 2. 拉取发布的镜像
 
-每次发布都往 GitHub 的容器仓库推两个镜像，里面装好了 Python、uv、Node、pi、Chromium 和锁定版本的 Python 包：
+每次打版本标签发布，都会往 GitHub 的容器仓库推两个镜像，里面装好了 Python、uv、Node、pi、Chromium 和锁定版本的 Python 包。目前还没有发布：第一个版本标签之后才有，在那之前请自己构建（见下面第 3 步）。
 
 | 镜像 | 用途 |
 |---|---|
@@ -145,9 +147,9 @@ docker build -t figo:full .                 # 带 TeX，也是默认目标
 
 | 文档 | 内容 |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 各部分怎么配合（英文） |
+| [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md) | 各部分怎么配合 |
 | [docs/design.zh-CN.md](docs/design.zh-CN.md) | 全部设计决策和理由 |
-| [docs/figo-paper-flow.md](docs/figo-paper-flow.md) | `/figo-paper` 一步一步怎么走 |
+| [docs/figo-paper-flow.zh-CN.md](docs/figo-paper-flow.zh-CN.md) | `/figo-paper` 一步一步怎么走 |
 | [docs/edit.zh-CN.md](docs/edit.zh-CN.md) | `/figo-edit`：改图，以及重建为 SVG |
 | [docs/web.zh-CN.md](docs/web.zh-CN.md) | 浏览器前端 `figo web` |
 | [docs/pi.zh-CN.md](docs/pi.zh-CN.md) | pi 扩展：安装、命令、协议 |

@@ -19,7 +19,8 @@ license, which sits beside it in this repository:
   (Bitstream Vera license). See figo/fonts/data/README.md.
 - Formula fonts the full Docker image downloads at build time
   (docker/formula-fonts.tsv, from TeX Live 2024's archive, each checked by
-  SHA-256; not stored in this repository): STIX Two 2.12 and Libertinus
+  SHA-256; not stored in this repository, but shipped in the full image):
+  STIX Two 2.12 and Libertinus
   7.051 (SIL Open Font License 1.1), New Computer Modern 7.0.1 (GUST Font
   License).
 - Icons (icons/): curated from Tabler, Material Design Icons, Fluent Emoji,

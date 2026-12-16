@@ -84,7 +84,12 @@ def page() -> Iterator:
 def test_the_replay_plays_the_showcase_run_on_the_board(page, live: tuple) -> None:
     live, finish = live
     page.goto(live.url)
-    # The side panel must not give the ending away before the pick.
+    # The side panel must not give the ending away before the pick: wait
+    # until it has drawn the figure's candidates tab, then look.
+    sync_api.expect(page.locator("#figure-title")).to_have_text("Method figure")
+    sync_api.expect(page.locator("#panel")).to_contain_text(
+        "No blueprint candidates yet"
+    )
     sync_api.expect(page.locator("#panel")).not_to_contain_text("chosen")
     sync_api.expect(page.locator("#board-timeline li")).to_have_count(
         len(RUN["stages"])

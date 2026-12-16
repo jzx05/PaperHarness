@@ -11,6 +11,9 @@ name: Release
 #   (bump __version__ in figo/__init__.py, move CHANGELOG's Unreleased items under
 #   the new version, commit)
 #   git tag v0.1.0 && git push origin v0.1.0
+#
+# A first push to ghcr.io makes a private package: after the first release,
+# set the figo package public in the repository's Packages settings.
 
 on:
   push:
@@ -76,6 +79,7 @@ jobs:
           context: .
           target: blueprint
           push: true
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ${{ steps.image.outputs.name }}:${{ steps.image.outputs.version }}
             ${{ steps.image.outputs.name }}:latest
@@ -86,6 +90,7 @@ jobs:
           context: .
           target: full
           push: true
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ${{ steps.image.outputs.name }}:${{ steps.image.outputs.version }}-full
             ${{ steps.image.outputs.name }}:latest-full
