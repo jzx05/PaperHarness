@@ -33,8 +33,14 @@ sys.path.insert(0, str(ROOT))
 ASSETS = ROOT / "docs" / "assets" / "showcase"
 FAKE = ROOT / "tests" / "unit_tests" / "figo" / "web" / "fake_pi.py"
 VIEWPORT = {"width": 1280, "height": 720}
-#: The GIF's width; frames are scaled down from the viewport.
-WIDTH = 960
+#: Screenshots at twice the CSS pixels, as a retina screen draws the page:
+#: the README shows the GIF at its column's full width (about 830 CSS px,
+#: 1660 device px), so a smaller GIF is blown up and its text blurs.
+SCALE = 2
+#: The GIF's width: about the README column's width on a retina screen.
+#: The full 2560 px screenshots run to 20 MB as a GIF; scaled down once from
+#: them, text stays sharp where a 1280 px capture blown up would blur.
+WIDTH = 1600
 #: One frame every FRAME_MS of page time.
 FRAME_MS = 250
 #: How long each step stays on screen, and the last frame's hold.
@@ -99,8 +105,11 @@ def record(out: Path) -> int:
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
-                page = browser.new_page(viewport=VIEWPORT)
-                page.emulate_media(color_scheme="light")
+                page = browser.new_page(viewport=VIEWPORT, device_scale_factor=SCALE)
+                # Reduced motion stops the page's drifting aurora and pulses
+                # (app.css): a moving background makes every frame differ
+                # everywhere, so no frame compresses and the GIF grows tenfold.
+                page.emulate_media(color_scheme="light", reduced_motion="reduce")
                 page.goto(url(settings))
                 page.locator("#board-timeline li").first.wait_for()
 
@@ -127,12 +136,30 @@ def record(out: Path) -> int:
                 browser.close()
         finally:
             stop()
+    # One palette for every frame, built from all of them (a mosaic of
+    # every frame scaled down), so no frame's colors are washed out. With a
+    # shared palette Pillow stores each frame as only the rectangle that
+    # changed (the ticking clock, a new candidate), not the whole picture.
+    # Identical frames merge into one longer frame.
     height = round(VIEWPORT["height"] * WIDTH / VIEWPORT["width"])
-    small = [f.resize((WIDTH, height), Image.Resampling.LANCZOS) for f in frames]
-    # One shared palette keeps the frames from flickering between palettes.
-    palette = small[-1].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
-    gif = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in small]
-    durations = [FRAME_MS] * (len(gif) - 1) + [HOLD_MS]
+    scaled = [f.resize((WIDTH, height), Image.Resampling.LANCZOS) for f in frames]
+    tile = (WIDTH // 4, height // 4)
+    mosaic = Image.new("RGB", (tile[0], tile[1] * len(scaled)))
+    for i, frame in enumerate(scaled):
+        mosaic.paste(frame.resize(tile, Image.Resampling.BOX), (0, i * tile[1]))
+    palette = mosaic.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+    gif: list[Image.Image] = []
+    durations: list[int] = []
+    kept: bytes | None = None
+    for frame in scaled:
+        raw = frame.tobytes()
+        if raw == kept:
+            durations[-1] += FRAME_MS
+            continue
+        kept = raw
+        gif.append(frame.quantize(palette=palette, dither=Image.Dither.NONE))
+        durations.append(FRAME_MS)
+    durations[-1] += HOLD_MS
     out.parent.mkdir(parents=True, exist_ok=True)
     gif[0].save(out, save_all=True, append_images=gif[1:], duration=durations,
                 loop=0, optimize=True)  # fmt: skip
