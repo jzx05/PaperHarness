@@ -23,16 +23,35 @@ LARGE_WIDTH = 1400
 WEBP_QUALITY = 80
 
 
+# Commands whose backslash the library lost inside math ("$mathcal{X}$"). Limited to
+# these names, and to text between dollar signs, so an English word before a brace stays.
+_LOST_BACKSLASH = re.compile(
+    r"(?<![\\A-Za-z])(mathcal|mathbf|mathrm|mathbb|mathit|texttt|textbf|textit|textsc|"
+    r"emph|boldsymbol)(?=\s*\{)"
+)
+
+
 def clean_text(text: str) -> str:
     """Captions come from LaTeX: ``\\textbf{Left: x.} We use $\\mathcal{L}$`` -> ``Left: x. We use L``."""
     text = re.sub(r"\\(?:cite|citep|citet|ref|cref|Cref|label)\*?\{[^{}]*\}", "", text)
+    text = re.sub(
+        r"\$([^$]*)\$", lambda m: _LOST_BACKSLASH.sub(r"\\\1", m.group(1)), text
+    )
     text = text.replace("~", " ").replace("$", "")
     # Unwrap \cmd{...} from the inside out, so nested commands lose their wrappers too.
     previous = None
     while previous != text:
         previous = text
-        text = re.sub(r"\\[A-Za-z]+\*?\{([^{}]*)\}", r"\1", text)
+        text = re.sub(r"\\[A-Za-z]+\*?\s*\{([^{}]*)\}", r"\1", text)
     text = re.sub(r"\\[A-Za-z]+\*?", "", text).replace("\\", "")
+    text = re.sub(r"([_^])\{([^{}\s]{1,12})\}", r"\1\2", text)  # "L_{dis}" -> "L_dis"
+    text = re.sub(
+        r"\b(?:red|blue|green|gray|orange|purple|cyan)\{([^{}]*)\}", r"\1", text
+    )
+    # Spaced-out math from a PDF reader ("X ^ { 2 }") -> "X^2".
+    text = re.sub(r"\s*([_^])\s*\{ ([^{}]*?) \}", r"\1\2", text)
+    # "{ H }" with a space after the brace is a symbol a PDF reader spaced out: drop the braces.
+    text = re.sub(r"\{ ([^{}]*?) \}", r"\1", text)
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
@@ -59,7 +78,9 @@ def to_record(entry: dict, slug: str, size: tuple[int, int]) -> dict:
     return {
         "id": entry["id"],
         "title": clean_title(entry["paper"]),
-        "subtitle": _first_sentence(caption) if caption else structure,
+        "subtitle": _first_sentence(caption)
+        if caption
+        else structure.replace("_", " "),
         "topics": list(entry["topics"]),
         "structure": structure,
         "source": origin.get("dataset", ""),

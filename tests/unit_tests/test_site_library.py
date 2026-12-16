@@ -53,7 +53,7 @@ def test_clean_title_unwraps_latex_and_leaves_plain_titles() -> None:
 def test_clean_text_turns_latex_markup_into_plain_text() -> None:
     clean = _load().clean_text
     assert clean(r"\textbf{Left: the encoder.} We use $\mathcal{L}_{dis}$.") == (
-        "Left: the encoder. We use L_{dis}."
+        "Left: the encoder. We use L_dis."
     )
     assert clean(r"see Fig.~\ref{fig:a} and \cite{x}") == "see Fig. and"
     assert clean("plain text") == "plain text"
@@ -82,7 +82,7 @@ def test_an_arxiv_id_title_gets_the_first_caption_sentence_as_subtitle() -> None
 
 def test_without_a_caption_the_subtitle_is_the_structure() -> None:
     record = _load().to_record(_entry(caption=""), "s", (480, 200))
-    assert record["subtitle"] == "stage_panels"
+    assert record["subtitle"] == "stage panels"
 
 
 def test_the_paper_link_comes_from_the_arxiv_id_when_there_is_one() -> None:
@@ -123,3 +123,34 @@ def test_build_writes_the_index_and_both_image_sizes(tmp_path: Path) -> None:
         assert (out / item["thumb"]).is_file() and (out / item["large"]).is_file()
     with Image.open(out / first["large"]) as large:
         assert large.width == 1000  # never enlarged past the source
+
+
+def test_clean_text_unwraps_commands_that_lost_their_backslash() -> None:
+    # The library has titles like "$mathcal{X}^2$-DFD" where the backslash is gone.
+    clean = _load().clean_text
+    assert clean("$mathcal{X}^2$-DFD and e$mathcal{X}$plainable") == (
+        "X^2-DFD and eXplainable"
+    )
+    assert clean("$texttt{STRCMP}$ Integrating priors") == "STRCMP Integrating priors"
+    # An English word that merely precedes a brace is left alone.
+    assert clean("the set {a, b} of items") == "the set {a, b} of items"
+
+
+def test_clean_text_unwraps_math_with_spaces_inside_the_braces() -> None:
+    clean = _load().clean_text
+    assert clean(r"for $\mathcal { X } ^ { 2 }$ -DFD") == "for X^2 -DFD"
+
+
+def test_clean_text_drops_the_braces_round_a_spaced_symbol() -> None:
+    clean = _load().clean_text
+    assert clean("the { C^3 M } framework and { H }^c o r e") == (
+        "the C^3 M framework and H^c o r e"
+    )
+    assert clean("the set {a, b} of items") == "the set {a, b} of items"
+
+
+def test_clean_text_unwraps_short_subscripts_and_colour_words() -> None:
+    clean = _load().clean_text
+    assert clean("loss L_{dis} and S_{s}") == "loss L_dis and S_s"
+    assert clean("In red{Stage 1}, we") == "In Stage 1, we"
+    assert clean("LaST_{0}: Latent") == "LaST_0: Latent"
