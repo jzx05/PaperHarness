@@ -30,9 +30,17 @@ def test_no_paper_text_is_committed() -> None:
     assert names <= {"run.json", "c1.jpg", "c2.jpg", "c3.jpg", "replay.gif"}
 
 
-def test_the_replay_gif_is_small_and_moves() -> None:
+def test_the_replay_gif_is_sharp_small_and_moves() -> None:
+    """Sharp on a retina screen: the README shows the GIF at its column's
+    width (about 830 CSS px), so it needs about twice that in pixels or its
+    text blurs. Small enough to load, and long enough to show the run."""
     path = ASSETS / "replay.gif"
     assert path.stat().st_size <= 5_000_000
     with Image.open(path) as im:
-        assert im.format == "GIF" and im.width == 960
-        assert getattr(im, "n_frames", 1) > 20
+        assert im.format == "GIF" and im.width >= 1600
+        frames = getattr(im, "n_frames", 1)
+        playing = 0
+        for i in range(frames):
+            im.seek(i)
+            playing += im.info.get("duration", 0)
+    assert frames > 20 and playing >= 10_000
