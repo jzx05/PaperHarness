@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Iterator
 from itertools import pairwise
@@ -1029,4 +1030,6 @@ def test_the_agents_python_in_a_phase_is_figos(tmp_path: Path, home: Path) -> No
     output = json.dumps(event["result"])
     assert event["isError"] is False, output
     assert "not-figos-python" not in output
-    assert str(ROOT / ".venv" / "bin" / "python") in output
+    # figo runs from the environment the tests run in: the checkout's .venv,
+    # or /opt/venv in the Docker image (UV_PROJECT_ENVIRONMENT).
+    assert str(Path(sys.executable).parent / "python") in output
