@@ -30,10 +30,11 @@ import re
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 
+from figo.utils.apis import Api, check_api
 from figo.utils.config import load_config
 from figo.utils.images import encode_png, open_rgb
 from figo.utils.logging import get_logger
@@ -80,9 +81,6 @@ GEMINI_ASPECTS = (
 #: How far (relative) two aspect ratios may differ and still count as one: a
 #: spec's 2.33 is 21:9, and a typed 1.78 is 16:9.
 ASPECT_TOLERANCE = 0.01
-
-Api = Literal["openai", "gemini"]
-
 
 #: An aspect ratio as text: ``2.4``, or width and height as ``16:9``,
 #: ``16/9``, ``1200x500``, or ``16×9``.
@@ -284,9 +282,7 @@ def parse_model(
     table: str = "image.models",
 ) -> ImageModel:
     where = f"[[{table}]] #{index + 1}"
-    api = str(entry.get("api", DEFAULT_API))
-    if api not in ("openai", "gemini"):
-        raise ValueError(f"{where}: api must be 'openai' or 'gemini', not {api!r}")
+    api = check_api(str(entry.get("api", DEFAULT_API)), where)
     for key in ("model", "base_url"):
         if not str(entry.get(key, "")).strip():
             raise ValueError(f"{where}: {key} is missing")

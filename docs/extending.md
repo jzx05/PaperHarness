@@ -64,10 +64,11 @@ returns plain findings without this registry.
 - **A model on an API Figo already speaks** (`openai` for gpt-image,
   `gemini`): configuration only. Add an `[[image.models]]` table to your
   `config.toml`; `figo/config.example.toml` shows the fields.
-- **A new provider:** add it to `figo.imagegen.Api`, accept it in
-  `figo.imagegen.parse_model`, write its request function beside the two in
-  `figo/imagegen.py`, and dispatch to it there. `figo.judge.Api` repeats the
-  same list for the vision judge. `/figo-edit` takes `openai` models only
+- **A new provider:** add its name to `figo.utils.apis.Api`, the one list
+  both the image models and the vision judge accept (`figo.utils.apis.check_api`
+  rejects any other). Then write its request function beside the two in
+  `figo/imagegen.py` and dispatch to it there, and likewise in
+  `figo/judge.py` if the judge should speak it. `/figo-edit` takes `openai` models only
   (`figo/edit/revise/models.py`). Test it in
   `tests/unit_tests/figo/test_imagegen.py` with a fake transport: no test
   reaches a paid service.

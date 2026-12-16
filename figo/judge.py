@@ -15,13 +15,13 @@ import base64
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 
+from figo.utils.apis import Api, check_api
 from figo.utils.config import load_config
 
-Api = Literal["openai", "gemini"]
 #: Temperature 1 and a long answer allowed: a reasoning model thinks before
 #: it answers. 32k rather than its 50k, which relays reject
 #: for some models.
@@ -87,11 +87,7 @@ class Judge:
         if not chosen:
             raise ValueError(f"no [[judges]] table has model = {model!r}")
         entry = chosen[0]
-        api = str(entry.get("api", "openai"))
-        if api not in ("openai", "gemini"):
-            raise ValueError(
-                f"[[judges]]: api must be 'openai' or 'gemini', not {api!r}"
-            )
+        api = check_api(str(entry.get("api", "openai")), "[[judges]]")
         for key in ("model", "base_url"):
             if not str(entry.get(key, "")).strip():
                 raise ValueError(f"[[judges]]: {key} is missing")
