@@ -1,4 +1,4 @@
-"""The fill loop's feedback (design §21.7): one round, and what the agent sees of it.
+"""The fill loop's feedback (design §18.7): one round, and what the agent sees of it.
 
 A round measures the fragments as they are when it starts, so the state it
 records is exactly what it measured even while the agent's writes land (pi

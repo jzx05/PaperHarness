@@ -90,11 +90,7 @@ def _judge() -> Check:
     from figo.judge import Judge, judge_tables
 
     config = load_config()
-    try:
-        configured = judge_tables(config)
-    except ValueError as exc:
-        return Check("judge", "fail", str(exc))
-    if not configured:
+    if not judge_tables(config):
         return Check(
             "judge",
             "warn",

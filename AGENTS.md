@@ -2,26 +2,22 @@
 
 Figo is an open-source (Apache-2.0), Linux-first tool that turns a paper (arXiv ID,
 LaTeX project, or PDF) or a clear idea into an editable SVG method figure,
-exported to PDF, PNG, and PPTX. An image model draws the blueprint the user
+exported to PDF, PNG, and draw.io. An image model draws the blueprint the user
 picks; a coding agent reproduces it as SVG; a fixed set of mature tools
 renders, measures, and checks; a hard gate on the final artifact decides
 success. The architecture follows Harness VLA (RPent) and borrows
 ResearchStudio-Reel's mechanisms.
 
-The project was repositioned on 2026-11-10. [docs/design.md](docs/design.md)
-records the decisions, and [docs/roadmap.md](docs/roadmap.md) the milestones
-(M0–M11). M0–M2.1 are done (foundation, core loop, clarification; the M2
-dashboard was deleted on 2026-11-20); M3 is partly done (LaTeX input); M3.5 (the image-model blueprint) and M4
-(style) are built and wait for a confirmed real run.
+[docs/design.md](docs/design.md) records the decisions and their reasons.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, testing, and
 commits. Use the implementation and its callers to verify behavior; report
 disagreements with documentation instead of assuming either is correct.
 
 ## Repository map
 
-- `figo/planner/`: planner registry and its two planners (`pi`, the default,
-  which runs figo as the pi extension's child process; the one planner
-  replay) and shared runtime helpers. See `docs/agents.md` and `docs/pi.md`.
+- `figo/planner/`: the one planner, `pi`, which runs figo as the pi
+  extension's child process, and shared runtime helpers. See
+  `docs/agents.md` and `docs/pi.md`.
 - `figo/tools/`: tool declarations, toolkit dispatch and
   observation, the gate's stop protocol, shared file tools and their path
   policy.
@@ -68,6 +64,9 @@ disagreements with documentation instead of assuming either is correct.
   pipeline); and `reconstruct/`, which redraws an image as SVG in a figure
   pack of its own with no spec, held to the original. Both stages' skills are
   in `figo/edit/skills/`.
+- `figo/poster/`: `/figo-poster`, a paper's poster: a frozen poster spec, a
+  template and style the user picks, an agent that fills the HTML, the browser
+  measuring slack, a hard gate, and the exports.
 - `figo/imagegen.py`: the image models (gpt-image and Gemini, set in
   `config.toml`) that draw the blueprint candidates; `figo/ocr.py`
   reads their text.
@@ -102,7 +101,7 @@ disagreements with documentation instead of assuming either is correct.
 - `tests/unit_tests/` and `tests/e2e_tests/` (offline; both use the browser);
   see [tests/README.md](tests/README.md).
 - `docs/`: design decisions, architecture, representation contract, agents,
-  retrieval, roadmap. Docs are written in English.
+  retrieval. Docs are written in English.
 - ResearchStudio-Reel's reference code is not kept; its upstream is
   <https://github.com/microsoft/ResearchStudio> (MIT). Agent skills live in
   `.agents/skills/` (pi) and `.claude/skills/` (Claude Code).
@@ -140,17 +139,15 @@ disagreements with documentation instead of assuming either is correct.
 - Secrets and data: never log, print, or persist API keys or relay tokens.
   Keys live only in `config.toml` and pi's `~/.pi/agent/models.json`, both
   outside git (`figo/config.example.toml` and `pi/models.example.json` are the
-  templates). Since 2026-11-22 the private repository carries the data a
-  collaborator needs: the exemplar library (`library/paper/`), favorites
-  (`preferences/`), the packs `.gitignore`
-  lists, and the locked environment (`uv.lock`, `docker/pi/`,
-  `Dockerfile`). The poster library (`library/poster/`), other packs, and
-  `cache/` stay out of git; the poster library travels in the Hugging Face
-  and ModelScope dataset. Before the
-  repository goes public (decided 2026-12-14), the third-party data moves to
-  Hugging Face and the public history carries none of it.
-- Write prose about current behavior and real constraints; mark planned
-  behavior with its milestone.
+  templates). The private repository carries the data a collaborator needs:
+  the exemplar library (`library/paper/`), favorites (`preferences/`), the
+  packs `.gitignore` lists, and the locked environment (`uv.lock`,
+  `docker/pi/`, `Dockerfile`). The poster library (`library/poster/`), other
+  packs, and `cache/` stay out of git; the poster library travels in the
+  Hugging Face and ModelScope dataset. Third-party data belongs in the
+  Hugging Face dataset, never in the public history.
+- Write prose about current behavior and real constraints; no dates,
+  milestones, or change history (git holds them).
 - Test observable behavior with offline unit tests; drive end-to-end flows
   with the replay planner in `tests/unit_tests/fake_planner.py`, and use
   `tests/e2e_tests` for browser-dependent behavior.
@@ -193,8 +190,8 @@ gate live inside its subpackage. Don't add a second name for a role: a
   coordinate systems, thresholds, and any branch
   whose reason is not obvious. Say why and what must hold; don't narrate
   what the code already says, and leave trivial code uncommented.
-- Workflow: commit once per milestone after the user confirms the demo (M1
-  goes to `main`); never push without asking.
+- Workflow: commit when the user asks, with exact file paths; never push
+  without asking.
 
 ## Task skills
 

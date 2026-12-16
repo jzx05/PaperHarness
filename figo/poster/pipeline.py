@@ -1,4 +1,4 @@
-"""The poster pipeline: from a paper to a filled, printed poster (design §21.3).
+"""The poster pipeline: from a paper to a filled, printed poster (design §18.3).
 
 Each stage leaves its outcome in the pack's ``pack.json``, so a resumed run
 goes on where the last one stopped:

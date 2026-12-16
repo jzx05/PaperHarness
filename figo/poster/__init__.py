@@ -1,4 +1,4 @@
-"""The poster task (M11, design §21). Ported in part from ResearchStudio-Reel's
+"""The poster task (design §18). Ported in part from ResearchStudio-Reel's
 paper2poster and paper2assets (MIT, github.com/microsoft/ResearchStudio),
 held to Figo's rules:
 the browser measures, findings name the card and the amount, and every

@@ -41,17 +41,6 @@ def test_without_a_judge_only_the_libraries_are_affected(isolated_home: Path) ->
     assert doctor._judge().level == "warn"
 
 
-def test_the_old_judge_key_fails_with_how_to_fix_it(isolated_home: Path) -> None:
-    config = isolated_home / "config.toml"
-    config.write_text(
-        config.read_text(encoding="utf-8")
-        + '\n[[eval.judges]]\napi = "openai"\nbase_url = "https://j/v1"\nmodel = "j"\n',
-        encoding="utf-8",
-    )
-    check = doctor._judge()
-    assert check.level == "fail" and "[[judges]]" in check.detail
-
-
 @pytest.mark.parametrize(("version", "level"), [("1.10.0", "ok"), ("1.6.0", "fail")])
 def test_pi_must_be_the_pinned_version(
     monkeypatch: pytest.MonkeyPatch, version: str, level: str

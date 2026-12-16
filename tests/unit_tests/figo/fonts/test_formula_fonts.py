@@ -1,8 +1,8 @@
 """The formula fonts the full image installs: every face a font set names is
 installed either by Debian's packages or by ``docker/formula-fonts.tsv``.
 
-The image dropped ``texlive-fonts-extra`` (1.7 GB) for a pinned manifest of
-the three families it supplied. A set that names a file nothing installs
+The image installs a pinned manifest of three font families instead of
+``texlive-fonts-extra`` (1.7 GB). A set that names a file nothing installs
 would only fail when a paid run typesets its first formula; this test fails
 first.
 """

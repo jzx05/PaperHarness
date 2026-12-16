@@ -1,7 +1,7 @@
 """A LaTeX project made plain: the main file, comments, includes, and the author's macros.
 
 Every case is a small synthetic project; the three real arXiv papers are exercised
-by hand (``docs/roadmap.md`` M3), since the tests never reach the network.
+by hand, since the tests never reach the network.
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ def test_includes_are_replaced_by_the_files_they_name(tmp_path: Path) -> None:
 
 
 def test_includegraphics_and_inputenc_are_not_includes(tmp_path: Path) -> None:
-    """Regression: ``\\include`` matched the front of ``\\includegraphics``."""
+    """``\\include`` does not match the front of ``\\includegraphics``."""
     root = _project(
         tmp_path,
         {

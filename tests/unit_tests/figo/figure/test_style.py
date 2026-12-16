@@ -1,4 +1,4 @@
-"""M4: style inputs of the image requests."""
+"""Style inputs of the image requests."""
 
 from __future__ import annotations
 
@@ -147,7 +147,7 @@ def test_preferences_are_one_hand_written_file(isolated_home: Path) -> None:
         "Palette: #BEA5CC #9BB2DE #99CBC1.\n", encoding="utf-8"
     )
     assert preferences_text() == "Palette: #BEA5CC #9BB2DE #99CBC1."
-    # A leftover note from the old two-file layout is not read.
+    # Only preferences.md is read, not another file in the folder.
     (folder / "note.md").write_text("Different hues.", encoding="utf-8")
     assert preferences_text() == "Palette: #BEA5CC #9BB2DE #99CBC1."
 

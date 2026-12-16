@@ -1,9 +1,8 @@
 """A planner that replays a fixed list of tool calls: the offline test double.
 
 The product has one planner, pi. Tests still need to drive agent phases with
-no model and no extension, so this file holds the replay the tests used to
-get from a ``scripted`` backend, plus :class:`FakeBridge`, the extension's
-side of the protocol. A script maps each phase to its steps::
+no model and no extension, so this file holds the replay, plus
+:class:`FakeBridge`, the extension's side of the protocol. A script maps each phase to its steps::
 
     {"draw": [{"tool": "render"}, {"tool": "finish", "args": {"status": "success"}}]}
 

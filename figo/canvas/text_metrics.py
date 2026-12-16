@@ -9,7 +9,7 @@ mask (a boolean array: which pixels are text) and the line's OCR text.
 The table is LiberationSans-Regular's (Arial's widths): per printable ASCII
 character, ``(advance, left bearing, right bearing)`` in thousandths of an em;
 the ink of a string runs from the first glyph's left bearing to the last
-glyph's right bearing. Read from the font file on 2026-11-17 and checked
+glyph's right bearing. Read from the font file and checked
 against a rendered string to within 1/1000 em. Kerning is ignored.
 """
 

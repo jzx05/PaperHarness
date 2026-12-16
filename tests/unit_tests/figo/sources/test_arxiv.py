@@ -268,7 +268,7 @@ def test_a_missing_paper_and_a_dropped_connection_are_arxiv_errors(
 def test_a_dropped_connection_is_tried_again_and_a_lasting_one_is_reported(
     tmp_path: Path,
 ) -> None:
-    """Regression: only 429 and 503 were retried, so one dropped handshake aborted a download."""
+    """A dropped handshake is retried like a 429 or 503, not fatal to the download."""
     drops = {"left": 2}
 
     def flaky(request: httpx.Request) -> httpx.Response:

@@ -142,7 +142,7 @@ class BriefToolkit(Toolkit):
 
     def _question_problems(self) -> list[str]:
         """The canvas, and the Method figure when there is a figo one to offer,
-        are the user's to choose (design §21.3 step 2)."""
+        are the user's to choose (design §18.3 step 2)."""
         if self.briefing is None:
             return []
         brief = self.briefing.brief

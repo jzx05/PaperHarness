@@ -1,4 +1,4 @@
-"""``figo poster``: the poster task (M11, design §21).
+"""``figo poster``: the poster task (design §18).
 
 ``figo poster new <paper>`` makes a poster pack for a paper (a PDF, an arXiv
 ID, a LaTeX project, or an existing paper project) and runs it: the brief

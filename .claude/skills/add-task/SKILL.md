@@ -34,7 +34,7 @@ shape in its own package.
    `figo/canvas/checks.py` and are listed in `FIGURE_CHECKS`; checks that
    need the figure pack belong in `vector/gate.py`, and the reconstruction's
    checks against the original in `edit/reconstruct/gate.py`. Every
-   check belongs to one of the five gate classes (docs/design.md §8). Keep
+   check belongs to one of the gate's kinds (docs/design.md §8). Keep
    findings specific: which object, and by how much.
 2. **Tools.** Methods decorated with `@tool` on an owner class, registered by
    the toolkit. Stateful tools (those that change the source) are followed by

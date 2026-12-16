@@ -63,8 +63,8 @@ class Action:
 def _packs() -> list[dict[str, str]]:
     """Figure packs, latest first; a project appears through its current figure.
 
-    New paper packs live under ``packs/paper/``; packs made before the task
-    folders existed stay directly under ``packs/`` and remain selectable.
+    Paper packs live under ``packs/paper/``; a standalone pack directly under
+    ``packs/`` is listed too.
     """
     roots = (packs_dir(), packs_dir("paper"))
     found: list[tuple[Path, dict[str, str]]] = []
@@ -156,13 +156,9 @@ def _stage(path: Path) -> str:
 def _judges() -> list[dict[str, str]]:
     from figo.judge import judge_tables
 
-    try:
-        tables = judge_tables(load_config())
-    except ValueError:
-        return []  # the old key: `figo doctor` and the command itself say so
     return [
         {"value": j["model"], "label": j["model"], "description": j.get("base_url", "")}
-        for j in tables
+        for j in judge_tables(load_config())
     ]
 
 

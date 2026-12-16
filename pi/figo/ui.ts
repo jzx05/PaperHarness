@@ -192,7 +192,7 @@ async function dialog(
 	const body = rest.join("\n\n").trim();
 	const reply = q.reply ?? "any";
 	// The picture picker shows the candidates itself; a transcript image strip
-	// would duplicate them. RPC and picture-less questions keep the old flow.
+	// would duplicate them. RPC and picture-less questions use the transcript strip.
 	const usePicker = ctx.mode === "tui" && q.images.length > 0 && q.options.length > 0 && reply !== "text";
 	if (options.notes !== false) {
 		if (body) note(pi, { title: head, markdown: body });

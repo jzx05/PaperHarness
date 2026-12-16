@@ -64,8 +64,7 @@ def register(commands: Any) -> None:
 
     export = commands.add_parser(
         "export",
-        help="write the delivered figure's exports again (PDF, PNG, draw.io), e.g. "
-        "for a pack delivered before an export existed",
+        help="write the delivered figure's exports again (PDF, PNG, draw.io)",
     )
     export.add_argument("pack", type=Path)
     export.set_defaults(handler=_export)

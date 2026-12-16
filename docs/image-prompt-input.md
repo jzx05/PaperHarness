@@ -1,27 +1,26 @@
 # The image model's complete input (a blueprint candidate)
 
-What the image model sees when a blueprint candidate goes out. Below is a complete input rebuilt by the current code on direction 1 of the real pack `packs/paper/test_6` (the model itself was not called), with the source of each piece of text marked layer by layer. It was reorganized once on 2026-11-29 after two rounds of grilling; the reasons and what changed are at the end, and the decisions are recorded in [design.md](design.md) §10.
+What the image model sees when a blueprint candidate goes out. Below is a complete input rebuilt by the current code from a real figure spec, direction 1, with the reference figure the user picked (the model itself was not called), with the source of each piece of text marked layer by layer. The decisions behind the layers are in [design.md](design.md) (the image prompt and the style).
 
 - Assembly code: `compose_prompt`, `system_prompt` and `_draw` in `figo/figure/blueprint.py`; `figo/figure/style.py`; `figo/figure/exemplars.py`; the request format is in `figo/imagegen.py`.
-- Example: model `gemini-3-pro-image`, direction 1 (`stage_panels`), 16:9. This pack has no sketch, no `--ref`, no favorited `*.png` at the root of `preferences/`, and no `--style` or `--style-preset`; `preferences.md` holds the Tableau 10 palette.
-- Difference from the new rules (this pack ran before the reorganization): the direction prompt is only 450 words, and today's `submit_spec` would reject it (15 components need at least 600 words).
+- Example: model `gemini-nano-banana-3`, direction 1 (`stage_panels`), 21:9. There is no sketch, no `--ref`, no favorited `*.png` at the root of `preferences/`, no `preferences.md`, and no `--style` or `--style-preset`; the user picked one figure from the direction's set of 5 as the reference.
 
 ## What one request contains
 
 | Part | Contents | Source |
 | --- | --- | --- |
 | System prompt | Content and structure rules; the default look unless a picture sets the look | `figo/figure/guides/image_system.md`, `image_look.md` |
-| User prompt | Direction prompt, style inputs, contract, guard, precedence (see below) | `compose_prompt` |
+| User prompt | Direction prompt, style inputs, the picked figure's look or the shared style, precedence (see below) | `compose_prompt` |
 | Input image | The sketch, or the parent candidate when editing; none in this example | `_sketch(pack)` |
-| Reference image | Style references (`--ref` or favorites, none here) plus the 1 reference image the user picked from this direction's 5 (picking none is allowed), long side scaled to 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
+| Reference images | Style references (`--ref`, else favorites; at most 3) plus the 1 figure the user picked from this direction's set (picking none is allowed), long side scaled to 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
 
 Gemini's request body (`_gemini`): `systemInstruction` carries the system prompt; `contents` holds one `user` message whose `parts` are, in order, the user prompt text, the input image, and the reference images (PNG, `inline_data`); `generationConfig` asks for an image and nothing else, with `aspectRatio` and `imageSize`.
 
-gpt-image (`_openai`) has no system-prompt field, so the system prompt is put in front of the user prompt with one blank line between them; with an input or reference image it goes through `/images/edits` (multipart, the `image` field repeated in the order input image, then reference images), and with no input image it first lays down a blank canvas and adds a sentence in front of the prompt: "The attached image is a blank white canvas ...".
+gpt-image (`_openai`) has no system-prompt field, so the system prompt is put in front of the user prompt with one blank line between them. A blueprint request always goes through `/images/edits` (multipart, the `image` field repeated in the order input image, then reference images); with no input image a blank white canvas goes first and the prompt opens with "The attached image is a blank white canvas ...", because the relay's model in front of the image endpoint reads a prompt that describes photos inside a figure as a request to edit a photo it was not given, and refuses it.
 
 ## The system prompt (verbatim)
 
-This example predates 2026-12-16 and shows no `DEFAULT LOOK` section. Today, whenever no picture sets the look (no figure picked from the library, no `--ref`, no favorite), the end of the system prompt also gets `figo/figure/guides/image_look.md`, which opens by deferring to the user's preferences and style and lets a shared style add only what it leaves open (the contract's Palette section is then not sent). Its look is soft and hand-lettered (a pastel palette with one warm accent, rounded modules with a light color wash, hatched rounded region frames, an informal label face; since 2026-12-16). Editing a candidate (the user gave feedback) does not add the default look; the parent candidate already has its own.
+`figo/figure/guides/image_system.md`:
 
 ```text
 You draw the method overview figure of a machine-learning paper, as an expert
@@ -101,117 +100,88 @@ ARROWS
   leave the arrow out.
 ```
 
-Since 2026-12-16 the system prompt fixes neither the typeface, nor flat fills, nor square corners and right-angle arrows (the `SHAPES` section, `image_shapes.md`, is deleted): a reference picture, the user's style, or the default look decides them. What it still excludes is drop shadows, glow, gloss, and 3D blocks.
+It fixes neither the typeface, nor flat fills, nor square corners and right-angle arrows: a reference picture, the user's style, or the default look decides them. What it excludes is drop shadows, glow, gloss, and 3D blocks.
+
+**The default look.** Whenever no picture sets the look (no figure picked from the library, no `--ref`, no favorite), `figo/figure/guides/image_look.md` is appended to the system prompt, and the contract's Palette section is not sent (one request carries one palette). The example above has a picked figure, so it is not appended; the text is:
+
+```text
+DEFAULT LOOK
+The look of this figure. Where the user's standing preferences or style say
+otherwise, follow them; a shared style in the brief adds only what this look
+leaves open, and its colors give way to these.
+- A soft pastel palette: pale blue, cream, peach, and lavender, with one
+  warm accent (a yellow or orange mark) for the key step or the output.
+  Dark navy outlines and near-black text.
+- Modules are rounded rectangles with a dark outline and a soft horizontal
+  wash from pale blue through cream to pale lavender or peach. Data cells
+  take the same pastels, one hue per field, repeated along a sequence.
+- Each region sits in a large rounded frame with a thin tinted outline and a
+  near-white interior with faint diagonal hatching. Its title is large, bold,
+  serif, centered along the top edge.
+- Component labels are short, in an informal, hand-lettered rounded face;
+  math symbols are serif italic.
+- Arrows are medium gray with straight solid shafts and small triangular
+  heads; the one path the method hinges on is thicker, in the pale accent.
+  Grouped items sit inside dashed gray rounded outlines.
+```
+
+It defers to the user's preferences and style where they speak, and lets a shared style add only what it leaves open. Editing a candidate (the user gave feedback) does not add it; the parent candidate already has its look.
 
 ## The user prompt (verbatim)
 
 `compose_prompt`'s output, with one blank line between the sections.
 
 ```text
-Draw a 16:9 method comparison for a printed width of 17.5 cm using a stage-panels layout. Three independent side-by-side panels read left to right: ‘Diffusion Policy’, ‘Our method’, ‘Equivariant Diffusion Policy’. Their processing flows downward, with comparable components aligned across columns. Give the middle panel a little more room. The immediate message is that our method changes the visual encoder while retaining the original standard diffusion backbone; the right baseline uses equivariant perception and denoising. These are alternative methods, so their panels have no interconnecting arrows.
+Stage panels, 21:9 at 17.5 cm printed width. Draw one D-RF neuron as a continuous left-to-right computation across two adjacent, equal-height panels with aligned tops. The reader should first see one waveform separating into parallel resonant processing lanes, then a cluster of candidate spikes reduced to isolated output ticks by a threshold computed across time. Give Dendritic input just under half the width and Spike generation the slightly wider remainder. Place those two titles at the tops of the respective regions. Use the quoted component names as the complete labeling of the pictures.
 
-In the left panel, place ‘Image observation’ at the top as a generic manipulation-image thumbnail. Below it draw ‘CNN vision encoder’, a compact encoder silhouette with a small bank of generic feature tiles inside. Below the encoder put ‘Diffusion backbone’, a network block holding a trajectory-and-noise motif. Place ‘Noisy action’ as a small side-input card next to the backbone, containing a disordered trajectory glyph. Finish below with ‘Noise-free action’, an orderly short trajectory or pose sequence. The baseline input and action drawings leave the camera configuration and action coordinate frame unspecified.
+Within Dendritic input put ‘Input 𝒯[t]’ halfway up the far left. Give it a short waveform about half the height of the resonator bank. Superpose quick ripples on slower broad excursions so one sequence visibly carries multiple frequencies. Deliver the entire waveform to each of three illustrative lanes under ‘Dendritic branches ωᵢ’. Stack the lanes at even intervals and let them occupy most of this panel’s height. Give the bank about half the panel width. In its left column sketch a slowly oscillating damped kernel, a moderately oscillating one and a faster one. Start each with a strong lobe and let subsequent alternating lobes diminish. Use identical horizontal spans to make their different periods immediately legible.
 
-In the middle panel, ‘Eye-in-hand image’ is a thumbnail card with a small camera attached to a gripper pictogram inside that card. Beneath it place ‘Equivariant CNN’, drawn with an ordered bank of orientation-sensitive feature tiles inside its encoder silhouette. Make these tiles the main visual explanation of symmetry-aware perception, without adding a separate feature box. Below sits ‘Diffusion backbone’, using the same shape and internal glyph as the left panel's ordinary backbone. Its side input ‘Noisy action (gripper frame)’ contains a disordered trajectory and a local coordinate triad attached to a gripper silhouette. The output ‘Noise-free action (gripper frame)’ below contains an orderly trajectory and the same gripper-anchored triad. The paired local references show that both actions use the gripper frame.
+Within that bank place ‘FFT convolution’ once across the response column. Each kernel works on the common input. Lead each kernel to its own full sequence of real responses beside it. These strips have the same duration but emphasize different oscillations of the input, with amplitude growing where the input matches that branch. Keep the response strips at least as wide as the kernels. At their right ends put three small individual weighting marks, one per response, under the single name ‘Branch weights 𝒞ᵢ’. Bring all three weighted paths together at ‘Soma H[t]’, just inside the panel boundary. Draw a single irregular summed waveform there, wider than a kernel thumbnail, with a cluster of peaks, a quiet interval and a later isolated peak.
 
-In the right panel, the top ‘Image observation’ card contains generic manipulation imagery. It feeds ‘Equivariant vision encoder’, whose schematic encoder contains orientation-sensitive tiles related to the middle encoder's motif. Beneath it draw ‘Equivariant diffusion backbone’, a network block with orientation-sensitive feature structure as well as the denoising motif. A ‘Noisy action’ side card with a disordered trajectory enters this backbone. A ‘Noise-free action’ card beneath it shows an orderly trajectory. Leave the baseline camera and action frame unspecified.
+In Spike generation fork this one waveform at the boundary. Carry the unchanged soma potential across the upper part directly to ‘Firing’ near the upper right. Below that direct path, begin ‘Preliminary spikes at Vₚᵣₑ’ near the left edge. Redraw the same waveform against a constant original level, with a short row of vertical event ticks aligned below the samples that exceed it. Include close neighbors in the early cluster and a distant final event. Give this miniature about a third of the panel width.
 
-In each panel, connect image to encoder, encoder to backbone, noisy action to backbone, and backbone to noise-free action. Keep these as separate observation-conditioning and noisy-action inputs to the backbone. The image card in the middle is the sole observation input. Treat the three trajectory outputs as essential endpoints of denoising, with no extra execution stage. Frame Averaging, proprioception, transformation proofs, performance claims, and training details remain in the caption or paper.
+Directly below the preliminary train, devote the broadest detailed area to ‘Causal Conv1d’. Keep the event locations in register. Show two copies of the same short row of positive taps shifted along the event sequence, their relative heights unchanged. In each example show the window covering only earlier cells, ending immediately before its distinct target cell. Set the examples in parallel, with each target taking its own history rather than the other target’s result. Beside these windows place ‘Adaptive threshold Vₜₕ[t]’, a trace slightly narrower than the tap diagram. Show the original level with a varying stepped contribution above it, lifted following recent events and back to its original level once they leave the window.
 
-The user's standing preferences:
+Feed this threshold up into the direct soma path at ‘Firing’. Make the comparison the largest single plot, with the irregular soma trace and the adaptive threshold sharing one time span. The first peak clears the threshold. A close neighbor still above the original level is now below the lifted threshold. The late isolated peak clears it again. Immediately beneath this plot, align ‘Sparse spikes S[t]’ at the same width but less than half the height. Draw just the two surviving ticks, leaving a visible gap at the suppressed event.
 
-PALETTE
-- Start from this palette for the figure's main fills.
-- Base colors (accents, outlines, small marks): #4E79A7 #F28E2B #E15759 #76B7B2 #59A14F #EDC948 #B07AA1 #FF9DA7 #9C755F #BAB0AC
-- Pastel fills (large shapes; text #222222): #CAD7E5 #FBDDBF #F6CDCD #D6E9E8 #CDE3CA #FAEFC8 #E7D7E3 #FFE2E5 #E1D6CF #EAE7E6
-- Neutral: #E4E6E9.
-- Use 8-12 of these hues for large fills; up to 14 base hues for small marks, each paired with a label or a distinct shape.
+Keep the two soma destinations and the two inputs to firing explicit. The small weight marks and endpoint signals support the two main pictures: parallel kernel responses and the shifted history windows. Use the same event timing throughout. End the computation at the sparse train.
 
-COLOR USE
-- Other colors are fine where the drawing needs them: dark #222222 text and outlines, and the colors inside pictures.
-- Neighboring or sibling modules take different hues; reuse a hue only for parts of the same kind. Text stays high-contrast on its fill.
+LOOK
+Draw this figure in the look of the attached figure, a method figure from a top-venue paper: its shapes and corners, its outline and arrow styles, its typefaces, and how it fills regions and parts. Color the data marks (cells, bars, vectors) the way it does.
 
-TEXT
-- Set text in a Roman serif face (Times-like); italic for mathematical identifiers.
+Palette: The two background fields are extremely pale pink, approximately `#FFF5F4`, and icy blue, approximately `#EFF6FF`. Prompt cards use a light salmon fill near `#F8D8D2` with muted brick-red outlines near `#AC5147`; response cards use powder blue near `#D8E7FA` with desaturated blue outlines near `#7894B7`. Small data marks add cyan `#ADDCEC`, pale green `#D6E8CD`, and warm orange `#EDAF68`. Saturated signal color is concentrated in bright red perturbation waveforms, approximately `#FF0000`, with deeper crimson `#AE0028` identifying selected gradient entries. Text, connectors, and structural outlines remain black.
 
-SHARED STYLE
-The look below is shared by 5 method figures of this layout from top-venue papers; one of them is attached. Draw this figure in that look.
+Text: Typography is consistently serif, resembling Times New Roman. The largest text is reserved for the two bottom section titles; model names are slightly smaller and centered within their rectangles. Process labels are mostly short, regular-weight phrases placed next to arrows or beneath data strips. Input and response examples use bold, centered multiline text, with the longest prompt wrapping into several compact lines. The tall model block breaks its name across three lines. The figure is text-heavy at the inputs and outputs but avoids explanatory paragraphs elsewhere.
 
-Richness:
-- Give each important processing shape a small internal schematic glyph or data motif so the computation is visible without long annotations.
+Arrows: Connections are thin-to-medium solid black lines with small filled arrowheads. Straight vertical arrows establish the left panel’s upward processing sequence; horizontal and vertical arrows connect the right panel’s inputs, model, loss, and gradient strips. Longer feedback connections use square, right-angle bends around the panel perimeter rather than curves. Arrowheads explicitly show the bottom loop moving right-to-left before turning upward into the perturbation update. Short labels distinguish operations such as conversion, downsampling, selection, and updating; line style does not encode these differences. Dashed strokes are reserved for data enclosures, not connections.
 
-Finish:
-- Keep the drawing flat with thin dark outlines, modest corner rounding, and clean white or very light neutral interiors.
-- Use restrained neutral outlines or dashed boundaries to separate detail regions while leaving generous white gaps around them.
-
-Lines and text:
-- Use sparse short labels in a Times-like serif face, with titles visibly larger or heavier than component labels.
-- Use thin solid connectors with small filled heads, routed as straight runs or right-angle elbows between aligned elements.
-
-Take only the look from these figures: never their modules, labels, or text.
-
-Where looks differ, follow this order: the user's reference images, then the user's preferences and style note, then the shared style above. No style changes which modules, arrows, and labels the figure has, or the rules you were given.
+Depth and finish: The drawing is flat and diagrammatic, without visible gradients, shadows, perspective, or stacked-card depth. Its finish comes from softly tinted panel backgrounds, restrained colored fills, and consistent enclosure styles. Model rectangles have square corners and solid black outlines around two pixels thick. Input cards have generously rounded corners and thin colored borders; response banners have tighter rounding. Dashed data containers use medium black strokes, short evenly spaced dashes, and moderately rounded corners. Individual tokens have fine outlines, while waveform strokes have fully rounded caps. Open space, rather than extra framing, separates stages.
 ```
 
 ## Reference image
 
-The 1 image the user picked goes after the user prompt, and the prompt's `LOOK` section points at it (since 2026-12-15; the example above predates that and still shows the shared style). When the user picks "none", the shared style is sent instead and no image. The pack's `exemplars/` keeps the original, and it is scaled to a long side of 1600 px only when sent to the image model (`REFERENCE_SIDE`).
+The 1 image the user picked goes after the user prompt, and the prompt's `LOOK` section points at it. When the user picks "none", the direction's shared style is sent instead and no image. The pack's `exemplars/` keeps the original, and it is scaled to a long side of 1600 px only when sent to the image model (`REFERENCE_SIDE`): a figure's text and thin lines survive that, and a 9000 px original is not sent whole.
 
 | File | Figure in the library | Original size | Sent size |
 | --- | --- | --- | --- |
-| `set-1-5.png` | `figurebench-dev/2406.01062` | 2813×971 | 1600×552 |
+| `set-1-2.png` | `figo-ref/icml-65673-fig01` | 2200×1099 | 1600×799 |
 
 ## Where each layer of the user prompt comes from
 
 In order (`compose_prompt`):
 
 1. **Sketch redraw line**: only when `input/sketch.png` exists.
-2. **Direction prompt**: the image prompt the agent wrote for this direction in the spec session (`image_prompts` in `figure_spec.json`), written to the `image-prompt` skill: what is drawn inside and beside each component, how large it is relative to its neighbors, where it sits, how it connects, and the novel mechanism as a small picture; no colors, finish, background or arrow shapes. A complete method figure runs 700 to 800 words; `submit_spec` rejects a direction prompt that gives under 40 words per component (the requirement caps at 600), contains an excluded look term, or has text in `labelled '…'` that the spec does not have.
+2. **Direction prompt**: the image prompt the agent wrote for this direction in the spec session (`image_prompts` in `figure_spec.json`), written to the `image-prompt` skill: what is drawn inside and beside each component, how large it is relative to its neighbors, where it sits, how it connects, and the novel mechanism as a small picture; no colors, finish, background or arrow shapes. A complete method figure runs 700 to 800 words. `submit_spec` rejects a direction prompt that has under 40 words per component (the requirement caps at 600; a 450-word prompt for 15 components drew large, empty cards), asks for an excluded look (`EXCLUDED_LOOKS`: shadows, 3D blocks, gloss or glow, which contradict the system prompt), or has text in `labelled '…'` that the spec does not name (the image model draws every quoted label it is given).
 3. **Style input**: the reference-image sentence (with `--ref` or favorites), the `--style-preset` snippet, the hand-written `preferences.md` (its own block starting with "The user's standing preferences:", holding PALETTE / COLOR USE; left out when the user picked a library figure for this direction), and the `--style` note.
-4. **The picked figure's look** (when the user picked one): `LOOK`, "draw this figure in the look of the attached figure ... Color the data marks (cells, bars, vectors) the way it does", then the four look sections of that figure's own library analysis (Palette, Text, Arrows, Depth and finish). The analysis was written by the judge model when the library was built (`figo library analyze`); the pack keeps a copy in `exemplars/analysis.md`, which is what is read, so a resumed run sends the same words. Composition and Visual vocabulary describe that figure's layout and parts and stay out. An analysis without these sections (25 of 648 use other headings) leaves only the `LOOK` paragraph. It replaces items 4 and 5 below.
-4. **Shared style contract** (when no figure is picked): starts with `SHARED STYLE`, then palette, richness, finish, lines and text, and ends with the guard "Take only the look ..." (`SET_GUARD`). When `preferences.md` has hex values, the palette block is not sent at all—one request carries one palette, and which part takes which color is left to the model. The contract does not say what a part is drawn as; that is the direction prompt's job. It comes from `exemplars.json`; `induce_style` refuses entries that ask for an excluded look.
-5. **One line of precedence**: with a picked figure, `PICKED_PRECEDENCE`, only when the user has a `--style` note, a preset or their own `--ref`: those first, then the attached figure. Without one, `PRECEDENCE`, added only when the user has styles of their own: when looks conflict, the user's reference images come first, then the user's preferences and note, then the shared style; no style changes which modules, arrows and labels the figure has, or the rules that were given.
+4. **The picked figure's look** (when the user picked one): `LOOK`, "draw this figure in the look of the attached figure ... Color the data marks (cells, bars, vectors) the way it does", then the four look sections of that figure's own library analysis (Palette, Text, Arrows, Depth and finish). The analysis was written by the judge model when the library was built (`figo library analyze`); the pack keeps a copy in `exemplars/analysis.md`, which is what is read, so a resumed run sends the same words. Composition and Visual vocabulary describe that figure's layout and parts and stay out. An analysis without these sections leaves only the `LOOK` paragraph. It replaces the shared style below.
+5. **Shared style contract** (when no figure is picked): starts with `SHARED STYLE`, then palette, richness, finish, lines and text, and ends with the guard "Take only the look ..." (`SET_GUARD`). The palette block is sent only when nothing else colors the figure: with the default look, or a `preferences.md` that names hex colors, it stays in the pack. The contract does not say what a part is drawn as; that is the direction prompt's job. It comes from `exemplars.json`; `induce_style` refuses entries that ask for an excluded look and traits fewer than half the set show.
+6. **One line of precedence**: with a picked figure, `PICKED_PRECEDENCE`, only when the user has a `--style` note, a preset or their own `--ref`: those first, then the attached figure. With the shared style, `PRECEDENCE`, only when the user has their own reference images: when looks conflict, the user's reference images come first, then the user's preferences and note, then the shared style; no style changes which modules, arrows and labels the figure has, or the rules that were given.
 
-The STRUCTURE section is not sent to the image model; components and connections stay only in `figure_spec.json`, for the later SVG reconstruction and the gate.
+Components and connections are not sent to the image model; they stay in `figure_spec.json`, for the later SVG reconstruction and the gate.
 
-## The 2026-12-15 change: a picked figure sets the look
+## Why the layers are built this way
 
-Candidates drawn with a picked reference still looked far from it in color and shape (`packs/paper/a-pre-training-framework-for-relational-2`: three references in soft lavender and yellow, per-column tints, red and yellow; three candidates all in the same red, teal and navy, with square corners and grey panels). The text was overruling the picture:
-
-| Problem | Fix |
-| --- | --- |
-| The standing palette in `preferences.md` outranked the reference's own colors, so every direction came out in one palette | With a picked figure, `preferences.md` is left out and the prompt carries the look sections of that figure's own library analysis: each color with its role, small accents included. (A first version measured colors from the pixels; it counted a dark red as black ink and dropped accents under 2% of the area, so it was replaced the same day.) |
-| The system prompt always demanded square corners and right-angle arrows; the references had rounded corners and curved callouts | Those two rules moved to `image_shapes.md`, added only when no picture sets the look |
-| The shared style described an average of 5 figures ("very light borderless fields" became grey panels) and called the attached one "one of them" | With a picked figure the shared style is not sent; the prompt says "draw in the look of the attached figure" |
-| The `--style` note ranked below reference images | The note, then the user's own `--ref`, then the picked figure |
-
-With "none" picked, nothing changed: palette, shared style and house shapes as before.
-
-## The 2026-11-29 cleanup
-
-`test_6`'s candidates were thin and their thumbnails oversized; the same rule was stated once in each of three layers, and there were two palettes. What was done about it:
-
-| Problem | Fix |
-| --- | --- |
-| White background, flat rendering and right-angle arrows were each stated three times: in the system prompt, the preferences and the contract | The fixed look is stated once, in the system prompt (the LOOK and ARROWS sections); `preferences.md` keeps only colors, color use and the typeface |
-| Two sets of hex in one request; the contract's drawing vocabulary repeated and conflicted with the direction prompt ("thumbnail with a frame") | When the user supplies a palette, the contract's palette block is not sent at all; the drawing vocabulary is removed from the contract |
-| The contract brought back band tints and extruded slabs | `induce_style` rejects them per `EXCLUDED_LOOKS` |
-| Direction prompts leaked tints, 3D blocks, circular arrows and invented arrow captions | `submit_spec` rejects them against the same table, and also rejects `labelled` text the spec does not have |
-| Thin content: the novel mechanism cut down into the caption, parts left empty inside | `Must show` keeps the mechanism explained; the system prompt asks for content inside every part and one small picture for the key mechanism |
-| Oversized thumbnails: few nodes on a large canvas, so the model enlarges to fill | The system prompt gains SIZE AND DENSITY (data pictures about half the height of their module, no frame of their own, gaps filled with detail); direction prompts state relative sizes; 21:9 is recommended when nodes are few; a direction prompt under 40 words per component is rejected |
-
-## The 2026-11-24 cleanup
-
-
-An earlier request took its look from six places (system prompt, direction prompt, preferences, contract, borrow list, reference images) that contradicted each other, with no clear precedence, and it passed reference images through as originals. What was done about it:
-
-| Problem | Fix |
-| --- | --- |
-| The same thing said several times | The look belongs to the style layer: the system prompt keeps only content and structure rules; the default look moves into `image_look.md` and is added only when there is no style input at all; the borrow list (`borrow`) is deleted, since the direction prompt already says what each component is drawn as |
-| Direction prompts carried look words of their own | The `image-prompt` and `intent` skills and the spec session's prompts now describe only the drawing, not the look |
-| Contradictions (gradient shadows against flat, "no white space" against white space) | Gradients, shadows, depth and "fill it up" move to the default look; the style session sees the preferences, and the contract agrees with them |
-| Unclear precedence | `PRECEDENCE` gives the order in one line; the opening of the system prompt narrows to "these rules come before the brief and any style; a style decides how a figure is drawn, never what it shows" |
-| Reference images passed through as originals | Reference images are scaled to a long side of 1600 px (`REFERENCE_SIDE`); since 2026-11-24 the user picks 1 per direction or none, and the pack still keeps the original |
-| A large total constraint | The direction prompt gained detail, but the look now comes from one place: the system prompt is about 2650 characters, the user prompt about 3500 |
-
-Whether the images got better has to wait for a new real run.
+- **A picked figure sets the look, and the text gives way to the picture.** A standing palette in `preferences.md` outranked the reference's own colors, so every direction came out in one palette; with a picked figure `preferences.md` is left out, and the prompt carries that figure's own analysis (each color with its role, small accents included; measuring colors from pixels counted a dark red as black ink and dropped accents under 2% of the area). The shared style describes an average of 5 figures ("very light borderless fields" became grey panels), so it is not sent with a picked figure. Where looks differ the order is the `--style` note, then the user's own `--ref`, then the picked figure.
+- **The system prompt states content and structure, not look.** A fixed square-corner, right-angle rule beat references that were rounded and curved. The fixed rules are stated once, in the system prompt; the style layer owns the look, and the order between them is one line (`PRECEDENCE`), with "these rules come first, a style decides how the figure looks, never what it shows" opening the system prompt.
+- **One palette per request.** Two sets of hex in one request contradict each other, so a palette from the user or the default look replaces the contract's.
+- **Parts are drawn, not boxed, and kept small.** The system prompt asks for content inside every part and one small picture for the key mechanism; SIZE AND DENSITY keeps data pictures about half the height of their module with no frame of their own, because with few nodes on a large canvas the model enlarges shapes to fill the space. the `intent` skill recommends a wide ratio (21:9) when a figure has few parts.

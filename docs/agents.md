@@ -2,7 +2,7 @@
 
 Figo narrows the contract between the agent and the environment down to one thing: **the toolkit records every judgement.** `finish`, the gate, revisions, tool-call counts and refusal counts are all recorded on the toolkit's side, with no need to parse the agent's output format.
 
-Since 2026-11-25 only one planner is left, `pi`: `figo/planner/pi.py`, with the extension and figo talking over the child process's stdin and stdout. The Claude Code, Codex and DeepSeek Harness backends and `scripted` (the offline replay backend) have all been deleted; offline tests use a fake planner that exists only under `tests/` (`tests/unit_tests/fake_planner.py`) and a fake extension channel, so no product code is taken up. The reasoning is in [design.md](design.md) §19.
+There is one planner, `pi`: `figo/planner/pi.py`, with the extension and figo talking over the child process's stdin and stdout. Offline tests use a fake planner that exists only under `tests/` (`tests/unit_tests/fake_planner.py`) and a fake extension channel, so no product code is taken up. The reasoning is in [design.md](design.md) §19.
 
 `/figo-paper` has two agent sessions, the spec session and the style session; the editable SVG is drawn by `/figo-edit`'s reconstruction session (see [architecture.md](architecture.md)). Each session builds a new planner. No planner sets a limit on turns, time or cost, and a session stops only when the agent ends it itself (design §5).
 
