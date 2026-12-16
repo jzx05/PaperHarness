@@ -57,11 +57,12 @@ ACTIONS = (
            (Arg("--images", "paperdata's exported folder"),),
            level="confirm", effect="adds the folder's posters, kept", background=True),
     Action("library", "pull", ("library", "pull"),
-           "download the published dataset into both libraries",
+           "download the published dataset into both libraries, and its "
+           "benchmark into devset/test",
            (Arg("--hub", "Where from?", options=("huggingface", "modelscope"),
                 required=False),),
-           level="confirm", effect="downloads about 1.1 GB and replaces the dataset's "
-           "records and pictures in both libraries",
+           level="confirm", effect="downloads about 1.2 GB and replaces the dataset's "
+           "records and pictures in both libraries and its items in devset/test",
            background=True),
 )  # fmt: skip
 
@@ -139,8 +140,9 @@ def register(commands: Any) -> None:
     )
     pulled = actions.add_parser(
         "pull",
-        help="download the published dataset into both libraries (private: set "
-        "MODELSCOPE_API_TOKEN, or HF_TOKEN with --hub huggingface)",
+        help="download the published dataset into both libraries, and its "
+        "benchmark into devset/test (private: set MODELSCOPE_API_TOKEN, or HF_TOKEN "
+        "with --hub huggingface)",
     )
     pulled.add_argument(
         "--hub",
@@ -266,14 +268,19 @@ def _library(args: argparse.Namespace) -> int:
             {"out": str(args.out), **counts},
         )
     elif args.action == "pull":
-        from figo.library.dataset import REPO, pull
+        from figo.library.dataset import REPO, devset_dir, pull
         from figo.library.posters import PosterLibrary
 
         counts = pull(library, PosterLibrary.default(), args.hub)
+        devset = (
+            f" {counts['test']} benchmark items are in {devset_dir()}."
+            if counts.get("test")
+            else ""
+        )
         show(
             f"Pulled {counts.get('figures', 0)} figures and "
-            f"{counts.get('posters', 0)} posters from {REPO} ({args.hub}).",
-            {"hub": args.hub, "dataset": REPO, **counts},
+            f"{counts.get('posters', 0)} posters from {REPO} ({args.hub}).{devset}",
+            {"hub": args.hub, "dataset": REPO, "devset": str(devset_dir()), **counts},
         )
     elif args.action == "label":
         from figo.library.importers import label

@@ -92,7 +92,7 @@ uv sync --frozen --all-extras
 .venv/bin/playwright install chromium       # the browser that renders and measures
 cp figo/config.example.toml config.toml     # your image-model and vision-model keys
 .venv/bin/figo doctor                       # checks every prerequisite and prints fixes
-.venv/bin/figo library pull                 # the exemplar and poster libraries, about 1.1 GB
+.venv/bin/figo library pull                 # the libraries and the devset, about 1.2 GB
 ```
 
 The libraries' dataset is private: `figo library pull` needs
@@ -109,11 +109,33 @@ sudo apt install texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre f
 docker/formula-fonts.sh ~/texmf             # three more formula font sets, pinned by SHA-256
 ```
 
-### 2. A published image
+### 2. With Docker
 
-Each tagged release publishes two images to GitHub's container registry,
-with Python, uv, Node, pi, Chromium, and the locked packages inside. Until a
-release is tagged, build the image yourself (3, below).
+The image holds Python, uv, Node, pi, Chromium, TeX, and the locked
+packages; your checkout, mounted at `/work`, holds your config, packs,
+libraries, and devset. `docker/figo-docker` runs any command in the image as
+you, so what it writes stays yours. Every step below runs from the checkout's
+root.
+
+**Get the image** (once). Build it:
+
+```bash
+git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
+docker build -t figo:full .                 # the full image, with TeX
+```
+
+Behind a proxy (`127.0.0.1:7890` here), or where DNS for Docker Hub is
+unreliable, pull the base images first and build through the proxy:
+
+```bash
+docker pull node:24-bookworm-slim && docker pull ghcr.io/astral-sh/uv:0.13.0 \
+  && docker pull python:3.14-slim-bookworm
+docker build --network host --build-arg HTTPS_PROXY=http://127.0.0.1:7890 \
+  --build-arg HTTP_PROXY=http://127.0.0.1:7890 -t figo:full .
+```
+
+Or pull a released image and name it in every command below with
+`export FIGO_IMAGE=ghcr.io/jzx05/figo:latest-full`:
 
 | Image | For | Size |
 |---|---|---|
@@ -121,32 +143,37 @@ release is tagged, build the image yourself (3, below).
 | `ghcr.io/jzx05/figo:latest-full` | everything, with TeX for formulas | 1335 MB |
 
 Sizes are on disk once pulled, as CI measured them on 2026-12-16; the
-download is compressed and smaller.
+download is compressed and smaller. Until a release is tagged, build the
+image yourself. The `Dockerfile` header lists the pinned versions, and its
+`blueprint` target (`docker build --target blueprint -t figo .`) leaves out TeX.
+
+**Set it up** (once):
 
 ```bash
-docker pull ghcr.io/jzx05/figo:latest
-cp figo/config.example.toml config.toml
-mkdir -p ~/.pi/agent/sessions && cp -n pi/models.example.json ~/.pi/agent/models.json
-docker run --rm -v "$PWD":/work ghcr.io/jzx05/figo:latest figo doctor
-
-# Start pi, then type /figo-paper <paper>
-docker run -it --rm -v "$PWD":/work \
-  -v "$HOME/.pi/agent/models.json":/root/.pi/agent/models.json \
-  -v "$HOME/.pi/agent/sessions":/root/.pi/agent/sessions \
-  ghcr.io/jzx05/figo:latest pi
+cp figo/config.example.toml config.toml                     # fill in the image-model and judge keys
+mkdir -p ~/.pi/agent && cp -n pi/models.example.json ~/.pi/agent/models.json   # fill in pi's chat-model key
+docker/figo-docker pi install /work/pi                      # register the figo extension
+docker/figo-docker figo doctor                              # every row should say ok
+export MODELSCOPE_API_TOKEN=...                             # the dataset is private
+docker/figo-docker figo library pull                        # libraries and devset, about 1.2 GB
 ```
 
-Run it from a checkout: the image holds the code's environment, and the
-checkout mounted at `/work` holds your config, packs, and libraries.
+`figo library pull` writes the exemplar and poster libraries to `library/`
+and PaperBanana-Bench's test split to `devset/test/<id>/`: each item holds
+its method section as `<paper title>.md` (a run's input), the paper's own
+figure as `figure.jpg`, and its caption and other fields in `meta.json`.
 
-### 3. Build the image
+**Run**:
 
 ```bash
-docker build --target blueprint -t figo .   # no TeX
-docker build -t figo:full .                 # with TeX; the default target
+docker/figo-docker pi                       # then type: /figo-paper devset/test/test_0
+docker/figo-docker figo web                 # the same in a browser; open the URL it prints
+docker/figo-docker poe check                # every check CI runs
 ```
 
-The `Dockerfile` header lists the pinned versions.
+pi in the container uses your `~/.pi/agent`: its sessions stay there, and
+`/model` in pi picks the chat model (set `defaultProvider` and
+`defaultModel` in `~/.pi/agent/settings.json` to make one the default).
 
 ## Drawing a figure
 

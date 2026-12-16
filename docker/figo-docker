@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Run a command in figo's image, on the checkout you are in.
+#
+#   docker/figo-docker                  a shell
+#   docker/figo-docker pi               pi with the figo extension (/figo-paper ...)
+#   docker/figo-docker figo doctor
+#   docker/figo-docker poe check
+#   FIGO_IMAGE=ghcr.io/jzx05/figo:latest-full docker/figo-docker pi
+#
+# The checkout is mounted at /work, where figo is installed editable, so it
+# holds your config.toml, packs, libraries, and devset, and edits take
+# effect at once. The container runs as you, so what it writes stays yours.
+#
+# pi's state is the host's ~/.pi/agent (models.json, sessions, the
+# extension's registration), mounted at /tmp/.pi/agent with HOME=/tmp: the
+# same depth as the image's /root/.pi/agent, so the registration `pi install
+# /work/pi` writes (../../../work/pi) holds in both.
+# UV_NO_SYNC=1: poe runs tasks through `uv run`, which would otherwise
+# re-sync the image's root-owned /opt/venv and fail.
+# --network host: a proxy on the host's 127.0.0.1 and `figo web`'s port work
+# as they do outside the container.
+set -euo pipefail
+
+image="${FIGO_IMAGE:-figo:full}"
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+    echo "figo-docker: run it inside a figo checkout" >&2
+    exit 1
+}
+[[ -f "$root/pyproject.toml" && -d "$root/figo" ]] || {
+    echo "figo-docker: $root is not a figo checkout" >&2
+    exit 1
+}
+docker image inspect "$image" >/dev/null 2>&1 || {
+    echo "figo-docker: no image $image; build it with \`docker build -t figo:full .\`" \
+        "or set FIGO_IMAGE to one you pulled" >&2
+    exit 1
+}
+agent="$HOME/.pi/agent"
+mkdir -p "$agent/sessions"
+
+args=(--rm --init --network host
+    --user "$(id -u):$(id -g)"
+    -e HOME=/tmp -e UV_NO_SYNC=1
+    -v "$root":/work -w /work
+    -v "$agent":/tmp/.pi/agent)
+
+# pi downloads fd and rg into <agent dir>/bin on first use; a fresh agent dir
+# (each e2e test makes one) would fetch them again, so the host's copies go
+# first on PATH, where pi looks before downloading.
+image_path="$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$image" \
+    | sed -n 's/^PATH=//p')"
+args+=(-e "PATH=/tmp/.pi/agent/bin:$image_path")
+
+# A git worktree's .git is a file naming the main repository's git dir by its
+# absolute path; mount that dir at the same path so git works inside.
+common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)"
+if [[ "$common" != "$root/.git" ]]; then
+    args+=(-v "$common":"$common")
+fi
+
+# The host's terminal, proxy, and dataset-token settings (`figo library pull`
+# reads MODELSCOPE_API_TOKEN, or HF_TOKEN).
+for name in TERM COLORTERM TERM_PROGRAM PI_IMAGE_PROTOCOL \
+    HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy \
+    MODELSCOPE_API_TOKEN HF_TOKEN; do
+    if [[ -n "${!name:-}" ]]; then
+        args+=(-e "$name")
+    fi
+done
+if [[ -t 0 && -t 1 ]]; then
+    args+=(-it)
+fi
+
+exec docker run "${args[@]}" "$image" "${@:-bash}"
