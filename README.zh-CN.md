@@ -151,6 +151,7 @@ docker build -t figo:full .                 # 带 TeX，也是默认目标
 |---|---|
 | [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md) | 各部分怎么配合 |
 | [docs/design.zh-CN.md](docs/design.zh-CN.md) | 全部设计决策和理由 |
+| [docs/extending.zh-CN.md](docs/extending.zh-CN.md) | 怎么加检查、工具、模型、字体、任务、后端、命令或技能 |
 | [docs/figo-paper-flow.zh-CN.md](docs/figo-paper-flow.zh-CN.md) | `/figo-paper` 一步一步怎么走 |
 | [docs/edit.zh-CN.md](docs/edit.zh-CN.md) | `/figo-edit`：改图，以及重建为 SVG |
 | [docs/web.zh-CN.md](docs/web.zh-CN.md) | 浏览器前端 `figo web` |
