@@ -1134,7 +1134,7 @@ async function drawRun(figure, runId) {
   which.onchange = fill;
   errorsOnly.onchange = fill;
   fill();
-  put(panel, 
+  put(panel,
     el("button", { type: "button", class: "back", onclick: () => drawRuns(figure) }, "All sessions"),
     el("h3", {}, run.id),
     run.error ? el("p", { class: "error-text" }, run.error) : null,
@@ -1460,6 +1460,9 @@ async function sendPrompt(text) {
   const builtin = /^\/(new|compact)(\s|$)/.exec(text)?.[1];
   if (builtin === "new" && page.status["figo-run"]
       && !confirm("Start a new session? The running figure task stops; figo keeps its pack.")) return;
+  // Recent as soon as it is sent, with the box cleared: a slash typed while
+  // pi is still answering (a busy pi, /compact's model call) finds it.
+  if (text.startsWith("/")) remember(text.slice(1).split(/\s/)[0]);
   prompter.value = "";
   if (builtin === "compact") toast("Compacting the conversation…");
   try {
@@ -1469,7 +1472,6 @@ async function sendPrompt(text) {
       toast(`Compacted: ${k(reply.compact.tokensBefore)} tokens down to about ${k(reply.compact.estimatedTokensAfter)}.`);
     }
     if (reply.new === false) toast("An extension kept this session.", "warning");
-    if (text.startsWith("/")) remember(text.slice(1).split(/\s/)[0]);
     if (text.startsWith("/") && !builtin) append(el("div", { class: "msg user" }, text));
   } catch (error) {
     if (!prompter.value) prompter.value = text;
