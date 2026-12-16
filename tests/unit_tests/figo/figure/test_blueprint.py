@@ -8,10 +8,9 @@ from typing import Any
 import pytest
 
 from figo.ask import DefaultAsker
-from figo.figure.blueprint import (
-    REDRAW,
+from figo.figure.blueprint import REDRAW, choose_blueprint
+from figo.figure.candidates import (
     BlueprintError,
-    choose_blueprint,
     compose_prompt,
     make_candidates,
     prompt_record,
@@ -81,7 +80,7 @@ def test_candidates_keep_the_exact_prompt_and_their_screening(
 def test_a_candidate_that_fails_twice_is_recorded_and_none_drawn_stops_the_run(
     make_pack, monkeypatch
 ) -> None:
-    from figo.figure import blueprint
+    from figo.figure import candidates
 
     attempts: list[str] = []
 
@@ -89,7 +88,7 @@ def test_a_candidate_that_fails_twice_is_recorded_and_none_drawn_stops_the_run(
         attempts.append(prompt)
         return ImageResult(None, {"error": "HTTP 503: overloaded"})
 
-    monkeypatch.setattr(blueprint, "generate_image", failing)
+    monkeypatch.setattr(candidates, "generate_image", failing)
     pack = make_pack(DEMO_SPEC)
     with pytest.raises(BlueprintError, match="503"):
         make_candidates(pack, load_spec(pack.spec_path), _settings())
@@ -103,9 +102,9 @@ def test_a_candidate_that_fails_twice_is_recorded_and_none_drawn_stops_the_run(
 def test_a_second_call_draws_only_the_candidates_the_relay_dropped(
     make_pack, monkeypatch, fake_image_model
 ) -> None:
-    from figo.figure import blueprint
+    from figo.figure import candidates
 
-    drawn = blueprint.generate_image  # the fake: every request is drawn
+    drawn = candidates.generate_image  # the fake: every request is drawn
     dropped: list[str] = []
 
     def drop_the_second(prompt: str, **kwargs: Any) -> ImageResult:
@@ -120,12 +119,12 @@ def test_a_second_call_draws_only_the_candidates_the_relay_dropped(
     }
     pack = make_pack(spec_data)
     spec = load_spec(pack.spec_path)
-    monkeypatch.setattr(blueprint, "generate_image", drop_the_second)
+    monkeypatch.setattr(candidates, "generate_image", drop_the_second)
     first = make_candidates(pack, spec, _settings(directions=2))
     assert [bool(r["image"]) for r in first] == [True, False] and len(dropped) == 2
     kept = (pack.root / first[0]["image"]).read_bytes()
 
-    monkeypatch.setattr(blueprint, "generate_image", drawn)
+    monkeypatch.setattr(candidates, "generate_image", drawn)
     fake_image_model.clear()
     second = make_candidates(pack, spec, _settings(directions=2))
     # Only c2 is asked for again; c1 keeps its record and its picture.
@@ -144,10 +143,10 @@ def test_a_second_call_draws_only_the_candidates_the_relay_dropped(
 def test_a_failing_endpoint_hands_the_candidate_to_the_fallback(
     make_pack, monkeypatch
 ) -> None:
-    from figo.figure import blueprint
+    from figo.figure import candidates
 
     asked: list[str] = []
-    real = blueprint.generate_image
+    real = candidates.generate_image
 
     def quota(prompt: str, **kwargs: Any) -> ImageResult:
         asked.append(kwargs["model"].base_url)
@@ -155,7 +154,7 @@ def test_a_failing_endpoint_hands_the_candidate_to_the_fallback(
             return ImageResult(None, {"error": "HTTP 429: Resource exhausted"})
         return real(prompt, **kwargs)
 
-    monkeypatch.setattr(blueprint, "generate_image", quota)
+    monkeypatch.setattr(candidates, "generate_image", quota)
     settings = ImageSettings.from_config(
         {
             "image": {
@@ -176,15 +175,15 @@ def test_a_failing_endpoint_hands_the_candidate_to_the_fallback(
 
 
 def test_drawing_reports_each_attempt_and_each_drawing(make_pack, monkeypatch) -> None:
-    from figo.figure import blueprint
+    from figo.figure import candidates
 
     calls = iter([ImageResult(None, {"error": "HTTP 429: busy"}), None])
-    real = blueprint.generate_image
+    real = candidates.generate_image
 
     def flaky(prompt: str, **kwargs: Any) -> ImageResult:
         return next(calls, None) or real(prompt, **kwargs)
 
-    monkeypatch.setattr(blueprint, "generate_image", flaky)
+    monkeypatch.setattr(candidates, "generate_image", flaky)
     events: list[tuple[str, dict]] = []
     pack = make_pack(DEMO_SPEC)
     make_candidates(
@@ -206,16 +205,16 @@ def test_drawing_events_name_each_job_and_mark_the_last_failure(
 ) -> None:
     """A front end labels every slot from the start, and knows when a
     candidate has no try left (pi/figo/progress.ts)."""
-    from figo.figure import blueprint
+    from figo.figure import candidates
 
-    real = blueprint.generate_image
+    real = candidates.generate_image
 
     def m1_down(prompt: str, **kwargs: Any) -> ImageResult:
         if kwargs["model"].model == "m1":
             return ImageResult(None, {"error": "HTTP 503: down\nretry later"})
         return real(prompt, **kwargs)
 
-    monkeypatch.setattr(blueprint, "generate_image", m1_down)
+    monkeypatch.setattr(candidates, "generate_image", m1_down)
     events: list[tuple[str, dict]] = []
     pack = make_pack(DEMO_SPEC)
     make_candidates(
@@ -231,7 +230,7 @@ def test_drawing_events_name_each_job_and_mark_the_last_failure(
         {"name": "c2", "model": "m1", "direction": 1},
     ]
     failed = [d for t, d in events if t == "candidate" and d["name"] == "c2"]
-    assert len(failed) == blueprint.ATTEMPTS
+    assert len(failed) == candidates.ATTEMPTS
     assert [d.get("final", False) for d in failed] == [False] * (len(failed) - 1) + [
         True
     ]

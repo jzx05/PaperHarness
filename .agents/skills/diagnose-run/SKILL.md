@@ -44,7 +44,7 @@ only inherit it.
 | Symptom | Stage | Where the fix lives |
 | --- | --- | --- |
 | Wrong components or relations, missing formula | spec | `figo/figure/skills/intent`, the spec toolkit, extraction (`figo/sources/`) |
-| Ugly blueprint, wrong layout, garbled text | blueprint | `image-prompt`, `layout-*`, `style-*` skills, `blueprint.py`, `figo/imagegen.py`, exemplar choice |
+| Ugly blueprint, wrong layout, garbled text | blueprint | `image-prompt`, `layout-*`, `style-*` skills, `candidates.py`, `figo/imagegen.py`, exemplar choice |
 | Figure drifts from a good blueprint | layout / draw | `trace-blueprint`, `layout_tools.py`, `compile.py`, `measure.py`, `guides/` |
 | Gate passed a broken figure or refused a fine one | gate | `figo/vector/gate.py`, `figo/canvas/` checks and thresholds |
 | Crash, hang, dropped stream, wrong cost | harness | `figo/planner/pi.py`, `figo/figure/pipeline.py`, `pi/figo/` |

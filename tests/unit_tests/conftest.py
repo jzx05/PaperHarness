@@ -54,7 +54,7 @@ def isolated_home(
 @pytest.fixture(autouse=True)
 def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """Every candidate is the demo's blueprint; the calls are recorded, nothing is sent."""
-    from figo.figure import blueprint
+    from figo.figure import candidates
     from figo.imagegen import ImageResult
     from figo.vector import asset_tools
 
@@ -74,7 +74,7 @@ def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             },
         )
 
-    monkeypatch.setattr(blueprint, "generate_image", generate)
+    monkeypatch.setattr(candidates, "generate_image", generate)
     monkeypatch.setattr(asset_tools, "generate_image", generate)
     return calls
 

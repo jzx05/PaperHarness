@@ -17,7 +17,7 @@ from figo.ask import (
 )
 from figo.assets.provenance import Provenance
 from figo.canvas.checks import GATE_CLASSES
-from figo.figure.blueprint import screening_line
+from figo.figure.measure import screening_line
 from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, load_spec, spec_markdown, table_cell
 from figo.figure.style import references_of

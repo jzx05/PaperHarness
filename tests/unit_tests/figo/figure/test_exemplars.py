@@ -10,8 +10,9 @@ import pytest
 
 from figo.canvas.geometry import BBox
 from figo.cli.main import main
-from figo.figure.blueprint import make_candidates, screen, system_prompt
+from figo.figure.candidates import make_candidates, system_prompt
 from figo.figure.exemplars import Induction, choose_references
+from figo.figure.measure import screen
 from figo.figure.pack import Pack
 from figo.figure.spec import FigureSpec, load_spec
 from figo.figure.style import PREFERENCES_HEADING

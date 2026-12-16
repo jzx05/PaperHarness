@@ -14,9 +14,9 @@ a run stopped (``docs/design.md`` §5):
    (:mod:`figo.figure.exemplars`), when the library holds reviewed figures.
 3. :func:`make_blueprint`: every configured image model draws every layout
    direction of the spec (with the sketch as input image, if any); OCR
-   screens the candidates, and the user picks one or asks for edits
-   (:mod:`figo.figure.blueprint`). The run stops if nothing could
-   be drawn.
+   screens the candidates (:mod:`figo.figure.candidates`), and the user
+   picks one or asks for edits (:mod:`figo.figure.blueprint`). The run stops
+   if nothing could be drawn.
 4. :func:`deliver_blueprint` records the chosen blueprint and writes the
    report; the paper line stops there. Editable SVG is made by ``/figo-edit``'s
    reconstruction (:mod:`figo.vector`).
@@ -33,7 +33,8 @@ from typing import Any
 
 from figo.ask import Asker
 from figo.canvas.render import Renderer
-from figo.figure.blueprint import choose_blueprint, make_candidates
+from figo.figure.blueprint import choose_blueprint
+from figo.figure.candidates import make_candidates
 from figo.figure.exemplars import choose_references, styles_missing
 from figo.figure.pack import FigureOptions, Pack, Project, figure_dir_name
 from figo.figure.prompts import spec_prompts, style_prompts, with_skills

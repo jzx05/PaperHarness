@@ -12,8 +12,8 @@ task is two packages.
   chosen blueprint: the pack (`pack.py`), the spec (`spec.py`) and the spec
   session's tools (`spec_tools.py`), style inputs and exemplars (`style.py`,
   `exemplars.py`, `style_tools.py`), web research (`research.py`,
-  `web_tools.py`), the image candidates and the choice (`blueprint.py`),
-  prompts (`prompts.py`), the pipeline (`pipeline.py`), the report
+  `web_tools.py`), the image candidates (`candidates.py`), their screening
+  (`measure.py`), and the choice (`blueprint.py`), prompts (`prompts.py`), the pipeline (`pipeline.py`), the report
   (`report.py`), the image guides (`guides/`), and the sessions' `skills/`.
 - [figo/vector/](../../../figo/vector/) turns an image into editable SVG;
   `/figo-edit`'s reconstruction (`figo/edit/reconstruct/`) drives it: the

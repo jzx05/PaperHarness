@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from figo.figure.blueprint import make_candidates
+from figo.figure.candidates import make_candidates
 from figo.figure.spec import FigureSpec
 from figo.figure.style import (
     PREFERENCES_HEADING,

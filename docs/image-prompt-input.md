@@ -2,7 +2,7 @@
 
 What the image model sees when a blueprint candidate goes out. Below is a complete input rebuilt by the current code from a real figure spec, direction 1, with the reference figure the user picked (the model itself was not called), with the source of each piece of text marked layer by layer. The decisions behind the layers are in [design.md](design.md) (the image prompt and the style).
 
-- Assembly code: `compose_prompt`, `system_prompt` and `_draw` in `figo/figure/blueprint.py`; `figo/figure/style.py`; `figo/figure/exemplars.py`; the request format is in `figo/imagegen.py`.
+- Assembly code: `compose_prompt`, `system_prompt` and `_draw` in `figo/figure/candidates.py`; `figo/figure/style.py`; `figo/figure/exemplars.py`; the request format is in `figo/imagegen.py`.
 - Example: model `gemini-nano-banana-3`, direction 1 (`stage_panels`), 21:9. There is no sketch, no `--ref`, no favorited `*.png` at the root of `preferences/`, no `preferences.md`, and no `--style` or `--style-preset`; the user picked one figure from the direction's set of 5 as the reference.
 
 ## What one request contains
