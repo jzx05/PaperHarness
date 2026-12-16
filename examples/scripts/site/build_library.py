@@ -1,0 +1,112 @@
+"""Build the showcase site's library data from ``library/paper/``.
+
+Usage::
+
+    python examples/scripts/site/build_library.py --out <site repository>
+
+Writes ``data/library.json``, a 480 px thumbnail and a 1400 px large image
+(both WebP) per figure under ``img/library/``. An image whose output is newer
+than its source is left alone, so a rerun changes nothing in git.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+from PIL import Image
+
+THUMB_WIDTH = 480
+LARGE_WIDTH = 1400
+WEBP_QUALITY = 80
+
+
+def clean_title(title: str) -> str:
+    """Titles in the library carry LaTeX: ``$\\mathcal{X}^2$-DFD`` -> ``X^2-DFD``."""
+    title = title.replace("$", "")
+    title = re.sub(r"\\[A-Za-z]+\{([^{}]*)\}", r"\1", title)
+    return title.replace("\\", "")
+
+
+def _first_sentence(caption: str) -> str:
+    # The caption's own first sentence, kept whole: "Figure 3: ..." is one.
+    match = re.search(r"^(.+?[.!?])(\s|$)", caption.strip(), flags=re.DOTALL)
+    return (match.group(1) if match else caption.strip()).replace("\n", " ")
+
+
+def to_record(entry: dict, slug: str, size: tuple[int, int]) -> dict:
+    """One library figure as the page reads it; ``size`` is the thumbnail's."""
+    origin = entry.get("origin") or {}
+    caption = (entry.get("caption") or "").strip()
+    structure = entry["structure"]
+    return {
+        "id": entry["id"],
+        "title": clean_title(entry["paper"]),
+        "subtitle": _first_sentence(caption) if caption else structure,
+        "topics": list(entry["topics"]),
+        "structure": structure,
+        "source": origin.get("dataset", ""),
+        "license": origin.get("license") or None,
+        "paperUrl": (
+            f"https://arxiv.org/abs/{origin['arxiv']}" if origin.get("arxiv") else None
+        ),
+        "caption": caption,
+        "analysis": (entry.get("analysis") or "").strip(),
+        "thumb": f"img/library/thumbs/{slug}.webp",
+        "large": f"img/library/large/{slug}.webp",
+        "w": size[0],
+        "h": size[1],
+    }
+
+
+def _write_resized(source: Path, target: Path, width: int) -> tuple[int, int]:
+    """Save ``source`` at ``width`` (never enlarged); return the saved size."""
+    with Image.open(source) as image:
+        image = image.convert("RGB")
+        if image.width > width:
+            image = image.resize(
+                (width, round(image.height * width / image.width)),
+                Image.Resampling.LANCZOS,
+            )
+        if not (target.is_file() and target.stat().st_mtime >= source.stat().st_mtime):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            image.save(target, "WEBP", quality=WEBP_QUALITY, method=6)
+        return image.size
+
+
+def build(library: Path, out: Path) -> int:
+    """Write the site's library data and images; return the number of figures."""
+    entries = json.loads((library / "index.json").read_text(encoding="utf-8"))
+    items = []
+    for entry in entries:
+        dataset, name = entry["id"].split("/", 1)
+        (source,) = library.glob(f"*/{dataset}/{name}.png")
+        slug = entry["id"].replace("/", "__")
+        _write_resized(source, out / f"img/library/large/{slug}.webp", LARGE_WIDTH)
+        size = _write_resized(
+            source, out / f"img/library/thumbs/{slug}.webp", THUMB_WIDTH
+        )
+        items.append(to_record(entry, slug, size))
+    target = out / "data" / "library.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps({"count": len(items), "items": items}, ensure_ascii=False, indent=1),
+        encoding="utf-8",
+    )
+    return len(items)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Build the showcase site's library data."
+    )
+    parser.add_argument("--out", type=Path, required=True, help="the site repository")
+    parser.add_argument("--library", type=Path, default=Path("library/paper"))
+    args = parser.parse_args()
+    print(f"{build(args.library, args.out)} figures written to {args.out}")
+
+
+if __name__ == "__main__":
+    main()
