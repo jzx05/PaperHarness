@@ -142,7 +142,12 @@ export function progressNote(progress: Progress): Note {
 	} catch {}
 	return {
 		title: "Where this task stands",
-		facts: [["status", progress.status.replace(/_/g, " ")], ...sessions, ["next", progress.next]],
+		facts: [
+			["status", progress.status.replace(/_/g, " ")],
+			...(progress.mode ? [["mode", MODES[progress.mode] ?? progress.mode] as [string, string]] : []),
+			...sessions,
+			["next", progress.next],
+		],
 		markdown: brief || undefined,
 		images: [progress.blueprint, progress.render].filter((path): path is string => Boolean(path)),
 	};

@@ -156,7 +156,10 @@ class Planner:
         plan = self.plans.pop(0)
         if plan is not None:
             # What the real plan session leaves: plan.json, confirmed as it is.
-            (folder / "plan.json").write_text(plan.model_dump_json(), encoding="utf-8")
+            written = plan.model_copy(update={"request": request})
+            (folder / "plan.json").write_text(
+                written.model_dump_json(), encoding="utf-8"
+            )
             digest = sha256((folder / "plan.json").read_bytes())
             RoundRecord(folder).add(
                 "confirmations", {"answer": "yes", "plan_sha256": digest}
@@ -468,9 +471,55 @@ def test_a_round_recorded_before_versions_were_kept_is_offered(pack) -> None:
                 Planner(PLAN), transport=down())  # fmt: skip
     del pack.rounds[-1]["version"]
     pack.save()
+    record = RoundRecord(pack.root / "rounds" / "1")
+    del record.data["version"]
+    record.save()
     assert pack.unfinished_round() == pack.root / "rounds" / "1"
     pack.rounds.insert(0, {"folder": "rounds/0", "status": "kept", "request": "x"})
     assert pack.unfinished_round() is None
+
+
+class StopAt:
+    """The user stopping the run at a question (pi closed, /figo-stop): the
+    asker raises, as figo does when it is interrupted mid-question."""
+
+    def __init__(self, question_id: str, **replies: list[int | str]) -> None:
+        self.inner, self.stop = Asker(**replies), question_id
+
+    def ask(self, question, *, accepted):
+        if question.id.startswith(self.stop):
+            raise KeyboardInterrupt
+        return self.inner.ask(question, accepted=accepted)
+
+
+def test_a_confirmed_round_stopped_before_its_record_is_offered(pack) -> None:
+    # 503 on every try, then the user stops at "No edit was drawn." instead of
+    # answering: edit.json never hears of the round.
+    with pytest.raises(KeyboardInterrupt):
+        session.run(pack, EditSettings([MODEL]), Consult(), StopAt("q-keep", edit=["make it blue"]),
+                    Planner(PLAN), transport=down())  # fmt: skip
+    assert pack.rounds == []
+    assert pack.unfinished_round() == pack.root / "rounds" / "1"
+    asker = Asker(resume=[0], keep=[0], edit=[""])
+    kept = session.run(pack, EditSettings([MODEL]), Consult(), asker, Planner(),
+                       transport=model(recolored))  # fmt: skip
+    assert kept == 1 and pack.rounds[-1]["request"] == "make it blue"
+    assert pack.rounds[-1]["redraw_of"] == "rounds/1"
+
+
+def test_a_round_stopped_before_its_plan_was_confirmed_is_not_offered(pack) -> None:
+    pack.new_round()  # the plan session was cut off: no plan.json, no confirmation
+    assert pack.unfinished_round() is None
+
+
+def test_escaping_the_redraw_question_keeps_the_round(pack) -> None:
+    session.run(pack, EditSettings([MODEL]), Consult(), Asker(edit=["make it blue", ""], keep=[0]),
+                Planner(PLAN), transport=down())  # fmt: skip
+    # Escape (then Cancel run) reaches figo as no option: not a choice to drop.
+    asker = Asker(resume=["done"], edit=[""])
+    session.run(pack, EditSettings([MODEL]), Consult(), asker, Planner())
+    assert pack.rounds[-1]["status"] == "failed"
+    assert pack.unfinished_round() == pack.root / "rounds" / "1"
 
 
 def test_a_dropped_round_is_not_offered_again(pack) -> None:

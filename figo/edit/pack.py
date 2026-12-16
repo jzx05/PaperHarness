@@ -27,6 +27,7 @@ commands and pickers never take an edit pack for one of theirs.
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -168,26 +169,29 @@ class EditPack:
         return len(self.versions) - 1
 
     def unfinished_round(self) -> Path | None:
-        """The last round's folder if its confirmed plan drew nothing, so a
+        """The latest round's folder if its confirmed plan drew nothing, so a
         resumed run can draw it again; ``None`` otherwise.
 
-        That is a round that ended ``failed`` with no attempt holding an image
-        (the image model never answered), whose ``plan.json`` is still the one
-        the user confirmed, and whose version is still the latest: after an
-        undo or a kept edit, its regions would point at another image. A round
-        recorded before rounds named their version counts as an edit of the
-        original only while no edit was ever kept.
+        The latest round is the highest-numbered ``rounds/N``. It is offered if
+        it ended ``failed``, or the run stopped before ``edit.json`` heard of
+        it (the user quit at "No edit was drawn", pi died while drawing); no
+        attempt holds an image (the image model never answered); its
+        ``plan.json`` is still the one the user confirmed; and it edited the
+        latest version: after an undo or a kept edit, its regions would point
+        at another image.
         """
-        if not self.rounds:
+        rounds = self.root / "rounds"
+        numbers = [int(p.name) for p in rounds.glob("*") if p.name.isdigit()]
+        if not numbers:
             return None
-        last = self.rounds[-1]
-        never_kept = not any(r.get("status") == "kept" for r in self.rounds)
-        version = last.get("version", 0 if never_kept else None)
-        if last.get("status") != "failed" or version != self.version:
-            return None
-        folder = self.root / last["folder"]
-        plan = folder / "plan.json"
+        folder = rounds / str(max(numbers))
+        entry = self._entry(folder)
         record = RoundRecord(folder).data
+        if entry is not None and entry.get("status") != "failed":
+            return None
+        if self._edited(entry, record) != self.version:
+            return None
+        plan = folder / "plan.json"
         confirmed = (record["confirmations"] or [{}])[-1]
         if any(a.get("image") for a in record["attempts"]) or not plan.is_file():
             return None
@@ -199,11 +203,46 @@ class EditPack:
             else None
         )
 
+    def _entry(self, folder: Path) -> dict[str, Any] | None:
+        """The round's latest entry in ``edit.json`` (a failed round may later
+        be dropped), or ``None`` if the run stopped before recording it."""
+        name = self.relative(folder)
+        return next((r for r in reversed(self.rounds) if r["folder"] == name), None)
+
+    def _edited(
+        self, entry: dict[str, Any] | None, record: dict[str, Any]
+    ) -> int | None:
+        """The version a round edited: from ``edit.json``, or from its
+        ``round.json`` when the run stopped before ``edit.json`` heard of it. A
+        round recorded before either named it can only have edited the
+        original while no edit was ever kept."""
+        if entry is not None and "version" in entry:
+            return entry["version"]
+        if "version" in record:
+            return record["version"]
+        never_kept = not any(r.get("status") == "kept" for r in self.rounds)
+        return 0 if never_kept else None
+
+    def request_of(self, folder: Path) -> str:
+        """The user's words a round planned: its ``edit.json`` entry, or the
+        ``request`` the harness wrote into its ``plan.json``."""
+        entry = self._entry(folder)
+        if entry is not None and entry.get("request"):
+            return entry["request"]
+        return json.loads((folder / "plan.json").read_text(encoding="utf-8"))["request"]
+
+    def reconstructed(self) -> bool:
+        """Whether the latest version's SVG reconstruction already passed."""
+        meta = self.svg_dir(self.version) / "pack.json"
+        if not meta.is_file():
+            return False
+        return (read_json(meta).get("result") or {}).get("status") == "passed"
+
     def progress(self) -> dict[str, Any]:
         """Where the edit stands, for a front end that resumes it: the latest
         version, each round's request and outcome, and what comes next."""
         mode = self.meta.get("mode")
-        if mode == "svg":
+        if mode == "svg" and not self.reconstructed():
             upcoming = "the SVG reconstruction"
         elif self.unfinished_round() is not None:
             upcoming = "the unfinished round: draw its confirmed plan again, or drop it"
@@ -246,11 +285,16 @@ class EditPack:
         return True
 
     def new_round(self) -> Path:
-        """A fresh folder for the next edit round."""
+        """A fresh folder for the next edit round. Its ``round.json`` names the
+        version it edits at once, so a run that stops before ``edit.json``
+        records the round still knows (:meth:`unfinished_round`)."""
         rounds = self.root / "rounds"
         number = len(list(rounds.glob("*"))) + 1 if rounds.is_dir() else 1
         path = rounds / str(number)
         path.mkdir(parents=True)
+        record = RoundRecord(path)
+        record.data["version"] = self.version
+        record.save()
         return path
 
     def relative(self, path: Path) -> str:

@@ -127,3 +127,39 @@ def test_the_mode_is_asked_once_and_kept(monkeypatch, tmp_path) -> None:
     # A resumed run does the same without asking.
     summary = edit_flow.run(EditPack.open(pack.root), asker=asker)
     assert summary["status"] == "passed" and asker.asked == 1
+
+
+def _image_pack(tmp_path) -> EditPack:
+    from PIL import Image
+
+    image = tmp_path / "figure.png"
+    image.write_bytes(encode_png(Image.new("RGB", (40, 20), "white")))
+    return EditPack.create(image, tmp_path / "packs")
+
+
+def test_a_one_off_svg_run_leaves_the_kept_mode(monkeypatch, tmp_path) -> None:
+    pack = _image_pack(tmp_path)
+    pack.meta["mode"] = "edit"
+    pack.save()
+    monkeypatch.setattr(
+        edit_flow, "_reconstruct", lambda p, e: {"svg_status": "passed"}
+    )
+    edit_flow.run(pack, asker=None, svg_only=True)
+    assert EditPack.open(pack.root).meta["mode"] == "edit"
+
+
+def test_a_finished_reconstruction_asks_again_what_to_do(monkeypatch, tmp_path) -> None:
+    # Reconstructing a version that already passed would redo a whole agent
+    # session for nothing: the user is asked again, and the answer is kept.
+    import json
+
+    pack = _image_pack(tmp_path)
+    pack.meta["mode"] = "svg"
+    pack.save()
+    svg = pack.svg_dir(pack.version)
+    svg.mkdir(parents=True)
+    (svg / "pack.json").write_text(json.dumps({"result": {"status": "passed"}}))
+    monkeypatch.setattr(edit_flow, "_revise", lambda p, a, e, r: {"kept": 0})
+    asker = OneAnswer(option=0)
+    edit_flow.run(EditPack.open(pack.root), asker=asker)
+    assert asker.asked == 1 and EditPack.open(pack.root).meta["mode"] == "edit"

@@ -126,7 +126,13 @@ def _edit(args: argparse.Namespace) -> int:
         svg_only=args.svg_only or source_pack is not None,
         request=args.request,
     )
-    summary["next"] = f'`/figo-edit "{pack.root}"` edits it further'
+    # What going on with the pack does, given the kept choice (the flow asks
+    # again once only reconstructing is chosen and it passed).
+    summary["next"] = f'`/figo-edit "{pack.root}"` ' + (
+        "goes on with the reconstruction"
+        if pack.meta.get("mode") == "svg" and not pack.reconstructed()
+        else "edits it further"
+    )
     if bridge is not None:
         bridge.notify("summary", summary)
     show(fields(summary), summary, images=[pack.current])
