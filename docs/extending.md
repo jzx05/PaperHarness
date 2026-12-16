@@ -128,5 +128,36 @@ skill.
 
 ## Layers
 
-The layer contracts and how to read a failure are added with the import
-checks (stage 1, task 3).
+A package imports only the packages below it. The order, top to bottom:
+
+| Layer | Packages |
+|---|---|
+| Front ends | `figo/cli/`, then `figo/web/` (the `figo web` command starts the server) |
+| Tasks | `figo/edit/` and `figo/poster/`, then `figo/vector/`, then `figo/figure/` |
+| Data | `figo/library/`, then `figo/assets/` |
+| Inputs and skills | `figo/sources/`, `figo/skills/` |
+| Agent runtime | `figo/planner/`, `figo/session/`, `figo/tools/` |
+| Questions | `figo/ask.py` |
+| Measuring | `figo/canvas/`, `figo/ocr.py` |
+| Leaves | `figo/fonts/`, `figo/imagegen.py`, `figo/judge.py`, `figo/prompt/` |
+| Base | `figo/utils/` |
+
+Two layers hold packages that import each other, so they share a level:
+
+- `figo/canvas/` and `figo/ocr.py`: measuring reads OCR's text boxes
+  (`figo/canvas/measure.py`), and a text box's position is the canvas's
+  `figo.canvas.geometry.BBox`.
+- `figo/tools/`, `figo/session/`, and `figo/planner/`: a planner drives a
+  toolkit, a session runs a planner (`figo/session/runner.py`), and the
+  brief's tools hash files with `figo.session.history.sha256`.
+
+The figure task also may not import the tasks built on it (`figo/vector/`,
+`figo/edit/`, `figo/poster/`).
+
+`pyproject.toml` holds these as import-linter contracts; `poe lint` and CI
+run `lint-imports`, and `tests/unit_tests/test_layers.py` runs them too. A
+failure names each import that breaks a contract, with its line, for
+example `figo.canvas.geometry -> figo.figure.pack (l.169)`. Move the code
+down to the layer both sides can import, or pass what the lower code needs
+in as an argument. Change a contract only when the layering itself should
+change, and say why in the commit.
