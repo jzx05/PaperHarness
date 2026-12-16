@@ -151,8 +151,8 @@ packs/
 
 | To add | Where |
 | --- | --- |
-| A check | Register it with `register_check(name, gate_class)` in `figo/canvas/checks.py`, then add it to `FIGURE_CHECKS`. A check that reads the pack belongs in `vector/gate.py`; one that compares against the original image belongs in `edit/reconstruct/gate.py`. |
-| An agent backend | Implement `Planner` and `from_context` under `figo/planner/`, following `pi.py`. |
+| A check | Register it with `register_check(name, gate_class)` in `figo/canvas/checks.py`, then list it in the reconstruction's `CHECKS` (`figo/edit/reconstruct/session.py`), directly or through `SCENE_CHECKS`. A check that reads the pack belongs in `vector/gate.py`; one that compares against the original image belongs in `edit/reconstruct/gate.py`. |
+| An agent backend | Subclass `Planner` and implement `solve` under `figo/planner/`, following `pi.py`. |
 | An input type | `figo/sources/`, wired into `create_pack` in `figure/pipeline.py`. |
 | A command | A parser and handler in `figo/cli/groups/`, plus an `Action` in `figo/cli/catalog.py`. Python only: pi lists it without any TypeScript. |
 

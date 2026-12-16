@@ -168,7 +168,7 @@ with `/figo-paper <project> --figure "name"`, reusing the project's paper and
 
 | Goal | Where |
 |---|---|
-| A new check | Register it with `register_check(name, gate_class)` in `figo/canvas/checks.py` and add it to `FIGURE_CHECKS`; a check that reads the pack goes in `vector/gate.py`, and one that compares against the original image goes in `edit/reconstruct/gate.py` |
-| A new agent backend | Implement `Planner` and `from_context` under `figo/planner/`, following `figo/planner/pi.py` |
+| A new check | Register it with `register_check(name, gate_class)` in `figo/canvas/checks.py` and list it in the reconstruction's `CHECKS` (`figo/edit/reconstruct/session.py`), directly or through `SCENE_CHECKS`; a check that reads the pack goes in `vector/gate.py`, and one that compares against the original image goes in `edit/reconstruct/gate.py` |
+| A new agent backend | Subclass `Planner` and implement `solve` under `figo/planner/`, following `figo/planner/pi.py` |
 | A new input type | `figo/sources/`, then wire it into `create_pack` in `figure/pipeline.py` |
 | A new style | `styles/` (its format is settled in M4) |
