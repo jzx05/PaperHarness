@@ -15,6 +15,7 @@ from figo.library import dataset
 from figo.library.dataset import export, figure_license
 from figo.library.posters import Poster, PosterLibrary
 from figo.library.store import Exemplar, Library
+from figo.sources.inputs import classify_input
 from tests.unit_tests.figo.library.test_posters import _png
 from tests.unit_tests.helpers import DEMO_DIR
 
@@ -258,7 +259,7 @@ def test_the_command_pulls_into_both_libraries(
 ) -> None:
     papers, posters = _libraries(tmp_path)
     out = tmp_path / "dataset"
-    export(papers, posters, out)
+    export(papers, posters, out, test=_benchmark(tmp_path))
 
     def local(name, digest, hub, transport_):
         return out / name
@@ -269,6 +270,12 @@ def test_the_command_pulls_into_both_libraries(
     assert data["hub"] == "huggingface" and data["figures"] == 4
     assert data["posters"] == 1 and data["dataset"] == dataset.REPO
     assert len(Library.default()) == 4 and len(PosterLibrary.default()) == 1
+    # The report says where the benchmark went, so a run can be pointed there.
+    assert data["test"] == 2 and data["devset"] == str(dataset.devset_dir())
+    assert main(["library", "pull"]) == 0
+    assert (
+        f"2 benchmark items are in {dataset.devset_dir()}." in capsys.readouterr().out
+    )
 
 
 def _benchmark(tmp_path: Path) -> Path:
@@ -310,9 +317,76 @@ def test_export_ships_the_benchmark_test_split_beside_the_libraries(tmp_path) ->
     card = (out / "README.md").read_text(encoding="utf-8")
     assert "- config_name: test" in card
     assert "| `test`: PaperBanana-Bench's test split | 2 |" in card
-    # The benchmark is not a library, so a pull leaves it alone.
+    # The manifest lists the benchmark's shards, so a pull can check them.
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert any(p.startswith("test/") for p in manifest["files"])
+
+
+def test_pull_writes_each_benchmark_row_as_a_run_s_input(
+    isolated_home, tmp_path, monkeypatch
+) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+    export(papers, posters, out, test=_benchmark(tmp_path))
+    monkeypatch.setattr(
+        dataset, "MANIFEST_SHA256", hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest()
+    )  # fmt: skip
+    transport, _ = _serve(out)
+
+    counts = dataset.pull(
+        Library.default(), PosterLibrary.default(), "modelscope", transport=transport
+    )
+
+    assert counts == {"figures": 4, "posters": 1, "test": 2}
+    item = dataset.devset_dir() / "test_0"
+    assert sorted(p.name for p in item.iterdir()) == [
+        "figure.png", "meta.json", "paper.md",
+    ]  # fmt: skip
+    # The method section is the input, named for its paper; figo reads the
+    # folder as that idea.
+    assert (item / "paper.md").read_text(encoding="utf-8") == "# Method"
+    assert classify_input(item).kind == "idea"
+    # The paper's own figure keeps its bytes, to compare a run with.
+    assert (item / "figure.png").read_bytes() == PNG
+    meta = json.loads((item / "meta.json").read_text(encoding="utf-8"))
+    assert meta["visual_intent"] == "Figure 0" and meta["category"] == "agent_reasoning"
+    assert "content" not in meta and "image" not in meta
+
+
+def test_a_pull_without_a_benchmark_writes_no_devset(
+    isolated_home, tmp_path, monkeypatch
+) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+    export(papers, posters, out)
+    monkeypatch.setattr(
+        dataset, "MANIFEST_SHA256", hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest()
+    )  # fmt: skip
+    transport, _ = _serve(out)
+
+    counts = dataset.pull(
+        Library.default(), PosterLibrary.default(), "modelscope", transport=transport
+    )
+
+    assert "test" not in counts
+    assert not dataset.devset_dir().exists()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("id", "../outside"), ("id", ""), ("source_pdf", "..\\up.pdf")],
+)
+def test_a_benchmark_name_that_leaves_its_folder_is_refused(
+    tmp_path, field, value
+) -> None:
+    row = {
+        "id": "test_0", "content": "# Method", "image": {"bytes": PNG, "path": ""},
+        "path_to_gt_image": "images/0.png", "source_pdf": "paper.pdf",
+    }  # fmt: skip
+    row[field] = value
+    with pytest.raises(ValueError, match="is not a file name"):
+        dataset.write_benchmark([row], tmp_path / "devset")
+    assert not (tmp_path / "outside").exists()
 
 
 def test_export_without_a_benchmark_writes_no_test_config(tmp_path) -> None:

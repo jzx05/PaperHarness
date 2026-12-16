@@ -8,8 +8,8 @@
 #   docker build --target blueprint -t figo .
 #   docker build -t figo:full .
 #   (behind a proxy: add --network host --build-arg HTTPS_PROXY=http://host:port)
-#   docker run -it --rm -v "$PWD":/work figo            # a shell in the checkout
-#   docker run -it --rm -v "$PWD":/work figo pi         # pi with the figo extension
+#   docker/figo-docker                  # a shell in the checkout, as you
+#   docker/figo-docker pi               # pi with the figo extension
 #
 # Released images: ghcr.io/<owner>/figo:<version> (blueprint) and
 # :<version>-full, pushed by .github/workflows/release.yml on a version tag.
@@ -17,7 +17,7 @@
 # The checkout is mounted at /work, so edits on the host take effect at once:
 # figo is installed in editable mode from /work. Keys stay out of the image:
 # put config.toml in the checkout (git ignores it) and pi's models in
-# ~/.pi/agent/models.json, e.g. with -v "$HOME/.pi/agent/models.json":/root/.pi/agent/models.json
+# ~/.pi/agent/models.json, which docker/figo-docker mounts
 # (pi/models.example.json is a template).
 #
 # Pinned to what the author's machine runs (2026-11-22): Python 3.14,

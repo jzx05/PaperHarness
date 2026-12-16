@@ -10,12 +10,16 @@ with its picture, and ``datasets.load_dataset(<repo>, "paper")`` reads it.
       manifest.json                             every other file's SHA-256, for `figo library pull`
       paper/train-00000-of-0000N.parquet        the kept exemplars, one row each
       poster/train-00000-of-0000N.parquet       the kept posters, one row each
+      test/train-00000-of-0000N.parquet         PaperBanana-Bench's test split, when exported with it
 
 A row is the record's fields plus ``image``, the picture's bytes as the file
 holds them (PNG for an exemplar, JPEG for a poster), so a pull writes back
 the same file. ``origin`` varies by source, so it is a JSON string. Each
 exemplar names the license its figure came under (:func:`figure_license`);
 the card counts them.
+
+The test split is a benchmark, not a library: a pull writes each of its rows
+as a run's input under ``<home>/devset/test/<id>/`` (:func:`write_benchmark`).
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from figo.library.posters import Poster, PosterLibrary
 from figo.library.store import Exemplar, Library
+from figo.utils.config import home_dir
 from figo.utils.hub import file_sha256, pinned_download
 
 if TYPE_CHECKING:
@@ -131,7 +136,8 @@ def pull(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, int]:
-    """Write both libraries from the published dataset; returns its counts.
+    """Write both libraries from the published dataset, and its benchmark
+    into :func:`devset_dir` when it carries one; returns its counts.
 
     The manifest is checked against :data:`MANIFEST_SHA256` and every file
     against the manifest, so a pull reads the export this version expects.
@@ -154,7 +160,50 @@ def pull(
             posters.add(_poster(row), row["image"]["bytes"])
             counts["posters"] += 1
     posters.save()
+    # The test config is optional: an export without --test has none.
+    for shard in sorted(path for path in files if path.startswith("test/")):
+        rows = _read(_dataset_file(shard, files[shard], hub, transport))
+        counts["test"] += write_benchmark(rows, devset_dir())
     return dict(counts)
+
+
+def devset_dir() -> Path:
+    """Where a pull writes the benchmark's items: ``<home>/devset/test``."""
+    return home_dir() / "devset" / "test"
+
+
+def write_benchmark(rows: Iterable[dict[str, Any]], out: Path) -> int:
+    """Write each benchmark row as a run's input; returns how many.
+
+    ``<out>/<id>/`` holds ``<paper title>.md`` (the method section, which
+    ``/figo-paper <out>/<id>`` reads as an idea), ``figure<ext>`` (the paper's
+    own figure, to compare a run with, never its input), and ``meta.json``
+    (the caption and every other field). A folder already there is rewritten.
+
+    Raises:
+        ValueError: If an id or a paper title would leave its folder.
+    """
+    written = 0
+    for row in rows:
+        item = out / _plain_name(row["id"], "id")
+        item.mkdir(parents=True, exist_ok=True)
+        title = _plain_name(Path(row["source_pdf"] or "method.pdf").stem, "title")
+        (item / f"{title}.md").write_text(row["content"], encoding="utf-8")
+        suffix = Path(row["path_to_gt_image"] or "").suffix.lower() or ".jpg"
+        (item / f"figure{suffix}").write_bytes(row["image"]["bytes"])
+        meta = {k: v for k, v in row.items() if k not in ("content", "image")}
+        (item / "meta.json").write_text(
+            json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        written += 1
+    return written
+
+
+def _plain_name(name: str, what: str) -> str:
+    """``name`` as one path component; the dataset is not trusted to name files."""
+    if not name or name in (".", "..") or "/" in name or "\\" in name or "\0" in name:
+        raise ValueError(f"the benchmark's {what} {name!r} is not a file name")
+    return name
 
 
 def _shards(files: dict[str, str], config: str) -> list[str]:
