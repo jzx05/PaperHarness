@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
+import figo
 from figo.session.events import enter, leave, plan
 
 
@@ -34,3 +38,15 @@ def test_no_events_means_no_calls() -> None:
     plan(None, ["spec"])
     enter(None, "spec")
     leave(None, "spec")
+
+
+def test_the_event_channel_is_defined_once() -> None:
+    """Every pipeline names the same channel, so a front end gets one shape."""
+    defined = [
+        str(path.relative_to(Path(figo.__file__).parent))
+        for path in Path(figo.__file__).parent.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "Emit" for t in node.targets)
+    ]
+    assert defined == ["session/events.py"]

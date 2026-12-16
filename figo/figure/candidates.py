@@ -38,6 +38,7 @@ from figo.figure.spec import FigureSpec
 from figo.figure.style import StyleInputs, style_inputs
 from figo.imagegen import ImageModel, ImageResult, ImageSettings, generate_image
 from figo.ocr import TextBox, read_text
+from figo.session.events import Emit
 from figo.utils.clock import now
 from figo.utils.io import (
     read_json,
@@ -86,8 +87,6 @@ EDIT_TEMPLATE = (
 #: down stays so for minutes, which another relay is not.
 ATTEMPTS = 2
 
-#: A live event channel, as the pipeline's: ``emit(type, data)``.
-Emit = Callable[[str, Any], None]
 #: Draws one image, with :func:`figo.imagegen.generate_image`'s signature.
 Generate = Callable[..., ImageResult]
 

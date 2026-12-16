@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
+#: Sends one progress event to the front end (under pi, the bridge):
+#: ``emit(kind, data)``. The one definition every pipeline uses.
 Emit = Callable[[str, Any], None]
 
 

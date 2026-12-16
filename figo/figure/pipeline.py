@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -47,7 +47,7 @@ from figo.fonts import get_font_set, tex_available
 from figo.imagegen import ImageSettings
 from figo.library.store import Library
 from figo.planner.base import Consult, Planner, build_planner
-from figo.session.events import enter, leave, plan
+from figo.session.events import Emit, enter, leave, plan
 from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
 from figo.sources.acquire import acquire, extract_paper
@@ -65,9 +65,6 @@ from figo.utils.io import (
 from figo.utils.logging import get_logger
 
 logger = get_logger("pipeline")
-
-#: A live event channel: ``emit(type, data, **fields)``; under pi, the bridge's.
-Emit = Callable[[str, Any], None]
 
 
 @dataclass(frozen=True)

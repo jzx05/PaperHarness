@@ -20,8 +20,9 @@ from figo.edit.reconstruct.feedback import Residual
 from figo.edit.reconstruct.gate import ReconstructContext, measures
 from figo.edit.reconstruct.prompts import prompts
 from figo.figure.pack import Pack
-from figo.figure.pipeline import AgentOptions, Emit
+from figo.figure.pipeline import AgentOptions
 from figo.ocr import TextBox, load_ocr
+from figo.session.events import Emit
 from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
 from figo.skills import SkillTools, catalog, phase_skills

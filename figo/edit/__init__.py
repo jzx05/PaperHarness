@@ -14,12 +14,11 @@ Reconstruct stage:
   (its gate, prompts, session, and pipeline).
 """
 
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+
+from figo.session.events import Emit
 
 #: The skills of the edit sessions (``edit-plan``, ``reconstruct-figure``).
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 
-#: Sends one progress event to pi: ``(kind, data)``.
-Emit = Callable[[str, Any], None]
+__all__ = ["SKILLS_DIR", "Emit"]

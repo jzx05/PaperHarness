@@ -30,9 +30,10 @@ from figo.edit.pack import EditPack
 from figo.edit.reconstruct import session
 from figo.edit.reconstruct.gate import corrected
 from figo.figure.pack import FigureOptions, Pack
-from figo.figure.pipeline import AgentOptions, Emit
+from figo.figure.pipeline import AgentOptions
 from figo.figure.spec import load_spec
 from figo.ocr import TextBox, read_text
+from figo.session.events import Emit
 from figo.session.run_record import RunRecord
 from figo.sources.paper import Paper
 from figo.utils.images import image_size
