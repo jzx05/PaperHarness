@@ -30,8 +30,8 @@ from figo.ask import (
     load_questions,
     save_brief,
 )
-from figo.session.history import sha256
 from figo.tools.base import ToolResult, tool, tool_error
+from figo.utils.io import sha256
 
 #: The brief section that makes an unresolved guess visible.
 ASSUMPTIONS_HEADING = re.compile(r"^##\s+assumptions\b", re.IGNORECASE)

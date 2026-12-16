@@ -27,7 +27,7 @@ from pathlib import Path
 
 from figo.canvas.geometry import BBox
 from figo.canvas.render import Renderer
-from figo.session.history import sha256
+from figo.utils.io import sha256
 from figo.vector.drawio.style import fmt
 
 #: The style key :mod:`figo.vector.drawio.compile` marks an edge's label with.

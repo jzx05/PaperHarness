@@ -33,11 +33,10 @@ from figo.figure.pack import FigureOptions, Pack
 from figo.figure.pipeline import AgentOptions, Emit
 from figo.figure.spec import load_spec
 from figo.ocr import TextBox, read_text
-from figo.session.history import sha256
 from figo.session.run_record import RunRecord
 from figo.sources.paper import Paper
 from figo.utils.images import image_size
-from figo.utils.io import write_json_atomic, write_text_atomic
+from figo.utils.io import sha256, write_json_atomic, write_text_atomic
 from figo.vector.pipeline import deliver, start_source
 
 

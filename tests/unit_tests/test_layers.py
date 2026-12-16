@@ -84,7 +84,4 @@ def test_only_the_named_exceptions_break_the_order() -> None:
     block = config[start : config.index("]", start)]
     lines = [line.strip() for line in block.splitlines()]
     imports = [line.strip('",') for line in lines if line.startswith('"')]
-    assert imports == [
-        "figo.tools.brief_tools -> figo.session.history",
-        "figo.ocr -> figo.canvas.geometry",
-    ]
+    assert imports == ["figo.ocr -> figo.canvas.geometry"]

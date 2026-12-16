@@ -1,4 +1,4 @@
-"""JSON reads, atomic file writes, and fresh run directory names: write a sibling temporary file, then rename over the target.
+"""JSON reads, atomic file writes, content hashes, and fresh run directory names: write a sibling temporary file, then rename over the target.
 
 A reader sees the old file or the new one, never a partial write. The
 temporary file sits in the target's directory because a rename is atomic only
@@ -11,11 +11,17 @@ serialize concurrent writes to the same path.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
 from pathlib import Path
 from typing import Any
+
+
+def sha256(data: bytes) -> str:
+    """Return the hex SHA-256 of ``data``."""
+    return hashlib.sha256(data).hexdigest()
 
 
 def write_bytes_atomic(path: Path, data: bytes) -> Path:

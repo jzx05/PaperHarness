@@ -53,11 +53,11 @@ from figo.fonts.faces import FONTS_DIR
 from figo.poster import limits
 from figo.poster.compile import POSTER, Levers, card_ids
 from figo.poster.spec import PosterSpec, load_spec
-from figo.session.history import sha256
 from figo.utils.clock import now
 from figo.utils.io import (
     fresh_dir,
     read_json,
+    sha256,
     write_bytes_atomic,
     write_json_atomic,
     write_text_atomic,

@@ -201,8 +201,8 @@ cmd = "pytest tests/unit_tests tests/e2e_tests $PARALLEL --cov --cov-report=term
 # Package layers, top to bottom: a layer may import those below it, never
 # above (`poe lint` runs lint-imports; tests/unit_tests/test_layers.py too).
 # Every package of figo is in a layer (exhaustive): a new one must be placed.
-# Two imports break the order today; each is named in ignore_imports with its
-# reason, so no other import in that direction passes. docs/extending.md
+# One import breaks the order; it is named in ignore_imports with its reason,
+# so no other import in that direction passes. docs/extending.md
 # ("Layers") explains the order.
 [tool.importlinter]
 root_package = "figo"
@@ -231,9 +231,6 @@ layers = [
     "utils",
 ]
 ignore_imports = [
-    # The brief's tools hash files with the session history's sha256, a
-    # hashlib wrapper; moving it to figo.utils removes this exception.
-    "figo.tools.brief_tools -> figo.session.history",
     # An OCR text box's position is the canvas's BBox, while the canvas's
     # measuring reads OCR's text boxes.
     "figo.ocr -> figo.canvas.geometry",

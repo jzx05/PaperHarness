@@ -15,7 +15,6 @@ is written, and that happens only after all of its files are in place.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import threading
 from collections.abc import Mapping
@@ -25,6 +24,7 @@ from typing import Any
 
 from figo.utils.clock import now
 from figo.utils.io import (
+    sha256,
     write_bytes_atomic,
     write_json_atomic,
     write_text_atomic,
@@ -32,11 +32,6 @@ from figo.utils.io import (
 
 #: Manifest of all revisions, rewritten in full on every change.
 MANIFEST = "revisions.json"
-
-
-def sha256(data: bytes) -> str:
-    """Return the hex SHA-256 of ``data``."""
-    return hashlib.sha256(data).hexdigest()
 
 
 def _write_artifact(path: Path, value: bytes | str | dict | list) -> None:

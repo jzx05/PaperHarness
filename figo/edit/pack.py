@@ -30,10 +30,16 @@ from pathlib import Path
 from typing import Any
 
 from figo import __version__
-from figo.session.history import RevisionHistory, sha256
+from figo.session.history import RevisionHistory
 from figo.tools.file_tools import png_bytes
 from figo.utils.clock import now
-from figo.utils.io import new_pack_dir, read_json, write_bytes_atomic, write_json_atomic
+from figo.utils.io import (
+    new_pack_dir,
+    read_json,
+    sha256,
+    write_bytes_atomic,
+    write_json_atomic,
+)
 
 META_NAME = "edit.json"
 

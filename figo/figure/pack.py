@@ -42,11 +42,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from figo import __version__
-from figo.session.history import RevisionHistory, sha256
+from figo.session.history import RevisionHistory
 from figo.sources.paper import Paper
 from figo.utils.clock import now
 from figo.utils.config import run_stamp
-from figo.utils.io import fresh_dir, read_json, write_json_atomic, write_text_atomic
+from figo.utils.io import (
+    fresh_dir,
+    read_json,
+    sha256,
+    write_json_atomic,
+    write_text_atomic,
+)
 
 if TYPE_CHECKING:
     from figo.session.run_record import RunRecord

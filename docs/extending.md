@@ -154,14 +154,9 @@ Top to bottom:
 | Leaves | `figo/fonts/`, `figo/imagegen.py`, `figo/judge.py`, `figo/prompt/` |
 | Base | `figo/utils/` |
 
-Two imports go upward, each allowed by name and nothing else:
-
-- `figo/tools/brief_tools.py` hashes files with
-  `figo.session.history.sha256`, a `hashlib` wrapper that belongs in
-  `figo/utils/` (moving it removes the exception).
-- `figo/ocr.py` places a text box with the canvas's
-  `figo.canvas.geometry.BBox`, while the canvas's measuring
-  (`figo/canvas/measure.py`) reads OCR's text boxes.
+One import goes upward, allowed by name and nothing else: `figo/ocr.py`
+places a text box with the canvas's `figo.canvas.geometry.BBox`, while the
+canvas's measuring (`figo/canvas/measure.py`) reads OCR's text boxes.
 
 `pyproject.toml` holds the order as an import-linter contract (`exhaustive`:
 a new package must be given a layer); `poe lint` and CI run `lint-imports`,

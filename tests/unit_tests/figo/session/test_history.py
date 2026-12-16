@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from figo.session.history import RevisionHistory, sha256
+from figo.session.history import RevisionHistory
+from figo.utils.io import sha256
 
 
 def test_records_survive_reopening(tmp_path: Path) -> None:

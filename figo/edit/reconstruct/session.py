@@ -22,11 +22,11 @@ from figo.edit.reconstruct.prompts import prompts
 from figo.figure.pack import Pack
 from figo.figure.pipeline import AgentOptions, Emit
 from figo.ocr import TextBox, load_ocr
-from figo.session.history import sha256
 from figo.session.run_record import RunRecord
 from figo.session.runner import run_session
 from figo.skills import SkillTools, catalog, phase_skills
 from figo.utils.images import image_size
+from figo.utils.io import sha256
 from figo.vector.layout import Scale
 from figo.vector.pipeline import CANVAS_WIDTH
 from figo.vector.toolkit import FigureToolkit
