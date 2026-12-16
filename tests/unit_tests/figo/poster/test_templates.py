@@ -139,3 +139,22 @@ def test_every_layout_ends_with_its_takeaway() -> None:
             scan="aside" if orientation == "landscape" else None,
         )
         assert re.findall(r"\{\{CARD:([a-z-]+)\}\}", page)[-1] == "takeaway", layout
+
+
+def test_every_layout_declares_the_canvas_it_draws_in_whole_pixels() -> None:
+    # A 46.8 in @page is 4492.8 px; a poster box of 4494 px then spills onto a
+    # second PDF page. The page rule and the poster's own box must agree exactly.
+    from figo.poster.measure import canvas_px
+
+    for layout in templates.LAYOUTS:
+        orientation = templates.orientation_of(layout)
+        page = _page(
+            layout=layout,
+            titlebar=templates.TITLEBARS[orientation][0],
+            scan="aside" if orientation == "landscape" else None,
+        )
+        width, height = canvas_px(page)
+        for rule in re.findall(r"@page\s*\{[^}]*\}", page):
+            assert f"size: {width}px {height}px" in rule, (layout, rule)
+        drawn = re.search(r"CANVAS_W = (\d+), CANVAS_H = (\d+)", page)
+        assert drawn and (int(drawn[1]), int(drawn[2])) == (width, height), layout

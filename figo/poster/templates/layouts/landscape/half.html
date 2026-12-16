@@ -32,7 +32,7 @@
 
 
 
-  @page { size: 60in 36in; margin: 0; }
+  @page { size: 5760px 3456px; margin: 0; }
   :root {
     --accent: #1d3a87;
     --accent-soft: #e8edf7;
@@ -103,7 +103,7 @@
     color: var(--text);
     font-family: var(--font-sans);
   }
-  /* The poster's true physical canvas is 60in × 36in (`@page { size: 60in 36in }`
+  /* The poster's true physical canvas is 60in × 36in (`@page { size: 5760px 3456px }`
      above keeps PDF export aligned). On screen we FIT it to the browser window
      instead of showing it at literal CSS-inch size: `width: min(100vw, calc(100vh
      * 5 / 3))` makes the poster as wide as the window allows while never letting
@@ -442,7 +442,7 @@
   }
   .headline-hero .stat-mini .val { font-size: 72pt; color: var(--callout); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
   .headline-hero .stat-mini .lbl { font-size: 30pt; color: var(--muted); line-height: 1.2; margin-top: 0.2em;  min-height: 2.4em; /* ALIGN-FIX: reserve 2 lines so 1-line and 2-line labels occupy identical height -> the .val numbers above always line up. */ }
-  /* Compact left/right Headline Numbers (2026-07-04). The centered column
+  /* Compact left/right Headline Numbers. The centered column
      stacked the hero value over a full-width row of 3 supporting stats, which
      read WIDE and SPARSE (three small numbers marooned across the whole card).
      When the hero value is wrapped in `.hero-main` (current template), lay the
@@ -574,7 +574,7 @@
   /* ════════════════════════════════════════════════════════════════════
      CONTENT PATTERNS — reusable widgets the LLM can drop into any
      section to break up wall-of-text. Catalog + when-to-use guidance in
-     references/content_patterns.md. Updated 2026-06-10 (TFDP design pass).
+     references/content_patterns.md.
      ════════════════════════════════════════════════════════════════════ */
 
   /* P1: heavy emphasis — solid accent fill, white text */
@@ -641,7 +641,7 @@
     font-weight: 700; font-size: 0.9em; line-height: 1;
   }
   /* P9: accent-marker bullet list */
-  /* .p-iconlist (icon-bullet list) — REMOVED 2026-06-11. Flex-based layout
+  /* .p-iconlist (icon-bullet list) — not provided. Flex-based layout
      split <strong>+text into separate columns ("table-like"); padding-left
      fallback didn't fully restore semantic flow either. Use plain <ul><li>
      instead; the browser's default bullet is sufficient and wraps inline. */
@@ -663,7 +663,7 @@
     background: color-mix(in srgb, var(--muted) 12%, transparent);
     color: var(--muted);
   }
-  /* P11: term — definition rhythm — REMOVED 2026-06-11. The <dl>/<dt>/<dd>
+  /* P11: term — definition rhythm — not provided. The <dl>/<dt>/<dd>
      two-column layout was hard to size predictably inside the poster grid
      (text on the right wrapped unpredictably; dt accent competed with the
      section heading) and the html→pptx walker didn't render the dt/dd
@@ -675,7 +675,7 @@
   .p-table th, .p-table td { padding: 0.22em 0.5em; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--accent) 15%, transparent); }
   .p-table th { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: color-mix(in srgb, var(--accent) 6%, transparent); font-weight: 700; }
   .p-table tr.best { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 700; }
-  /* P14: bento (RETIRED 2026-07-04). The old "big feature tile on the left
+  /* P14: bento (not in the catalog). The old "big feature tile on the left
      spanning both rows + two small cells on the right" grid left the tall
      feature column visibly empty whenever the two small cells filled up.
      Retired from the catalog; use P6 stat-strip, P12 table, or P16 timeline
