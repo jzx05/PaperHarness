@@ -19,8 +19,8 @@ MANIFEST = Path(__file__).resolve().parents[4] / "docker" / "formula-fonts.tsv"
 
 #: Faces Debian's packages install in the full image: fonts-lmodern (through
 #: texlive-latex-base) for Latin Modern; tex-gyre and fonts-texgyre-math for
-#: TeX Gyre Termes. Names without an extension are fontconfig families from
-#: fonts-liberation.
+#: TeX Gyre Termes. Names without an extension are fontconfig families
+#: (Liberation Sans from fonts-liberation, Latin Modern Math from fonts-lmodern).
 APT_FACES = {
     "lmroman10-regular.otf", "lmroman10-bold.otf", "lmroman10-italic.otf",
     "lmroman10-bolditalic.otf", "latinmodern-math.otf",

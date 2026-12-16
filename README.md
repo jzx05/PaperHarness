@@ -46,7 +46,7 @@ candidates come in, and the pick is made on the board.
 <p align="center">
   <img src="docs/assets/showcase/replay.gif" alt="figo web replaying the CoPDT run: the stages, three candidates, and the pick" width="100%">
 </p>
-<p align="center"><sub>A replay, not a live recording: the page plays back this run's real stages, times, and candidates (<code>examples/scripts/readme_replay/</code>).</sub></p>
+<p align="center"><sub>A replay, not a live recording: the page plays back this run's real stages, times, and candidates; the pick at the end is the one made for this README (<code>examples/scripts/readme_replay/</code>).</sub></p>
 
 ## How it works
 
@@ -97,6 +97,9 @@ cp figo/config.example.toml config.toml     # your image-model and vision-model 
 .venv/bin/figo library pull                 # the exemplar and poster libraries, about 1.1 GB
 ```
 
+The libraries' dataset is private for now: `figo library pull` needs
+`MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
+
 Then install pi 1.10.0 and register the extension with `pi install ./pi`
 (see [docs/pi.md](docs/pi.md)). `/figo-paper` needs nothing more.
 
@@ -110,8 +113,10 @@ docker/formula-fonts.sh ~/texmf             # three more formula font sets, pinn
 
 ### 2. A published image
 
-Each release publishes two images to GitHub's container registry, with
-Python, uv, Node, pi, Chromium, and the locked packages inside:
+Each tagged release publishes two images to GitHub's container registry,
+with Python, uv, Node, pi, Chromium, and the locked packages inside. None is
+published yet: they arrive with the first tagged release, so until then
+build the image yourself (3, below).
 
 | Image | For |
 |---|---|

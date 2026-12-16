@@ -27,7 +27,7 @@
 FROM node:24-bookworm-slim AS node
 FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
 
-FROM python:3.14-slim-bookworm AS blueprint
+FROM python:3.14-slim-bookworm AS base
 
 # Liberation fonts back the blueprint's Arial metrics; git lets figo record
 # the commit a run used; libatomic is for Node (pi, and Playwright's driver).
@@ -46,7 +46,7 @@ RUN cd /opt/pi && npm ci --omit=dev \
     && ln -s /opt/pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js /usr/local/bin/pi
 
 # The Python environment lives outside the checkout, so mounting /work over
-# the copy below keeps it; the editable install points at /work either way.
+# the copy of the source keeps it; the editable install points at /work either way.
 # FIGO_BIN: the pi extension's figo. A mounted checkout may hold the host's
 # .venv, whose scripts name the host's Python, so the extension must not pick it.
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -58,22 +58,31 @@ WORKDIR /work
 COPY pyproject.toml uv.lock ./
 # uv's download cache survives rebuilds, so a changed lock fetches only what changed.
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --all-extras --no-install-project
-COPY . .
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --all-extras \
-    && playwright install --with-deps chromium \
-    && pi install /work/pi
-
-CMD ["bash"]
-
-FROM blueprint AS full
+# Chromium depends on the lock (Playwright's version), not on the source.
+RUN playwright install --with-deps chromium
 
 # Formulas: XeLaTeX and dvisvgm, with TeX Gyre's text and math faces (which
-# texlive-xetex lacks). Latin Modern comes with texlive-xetex; curl and
-# xz-utils fetch and unpack the fonts below.
+# texlive-xetex lacks); Latin Modern comes with texlive-xetex. The other
+# formula font sets (STIX Two, New Computer Modern, Libertinus) are pinned
+# and checked by SHA-256, in place of texlive-fonts-extra (1.7 GB);
+# /usr/local/share/texmf is Debian's TEXMFLOCAL. Only the manifest and its
+# script are copied, so this stage, like base, is rebuilt only when they change.
+FROM base AS tex
 RUN apt-get update && apt-get install -y --no-install-recommends \
         texlive-xetex dvisvgm tex-gyre fonts-texgyre fonts-texgyre-math curl xz-utils \
     && rm -rf /var/lib/apt/lists/*
-# The other formula font sets (STIX Two, New Computer Modern, Libertinus),
-# pinned and checked by SHA-256, in place of texlive-fonts-extra (1.7 GB).
-# /usr/local/share/texmf is Debian's TEXMFLOCAL.
-RUN /work/docker/formula-fonts.sh /usr/local/share/texmf
+COPY docker/formula-fonts.sh docker/formula-fonts.tsv /opt/formula-fonts/
+RUN bash /opt/formula-fonts/formula-fonts.sh /usr/local/share/texmf
+
+# The source comes last in both targets: a commit rebuilds only these layers.
+FROM base AS blueprint
+COPY . .
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --all-extras \
+    && pi install /work/pi
+CMD ["bash"]
+
+FROM tex AS full
+COPY . .
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --all-extras \
+    && pi install /work/pi
+CMD ["bash"]
