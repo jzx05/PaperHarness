@@ -6,8 +6,6 @@
 ![Checked with pyright](https://img.shields.io/badge/types-pyright-informational.svg)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-English | [简体中文](README.zh-CN.md)
-
 **Figo turns a paper into a method figure you can edit.** Give it an arXiv
 ID, a LaTeX project, a PDF, or a clearly written idea. It writes a frozen
 spec of the figure, has an image model draw several whole-figure candidates,
@@ -198,8 +196,6 @@ Milestones are in [docs/roadmap.md](docs/roadmap.md).
 | [docs/fonts.md](docs/fonts.md) | Fonts and formulas |
 | [docs/drawio.md](docs/drawio.md) | The draw.io export and its check |
 | [docs/roadmap.md](docs/roadmap.md) | Milestones |
-
-Each document has a Chinese copy beside it (`*.zh-CN.md`).
 
 ## Development
 

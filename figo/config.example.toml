@@ -35,8 +35,9 @@ enabled = false                           # kept, draws nothing until `figo imag
 # base_url = "https://another-relay.example/v1beta"
 # api_key = ""
 
-# The gpt-image models of /figo-edit (docs/edit.md): only the regions of the
-# plan you confirm are pasted back. `figo editer use` (pi: /figo-Editer use) switches.
+# The image models of /figo-edit (docs/edit.md): gpt-image (api = "openai", the
+# default here) or Gemini (api = "gemini"); only the regions of the plan you
+# confirm are pasted back. `figo editer use` (pi: /figo-Editer use) switches.
 #[[edit.models]]
 #base_url = "https://api.openai.com/v1"
 #model = "gpt-image-2"

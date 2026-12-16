@@ -33,7 +33,7 @@
 
 
 
-  @page { size: 33.1in 46.8in; margin: 0; }
+  @page { size: 3178px 4494px; margin: 0; }
   :root {
     --accent: #1d3a87;
     --accent-soft: #e8edf7;
@@ -99,7 +99,7 @@
     color: var(--text);
     font-family: var(--font-sans);
   }
-  /* The poster's true physical canvas is 33.1in × 46.8in (`@page { size: 33.1in 46.8in }`
+  /* The poster's true physical canvas is 33.1in × 46.8in (`@page { size: 3178px 4494px }`
      above keeps PDF export aligned). On screen we FIT it to the browser window
      instead of showing it at literal CSS-inch size: `width: min(100vw, calc(100vh
      * 33.1 / 46.8))` makes the poster as wide as the window allows while never letting
@@ -131,7 +131,7 @@
        different-looking layouts. With cqw, fonts/paddings/gaps scale linearly
        with the poster element regardless of viewport. */
     container-type: size;
-    /* PORTRAIT R1 (2026-06-14): padding 38pt→30pt, gap 32pt→24pt — at A0
+    /* PORTRAIT R1: padding 38pt→30pt, gap 32pt→24pt — at A0
        portrait width the original landscape-derived 38pt padding ate
        valuable column width; 30pt keeps the outer border clearance
        without crowding. */
@@ -438,7 +438,7 @@
        themed without screaming. */
     border: 1px solid color-mix(in srgb, var(--section-accent, var(--accent)) 18%, #d8d8d4);
     border-radius: 6px;
-    /* PORTRAIT R1 (2026-06-14): section padding 22pt→18pt. The 22pt
+    /* PORTRAIT R1: section padding 22pt→18pt. The 22pt
        reduction (from landscape's 32pt) cleared the FULL band ceiling
        at the staged-fill loop; 18pt is the further refinement to
        reclaim content room in the narrow 2-col portrait layout where
@@ -685,7 +685,7 @@
     box-shadow: inset 0 0 32pt color-mix(in srgb, var(--accent) 6%, transparent),
                 0 2px 4px rgba(0,0,0,0.03);
   }
-  /* PORTRAIT R3 (2026-06-14): hero/stat fonts rescaled for portrait —
+  /* PORTRAIT R3: hero/stat fonts rescaled for portrait —
      landscape's 160pt/72pt/40pt sizing was proportional to a 5760px
      canvas; on portrait's 3178px the headline-hero box dominated
      visually + consumed disproportionate vertical real estate. */
@@ -712,7 +712,7 @@
     gap: 0.05em;
     flex: 1 1 0;
     min-width: 0;
-    /* PORTRAIT FIX (2026-06-14): clip overlong .val text within the
+    /* PORTRAIT FIX: clip overlong .val text within the
        cell instead of letting it bleed past the section's right edge.
        Real production values (e.g. "28.4", "91.3", "+7.6") fit easily;
        this only kicks in for very-long placeholders or unusually long
@@ -724,7 +724,7 @@
   }
   .headline-hero .stat-mini .val { font-size: 56pt; color: var(--callout); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
   .headline-hero .stat-mini .lbl { font-size: 24pt; color: var(--muted); line-height: 1.2; margin-top: 0.2em;  min-height: 2.4em; /* ALIGN-FIX: reserve 2 lines so 1-line and 2-line labels occupy identical height -> the .val numbers above always line up. */ }
-  /* Compact left/right Headline Numbers (2026-07-04). See landscape layouts
+  /* Compact left/right Headline Numbers. See landscape layouts
      for rationale: hero value on the LEFT, supporting stats stacked on the
      RIGHT under a vertical divider, so the card reads dense instead of a wide
      sparse row. Portrait-tuned sizes (narrower A0 columns). Additive — a hero
@@ -853,7 +853,7 @@
   /* ════════════════════════════════════════════════════════════════════
      CONTENT PATTERNS — reusable widgets the LLM can drop into any
      section to break up wall-of-text. Catalog + when-to-use guidance in
-     references/content_patterns.md. Updated 2026-06-10 (TFDP design pass).
+     references/content_patterns.md.
      ════════════════════════════════════════════════════════════════════ */
 
   /* P1: heavy emphasis — solid accent fill, white text */
@@ -920,7 +920,7 @@
     font-weight: 700; font-size: 0.9em; line-height: 1;
   }
   /* P9: accent-marker bullet list */
-  /* .p-iconlist (icon-bullet list) — REMOVED 2026-06-11. Flex-based layout
+  /* .p-iconlist (icon-bullet list) — not provided. Flex-based layout
      split <strong>+text into separate columns ("table-like"); padding-left
      fallback didn't fully restore semantic flow either. Use plain <ul><li>
      instead; the browser's default bullet is sufficient and wraps inline. */
@@ -942,7 +942,7 @@
     background: color-mix(in srgb, var(--muted) 12%, transparent);
     color: var(--muted);
   }
-  /* P11: term — definition rhythm — REMOVED 2026-06-11. The <dl>/<dt>/<dd>
+  /* P11: term — definition rhythm — not provided. The <dl>/<dt>/<dd>
      two-column layout was hard to size predictably inside the poster grid
      (text on the right wrapped unpredictably; dt accent competed with the
      section heading) and the html→pptx walker didn't render the dt/dd
@@ -954,7 +954,7 @@
   .p-table th, .p-table td { padding: 0.22em 0.5em; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--accent) 15%, transparent); }
   .p-table th { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: color-mix(in srgb, var(--accent) 6%, transparent); font-weight: 700; }
   .p-table tr.best { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 700; }
-  /* P14: bento (RETIRED 2026-07-04). The old "big feature tile on the left
+  /* P14: bento (not in the catalog). The old "big feature tile on the left
      spanning both rows + two small cells on the right" grid left the tall
      feature column visibly empty whenever the two small cells filled up.
      Retired from the catalog; use P6 stat-strip, P12 table, or P16 timeline

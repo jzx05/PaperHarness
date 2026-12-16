@@ -15,7 +15,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { split, unquote } from "./args.ts";
+import { split, typedInput } from "./args.ts";
 import { Catalog } from "./catalog.ts";
 import { figoCommand, ROOT, runFigo } from "./cli.ts";
 import { FigoCommands } from "./commands.ts";
@@ -72,7 +72,7 @@ export default function figo(pi: ExtensionAPI): void {
 		const labels = [TYPE, ...packs.map((p) => `Go on with ${p.label}  ·  ${p.description}`)];
 		const picked = await ctx.ui.select("Draw a method figure", labels);
 		if (picked === undefined) return undefined;
-		if (picked === TYPE) return unquote((await ctx.ui.input("Paper or idea"))?.trim() ?? "").trim() || undefined;
+		if (picked === TYPE) return typedInput(await ctx.ui.input("Paper or idea"), "figo-paper") || undefined;
 		return packs[labels.indexOf(picked) - 1].value;
 	}
 
@@ -126,7 +126,7 @@ export default function figo(pi: ExtensionAPI): void {
 				if (choice === undefined) return;
 				if (choice === "Archive") return archivePack(ctx, path);
 				if (choice === "Start new") {
-					const fresh = unquote((await ctx.ui.input("Paper or idea"))?.trim() ?? "").trim();
+					const fresh = typedInput(await ctx.ui.input("Paper or idea"), "figo-paper");
 					if (!fresh) return;
 					task.recap = false;
 					task.start(["new", fresh, ...figoOptions], ctx.cwd);
@@ -145,12 +145,12 @@ export default function figo(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("figo-edit", {
-		description: "Edit an image with gpt-image, or go on with an edit pack: /figo-edit <image | edit pack>",
+		description: "Edit an image with an image model, or go on with an edit pack: /figo-edit <image | edit pack>",
 		handler: async (args, ctx) => {
 			task.ui = ctx;
 			if (task.bridge) return ctx.ui.notify(BUSY, "warning");
 			const typed = split(args);
-			const input = typed[0] ?? unquote((await ctx.ui.input("Image to edit (PNG or JPEG), or an edit pack"))?.trim() ?? "").trim();
+			const input = typed[0] ?? typedInput(await ctx.ui.input("Image to edit (PNG or JPEG), or an edit pack"), "figo-edit");
 			if (!input) return;
 			task.start(["edit", input, ...typed.slice(1)], ctx.cwd, "figo-edit", "opening the image");
 		},
@@ -164,7 +164,7 @@ export default function figo(pi: ExtensionAPI): void {
 			const typed = split(args);
 			const resumePicked = typed.includes(RESUME);
 			const words = typed.filter((word) => word !== RESUME);
-			const input = words[0] ?? unquote((await ctx.ui.input("Paper (PDF, arXiv ID, LaTeX project) or poster pack"))?.trim() ?? "").trim();
+			const input = words[0] ?? typedInput(await ctx.ui.input("Paper (PDF, arXiv ID, LaTeX project) or poster pack"), "figo-poster");
 			if (!input) return;
 			if (!words.length) args = `"${input}"`;
 			const options = words.slice(1);

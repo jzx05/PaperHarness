@@ -1,5 +1,5 @@
-"""One edit round's drawing: gpt-image repaints the plan's regions, the edit
-is pasted back and checked.
+"""One edit round's drawing: the image model repaints the plan's regions, the
+edit is pasted back and checked.
 
 :func:`draw` draws one edit and, while it fails the checks, draws it again
 from the same plan, up to :data:`RETRIES` more times, the enabled models in
@@ -8,7 +8,8 @@ turn. The pixels are :mod:`figo.edit.revise.paste`'s, the verdict is
 round's folder, failures too::
 
     request/prompt.txt                         what every attempt sends, with
-    request/canvas.png                         the image, if it was scaled or padded
+    request/canvas-<api>.png                   the image one API got, if it was
+                                               scaled or padded for it
     <n>-raw.png                                attempt n's answer, as the model gave it
     <n>.png                                    attempt n pasted back into the image
 
@@ -30,7 +31,7 @@ from figo.edit.pack import RoundRecord
 from figo.edit.revise import gate, paste
 from figo.edit.revise.gate import Finding
 from figo.edit.revise.plan import Plan
-from figo.imagegen import ImageModel, generate_image
+from figo.imagegen import Api, ImageModel, generate_image
 from figo.planner.base import Consult
 from figo.utils.images import encode_png, open_rgb
 from figo.utils.io import write_bytes_atomic, write_text_atomic
@@ -88,12 +89,18 @@ def draw(
     transport: httpx.BaseTransport | None = None,
 ) -> Edit:
     """Draw and check the edit ``plan`` asks for; files go to ``folder``."""
-    surface = paste.canvas_for(image.width, image.height)
-    canvas_png = encode_png(paste.on_canvas(image, surface))
+    # gpt-image and Gemini take different sizes, so each API in use gets its
+    # own canvas; it is the version's own image unless scaled or padded.
+    canvases: dict[Api, tuple[paste.Canvas, bytes]] = {}
+    for m in models:
+        if m.api in canvases:
+            continue
+        surface = paste.canvas_for(image.width, image.height, m.api)
+        png = encode_png(paste.on_canvas(image, surface))
+        canvases[m.api] = (surface, png)
+        if (surface.width, surface.height) != image.size:
+            write_bytes_atomic(folder / "request" / f"canvas-{m.api}.png", png)
     prompt = compose_prompt(plan)
-    # The canvas is the version's own image unless it had to be scaled or padded.
-    if (surface.width, surface.height) != image.size:
-        write_bytes_atomic(folder / "request" / "canvas.png", canvas_png)
     write_text_atomic(folder / "request" / "prompt.txt", prompt)
     record = RoundRecord(folder)
     # The same events as the blueprint's candidates, so pi shows the same live
@@ -103,6 +110,7 @@ def draw(
     edit = Edit()
     for attempt in range(1, 2 + RETRIES):
         model = models[(attempt - 1) % len(models)]
+        surface, canvas_png = canvases[model.api]
         result = generate_image(
             prompt, aspect_ratio=surface.width / surface.height, model=model,
             images=[("figure.png", canvas_png)],

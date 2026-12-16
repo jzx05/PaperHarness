@@ -1,7 +1,5 @@
 # Extending Figo
 
-English | [简体中文](extending.zh-CN.md)
-
 How to add each kind of piece Figo is built from: a gate check, an agent
 tool, an image model, a formula font set, a task, an agent backend, a
 command, a skill. Each section says what to touch, which existing piece to
@@ -84,7 +82,7 @@ returns plain findings without this registry.
 3. `tests/unit_tests/figo/fonts/test_formula_fonts.py` checks every set's
    faces are installed somewhere, and `tests/unit_tests/figo/fonts/test_fonts.py`
    compiles a formula with every set where TeX is present (CI's image job).
-4. Describe it in `docs/fonts.md` and its Chinese copy.
+4. Describe it in `docs/fonts.md`.
 
 ## A task package
 
@@ -100,7 +98,7 @@ phases share (`figo/edit/pack.py`, `figo/edit/rounds.py`,
 - for a brief agreed with the user, `figo.tools.brief_tools.BriefTools`.
 
 Then make it reachable: a command group (next section but one), a skills
-folder with its test, and docs with their Chinese copies.
+folder with its test, and its docs.
 
 ## An agent backend
 
