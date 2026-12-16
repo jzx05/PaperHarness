@@ -1,4 +1,7 @@
 DEFAULT LOOK
+The look of this figure. Where the user's standing preferences or style say
+otherwise, follow them; a shared style in the brief adds only what this look
+leaves open, and its colors give way to these.
 - A soft pastel palette: pale blue, cream, peach, and lavender, with one
   warm accent (a yellow or orange mark) for the key step or the output.
   Dark navy outlines and near-black text.

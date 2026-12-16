@@ -53,11 +53,14 @@ def test_candidates_keep_the_exact_prompt_and_their_screening(
     ]  # fmt: skip
     sent = {call["prompt"] for call in fake_image_model}
     # Every request carries the fixed system prompt beside its user prompt.
-    # This pack has a style note, so the look is the style's: no default look.
-    assert {call["system"] for call in fake_image_model} == {system_prompt(styled=True)}
-    assert "SIZE AND DENSITY" in system_prompt(styled=True)
-    assert "DEFAULT LOOK" not in system_prompt(styled=True)
-    assert "DEFAULT LOOK" in system_prompt(styled=False)
+    # No picture sets the look, so the default look comes too; the pack's
+    # style note goes in the user prompt, and the default look defers to it.
+    assert {call["system"] for call in fake_image_model} == {
+        system_prompt(default_look=True)
+    }
+    assert "SIZE AND DENSITY" in system_prompt(default_look=False)
+    assert "DEFAULT LOOK" not in system_prompt(default_look=False)
+    assert "DEFAULT LOOK" in system_prompt(default_look=True)
     # Without a sketch no input image goes along (the client adds a canvas).
     assert all(call["images"] == [] for call in fake_image_model)
     for record in records:
@@ -65,7 +68,7 @@ def test_candidates_keep_the_exact_prompt_and_their_screening(
         # prompt with the direction and the style.
         text = (pack.root / record["prompt"]).read_text(encoding="utf-8")
         user = text.split("=== USER PROMPT ===\n\n", 1)[1].rstrip("\n")
-        assert text == prompt_record(system_prompt(styled=True), user)
+        assert text == prompt_record(system_prompt(default_look=True), user)
         assert user in sent and "Style: muted colors" in user
         assert (pack.root / record["image"]).read_bytes() == BLUEPRINT
     screening = records[0]["screening"]
@@ -269,7 +272,7 @@ def test_feedback_edits_a_candidate_and_redraw_draws_it_again(
     assert "make the arrows thinner" in edit["prompt"]
     assert [name for name, _ in edit["images"]] == ["c1.png"]
     # An edit keeps c1's look: no default look comes on top of it.
-    assert edit["system"] == system_prompt(styled=True)
+    assert edit["system"] == system_prompt(default_look=False)
     # Then the redraw option drew the edit again from the same prompt and input.
     second = asker.questions[1]
     assert second.options[0].startswith("c1-e1:") and second.options[-1] == REDRAW

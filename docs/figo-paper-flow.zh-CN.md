@@ -129,7 +129,7 @@ planner 只有 `pi`（`figo/planner/pi.py`）；`build_planner` 直接构造 `Pi
 - 风格会话结束后、blueprint 之前（`pipeline.run` 调 `choose_references`，不是 agent 的工具）：每个方向问用户一次，从这一组 5 张里选 1 张作参考图，或选 “None: no reference image”（选项多于 agent 提问的 4 个上限，所以 `Question` 放宽到 9 个，agent 写的问题仍限 4 个）。推荐项是被契约条目引用最多的那张；没有 asker（`--no-ask`）取推荐项。结果存进 `exemplars.json` 的 `reference`（文件名或 null），续跑不再问，重新 `induce_style` 会清掉。
 - 门：每个方向都有集合即通过。
 - 依赖：pyarrow、Pillow、NumPy（`library` extra）。
-- 图像请求里风格输入的优先级（`style.py`）：`references/`（`--ref`）→ 收藏 `<home>/preferences/*.png` → `--style-preset`（`figo/figure/styles.toml`）→ 默认外观 `figo/figure/guides/image_look.md`（只在没有任何风格输入时才加进系统提示）。每个方向若有集合，则把它的契约文字和用户选的那 1 张参考图（长边缩到 1600 px；用户选了“不选”就不带图）一起送给图像模型。
+- 图像请求里风格输入的优先级（`style.py`）：`references/`（`--ref`）→ 收藏 `<home>/preferences/*.png` → `--style-preset`（`figo/figure/styles.toml`）→ 默认外观 `figo/figure/guides/image_look.md`（只要没有图片决定风格就加进系统提示；`preferences.md`、`--style` 和内置风格优先于它，共享风格只作补充）。每个方向若有集合，则把它的契约文字和用户选的那 1 张参考图（长边缩到 1600 px；用户选了“不选”就不带图）一起送给图像模型。
 
 ### D. blueprint 候选与选择
 

@@ -8,7 +8,9 @@ python preferences/palettes/use.py <name>
 ```
 
 It replaces only the `PALETTE` section of `preferences/preferences.md`;
-`COLOR USE` and `TEXT` stay. You can also copy the block by hand.
+`COLOR USE` and `TEXT` stay. Without that file (the default: figo draws in its
+default look), it writes one holding the palette alone. You can also copy the
+block by hand.
 
 Base colors are the source palette; pastel fills are 70% white mixes for large
 shapes with `#222222` text. Use the base for accents, outlines, and small marks.

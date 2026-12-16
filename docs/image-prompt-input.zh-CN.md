@@ -10,7 +10,7 @@
 
 | 部分 | 内容 | 来源 |
 | --- | --- | --- |
-| 系统提示 | 内容和结构规则；没有任何风格输入时再加默认外观 | `figo/figure/guides/image_system.md`、`image_look.md` |
+| 系统提示 | 内容和结构规则；没有图片决定风格时再加默认外观 | `figo/figure/guides/image_system.md`、`image_look.md` |
 | 用户提示 | 方向提示、风格输入、契约、护栏、优先级（见下） | `compose_prompt` |
 | 输入图 | 草图，或编辑时的父候选；本例无 | `_sketch(pack)` |
 | 参考图 | 风格参考（`--ref` 或收藏，本例无）加用户从这个方向的 5 张里选的 1 张参考图（可以不选），长边缩到 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
@@ -21,7 +21,7 @@ gpt-image（`_openai`）没有系统提示字段，系统提示拼在用户提�
 
 ## 系统提示（原文）
 
-这个例子有风格输入（偏好和契约），所以没有 `DEFAULT LOOK` 一段。没有任何风格输入时，系统提示末尾会再加 `figo/figure/guides/image_look.md`：一套柔和的手写风格（粉彩配色加一个暖色强调、带浅色渐变的圆角模块、带斜线底纹的圆角区域框、随意的手写体标签；2026-12-16 起）。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
+这个例子早于 2026-12-16，所以没有 `DEFAULT LOOK` 一段。现在只要没有图片决定风格（没有从范例库选中的图、没有 `--ref`、没有收藏），系统提示末尾都会再加 `figo/figure/guides/image_look.md`；它开头写明让位于用户的偏好和风格，共享风格只补充它没说的部分（这时契约的 Palette 一段不发）。它的外观是一套柔和的手写风格（粉彩配色加一个暖色强调、带浅色渐变的圆角模块、带斜线底纹的圆角区域框、随意的手写体标签；2026-12-16 起）。编辑候选（用户给了修改意见）时不加默认外观，父候选已经有它的外观。
 
 ```text
 You draw the method overview figure of a machine-learning paper, as an expert

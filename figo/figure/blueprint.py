@@ -62,24 +62,25 @@ logger = get_logger("blueprint")
 #: to reproduce it. The user prompt (the spec's image prompt) says what this
 #: figure shows.
 SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent / "guides" / "image_system.md"
-#: The look a figure gets when no style comes with the request: depth, palette,
-#: density. With any style (the user's images, preferences or note, a preset,
-#: or a shared style) the look is the style's alone, so these lines stay out.
+#: The look a figure gets unless a picture sets it (since 2026-12-16): the
+#: user's words (preferences, note, preset) come before it where they speak,
+#: and a set's shared style only adds what it leaves open; the file says so
+#: to the image model.
 DEFAULT_LOOK_PATH = Path(__file__).resolve().parent / "guides" / "image_look.md"
 
 
-def system_prompt(*, styled: bool) -> str:
-    """The rules of every request, then the default look unless a style speaks."""
+def system_prompt(*, default_look: bool) -> str:
+    """The rules of every request, then the default look when it applies."""
     parts = [SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()]
-    if not styled:
+    if default_look:
         parts.append(DEFAULT_LOOK_PATH.read_text(encoding="utf-8").strip())
     return "\n\n".join(parts)
 
 
-def is_styled(style: StyleInputs, exemplar: ExemplarInput) -> bool:
-    """Whether any style comes with the request, so the look is not the default."""
-    return bool(style.images or style.preferences or style.note or style.preset
-                or exemplar.lines)  # fmt: skip
+def picture_sets_look(style: StyleInputs, exemplar: ExemplarInput) -> bool:
+    """Whether a picture comes with the request to take the look from: the
+    user's references or favorites, or the figure picked from the library."""
+    return bool(style.images or exemplar.images)
 
 
 #: Prompt of an edit; the user's words go in as they are.
@@ -140,7 +141,9 @@ def compose_prompt(
     if exemplar is not None and exemplar.lines and style is not None:
         if picked and (own := _own_above_picked(style)):
             parts.append(PICKED_PRECEDENCE.format(own=", ".join(own)))
-        elif not picked and style.own:
+        elif not picked and style.images:
+            # Without the user's pictures the default look comes with the
+            # request, and its own preamble states the order.
             parts.append(PRECEDENCE)
     return "\n\n".join(parts)
 
@@ -268,7 +271,7 @@ def _draw(
     generate: Generate,
     transport: httpx.BaseTransport | None,
     extra: dict[str, Any],
-    styled: bool,
+    default_look: bool,
     events: Emit | None = None,
 ) -> dict[str, Any]:
     """Draw and screen one candidate, writing its three files; the record goes into ``pack.json``.
@@ -284,7 +287,7 @@ def _draw(
     directory.mkdir(parents=True, exist_ok=True)
     # The prompt is written before the request, so it is on disk even when
     # the request fails or the run is interrupted.
-    system = system_prompt(styled=styled)
+    system = system_prompt(default_look=default_look)
     write_text_atomic(directory / f"{name}.txt", prompt_record(system, prompt))
     # Every try in order: each endpoint ATTEMPTS times, the model's own first.
     tries = [
@@ -419,7 +422,9 @@ def make_candidates(
                 spec=spec,
                 generate=generate,
                 transport=transport,
-                styled=is_styled(style, exemplars.for_prompt(direction)),
+                default_look=not picture_sets_look(
+                    style, exemplars.for_prompt(direction)
+                ),
                 extra={
                     "direction": direction,
                     "parent": None,
@@ -462,7 +467,7 @@ def _edit(
         prompt=compose_prompt(EDIT_TEMPLATE.format(feedback=feedback.strip())),
         images=[_image_of(pack, parent)],
         references=(),  # the parent already has the look
-        styled=True,  # so no default look comes on top of it
+        default_look=False,  # the parent already has its look
         extra={"parent": parent["name"], "feedback": feedback.strip()},
         **request,
     )
@@ -492,7 +497,7 @@ def _redraw(
         # An edit already has its parent's look; a first drawing had the style
         # references and its direction's reference picture, if the user took one.
         references=() if source else [*style.images, *exemplar.images],
-        styled=bool(source) or is_styled(style, exemplar),
+        default_look=not (source or picture_sets_look(style, exemplar)),
         extra={
             "parent": parent.get("parent"),
             "feedback": parent.get("feedback"),
@@ -515,7 +520,7 @@ def _derive(
     generate: Generate,
     transport: httpx.BaseTransport | None,
     references: Sequence[tuple[str, bytes]],
-    styled: bool,
+    default_look: bool,
 ) -> dict[str, Any]:
     """Draw a candidate made from ``parent`` with the parent's model, and add it."""
     model = next(
@@ -532,7 +537,7 @@ def _derive(
         spec=spec,
         generate=generate,
         transport=transport,
-        styled=styled,
+        default_look=default_look,
         extra={"direction": parent.get("direction"), **extra},
     )
     blueprint = pack.blueprint

@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field
 
 from figo.ask import Brief, DefaultAsker, Question
-from figo.figure.style import has_palette, preferences_text
+from figo.figure.style import favorites, has_palette, preferences_text, references_of
 from figo.library.store import Library
 from figo.utils.images import scale_png
 from figo.utils.io import (
@@ -193,13 +193,15 @@ def exemplar_inputs(pack: Pack) -> ExemplarInputs:
     exemplar a pack made before 2026-11-23 is not read: such a pack's
     candidates are drawn already. A direction whose ``reference`` is missing
     (not asked yet, or a pack that kept two representatives) or ``null`` (the
-    user took none) sends no picture. When the user's preferences fix the
-    palette, the contract's palette stays in the pack: the image model takes
-    the hues from the preferences and decides which part gets which."""
+    user took none) sends no picture. The contract's palette is sent only
+    when nothing else colors the figure: the user's preferences name no hex,
+    and the user's own pictures keep the default look out. Otherwise it stays
+    in the pack, so one request never names two palettes."""
     if not pack.exemplars_path.is_file():
         return ExemplarInputs({})
     folder = pack.exemplars_dir
-    with_palette = not has_palette(preferences_text())
+    own_pictures = bool(references_of(pack) or favorites())
+    with_palette = own_pictures and not has_palette(preferences_text())
     inputs = {}
     for record in read_json(pack.exemplars_path):
         if "contract" not in record:

@@ -10,7 +10,7 @@ What the image model sees when a blueprint candidate goes out. Below is a comple
 
 | Part | Contents | Source |
 | --- | --- | --- |
-| System prompt | Content and structure rules; the default look when there is no style input at all | `figo/figure/guides/image_system.md`, `image_look.md` |
+| System prompt | Content and structure rules; the default look unless a picture sets the look | `figo/figure/guides/image_system.md`, `image_look.md` |
 | User prompt | Direction prompt, style inputs, contract, guard, precedence (see below) | `compose_prompt` |
 | Input image | The sketch, or the parent candidate when editing; none in this example | `_sketch(pack)` |
 | Reference image | Style references (`--ref` or favorites, none here) plus the 1 reference image the user picked from this direction's 5 (picking none is allowed), long side scaled to 1600 px | `style.images` + `exemplars.for_prompt(direction).images` |
@@ -21,7 +21,7 @@ gpt-image (`_openai`) has no system-prompt field, so the system prompt is put in
 
 ## The system prompt (verbatim)
 
-This example has style input (preferences and contract), so there is no `DEFAULT LOOK` section. With no style input at all, the end of the system prompt also gets `figo/figure/guides/image_look.md`: a soft hand-lettered look (pastel palette with one warm accent, rounded modules with a light color wash, hatched rounded region frames, an informal label face; since 2026-12-16). Editing a candidate (the user gave feedback) does not add the default look; the parent candidate already has its own.
+This example predates 2026-12-16 and shows no `DEFAULT LOOK` section. Today, whenever no picture sets the look (no figure picked from the library, no `--ref`, no favorite), the end of the system prompt also gets `figo/figure/guides/image_look.md`, which opens by deferring to the user's preferences and style and lets a shared style add only what it leaves open (the contract's Palette section is then not sent). Its look is soft and hand-lettered (a pastel palette with one warm accent, rounded modules with a light color wash, hatched rounded region frames, an informal label face; since 2026-12-16). Editing a candidate (the user gave feedback) does not add the default look; the parent candidate already has its own.
 
 ```text
 You draw the method overview figure of a machine-learning paper, as an expert

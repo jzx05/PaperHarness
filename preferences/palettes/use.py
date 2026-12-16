@@ -2,7 +2,8 @@
 
 The cards live beside this file (``pastel/``, ``journals/``, ``accessible/``).
 The script replaces only the ``PALETTE`` section of the preferences file; the
-``COLOR USE`` and ``TEXT`` sections stay.
+``COLOR USE`` and ``TEXT`` sections stay. Without the file (figo then draws in
+its default look), it writes one holding the palette alone.
 
     python preferences/palettes/use.py --list
     python preferences/palettes/use.py ggsci-npg
@@ -43,11 +44,12 @@ def block_of(path: Path) -> str:
 
 
 def replace_palette(preferences: str, block: str) -> str:
-    """Replace the PALETTE section and keep every other section as it was."""
+    """Replace the PALETTE section and keep every other section as it was;
+    a file without one gets the palette first."""
     lines = preferences.splitlines()
     start = next((i for i, line in enumerate(lines) if line.strip() == "PALETTE"), None)
     if start is None:
-        raise ValueError("preferences.md has no PALETTE section")
+        return "\n".join([*block.splitlines(), "", *lines]).rstrip() + "\n"
     end = next(
         (i for i in range(start + 1, len(lines)) if HEADING.match(lines[i].strip())),
         len(lines),
@@ -92,7 +94,7 @@ def main() -> None:
         parser.error(f"no card {args.card!r}; choose one of {choices}")
 
     block = block_of(path)
-    before = args.file.read_text(encoding="utf-8")
+    before = args.file.read_text(encoding="utf-8") if args.file.is_file() else ""
     after = replace_palette(before, block)
     if args.dry_run:
         print(f"--- {args.file} (dry run, {args.card}) ---")
