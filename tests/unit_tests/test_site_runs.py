@@ -212,3 +212,144 @@ def test_a_poster_whose_gate_did_not_pass_is_refused(tmp_path: Path) -> None:
 def test_a_poster_printed_on_more_than_one_page_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="2 pages"):
         _extract_poster(_poster_pack(tmp_path / "pack", pages=2), tmp_path / "s")
+
+
+def _edit_pack(root: Path, *, kept: bool = True) -> Path:
+    """An edit pack: v0, and (when kept) a v1 from round 2 with its plan."""
+    (root / "versions").mkdir(parents=True)
+    Image.new("RGB", (2000, 900), "white").save(root / "versions" / "v0.png")
+    versions: list[dict[str, object]] = [{"image": "versions/v0.png"}]
+    if kept:
+        Image.new("RGB", (2000, 900), "green").save(root / "versions" / "v1.png")
+        versions.append(
+            {"image": "versions/v1.png", "summary": "Make both boxes green.",
+             "round": "rounds/2", "passed": True}
+        )  # fmt: skip
+    (root / "rounds" / "2").mkdir(parents=True)
+    plan = {
+        "request": "把两个框改成绿色",
+        "summary": "Make both boxes green.",
+        "changes": [
+            {"id": "c1", "target": "Upper box", "region": [10, 20, 30, 40]},
+            {"id": "c2", "target": "Lower box", "region": [10, 80, 30, 40]},
+        ],
+    }
+    (root / "rounds" / "2" / "plan.json").write_text(json.dumps(plan), "utf-8")
+    attempts = [{"attempt": 1, "model": "an-image-model", "seconds": 19.4}]
+    (root / "rounds" / "2" / "round.json").write_text(
+        json.dumps({"attempts": attempts}), "utf-8"
+    )
+    rounds = [
+        {"folder": "rounds/1", "request": "把两个框改成绿色", "status": "failed"},
+        {
+            "folder": "rounds/2",
+            "request": "把两个框改成绿色",
+            "status": "kept" if kept else "failed",
+        },
+    ]
+    meta = {"task": "edit", "versions": versions, "rounds": rounds}
+    (root / "edit.json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
+    return root
+
+
+def test_a_kept_edit_round_is_copied_as_before_and_after(tmp_path: Path) -> None:
+    out = tmp_path / "site"
+    data = _load("extract_edit").extract_edit(_edit_pack(tmp_path / "pack"), out)
+
+    assert data["request"] == "把两个框改成绿色"  # the user's own words
+    assert data["summary"] == "Make both boxes green."
+    assert data["changes"] == [
+        {"id": "c1", "target": "Upper box", "region": [10, 20, 30, 40]},
+        {"id": "c2", "target": "Lower box", "region": [10, 80, 30, 40]},
+    ]
+    assert data["model"] == "an-image-model"
+    assert data["rounds"] == 2  # the run took two rounds to pass
+    assert data["size"] == [2000, 900]  # region coordinates are in this size
+    for name in ("before", "after"):
+        with Image.open(out / data[name]) as image:
+            assert image.format == "JPEG" and image.width == 1600
+    written = json.loads((out / "data" / "edit.json").read_text(encoding="utf-8"))
+    assert written == data
+
+
+def test_an_edit_with_no_kept_round_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="no kept round"):
+        _load("extract_edit").extract_edit(
+            _edit_pack(tmp_path / "pack", kept=False), tmp_path / "site"
+        )
+
+
+def _session(path: Path) -> Path:
+    """A pi session log as /figo-paper writes it: notes from figo, questions, a summary."""
+    rows = [
+        {"type": "session", "timestamp": "2026-12-15T15:28:13.000Z"},
+        {"type": "custom", "customType": "figo-task", "timestamp": "2026-12-15T15:28:14.000Z",
+         "data": {"root": "/home/someone/packs/paper/x/figures/fig-method", "running": True}},
+        {"type": "custom_message", "customType": "figo-phase", "timestamp": "2026-12-15T15:30:00.000Z",
+         "content": "## Task\n\n- Idea: 4 Method\n"},
+        {"type": "message", "timestamp": "2026-12-15T15:34:00.000Z",
+         "message": {"role": "assistant", "content": [
+             {"type": "text", "text": "I'll ask which contribution should lead."},
+             {"type": "toolCall", "name": "ask_user", "arguments": {"question_id": "q-focus"}}]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:34:30.000Z",
+         "data": {"title": "↳ The complete efficiency story.", "tone": "quiet"}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:35:00.000Z",
+         "data": {"title": "↳ auto: 21:9 (2.33) (Which canvas shape?)", "tone": "quiet"}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:40:58.000Z",
+         "data": {"title": "spec session ended", "tone": "info",
+                  "facts": [["gate", "passed"], ["agent", "did not finish"]]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:45:47.000Z",
+         "data": {"title": "Candidates", "lines": ["✓ c2 drawn", "✓ c1 drawn"]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:45:47.100Z",
+         "data": {"title": "Blueprint: c1",
+                  "images": ["/home/someone/packs/paper/x/blueprint/candidates/c1.png"]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:45:47.200Z",
+         "data": {"title": "Blueprint ready", "kind": "summary", "tone": "success",
+                  "facts": [["time", "14m16s"], ["file", "/home/someone/packs/x.png"]]}},
+    ]  # fmt: skip
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    return path
+
+
+def _questions(path: Path) -> Path:
+    questions = {
+        "questions": [
+            {
+                "id": "q-focus",
+                "question": "What should the overview make obvious first?",
+                "options": ["The branches.", "The complete efficiency story."],
+            }
+        ]
+    }
+    path.write_text(json.dumps(questions), encoding="utf-8")
+    return path
+
+
+def test_a_session_becomes_a_replay_of_what_the_terminal_showed(tmp_path: Path) -> None:
+    replay = _load("extract_session").extract_session(
+        _session(tmp_path / "s.jsonl"),
+        _questions(tmp_path / "q.json"),
+        command="/figo-paper 2509.17186",
+        out=tmp_path / "site",
+    )
+
+    kinds = [line["kind"] for line in replay["lines"]]
+    assert (
+        kinds[0] == "command" and replay["lines"][0]["text"] == "/figo-paper 2509.17186"
+    )
+    question = next(line for line in replay["lines"] if line["kind"] == "question")
+    assert question["text"] == "What should the overview make obvious first?"
+    assert question["options"] == ["The branches.", "The complete efficiency story."]
+    assert question["answer"] == "The complete efficiency story."
+    auto = [line for line in replay["lines"] if line["kind"] == "answer"]
+    assert auto[-1]["text"] == "21:9 (2.33)" and auto[-1]["auto"] is True
+    shown = [{k: v for k, v in line.items() if k != "at"} for line in replay["lines"]]
+    assert {"kind": "fact", "text": "gate passed"} in shown
+    assert {"kind": "item", "text": "✓ c2 drawn"} in shown
+    assert shown[-1] == {"kind": "done", "text": "Blueprint ready · 14m16s"}
+    assert replay["lines"][-1]["at"] == 1054
+    # Times are seconds from the start, so the replay keeps the run's real pace.
+    assert replay["lines"][0]["at"] == 0
+    assert replay["duration"] == 1054  # 15:28:13 to 15:45:47
+    # No local path ever reaches the site.
+    assert "/home/" not in json.dumps(replay)

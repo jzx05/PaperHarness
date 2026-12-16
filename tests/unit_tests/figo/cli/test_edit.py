@@ -140,3 +140,25 @@ def test_edit_sends_its_progress_and_keeps_its_session(
     assert opened["progress"]["sessions"] == []
     meta = json.loads((edit.root / "edit.json").read_text())
     assert meta["pi_session"] == "/sessions/edit.jsonl"
+
+
+def test_the_next_step_follows_the_kept_choice(
+    config, isolated_home, monkeypatch, capsys
+) -> None:
+    import figo.edit.pipeline as edit_flow
+    from figo.planner import pi
+    from tests.unit_tests.fake_planner import FakeBridge
+
+    bridge = FakeBridge()
+    monkeypatch.setattr(pi, "connect", lambda: bridge)
+    edit = _edit_pack(isolated_home)
+
+    def reconstruct_fails(pack, **kw):
+        pack.meta["mode"] = "svg"
+        pack.save()
+        return {"pack": str(pack.root), "svg_status": "failed"}
+
+    monkeypatch.setattr(edit_flow, "run", reconstruct_fails)
+    main(["edit", str(edit.root)])
+    (summary,) = [p for m, p in bridge.requests if m == "summary"]
+    assert summary["next"].endswith("goes on with the reconstruction")
