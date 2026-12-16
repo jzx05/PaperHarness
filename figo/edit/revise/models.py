@@ -1,7 +1,8 @@
 """The image models of the revise stage: ``[[edit.models]]`` in ``config.toml``.
 
-Only gpt-image takes an image to edit at a given size, so every entry is ``api = "openai"`` (the
-default here). Entries with ``enabled = false`` stay configured; ``figo
+An entry is gpt-image (``api = "openai"``, the default here) or Gemini
+(``api = "gemini"``); :func:`figo.edit.revise.paste.canvas_for` fits the image
+to each one's sizes. Entries with ``enabled = false`` stay configured; ``figo
 editer use`` switches between them. The candidates of one round are drawn by
 the enabled models in turn.
 """
@@ -32,8 +33,8 @@ class EditSettings:
         """Settings from the ``[edit]`` table.
 
         Raises:
-            ValueError: If no entry is configured or enabled, an entry lacks a
-                field or a key, or names an API other than gpt-image's.
+            ValueError: If no entry is configured or enabled, or an entry lacks
+                a field or a key, or names an unknown API.
         """
         table = (load_config() if config is None else config).get("edit", {})
         environ = os.environ if environ is None else environ
@@ -41,7 +42,7 @@ class EditSettings:
         if not entries:
             raise ValueError(
                 "no edit model configured: add an [[edit.models]] table to "
-                "config.toml (base_url, model, api_key of a gpt-image model); "
+                "config.toml (base_url, model, api_key of a gpt-image or Gemini model); "
                 "see docs/edit.md"
             )
         enabled = [(i, e) for i, e in entries if e.get("enabled", True)]
@@ -50,13 +51,9 @@ class EditSettings:
                 "every [[edit.models]] entry has enabled = false; "
                 "choose one with `figo editer use`"
             )
-        models = [
-            parse_model({"api": "openai", **e}, i, environ, table=TABLE)
-            for i, e in enabled
-        ]
-        if other := [m.model for m in models if m.api != "openai"]:
-            raise ValueError(
-                f'[[{TABLE}]]: only gpt-image (api = "openai") edits images; '
-                f"{', '.join(other)} cannot"
-            )
-        return cls(models)
+        return cls(
+            [
+                parse_model({"api": "openai", **e}, i, environ, table=TABLE)
+                for i, e in enabled
+            ]
+        )

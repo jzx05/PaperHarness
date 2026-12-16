@@ -1,8 +1,8 @@
-"""Pixel work of the revise stage: the canvas gpt-image edits, pasting the
-edit back, and checking that the model did not move the image.
+"""Pixel work of the revise stage: the canvas the image model edits, pasting
+the edit back, and checking that the model did not move the image.
 
-All boxes are ``BBox`` in the original image's pixels. gpt-image redraws the
-whole image, so only the regions are taken from its answer:
+All boxes are ``BBox`` in the original image's pixels. The model (gpt-image or
+Gemini) redraws the whole image, so only the regions are taken from its answer:
 outside the regions every pixel is the original's, by construction. One edit may change several regions
 (one per change of its plan).
 
@@ -30,6 +30,9 @@ from figo.imagegen import (
     OPENAI_MAX_PIXELS,
     OPENAI_MAX_RATIO,
     OPENAI_MIN_PIXELS,
+    Api,
+    gemini_aspect,
+    parse_ratio,
 )
 from figo.utils.images import encode_png
 
@@ -44,8 +47,8 @@ RED = (230, 0, 0)
 
 @dataclass(frozen=True)
 class Canvas:
-    """The image gpt-image edits: the original scaled by ``scale`` at the top
-    left, padded right and bottom to sizes the API takes."""
+    """The image the model edits: the original scaled by ``scale`` at the top
+    left, padded right and bottom to a size its API takes."""
 
     width: int
     height: int
@@ -54,14 +57,18 @@ class Canvas:
     content: tuple[int, int]
 
 
-def canvas_for(width: int, height: int) -> Canvas:
-    """The canvas for a ``width`` x ``height`` original.
+def canvas_for(width: int, height: int, api: Api) -> Canvas:
+    """The canvas ``api``'s model edits for a ``width`` x ``height`` original.
 
+    Gemini answers at one of its fixed aspect ratios, whatever the input's, so
+    the original is padded to the closest one (:func:`_gemini_canvas`).
     gpt-image takes edges in multiples of 16, at most 3840, long:short at most
     3, and a pixel count in a range (``figo.imagegen``). The original is scaled
     into the pixel range, then padded up to the next multiples of 16 and, if it
     is longer than 3:1, to 3:1. Padding instead of stretching keeps its shapes.
     """
+    if api == "gemini":
+        return _gemini_canvas(width, height)
     scale = min(
         max(1.0, math.sqrt(OPENAI_MIN_PIXELS / (width * height))),
         math.sqrt(OPENAI_MAX_PIXELS / (width * height)),
@@ -77,6 +84,18 @@ def canvas_for(width: int, height: int) -> Canvas:
         if w * h <= OPENAI_MAX_PIXELS and max(w, h) <= OPENAI_MAX_EDGE:
             return Canvas(w, h, scale, content)
         scale *= 0.98  # padding pushed it over a limit; shrink a little
+
+
+def _gemini_canvas(width: int, height: int) -> Canvas:
+    """The original at its own size, padded right or bottom to the Gemini
+    ratio closest on a log scale, which is also the one needing least padding.
+    Gemini resizes as it likes; :func:`from_canvas` brings its answer back."""
+    tier = parse_ratio(gemini_aspect(width / height))
+    if tier >= width / height:
+        size = (math.ceil(height * tier), height)
+    else:
+        size = (width, math.ceil(width / tier))
+    return Canvas(*size, 1.0, (width, height))
 
 
 def _sixteen(value: float) -> int:
@@ -152,7 +171,7 @@ def shift(original: Any, edited: Any, regions: Sequence[BBox]) -> tuple[float, f
 def paste(original: Any, edited: Any, regions: Sequence[BBox]) -> Any:
     """``original`` with each region taken from ``edited``; outside them, untouched.
 
-    gpt-image repaints the whole canvas a shade off (a white of 253 for 255),
+    The model repaints the whole canvas a shade off (a white of 253 for 255),
     which shows as a faint frame where an edit is pasted in. So each region of
     ``edited`` is first shifted by the median difference along its rim, where
     both images show the same surroundings, then faded in over :data:`FEATHER`

@@ -21,12 +21,12 @@ from figo.utils.config import packs_dir
 from figo.utils.extras import EDIT_RUN, require
 from figo.utils.logging import setup_logging
 
-HELP = {"Editer": "the gpt-image models that edit images: show, switch"}
+HELP = {"Editer": "the image models that edit images: show, switch"}
 ACTIONS = (
     Action("Editer", "show", ("editer", "show"),
            "the edit models in config.toml, which edit, and whether the settings hold"),
     Action("Editer", "use", ("editer", "use"),
-           "choose the gpt-image models that edit images",
+           "choose the image models that edit images",
            (Arg("models", "Which models edit?", source="edit-model", many=True),),
            level="confirm", effect="rewrites config.toml: the chosen [[edit.models]] "
            "entries edit, the others get enabled = false"),
@@ -35,7 +35,7 @@ ACTIONS = (
 
 def register(commands: Any) -> None:
     edit = commands.add_parser(
-        "edit", help="edit an image with gpt-image (in pi: /figo-edit)"
+        "edit", help="edit an image with an image model (in pi: /figo-edit)"
     )
     edit.add_argument(
         "input",
@@ -59,7 +59,7 @@ def register(commands: Any) -> None:
     edit.set_defaults(handler=_edit, runs_in_pi=True)
 
     editer = commands.add_parser(
-        "editer", help="the gpt-image models that edit images: show, use"
+        "editer", help="the image models that edit images: show, use"
     )
     steps = editer.add_subparsers(dest="action", required=True)
     steps.add_parser("show", help="the configured edit models and which edit")

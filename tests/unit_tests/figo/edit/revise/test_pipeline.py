@@ -26,7 +26,13 @@ from figo.edit.revise import paste
 from figo.edit.revise import pipeline as revise
 from figo.edit.revise.models import EditSettings
 from figo.edit.revise.plan import Change, Plan
-from figo.imagegen import OPENAI_MAX_PIXELS, OPENAI_MIN_PIXELS, ImageModel
+from figo.imagegen import (
+    GEMINI_ASPECTS,
+    OPENAI_MAX_PIXELS,
+    OPENAI_MIN_PIXELS,
+    ImageModel,
+    parse_ratio,
+)
 from figo.ocr import TextBox
 from figo.utils.images import encode_png, open_rgb
 
@@ -35,6 +41,8 @@ ORANGE, BLUE = (240, 160, 80), (150, 190, 240)
 BOX = BBox(308, 108, 184, 184)
 MODEL = ImageModel(api="openai", model="gpt-image-test", base_url="https://img.example/v1",
                    api_key="sk-secret")  # fmt: skip
+GEMINI = ImageModel(api="gemini", model="gemini-image-test",
+                    base_url="https://img.example/v1beta", api_key="g-secret")  # fmt: skip
 PLAN = Plan(
     request="make the middle box light blue",
     summary="The middle box becomes light blue (#96BEF0).",
@@ -56,16 +64,25 @@ def figure() -> Image.Image:
 def model(
     answer: Any, requests: list[httpx.Request] | None = None
 ) -> httpx.MockTransport:
-    """gpt-image that answers every edit with ``answer(figure)`` on the canvas."""
+    """gpt-image or Gemini, by the endpoint asked: every edit answered with
+    ``answer(figure)`` on that API's canvas. Gemini answers at twice the
+    canvas's size, as it picks its own resolution."""
     original = figure()
-    surface = paste.canvas_for(*original.size)
-    png = encode_png(paste.on_canvas(answer(original), surface))
 
     def handle(request: httpx.Request) -> httpx.Response:
         if requests is not None:
             requests.append(request)
+        api = "gemini" if request.url.path.endswith(":generateContent") else "openai"
+        surface = paste.canvas_for(*original.size, api)
+        drawn = paste.on_canvas(answer(original), surface)
+        if api == "openai":
+            png = base64.b64encode(encode_png(drawn)).decode()
+            return httpx.Response(200, json={"data": [{"b64_json": png}]})
+        drawn = drawn.resize((surface.width * 2, surface.height * 2))
+        png = base64.b64encode(encode_png(drawn)).decode()
+        part = {"inlineData": {"mimeType": "image/png", "data": png}}
         return httpx.Response(
-            200, json={"data": [{"b64_json": base64.b64encode(png).decode()}]}
+            200, json={"candidates": [{"content": {"parts": [part]}}]}
         )
 
     return httpx.MockTransport(handle)
@@ -156,13 +173,24 @@ def pack(tmp_path) -> EditPack:
 
 @pytest.mark.parametrize("size", [(800, 400), (4000, 3000), (3000, 500), (120, 90)])
 def test_the_canvas_follows_the_gpt_image_size_rules(size) -> None:
-    surface = paste.canvas_for(*size)
+    surface = paste.canvas_for(*size, "openai")
     assert surface.width % 16 == 0 and surface.height % 16 == 0
     assert OPENAI_MIN_PIXELS <= surface.width * surface.height <= OPENAI_MAX_PIXELS
     assert max(surface.width, surface.height) <= 3 * min(surface.width, surface.height)
     # The original fits without stretching: one scale for both sides.
     assert surface.content[0] <= surface.width and surface.content[1] <= surface.height
     assert abs(surface.content[0] / surface.content[1] - size[0] / size[1]) < 0.02
+
+
+@pytest.mark.parametrize("size", [(800, 400), (1919, 899), (3000, 500), (500, 900)])
+def test_the_gemini_canvas_pads_to_its_closest_ratio(size) -> None:
+    surface = paste.canvas_for(size[0], size[1], "gemini")
+    # Unscaled, only padded right or bottom, to a ratio Gemini draws at.
+    assert surface.scale == 1.0 and surface.content == size
+    assert surface.width >= size[0] and surface.height >= size[1]
+    assert surface.width == size[0] or surface.height == size[1]
+    ratio = surface.width / surface.height
+    assert any(abs(ratio / parse_ratio(t) - 1) < 0.01 for t in GEMINI_ASPECTS)
 
 
 def test_pasting_back_keeps_the_outside_and_matches_the_tint() -> None:
@@ -268,7 +296,7 @@ def test_a_round_keeps_what_it_sent_and_its_attempt(tmp_path) -> None:
         PLAN
     )
     # 800 x 400 is scaled to 1152 x 576 for the API, so the canvas is kept too.
-    assert (sent / "canvas.png").is_file() and not (sent / "mask.png").exists()
+    assert (sent / "canvas-openai.png").is_file() and not (sent / "mask.png").exists()
     assert len(requests) == 1
     body = requests[0].content
     assert b'name="mask"' not in body and b"1152x576" in body
@@ -276,6 +304,22 @@ def test_a_round_keeps_what_it_sent_and_its_attempt(tmp_path) -> None:
     assert attempt["image"] == "1.png" and attempt["raw"] == "1-raw.png"
     assert attempt["model"] == "gpt-image-test" and attempt["findings"] == []
     assert "sk-secret" not in (tmp_path / "round.json").read_text(encoding="utf-8")
+
+
+def test_gemini_edits_on_its_own_canvas(tmp_path) -> None:
+    requests: list[httpx.Request] = []
+    edit = revise.draw(figure(), PLAN, [GEMINI], Consult(), tmp_path,
+                       transport=model(recolored, requests))  # fmt: skip
+    # Its answer, twice the canvas's size, is brought back to the original's pixels.
+    assert edit.passed and open_rgb(edit.image.read_bytes()).size == (800, 400)
+    assert open_rgb(edit.image.read_bytes()).getpixel((400, 200)) == (153, 193, 243)
+    # 800 x 400 is 2:1, closest to 16:9, so it went padded to 800 x 450.
+    (request,) = requests
+    body = json.loads(request.content)
+    assert body["generationConfig"]["imageConfig"]["aspectRatio"] == "16:9"
+    sent = open_rgb((tmp_path / "request" / "canvas-gemini.png").read_bytes())
+    assert sent.size == (800, 450)
+    assert "g-secret" not in (tmp_path / "round.json").read_text(encoding="utf-8")
 
 
 def test_a_failing_edit_is_redrawn_from_the_same_plan_and_every_try_kept(
@@ -373,14 +417,14 @@ def test_a_failed_edit_is_replanned_once_from_the_drawing(pack) -> None:
 # -- settings and pack ------------------------------------------------------------------
 
 
-def test_only_gpt_image_edits() -> None:
+def test_gpt_image_and_gemini_edit() -> None:
     entry = {"base_url": "https://x/v1", "model": "gpt-image-2", "api_key": "k"}
-    assert (
-        EditSettings.from_config({"edit": {"models": [entry]}}).models[0].api
-        == "openai"
-    )
-    with pytest.raises(ValueError, match="only gpt-image"):
-        EditSettings.from_config({"edit": {"models": [{**entry, "api": "gemini"}]}})
+    gemini = {**entry, "model": "gemini-3-nano-image", "api": "gemini"}
+    settings = EditSettings.from_config({"edit": {"models": [entry, gemini]}})
+    # An entry that names no API is gpt-image's, unlike [[image.models]].
+    assert [m.api for m in settings.models] == ["openai", "gemini"]
+    with pytest.raises(ValueError, match="api must be"):
+        EditSettings.from_config({"edit": {"models": [{**entry, "api": "dall-e"}]}})
     with pytest.raises(ValueError, match=r"no edit model configured"):
         EditSettings.from_config({})
     with pytest.raises(ValueError, match="figo editer use"):
