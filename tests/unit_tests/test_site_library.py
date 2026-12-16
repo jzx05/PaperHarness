@@ -217,3 +217,5 @@ def test_build_posters_writes_the_index_and_both_image_sizes(tmp_path: Path) -> 
     item = index["items"][0]
     assert (item["w"], item["h"]) == (480, 320)
     assert (out / item["thumb"]).is_file() and (out / item["large"]).is_file()
+    with Image.open(out / item["large"]) as large:
+        assert large.width == 1400  # readable, and half the bytes of 2000 px

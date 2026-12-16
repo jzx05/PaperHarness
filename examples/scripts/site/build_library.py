@@ -21,7 +21,7 @@ from PIL import Image
 
 THUMB_WIDTH = 480
 LARGE_WIDTH = 1400
-POSTER_LARGE = 2000
+POSTER_LARGE = 1400
 WEBP_QUALITY = 80
 
 
@@ -173,7 +173,6 @@ def build_posters(library: Path, out: Path) -> int:
         dataset, name = entry["id"].split("/", 1)
         (source,) = library.glob(f"{entry['orientation']}/*/{dataset}/{name}.jpg")
         slug = entry["id"].replace("/", "__")
-        # A poster is read at a larger size than a figure: its text is the point.
         _write_resized(source, out / f"img/posters/large/{slug}.webp", POSTER_LARGE)
         size = _write_resized(
             source, out / f"img/posters/thumbs/{slug}.webp", THUMB_WIDTH

@@ -277,3 +277,79 @@ def test_an_edit_with_no_kept_round_is_refused(tmp_path: Path) -> None:
         _load("extract_edit").extract_edit(
             _edit_pack(tmp_path / "pack", kept=False), tmp_path / "site"
         )
+
+
+def _session(path: Path) -> Path:
+    """A pi session log as /figo-paper writes it: notes from figo, questions, a summary."""
+    rows = [
+        {"type": "session", "timestamp": "2026-12-15T15:28:13.000Z"},
+        {"type": "custom", "customType": "figo-task", "timestamp": "2026-12-15T15:28:14.000Z",
+         "data": {"root": "/home/someone/packs/paper/x/figures/fig-method", "running": True}},
+        {"type": "custom_message", "customType": "figo-phase", "timestamp": "2026-12-15T15:30:00.000Z",
+         "content": "## Task\n\n- Idea: 4 Method\n"},
+        {"type": "message", "timestamp": "2026-12-15T15:34:00.000Z",
+         "message": {"role": "assistant", "content": [
+             {"type": "text", "text": "I'll ask which contribution should lead."},
+             {"type": "toolCall", "name": "ask_user", "arguments": {"question_id": "q-focus"}}]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:34:30.000Z",
+         "data": {"title": "↳ The complete efficiency story.", "tone": "quiet"}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:35:00.000Z",
+         "data": {"title": "↳ auto: 21:9 (2.33) (Which canvas shape?)", "tone": "quiet"}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:40:58.000Z",
+         "data": {"title": "spec session ended", "tone": "info",
+                  "facts": [["gate", "passed"], ["agent", "did not finish"]]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:45:47.000Z",
+         "data": {"title": "Candidates", "lines": ["✓ c2 drawn", "✓ c1 drawn"]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:45:47.100Z",
+         "data": {"title": "Blueprint: c1",
+                  "images": ["/home/someone/packs/paper/x/blueprint/candidates/c1.png"]}},
+        {"type": "custom", "customType": "figo-note", "timestamp": "2026-12-15T15:45:47.200Z",
+         "data": {"title": "Blueprint ready", "kind": "summary", "tone": "success",
+                  "facts": [["time", "14m16s"], ["file", "/home/someone/packs/x.png"]]}},
+    ]  # fmt: skip
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    return path
+
+
+def _questions(path: Path) -> Path:
+    questions = {
+        "questions": [
+            {
+                "id": "q-focus",
+                "question": "What should the overview make obvious first?",
+                "options": ["The branches.", "The complete efficiency story."],
+            }
+        ]
+    }
+    path.write_text(json.dumps(questions), encoding="utf-8")
+    return path
+
+
+def test_a_session_becomes_a_replay_of_what_the_terminal_showed(tmp_path: Path) -> None:
+    replay = _load("extract_session").extract_session(
+        _session(tmp_path / "s.jsonl"),
+        _questions(tmp_path / "q.json"),
+        command="/figo-paper 2509.17186",
+        out=tmp_path / "site",
+    )
+
+    kinds = [line["kind"] for line in replay["lines"]]
+    assert (
+        kinds[0] == "command" and replay["lines"][0]["text"] == "/figo-paper 2509.17186"
+    )
+    question = next(line for line in replay["lines"] if line["kind"] == "question")
+    assert question["text"] == "What should the overview make obvious first?"
+    assert question["options"] == ["The branches.", "The complete efficiency story."]
+    assert question["answer"] == "The complete efficiency story."
+    auto = [line for line in replay["lines"] if line["kind"] == "answer"]
+    assert auto[-1]["text"] == "21:9 (2.33)" and auto[-1]["auto"] is True
+    shown = [{k: v for k, v in line.items() if k != "at"} for line in replay["lines"]]
+    assert {"kind": "fact", "text": "gate passed"} in shown
+    assert {"kind": "item", "text": "✓ c2 drawn"} in shown
+    assert shown[-1] == {"kind": "done", "text": "Blueprint ready · 14m16s"}
+    assert replay["lines"][-1]["at"] == 1054
+    # Times are seconds from the start, so the replay keeps the run's real pace.
+    assert replay["lines"][0]["at"] == 0
+    assert replay["duration"] == 1054  # 15:28:13 to 15:45:47
+    # No local path ever reaches the site.
+    assert "/home/" not in json.dumps(replay)
