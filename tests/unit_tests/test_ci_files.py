@@ -105,3 +105,15 @@ def test_the_dev_container_builds_the_full_image() -> None:
     secret = ("KEY", "TOKEN", "SECRET", "PASSWORD")
     names = [*config.get("containerEnv", {}), *config.get("remoteEnv", {})]
     assert not [n for n in names if any(word in n.upper() for word in secret)]
+
+
+def test_the_dev_container_leaves_the_hosts_node_modules_alone() -> None:
+    """The image runs as root, and the checkout is the host's: an npm install
+    into /work/pi/node_modules would replace the host's copy with a
+    root-owned one, and the host's next npm ci would fail. The container's
+    packages live in a volume of their own."""
+    config = json.loads(
+        (ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
+    )
+    volumes = [m for m in config.get("mounts", []) if "type=volume" in m]
+    assert any("target=/work/pi/node_modules" in m for m in volumes)

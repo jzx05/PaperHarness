@@ -200,32 +200,41 @@ cmd = "pytest tests/unit_tests tests/e2e_tests $PARALLEL --cov --cov-report=term
 
 # Package layers, top to bottom: a layer may import those below it, never
 # above (`poe lint` runs lint-imports; tests/unit_tests/test_layers.py too).
-# Layers joined by `:` import each other and share a level; docs/extending.md
-# ("Layers") says why each pair does.
+# Every package of figo is in a layer (exhaustive): a new one must be placed.
+# Two imports break the order today; each is named in ignore_imports with its
+# reason, so no other import in that direction passes. docs/extending.md
+# ("Layers") explains the order.
 [tool.importlinter]
 root_package = "figo"
 
 [[tool.importlinter.contracts]]
 name = "Package layers"
 type = "layers"
+containers = ["figo"]
+exhaustive = true
 layers = [
-    "figo.cli",
-    "figo.web",
-    "figo.edit | figo.poster",
-    "figo.vector",
-    "figo.figure",
-    "figo.library",
-    "figo.assets",
-    "figo.skills | figo.sources",
-    "figo.planner : figo.session : figo.tools",
-    "figo.ask",
-    "figo.canvas : figo.ocr",
-    "figo.fonts | figo.imagegen | figo.judge | figo.prompt",
-    "figo.utils",
+    "cli",
+    "web",
+    "edit | poster",
+    "vector",
+    "figure",
+    "library",
+    "assets",
+    "skills | sources",
+    "session",
+    "planner",
+    "tools",
+    "ask",
+    "canvas",
+    "ocr",
+    "fonts | imagegen | judge | prompt",
+    "utils",
 ]
-
-[[tool.importlinter.contracts]]
-name = "The figure task stands on its own"
-type = "forbidden"
-source_modules = ["figo.figure"]
-forbidden_modules = ["figo.vector", "figo.edit", "figo.poster"]
+ignore_imports = [
+    # The brief's tools hash files with the session history's sha256, a
+    # hashlib wrapper; moving it to figo.utils removes this exception.
+    "figo.tools.brief_tools -> figo.session.history",
+    # An OCR text box's position is the canvas's BBox, while the canvas's
+    # measuring reads OCR's text boxes.
+    "figo.ocr -> figo.canvas.geometry",
+]

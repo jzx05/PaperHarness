@@ -3,10 +3,21 @@
   "build": {
     "dockerfile": "../Dockerfile",
     "context": "..",
-    "target": "full"
+    "target": "full",
+    "args": {
+      "HTTPS_PROXY": "${localEnv:HTTPS_PROXY}",
+      "HTTP_PROXY": "${localEnv:HTTP_PROXY}"
+    }
   },
   "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind",
   "workspaceFolder": "/work",
+  "mounts": [
+    "source=figo-pi-node-modules,target=/work/pi/node_modules,type=volume"
+  ],
+  "remoteEnv": {
+    "HTTPS_PROXY": "${localEnv:HTTPS_PROXY}",
+    "HTTP_PROXY": "${localEnv:HTTP_PROXY}"
+  },
   "postCreateCommand": "npm ci --prefix pi",
   "customizations": {
     "vscode": {

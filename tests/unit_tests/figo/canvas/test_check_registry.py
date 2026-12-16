@@ -11,7 +11,7 @@ import importlib
 import pkgutil
 
 import figo
-from figo.canvas.checks import CHECKS, SCENE_CHECKS
+from figo.canvas.checks import CHECKS
 
 
 def _import_all() -> None:
@@ -25,11 +25,12 @@ def _import_all() -> None:
 
 
 def run_lists() -> set[str]:
-    """Every check name some task runs: the scene checks (every SVG task),
-    the reconstruction's list, and the figure task's region warning."""
+    """Every check name production runs. Only the reconstruction builds a
+    figure toolkit, so its list is the whole of it; a second task that runs
+    checks adds its own list here, imported, never restated by name."""
     from figo.edit.reconstruct.session import CHECKS as RECONSTRUCTION
 
-    return {*SCENE_CHECKS, *RECONSTRUCTION, "blueprint_regions"}
+    return set(RECONSTRUCTION)
 
 
 def orphans() -> list[str]:
@@ -40,6 +41,14 @@ def orphans() -> list[str]:
 
 def test_every_registered_check_runs_somewhere() -> None:
     assert orphans() == []
+
+
+def test_the_run_list_is_the_one_production_uses() -> None:
+    """Pins run_lists() to what the gate actually runs: the toolkit the
+    reconstruction session builds."""
+    from figo.edit.reconstruct import session
+
+    assert run_lists() == set(session.CHECKS)
 
 
 def test_an_unlisted_check_is_caught(monkeypatch) -> None:

@@ -12,10 +12,12 @@ Figo 由几类部件组成：门槛检查、agent 工具、生图模型、公式
 
 ## 门槛检查
 
-检查读一张测量过的 SVG 场景，产出发现项；一个任务的硬门槛，就是它运行的那些检查加上导出检查。
+检查读一张测量过的 SVG 场景，产出发现项。硬门槛由三部分组成：任务运行的那些检查、冻结文件的完整性，以及导出检查。
+
+只有一个任务会跑 SVG 检查：`/figo-edit` 的重建，也就是把蓝本重画成 SVG（`/figo-paper` 停在蓝本）。它的列表 `figo.edit.reconstruct.session.CHECKS` 就是整个门槛。
 
 1. 写一个函数 `(scene, context) -> Iterable[Finding]`，用 `figo.canvas.checks.register_check` 装饰，给出检查名和它所属的类别（`figo.canvas.checks.GATE_CLASSES` 之一）。放在哪里取决于它读什么：只读场景，放 `figo/canvas/checks.py`；要读素材包或蓝本，放 `figo/vector/gate.py`；要对照重建的原图，放 `figo/edit/reconstruct/gate.py`。
-2. **注册了不等于会运行。** 还要把名字加进一个运行列表：所有 SVG 任务都跑的 `figo.canvas.checks.SCENE_CHECKS`，或者只在重建时跑的 `figo.edit.reconstruct.session.CHECKS`。注册了却不在任何列表里的检查，会让 `tests/unit_tests/figo/canvas/test_check_registry.py` 失败。
+2. **注册了不等于会运行。** 还要把名字加进一个会运行的列表。只读场景的检查加进 `figo.canvas.checks.SCENE_CHECKS`，重建的列表已经包含它；要读素材包、蓝本或原图的检查，直接加进 `figo.edit.reconstruct.session.CHECKS`。注册了却不在任何会运行的列表里的检查，会让 `tests/unit_tests/figo/canvas/test_check_registry.py` 失败。
 3. 在 `tests/unit_tests/figo/canvas/test_checks.py` 里测：一张会触发它的 SVG，一张不会的。发现项要点名对象和数量（"edge end is 40 units away from node-planner"）。
 
 海报的门槛（`figo/poster/gate.py`）检查的是 HTML，不是 SVG 场景，返回的是普通的发现项，不走这个注册表。
@@ -71,25 +73,30 @@ Figo 目前只有一个后端：pi（`figo/planner/pi.py`）。要再加一个�
 
 ## 分层
 
-一个包只能引用它下层的包。从上到下的顺序：
+一个包只能引用它下层的包。每个包恰好属于一层；同一行里的几个包是平级的，互不引用。从上到下：
 
 | 层 | 包 |
 |---|---|
-| 前端 | `figo/cli/`，再下面是 `figo/web/`（`figo web` 命令要启动服务器） |
-| 任务 | `figo/edit/` 和 `figo/poster/`，再下面是 `figo/vector/`，再下面是 `figo/figure/` |
-| 数据 | `figo/library/`，再下面是 `figo/assets/` |
-| 输入和技能 | `figo/sources/`、`figo/skills/` |
-| agent 运行时 | `figo/planner/`、`figo/session/`、`figo/tools/` |
+| 前端 | `figo/cli/` |
+| | `figo/web/`（`figo web` 命令要启动它的服务器） |
+| 任务 | `figo/edit/` 和 `figo/poster/` |
+| | `figo/vector/`（把素材包的蓝本重建为 SVG） |
+| | `figo/figure/` |
+| 数据 | `figo/library/` |
+| | `figo/assets/` |
+| 输入和技能 | `figo/sources/` 和 `figo/skills/` |
+| agent 运行时 | `figo/session/`（在 toolkit 上运行 planner） |
+| | `figo/planner/`（驱动 toolkit） |
+| | `figo/tools/` |
 | 提问 | `figo/ask.py` |
-| 测量 | `figo/canvas/`、`figo/ocr.py` |
+| 测量 | `figo/canvas/` |
+| | `figo/ocr.py` |
 | 叶子模块 | `figo/fonts/`、`figo/imagegen.py`、`figo/judge.py`、`figo/prompt/` |
 | 基础 | `figo/utils/` |
 
-有两层里的包互相引用，所以放在同一级：
+有两处引用是往上走的，各自按名字单独放行，其他一律不放行：
 
-- `figo/canvas/` 和 `figo/ocr.py`：测量要读 OCR 的文字框（`figo/canvas/measure.py`），而文字框的位置用的是画布的 `figo.canvas.geometry.BBox`。
-- `figo/tools/`、`figo/session/` 和 `figo/planner/`：planner 驱动 toolkit，会话运行 planner（`figo/session/runner.py`），简报的工具用 `figo.session.history.sha256` 给文件算哈希。
+- `figo/tools/brief_tools.py` 用 `figo.session.history.sha256` 给文件算哈希。它只是 `hashlib` 的一层包装，应该放在 `figo/utils/`，挪过去之后这个例外就可以去掉。
+- `figo/ocr.py` 用画布的 `figo.canvas.geometry.BBox` 表示文字框的位置，而画布的测量（`figo/canvas/measure.py`）又要读 OCR 的文字框。
 
-此外，figure 任务不能引用建立在它之上的任务（`figo/vector/`、`figo/edit/`、`figo/poster/`）。
-
-这些规则以 import-linter 契约的形式写在 `pyproject.toml` 里；`poe lint` 和 CI 都会跑 `lint-imports`，`tests/unit_tests/test_layers.py` 也会跑。失败时它会列出每一条破坏契约的引用和行号，例如 `figo.canvas.geometry -> figo.figure.pack (l.169)`。处理办法是把代码挪到两边都能引用的那一层，或者把下层代码需要的东西作为参数传进去。只有在分层本身确实该变的时候才改契约，并在提交说明里写清楚原因。
+这套顺序以 import-linter 契约的形式写在 `pyproject.toml` 里（`exhaustive`：新加的包必须给它指定一层）；`poe lint` 和 CI 都会跑 `lint-imports`，`tests/unit_tests/test_layers.py` 也会跑。失败时它会列出每一条破坏顺序的引用和行号，例如 `figo.canvas.geometry -> figo.figure.pack (l.169)`。处理办法是把代码挪到两边都能引用的那一层，或者把下层代码需要的东西作为参数传进去。只有在分层本身确实该变的时候才改顺序，并在提交说明里写清楚原因。
