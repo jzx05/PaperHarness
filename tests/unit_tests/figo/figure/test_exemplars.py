@@ -246,9 +246,9 @@ def test_a_picked_figure_without_look_sections_sends_its_picture_alone(
 def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
     make_pack, tmp_path, fake_image_model, isolated_home
 ) -> None:
-    """With a reference picked, its colors win: the standing palette stays
-    out. With none picked, it stays, as before. Neither request fixes the
-    corners or the arrows' course, and neither gets the default look."""
+    """With a reference picked, its colors win: the standing palette and the
+    default look stay out. With none picked, the default look comes, and the
+    standing palette with it, ahead of it where they differ."""
     (isolated_home / "preferences").mkdir(exist_ok=True)
     (isolated_home / "preferences" / "preferences.md").write_text(
         "PALETTE\n- Fills: #CAD7E5 #FBDDBF", encoding="utf-8"
@@ -262,9 +262,9 @@ def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
     (call,) = fake_image_model
     assert "#CAD7E5" not in call["prompt"] and PREFERENCES_HEADING not in call["prompt"]
     assert "look of the attached figure" in call["prompt"]
-    assert call["system"] == system_prompt(styled=True)
+    assert call["system"] == system_prompt(default_look=False)
     assert "COMPOSITION" in call["system"]  # the rules every figure keeps
-    # No picture picked: the standing palette and the set's style.
+    # No picture picked: the default look, the standing palette, the set's style.
     none = make_pack(DEMO_SPEC)
     ExemplarTools(none, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
@@ -276,7 +276,7 @@ def test_a_picked_figure_sets_colors_and_shapes_over_the_standing_ones(
     assert (
         "#CAD7E5" in call["prompt"] and "shared by 6 method figures" in call["prompt"]
     )
-    assert call["system"] == system_prompt(styled=True)
+    assert call["system"] == system_prompt(default_look=True)
 
 
 def test_screening_counts_text_the_spec_does_not_name() -> None:
@@ -371,21 +371,34 @@ def test_a_user_palette_keeps_the_shared_palette_out_of_the_request(
     assert record["contract"]["palette"][0]["hex"] == "#dbe8f7"
 
 
-def test_the_default_look_comes_only_when_no_style_does(
+def test_the_default_look_comes_unless_a_picture_sets_the_look(
     make_pack, tmp_path, fake_image_model
 ) -> None:
-    # No contract, preferences, references, or note: the default look applies.
-    make_candidates(make_pack(DEMO_SPEC), load_spec(make_pack(DEMO_SPEC).spec_path),
-                    _settings())  # fmt: skip
+    """Without a picture to take the look from, the default look comes with
+    every request; a shared style only adds to it, so its palette stays in
+    the pack. A picked figure or the user's own reference keeps it out."""
+    # Nothing at all: the default look.
+    bare = make_pack(DEMO_SPEC)
+    make_candidates(bare, load_spec(bare.spec_path), _settings())
     assert "DEFAULT LOOK" in fake_image_model[0]["system"]
-    # A shared style decides the look alone.
-    pack = make_pack(DEMO_SPEC)
-    ExemplarTools(pack, _library(tmp_path), own_paper="", directions=1).induce_style(
+    # A shared style, no picture: the default look, and the set's style without
+    # its palette, so one request never names two palettes.
+    shared = make_pack(DEMO_SPEC)
+    ExemplarTools(shared, _library(tmp_path), own_paper="", directions=1).induce_style(
         [Induction(**_induction())]
     )
-    make_candidates(pack, load_spec(pack.spec_path), _settings())
-    assert "DEFAULT LOOK" not in fake_image_model[1]["system"]
-    assert "COMPOSITION" in fake_image_model[1]["system"]
+    make_candidates(shared, load_spec(shared.spec_path), _settings())
+    call = fake_image_model[1]
+    assert "DEFAULT LOOK" in call["system"] and "COMPOSITION" in call["system"]
+    assert "shared by 6 method figures" in call["prompt"]
+    assert "Palette:" not in call["prompt"] and "#dbe8f7" not in call["prompt"]
+    assert "Richness:" in call["prompt"]
+    # The user's own reference: its look, not the default.
+    own = make_pack(DEMO_SPEC)
+    own.references_dir.mkdir(exist_ok=True)
+    (own.references_dir / "ref-1.png").write_bytes(PNG)
+    make_candidates(own, load_spec(own.spec_path), _settings())
+    assert "DEFAULT LOOK" not in fake_image_model[2]["system"]
 
 
 def test_the_reference_is_scaled_before_it_goes_to_the_image_model(
@@ -487,8 +500,8 @@ def test_the_user_may_take_no_reference_picture(
         "attached" not in call["prompt"]
         and "shared by 6 method figures" in call["prompt"]
     )
-    # A contract still comes with the request, so the default look stays out.
-    assert "DEFAULT LOOK" not in call["system"]
+    # No picture: the default look comes, and the contract adds to it.
+    assert "DEFAULT LOOK" in call["system"]
 
 
 def test_the_recommended_reference_is_the_one_most_traits_cite(
