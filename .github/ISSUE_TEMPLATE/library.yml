@@ -1,0 +1,48 @@
+name: Library contribution
+description: Offer method figures or conference posters for the public libraries
+labels: [library]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you. Put the pictures in a folder as
+        [docs/library-contributing.md](https://github.com/jzx05/PaperHarness/blob/main/docs/library-contributing.md)
+        describes, and check it with `figo library add <folder>` before
+        opening this issue: the command lists every problem it finds.
+  - type: input
+    id: folder
+    attributes:
+      label: Where the folder is
+      description: >-
+        A link to the folder or an archive of it (a repository, a release
+        asset, a cloud drive), holding library.json and its pictures.
+    validations:
+      required: true
+  - type: textarea
+    id: contents
+    attributes:
+      label: What it holds
+      description: >-
+        How many figures and posters, from which papers or venues, and why
+        they are worth learning from.
+    validations:
+      required: true
+  - type: textarea
+    id: licenses
+    attributes:
+      label: Licenses
+      description: >-
+        The license of each picture, as library.json records it, and where
+        each license is stated (the paper's arXiv page, the venue's terms).
+        Pictures without a license that allows sharing cannot be published.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: "`figo library add` accepts the folder without problems"
+          required: true
+        - label: Every picture's license allows it to be shared in a public dataset
+          required: true

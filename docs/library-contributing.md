@@ -138,6 +138,8 @@ records.
 
 ## Sharing them
 
-To have your pictures in the public dataset, open an issue that links your
-folder (or a release archive of it) and names the license of every picture.
-The maintainers add it with `figo library add` and publish the next export.
+To have your pictures in the public dataset, open a
+[library contribution](https://github.com/jzx05/PaperHarness/issues/new?template=library.yml)
+issue that links your folder (or an archive of it) and names the license of
+every picture. The maintainers add it with `figo library add` and publish
+the next export.
