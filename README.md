@@ -49,7 +49,7 @@ candidates come in, and the pick is made on the board.
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/overview.svg" alt="How Figo works: /figo-paper goes from the paper to a project, a frozen spec, image-model candidates, OCR screening, and the blueprint you pick; /figo-edit traces and measures it, compiles a first SVG, has a coding agent refine it behind a hard gate, and exports SVG, PDF, PNG, and draw.io" width="100%">
+  <img src="docs/assets/overview.svg" alt="How Figo works: /figo-paper goes from the paper to a project, a frozen spec, image-model candidates, OCR screening, and the blueprint you pick; /figo-edit revises an image round by round and traces, measures, compiles and refines it into editable SVG behind a hard gate, exporting SVG, PDF, PNG and draw.io; /figo-poster goes from the paper to a frozen poster spec, a look from real posters, a template you pick, and filled cards behind a hard gate, to a one-page poster.pdf; figo web runs all three in a browser workbench with the packs on the left, each stage on a timeline with its pictures, picture questions on the board, and sessions, files and report on the right" width="100%">
 </p>
 
 1. **`/figo-paper`** reads the paper once into a **project**, then an agent
@@ -59,9 +59,20 @@ candidates come in, and the pick is made on the board.
 2. **Blueprint first.** An image model draws **candidates** from the spec,
    guided by exemplar figures from other papers. OCR checks their labels
    against the spec, and you pick one as the **blueprint**.
-3. **`/figo-edit`** has a coding agent rebuild the blueprint, component by
-   component, as an **SVG**, with tools that render, measure, diff, and make
-   semantic edits in a real browser. It exports SVG, PDF, PNG, and draw.io.
+3. **`/figo-edit`** revises an existing image round by round: an agent plans
+   the regions, an image model repaints only them, and a rule check and a
+   judge decide whether the result is kept. It also rebuilds the blueprint,
+   component by component, as an **SVG**, with tools that render, measure,
+   diff, and make semantic edits in a real browser, behind a hard gate, and
+   exports SVG, PDF, PNG, and draw.io.
+4. **`/figo-poster`** makes a poster of a paper: a frozen poster spec, a look
+   learned from real posters, a template you pick, then a fill agent writing
+   the cards while the browser measures them, behind a hard gate, to a
+   one-page `poster.pdf`.
+5. **`figo web`** is the browser workbench for all three: every paper, edit,
+   and poster pack on the left, each stage on a timeline with its pictures
+   and the newest as a sheet, picture questions answered on the board, and
+   the selected pack's candidates, sessions, files, and report on the right.
 
 Principles:
 
