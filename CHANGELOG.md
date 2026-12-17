@@ -22,7 +22,8 @@ The first public release.
   is induced from the poster library.
 - The exemplar and poster libraries, labeled and analyzed by a vision model,
   and `figo library export` to publish them as a Hugging Face or ModelScope
-  dataset.
+  dataset. The libraries are published on both Hugging Face
+  (`jzx116/figo-libraries`) and ModelScope (`jzx005/figo-libraries`).
 - `figo doctor`, `figo --version`, and the `/figo-<group>` commands in pi.
 - Engineering: ruff and pyright in CI, a test of the core without its
   extras, branch coverage with a floor, pre-commit hooks with a secret scan,

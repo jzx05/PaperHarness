@@ -242,6 +242,25 @@ def test_a_config_without_shards_is_an_error() -> None:
         dataset._shards({"paper/train-00000-of-00001.parquet": "x"}, "poster")
 
 
+@pytest.mark.parametrize("hub", ["huggingface", "modelscope"])
+def test_each_hub_is_read_from_its_own_repository(
+    isolated_home, tmp_path, monkeypatch, hub
+) -> None:
+    papers, posters = _libraries(tmp_path)
+    out = tmp_path / "dataset"
+    export(papers, posters, out)
+    monkeypatch.setattr(
+        dataset, "MANIFEST_SHA256", hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest()
+    )  # fmt: skip
+    transport, seen = _serve(out)
+
+    dataset.pull(Library.default(), PosterLibrary.default(), hub, transport=transport)
+
+    # The two hubs publish under different owners, so a pull must not reuse
+    # one hub's repository name on the other.
+    assert seen and all(f"/{dataset.REPOS[hub]}/" in str(r.url) for r in seen)
+
+
 def test_the_token_goes_the_way_each_hub_reads_it(monkeypatch) -> None:
     monkeypatch.setenv("HF_TOKEN", "hf-x")
     assert dataset._token("huggingface") == {"Authorization": "Bearer hf-x"}
@@ -268,7 +287,7 @@ def test_the_command_pulls_into_both_libraries(
     assert main(["--json", "library", "pull", "--hub", "huggingface"]) == 0
     data = json.loads(capsys.readouterr().out)["data"]
     assert data["hub"] == "huggingface" and data["figures"] == 4
-    assert data["posters"] == 1 and data["dataset"] == dataset.REPO
+    assert data["posters"] == 1 and data["dataset"] == dataset.REPOS["huggingface"]
     assert len(Library.default()) == 4 and len(PosterLibrary.default()) == 1
     # The report says where the benchmark went, so a run can be pointed there.
     assert data["test"] == 2 and data["devset"] == str(dataset.devset_dir())

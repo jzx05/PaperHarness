@@ -60,13 +60,17 @@ UPLOAD = (
     "`hf upload <user>/<dataset> {out} . --repo-type=dataset` (Hugging Face) or "
     "`modelscope upload <owner>/<dataset> {out} --repo-type dataset` (ModelScope)"
 )
-#: Where the libraries are published; ``figo library pull`` reads this dataset.
-REPO = "jzx005/figo-libraries"
+#: Where each hub's copy of the libraries is published; ``figo library pull``
+#: reads the copy on the hub the user picks.
+REPOS = {
+    "huggingface": "jzx116/figo-libraries",
+    "modelscope": "jzx005/figo-libraries",
+}
 #: The export a pull trusts, by its manifest's SHA-256. Re-exporting changes
 #: the manifest, so this constant is updated with the export that is published;
 #: a pull against a newer dataset says so instead of reading it.
 MANIFEST_SHA256 = "25780f63d8117b60a40b0d0b50623bc70184849b3d1b1f497f6a414982c27272"
-#: Each hub's URL for one file of :data:`REPO`, ``{repo}`` and ``{path}`` filled in.
+#: Each hub's URL for one file of :data:`REPOS`, ``{repo}`` and ``{path}`` filled in.
 HUBS = {
     "huggingface": "https://huggingface.co/datasets/{repo}/resolve/main/{path}",
     "modelscope": "https://www.modelscope.cn/api/v1/datasets/{repo}/repo"
@@ -259,7 +263,7 @@ def _dataset_file(
 ) -> Path:
     """The dataset's ``name``, downloaded and checked against ``digest``."""
     return pinned_download(
-        HUBS[hub].format(repo=REPO, path=name),
+        HUBS[hub].format(repo=REPOS[hub], path=name),
         digest,
         name,
         headers=_token(hub),

@@ -128,8 +128,8 @@ def register(commands: Any) -> None:
     # Not in ACTIONS: publishing data is the maintainer's step, not pi's.
     exported = actions.add_parser(
         "export",
-        help="write the Hugging Face dataset: both libraries' kept figures and "
-        "posters with their records",
+        help="write the dataset (Hugging Face or ModelScope Parquet): both "
+        "libraries' kept figures and posters with their records",
     )
     exported.add_argument("out", type=Path, help="the folder to write (replaced)")
     exported.add_argument(
@@ -268,10 +268,11 @@ def _library(args: argparse.Namespace) -> int:
             {"out": str(args.out), **counts},
         )
     elif args.action == "pull":
-        from figo.library.dataset import REPO, devset_dir, pull
+        from figo.library.dataset import REPOS, devset_dir, pull
         from figo.library.posters import PosterLibrary
 
         counts = pull(library, PosterLibrary.default(), args.hub)
+        repo = REPOS[args.hub]
         devset = (
             f" {counts['test']} benchmark items are in {devset_dir()}."
             if counts.get("test")
@@ -279,8 +280,8 @@ def _library(args: argparse.Namespace) -> int:
         )
         show(
             f"Pulled {counts.get('figures', 0)} figures and "
-            f"{counts.get('posters', 0)} posters from {REPO} ({args.hub}).{devset}",
-            {"hub": args.hub, "dataset": REPO, "devset": str(devset_dir()), **counts},
+            f"{counts.get('posters', 0)} posters from {repo} ({args.hub}).{devset}",
+            {"hub": args.hub, "dataset": repo, "devset": str(devset_dir()), **counts},
         )
     elif args.action == "label":
         from figo.library.importers import label
