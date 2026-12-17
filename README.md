@@ -190,6 +190,26 @@ pi in the container uses your `~/.pi/agent`: its sessions stay there, and
 `/model` in pi picks the chat model (set `defaultProvider` and
 `defaultModel` in `~/.pi/agent/settings.json` to make one the default).
 
+### 3. Adding your own figures and posters
+
+To have Figo learn from method figures or conference posters you picked,
+put them in one folder: a `library.json` (one record per picture: the
+paper's title, the caption, the license, and optionally the method text,
+topics, and structure), with the pictures under `figures/` and `posters/`.
+Then:
+
+```bash
+figo library add path/to/my-figures         # checks the whole folder, lists every problem, writes only when clean
+figo library label                          # the judge fills in topics and structure the records left out
+figo library analyze                        # reads how each new figure is drawn, once
+```
+
+Posters have `figo library poster label` and `figo library poster analyze`.
+With Docker, put `docker/figo-docker` before each command. What to read
+from each picture, and the size and license it needs, are in
+[docs/library-contributing.md](docs/library-contributing.md); a folder to
+copy is in [examples/library-contribution/](examples/library-contribution/).
+
 ## Drawing a figure
 
 In pi:
