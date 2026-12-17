@@ -117,8 +117,9 @@ The libraries' dataset is public. If a hub rate-limits anonymous downloads,
 set `MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
 
 In mainland China, where Google's API is not reachable directly, the image
-model can go through the [OmniaKey](https://api.omniakey.com) relay, which
-serves Gemini's native API. Put your own relay key in `config.toml`:
+model can go through the OmniaKey relay, which serves Gemini's native API.
+[Register here](https://omniakey.com/zh/register?aff=RruWpOdr) (a referral
+link of the author's) and put your own relay key in `config.toml`:
 
 ```toml
 [[image.models]]

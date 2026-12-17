@@ -104,9 +104,9 @@ cp figo/config.example.toml config.toml     # 填入图像模型和视觉模型�
 数据集是公开的。如果某个 hub 限制匿名下载，设置 `MODELSCOPE_API_TOKEN`
 （或配合 `--hub huggingface` 设置 `HF_TOKEN`）。
 
-大陆用户无法直接访问 Google 的 API，生图可以走
-[OmniaKey](https://api.omniakey.com) 中转站，它提供 Gemini 的原生接口。在
-`config.toml` 里填你自己的中转站密钥：
+大陆用户无法直接访问 Google 的 API，生图可以走 OmniaKey 中转站，它提供
+Gemini 的原生接口。[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)
+（作者的推荐链接），然后在 `config.toml` 里填你自己的中转站密钥：
 
 ```toml
 [[image.models]]
