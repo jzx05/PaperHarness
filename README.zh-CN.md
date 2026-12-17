@@ -1,25 +1,35 @@
-# Figo
+<div align="center">
+  <h1>✨ Figo</h1>
+  <p><strong>把一篇论文变成一张可以编辑的方法图</strong></p>
+  <p>arXiv ID、LaTeX 项目、PDF 或一段写清楚的想法，变成你挑的图蓝图，再变成经过硬门槛检查的可编辑 SVG，导出 PDF、PNG 和 draw.io</p>
+</div>
 
-[English](README.md) · **简体中文**
+<div align="center">
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Platform: Linux | Windows (WSL2)](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%28WSL2%29-lightgrey.svg)](docs/windows.md)
-![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-green?style=for-the-badge" alt="License: Apache-2.0" /></a>
+  <a href="docs/windows.md"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%28WSL2%29-lightgrey?style=for-the-badge&logo=linux&logoColor=white" alt="Platform: Linux | Windows (WSL2)" /></a>
+  <img src="https://img.shields.io/badge/Python-3.12+-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12+" />
 
-[![项目主页](https://img.shields.io/badge/website-figo--site-orange.svg)](https://jzx05.github.io/figo-site/)
-[![演示](https://img.shields.io/badge/demo-48%20s-orange.svg)](https://jzx05.github.io/figo-site/#demo)
-[![Hugging Face 数据集](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-figo--libraries-yellow.svg)](https://huggingface.co/datasets/jzx116/figo-libraries)
-[![ModelScope 数据集](https://img.shields.io/badge/ModelScope-figo--libraries-624aff.svg)](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
-[![Docker 镜像](https://img.shields.io/badge/docker-ghcr.io%2Fjzx05%2Ffigo-2496ed.svg?logo=docker&logoColor=white)](#2-用-docker)
-[![Discussions](https://img.shields.io/badge/discussions-ask%20a%20question-brightgreen.svg)](https://github.com/jzx05/PaperHarness/discussions)
 
-[项目主页](https://jzx05.github.io/figo-site/) · [观看 48 秒演示](https://jzx05.github.io/figo-site/#demo)
+  <a href="https://huggingface.co/datasets/jzx116/figo-libraries"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-figo--libraries-yellow?style=for-the-badge" alt="Hugging Face 数据集" /></a>
+  <a href="https://www.modelscope.cn/datasets/jzx005/figo-libraries"><img src="https://img.shields.io/badge/ModelScope-figo--libraries-624aff?style=for-the-badge" alt="ModelScope 数据集" /></a>
+  <a href="#2-用-docker"><img src="https://img.shields.io/badge/Docker-ghcr.io%2Fjzx05%2Ffigo-2496ed?style=for-the-badge&logo=docker&logoColor=white" alt="Docker 镜像" /></a>
 
-**Figo 把一篇论文变成一张可以编辑的方法图。** 给它一个 arXiv ID、一个
-LaTeX 项目、一份 PDF，或一段写清楚的想法。它先写出一份冻结的图规格
-（spec），让图像模型画出几张完整的候选图，由你从中挑出**蓝图**
-（blueprint）。之后，编码智能体可以在一个每一步都会测量和检查的环境里，
-把蓝图重建成可编辑的 SVG。
+
+  <a href="README.md"><img src="https://img.shields.io/badge/English-lightgrey?style=for-the-badge" alt="English" /></a>
+  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/中文文档-lightgrey?style=for-the-badge" alt="中文文档" /></a>
+
+
+  <a href="https://jzx05.github.io/figo-site/">🌐 项目主页</a> •
+  <a href="https://jzx05.github.io/figo-site/#demo">🎬 48 秒演示</a> •
+  <a href="docs/design.md">📚 设计文档</a> •
+  <a href="https://github.com/jzx05/PaperHarness/discussions">💬 讨论区</a>
+
+</div>
+
+---
+
+## 🖼️ 效果展示
 
 <p align="center">
   <img src="docs/assets/showcase/c3.jpg" alt="Figo 为 CoPDT 画的方法图：上方是约束优先的 prompt 编码器，下方是 return-to-go 生成和 Decision Transformer 策略" width="100%">
@@ -46,52 +56,82 @@ c2，我们选了 c3。
   </tr>
 </table>
 
-同一次运行在浏览器前端 `figo web` 里的样子：各阶段依次推进，候选陆续出现，
-在看板上完成挑选。随后 *New figure* 在 Figure、Edit、Poster 三种任务间切换，
-看板上依次展示一个完成的海报包和一个编辑包的各个版本。
+### 浏览器工作台
+
+同一次运行在 `figo web` 里的样子：各阶段依次推进，候选陆续出现，在看板上
+完成挑选。随后 *New figure* 在 Figure、Edit、Poster 三种任务间切换，看板上
+依次展示一个完成的海报包和一个编辑包的各个版本。
 
 <p align="center">
   <img src="docs/assets/showcase/replay.gif" alt="figo web 回放 CoPDT 运行：各阶段、三张候选和挑选；随后 New figure 表单在 Figure、Edit、Poster 间切换，展示一个海报包和一个编辑包的版本" width="100%">
 </p>
 <p align="center"><sub>这是回放，不是实时录屏：页面重放这次运行真实的阶段、耗时和候选；挑选是为本 README 做的那一次；海报包和编辑包取自一张真实海报和一次真实编辑（<code>examples/scripts/readme_replay/</code>）。</sub></p>
 
-## 工作原理
+### 一次编辑和一张海报
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/showcase/edit-before.jpg" alt="编辑前：两个 RMS 框是红色"></td>
+    <td width="50%"><img src="docs/assets/showcase/edit-after.jpg" alt="编辑后：两个 RMS 框都变成统一的浅绿色，其余不变"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>编辑前</sub></td>
+    <td align="center"><sub><code>/figo-edit</code>：“Make both RMS boxes one uniform light green”</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/assets/showcase/poster.jpg" alt="Figo 为 Collective Certified Robustness against Graph Injection Attacks 做的单页竖版海报：问题、动机、方法、主要结果、消融、关键数字、结论" width="60%">
+</p>
+<p align="center"><sub><code>/figo-poster</code>：为 <i>Collective Certified Robustness against Graph Injection Attacks</i> 做的单页海报。</sub></p>
+
+---
+
+## 🌟 主要功能
+
+- **📄 什么论文都能进**：arXiv ID、LaTeX 项目、PDF，或一段写清楚的想法
+- **🧊 冻结的规格**：组件、关系、分组、阅读方向和宽高比，每一项都能追溯到论文，写好即冻结
+- **🎨 先出蓝图**：图像模型参考其他论文的范例图，画出几张完整的候选；OCR 检查标签，由你挑一张
+- **✏️ 可编辑 SVG**：编码智能体逐个组件重建蓝图，用真实浏览器里的工具渲染、测量和比对
+- **🚦 硬门槛裁决**：spec 覆盖、布局、尺寸、素材和导出决定结果，而不是智能体说“完成了”
+- **🖌️ 一轮轮编辑**：`/figo-edit` 只重绘你要求的区域，由规则检查和评审模型决定是否保留
+- **🪧 海报**：`/figo-poster` 用从真实海报学到外观的模板，做出单页 `poster.pdf`
+- **🌐 浏览器工作台**：`figo web` 在一个页面里运行三种任务，每个阶段、图片和问题一目了然
+- **📦 导出**：SVG、PDF、PNG 和 draw.io
+
+---
+
+## 🏗️ 工作原理
 
 <p align="center">
   <img src="docs/assets/overview.svg" alt="Figo 的工作方式：/figo-paper 从论文到项目、冻结的 spec、图像模型候选、OCR 筛查和你挑的蓝图；/figo-edit 一轮轮修改图片，并把它描摹、测量、编译、精修为可编辑 SVG，经过硬门槛后导出 SVG、PDF、PNG 和 draw.io；/figo-poster 从论文到冻结的海报 spec、从真实海报学到的外观、你挑的模板和填好的卡片，经过硬门槛后得到单页 poster.pdf；figo web 在浏览器工作台里运行这三者" width="100%">
 </p>
 
-1. **`/figo-paper`** 把论文读一遍存成一个**项目**，然后由智能体写出
-   **图规格**：组件、关系、分组、阅读方向和宽高比，每一项都能追溯到论文。
-   提交后 spec 即被冻结。
-2. **先出蓝图。** 图像模型根据 spec 画出**候选**，并参考其他论文的范例图。
-   OCR 对照 spec 检查它们的标签，你从中挑一张作为**蓝图**。
-3. **`/figo-edit`** 一轮轮修改已有图片：智能体规划要改的区域，图像模型只重绘
-   这些区域，再由规则检查和评审模型决定是否保留结果。它也能把蓝图逐个组件地
-   重建为 **SVG**，用真实浏览器里的工具渲染、测量、比对和做语义编辑，经过
-   硬门槛后导出 SVG、PDF、PNG 和 draw.io。
-4. **`/figo-poster`** 为论文做海报：冻结的海报 spec、从真实海报学到的外观、
-   你挑的模板，再由填充智能体写卡片、浏览器实时测量，经过硬门槛后输出单页
-   `poster.pdf`。
-5. **`figo web`** 是这三者共用的浏览器工作台：左侧是所有论文、编辑和海报包，
-   每个阶段在时间线上配有图片，最新的一张作为大图，图片类问题直接在看板上
-   回答，右侧是所选包的候选、会话、文件和报告。
+| 命令 | 输入 | 输出 |
+|---|---|---|
+| **`/figo-paper`** | 一篇论文或一段想法 | 一个项目、冻结的**图规格**、图像模型的**候选**，以及你挑的**蓝图** |
+| **`/figo-edit`** | 一张图片，或项目的蓝图 | 每轮保留的重绘；或经过硬门槛的 **SVG**，导出 SVG、PDF、PNG 和 draw.io |
+| **`/figo-poster`** | 一篇论文 | 冻结的海报 spec、你挑的模板，以及通过硬门槛的单页 **`poster.pdf`** |
+| **`figo web`** | 你的浏览器 | 三种任务都能跑，每个阶段在时间线上，图片类问题直接在看板上回答 |
 
-原则：
+### 🧭 原则
 
-- **环境裁判，智能体只是声称。** 决定成功的是最终产物上的硬门槛（spec
-  覆盖、布局、尺寸、素材、导出），而不是智能体说“完成了”。
+- **环境裁判，智能体只是声称。** 决定成功的是最终产物上的硬门槛。
 - **spec 先行并被冻结**，智能体不能靠删掉难画的组件来通过检查。
 - **只用成熟工具：** Playwright、PyMuPDF、pylatexenc。
 
 [ARCHITECTURE.md](ARCHITECTURE.md) 说明各部分如何配合；
 [docs/design.md](docs/design.md) 记录每一项设计决策。（文档为英文。）
 
-## 快速开始
+---
 
-Figo 运行在 Linux 上；Windows 上通过 WSL2 运行（见 [docs/windows.md](docs/windows.md)）。真实运行需要你自己的密钥：图像模型和视觉模型写在
-`config.toml`，pi 的对话模型写在 `~/.pi/agent/models.json`。密钥不会进入
-仓库：从模板 `figo/config.example.toml` 和 `pi/models.example.json` 复制。
+## 🚀 快速开始
+
+Figo 运行在 Linux 上；Windows 上通过 WSL2 运行（见
+[docs/windows.md](docs/windows.md)）。真实运行需要你自己的密钥：图像模型和
+视觉模型写在 `config.toml`，pi 的对话模型写在 `~/.pi/agent/models.json`。
+密钥不会进入仓库：从模板 `figo/config.example.toml` 和
+`pi/models.example.json` 复制。
 
 ### 1. 不用 Docker
 
@@ -109,9 +149,9 @@ cp figo/config.example.toml config.toml     # 填入图像模型和视觉模型�
 数据集是公开的。如果某个 hub 限制匿名下载，设置 `MODELSCOPE_API_TOKEN`
 （或配合 `--hub huggingface` 设置 `HF_TOKEN`）。
 
-大陆用户无法直接访问 Google 的 API，生图可以走 OmniaKey 中转站，它提供
-Gemini 的原生接口。[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)
-（作者的推荐链接），然后在 `config.toml` 里填你自己的中转站密钥：
+> **🇨🇳 大陆用户**无法直接访问 Google 的 API，生图可以走 OmniaKey 中转站，
+> 它提供 Gemini 的原生接口。[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)
+> （作者的推荐链接），然后在 `config.toml` 里填你自己的中转站密钥：
 
 ```toml
 [[image.models]]
@@ -220,7 +260,9 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 [docs/library-contributing.md](docs/library-contributing.md)；可以直接照抄的示例在
 [examples/library-contribution/](examples/library-contribution/)。
 
-## 画一张图
+---
+
+## ✍️ 画一张图
 
 在 pi 里：
 
@@ -243,14 +285,27 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 看板展示每个阶段的图片并提出问题（点击候选即可挑选），右侧是每个包的候选、
 会话、文件和报告。见 [docs/web.md](docs/web.md)。
 
-## 状态
+---
+
+## 🎯 适用场景
+
+- **正在写的论文**：截稿前根据方法部分或一段想法画出方法图
+- **已有的一张图**：改一个颜色、一个标签或一块区域，其余不用重画
+- **想继续修改的图**：把图片重建为 SVG，在 draw.io 或矢量编辑器里打开
+- **会议海报**：根据论文生成一页海报，外观学自真实的会议海报
+
+---
+
+## 📊 状态
 
 | | |
 |---|---|
 | **可用** | `/figo-paper` 在 pi 和 `figo web` 中端到端可用：澄清问题 → 冻结的 spec → 图像模型候选和挑选 → 蓝图报告。`/figo-edit` 一轮轮修改图片，`/figo-edit <project>` 重建 SVG，运行五道门槛，导出 SVG、PDF、PNG 和 draw.io（[docs/edit.md](docs/edit.md)）。`/figo-poster` 从论文到通过硬门槛的单页 `poster.pdf`（[docs/poster.md](docs/poster.md)）。`figo web` 能列出、展示、开始和继续这三种任务 |
 | **已实现，待真实运行确认** | 编译器按蓝图的方式放置节点名称；精选图标库及其 `place-icons` skill |
 
-## 文档
+---
+
+## 📚 文档
 
 文档均为英文。
 
@@ -272,7 +327,9 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 | [docs/fonts.md](docs/fonts.md) | 字体和公式 |
 | [docs/drawio.md](docs/drawio.md) | draw.io 导出及其检查 |
 
-## 开发
+---
+
+## 🛠️ 开发
 
 [![CI](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml)
 ![Checked with pyright](https://img.shields.io/badge/types-pyright-informational.svg)
@@ -290,7 +347,9 @@ npm ci --prefix pi && .venv/bin/pre-commit install
 [CONTRIBUTING.md](CONTRIBUTING.md)；仓库结构和人与智能体共同遵守的原则见
 [CLAUDE.md](CLAUDE.md)。
 
-## 数据
+---
+
+## 🗂️ 数据
 
 范例库的图来自 [FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench)
 （dev 划分）、[PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench)
@@ -301,19 +360,24 @@ Hugging Face 的 [`jzx116/figo-libraries`](https://huggingface.co/datasets/jzx11
 副本），并按 SHA-256 锁定的清单校验每个文件。每张图的记录写明了它的许可证；请只在
 该许可证允许的范围内复用。
 
-## 引用
+---
+
+## 📖 引用
 
 如果你在研究中使用了 Figo，请按 [CITATION.cff](CITATION.cff) 引用。
 
-## 贡献者
+---
 
-- [jzx05](https://github.com/jzx05)
-- [lllyz906](https://github.com/lllyz906)
-
-## 许可证与致谢
+## 📄 许可证
 
 Figo 采用 [Apache License 2.0](LICENSE) 许可。第三方组件保留各自的许可证，
 列在 [NOTICE](NOTICE) 中。
+
+---
+
+## 🙏 致谢
+
+**贡献者**：[jzx05](https://github.com/jzx05)、[lllyz906](https://github.com/lllyz906)
 
 - 整体组织参照 Harness VLA（RPent，Apache-2.0）。
 - 若干机制、海报模板和海报任务的部分内容来自 ResearchStudio-Reel
@@ -322,3 +386,9 @@ Figo 采用 [Apache License 2.0](LICENSE) 许可。第三方组件保留各自�
 - 展示图是为 CoPDT 画的，该论文作者为 Ruiqi Xue、Ziqian Zhang、Lihe Li、
   Cong Guan、Lei Yuan 和 Yang Yu（NeurIPS 2025）。图由 Figo 绘制；方法属于原作者。
 - 图标来自开源图标集；每个图标的来源和许可证记录在 `icons/index.json`。
+
+---
+
+<div align="center">
+  <p>⭐ 如果 Figo 对你有用，欢迎在 GitHub 上点个 Star！</p>
+</div>

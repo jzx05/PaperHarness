@@ -1,26 +1,35 @@
-# Figo
+<div align="center">
+  <h1>✨ Figo</h1>
+  <p><strong>Turn a paper into a method figure you can edit</strong></p>
+  <p>An arXiv ID, a LaTeX project, a PDF, or a clear idea becomes a figure blueprint you pick, then an editable SVG checked by a hard gate, exported to PDF, PNG, and draw.io</p>
+</div>
 
-**English** · [简体中文](README.zh-CN.md)
+<div align="center">
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Platform: Linux | Windows (WSL2)](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%28WSL2%29-lightgrey.svg)](docs/windows.md)
-![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-green?style=for-the-badge" alt="License: Apache-2.0" /></a>
+  <a href="docs/windows.md"><img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%28WSL2%29-lightgrey?style=for-the-badge&logo=linux&logoColor=white" alt="Platform: Linux | Windows (WSL2)" /></a>
+  <img src="https://img.shields.io/badge/Python-3.12+-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12+" />
 
-[![Website](https://img.shields.io/badge/website-figo--site-orange.svg)](https://jzx05.github.io/figo-site/)
-[![Demo](https://img.shields.io/badge/demo-48%20s-orange.svg)](https://jzx05.github.io/figo-site/#demo)
-[![Hugging Face dataset](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-figo--libraries-yellow.svg)](https://huggingface.co/datasets/jzx116/figo-libraries)
-[![ModelScope dataset](https://img.shields.io/badge/ModelScope-figo--libraries-624aff.svg)](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
-[![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fjzx05%2Ffigo-2496ed.svg?logo=docker&logoColor=white)](#2-with-docker)
-[![Discussions](https://img.shields.io/badge/discussions-ask%20a%20question-brightgreen.svg)](https://github.com/jzx05/PaperHarness/discussions)
 
-[Project website](https://jzx05.github.io/figo-site/) · [Watch the 48-second demo](https://jzx05.github.io/figo-site/#demo)
+  <a href="https://huggingface.co/datasets/jzx116/figo-libraries"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-figo--libraries-yellow?style=for-the-badge" alt="Hugging Face dataset" /></a>
+  <a href="https://www.modelscope.cn/datasets/jzx005/figo-libraries"><img src="https://img.shields.io/badge/ModelScope-figo--libraries-624aff?style=for-the-badge" alt="ModelScope dataset" /></a>
+  <a href="#2-with-docker"><img src="https://img.shields.io/badge/Docker-ghcr.io%2Fjzx05%2Ffigo-2496ed?style=for-the-badge&logo=docker&logoColor=white" alt="Docker image" /></a>
 
-**Figo turns a paper into a method figure you can edit.** Give it an arXiv
-ID, a LaTeX project, a PDF, or a clearly written idea. It writes a frozen
-spec of the figure, has an image model draw several whole-figure candidates,
-and lets you pick the **blueprint**. A coding agent can then rebuild the
-blueprint as an editable SVG in an environment that measures and checks
-every step.
+
+  <a href="README.md"><img src="https://img.shields.io/badge/English-lightgrey?style=for-the-badge" alt="English" /></a>
+  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/中文文档-lightgrey?style=for-the-badge" alt="中文文档" /></a>
+
+
+  <a href="https://jzx05.github.io/figo-site/">🌐 Project website</a> •
+  <a href="https://jzx05.github.io/figo-site/#demo">🎬 48-second demo</a> •
+  <a href="docs/design.md">📚 Design</a> •
+  <a href="https://github.com/jzx05/PaperHarness/discussions">💬 Discussions</a>
+
+</div>
+
+---
+
+## 🖼️ Showcase
 
 <p align="center">
   <img src="docs/assets/showcase/c3.jpg" alt="A method figure Figo drew for CoPDT: a constraint prioritized prompt encoder above, return-to-go generation and a Decision Transformer policy below" width="100%">
@@ -47,49 +56,69 @@ spec (16 of 18 labels found in each). Figo recommended c2; we picked c3.
   </tr>
 </table>
 
-The same run in `figo web`, the browser front end: the stages advance, the
-candidates come in, and the pick is made on the board. Then *New figure*
-switches between a figure, an edit, and a poster, and the board shows a
-finished poster pack and an edit pack's versions.
+### The browser workbench
+
+The same run in `figo web`: the stages advance, the candidates come in, and
+the pick is made on the board. Then *New figure* switches between a figure,
+an edit, and a poster, and the board shows a finished poster pack and an
+edit pack's versions.
 
 <p align="center">
   <img src="docs/assets/showcase/replay.gif" alt="figo web replaying the CoPDT run: the stages, three candidates, and the pick; then the New figure form switching between Figure, Edit and Poster, a poster pack, and an edit pack's versions" width="100%">
 </p>
 <p align="center"><sub>A replay, not a live recording: the page plays back this run's real stages, times, and candidates; the pick is the one made for this README; the poster and edit packs are staged from a real poster and a real edit (<code>examples/scripts/readme_replay/</code>).</sub></p>
 
-## How it works
+### An edit and a poster
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/showcase/edit-before.jpg" alt="A figure before the edit: the two RMS boxes are red"></td>
+    <td width="50%"><img src="docs/assets/showcase/edit-after.jpg" alt="The same figure after the edit: both RMS boxes are light green, the rest unchanged"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Before</sub></td>
+    <td align="center"><sub><code>/figo-edit</code>: "Make both RMS boxes one uniform light green"</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/assets/showcase/poster.jpg" alt="A one-page portrait poster Figo made for Collective Certified Robustness against Graph Injection Attacks: problem, motivation, method, key results, ablation, headline numbers, takeaway" width="60%">
+</p>
+<p align="center"><sub><code>/figo-poster</code>: a one-page poster of <i>Collective Certified Robustness against Graph Injection Attacks</i>.</sub></p>
+
+---
+
+## 🌟 Key Features
+
+- **📄 Any paper in**: an arXiv ID, a LaTeX project, a PDF, or a clearly written idea
+- **🧊 A frozen spec**: components, relations, groups, reading direction, and aspect ratio, each traced to the paper, frozen once written
+- **🎨 Blueprint first**: an image model draws whole-figure candidates, guided by exemplar figures from other papers; OCR checks their labels and you pick one
+- **✏️ Editable SVG**: a coding agent rebuilds the blueprint component by component, with tools that render, measure, and diff in a real browser
+- **🚦 A hard gate decides**: spec coverage, layout, sizes, assets, and exports judge the result, not the agent saying "done"
+- **🖌️ Round-by-round edits**: `/figo-edit` repaints only the regions you ask for, and a rule check and a judge decide what is kept
+- **🪧 Posters**: `/figo-poster` makes a one-page `poster.pdf` in a template whose look is learned from real posters
+- **🌐 A browser workbench**: `figo web` runs all three tasks with every stage, picture, and question on one page
+- **📦 Exports**: SVG, PDF, PNG, and draw.io
+
+---
+
+## 🏗️ How it works
 
 <p align="center">
   <img src="docs/assets/overview.svg" alt="How Figo works: /figo-paper goes from the paper to a project, a frozen spec, image-model candidates, OCR screening, and the blueprint you pick; /figo-edit revises an image round by round and traces, measures, compiles and refines it into editable SVG behind a hard gate, exporting SVG, PDF, PNG and draw.io; /figo-poster goes from the paper to a frozen poster spec, a look from real posters, a template you pick, and filled cards behind a hard gate, to a one-page poster.pdf; figo web runs all three in a browser workbench with the packs on the left, each stage on a timeline with its pictures, picture questions on the board, and sessions, files and report on the right" width="100%">
 </p>
 
-1. **`/figo-paper`** reads the paper once into a **project**, then an agent
-   writes the **figure spec**: components, relations, groups, reading
-   direction, and aspect ratio, each traced to the paper. Once submitted the
-   spec is frozen.
-2. **Blueprint first.** An image model draws **candidates** from the spec,
-   guided by exemplar figures from other papers. OCR checks their labels
-   against the spec, and you pick one as the **blueprint**.
-3. **`/figo-edit`** revises an existing image round by round: an agent plans
-   the regions, an image model repaints only them, and a rule check and a
-   judge decide whether the result is kept. It also rebuilds the blueprint,
-   component by component, as an **SVG**, with tools that render, measure,
-   diff, and make semantic edits in a real browser, behind a hard gate, and
-   exports SVG, PDF, PNG, and draw.io.
-4. **`/figo-poster`** makes a poster of a paper: a frozen poster spec, a look
-   learned from real posters, a template you pick, then a fill agent writing
-   the cards while the browser measures them, behind a hard gate, to a
-   one-page `poster.pdf`.
-5. **`figo web`** is the browser workbench for all three: every paper, edit,
-   and poster pack on the left, each stage on a timeline with its pictures
-   and the newest as a sheet, picture questions answered on the board, and
-   the selected pack's candidates, sessions, files, and report on the right.
+| Command | From | To |
+|---|---|---|
+| **`/figo-paper`** | a paper or an idea | a project, a frozen **figure spec**, image-model **candidates**, and the **blueprint** you pick |
+| **`/figo-edit`** | an image, or a project's blueprint | a kept repaint per round; or an **SVG** behind a hard gate, exported to SVG, PDF, PNG, and draw.io |
+| **`/figo-poster`** | a paper | a frozen poster spec, a template you pick, and a gated one-page **`poster.pdf`** |
+| **`figo web`** | your browser | all three, with each stage on a timeline and picture questions answered on the board |
 
-Principles:
+### 🧭 Principles
 
 - **The environment judges; the agent only claims.** A hard gate on the
-  final artifact (spec coverage, layout, sizes, assets, exports) decides
-  success, not the agent saying "done".
+  final artifact decides success.
 - **The spec comes first and is frozen**, so the agent cannot pass by
   dropping a component that is hard to draw.
 - **Mature tools only:** Playwright, PyMuPDF, pylatexenc.
@@ -97,7 +126,9 @@ Principles:
 [ARCHITECTURE.md](ARCHITECTURE.md) shows how the pieces fit together;
 [docs/design.md](docs/design.md) records every design decision.
 
-## Quick start
+---
+
+## 🚀 Quick Start
 
 Figo runs on Linux, and on Windows inside WSL2
 ([docs/windows.md](docs/windows.md)). A real run needs your own keys for an
@@ -121,10 +152,11 @@ cp figo/config.example.toml config.toml     # your image-model and vision-model 
 The libraries' dataset is public. If a hub rate-limits anonymous downloads,
 set `MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
 
-In mainland China, where Google's API is not reachable directly, the image
-model can go through the OmniaKey relay, which serves Gemini's native API.
-[Register here](https://omniakey.com/zh/register?aff=RruWpOdr) (a referral
-link of the author's) and put your own relay key in `config.toml`:
+> **🇨🇳 In mainland China**, where Google's API is not reachable directly,
+> the image model can go through the OmniaKey relay, which serves Gemini's
+> native API. [Register here](https://omniakey.com/zh/register?aff=RruWpOdr)
+> (a referral link of the author's) and put your own relay key in
+> `config.toml`:
 
 ```toml
 [[image.models]]
@@ -240,7 +272,9 @@ from each picture, and the size and license it needs, are in
 [docs/library-contributing.md](docs/library-contributing.md); a folder to
 copy is in [examples/library-contribution/](examples/library-contribution/).
 
-## Drawing a figure
+---
+
+## ✍️ Drawing a figure
 
 In pi:
 
@@ -266,14 +300,31 @@ pictures and asks its questions (pick a candidate by clicking it), and every
 pack's candidates, sessions, files and report are on the right. See
 [docs/web.md](docs/web.md).
 
-## Status
+---
+
+## 🎯 Use cases
+
+- **A paper in progress**: the method figure before the deadline, from the
+  method section or a written idea
+- **A figure you already have**: change a color, a label, or a region
+  without redrawing the rest
+- **A figure to keep editing**: rebuild a picture as SVG and open it in
+  draw.io or a vector editor
+- **A conference poster**: one page from the paper, in a look learned from
+  real posters
+
+---
+
+## 📊 Status
 
 | | |
 |---|---|
 | **Works** | `/figo-paper` in pi and in `figo web`, end to end: clarifying questions → frozen spec → image-model candidates and the pick → blueprint report. `/figo-edit` revises an image round by round, and `/figo-edit <project>` rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)). `/figo-poster` from paper to a gated one-page `poster.pdf` ([docs/poster.md](docs/poster.md)). `figo web` lists, shows, starts, and continues all three |
 | **Built, awaiting a confirmed real run** | The compiler placing node names as the blueprint does; the curated icon library and its `place-icons` skill |
 
-## Documentation
+---
+
+## 📚 Documentation
 
 | Document | What it covers |
 |---|---|
@@ -293,7 +344,9 @@ pack's candidates, sessions, files and report are on the right. See
 | [docs/fonts.md](docs/fonts.md) | Fonts and formulas |
 | [docs/drawio.md](docs/drawio.md) | The draw.io export and its check |
 
-## Development
+---
+
+## 🛠️ Development
 
 [![CI](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml)
 ![Checked with pyright](https://img.shields.io/badge/types-pyright-informational.svg)
@@ -313,7 +366,9 @@ and tests. CI also builds both Docker images and reports their sizes.
 [CLAUDE.md](CLAUDE.md) has the repository map and principles that human
 and agent contributors follow.
 
-## Data
+---
+
+## 🗂️ Data
 
 The exemplar library takes figures from
 [FigureBench](https://huggingface.co/datasets/WestlakeNLP/FigureBench) (dev
@@ -328,20 +383,26 @@ on ModelScope; `figo library pull` downloads them from ModelScope by default
 against a manifest pinned by SHA-256. Each figure's record names the
 license it came under; reuse a figure only as that license allows.
 
-## Citation
+---
+
+## 📖 Citation
 
 If you use Figo in your research, please cite it as described in
 [CITATION.cff](CITATION.cff).
 
-## Contributors
+---
 
-- [jzx05](https://github.com/jzx05)
-- [lllyz906](https://github.com/lllyz906)
-
-## License and acknowledgements
+## 📄 License
 
 Figo is licensed under the [Apache License 2.0](LICENSE). Third-party
 components keep their own licenses; [NOTICE](NOTICE) lists them.
+
+---
+
+## 🙏 Acknowledgements
+
+**Contributors**: [jzx05](https://github.com/jzx05),
+[lllyz906](https://github.com/lllyz906)
 
 - The overall organization follows Harness VLA (RPent, Apache-2.0).
 - Several mechanisms, the poster templates, and parts of the poster task
@@ -354,3 +415,9 @@ components keep their own licenses; [NOTICE](NOTICE) lists them.
   Figo's; the method is theirs.
 - Icons come from open icon sets; each one's source and license is in
   `icons/index.json`.
+
+---
+
+<div align="center">
+  <p>⭐ Star Figo on GitHub — it helps!</p>
+</div>
