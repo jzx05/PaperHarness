@@ -6,6 +6,8 @@
 ![Checked with pyright](https://img.shields.io/badge/types-pyright-informational.svg)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
+[Project website](https://jzx05.github.io/figo-site/) · [Watch the 48-second demo](https://jzx05.github.io/figo-site/#demo)
+
 **Figo turns a paper into a method figure you can edit.** Give it an arXiv
 ID, a LaTeX project, a PDF, or a clearly written idea. It writes a frozen
 spec of the figure, has an image model draw several whole-figure candidates,
