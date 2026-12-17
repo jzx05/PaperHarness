@@ -140,7 +140,7 @@ def test_a_pack_path_names_its_figure(root: Path, tmp_path: Path) -> None:
     assert packs.figure_id(root, str(fig) + "/") == "proj/fig-method"
     edit = root / "edit" / "e1"
     _write(edit / "edit.json", {})
-    assert packs.figure_id(root, str(edit)) is None
+    assert packs.figure_id(root, str(edit)) == "edit/e1"
     assert packs.figure_id(root, str(fig / ".." / ".." / ".." / "proj")) is None
     bare = root / "paper" / "proj" / "figures" / "fig-new"
     bare.mkdir(parents=True)
@@ -199,3 +199,159 @@ def test_an_idea_shows_its_first_lines(root: Path) -> None:
     assert found["images"] == []
     assert found["text"].startswith("# TinyLoop\n\nA planner and a critic.")
     assert len(found["text"]) <= 600
+
+
+def _edit_pack(root: Path, name: str = "e1", **meta: object) -> Path:
+    pack = root / "edit" / name
+    _write(pack / "edit.json", {
+        "task": "edit", "source": "/tmp/figure.jpg",
+        "versions": [{"image": "versions/v0.png"}, {"image": "versions/v1.png", "summary": "green"}],
+        "rounds": [{"folder": "rounds/1", "request": "把 RMS 框改绿", "status": "kept"}],
+        **meta,
+    })  # fmt: skip
+    return pack
+
+
+def _poster_pack(root: Path, name: str = "p1", **meta: object) -> Path:
+    pack = root / "poster" / name
+    _write(pack / "pack.json", {
+        "kind": "poster", "source": {"kind": "pdf"},
+        "sessions": [{"phase": "brief", "cost_usd": 0.5}],
+        "fill": {"passed": True, "rounds": 5},
+        **meta,
+    })  # fmt: skip
+    _write(pack / "header.json", {"title": "A Poster"})
+    return pack
+
+
+def test_projects_list_edit_and_poster_packs(root: Path) -> None:
+    _edit_pack(root)
+    _poster_pack(root)
+    groups = {group["id"]: group for group in packs.projects(root)}
+    assert set(groups) == {"proj", "edit", "poster"}
+    (edit,) = groups["edit"]["figures"]
+    assert edit["id"] == "edit/e1" and edit["kind"] == "edit"
+    assert edit["title"] == "把 RMS 框改绿" and edit["state"] == "edited"
+    (poster,) = groups["poster"]["figures"]
+    assert poster["id"] == "poster/p1" and poster["kind"] == "poster"
+    assert poster["title"] == "A Poster" and poster["state"] == "passed"
+    assert poster["cost"] == 0.5
+
+
+def test_a_failed_edit_round_and_an_unfinished_poster_have_their_states(
+    root: Path,
+) -> None:
+    _edit_pack(
+        root, "bad", rounds=[{"folder": "rounds/1", "request": "x", "status": "failed"}]
+    )
+    _poster_pack(root, "mid", fill=None, template={"layout": "portrait-full"})
+    groups = {group["id"]: group for group in packs.projects(root)}
+    assert groups["edit"]["figures"][0]["state"] == "failed"
+    assert groups["poster"]["figures"][0]["state"] == "filling"
+
+
+def test_edit_and_poster_ids_resolve_to_their_packs(root: Path) -> None:
+    edit = _edit_pack(root)
+    poster = _poster_pack(root)
+    assert packs.figure_dir(root, "edit/e1") == edit.resolve()
+    assert packs.figure_dir(root, "poster/p1") == poster.resolve()
+    assert packs.figure_id(root, str(edit)) == "edit/e1"
+    assert packs.figure_id(root, str(poster)) == "poster/p1"
+    for bad in ("edit/nope", "poster/nope", "edit/../edit/e1"):
+        with pytest.raises(NotFound):
+            packs.figure_dir(root, bad)
+    # A poster pack's name under edit/ is not an edit pack.
+    (root / "edit" / "p1").mkdir(parents=True)
+    with pytest.raises(NotFound):
+        packs.figure_dir(root, "edit/p1")
+
+
+def test_edit_stages_show_their_pictures(root: Path) -> None:
+    edit = _edit_pack(root)
+    _touch(edit / "versions" / "v0.png", 100)
+    _touch(edit / "versions" / "v1.png", 600)
+    _touch(edit / "rounds" / "1" / "regions.png", 200)
+    _touch(edit / "rounds" / "1" / "1.png", 300)
+    _touch(edit / "rounds" / "1" / "1-raw.png", 310)
+    svg = edit / "svg" / "v1"
+    _touch(svg / "blueprint" / "blueprint.png", 10)
+    _touch(svg / ".figo" / "revisions" / "r000" / "render.png", 20)
+    _touch(svg / ".figo" / "revisions" / "r002" / "render.png", 30)
+    _touch(svg / "exports" / "figure.png", 40)
+
+    def names(stage: str) -> list[str]:
+        found = packs.stage_assets(edit, stage)["images"]
+        assert all(Path(p).is_absolute() for p in found)
+        return [Path(p).name for p in found]
+
+    assert names("edit") == ["v0.png", "regions.png", "1.png", "v1.png"]
+    assert names("reconstruct") == [
+        "blueprint.png", "render.png", "render.png", "figure.png",
+    ]  # fmt: skip
+    assert packs.stage_assets(edit, "nonsense") == {"images": [], "text": None}
+
+
+def test_poster_stages_show_their_pictures(root: Path) -> None:
+    poster = _poster_pack(root)
+    _write(poster / "notes" / "brief.md", "# Poster brief")
+    _touch(poster / "style" / "hero_band" / "1.jpg", 10)
+    _touch(poster / "style" / "hero_band" / "2.jpg", 11)
+    _touch(poster / "previews" / "1" / "c1.png", 20)
+    _touch(poster / "previews" / "1" / "c2.png", 21)
+    _touch(poster / "revisions" / "001" / "poster.png", 30)
+    _touch(poster / "revisions" / "005" / "poster.png", 40)
+
+    assert packs.stage_assets(poster, "brief") == {
+        "images": [],
+        "text": "# Poster brief",
+    }
+
+    def names(stage: str) -> list[str]:
+        return [Path(p).name for p in packs.stage_assets(poster, stage)["images"]]
+
+    assert names("style") == ["1.jpg", "2.jpg"]
+    assert names("template") == ["c1.png", "c2.png"]
+    assert names("fill") == ["poster.png", "poster.png"]
+
+
+def test_poster_sessions_are_runs(root: Path) -> None:
+    poster = _poster_pack(root)
+    session = poster / "sessions" / "20261216-163528-brief"
+    _write(session / "result.json", {
+        "elapsed_s": 315.8, "tool_calls": {"read_paper": 2, "finish": 1},
+        "passed": True, "agent_error": None,
+    })  # fmt: skip
+    _write(session / "system_prompt.md", "You brief.")
+    _write(
+        session / "trace.jsonl", '{"tool": "finish", "arguments": {}, "error": null}\n'
+    )
+    (run,) = packs.runs(poster)
+    assert run["id"] == "20261216-163528-brief" and run["phase"] == "brief"
+    assert run["passed"] and run["tool_calls"] == 3
+    one = packs.run(poster, run["id"])
+    assert one["system_prompt"] == "You brief."
+    assert [c["tool"] for c in one["calls"]] == ["finish"]
+
+
+def test_edit_and_poster_candidates_are_their_versions_and_previews(root: Path) -> None:
+    edit = _edit_pack(root)
+    poster = _poster_pack(root)
+    found = packs.candidates(edit)
+    assert found["kind"] == "edit"
+    assert [c["name"] for c in found["candidates"]] == ["v0", "v1"]
+    assert found["chosen"] == "v1" and found["candidates"][1]["chosen"]
+    _write(poster / "previews" / "1" / "previews.json",
+           [{"name": "c1", "image": "previews/1/c1.png", "label": "a"},
+            {"name": "c2", "image": "previews/1/c2.png", "label": "b"}])  # fmt: skip
+    _write(poster / "pack.json", {**_json_file(poster / "pack.json"),
+                                  "template": {"preview": "previews/1/c2.png"}})  # fmt: skip
+    shown = packs.candidates(poster)
+    assert shown["kind"] == "poster" and shown["chosen"] == "c2"
+    assert [c["image"] for c in shown["candidates"]] == [
+        "previews/1/c1.png",
+        "previews/1/c2.png",
+    ]
+
+
+def _json_file(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))

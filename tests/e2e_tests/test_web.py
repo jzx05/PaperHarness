@@ -7,6 +7,7 @@ page with the token, as a user opening the URL ``figo web`` prints would.
 from __future__ import annotations
 
 import json
+import os
 import re
 import socket
 import sys
@@ -553,27 +554,53 @@ def test_a_bad_snapshot_keeps_the_board_collapsed(page, live: Live) -> None:
 
 def _edit_pack(settings: Settings) -> dict:
     pack = settings.packs / "edit" / "photo"
+    (pack / "versions").mkdir(parents=True)
+    (pack / "edit.json").write_text("{}", encoding="utf-8")
+    (pack / "versions" / "v0.png").write_bytes(PNG)
+    (pack / "rounds" / "1").mkdir(parents=True)
+    (pack / "rounds" / "1" / "1.png").write_bytes(PNG)
+    os.utime(pack / "versions" / "v0.png", (100, 100))
+    os.utime(pack / "rounds" / "1" / "1.png", (200, 200))
+    stages = [{"name": "edit", "state": "current", "elapsed_ms": 0}]
     return {"start": [_snapshot(pack=str(pack), command="figo-edit",
-                                stages=_stages("spec"), step="planning")]}  # fmt: skip
+                                stages=stages, step="planning the edit")]}  # fmt: skip
 
 
 @pytest.mark.parametrize("scenario", [_edit_pack])
-def test_an_edit_pack_shows_no_pictures(page, live: Live) -> None:
+def test_an_edit_pack_shows_its_versions_and_attempts(page, live: Live) -> None:
     failed: list[str] = []
-    asked: list[int] = []
     page.on("console", lambda m: m.type == "error" and failed.append(m.text))
     page.on("response", lambda r: r.status >= 400 and failed.append(r.url))
-    page.on(
-        "response", lambda r: "/api/progress/assets" in r.url and asked.append(r.status)
-    )
     page.goto(live.url)
-    sync_api.expect(page.locator("#board-hero")).to_contain_text("No pictures yet")
-    sync_api.expect(page.locator("#board-now")).to_contain_text("planning")
-    deadline = time.monotonic() + 5
-    while not asked and time.monotonic() < deadline:
-        page.wait_for_timeout(50)
-    assert asked == [200] or set(asked) == {200}
+    sync_api.expect(page.locator("#board-timeline li")).to_have_count(1)
+    sync_api.expect(page.locator("#board-timeline li .label")).to_have_text("Edit")
+    sync_api.expect(page.locator("#board-now")).to_contain_text("planning the edit")
+    sync_api.expect(page.locator("#board-hero img")).to_have_count(1)
+    sync_api.expect(page.locator("#board-hero figcaption")).to_contain_text(
+        "Round 1, attempt 1"
+    )
+    sync_api.expect(page.locator("#board-strip button")).to_have_count(2)
     assert failed == []
+
+
+def _poster_pack(settings: Settings) -> dict:
+    pack = settings.packs / "poster" / "paper"
+    (pack / "notes").mkdir(parents=True)
+    (pack / "notes" / "brief.md").write_text("# Poster brief", encoding="utf-8")
+    (pack / "pack.json").write_text('{"kind": "poster"}', encoding="utf-8")
+    stages = [{"name": "brief", "state": "current", "elapsed_ms": 0}]
+    return {"start": [_snapshot(pack=str(pack), command="figo-poster",
+                                stages=stages, step="reading the paper")]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_poster_pack])
+def test_a_poster_pack_shows_its_brief_on_the_board(page, live: Live) -> None:
+    page.goto(live.url)
+    sync_api.expect(page.locator("#board-timeline li .label")).to_have_text("Brief")
+    sync_api.expect(page.locator("#board-hero")).to_contain_text("Poster brief")
+    sync_api.expect(page.locator("#board-hero figcaption")).to_contain_text(
+        "The brief, as it is written"
+    )
 
 
 def _tool_call(_settings: Settings) -> dict:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from collections.abc import Iterator
@@ -229,6 +230,21 @@ def test_resume_names_the_figure_folder(app) -> None:
     assert client.post("/api/resume", json={"figure": "proj/../x"}).status_code == 404
 
 
+def test_resume_names_an_edit_or_poster_pack_with_its_own_command(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    edit = settings.packs / "edit" / "e1"
+    edit.mkdir(parents=True)
+    (edit / "edit.json").write_text("{}", encoding="utf-8")
+    poster = settings.packs / "poster" / "p1"
+    poster.mkdir(parents=True)
+    (poster / "pack.json").write_text('{"kind": "poster"}', encoding="utf-8")
+    assert client.post("/api/resume", json={"figure": "edit/e1"}).status_code == 200
+    assert client.post("/api/resume", json={"figure": "poster/p1"}).status_code == 200
+    sent = [c["message"] for c in _sent(tmp_path, "prompt")][-2:]
+    assert sent == [f"/figo-edit {edit.resolve()}", f"/figo-poster {poster.resolve()}"]
+
+
 def test_a_prompt_to_a_stopped_pi_is_503(isolated_home: Path, tmp_path: Path) -> None:
     settings = Settings.load()
     relay = Relay(PiProcess([sys.executable, "-c", "pass"], cwd=tmp_path))
@@ -347,6 +363,24 @@ def test_progress_assets_never_fail_for_other_packs(app) -> None:
         )
         assert reply.status_code == 200, pack
         assert reply.json() == {"figure": None, "images": [], "text": None}
+
+
+def test_progress_assets_of_an_edit_pack_are_its_rounds(app) -> None:
+    client, settings, *_ = app
+    client.cookies.set("figo_web", settings.token)
+    edit = settings.packs / "edit" / "e1"
+    (edit / "rounds" / "1").mkdir(parents=True)
+    (edit / "edit.json").write_text("{}", encoding="utf-8")
+    (edit / "versions").mkdir()
+    (edit / "versions" / "v0.png").write_bytes(b"png")
+    (edit / "rounds" / "1" / "regions.png").write_bytes(b"png")
+    os.utime(edit / "versions" / "v0.png", (100, 100))
+    os.utime(edit / "rounds" / "1" / "regions.png", (200, 200))
+    reply = client.get(
+        "/api/progress/assets", params={"pack": str(edit), "stage": "edit"}
+    )
+    assert reply.json()["figure"] == "edit/e1"
+    assert [Path(p).name for p in reply.json()["images"]] == ["v0.png", "regions.png"]
 
 
 def test_progress_assets_are_served_by_the_file_route(app) -> None:

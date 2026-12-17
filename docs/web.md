@@ -32,14 +32,17 @@ always sit on white sheets. It follows the system's light or dark setting
 motion set, nothing moves. Motion is quick and shared: 150 to 300 ms on one
 curve, transform and opacity only.
 
-- **Left: figures.** Every project and figure pack under `packs/paper/`,
-  newest first, with its state. *New figure* takes a dropped PDF or LaTeX
+- **Left: figures.** Every paper project under `packs/paper/`, every edit
+  pack under `packs/edit/`, and every poster pack under `packs/poster/`,
+  newest first, with its state (an edit pack's last round, a poster pack's
+  fill and template). *New figure* takes a dropped PDF or LaTeX
   archive, an arXiv ID, URL or path, or an idea typed into the box (saved as
   `idea.md` in a folder named after its first words, which names the pack),
   plus the aspect and a style line. It sends
   `/figo-paper <input> [--aspect ...] [--style ...]`. While a task runs a new
-  one is refused. *Continue this figure* sends `/figo-paper <figure folder>`,
-  and the extension asks whether to continue the pack.
+  one is refused. *Continue this figure* sends `/figo-paper <figure folder>`
+  (or `/figo-edit` / `/figo-poster` for those packs), and the extension asks
+  whether to continue the pack.
 - **Middle, on top: the drafting table.** While a figure task runs, the
   run's stages on a timeline (done with their time, the current one marked
   and timed, the rest ahead; the current stage's mark says whose move it is:
@@ -58,8 +61,12 @@ curve, transform and opacity only.
   clicked). A question
   with pictures is asked here: clicking a thumbnail answers with it, and the
   extension's own options ("Type an answer…", "Done: take the
-  recommendations…") and *Skip* are buttons under the strip. With no run,
-  the board is one line naming the figure worked on last.
+  recommendations…") and *Skip* are buttons under the strip. An edit's run
+  shows its kept versions, each round's planned regions and pasted-back
+  attempts, then each reconstruction's target, revision renders, and export;
+  a poster's shows its brief, the posters it looked at, the template
+  candidates, and each revision's poster render. With no run, the board is
+  one line naming the figure worked on last.
 - **Middle: the run.** The agent's replies as they stream, each tool call as
   one line (name, arguments, time, ok or error) that opens to the full
   arguments and result, and figo's notes in their tone. Consecutive tool
@@ -81,7 +88,8 @@ curve, transform and opacity only.
   the agent while it works and prompts it between turns. *Stop* asks first,
   then sends `/figo-stop`; the pack is kept.
 - **Right: the selected figure.** *Candidates*: the blueprint candidates and
-  each direction's reference set, the chosen ones marked, full size on click.
+  each direction's reference set (an edit pack's versions, a poster pack's
+  latest template previews), the chosen ones marked, full size on click.
   *Trajectory*: each agent session in `.figo/runs/`, with its prompts, tools
   and calls, filterable by tool and by error. *Pack files*: the pack's tree;
   text is shown, pictures previewed, anything else downloaded. *Report*:
@@ -157,6 +165,6 @@ curve, transform and opacity only.
 
 ## Limits
 
-- **Edit and poster.** The page starts and continues `/figo-paper` figures;
-  `/figo-edit` and `/figo-poster` can be typed, but their packs are not listed,
-  and the board shows their stages but not their pictures.
+- **Starting edit and poster.** The *New figure* form starts `/figo-paper`
+  only; `/figo-edit` and `/figo-poster` are typed in the input box (their
+  packs are listed, shown, and continued like figures).

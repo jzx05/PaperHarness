@@ -382,7 +382,12 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
     @app.post("/api/resume")
     def resume(body: ResumeBody) -> dict:
         idle()
-        relay.prompt(f"/figo-paper {_word(str(figure(body.figure)))}")
+        path = figure(body.figure)
+        command = {
+            "edit": "/figo-edit",
+            "poster": "/figo-poster",
+        }.get(packs.pack_kind(path), "/figo-paper")
+        relay.prompt(f"{command} {_word(str(path))}")
         return {"ok": True}
 
     # -- packs --------------------------------------------------------------

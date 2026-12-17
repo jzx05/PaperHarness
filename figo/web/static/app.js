@@ -391,9 +391,10 @@ function drawGroup(group) {
 const PROGRESS = "figo-progress";
 const STAGE_NAMES = {
   prepare: "Read paper", spec: "Brief & spec", style: "Style sets", blueprint: "Candidates", deliver: "Deliver",
+  edit: "Edit", reconstruct: "Reconstruct", brief: "Brief", template: "Template", fill: "Fill",
 };
 // Stages whose pictures appear while they run: the page asks for them again.
-const POLLED_STAGES = new Set(["prepare", "spec", "style"]);
+const POLLED_STAGES = new Set(["prepare", "spec", "style", "edit", "reconstruct", "brief", "template", "fill"]);
 const POLL_MS = 3000;
 
 const board = {
@@ -649,9 +650,10 @@ function drawingView(snap) {
 }
 
 function referencesView(snap) {
+  const folder = snap.command === "figo-poster" ? "style" : "exemplars";
   const items = snap.references.filter((r) => r.image).map((r) => {
     const key = `r:${r.direction}`;
-    const hero = { src: runFile(`exemplars/${r.image}`), caption: `Reference for direction ${r.direction}` };
+    const hero = { src: runFile(`${folder}/${r.image}`), caption: `Reference for direction ${r.direction}` };
     return { key, sig: r.image, hero, make: () => previewThumb(key, hero, `Direction ${r.direction}`) };
   });
   return { items, hero: items.at(-1).hero };
@@ -661,6 +663,11 @@ const ASSET_HINTS = {
   prepare: "The paper's pages show here once they are read.",
   spec: "Figures the agent opens while it researches show here, then the brief.",
   style: "Each direction's exemplar figures show here.",
+  edit: "The plan's regions and each attempt show here as they are drawn.",
+  reconstruct: "The image to redraw and each revision's render show here.",
+  brief: "The brief shows here as it is written.",
+  template: "The template candidates show here once they are drawn.",
+  fill: "The poster shows here as it is revised.",
 };
 
 function assetsView(snap) {
@@ -671,8 +678,30 @@ function assetsView(snap) {
     const file = path.split("/").pop();
     if (stage === "prepare") return path.includes("/pages/") ? `Page ${index + 1} of ${images.length}` : `From the paper: ${file}`;
     if (stage === "spec") return `Opened while researching: ${file}`;
-    if (stage === "style") return `Exemplars, direction ${file.match(/^set-(\d+)/)?.[1] ?? "?"}`;
+    if (stage === "style") {
+      if (snap.command === "figo-poster") return `Posters looked at: ${file}`;
+      return `Exemplars, direction ${file.match(/^set-(\d+)/)?.[1] ?? "?"}`;
+    }
     if (stage === "deliver") return snap.chosen ? `The chosen blueprint, ${snap.chosen}` : "The chosen blueprint";
+    if (stage === "edit") {
+      const version = path.match(/\/versions\/v(\d+)\.png$/)?.[1];
+      if (version !== undefined) return `Version ${version}`;
+      const round = path.match(/\/rounds\/(\d+)\//)?.[1];
+      if (file === "regions.png") return `The plan's regions, round ${round}`;
+      return `Round ${round}, attempt ${file.replace(/\.png$/, "")}`;
+    }
+    if (stage === "reconstruct") {
+      if (file === "blueprint.png") return "The image to redraw";
+      const revision = path.match(/\/revisions\/r(\d+)\//)?.[1];
+      if (revision !== undefined) return `Revision ${Number(revision)}`;
+      return "The reconstructed figure";
+    }
+    if (stage === "brief") return "The brief, as it is written";
+    if (stage === "template") return `Template candidate ${file.replace(/\.png$/, "")}`;
+    if (stage === "fill") {
+      const revision = path.match(/\/revisions\/(\d+)\//)?.[1];
+      return `The poster, revision ${revision}`;
+    }
     return file;
   };
   const items = images.map((path, index) => {
@@ -681,7 +710,7 @@ function assetsView(snap) {
     return { key, sig: path, hero, make: () => previewThumb(key, hero, path.split("/").pop()) };
   });
   let hero;
-  if (data.text) hero = { text: data.text, caption: stage === "spec" ? "The brief, as it is written" : "The idea" };
+  if (data.text) hero = { text: data.text, caption: stage === "spec" || stage === "brief" ? "The brief, as it is written" : "The idea" };
   else if (items.length) hero = (stage === "prepare" ? items[0] : items.at(-1)).hero;
   else hero = { empty: true, hint: data.figure ? ASSET_HINTS[stage] || "" : "" };
   return { items: items.length > 1 || data.text ? items : [], hero };
@@ -980,7 +1009,10 @@ async function loadModels() {
 const STATE_LABELS = {
   new: "new", started: "in progress", blueprint_ready: "blueprint ready",
   passed: "passed", failed: "failed", delivered: "delivered",
+  edited: "edited", filling: "filling", spec_ready: "spec ready", styled: "styled",
+  needs_decision: "needs decision",
 };
+const PROJECT_NAMES = { edit: "Edit packs", poster: "Poster packs" };
 
 /** A figure's state as its CSS class and its words. */
 function stateLabel(state = "new") {
@@ -1002,7 +1034,7 @@ async function loadProjects() {
     return;
   }
   list.replaceChildren(...projects.map((project) => el("div", { class: "project" },
-    el("div", { class: "project-name", title: project.id }, project.id),
+    el("div", { class: "project-name", title: project.id }, PROJECT_NAMES[project.kind] || project.id),
     project.figures.map((figure) => {
       page.figures.set(figure.id, figure);
       const [css, label] = stateLabel(figure.state);
@@ -1029,6 +1061,8 @@ function markSelected() {
   const figure = page.figures.get(page.figure);
   $("#figure-title").textContent = figure ? (figure.title || figure.id) : "No figure selected";
   $("#resume").hidden = !figure;
+  $("#resume").textContent = figure?.kind === "edit" ? "Continue this edit"
+    : figure?.kind === "poster" ? "Continue this poster" : "Continue this figure";
 }
 
 function selectFigure(id) {
@@ -1066,11 +1100,13 @@ async function drawCandidates(figure) {
   const data = await api(`${figurePath(figure)}/candidates`);
   if (page.figure !== figure) return;
   const parts = [];
+  const headings = { edit: ["Versions", "No versions yet."], poster: ["Template candidates", "No template candidates yet. They appear once the templates are drawn."] };
+  const [heading, empty] = headings[data.kind] || ["Blueprint candidates", "No blueprint candidates yet. They appear once the image models have drawn them."];
   if (!data.candidates.length && !data.references.length) {
-    parts.push(el("p", { class: "hint" }, "No blueprint candidates yet. They appear once the image models have drawn them."));
+    parts.push(el("p", { class: "hint" }, empty));
   }
   if (data.candidates.length) {
-    parts.push(el("h3", {}, "Blueprint candidates"));
+    parts.push(el("h3", {}, heading));
     parts.push(el("div", { class: "grid" }, data.candidates.map((c) => {
       const meta = [c.model, c.parent ? `revised from ${c.parent}` : ""].filter(Boolean).join(", ");
       return el("button", {
