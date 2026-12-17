@@ -220,22 +220,28 @@ In pi:
 /figo-paper packs/paper/<project> --figure "Training"  # another figure for the same paper
 /figo-paper packs/paper/<project>/figures/<figure>     # resume a figure that stopped
 /figo-edit  packs/paper/<project>                      # rebuild the blueprint as editable SVG
+/figo-edit  figure.png                                 # revise an image round by round
+/figo-poster 2302.03004                                 # a one-page poster of the paper
 ```
 
 Every other command starts with `/figo-`; type `/figo-` to list them.
 Commands that spend money or change data ask first. Each figure's result is
-in `packs/paper/<project>/figures/<figure>/report.md`.
+in `packs/paper/<project>/figures/<figure>/report.md`; an edit lives in
+`packs/edit/<name>/` and a poster in `packs/poster/<name>/`. See
+[docs/edit.md](docs/edit.md) and [docs/poster.md](docs/poster.md).
 
-To run the same flow from a browser, start `figo web` in the checkout. It
-prints a local URL with a token, drives pi behind the page, and shows the
-run, its questions (pick a candidate by clicking it), and each figure's
-candidates, sessions, files and report. See [docs/web.md](docs/web.md).
+To run the same flows from a browser, start `figo web` in the checkout. It
+prints a local URL with a token and drives pi behind the page: *New figure*
+starts a figure, an edit, or a poster, the board shows each stage's
+pictures and asks its questions (pick a candidate by clicking it), and every
+pack's candidates, sessions, files and report are on the right. See
+[docs/web.md](docs/web.md).
 
 ## Status
 
 | | |
 |---|---|
-| **Works** | `/figo-paper` in pi and in `figo web`, end to end: clarifying questions → frozen spec → image-model candidates and the pick → blueprint report. `/figo-edit <project>` rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)) |
+| **Works** | `/figo-paper` in pi and in `figo web`, end to end: clarifying questions → frozen spec → image-model candidates and the pick → blueprint report. `/figo-edit` revises an image round by round, and `/figo-edit <project>` rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)). `/figo-poster` from paper to a gated one-page `poster.pdf` ([docs/poster.md](docs/poster.md)). `figo web` lists, shows, starts, and continues all three |
 | **Built, awaiting a confirmed real run** | The compiler placing node names as the blueprint does; the curated icon library and its `place-icons` skill |
 
 ## Documentation
@@ -247,6 +253,7 @@ candidates, sessions, files and report. See [docs/web.md](docs/web.md).
 | [docs/extending.md](docs/extending.md) | How to add a check, tool, model, font, task, backend, command, or skill |
 | [docs/figo-paper-flow.md](docs/figo-paper-flow.md) | `/figo-paper` step by step |
 | [docs/edit.md](docs/edit.md) | `/figo-edit`: editing an image and rebuilding it as SVG |
+| [docs/poster.md](docs/poster.md) | `/figo-poster`: a poster of a paper |
 | [docs/web.md](docs/web.md) | `figo web`, the browser front end |
 | [docs/pi.md](docs/pi.md) | The pi extension: install, commands, protocol |
 | [docs/representation.md](docs/representation.md) | The SVG annotation contract |

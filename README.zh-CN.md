@@ -201,20 +201,25 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 /figo-paper packs/paper/<project> --figure "Training"  # 同一篇论文的另一张图
 /figo-paper packs/paper/<project>/figures/<figure>     # 继续一张中断的图
 /figo-edit  packs/paper/<project>                      # 把蓝图重建为可编辑 SVG
+/figo-edit  figure.png                                 # 一轮轮修改一张图片
+/figo-poster 2302.03004                                 # 为论文做一张单页海报
 ```
 
 其他命令都以 `/figo-` 开头；输入 `/figo-` 即可列出。会花钱或改动数据的命令
-会先询问。每张图的结果在 `packs/paper/<project>/figures/<figure>/report.md`。
+会先询问。每张图的结果在 `packs/paper/<project>/figures/<figure>/report.md`；
+编辑在 `packs/edit/<name>/`，海报在 `packs/poster/<name>/`。见
+[docs/edit.md](docs/edit.md) 和 [docs/poster.md](docs/poster.md)。
 
 要在浏览器里走同样的流程，在检出目录里启动 `figo web`。它会打印一个带令牌的
-本地 URL，在页面背后驱动 pi，展示运行过程、它的提问（点击候选即可挑选），以及
-每张图的候选、会话、文件和报告。见 [docs/web.md](docs/web.md)。
+本地 URL，在页面背后驱动 pi：*New figure* 可以开始一张图、一次编辑或一张海报，
+看板展示每个阶段的图片并提出问题（点击候选即可挑选），右侧是每个包的候选、
+会话、文件和报告。见 [docs/web.md](docs/web.md)。
 
 ## 状态
 
 | | |
 |---|---|
-| **可用** | `/figo-paper` 在 pi 和 `figo web` 中端到端可用：澄清问题 → 冻结的 spec → 图像模型候选和挑选 → 蓝图报告。`/figo-edit <project>` 重建 SVG，运行五道门槛，导出 SVG、PDF、PNG 和 draw.io（[docs/edit.md](docs/edit.md)） |
+| **可用** | `/figo-paper` 在 pi 和 `figo web` 中端到端可用：澄清问题 → 冻结的 spec → 图像模型候选和挑选 → 蓝图报告。`/figo-edit` 一轮轮修改图片，`/figo-edit <project>` 重建 SVG，运行五道门槛，导出 SVG、PDF、PNG 和 draw.io（[docs/edit.md](docs/edit.md)）。`/figo-poster` 从论文到通过硬门槛的单页 `poster.pdf`（[docs/poster.md](docs/poster.md)）。`figo web` 能列出、展示、开始和继续这三种任务 |
 | **已实现，待真实运行确认** | 编译器按蓝图的方式放置节点名称；精选图标库及其 `place-icons` skill |
 
 ## 文档
@@ -228,6 +233,7 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 | [docs/extending.md](docs/extending.md) | 如何新增检查、工具、模型、字体、任务、后端、命令或 skill |
 | [docs/figo-paper-flow.md](docs/figo-paper-flow.md) | `/figo-paper` 逐步说明 |
 | [docs/edit.md](docs/edit.md) | `/figo-edit`：编辑图片并重建为 SVG |
+| [docs/poster.md](docs/poster.md) | `/figo-poster`：为论文做海报 |
 | [docs/web.md](docs/web.md) | 浏览器前端 `figo web` |
 | [docs/pi.md](docs/pi.md) | pi 扩展：安装、命令、协议 |
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
