@@ -84,7 +84,7 @@ c2，我们选了 c3。
 
 ## 快速开始
 
-Figo 运行在 Linux 上。真实运行需要你自己的密钥：图像模型和视觉模型写在
+Figo 运行在 Linux 上；Windows 上通过 WSL2 运行（见 [docs/windows.md](docs/windows.md)）。真实运行需要你自己的密钥：图像模型和视觉模型写在
 `config.toml`，pi 的对话模型写在 `~/.pi/agent/models.json`。密钥不会进入
 仓库：从模板 `figo/config.example.toml` 和 `pi/models.example.json` 复制。
 
@@ -234,6 +234,7 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 | [docs/skills.md](docs/skills.md) | 产品内智能体读取的 skills |
 | [docs/retrieval.md](docs/retrieval.md) | 范例检索 |
 | [docs/library-contributing.md](docs/library-contributing.md) | 向库中添加自己的图和海报 |
+| [docs/windows.md](docs/windows.md) | 在 Windows 上通过 WSL2 运行 Figo |
 | [docs/fonts.md](docs/fonts.md) | 字体和公式 |
 | [docs/drawio.md](docs/drawio.md) | draw.io 导出及其检查 |
 

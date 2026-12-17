@@ -94,8 +94,9 @@ Principles:
 
 ## Quick start
 
-Figo runs on Linux. A real run needs your own keys for an image model and a
-vision model in `config.toml`, and for pi's chat model in
+Figo runs on Linux, and on Windows inside WSL2
+([docs/windows.md](docs/windows.md)). A real run needs your own keys for an
+image model and a vision model in `config.toml`, and for pi's chat model in
 `~/.pi/agent/models.json`. Keys never enter the repository: copy the
 templates `figo/config.example.toml` and `pi/models.example.json`.
 
@@ -252,6 +253,7 @@ candidates, sessions, files and report. See [docs/web.md](docs/web.md).
 | [docs/skills.md](docs/skills.md) | The skills the product's agents read |
 | [docs/retrieval.md](docs/retrieval.md) | Exemplar retrieval |
 | [docs/library-contributing.md](docs/library-contributing.md) | Adding your own figures and posters to the libraries |
+| [docs/windows.md](docs/windows.md) | Running Figo on Windows, inside WSL2 |
 | [docs/fonts.md](docs/fonts.md) | Fonts and formulas |
 | [docs/drawio.md](docs/drawio.md) | The draw.io export and its check |
 
