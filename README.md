@@ -2,7 +2,6 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-[![Release](https://img.shields.io/github/v/release/jzx05/PaperHarness?label=release)](https://github.com/jzx05/PaperHarness/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Platform: Linux | Windows (WSL2)](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%28WSL2%29-lightgrey.svg)](docs/windows.md)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
