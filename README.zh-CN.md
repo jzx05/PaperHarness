@@ -175,6 +175,23 @@ docker/figo-docker poe check                # CI 运行的全部检查
 选择对话模型（在 `~/.pi/agent/settings.json` 里设置 `defaultProvider` 和
 `defaultModel` 可以设为默认）。
 
+### 3. 添加自己的图和海报
+
+想让 Figo 参考你自己挑的方法图或会议海报，把它们放进一个文件夹：一个
+`library.json`（每张图一条记录：论文标题、图注、许可证，以及可选的方法段落、
+主题和构图），加上 `figures/` 和 `posters/` 里的图片。然后：
+
+```bash
+figo library add path/to/my-figures         # 先检查整个文件夹，列出所有问题，干净了才写入
+figo library label                          # 让评审模型补上记录里没写的主题和构图
+figo library analyze                        # 读一遍每张新图是怎么画的
+```
+
+海报对应 `figo library poster label` 和 `figo library poster analyze`。用 Docker
+时在命令前加 `docker/figo-docker`。每张图要读哪些字段、图片尺寸和许可证要求，见
+[docs/library-contributing.md](docs/library-contributing.md)；可以直接照抄的示例在
+[examples/library-contribution/](examples/library-contribution/)。
+
 ## 画一张图
 
 在 pi 里：
