@@ -110,8 +110,8 @@ cp figo/config.example.toml config.toml     # your image-model and vision-model 
 .venv/bin/figo library pull                 # the libraries and the devset, about 1.2 GB
 ```
 
-The libraries' dataset is private: `figo library pull` needs
-`MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
+The libraries' dataset is public. If a hub rate-limits anonymous downloads,
+set `MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
 
 Then install pi 1.10.0 and register the extension with `pi install ./pi`
 (see [docs/pi.md](docs/pi.md)). `/figo-paper` needs nothing more.
@@ -139,14 +139,14 @@ git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
 docker build -t figo:full .                 # the full image, with TeX
 ```
 
-Behind a proxy (`127.0.0.1:7890` here), or where DNS for Docker Hub is
-unreliable, pull the base images first and build through the proxy:
+Behind a proxy, or where DNS for Docker Hub is unreliable, pull the base
+images first and build through your proxy:
 
 ```bash
 docker pull node:24-bookworm-slim && docker pull ghcr.io/astral-sh/uv:0.13.0 \
   && docker pull python:3.14-slim-bookworm
-docker build --network host --build-arg HTTPS_PROXY=http://127.0.0.1:7890 \
-  --build-arg HTTP_PROXY=http://127.0.0.1:7890 -t figo:full .
+docker build --network host --build-arg HTTPS_PROXY=http://proxy:3128 \
+  --build-arg HTTP_PROXY=http://proxy:3128 -t figo:full .
 ```
 
 Or pull a released image and name it in every command below with
@@ -154,13 +154,12 @@ Or pull a released image and name it in every command below with
 
 | Image | For | Size |
 |---|---|---|
-| `ghcr.io/jzx05/figo:latest` | `/figo-paper` up to the blueprint, `figo web`, and SVG without formulas | 1097 MB |
-| `ghcr.io/jzx05/figo:latest-full` | everything, with TeX for formulas | 1335 MB |
+| `ghcr.io/jzx05/figo:latest` | `/figo-paper` up to the blueprint, `figo web`, and SVG without formulas | about 1.1 GB |
+| `ghcr.io/jzx05/figo:latest-full` | everything, with TeX for formulas | about 1.3 GB |
 
-Sizes are on disk once pulled, as CI measured them on 2026-12-16; the
-download is compressed and smaller. Until a release is tagged, build the
-image yourself. The `Dockerfile` header lists the pinned versions, and its
-`blueprint` target (`docker build --target blueprint -t figo .`) leaves out TeX.
+Sizes are on disk once pulled; the download is compressed and smaller. The
+`Dockerfile` header lists the pinned versions, and its `blueprint` target
+(`docker build --target blueprint -t figo .`) leaves out TeX.
 
 **Set it up** (once):
 
@@ -169,7 +168,6 @@ cp figo/config.example.toml config.toml                     # fill in the image-
 mkdir -p ~/.pi/agent && cp -n pi/models.example.json ~/.pi/agent/models.json   # fill in pi's chat-model key
 docker/figo-docker pi install /work/pi                      # register the figo extension
 docker/figo-docker figo doctor                              # every row should say ok
-export MODELSCOPE_API_TOKEN=...                             # the dataset is private
 docker/figo-docker figo library pull                        # libraries and devset, about 1.2 GB
 ```
 

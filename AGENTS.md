@@ -118,7 +118,7 @@ disagreements with documentation instead of assuming either is correct.
   `docs/representation.md`, `figo/vector/guides/svg_conventions.md`,
   and `figo/canvas/svg.py` together.
 - Linux first. Read and write text as UTF-8 explicitly, use `pathlib`, and
-  support non-ASCII paths (the user's projects live under `科研项目`). Prefer
+  support non-ASCII paths (such as `科研项目`). Prefer
   pip-installable packages plus Playwright's bundled Chromium. A system binary
   (TeX Live, LibreOffice) is installed in the `Dockerfile`, called only at its
   use site, and when missing fails with a clear error or is skipped and named
@@ -139,13 +139,12 @@ disagreements with documentation instead of assuming either is correct.
 - Secrets and data: never log, print, or persist API keys or relay tokens.
   Keys live only in `config.toml` and pi's `~/.pi/agent/models.json`, both
   outside git (`figo/config.example.toml` and `pi/models.example.json` are the
-  templates). The private repository carries the data a collaborator needs:
-  the exemplar library (`library/paper/`), favorites (`preferences/`), the
-  packs `.gitignore` lists, and the locked environment (`uv.lock`,
-  `docker/pi/`, `Dockerfile`). The poster library (`library/poster/`), other
-  packs, and `cache/` stay out of git; the poster library travels in the
-  Hugging Face and ModelScope dataset. Third-party data belongs in the
-  Hugging Face dataset, never in the public history.
+  templates). `.gitignore` lists the data a run keeps locally: the exemplar
+  library (`library/paper/`), favorites (`preferences/`), the packs, and
+  `cache/`; the committed tree holds the locked environment (`uv.lock`,
+  `docker/pi/`, `Dockerfile`). The exemplar and poster libraries travel in
+  the Hugging Face and ModelScope dataset. Third-party data belongs in that
+  dataset, never in the git history.
 - Write prose about current behavior and real constraints; no dates,
   milestones, or change history (git holds them).
 - Test observable behavior with offline unit tests; drive end-to-end flows

@@ -141,8 +141,8 @@ def register(commands: Any) -> None:
     pulled = actions.add_parser(
         "pull",
         help="download the published dataset into both libraries, and its "
-        "benchmark into devset/test (private: set MODELSCOPE_API_TOKEN, or HF_TOKEN "
-        "with --hub huggingface)",
+        "benchmark into devset/test (set MODELSCOPE_API_TOKEN, or HF_TOKEN with "
+        "--hub huggingface, if the hub refuses an anonymous download)",
     )
     pulled.add_argument(
         "--hub",

@@ -264,8 +264,8 @@ def _dataset_file(
         name,
         headers=_token(hub),
         transport=transport,
-        hint="the dataset is private: set MODELSCOPE_API_TOKEN (ModelScope) or "
-        "HF_TOKEN (Hugging Face)",
+        hint="if the hub refused the download: set MODELSCOPE_API_TOKEN "
+        "(ModelScope) or HF_TOKEN (Hugging Face)",
     )
 
 

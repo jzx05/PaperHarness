@@ -10,7 +10,7 @@ Figo is built the way it is. Everyone taking part follows the
 ## Setup
 
 Linux is the target platform, and paths may contain non-ASCII characters
-(the author's projects live under `科研项目`). Python 3.12 or newer.
+(such as `科研项目`). Python 3.12 or newer.
 
 ```bash
 uv sync --frozen --all-extras          # figo, every extra, and the dev tools, as uv.lock pins them

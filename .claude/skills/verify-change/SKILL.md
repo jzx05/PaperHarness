@@ -37,7 +37,7 @@ Read [CONTRIBUTING.md](../../../CONTRIBUTING.md) and
   in pi (`/skill:run-figure` prepares the `/figo-paper` line and reports the
   pack); never start a paid run yourself.
 - Paths: changes to file I/O or paths need a case with a non-ASCII path,
-  because the user's projects live under `科研项目`.
+  because paths may contain non-ASCII characters such as `科研项目`.
 
 ## Run repository checks
 
