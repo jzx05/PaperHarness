@@ -29,6 +29,7 @@ license, which sits beside it in this repository:
   set, author, license, and source are recorded in icons/index.json.
 - Agent skills (.agents/skills/, .claude/skills/): brave-search and
   browser-tools, MIT License, (c) Mario Zechner (badlogic/pi-skills);
-  diagnose-run, handoff, codebase-design, prototype, and writing-for-agents
-  adapted from Matt Pocock's skills, MIT License; find-skills from
-  vercel-labs/skills.
+  diagnose-run, handoff, grill-me, codebase-design, prototype, and
+  writing-for-agents adapted from Matt Pocock's skills, MIT License, (c) Matt
+  Pocock; find-skills adapted from vercel-labs/skills, MIT License, (c)
+  Vercel, Inc. Each skill's LICENSE sits in its folder.
