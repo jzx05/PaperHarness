@@ -1,5 +1,7 @@
 # Figo
 
+**English** · [简体中文](README.zh-CN.md)
+
 [![CI](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
@@ -255,8 +257,11 @@ The exemplar library takes figures from
 split), [PaperBanana-Bench](https://huggingface.co/datasets/dwzhu/PaperBananaBench)
 (reference split), and `figo-ref`, figures picked from conference papers.
 The curated libraries are published as the dataset
+[`jzx116/figo-libraries`](https://huggingface.co/datasets/jzx116/figo-libraries)
+on Hugging Face and
 [`jzx005/figo-libraries`](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
-on ModelScope; `figo library pull` downloads them, checking every file
+on ModelScope; `figo library pull` downloads them from ModelScope by default
+(`--hub huggingface` reads the Hugging Face copy), checking every file
 against a manifest pinned by SHA-256. Each figure's record names the
 license it came under; reuse a figure only as that license allows.
 
@@ -264,6 +269,11 @@ license it came under; reuse a figure only as that license allows.
 
 If you use Figo in your research, please cite it as described in
 [CITATION.cff](CITATION.cff).
+
+## Contributors
+
+- [jzx05](https://github.com/jzx05)
+- [lllyz906](https://github.com/lllyz906)
 
 ## License and acknowledgements
 
@@ -274,6 +284,8 @@ components keep their own licenses; [NOTICE](NOTICE) lists them.
 - Several mechanisms, the poster templates, and parts of the poster task
   come from ResearchStudio-Reel
   ([upstream](https://github.com/microsoft/ResearchStudio), MIT).
+- Thanks to [lllyz906](https://github.com/lllyz906) for help testing the
+  model APIs.
 - The showcase figure is drawn for CoPDT by Ruiqi Xue, Ziqian Zhang, Lihe
   Li, Cong Guan, Lei Yuan, and Yang Yu (NeurIPS 2025). The figure is
   Figo's; the method is theirs.

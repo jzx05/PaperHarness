@@ -1,5 +1,6 @@
-"""The README: every local link resolves, and the showcase states the
-run's facts as ``docs/assets/showcase/run.json`` records them."""
+"""The READMEs, English and Chinese: every local link resolves, and the
+showcase states the run's facts as ``docs/assets/showcase/run.json`` records
+them."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-READMES = [ROOT / "README.md"]
+READMES = [ROOT / "README.md", ROOT / "README.zh-CN.md"]
 
 
 @pytest.mark.parametrize("readme", READMES, ids=lambda p: p.name)
