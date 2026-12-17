@@ -583,6 +583,38 @@ def test_an_edit_pack_shows_its_versions_and_attempts(page, live: Live) -> None:
     assert failed == []
 
 
+def _tall_poster(settings: Settings) -> dict:
+    from PIL import Image
+
+    pack = settings.packs / "poster" / "tall"
+    (pack / "revisions" / "001").mkdir(parents=True)
+    Image.new("RGB", (300, 900), "white").save(
+        pack / "revisions" / "001" / "poster.png"
+    )
+    (pack / "pack.json").write_text('{"kind": "poster"}', encoding="utf-8")
+    stages = [{"name": "fill", "state": "current", "elapsed_ms": 0}]
+    return {"start": [_snapshot(pack=str(pack), command="figo-poster",
+                                stages=stages, step="filling")]}  # fmt: skip
+
+
+@pytest.mark.parametrize("scenario", [_tall_poster])
+def test_a_tall_picture_fits_inside_the_hero(page, live: Live) -> None:
+    page.goto(live.url)
+    sync_api.expect(page.locator("#board-hero img")).to_have_count(1)
+    page.wait_for_function(
+        "() => document.querySelector('#board-hero img').naturalWidth > 0"
+    )
+    # A portrait poster: the picture is scaled down into the sheet, not
+    # cropped at the sheet's height (the sheet is wider than the picture).
+    fits = page.evaluate("""() => {
+      const sheet = document.querySelector('#board-hero .sheet').getBoundingClientRect();
+      const img = document.querySelector('#board-hero img').getBoundingClientRect();
+      return img.top >= sheet.top - 1 && img.bottom <= sheet.bottom + 1
+        && img.height <= sheet.height + 1;
+    }""")
+    assert fits
+
+
 def _poster_pack(settings: Settings) -> dict:
     pack = settings.packs / "poster" / "paper"
     (pack / "notes").mkdir(parents=True)

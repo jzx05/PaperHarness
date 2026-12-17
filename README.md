@@ -41,12 +41,14 @@ spec (16 of 18 labels found in each). Figo recommended c2; we picked c3.
 </table>
 
 The same run in `figo web`, the browser front end: the stages advance, the
-candidates come in, and the pick is made on the board.
+candidates come in, and the pick is made on the board. Then *New figure*
+switches between a figure, an edit, and a poster, and the board shows a
+finished poster pack and an edit pack's versions.
 
 <p align="center">
-  <img src="docs/assets/showcase/replay.gif" alt="figo web replaying the CoPDT run: the stages, three candidates, and the pick" width="100%">
+  <img src="docs/assets/showcase/replay.gif" alt="figo web replaying the CoPDT run: the stages, three candidates, and the pick; then the New figure form switching between Figure, Edit and Poster, a poster pack, and an edit pack's versions" width="100%">
 </p>
-<p align="center"><sub>A replay, not a live recording: the page plays back this run's real stages, times, and candidates; the pick at the end is the one made for this README (<code>examples/scripts/readme_replay/</code>).</sub></p>
+<p align="center"><sub>A replay, not a live recording: the page plays back this run's real stages, times, and candidates; the pick is the one made for this README; the poster and edit packs are staged from a real poster and a real edit (<code>examples/scripts/readme_replay/</code>).</sub></p>
 
 ## How it works
 

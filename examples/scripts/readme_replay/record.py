@@ -90,7 +90,9 @@ def record(out: Path) -> int:
         STEPS,
         finish_pack,
         scenario,
+        stage_edit_pack,
         stage_pack,
+        stage_poster_pack,
     )
     from figo.web.server import url
 
@@ -98,8 +100,12 @@ def record(out: Path) -> int:
     frames: list[Image.Image] = []
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
+        # The other two pack kinds first, so the figure's run is the newest
+        # and the page opens on it.
+        edit = stage_edit_pack(ASSETS, home)
+        poster = stage_poster_pack(ASSETS, home)
         figure = stage_pack(run, ASSETS, home)
-        plays = scenario(run, figure)
+        plays = scenario(run, figure, edit, poster)
         path = Path(tmp) / "scenario.json"
         path.write_text(json.dumps(plays, ensure_ascii=False), encoding="utf-8")
         settings, stop = _serve(home, path)
@@ -136,6 +142,23 @@ def record(out: Path) -> int:
                 page.locator("#transcript", has_text="Blueprint ready").wait_for()
                 # The side panel shows the pack's candidates once asked again.
                 page.locator(".tabs button[data-tab=candidates]").click()
+                film(STEP_MS)
+                # The New figure form's task switch, then the finished poster
+                # and edit packs on the board (the fake pi answers their
+                # prompts with their snapshots).
+                page.locator("#new-toggle").click()
+                film(STEP_MS)
+                page.locator("#new-form").get_by_role("radio", name="Edit").click()
+                film(STEP_MS)
+                page.locator("#new-form").get_by_role("radio", name="Poster").click()
+                film(STEP_MS)
+                page.locator("#new-toggle").click()
+                film(STEP_MS)
+                page.locator('[data-id="poster/certified-robustness"]').click()
+                page.evaluate("t => api('/api/prompt', {text: t})", "step-poster")
+                film(STEP_MS)
+                page.locator('[data-id="edit/rms-boxes"]').click()
+                page.evaluate("t => api('/api/prompt', {text: t})", "step-edit")
                 film(STEP_MS)
                 browser.close()
         finally:

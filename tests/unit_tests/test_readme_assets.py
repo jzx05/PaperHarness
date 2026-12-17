@@ -27,7 +27,18 @@ def test_the_showcase_run_is_committed_as_facts_and_pictures() -> None:
 
 def test_no_paper_text_is_committed() -> None:
     names = {p.name for p in ASSETS.iterdir()}
-    assert names <= {"run.json", "c1.jpg", "c2.jpg", "c3.jpg", "replay.gif"}
+    pictures = {"c1.jpg", "c2.jpg", "c3.jpg", "replay.gif"}
+    # The replay's edit and poster packs: an edit's two versions and a poster.
+    pictures |= {"edit-before.jpg", "edit-after.jpg", "poster.jpg"}
+    assert names <= {"run.json"} | pictures
+
+
+def test_the_tour_s_pictures_are_small_jpegs() -> None:
+    for name in ("edit-before.jpg", "edit-after.jpg", "poster.jpg"):
+        path = ASSETS / name
+        assert path.stat().st_size <= 400_000
+        with Image.open(path) as im:
+            assert im.format == "JPEG" and max(im.size) <= 1300
 
 
 def test_the_replay_gif_is_sharp_small_and_moves() -> None:

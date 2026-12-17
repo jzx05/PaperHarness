@@ -492,7 +492,9 @@ textarea { resize: vertical; }
   border-radius: 2px;
   background: #fff;
 }
-.plate .sheet img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+/* min-height: 0 lets the grid row shrink to the sheet; without it the row
+ * grows to the picture's own height and a portrait poster is cropped. */
+.plate .sheet img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; cursor: zoom-in; }
 .plate .sheet.text {
   /* The brief is read, not glanced at: a taller sheet than a picture's. */
   aspect-ratio: auto;

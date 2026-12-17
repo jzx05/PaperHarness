@@ -4,8 +4,11 @@
 (pi/figo/progress.ts) and asks the blueprint question with the candidates'
 pictures. This module lays out a small figure pack holding the run's real
 candidates and writes the snapshots the run went through, so the page can
-replay it without pi, a model, or the paper. Used by ``record.py`` (the
-README's GIF) and ``tests/e2e_tests/test_readme_replay.py``.
+replay it without pi, a model, or the paper. Beside the figure run, the
+recorder also stages an edit pack and a poster pack from the showcase's
+pictures, so the page lists all three kinds of pack and shows their stages.
+Used by ``record.py`` (the README's GIF) and
+``tests/e2e_tests/test_readme_replay.py``.
 """
 
 from __future__ import annotations
@@ -63,6 +66,85 @@ def finish_pack(run: dict, figure: Path) -> None:
     })  # fmt: skip
 
 
+#: The edit pack the tour stages: the showcase site's edit of one figure, in
+#: a few words.
+EDIT_REQUEST = "Make both RMS boxes one uniform light green"
+EDIT_SUMMARY = (
+    "Fill both RMS boxes with one uniform light green (#D5E6D4) and its "
+    "solid green outline (#80B366), as the Positional Encoding box has; "
+    "keep everything else of the figure as it is."
+)
+POSTER_TITLE = "Collective Certified Robustness against Graph Injection Attacks"
+
+
+def stage_edit_pack(assets: Path, home: Path) -> Path:
+    """Lay out an edit pack that made one kept edit from the showcase's before
+    and after pictures; return the pack's folder."""
+    pack = home / "packs" / "edit" / "rms-boxes"
+    (pack / "versions").mkdir(parents=True, exist_ok=True)
+    for n, name in enumerate(("edit-before.jpg", "edit-after.jpg")):
+        with Image.open(assets / name) as im:
+            im.save(pack / "versions" / f"v{n}.png")
+    meta = {
+        "task": "edit",
+        "source": "figure.png",
+        "versions": [
+            {"image": "versions/v0.png"},
+            {"image": "versions/v1.png", "summary": EDIT_SUMMARY, "round": "rounds/1",
+             "edit": "rounds/1/1.png", "passed": True},
+        ],
+        "rounds": [{"status": "kept", "request": EDIT_REQUEST}],
+    }  # fmt: skip
+    (pack / "edit.json").write_text(json.dumps(meta), encoding="utf-8")
+    return pack
+
+
+def stage_poster_pack(assets: Path, home: Path) -> Path:
+    """Lay out a filled poster pack from the showcase's poster picture; return
+    the pack's folder."""
+    pack = home / "packs" / "poster" / "certified-robustness"
+    (pack / "notes").mkdir(parents=True, exist_ok=True)
+    (pack / "revisions" / "001").mkdir(parents=True, exist_ok=True)
+    with Image.open(assets / "poster.jpg") as im:
+        im.save(pack / "revisions" / "001" / "poster.png")
+    (pack / "header.json").write_text(
+        json.dumps({"title": POSTER_TITLE}), encoding="utf-8"
+    )
+    (pack / "notes" / "brief.md").write_text(
+        "# Poster brief\n\n"
+        f"**{POSTER_TITLE}**\n\n"
+        "A portrait poster: the problem, the certified robustness method, "
+        "the key result, and the takeaway, in that order.\n",
+        encoding="utf-8",
+    )
+    # Its template candidate: the poster itself, as the template the fill used.
+    previews = pack / "previews" / "1"
+    previews.mkdir(parents=True, exist_ok=True)
+    with Image.open(assets / "poster.jpg") as im:
+        im.save(previews / "c1.png")
+    (previews / "previews.json").write_text(
+        json.dumps(
+            [
+                {
+                    "name": "c1",
+                    "label": "portrait · framed · mono",
+                    "image": "previews/1/c1.png",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    meta = {
+        "kind": "poster",
+        "spec": {"orientation": "portrait"},
+        "sessions": [{"phase": "brief", "cost_usd": 0.0}],
+        "template": {"preview": "previews/1/c1.png"},
+        "fill": {"passed": True, "rounds": 1, "findings": []},
+    }
+    (pack / "pack.json").write_text(json.dumps(meta), encoding="utf-8")
+    return pack
+
+
 def _write_pack(figure: Path, meta: dict) -> None:
     (figure / "pack.json").write_text(json.dumps(meta), encoding="utf-8")
 
@@ -77,11 +159,19 @@ def _note(**data) -> dict:
             "entry": {"type": "custom", "customType": "figo-note", "data": data}}  # fmt: skip
 
 
-def scenario(run: dict, figure: Path) -> dict:
+def scenario(
+    run: dict,
+    figure: Path,
+    edit: Path | None = None,
+    poster: Path | None = None,
+) -> dict:
     """The fake pi's records: the run's snapshots, one per prompt
     ``step-1`` … ``step-5``, then the question's answer and the result.
-    Call :func:`finish_pack` before answering, so the page's refresh after
-    the answer finds the pack as the run left it."""
+    With ``edit`` and ``poster`` packs, the prompts ``step-edit`` and
+    ``step-poster`` also show their finished packs on the board, so the
+    README's GIF can visit them. Call :func:`finish_pack` before answering,
+    so the page's refresh after the answer finds the pack as the run left
+    it."""
     stages = run["stages"]
     names = [c["name"] for c in run["candidates"]]
     chosen = next(c["name"] for c in run["candidates"] if c["chosen"])
@@ -132,7 +222,7 @@ def scenario(run: dict, figure: Path) -> dict:
         {"type": "extension_ui_request", "id": "ui-blueprint", "method": "select",
          "title": QUESTION, "options": options},
     ]  # fmt: skip
-    return {
+    plays = {
         "start": [snapshot("prepare", step="reading the paper")],
         "prompt:step-1": [snapshot("spec", step="writing the brief")],
         "prompt:step-2": [snapshot("style", step="picking exemplar sets")],
@@ -149,3 +239,26 @@ def scenario(run: dict, figure: Path) -> dict:
             {"type": "agent_settled"},
         ],
     }  # fmt: skip
+
+    if poster is not None:
+        # A finished poster: its brief, look, template and fill all done.
+        rows = [
+            {"name": name, "state": "done", "elapsed_ms": 60_000}
+            for name in ("brief", "style", "template")
+        ]
+        rows.append({"name": "fill", "state": "current", "elapsed_ms": None})
+        plays["prompt:step-poster"] = [_widget({
+            "v": 1, "pack": str(poster), "command": "figo-poster", "stages": rows,
+            "step": "filling the poster", "waiting": False, "stopping": False,
+            "elapsed_ms": 180_000, "cost_usd": 0, "drawing": None,
+            "references": [], "chosen": None,
+        })]  # fmt: skip
+    if edit is not None:
+        plays["prompt:step-edit"] = [_widget({
+            "v": 1, "pack": str(edit), "command": "figo-edit",
+            "stages": [{"name": "edit", "state": "current", "elapsed_ms": None}],
+            "step": "checking the edit", "waiting": False, "stopping": False,
+            "elapsed_ms": 0, "cost_usd": 0, "drawing": None,
+            "references": [], "chosen": None,
+        })]  # fmt: skip
+    return plays
