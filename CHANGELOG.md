@@ -6,6 +6,18 @@ All notable changes to Figo are recorded here. The format follows
 that version's section as a GitHub release (`.github/workflows/release.yml`),
 with the source archives Figo runs from.
 
+## [Unreleased]
+
+### Added
+
+- `figo library add <folder>`: add your own method figures and conference
+  posters to the libraries from one folder, a `library.json` and its
+  pictures. The whole folder is checked first (names, licenses, captions,
+  labels, picture sizes) and every problem is listed before anything is
+  written; the pictures come in kept. `docs/library-contributing.md` says
+  what to read from each picture, and `examples/library-contribution/` is
+  a folder to copy.
+
 ## [0.1.0]
 
 The first public release.
