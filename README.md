@@ -361,7 +361,8 @@ npm ci --prefix pi && .venv/bin/pre-commit install
 `poe check` runs ruff, pyright, an import check of the core without its
 optional dependencies, the offline unit and end-to-end tests (in a real
 browser, with no network or model calls), and the pi extension's typecheck
-and tests. CI also builds both Docker images and reports their sizes.
+and tests. CI also builds both Docker images and reports their sizes; a
+change to documentation alone skips them and tests on Python 3.14 only.
 [CONTRIBUTING.md](CONTRIBUTING.md) has the conventions;
 [CLAUDE.md](CLAUDE.md) has the repository map and principles that human
 and agent contributors follow.

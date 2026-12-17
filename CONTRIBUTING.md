@@ -119,8 +119,14 @@ to `main`:
 - **Tests**: unit and end-to-end tests on Python 3.12, 3.13, and 3.14, with
   coverage summarized on the run page.
 - **pi extension**: tsc and node tests.
+- **Docker images**: both targets build, and each is checked inside.
 - **Secret scan**: gitleaks over the whole history; reviewed false positives
   are listed in `.gitleaksignore`.
+
+A change that touches only documentation (a top-level `*.md`, or anything
+under `docs/`) skips the Docker images and runs the tests on Python 3.14
+alone; every other job still runs. A manual run (`workflow_dispatch`) runs
+everything.
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
 `<type>(<scope>): <description>`, e.g. `feat(canvas): add label collision check`.

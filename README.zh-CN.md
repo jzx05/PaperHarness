@@ -343,7 +343,8 @@ npm ci --prefix pi && .venv/bin/pre-commit install
 
 `poe check` 运行 ruff、pyright、核心模块在不装可选依赖时的导入检查、离线的
 单元测试和端到端测试（在真实浏览器中，不联网、不调用模型），以及 pi 扩展的
-类型检查和测试。CI 还会构建两个 Docker 镜像并报告大小。约定见
+类型检查和测试。CI 还会构建两个 Docker 镜像并报告大小；只改文档的提交跳过
+镜像构建，只在 Python 3.14 上测试。约定见
 [CONTRIBUTING.md](CONTRIBUTING.md)；仓库结构和人与智能体共同遵守的原则见
 [CLAUDE.md](CLAUDE.md)。
 

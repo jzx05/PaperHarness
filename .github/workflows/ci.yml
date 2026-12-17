@@ -28,6 +28,51 @@ env:
   NODE_VERSION: "24"
 
 jobs:
+  changes:
+    # A change that touches only documentation (a top-level *.md, or anything
+    # under docs/) cannot break the images or a Python version the others
+    # pass on: it skips the Docker job and tests on 3.14 alone. Anything
+    # else, a manual run, or a base this checkout cannot diff against runs
+    # everything. Skills and guides under figo/ are package data the prompts
+    # read, so they count as code.
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+      pythons: ${{ steps.classify.outputs.pythons }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          # A push's previous tip, or a pull request's base; all zeros for a new branch.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          DOCS: '^(docs/|[^/]+\.md$)'
+        run: |
+          docs_only=false
+          if [ "$EVENT" != workflow_dispatch ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BASE" "$HEAD")
+            code=$(printf '%s\n' "$changed" | grep -Ev "$DOCS" || true)
+            if [ -n "$changed" ] && [ -z "$code" ]; then
+              docs_only=true
+            fi
+          fi
+          if [ "$docs_only" = true ]; then
+            pythons='["3.14"]'
+          else
+            pythons='["3.12", "3.13", "3.14"]'
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "pythons=$pythons" >> "$GITHUB_OUTPUT"
+          echo "Documentation only: $docs_only; tests on $pythons" >> "$GITHUB_STEP_SUMMARY"
+
   lint:
     name: Lint and types
     runs-on: ubuntu-latest
@@ -80,14 +125,15 @@ jobs:
 
   test:
     name: Tests (Python ${{ matrix.python-version }})
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # Every version pyproject.toml claims: 3.12 is the minimum, 3.14 the
-        # Docker image's.
-        python-version: ["3.12", "3.13", "3.14"]
+        # Every version pyproject.toml claims (3.12 is the minimum, 3.14 the
+        # Docker image's); a documentation-only change runs 3.14 alone.
+        python-version: ${{ fromJSON(needs.changes.outputs.pythons) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -150,6 +196,9 @@ jobs:
     # Each image's size goes to the run's summary: the README states no size
     # CI has not measured. Nothing is pushed; release.yml pushes on a tag.
     name: Docker images
+    needs: changes
+    # Skipped, not failed, for a documentation-only change.
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # A named shell runs as bash -eo pipefail: a failing command fails its step
