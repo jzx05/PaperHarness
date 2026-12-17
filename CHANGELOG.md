@@ -6,7 +6,7 @@ All notable changes to Figo are recorded here. The format follows
 that version's section as a GitHub release (`.github/workflows/release.yml`),
 with the source archives Figo runs from.
 
-## [Unreleased]
+## [0.2.0]
 
 ### Added
 
