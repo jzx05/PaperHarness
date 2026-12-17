@@ -1517,6 +1517,46 @@ async function sendPrompt(text) {
 
 // -- forms ------------------------------------------------------------------------
 
+// What the New figure form asks for under each task. The server refuses an
+// idea or figure options for /figo-edit and /figo-poster, so those fields hide.
+const NEW_TASKS = {
+  figure: {
+    drop: "Drop a paper PDF or LaTeX archive, or choose one",
+    accept: ".pdf,.md,.txt,.tex,.zip,.tar,.gz,.tgz",
+    label: "Paper",
+    placeholder: "arXiv ID, URL, or a path on this machine",
+    submit: "Start the figure",
+  },
+  edit: {
+    drop: "Drop a PNG or JPEG image, or choose one",
+    accept: ".png,.jpg,.jpeg",
+    label: "Image",
+    placeholder: "A PNG or JPEG path on this machine",
+    submit: "Start the edit",
+  },
+  poster: {
+    drop: "Drop a paper PDF or LaTeX archive, or choose one",
+    accept: ".pdf,.tex,.zip,.tar,.gz,.tgz",
+    label: "Paper",
+    placeholder: "arXiv ID or a path on this machine",
+    submit: "Start the poster",
+  },
+};
+
+function setNewTask(task) {
+  const form = $("#new-form");
+  const words = NEW_TASKS[task];
+  form.dataset.task = task;
+  for (const button of form.querySelectorAll(".task-switch button")) {
+    button.setAttribute("aria-checked", String(button.dataset.task === task));
+  }
+  $("#new-file").accept = words.accept;
+  $("#drop-text").textContent = words.drop;
+  $("#new-input-label").textContent = words.label;
+  $("#new-input").placeholder = words.placeholder;
+  $("#new-submit").textContent = words.submit;
+}
+
 function wire() {
   const tray = $("#toasts");
   tray.addEventListener("mouseenter", () => { toasts.hover = true; stackToasts(); });
@@ -1532,6 +1572,9 @@ function wire() {
     toggle.setAttribute("aria-expanded", String(!form.hidden));
     if (!form.hidden) $("#new-input").focus();
   });
+  for (const button of form.querySelectorAll(".task-switch button")) {
+    button.addEventListener("click", () => setNewTask(button.dataset.task));
+  }
 
   const drop = $("#drop");
   const upload = async (file) => {
@@ -1543,7 +1586,7 @@ function wire() {
       $("#new-input").value = data.path;
       $("#drop-text").textContent = `${file.name} is ready`;
     } catch (error) {
-      $("#drop-text").textContent = "Drop a paper PDF or LaTeX archive, or choose one";
+      $("#drop-text").textContent = NEW_TASKS[form.dataset.task].drop;
       toast(error.message, "error");
     }
   };
@@ -1561,14 +1604,17 @@ function wire() {
     const error = $("#new-error");
     error.hidden = true;
     try {
-      await api("/api/new", {
-        input: $("#new-input").value.trim(),
-        idea: $("#new-idea").value.trim(),
-        aspect: $("#new-aspect").value.trim(),
-        style: $("#new-style").value.trim(),
-      });
+      const task = form.dataset.task;
+      const body = { task, input: $("#new-input").value.trim() };
+      if (task === "figure") {
+        // Only a figure takes these; a hidden field left filled is not sent.
+        body.idea = $("#new-idea").value.trim();
+        body.aspect = $("#new-aspect").value.trim();
+        body.style = $("#new-style").value.trim();
+      }
+      await api("/api/new", body);
       form.reset();
-      $("#drop-text").textContent = "Drop a paper PDF or LaTeX archive, or choose one";
+      setNewTask("figure");
       form.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
     } catch (failure) {

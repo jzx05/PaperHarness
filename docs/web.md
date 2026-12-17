@@ -35,12 +35,15 @@ curve, transform and opacity only.
 - **Left: figures.** Every paper project under `packs/paper/`, every edit
   pack under `packs/edit/`, and every poster pack under `packs/poster/`,
   newest first, with its state (an edit pack's last round, a poster pack's
-  fill and template). *New figure* takes a dropped PDF or LaTeX
-  archive, an arXiv ID, URL or path, or an idea typed into the box (saved as
-  `idea.md` in a folder named after its first words, which names the pack),
-  plus the aspect and a style line. It sends
-  `/figo-paper <input> [--aspect ...] [--style ...]`. While a task runs a new
-  one is refused. *Continue this figure* sends `/figo-paper <figure folder>`
+  fill and template). *New figure* switches between three tasks. *Figure*
+  takes a dropped PDF or LaTeX archive, an arXiv ID, URL or path, or an idea
+  typed into the box (saved as `idea.md` in a folder named after its first
+  words, which names the pack), plus the aspect and a style line, and sends
+  `/figo-paper <input> [--aspect ...] [--style ...]`. *Edit* takes a PNG or
+  JPEG and sends `/figo-edit <image>`; *Poster* takes a paper and sends
+  `/figo-poster <paper>`. Neither shows the idea box or the figure's
+  options, and the server refuses them for those tasks rather than dropping
+  them. While a task runs a new one is refused. *Continue this figure* sends `/figo-paper <figure folder>`
   (or `/figo-edit` / `/figo-poster` for those packs), and the extension asks
   whether to continue the pack.
 - **Middle, on top: the drafting table.** While a figure task runs, the
@@ -162,9 +165,3 @@ curve, transform and opacity only.
   note's pictures only from `packs/` or the uploads, after resolving the path;
   symlinks are refused. Uploads keep a cleaned copy of their name (figo names
   the pack after it) in a folder of their own under `cache/web-uploads/`.
-
-## Limits
-
-- **Starting edit and poster.** The *New figure* form starts `/figo-paper`
-  only; `/figo-edit` and `/figo-poster` are typed in the input box (their
-  packs are listed, shown, and continued like figures).

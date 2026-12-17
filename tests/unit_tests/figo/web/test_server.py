@@ -105,6 +105,46 @@ def test_a_typed_idea_becomes_a_file(app) -> None:
     assert path.read_text(encoding="utf-8") == idea
 
 
+def test_a_new_edit_and_a_new_poster_send_their_commands(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    image = "/data/科研 项目/figure 2.png"
+    assert (
+        client.post("/api/new", json={"task": "edit", "input": image}).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/new", json={"task": "poster", "input": "2605.11987"}
+        ).status_code
+        == 200
+    )
+    sent = [c["message"] for c in _sent(tmp_path, "prompt")]
+    deadline = time.monotonic() + 5
+    while len(sent) < 2 and time.monotonic() < deadline:
+        time.sleep(0.05)
+        sent = [c["message"] for c in _sent(tmp_path, "prompt")]
+    assert sent == [f'/figo-edit "{image}"', "/figo-poster 2605.11987"]
+
+
+def test_an_edit_or_a_poster_refuses_what_only_a_figure_takes(app) -> None:
+    client, settings, _relay, tmp_path = app
+    client.cookies.set("figo_web", settings.token)
+    for body in (
+        {"task": "edit", "idea": "# A planner"},
+        {"task": "poster", "idea": "# A planner"},
+        {"task": "edit", "input": "a.png", "aspect": "16:9"},
+        {"task": "poster", "input": "a.pdf", "style": "warm"},
+        {"task": "edit"},
+        {"task": "video", "input": "a.pdf"},
+    ):
+        reply = client.post("/api/new", json=body)
+        assert reply.status_code == 422, body
+    assert _sent(tmp_path, "prompt", timeout=0.3) == []
+    # A refused idea is not left behind as a file.
+    assert not settings.uploads.exists() or not any(settings.uploads.iterdir())
+
+
 @pytest.mark.parametrize("scenario", [{"start": [{"type": "agent_start"}]}])
 def test_a_new_figure_while_busy_is_409(app) -> None:
     client, settings, relay, _ = app

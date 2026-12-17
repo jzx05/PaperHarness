@@ -603,6 +603,43 @@ def test_a_poster_pack_shows_its_brief_on_the_board(page, live: Live) -> None:
     )
 
 
+def _prompts(live: Live) -> list[str]:
+    deadline = time.monotonic() + 5
+    while not live.commands("prompt") and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return [c["message"] for c in live.commands("prompt")]
+
+
+def test_the_new_form_starts_an_edit(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#new-toggle").click()
+    page.get_by_role("radio", name="Edit").click()
+    sync_api.expect(page.locator("#new-idea")).to_be_hidden()
+    sync_api.expect(page.locator("#new-file")).to_have_attribute(
+        "accept", ".png,.jpg,.jpeg"
+    )
+    sync_api.expect(page.locator("#drop-text")).to_contain_text("PNG or JPEG")
+    page.locator("#new-input").fill("/data/科研 项目/figure 2.png")
+    page.locator("#new-submit").click()
+    assert _prompts(live) == ['/figo-edit "/data/科研 项目/figure 2.png"']
+    # A started task closes the form and sets it back to a figure.
+    sync_api.expect(page.locator("#new-form")).to_be_hidden()
+    page.locator("#new-toggle").click()
+    sync_api.expect(page.get_by_role("radio", name="Figure")).to_be_checked()
+    sync_api.expect(page.locator("#new-idea")).to_be_visible()
+
+
+def test_a_poster_leaves_out_the_figure_s_fields(page, live: Live) -> None:
+    page.goto(live.url)
+    page.locator("#new-toggle").click()
+    page.locator("#new-idea").fill("An idea typed before switching")
+    page.get_by_role("radio", name="Poster").click()
+    sync_api.expect(page.locator("#new-submit")).to_have_text("Start the poster")
+    page.locator("#new-input").fill("2605.11987")
+    page.locator("#new-submit").click()
+    assert _prompts(live) == ["/figo-poster 2605.11987"]
+
+
 def _tool_call(_settings: Settings) -> dict:
     args = {"name": "intent"}
     return {"start": [

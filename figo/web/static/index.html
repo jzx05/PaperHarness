@@ -21,18 +21,23 @@
 <main class="layout">
   <aside class="projects" aria-label="Projects">
     <button id="new-toggle" class="primary wide" type="button" aria-expanded="false">New figure</button>
-    <form id="new-form" class="new-form" hidden>
+    <form id="new-form" class="new-form" data-task="figure" hidden>
+      <div class="task-switch" role="radiogroup" aria-label="What to start">
+        <button type="button" role="radio" data-task="figure" aria-checked="true">Figure</button>
+        <button type="button" role="radio" data-task="edit" aria-checked="false">Edit</button>
+        <button type="button" role="radio" data-task="poster" aria-checked="false">Poster</button>
+      </div>
       <label class="drop" id="drop">
         <input id="new-file" type="file" accept=".pdf,.md,.txt,.tex,.zip,.tar,.gz,.tgz">
         <span id="drop-text">Drop a paper PDF or LaTeX archive, or choose one</span>
       </label>
-      <label>Paper
+      <label><span id="new-input-label">Paper</span>
         <input id="new-input" type="text" placeholder="arXiv ID, URL, or a path on this machine" autocomplete="off">
       </label>
-      <label>Or describe the idea
+      <label class="figure-only">Or describe the idea
         <textarea id="new-idea" rows="4" placeholder="What the method does, its parts, and how data flows between them"></textarea>
       </label>
-      <details class="more">
+      <details class="more figure-only">
         <summary>More options</summary>
         <label>Aspect
           <input id="new-aspect" type="text" placeholder="16:9" autocomplete="off">
@@ -42,7 +47,7 @@
         </label>
       </details>
       <p id="new-error" class="error-text" role="alert" hidden></p>
-      <button class="primary wide" type="submit">Start the figure</button>
+      <button id="new-submit" class="primary wide" type="submit">Start the figure</button>
     </form>
     <nav id="project-list" class="project-list" aria-label="Figures"></nav>
     <footer class="mode">

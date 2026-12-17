@@ -92,7 +92,11 @@ class ModeBody(BaseModel):
 
 
 class NewBody(BaseModel):
-    #: A path, an arXiv ID or URL. Either this or ``idea``.
+    #: What to start: a method figure (``/figo-paper``), an image edit
+    #: (``/figo-edit``), or a poster (``/figo-poster``).
+    task: Literal["figure", "edit", "poster"] = "figure"
+    #: A path, an arXiv ID or URL: a paper, or for an edit an image.
+    #: Either this or ``idea``.
     input: str = ""
     #: An idea typed in the page; it is saved as a Markdown file first.
     idea: str = ""
@@ -363,6 +367,23 @@ def create_app(settings: Settings, relay: Relay) -> FastAPI:
         # A path copied from a file manager often comes quoted; /figo-paper
         # strips one pair the same way (pi/figo/args.ts, ``unquote``).
         source = re.sub(r"^([\"'])(.*)\1$", r"\2", body.input.strip(), flags=re.DOTALL)
+        if body.task != "figure":
+            # /figo-edit takes an image and /figo-poster a paper; neither takes
+            # an idea or the figure's options, so they are refused, not dropped.
+            given = [name for name, value in (
+                ("an idea", body.idea), ("an aspect", body.aspect),
+                ("a style", body.style), ("a sketch", body.sketch),
+                ("references", "".join(body.ref)),
+            ) if value.strip()]  # fmt: skip
+            if given:
+                raise HTTPException(
+                    422, f"/figo-{body.task} takes no {', '.join(given)}"
+                )
+            if not source:
+                wanted = "an image" if body.task == "edit" else "a paper or an arXiv ID"
+                raise HTTPException(422, f"Give {wanted}.")
+            relay.prompt(f"/figo-{body.task} {_word(source)}")
+            return {"ok": True}
         if body.idea.strip():
             path = _new_folder(settings.uploads, _idea_name(body.idea)) / "idea.md"
             path.write_text(body.idea, encoding="utf-8")
