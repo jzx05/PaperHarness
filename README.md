@@ -231,6 +231,7 @@ candidates, sessions, files and report. See [docs/web.md](docs/web.md).
 | [docs/representation.md](docs/representation.md) | The SVG annotation contract |
 | [docs/skills.md](docs/skills.md) | The skills the product's agents read |
 | [docs/retrieval.md](docs/retrieval.md) | Exemplar retrieval |
+| [docs/library-contributing.md](docs/library-contributing.md) | Adding your own figures and posters to the libraries |
 | [docs/fonts.md](docs/fonts.md) | Fonts and formulas |
 | [docs/drawio.md](docs/drawio.md) | The draw.io export and its check |
 

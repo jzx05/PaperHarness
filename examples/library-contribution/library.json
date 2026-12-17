@@ -1,0 +1,31 @@
+{
+  "source": "toy-example",
+  "figures": [
+    {
+      "name": "toy-pipeline",
+      "image": "figures/toy-pipeline.png",
+      "paper": "A Toy Paper on Simple Pipelines",
+      "caption": "Overview of the toy method: an encoder feeds a planner and a decoder.",
+      "license": "CC-BY-4.0",
+      "url": "https://example.org/toy-paper",
+      "venue": "ExampleConf 2026",
+      "text": "Our method runs a single left-to-right pipeline: an encoder turns the input into features, a planner chooses the next step from them, and a decoder produces the output.",
+      "topics": ["agent_reasoning"],
+      "structure": "linear_pipeline"
+    }
+  ],
+  "posters": [
+    {
+      "name": "toy-poster",
+      "image": "posters/toy-poster.jpg",
+      "paper": "A Toy Paper on Simple Pipelines",
+      "abstract": "A toy abstract: we study a simple pipeline and lay it out on a two-column poster with three cards per column.",
+      "license": "CC-BY-4.0",
+      "url": "https://example.org/toy-poster",
+      "venue": "ExampleConf 2026",
+      "topics": ["agent_reasoning"],
+      "layout": "columns",
+      "columns": 2
+    }
+  ]
+}

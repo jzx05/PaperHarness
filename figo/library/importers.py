@@ -71,7 +71,7 @@ def import_paperbanana_ref(
                 "section": row["method_section_title"],
             },
         )
-        library.add(exemplar, _png(row["image"]["bytes"]))
+        library.add(exemplar, as_png(row["image"]["bytes"]))
         added += 1
     library.save()
     return added
@@ -129,7 +129,7 @@ def import_figurebench_dev(
                     "arxiv": arxiv},
         )  # fmt: skip
         try:
-            png = _png(path.read_bytes())
+            png = as_png(path.read_bytes())
         except OSError:  # a download cut short; importing again adds it later
             logger.warning("skipping %s: the image is incomplete", name)
             continue
@@ -165,7 +165,7 @@ def _braced(text: str, start: int) -> str:
     return " ".join(body.split())
 
 
-def _png(data: bytes) -> bytes:
+def as_png(data: bytes) -> bytes:
     """``data`` as an RGB PNG on white: a transparent figure goes on a page."""
     from PIL import Image
 
@@ -244,7 +244,7 @@ def import_paperdata(
             },
             review="keep",
         )
-        library.add(exemplar, _png(path.read_bytes()))
+        library.add(exemplar, as_png(path.read_bytes()))
         added += 1
     library.save()
     return added

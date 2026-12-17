@@ -38,6 +38,11 @@ ACTIONS = (
            level="confirm", effect="adds the source's figures (a paperdata folder comes "
            "in kept; the others unreviewed)",
            background=True),
+    Action("library", "add", ("library", "add"),
+           "add a folder of your own figures and posters to the libraries",
+           (Arg("folder", "Which folder? (library.json and its pictures)"),),
+           level="confirm", effect="adds the folder's figures and posters, kept",
+           background=True),
     Action("library", "prune", ("library", "prune"),
            "delete a source's figures that were not kept",
            (Arg("source", "Which source?", options=SOURCES),),
@@ -100,6 +105,12 @@ def register(commands: Any) -> None:
         metavar="YYMM",
         help="figurebench-dev: keep papers from this arXiv month on, e.g. 2401",
     )
+    added = actions.add_parser(
+        "add",
+        help="add a folder of your own figures and posters to the libraries: "
+        "library.json and its pictures (docs/library-contributing.md)",
+    )
+    added.add_argument("folder", type=Path, help="the folder holding library.json")
     labeled = actions.add_parser(
         "label", help="read each figure's topics and structure with the judge's model"
     )
@@ -226,6 +237,20 @@ def _library(args: argparse.Namespace) -> int:
             workers=args.workers,
         )
         show(f"Read {done} figures.", {"analyzed": done})
+    elif args.action == "add":
+        from figo.library.contribute import add, read
+        from figo.library.posters import PosterLibrary
+
+        contribution = read(args.folder)
+        counts = add(contribution, library, PosterLibrary.default())
+        show(
+            f"Added {counts['figures']} figures and {counts['posters']} posters "
+            f"from {args.folder} as source {contribution.source}. Run "
+            "`figo library label` and `figo library poster label` to read what "
+            "the records left out, then `figo library analyze` and "
+            "`figo library poster analyze` to read how they are drawn.",
+            {"source": contribution.source, **counts},
+        )
     elif args.action == "prune":
         doomed = [
             e.id

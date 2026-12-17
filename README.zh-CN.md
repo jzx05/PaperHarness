@@ -216,6 +216,7 @@ docker/figo-docker poe check                # CI 运行的全部检查
 | [docs/representation.md](docs/representation.md) | SVG 标注约定 |
 | [docs/skills.md](docs/skills.md) | 产品内智能体读取的 skills |
 | [docs/retrieval.md](docs/retrieval.md) | 范例检索 |
+| [docs/library-contributing.md](docs/library-contributing.md) | 向库中添加自己的图和海报 |
 | [docs/fonts.md](docs/fonts.md) | 字体和公式 |
 | [docs/drawio.md](docs/drawio.md) | draw.io 导出及其检查 |
 

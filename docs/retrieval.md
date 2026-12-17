@@ -1,5 +1,8 @@
 # Exemplar retrieval
 
+To add your own figures and posters to the libraries, see
+[library-contributing.md](library-contributing.md).
+
 The style session uses `find_exemplars` to pick a set of figures for each direction from the exemplar library ([design.md](design.md) §9). This document records what retrieval aims at and the approaches it does not use, with the reasons.
 
 ## Goals
