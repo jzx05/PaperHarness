@@ -104,6 +104,29 @@ cp figo/config.example.toml config.toml     # 填入图像模型和视觉模型�
 数据集是公开的。如果某个 hub 限制匿名下载，设置 `MODELSCOPE_API_TOKEN`
 （或配合 `--hub huggingface` 设置 `HF_TOKEN`）。
 
+大陆用户无法直接访问 Google 的 API，生图可以走
+[OmniaKey](https://api.omniakey.com) 中转站，它提供 Gemini 的原生接口。在
+`config.toml` 里填你自己的中转站密钥：
+
+```toml
+[[image.models]]
+api = "gemini"
+base_url = "https://api.omniakey.com/v1beta"
+model = "gemini-3-pro-image"                # Nano Banana Pro
+size = "2K"
+api_key = ""                                # 你的 OmniaKey 密钥，或用 key_env = "变量名"
+
+[[image.models]]
+api = "gemini"
+base_url = "https://api.omniakey.com/v1beta"
+model = "gemini-nano-banana-3"              # Nano Banana 3
+size = "2K"
+api_key = ""
+enabled = false                             # 用 `figo image use gemini-nano-banana-3` 切换
+```
+
+`/figo-edit` 的 `[[edit.models]]` 也可以用同一个 `base_url` 和密钥。
+
 然后安装 pi 1.10.0，并用 `pi install ./pi` 注册扩展（见
 [docs/pi.md](docs/pi.md)）。`/figo-paper` 不再需要别的东西。
 

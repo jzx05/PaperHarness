@@ -116,6 +116,29 @@ cp figo/config.example.toml config.toml     # your image-model and vision-model 
 The libraries' dataset is public. If a hub rate-limits anonymous downloads,
 set `MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
 
+In mainland China, where Google's API is not reachable directly, the image
+model can go through the [OmniaKey](https://api.omniakey.com) relay, which
+serves Gemini's native API. Put your own relay key in `config.toml`:
+
+```toml
+[[image.models]]
+api = "gemini"
+base_url = "https://api.omniakey.com/v1beta"
+model = "gemini-3-pro-image"                # Nano Banana Pro
+size = "2K"
+api_key = ""                                # your OmniaKey key, or key_env = "NAME"
+
+[[image.models]]
+api = "gemini"
+base_url = "https://api.omniakey.com/v1beta"
+model = "gemini-nano-banana-3"              # Nano Banana 3
+size = "2K"
+api_key = ""
+enabled = false                             # `figo image use gemini-nano-banana-3` switches
+```
+
+The same `base_url` and key serve `[[edit.models]]` for `/figo-edit`.
+
 Then install pi 1.10.0 and register the extension with `pi install ./pi`
 (see [docs/pi.md](docs/pi.md)). `/figo-paper` needs nothing more.
 
