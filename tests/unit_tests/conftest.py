@@ -53,6 +53,21 @@ def isolated_home(
 
 
 @pytest.fixture(autouse=True)
+def no_pi_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A command that runs in pi gets a quiet fake bridge, never the real one.
+
+    ``figo new|resume|edit`` and ``figo poster new|resume`` connect before
+    their handler runs. The real :func:`figo.planner.pi.connect` points fd 1
+    at stderr for the whole worker and reads pytest's captured stdin on a
+    thread, which fails there. Tests that need their own bridge still set
+    ``pi._bridge`` or replace ``pi.connect``.
+    """
+    from figo.planner import pi
+
+    monkeypatch.setattr(pi, "_bridge", FakeBridge())
+
+
+@pytest.fixture(autouse=True)
 def fake_image_model(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """Every candidate is the demo's blueprint; the calls are recorded, nothing is sent."""
     from figo.figure import candidates
