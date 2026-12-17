@@ -2,11 +2,17 @@
 
 [English](README.md) · **简体中文**
 
-[![CI](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jzx05/PaperHarness?label=release)](https://github.com/jzx05/PaperHarness/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Platform: Linux | Windows (WSL2)](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%28WSL2%29-lightgrey.svg)](docs/windows.md)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
-![Checked with pyright](https://img.shields.io/badge/types-pyright-informational.svg)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+
+[![项目主页](https://img.shields.io/badge/website-figo--site-orange.svg)](https://jzx05.github.io/figo-site/)
+[![演示](https://img.shields.io/badge/demo-48%20s-orange.svg)](https://jzx05.github.io/figo-site/#demo)
+[![Hugging Face 数据集](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-figo--libraries-yellow.svg)](https://huggingface.co/datasets/jzx116/figo-libraries)
+[![ModelScope 数据集](https://img.shields.io/badge/ModelScope-figo--libraries-624aff.svg)](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
+[![Docker 镜像](https://img.shields.io/badge/docker-ghcr.io%2Fjzx05%2Ffigo-2496ed.svg?logo=docker&logoColor=white)](#2-用-docker)
+[![Discussions](https://img.shields.io/badge/discussions-ask%20a%20question-brightgreen.svg)](https://github.com/jzx05/PaperHarness/discussions)
 
 [项目主页](https://jzx05.github.io/figo-site/) · [观看 48 秒演示](https://jzx05.github.io/figo-site/#demo)
 
@@ -268,6 +274,10 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 | [docs/drawio.md](docs/drawio.md) | draw.io 导出及其检查 |
 
 ## 开发
+
+[![CI](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml)
+![Checked with pyright](https://img.shields.io/badge/types-pyright-informational.svg)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 ```bash
 uv sync --frozen --all-extras && .venv/bin/playwright install chromium
