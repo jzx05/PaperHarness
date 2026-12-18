@@ -44,6 +44,7 @@ from figo.fonts import (
     normalize_latex,
     render_formulas,
     tex_available,
+    tex_install_hint,
 )
 from figo.imagegen import ImageSettings, same_ratio
 from figo.ocr import words
@@ -233,9 +234,8 @@ class SpecTools(Toolkit):
         if not tex_available():
             return [
                 f"labels of {', '.join(formulas)} have formulas ($...$), but this machine "
-                "cannot typeset them (XeLaTeX or dvisvgm is missing; apt install "
-                "texlive-xetex dvisvgm). Write those labels as plain text, e.g. "
-                "'Latent state z_t'."
+                f"cannot typeset them (XeLaTeX or dvisvgm is missing; {tex_install_hint()}). "
+                "Write those labels as plain text, e.g. 'Latent state z_t'."
             ]
         results = render_formulas(
             (latex for latexes in formulas.values() for latex in latexes),

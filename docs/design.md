@@ -12,7 +12,7 @@ then the reason or the measurement behind it.
 - **Blueprint first.** Good looks come from the image model; editability and correctness come from SVG and the gate. The work centers on two things: getting the image model to draw better-looking figures, and getting the SVG to reproduce the blueprint as losslessly, attractively, and automatically as possible. The goal is close agreement, not pixel-exact sameness.
 - **Tools first.** The goal is to produce figures reliably on real papers. Research claims are out of scope.
 - **Goal-oriented.** Organized along Harness VLA's lines: the agent plans, a fixed set of mature tools executes, and the environment decides success or failure, not what the agent says about itself.
-- **Open source, Linux first.** Apache-2.0. It depends only on pip-installable libraries and Playwright's bundled Chromium; system software goes in the `Dockerfile` (§15).
+- **Open source, Linux and macOS first.** Apache-2.0. It depends only on pip-installable libraries and Playwright's bundled Chromium; system software goes in the `Dockerfile` (§15).
 - **The product is all English.** The interface, intent questions, reports, prompts to the models, and text inside figures are English.
 - **Three tasks.** `/figo-paper` draws a method figure up to the chosen blueprint; `/figo-edit` revises an existing image and reconstructs an image as editable SVG ([edit.md](edit.md)), and is how a chosen blueprint becomes SVG; `/figo-poster` makes a poster of a paper (§18).
 
@@ -322,7 +322,7 @@ The entry point is pi ([pi.md](pi.md)): `/figo-paper`, `/figo-edit`, and `/figo-
 
 ## 15. Runtime environment and dependencies
 
-- **System and toolchain**: Linux, Python 3.12 or later, with the environment managed by pip or uv.
+- **System and toolchain**: Linux and macOS, Python 3.12 or later, with the environment managed by pip or uv.
 - **Browser**: required; Playwright's pinned Chromium first, then Chrome; `FIGO_BROWSER` names `chromium`, `chrome`, or an executable, and a named choice never falls back. With no browser the run errors out. To keep geometry measurements comparable across machines, Playwright's Chromium is the default, and every revision records the browser name and version.
 
 | Purpose | Library |

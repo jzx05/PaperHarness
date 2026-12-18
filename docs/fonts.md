@@ -91,8 +91,8 @@ default set makes them one family.
 ## How faces are loaded
 
 A font set stores a name, not a path. `fontspec` accepts two kinds of name:
-a family name fontconfig knows (`Liberation Sans`, `Latin Modern Math`), or
-a file name TeX Live can find itself (`STIXTwoMath-Regular.otf`). Which one
+a family name the system font manager knows (`Liberation Sans`, `Latin Modern
+Math`), or a file name TeX Live can find itself (`STIXTwoMath-Regular.otf`). Which one
 works depends on how the distribution installed it.
 `tests/unit_tests/figo/fonts` compiles one formula per set, so a set this
 machine cannot load fails there instead of inside a paid drawing session.
@@ -138,12 +138,16 @@ Formulas are optional. Without TeX Live a figure simply has none and
 everything else runs; `place_formulas` returns `place_failed`.
 
 ```bash
+# Debian/Ubuntu
 sudo apt install texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre fonts-texgyre-math
+# macOS
+brew install --cask mactex-no-gui font-liberation
 docker/formula-fonts.sh ~/texmf     # STIX Two, New Computer Modern, Libertinus
 ```
 
-The apt packages cover the Liberation Sans, Latin Modern, and TeX Gyre Termes
-sets. The other three sets' fonts come from `docker/formula-fonts.tsv`, a
+The apt packages and MacTeX cover the Latin Modern and TeX Gyre Termes sets;
+`fonts-liberation` / `font-liberation` adds Liberation Sans for the
+`liberation-sans` set. The other three sets' fonts come from `docker/formula-fonts.tsv`, a
 manifest of TeX Live 2024 archives pinned by SHA-256;
 `docker/formula-fonts.sh` downloads each, checks it, and copies only the
 listed fonts into a TEXMF tree (`~/texmf` for one user; the full Docker image

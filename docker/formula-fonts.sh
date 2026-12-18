@@ -24,10 +24,19 @@ grep -v '^#' "$manifest" | while IFS=$'\t' read -r url sha members; do
     archive="$work/$(basename "$url")"
     # A stalled transfer gives up after 5 minutes instead of hanging the build.
     curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$archive" "$url"
-    echo "$sha  $archive" | sha256sum -c --quiet - || {
-        echo "checksum mismatch for $url" >&2
-        exit 1
-    }
+    # macOS has no sha256sum; shasum ships with Perl there.
+    if command -v sha256sum >/dev/null 2>&1; then
+        echo "$sha  $archive" | sha256sum -c --quiet - || {
+            echo "checksum mismatch for $url" >&2
+            exit 1
+        }
+    else
+        actual=$(shasum -a 256 "$archive" | cut -d' ' -f1)
+        if [ "$actual" != "$sha" ]; then
+            echo "checksum mismatch for $url" >&2
+            exit 1
+        fi
+    fi
     read -r -a files <<<"$members"
     tar -xJf "$archive" -C "$work" "${files[@]}"
     for file in "${files[@]}"; do

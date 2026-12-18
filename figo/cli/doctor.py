@@ -178,6 +178,7 @@ def _terminal_images() -> Check:
     return Check(
         "pictures",
         "warn",
-        "VS Code's terminal: add `export PI_IMAGE_PROTOCOL=iterm2` to ~/.bashrc and "
+        "VS Code's terminal: add `export PI_IMAGE_PROTOCOL=iterm2` to your shell's "
+        "startup file (~/.bashrc, or ~/.zshrc on macOS) and "
         'set "terminal.integrated.enableImages": true',
     )

@@ -23,6 +23,7 @@ from figo.fonts.texrender import (
     render_formula,
     render_formulas,
     tex_available,
+    tex_install_hint,
 )
 
 __all__ = [
@@ -40,4 +41,5 @@ __all__ = [
     "render_formula",
     "render_formulas",
     "tex_available",
+    "tex_install_hint",
 ]

@@ -29,7 +29,7 @@ from tests.unit_tests.helpers import GOOD, TOY_PAPER
 
 needs_tex = pytest.mark.skipif(
     shutil.which("xelatex") is None or shutil.which("dvisvgm") is None,
-    reason="needs XeLaTeX and dvisvgm (apt install texlive-xetex dvisvgm)",
+    reason="needs XeLaTeX and dvisvgm (apt install texlive-xetex dvisvgm, or MacTeX on macOS)",
 )
 
 
@@ -221,6 +221,21 @@ def test_two_fragments_in_one_svg_share_no_ids(tmp_path) -> None:
     # Every reference stays inside its own fragment.
     for fragment in (first, second):
         assert set(re.findall(r"href=['\"]#([^'\"]+)", fragment)) <= ids(fragment)
+
+
+def test_the_tex_install_hint_names_the_platforms_installer(monkeypatch) -> None:
+    """A missing TeX reports how to install it where the user is, not always apt."""
+    from figo.fonts import texrender
+
+    monkeypatch.setattr(texrender.shutil, "which", lambda _: None)
+    monkeypatch.setattr(texrender.sys, "platform", "darwin")
+    assert texrender.tex_install_hint() == "brew install --cask mactex-no-gui"
+    ok, message = texrender._check_tex_available()
+    assert not ok and "brew install --cask mactex-no-gui" in message
+    monkeypatch.setattr(texrender.sys, "platform", "linux")
+    assert texrender.tex_install_hint() == "apt install texlive-xetex dvisvgm"
+    ok, message = texrender._check_tex_available()
+    assert not ok and "apt install texlive-xetex dvisvgm" in message
 
 
 def test_without_xelatex_the_spec_may_not_ask_for_formulas(

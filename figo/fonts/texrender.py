@@ -13,6 +13,7 @@ import html
 import re
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -35,15 +36,19 @@ TYPESET_SIZE = 10.0
 FORMULA_ID_PREFIX = "ph-f"
 
 
+def tex_install_hint() -> str:
+    """How to install XeLaTeX and dvisvgm on this platform, for error messages."""
+    if sys.platform == "darwin":
+        return "brew install --cask mactex-no-gui"
+    return "apt install texlive-xetex dvisvgm"
+
+
 def _check_tex_available() -> tuple[bool, str]:
     """Check if xelatex and dvisvgm are available."""
     if not shutil.which("xelatex"):
-        return False, "xelatex not found. Install TeX Live: apt install texlive-xetex"
+        return False, f"xelatex not found. Install TeX Live: {tex_install_hint()}"
     if not shutil.which("dvisvgm"):
-        return (
-            False,
-            "dvisvgm not found. Install TeX Live: apt install texlive-binaries",
-        )
+        return False, f"dvisvgm not found. Install TeX Live: {tex_install_hint()}"
     return True, ""
 
 

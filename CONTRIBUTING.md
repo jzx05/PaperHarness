@@ -9,7 +9,7 @@ Figo is built the way it is. Everyone taking part follows the
 
 ## Setup
 
-Linux is the target platform, and paths may contain non-ASCII characters
+Linux and macOS are the target platforms, and paths may contain non-ASCII characters
 (such as `科研项目`). Python 3.12 or newer.
 
 ```bash
@@ -70,7 +70,7 @@ sources; behind a network that cannot reach `proxy.golang.org`, set
 - **Optional dependencies at their use sites.** Playwright, PyMuPDF, and
   the other extras are imported inside the functions that use them, so
   `import figo` and `--help` work on a bare install (`poe core` checks it).
-- **Linux first.**
+- **Linux and macOS first.**
   - Read and write text as UTF-8 explicitly, use `pathlib`, and support
     non-ASCII paths.
   - Prefer pip-installable packages and Playwright's Chromium. A system
