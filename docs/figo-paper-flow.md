@@ -205,4 +205,4 @@ The state machine (paper route): `new` → `spec_ready` → `blueprint_ready`. A
 
 ## 7. Out of scope
 
-The other `/figo-<group>` commands (`pack`, `Imager`, `Editer`, `icons`, `library`, `doctor`, see [pi.md](pi.md)), `figo icons build`, and the `pi/voice` dictation extension. `/figo-edit`'s revision, reconstruction, gate and exports are in [edit.md](edit.md).
+The other `/figo-<group>` commands (`pack`, `Imager`, `Editer`, `icons`, `library`, `doctor`, see [pi.md](pi.md)), `figo icons build`. `/figo-edit`'s revision, reconstruction, gate and exports are in [edit.md](edit.md).

@@ -130,17 +130,6 @@ pi (TUI, pi/figo/index.ts)                 figo (Python child process)
 - **`/figo-status`**: while running it reads the extension's memory directly (phase, elapsed time, agent cost, the last 3 events, the waiting question); a paused or finished pack calls the read-only `figo --json status <pack>` (`figo/cli/groups/figure.py`). Cost counts the planner/agent only, not the image models.
 - **Vision consultations go through pi**: `PiPlanner.consultant` sends a `consult` request over the channel, and the extension answers with pi's current model looking at the image: the revise stage's vision check in `/figo-edit` and the poster's faithfulness review both use it. The cost counts in `/figo-status` and the closing summary. Only pi provides it.
 
-## Voice dictation (pi-voice)
-
-`pi/voice/` is a second extension in the same pi package, unrelated to figo: you speak, and the transcribed text is inserted at the cursor in pi's input box; it is not sent automatically, so you check and edit it and press Enter yourself. It is a port of the Claude Code plugin [cc-voice](https://github.com/jzx05/cc-voice): `audio.ts`, `recorder.ts` and `text.ts` are copied verbatim, `service.ts` and `i18n.ts` are modified (their file headers name the source commit), and a change on one side should be mirrored on the other.
-
-- **Usage**: press `alt+w` to start recording and again to stop and transcribe; `/dictate` does the same. While recording, the input box shows the duration and a hint above it. `/dictate cancel` discards the recording, `/dictate retry` transcribes the last one again, `/dictate test` records 3 seconds and reports the recording device, the volume and the transcription, and `/dictate config` shows the current configuration and where the key came from. Recording stops by itself at `max_seconds`.
-- **Configuration**: `~/.pi/agent/pi-voice.json` (or in the directory `PI_CODING_AGENT_DIR` names, when it is set); every field is optional, and the names and defaults are the same as cc-voice's plugin options: `shortcut` (default `alt+w`), `asr_base_url`, `asr_model`, `language`, `hotwords` (a string or an array), `device`, `max_seconds`, `fix_enabled`, `fix_base_url`, `fix_model`, `fix_extra_body`. `/reload` applies a change.
-- **Keys**: the transcription service's key comes in this order from `PI_VOICE_API_KEY`, `CC_VOICE_API_KEY` and `asr_api_key` in the JSON; the correction step's from `PI_VOICE_FIX_API_KEY`, `CC_VOICE_FIX_API_KEY`, `CC_TRANSLATE_API_KEY` and `fix_api_key`. Prefer environment variables, and keep keys out of the file.
-- **Dependencies**: on Linux, `parecord` (pulseaudio-utils; PipeWire works too) or `arecord` (alsa-utils). A container has no recording device, so the key press only reports that no recorder was found.
-- **Differences from cc-voice**: pi's extensions run in Node, so the WAV is written straight to a file and uploaded with `fetch`, with no `base64` or curl; the shortcut is registered by the extension itself, so there is no `/dictate setup`. pi does not tell the extension where the cursor is, so "put a space between two Latin words" is decided on the assumption that the cursor is at the end; when the result is longer than 10 lines or 1000 characters, pi folds it into a paste marker.
-- **Interface language**: when `language` is `auto` or `zh…` the hints are in Chinese, otherwise in English. This is an exception to "product text in English", because this is a personal dictation tool.
-
 ## Tests
 
 - `tests/unit_tests/figo/planner/test_pi.py`: a thread plays the extension over a pair of pipes and checks requests and notifications, failure after a disconnect, answers to questions, and the tool calls, `guard`, `after_edit` and `before_stop` inside one phase.
@@ -149,4 +138,4 @@ pi (TUI, pi/figo/index.ts)                 figo (Python child process)
 - `tests/unit_tests/figo/cli/test_pack_view.py`: a fake renderer tests `figo view` writing the PNG and the image path without starting a browser; `test_status.py` covers status and non-ASCII paths.
 - the pi e2e `history`/`view`/`revise` cases: look at the pack list, the current image, and revise's edit–save–no-rerun path in real pi with a real browser.
 - run `npm install && npm run check` in `pi/` for TypeScript type checking. `node_modules` is not in git.
-- run `npm test` in `pi/`: unit tests (`node:test`, offline) for the extension's state, footer, title and notifications, and for pi-voice. Real shortcuts and recording have to be verified by hand in pi.
+- run `npm test` in `pi/`: unit tests (`node:test`, offline) for the extension's state, footer, title and notifications. Real shortcuts have to be verified by hand in pi.

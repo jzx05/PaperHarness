@@ -79,4 +79,3 @@ iTerm2 with notifications turned on.
 | `figo doctor` says the browser is missing or will not start | `.venv/bin/playwright install chromium`; the first launch may ask for permission in *System Settings → Privacy & Security* |
 | `figo web` inside the container is not reachable | Turn on **Enable host networking** in Docker Desktop's settings, or run without Docker |
 | `pi: command not found` after `npm install -g` | Check `npm config get prefix`; with `brew install node` the `bin` directory is `/opt/homebrew/bin`, already on `PATH` |
-| Voice dictation (`alt+w` in pi) does nothing | It records through Linux's recorders and is not available on macOS; type instead |

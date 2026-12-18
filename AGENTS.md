@@ -40,9 +40,7 @@ disagreements with documentation instead of assuming either is correct.
 - `pi/`: the pi extension (TypeScript, loaded by pi without a build):
   `/figo-paper` runs the pipeline in a pi session with figo as its child process
   (`figo/planner/pi.py`); `/figo-<group>` and the chat model's `figo_command`
-  tool run figo's other commands from its catalog. `pi/voice/` is a second,
-  unrelated extension in the same package: pi-voice dictation (`alt+w`,
-  `/dictate`), ported from cc-voice. See `docs/pi.md`.
+  tool run figo's other commands from its catalog. See `docs/pi.md`.
 - `figo/web/`: `figo web`, the browser front end: a local server that runs
   `pi --mode rpc` with the extension and relays it to a page (`static/`,
   no build step). It holds no pipeline logic. See `docs/web.md`.

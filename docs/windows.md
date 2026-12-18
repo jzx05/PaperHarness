@@ -101,4 +101,3 @@ finished") appear as Windows toasts.
 | Everything is very slow | The checkout is under `/mnt/c/`; clone it again under `~` |
 | WSL uses too much memory | Limit it in `%UserProfile%\.wslconfig` (`[wsl2]` then `memory=8GB`) and run `wsl --shutdown` |
 | `docker` is not found in Ubuntu | Turn on WSL integration for your distribution in Docker Desktop |
-| Voice dictation (`alt+w` in pi) finds no recorder | `sudo apt install pulseaudio-utils`: Windows 11's WSL passes the microphone to `parecord`. Where it does not, type instead |
