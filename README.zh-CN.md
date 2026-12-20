@@ -84,7 +84,7 @@ c2，我们选了 c3。
 - **只用成熟工具：** Playwright、PyMuPDF、pylatexenc。
 
 [ARCHITECTURE.md](ARCHITECTURE.md) 说明各部分如何配合；
-[docs/design.md](docs/design.md) 记录每一项设计决策。（文档为英文。）
+[docs/design.md](docs/design.md) 记录每一项设计决策。
 
 ## 快速开始
 
