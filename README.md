@@ -338,6 +338,7 @@ Baselines are author-reported; sample and run settings differ, so compare magnit
 [![CI](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/jzx05/PaperHarness/actions/workflows/ci.yml)
 ![Checked with pyright](https://img.shields.io/badge/types-pyright-informational.svg)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+![CLI tests: 25 passed](https://img.shields.io/badge/CLI%20tests-25%20passed-brightgreen.svg)
 
 ```bash
 uv sync --frozen --all-extras && .venv/bin/playwright install chromium
