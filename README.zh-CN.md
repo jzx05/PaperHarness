@@ -257,7 +257,7 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 
 ## PaperBanana-Bench
 
-基线为作者报告；样本和运行设置不同，只能比较量级。由于资金限制，非常抱歉 Figo 目前只测试了 292 张中的前 30 张，后续会尽力补齐。Figo 两行使用 `gemini-nano-banana-3`，评审为 Gemini 3.1 Pro。**VLM 评审分数仅供参考，实际效果还需看自己的偏好。** **仅靠 VLM 评审本身是一个悖论：VLM 更偏好更 AI 风格的图片。**
+基线为作者报告；样本和运行设置不同，只能比较量级。由于资金限制，非常抱歉 Figo 目前只测试了 292 张中的前 30 张，后续会尽力补齐。Figo 两行使用 `gemini-nano-banana-3`，评审为 Gemini 3.1 Pro。**VLM 评审分数仅供参考，实际效果还需看自己的偏好。** **仅靠 VLM 评审本身是一个悖论：VLM 似乎更偏好更 AI 风格的图片。**
 
 | 来源 | 方法 | 评审 | Faithfulness | Conciseness | Readability | Aesthetics | Overall |
 |---|---|---|---:|---:|---:|---:|---:|
