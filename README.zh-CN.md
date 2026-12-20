@@ -253,6 +253,34 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 | **可用** | `/figo-paper` 在 pi 和 `figo web` 中端到端可用：澄清问题 → 冻结的 spec → 图像模型候选和挑选 → 蓝图报告。`/figo-edit` 一轮轮修改图片，`/figo-edit <project>` 重建 SVG，运行五道门槛，导出 SVG、PDF、PNG 和 draw.io（[docs/edit.md](docs/edit.md)）。`/figo-poster` 从论文到通过硬门槛的单页 `poster.pdf`（[docs/poster.md](docs/poster.md)）。`figo web` 能列出、展示、开始和继续这三种任务 |
 | **已实现，待真实运行确认** | 编译器按蓝图的方式放置节点名称；精选图标库及其 `place-icons` skill |
 
+## PaperBanana-Bench
+
+基线为作者报告、未复现；评审、样本和运行设置不同，只能比较量级。由于资金限制，非常抱歉 Figo 目前只测试了 292 张中的前 30 张，后续会尽力补齐。Figo 两行使用 `gemini-nano-banana-3`，评审为 Gemini 3.1 Pro。
+
+| 来源 | 方法 | 评审 | Faithfulness | Conciseness | Readability | Aesthetics | Overall |
+|---|---|---|---:|---:|---:|---:|---:|
+| PaperBanana (ICML 2026, [arXiv](https://arxiv.org/abs/2601.23265)) | GPT-Image-1.5 | Gemini-3-Pro | 4.5 | 37.5 | 30.0 | 37.0 | 11.5 |
+| PaperBanana (ICML 2026, [arXiv](https://arxiv.org/abs/2601.23265)) | NB-Pro | Gemini-3-Pro | 43.0 | 43.5 | 38.5 | 65.5 | 43.2 |
+| PaperBanana (ICML 2026, [arXiv](https://arxiv.org/abs/2601.23265)) | NB-Pro (few-shot) | Gemini-3-Pro | 41.6 | 49.6 | 37.6 | 60.5 | 41.8 |
+| PaperBanana (ICML 2026, [arXiv](https://arxiv.org/abs/2601.23265)) | Paper2Any | Gemini-3-Pro | 6.5 | 44.0 | 20.5 | 40.0 | 8.5 |
+| PaperBanana (ICML 2026, [arXiv](https://arxiv.org/abs/2601.23265)) | PaperBanana + GPT-Image-1.5 | Gemini-3-Pro | 16.0 | 65.0 | 33.0 | 56.0 | 19.0 |
+| PaperBanana (ICML 2026, [arXiv](https://arxiv.org/abs/2601.23265)) | PaperBanana + NB-Pro | Gemini-3-Pro | 45.8 | 80.7 | 51.4 | 72.1 | 60.2 |
+| PaperBanana (ICML 2026, [arXiv](https://arxiv.org/abs/2601.23265)) | Human | Gemini-3-Pro | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
+| Crafter ([arXiv](https://arxiv.org/abs/2605.30611)) | NB2 | Gemini-3.1-Pro | 15.07 | 11.99 | 26.88 | 47.95 | 11.13 |
+| Crafter ([arXiv](https://arxiv.org/abs/2605.30611)) | NB-Pro | Gemini-3.1-Pro | 25.43 | 36.13 | 37.16 | 50.52 | 22.43 |
+| Crafter ([arXiv](https://arxiv.org/abs/2605.30611)) | PaperBanana + NB2 | Gemini-3.1-Pro | 28.10 | 52.41 | 42.64 | 61.68 | 33.73 |
+| Crafter ([arXiv](https://arxiv.org/abs/2605.30611)) | PaperBanana + NB-Pro | Gemini-3.1-Pro | 31.34 | 52.74 | 45.03 | 61.30 | 35.96 |
+| Crafter ([arXiv](https://arxiv.org/abs/2605.30611)) | Crafter + NB2 | Gemini-3.1-Pro | 38.18 | 53.42 | 47.77 | 64.21 | 50.34 |
+| Crafter ([arXiv](https://arxiv.org/abs/2605.30611)) | Crafter + NB-Pro | Gemini-3.1-Pro | 37.72 | 55.31 | 48.46 | 65.29 | 50.00 |
+| Interact ([arXiv](https://arxiv.org/abs/2608.30241)) | AutoFigure | Gemini-3.1-Pro | — | — | — | — | 1.9 |
+| Interact ([arXiv](https://arxiv.org/abs/2608.30241)) | AutoFigure-Edit | Gemini-3.1-Pro | — | — | — | — | 0.3 |
+| Interact ([arXiv](https://arxiv.org/abs/2608.30241)) | NB-Pro | Gemini-3.1-Pro | — | — | — | — | 22.4 |
+| Interact ([arXiv](https://arxiv.org/abs/2608.30241)) | GPT-Image-2 | Gemini-3.1-Pro | — | — | — | — | 41.6 |
+| Interact ([arXiv](https://arxiv.org/abs/2608.30241)) | Crafter | Gemini-3.1-Pro | — | — | — | — | 35.4 |
+| Interact ([arXiv](https://arxiv.org/abs/2608.30241)) | PaperBanana | Gemini-3.1-Pro | — | — | — | — | 50.3 |
+| Figo (ours) | OCR pick | Gemini-3.1-Pro | 41.66 | 66.11 | 50.00 | 74.45 | 61.12 |
+| Figo (ours) | Best-of-3 | Gemini-3.1-Pro | 49.44 | 66.67 | 54.45 | 76.11 | 75.56 |
+
 ## 文档
 
 文档均为英文。
