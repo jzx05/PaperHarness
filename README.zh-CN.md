@@ -14,13 +14,13 @@
 
 [项目主页](https://jzx05.github.io/figo-site/)
 
+**No ego. Be real.** 我们希望画图对每个人来说都便宜、简单，是不必害怕、不必焦虑的一件事。欢迎大家改进和打磨。
+
 **Figo 把一篇论文变成一张可以编辑的方法图。** 给它一个 arXiv ID、一个
 LaTeX 项目、一份 PDF，或一段写清楚的想法。它先写出一份冻结的图规格
 （spec），让图像模型画出几张完整的候选图，由你从中挑出**蓝图**
 （blueprint）。之后，编码智能体可以在一个每一步都会测量和检查的环境里，
 把蓝图重建成可编辑的 SVG。
-
-**No ego. Be real.** 我们希望画图对每个人来说都便宜、简单，是不必害怕、不必焦虑的一件事。
 
 <p align="center">
   <img src="docs/assets/showcase/c3.jpg" alt="Figo 为 CoPDT 画的方法图：上方是约束优先的 prompt 编码器，下方是 return-to-go 生成和 Decision Transformer 策略" width="100%">

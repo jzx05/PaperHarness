@@ -14,15 +14,16 @@
 
 [Project website](https://jzx05.github.io/figo-site/)
 
+**No ego. Be real.** We want drawing a figure to be cheap and easy for
+everyone—something you do without fear or anxiety. Everyone is welcome to
+improve and polish it.
+
 **Figo turns a paper into a method figure you can edit.** Give it an arXiv
 ID, a LaTeX project, a PDF, or a clearly written idea. It writes a frozen
 spec of the figure, has an image model draw several whole-figure candidates,
 and lets you pick the **blueprint**. A coding agent can then rebuild the
 blueprint as an editable SVG in an environment that measures and checks
 every step.
-
-**No ego. Be real.** We want drawing a figure to be cheap and easy for
-everyone—something you do without fear or anxiety.
 
 <p align="center">
   <img src="docs/assets/showcase/c3.jpg" alt="A method figure Figo drew for CoPDT: a constraint prioritized prompt encoder above, return-to-go generation and a Decision Transformer policy below" width="100%">
