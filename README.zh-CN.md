@@ -108,21 +108,20 @@ cp figo/config.example.toml config.toml     # 填入图像模型和视觉模型�
 数据集是公开的。如果某个 hub 限制匿名下载，设置 `MODELSCOPE_API_TOKEN`
 （或配合 `--hub huggingface` 设置 `HF_TOKEN`）。
 
-大陆用户无法直接访问 Google 的 API，生图可以走 OmniaKey 中转站，它提供
-Gemini 的原生接口。[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)
-（作者的推荐链接），然后在 `config.toml` 里填你自己的中转站密钥：
+大陆用户无法直接访问 Google 的 API，[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)
+（作者的推荐链接）。
 
 ```toml
 [[image.models]]
 api = "gemini"
-base_url = "https://api.omniakey.com/v1beta"
+base_url = "https://generativelanguage.googleapis.com/v1beta"  # 或中转站地址
 model = "gemini-3-pro-image"                # Nano Banana Pro
 size = "2K"
-api_key = ""                                # 你的 OmniaKey 密钥，或用 key_env = "变量名"
+api_key = ""                                # 你的密钥，或用 key_env = "变量名"
 
 [[image.models]]
 api = "gemini"
-base_url = "https://api.omniakey.com/v1beta"
+base_url = "https://generativelanguage.googleapis.com/v1beta"  # 或中转站地址
 model = "gemini-nano-banana-3"              # Nano Banana 3
 size = "2K"
 api_key = ""
@@ -284,8 +283,6 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 
 ## 文档
 
-文档均为英文。
-
 | 文档 | 内容 |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 各部分如何配合 |
@@ -352,7 +349,7 @@ Figo 采用 [Apache License 2.0](LICENSE) 许可。第三方组件保留各自�
 - 整体组织参照 Harness VLA（RPent，Apache-2.0）。
 - 若干机制、海报模板和海报任务的部分内容来自 ResearchStudio-Reel
   （[上游](https://github.com/microsoft/ResearchStudio)，MIT）。
-- 感谢 [lllyz906](https://github.com/lllyz906) 在模型 API 测试上提供的帮助。
+- 十分感谢 [lllyz906](https://github.com/lllyz906) 在模型 API 测试上提供的帮助与支持。
 - 展示图是为 CoPDT 画的，该论文作者为 Ruiqi Xue、Ziqian Zhang、Lihe Li、
   Cong Guan、Lei Yuan 和 Yang Yu（NeurIPS 2025）。图由 Figo 绘制；方法属于原作者。
 - 图标来自开源图标集；每个图标的来源和许可证记录在 `icons/index.json`。
