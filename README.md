@@ -14,9 +14,9 @@
 
 [Project website](https://jzx05.github.io/figo-site/)
 
-**No ego. Be real.** We want drawing a figure to be cheap and easy for
+***No ego. Be real.*** *We want drawing a figure to be **cheap and easy** for
 everyone—something you do without fear or anxiety. Everyone is welcome to
-improve and polish it.
+improve and polish it.*
 
 **Figo turns a paper into a method figure you can edit.** Give it an arXiv
 ID, a LaTeX project, a PDF, or a clearly written idea. It writes a frozen
