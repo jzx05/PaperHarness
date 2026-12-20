@@ -7,13 +7,12 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
 [![Website](https://img.shields.io/badge/website-figo--site-orange.svg)](https://jzx05.github.io/figo-site/)
-[![Demo](https://img.shields.io/badge/demo-48%20s-orange.svg)](https://jzx05.github.io/figo-site/#demo)
 [![Hugging Face dataset](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-figo--libraries-yellow.svg)](https://huggingface.co/datasets/jzx116/figo-libraries)
 [![ModelScope dataset](https://img.shields.io/badge/ModelScope-figo--libraries-624aff.svg)](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
 [![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fjzx05%2Ffigo-2496ed.svg?logo=docker&logoColor=white)](#2-with-docker)
 [![Discussions](https://img.shields.io/badge/discussions-ask%20a%20question-brightgreen.svg)](https://github.com/jzx05/PaperHarness/discussions)
 
-[Project website](https://jzx05.github.io/figo-site/) · [Watch the 48-second demo](https://jzx05.github.io/figo-site/#demo)
+[Project website](https://jzx05.github.io/figo-site/)
 
 **Figo turns a paper into a method figure you can edit.** Give it an arXiv
 ID, a LaTeX project, a PDF, or a clearly written idea. It writes a frozen

@@ -7,13 +7,12 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
 [![项目主页](https://img.shields.io/badge/website-figo--site-orange.svg)](https://jzx05.github.io/figo-site/)
-[![演示](https://img.shields.io/badge/demo-48%20s-orange.svg)](https://jzx05.github.io/figo-site/#demo)
 [![Hugging Face 数据集](https://img.shields.io/badge/%F0%9F%A4%97%20dataset-figo--libraries-yellow.svg)](https://huggingface.co/datasets/jzx116/figo-libraries)
 [![ModelScope 数据集](https://img.shields.io/badge/ModelScope-figo--libraries-624aff.svg)](https://www.modelscope.cn/datasets/jzx005/figo-libraries)
 [![Docker 镜像](https://img.shields.io/badge/docker-ghcr.io%2Fjzx05%2Ffigo-2496ed.svg?logo=docker&logoColor=white)](#2-用-docker)
 [![Discussions](https://img.shields.io/badge/discussions-ask%20a%20question-brightgreen.svg)](https://github.com/jzx05/PaperHarness/discussions)
 
-[项目主页](https://jzx05.github.io/figo-site/) · [观看 48 秒演示](https://jzx05.github.io/figo-site/#demo)
+[项目主页](https://jzx05.github.io/figo-site/)
 
 **Figo 把一篇论文变成一张可以编辑的方法图。** 给它一个 arXiv ID、一个
 LaTeX 项目、一份 PDF，或一段写清楚的想法。它先写出一份冻结的图规格
