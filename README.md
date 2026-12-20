@@ -244,6 +244,11 @@ from each picture, and the size and license it needs, are in
 [docs/library-contributing.md](docs/library-contributing.md); a folder to
 copy is in [examples/library-contribution/](examples/library-contribution/).
 
+Anyone can extend the reference library or build one from scratch; the
+pipeline is in [figo/library/](figo/library/). With limited manual effort,
+we selected 648 reference figures from about 2,500 top-venue paper figures;
+better reference figures can improve generation to some extent.
+
 ## Drawing a figure
 
 In pi:

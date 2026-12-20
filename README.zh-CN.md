@@ -223,6 +223,8 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 [docs/library-contributing.md](docs/library-contributing.md)；可以直接照抄的示例在
 [examples/library-contribution/](examples/library-contribution/)。
 
+每个人都可以自行扩充或自建参考库，管线已包含在 [figo/library/](figo/library/) 中。由于人力有限，我们从约 2,500 张顶会论文图中选出了 648 张参考图；参考图的质量可以在一定程度上改善生图效果。
+
 ## 画一张图
 
 在 pi 里：
