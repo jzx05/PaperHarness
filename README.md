@@ -279,7 +279,7 @@ pack's candidates, sessions, files and report are on the right. See
 
 ## PaperBanana-Bench
 
-Baselines are author-reported, not reproduced; judge, sample, and run settings differ, so compare magnitudes only. Due to funding constraints, we are sorry that Figo's results cover only the first 30 of the 292 test images for now; we will fill in the rest as funding allows. Figo's two rows are drawn with `gemini-nano-banana-3` and judged by Gemini 3.1 Pro.
+Baselines are author-reported, not reproduced; judge, sample, and run settings differ, so compare magnitudes only. Due to funding constraints, we are sorry that Figo's results cover only the first 30 of the 292 test images for now; we will fill in the rest as funding allows. Figo's two rows are drawn with `gemini-nano-banana-3` and judged by Gemini 3.1 Pro. VLM judge scores are for reference only; your own judgment is what counts.
 
 | Source | Method | Judge | Faithfulness | Conciseness | Readability | Aesthetics | Overall |
 |---|---|---|---:|---:|---:|---:|---:|
