@@ -27,6 +27,10 @@ LaTeX 项目、一份 PDF，或一段写清楚的想法。它先写出一份冻�
 </p>
 <p align="center"><sub>Figo 为 <a href="https://neurips.cc/virtual/2025/loc/san-diego/poster/118870"><i>Adaptable Safe Policy Learning from Multi-task Data with Constraint Prioritized Decision Transformer</i></a>（CoPDT；Xue 等，NeurIPS 2025）画的蓝图，由 <code>gemini-3-pro-image</code> 根据论文的方法部分绘制。</sub></p>
 
+| 支持者 | 致谢 |
+| --- | --- |
+| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/) | 感谢对 Figo 的支持。 |
+
 ### 一次真实运行
 
 上图是一个图包（figure pack）里的候选 c3。写 spec 的会话用了 9 min，
@@ -358,7 +362,3 @@ Figo 采用 [Apache License 2.0](LICENSE) 许可。第三方组件保留各自�
 - 展示图是为 CoPDT 画的，该论文作者为 Ruiqi Xue、Ziqian Zhang、Lihe Li、
   Cong Guan、Lei Yuan 和 Yang Yu（NeurIPS 2025）。图由 Figo 绘制；方法属于原作者。
 - 图标来自开源图标集；每个图标的来源和许可证记录在 `icons/index.json`。
-
-| 支持者 | 致谢 |
-| --- | --- |
-| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/) | 感谢对 Figo 的支持。 |

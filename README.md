@@ -30,6 +30,10 @@ every step.
 </p>
 <p align="center"><sub>The blueprint Figo drew for <a href="https://neurips.cc/virtual/2025/loc/san-diego/poster/118870"><i>Adaptable Safe Policy Learning from Multi-task Data with Constraint Prioritized Decision Transformer</i></a> (CoPDT; Xue et al., NeurIPS 2025). Drawn by <code>gemini-3-pro-image</code> from the paper's method text.</sub></p>
 
+| Supporter | Thanks |
+| --- | --- |
+| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/) | Thank you for supporting Figo. |
+
 ### One real run
 
 The figure above is candidate c3 of one figure pack. The spec session took
@@ -399,7 +403,3 @@ components keep their own licenses; [NOTICE](NOTICE) lists them.
   Figo's; the method is theirs.
 - Icons come from open icon sets; each one's source and license is in
   `icons/index.json`.
-
-| Supporter | Thanks |
-| --- | --- |
-| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/) | Thank you for supporting Figo. |
