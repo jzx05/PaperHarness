@@ -11,6 +11,7 @@ and how to hand it the tools and the domain instructions.
 from __future__ import annotations
 
 import base64
+import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -61,8 +62,10 @@ class PlannerResult:
 class Planner(ABC):
     """Drives an agent against a toolkit.
 
-    The backend is pi: figo runs as the extension's child process and the
-    planner talks to it over the bridge (``figo.planner.pi``).
+    The default backend is pi: figo runs as the extension's child process and
+    the planner talks to it over the bridge (``figo.planner.pi``). External
+    agent CLIs (``figo.planner.agents``) run through
+    :class:`figo.planner.cli_agent.CliAgentPlanner` instead.
     """
 
     #: The backend's name; recorded as ``planner`` in ``result.json``.
@@ -72,8 +75,7 @@ class Planner(ABC):
     #: file tools (:data:`~figo.tools.file_tools.FILE_TOOLS`) duplicates.
     hooked_file_tools = False
 
-    @classmethod
-    def consultant(cls) -> Consult | None:
+    def consultant(self) -> Consult | None:
         """A fresh, tool-less session of this agent to ask one question about a
         few files (the edit's check, the poster's review), or ``None`` if the
         backend has none."""
@@ -121,6 +123,43 @@ def content_blocks(result: ToolResult) -> list[dict[str, Any]]:
     ]
 
 
+def resolve_backend(backend: str | None = None) -> str:
+    """The agent backend to run: an explicit name, else ``FIGO_AGENT``, else
+    ``[agent] backend`` in ``config.toml``, else pi."""
+    from figo.planner.agents import BACKENDS
+    from figo.utils.config import load_config
+
+    name = backend or os.environ.get("FIGO_AGENT") or None
+    if name is None:
+        name = (load_config().get("agent") or {}).get("backend")
+    chosen = str(name or "pi").strip().lower()
+    if chosen not in BACKENDS:
+        raise ValueError(
+            f"unknown agent backend {chosen!r}; choose from {', '.join(BACKENDS)}"
+        )
+    return chosen
+
+
+def build_consultant() -> Consult | None:
+    """A fresh, tool-less session of the configured backend, for a vision
+    check (the edit's check, the poster's review)."""
+    name = resolve_backend()
+    if name == "pi":
+        from figo.planner.pi import consult
+
+        return consult
+    from figo.planner.agents import get
+
+    agent = get(name)
+
+    def consultant(
+        prompt: str, files: Mapping[str, bytes], *, title: str | None = None
+    ) -> str:
+        return agent.consult(prompt, files)
+
+    return consultant
+
+
 def build_planner(
     *,
     cwd: Path,
@@ -128,15 +167,30 @@ def build_planner(
     phase: str,
     allow_bash: bool = False,
     allow_web: bool = False,
+    backend: str | None = None,
 ) -> Planner:
-    """The planner for one agent phase: pi.
+    """The planner for one agent phase: pi by default, or an external CLI.
 
-    figo runs as the pi extension's child process, so the planner talks to the
-    extension over the bridge; there is no other backend.
+    pi runs as the extension's child process and talks to it over the bridge.
+    An external CLI (Codex, DSH, WorkBuddy) is started as a subprocess with
+    figo's toolkit as an MCP server; see :mod:`figo.planner.cli_agent`.
     """
-    from figo.planner.pi import PiPlanner
+    name = resolve_backend(backend)
+    if name == "pi":
+        from figo.planner.pi import PiPlanner
 
-    return PiPlanner(
+        return PiPlanner(
+            cwd=cwd,
+            phase=phase,
+            transcript_path=run_dir / "transcript.jsonl",
+            allow_bash=allow_bash,
+            allow_web=allow_web,
+        )
+    from figo.planner.agents import get
+    from figo.planner.cli_agent import CliAgentPlanner
+
+    return CliAgentPlanner(
+        get(name),
         cwd=cwd,
         phase=phase,
         transcript_path=run_dir / "transcript.jsonl",

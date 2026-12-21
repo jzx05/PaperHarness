@@ -16,16 +16,15 @@ def fill_session(
 ) -> dict[str, Any]:
     """Run the fill phase on ``run``; its outcome, also kept in the session folder."""
     from figo.planner.base import build_planner
-    from figo.planner.pi import PiPlanner
     from figo.tools.file_tools import FILE_TOOLS
     from figo.utils.io import write_json_atomic, write_text_atomic
 
     folder = run.new_session_dir("fill")
+    agent = build_planner(cwd=run.root, run_dir=folder, phase=PHASE)
     toolkit = PosterToolkit(
-        run, renderer, consult=PiPlanner.consultant(),
+        run, renderer, consult=agent.consultant(),
         trace_path=folder / "trace.jsonl", events=events,
     )  # fmt: skip
-    agent = build_planner(cwd=run.root, run_dir=folder, phase=PHASE)
     if agent.hooked_file_tools:
         toolkit.remove_tools(FILE_TOOLS)
     system, user = prompts(run)

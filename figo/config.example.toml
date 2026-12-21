@@ -43,6 +43,13 @@ enabled = false                           # kept, draws nothing until `figo imag
 #model = "gpt-image-2"
 #api_key = "..."
 
+[agent]
+# The agent that drives figo's sessions: "pi" (the default; pi runs figo as
+# its extension), or an external CLI with figo's tools as an MCP server:
+# "codex" (codex exec), "dsh" (dsh --profile headless), or "workbuddy"
+# (CodeBuddy). `figo new --agent codex ...` or FIGO_AGENT picks one for a run.
+# backend = "pi"
+
 [font]
 # The font set for formulas; tex-gyre-termes matches the figure's text face.
 set = "tex-gyre-termes"

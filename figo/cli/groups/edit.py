@@ -21,6 +21,8 @@ from figo.utils.config import packs_dir
 from figo.utils.extras import EDIT_RUN, require
 from figo.utils.logging import setup_logging
 
+AGENT_BACKENDS = ("pi", "codex", "dsh", "workbuddy")
+
 HELP = {"Editer": "the image models that edit images: show, switch"}
 ACTIONS = (
     Action("Editer", "show", ("editer", "show"),
@@ -55,6 +57,11 @@ def register(commands: Any) -> None:
         "--pack",
         type=Path,
         help="where the new edit pack goes (default: packs/<date>-edit-<name>)",
+    )
+    edit.add_argument(
+        "--agent",
+        choices=AGENT_BACKENDS,
+        help="the agent backend (default: [agent] backend in config.toml, else pi)",
     )
     edit.set_defaults(handler=_edit, runs_in_pi=True)
 
@@ -106,19 +113,25 @@ def _edit(args: argparse.Namespace) -> int:
             f"figure pack: {args.input}"
         )
     setup_logging(args.log_level, pack.state_dir / "figo.log")
+    from figo.ask import DefaultAsker
     from figo.edit.pipeline import run as run_edit
+    from figo.planner.base import resolve_backend
     from figo.planner.pi import BridgeAsker, connect
 
-    bridge, asker = connect(), BridgeAsker()
-    # The extension shows where the pack stands and names the pi session it
-    # runs in; a later `/figo-edit <pack>` goes back to that session.
-    reply = bridge.request(
-        "pack", {"pack": str(pack.root), "progress": pack.progress()}
-    )
-    if session := (reply or {}).get("session_file"):
-        pack.meta["pi_session"] = session
-        pack.save()
-    events = bridge.event
+    if resolve_backend() == "pi":
+        bridge: Any = connect()
+        asker: Any = BridgeAsker()
+        # The extension shows where the pack stands and names the pi session it
+        # runs in; a later `/figo-edit <pack>` goes back to that session.
+        reply = bridge.request(
+            "pack", {"pack": str(pack.root), "progress": pack.progress()}
+        )
+        if session := (reply or {}).get("session_file"):
+            pack.meta["pi_session"] = session
+            pack.save()
+        events = bridge.event
+    else:
+        bridge, asker, events = None, DefaultAsker(), None
     summary = run_edit(
         pack,
         asker=asker,

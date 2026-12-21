@@ -100,11 +100,14 @@ def _revise(
     from figo.edit import rounds
     from figo.edit.revise.models import EditSettings
     from figo.edit.revise.session import plan_session
-    from figo.planner.pi import consult
+    from figo.planner.base import build_consultant
 
     if asker is None:
         raise ValueError("editing needs an asker to put the user's questions to")
     settings = EditSettings.from_config()  # a broken config fails before any request
+    consult = build_consultant()
+    if consult is None:
+        raise ValueError("the configured agent backend has no vision consultant")
     kept = rounds.run(
         pack, settings, partial(consult, title="Edit check"), asker,
         plan_session(pack, asker, events=events), request=request, events=events,

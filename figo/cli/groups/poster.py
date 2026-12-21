@@ -18,6 +18,8 @@ from figo.cli.output import fields, show
 from figo.utils.extras import POSTER_RUN, require
 from figo.utils.logging import setup_logging
 
+AGENT_BACKENDS = ("pi", "codex", "dsh", "workbuddy")
+
 HELP: dict[str, str] = {}
 ACTIONS: tuple = ()
 
@@ -49,16 +51,20 @@ def _ask_flag(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="take every default (questions, template) instead of asking",
     )
+    parser.add_argument(
+        "--agent",
+        choices=AGENT_BACKENDS,
+        help="the agent backend (default: [agent] backend in config.toml, else pi)",
+    )
 
 
 def _new(args: argparse.Namespace) -> int:
-    from figo.planner.pi import connect
     from figo.poster.pipeline import create_pack
 
     require(POSTER_RUN, "a poster run")
     # The bridge is open before the pack exists, so preparing the paper shows
     # its steps in pi instead of sitting at "preparing the paper".
-    bridge = connect()
+    bridge = _connect()
     events = bridge.event if bridge is not None else None
     return _run(args, create_pack(args.input, events=events), bridge=bridge)
 
@@ -73,23 +79,27 @@ def _resume(args: argparse.Namespace) -> int:
 def _run(args: argparse.Namespace, pack: Any, bridge: Any = None) -> int:
     from figo.ask import DefaultAsker
     from figo.canvas.render import open_renderer
-    from figo.planner.pi import BridgeAsker, connect
+    from figo.planner.pi import BridgeAsker
     from figo.poster import pipeline
 
     setup_logging(args.log_level, pack.root / "figo.log")
-    bridge = bridge or connect()
-    # The extension names the pi session this pack runs in; a later
-    # `/figo-poster <pack>` goes back to it.
-    reply = bridge.request(
-        "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
-    )
-    if session := (reply or {}).get("session_file"):
-        pack.update(pi_session=session)
-    asker = DefaultAsker() if args.no_ask else BridgeAsker()
+    bridge = bridge if bridge is not None else _connect()
+    if bridge is not None:
+        # The extension names the pi session this pack runs in; a later
+        # `/figo-poster <pack>` goes back to it.
+        reply = bridge.request(
+            "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
+        )
+        if session := (reply or {}).get("session_file"):
+            pack.update(pi_session=session)
+    asker = DefaultAsker() if args.no_ask or bridge is None else BridgeAsker()
     try:
         with open_renderer() as renderer:
             status = pipeline.run(
-                pack, asker=asker, renderer=renderer, events=bridge.event
+                pack,
+                asker=asker,
+                renderer=renderer,
+                events=bridge.event if bridge is not None else None,
             )
     except KeyboardInterrupt:
         summary = {"pack": str(pack.root), "status": pack.status, "interrupted": True,
@@ -97,10 +107,22 @@ def _run(args: argparse.Namespace, pack: Any, bridge: Any = None) -> int:
         show(fields(summary), summary)
         return 130
     summary = pipeline.summary(pack, status)
-    bridge.notify("summary", summary)
+    if bridge is not None:
+        bridge.notify("summary", summary)
     picture = Path(summary.get("poster", ""))
     show(fields(summary), summary, images=[picture] if picture.is_file() else [])
     return 0 if status == "passed" else 1
+
+
+def _connect() -> Any:
+    """The bridge to pi, or ``None`` when an external agent backend runs."""
+    from figo.planner.base import resolve_backend
+
+    if resolve_backend() != "pi":
+        return None
+    from figo.planner.pi import connect
+
+    return connect()
 
 
 def _print(args: argparse.Namespace) -> int:

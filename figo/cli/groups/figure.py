@@ -28,6 +28,8 @@ from figo.utils.config import load_config
 from figo.utils.extras import FIGURE_RUN, require
 from figo.utils.logging import setup_logging
 
+AGENT_BACKENDS = ("pi", "codex", "dsh", "workbuddy")
+
 HELP: dict[str, str] = {}
 ACTIONS: tuple[Action, ...] = ()
 
@@ -155,6 +157,11 @@ def _run_options(parser: Any) -> None:
         action="store_true",
         help="answer the clarifying questions with their defaults instead of asking",
     )
+    parser.add_argument(
+        "--agent",
+        choices=AGENT_BACKENDS,
+        help="the agent backend (default: [agent] backend in config.toml, else pi)",
+    )
 
 
 def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
@@ -170,11 +177,15 @@ def _agent(args: argparse.Namespace, pack: Pack | None = None) -> AgentOptions:
 def _asker(args: argparse.Namespace, no_ask: bool) -> Asker | None:
     """Who answers the spec session's questions and picks the blueprint.
 
-    The user, in pi's dialogs; ``--no-ask`` takes every default instead.
+    The user, in pi's dialogs; ``--no-ask`` takes every default instead. An
+    external agent backend has no dialogs, so it also takes the defaults.
     """
+    from figo.planner.base import resolve_backend
     from figo.planner.pi import BridgeAsker
 
-    return DefaultAsker() if no_ask else BridgeAsker()
+    if no_ask or resolve_backend() != "pi":
+        return DefaultAsker()
+    return BridgeAsker()
 
 
 def _new(args: argparse.Namespace) -> int:
@@ -277,17 +288,22 @@ def _run(
 ) -> int:
     # From here on the pack keeps its own log, appended across commands.
     setup_logging(args.log_level, pack.state_dir / "figo.log")
-    # The run's events and outcome go to the extension.
-    from figo.planner.pi import connect
+    # The run's events and outcome go to the extension; an external agent
+    # backend runs without pi, so there is no bridge and no dialogs.
+    from figo.planner.base import resolve_backend
 
-    bridge = connect()
-    # The extension shows where the pack stands and names the pi session it
-    # runs in; a later `/figo-paper <pack>` goes back to that session.
-    reply = bridge.request(
-        "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
-    )
-    if session := (reply or {}).get("session_file"):
-        pack.update(pi_session=session)
+    bridge = None
+    if resolve_backend() == "pi":
+        from figo.planner.pi import connect
+
+        bridge = connect()
+        # The extension shows where the pack stands and names the pi session
+        # it runs in; a later `/figo-paper <pack>` goes back to that session.
+        reply = bridge.request(
+            "pack", {"pack": str(pack.root), "progress": pipeline.progress(pack)}
+        )
+        if session := (reply or {}).get("session_file"):
+            pack.update(pi_session=session)
     try:
         status = pipeline.run(
             pack,

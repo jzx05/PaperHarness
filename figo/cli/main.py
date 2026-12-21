@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 
@@ -40,16 +41,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     output.JSON = args.json
     setup_logging(args.log_level)
-    if getattr(args, "runs_in_pi", False) and sys.stdin.isatty():
-        # The extension starts figo with pipes; a terminal on stdin means a
-        # person typed the command, and the bridge would wait on them forever.
-        where = "paper" if args.command in ("new", "resume") else args.command
-        parser.error(f"{args.command} runs inside pi: type `/figo-{where} ...` there")
+    if getattr(args, "agent", None):
+        # The backend for every planner this command builds (``build_planner``
+        # reads FIGO_AGENT), including sessions started by the pipelines.
+        os.environ["FIGO_AGENT"] = args.agent
     if getattr(args, "runs_in_pi", False):
-        # Claim stdout for the protocol before anything else writes there.
-        from figo.planner.pi import connect
+        from figo.planner.base import resolve_backend
 
-        connect()
+        if resolve_backend() == "pi":
+            if sys.stdin.isatty():
+                # The extension starts figo with pipes; a terminal on stdin
+                # means a person typed the command, and the bridge would wait
+                # on them forever.
+                where = "paper" if args.command in ("new", "resume") else args.command
+                parser.error(
+                    f"{args.command} runs inside pi: type `/figo-{where} ...` there"
+                )
+            # Claim stdout for the protocol before anything else writes there.
+            from figo.planner.pi import connect
+
+            connect()
+        elif sys.stdin.isatty():
+            raise ValueError(
+                "an external agent backend asks no questions and needs no pi "
+                "dialogs: pass --no-ask, or run without a terminal on stdin"
+            )
     try:
         return int(args.handler(args) or 0)
     except (ValueError, OSError, RuntimeError) as exc:

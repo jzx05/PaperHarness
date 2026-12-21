@@ -114,6 +114,11 @@ image model and a vision model in `config.toml`, and for pi's chat model in
 `~/.pi/agent/models.json`. Keys never enter the repository: copy the
 templates `figo/config.example.toml` and `pi/models.example.json`.
 
+pi is the default agent. A run can also be driven by an external agent CLI
+instead — Codex, DSH, or WorkBuddy — with `--agent codex` (or `[agent] backend`
+in `config.toml`); figo serves its tools to the CLI as an MCP server. See
+[docs/agents.md](docs/agents.md).
+
 ### 1. Without Docker
 
 Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and Node for pi.

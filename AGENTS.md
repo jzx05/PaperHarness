@@ -15,9 +15,11 @@ disagreements with documentation instead of assuming either is correct.
 
 ## Repository map
 
-- `figo/planner/`: the one planner, `pi`, which runs figo as the pi
-  extension's child process, and shared runtime helpers. See
-  `docs/agents.md` and `docs/pi.md`.
+- `figo/planner/`: the planner seam: `pi` (the default, which runs figo as
+  the pi extension's child process), external agent CLIs (`cli_agent.py`,
+  `agents/`: Codex, DSH, WorkBuddy) with figo's toolkit as an MCP server
+  (`mcp.py`), and shared runtime helpers. See `docs/agents.md` and
+  `docs/pi.md`.
 - `figo/tools/`: tool declarations, toolkit dispatch and
   observation, the gate's stop protocol, shared file tools and their path
   policy.

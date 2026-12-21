@@ -2,7 +2,7 @@
 
 Figo narrows the contract between the agent and the environment down to one thing: **the toolkit records every judgement.** `finish`, the gate, revisions, tool-call counts and refusal counts are all recorded on the toolkit's side, with no need to parse the agent's output format.
 
-There is one planner, `pi`: `figo/planner/pi.py`, with the extension and figo talking over the child process's stdin and stdout. Offline tests use a fake planner that exists only under `tests/` (`tests/unit_tests/fake_planner.py`) and a fake extension channel, so no product code is taken up. The reasoning is in [design.md](design.md) §14.
+The default planner is `pi`: `figo/planner/pi.py`, with the extension and figo talking over the child process's stdin and stdout. External agent CLIs — Codex, DSH (DeepSeek Harness), and WorkBuddy (CodeBuddy) — run through `figo/planner/cli_agent.py`, which gives the CLI figo's toolkit as an MCP server (`figo/planner/mcp.py`). Offline tests use a fake planner that exists only under `tests/` (`tests/unit_tests/fake_planner.py`) and a fake extension channel, so no product code is taken up. The reasoning is in [design.md](design.md) §14.
 
 `/figo-paper` has two agent sessions, the spec session and the style session; the editable SVG is drawn by `/figo-edit`'s reconstruction session (see [architecture.md](architecture.md)). Each session builds a new planner. No planner sets a limit on turns, time or cost, and a session stops only when the agent ends it itself (design §5).
 
@@ -10,12 +10,16 @@ There is one planner, `pi`: `figo/planner/pi.py`, with the extension and figo ta
 
 | Planner | Use | How it starts | The three enforced rules |
 | --- | --- | --- | --- |
-| `pi` | Real runs, and the only backend | Type `/figo-paper`, `/figo-edit` or `/figo-poster` in pi, and the pi extension (`pi/`) starts figo as a child process | pi events: `tool_call`, `tool_result`, `agent_before_settle` (see [pi.md](pi.md)) |
+| `pi` | The default backend | Type `/figo-paper`, `/figo-edit` or `/figo-poster` in pi, and the pi extension (`pi/`) starts figo as a child process | pi events: `tool_call`, `tool_result`, `agent_before_settle` (see [pi.md](pi.md)) |
+| `codex` | `codex exec --json` as a subprocess | `--agent codex`, `FIGO_AGENT=codex`, or `[agent] backend = "codex"` | the toolkit's own file tools; `before_stop` after each turn, resumed with `codex exec resume` |
+| `dsh` | `dsh --profile headless` as a subprocess | as above, `--agent dsh` | the same; a refused turn starts a fresh headless session |
+| `workbuddy` | `codebuddy -p` as a subprocess | as above, `--agent workbuddy` | the same; `before_stop` after each turn, resumed with `--resume` |
 
 - **Channel**: the extension and figo talk over the child process's stdin and stdout, one JSON object per line; tools are registered as pi's native tools, and the domain prompt replaces this phase's system prompt. Details in [pi.md](pi.md).
 - **Not in pi**: all these commands are marked `runs_in_pi`, and run directly in an ordinary terminal (stdin is a TTY) they are refused with a pointer to the matching slash command in pi.
 - **Questions**: answered by the user in a pi dialog (`BridgeAsker`); `--no-ask` takes the recommended answers (`DefaultAsker`).
 - **Vision consultations**: `PiPlanner.consultant()` opens a one-off consultation session, and the extension answers with pi's current model looking at the image (the revise stage's vision check, the poster's faithfulness review).
+- **External CLIs**: the planner (`CliAgentPlanner`) starts the CLI with figo's toolkit exposed as a stdio MCP server (`figo mcp serve`, started by the CLI from `McpBridge.command()`); the tools are the same `Tool.input_schema` declarations, and tool results keep their text and PNG content blocks. There are no host hooks: figo's own `FILE_TOOLS` enforce the path policy, and when a turn ends without an accepted `finish` the planner calls `Toolkit.before_stop()` and resumes the session with its message. Codex runs with a read-only sandbox (`workspace-write` with `--allow-bash`); DSH gets an overlay patch (`--patch`) mounting `@deepseek-ai/dsh-mcp-client`; WorkBuddy gets a `--mcp-config` file. Model, login, and settings stay with the user's own CLI. With an external backend there are no pi dialogs: `--no-ask` takes the defaults, and the run must not have a terminal on stdin unless `--no-ask` is given.
 - **Run record**: `model` in `result.json` comes from the statistics the planner reports (`planner_stats`). `claims` lists each time the agent said it was done, in order: by a `finish` call or by ending its turn, the revision the gate judged, whether it passed and which classes failed, and what followed (`refused` by the gate, sent back by the `critique`, or `stopped`). Set against `verdict`, it shows how often the agent's claim was premature.
 
 ## The three enforced rules

@@ -316,7 +316,7 @@ The entry point is pi ([pi.md](pi.md)): `/figo-paper`, `/figo-edit`, and `/figo-
 
 ## 14. Agent
 
-- **pi is the only planner** (`figo/planner/pi.py`; `build_planner` constructs `PiPlanner` directly). Users plug in pi, so a second backend would only be maintained for tests; offline tests use the fake planner and fake extension channel in `tests/unit_tests/fake_planner.py`, which are not product code. Details in [agents.md](agents.md).
+- **pi is the default planner** (`figo/planner/pi.py`; `build_planner` constructs `PiPlanner` unless `[agent] backend`, `FIGO_AGENT`, or `--agent` names another). External agent CLIs (Codex, DSH, WorkBuddy) are optional backends: `figo/planner/cli_agent.py` runs the CLI as a subprocess and serves the toolkit to it as a stdio MCP server (`figo/planner/mcp.py`), so the gate, revisions, and tools stay in figo. Offline tests use the fake planner and fake extension channel in `tests/unit_tests/fake_planner.py` and the fake Codex CLI in `tests/unit_tests/fake_agent.py`, which are not product code. Details in [agents.md](agents.md).
 - **Library commands** (`figo library label` / `analyze`) use the judge (`Judge.consult`, plain HTTP; `--model` names the judge), not pi.
 - **Skills**: the system prompt lists the phase's skills (name and description), and the agent reads one in full with `read_skill` when it needs to. Skills hold only how to work, with no statistics or provenance. Details in [skills.md](skills.md).
 

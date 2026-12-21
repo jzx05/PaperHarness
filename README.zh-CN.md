@@ -99,6 +99,8 @@ Figo 运行在 Linux 和 macOS（见 [docs/macos.md](docs/macos.md)）上；Wind
 `config.toml`，pi 的对话模型写在 `~/.pi/agent/models.json`。密钥不会进入
 仓库：从模板 `figo/config.example.toml` 和 `pi/models.example.json` 复制。
 
+默认由 pi 驱动。也可以用外部 agent CLI 来跑——Codex、DSH 或 WorkBuddy——加上 `--agent codex`（或在 `config.toml` 里设置 `[agent] backend`）；figo 会把工具以 MCP server 的形式提供给该 CLI。详见 [docs/agents.md](docs/agents.md)。
+
 ### 1. 不用 Docker
 
 需要 Python 3.12 或更新版本、[uv](https://docs.astral.sh/uv/)，以及运行 pi 的 Node。

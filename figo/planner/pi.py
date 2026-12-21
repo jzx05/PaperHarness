@@ -192,8 +192,7 @@ class PiPlanner(Planner):
     name = "pi"
     hooked_file_tools = True
 
-    @classmethod
-    def consultant(cls) -> Consult:
+    def consultant(self) -> Consult:
         """A question pi answers with its selected model about some files."""
         return consult
 

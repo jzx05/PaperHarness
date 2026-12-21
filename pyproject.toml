@@ -216,6 +216,7 @@ type = "layers"
 containers = ["figo"]
 exhaustive = true
 layers = [
+    "__main__",
     "cli",
     "web",
     "edit | poster",
