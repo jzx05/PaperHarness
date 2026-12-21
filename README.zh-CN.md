@@ -358,3 +358,7 @@ Figo 采用 [Apache License 2.0](LICENSE) 许可。第三方组件保留各自�
 - 展示图是为 CoPDT 画的，该论文作者为 Ruiqi Xue、Ziqian Zhang、Lihe Li、
   Cong Guan、Lei Yuan 和 Yang Yu（NeurIPS 2025）。图由 Figo 绘制；方法属于原作者。
 - 图标来自开源图标集；每个图标的来源和许可证记录在 `icons/index.json`。
+
+| 支持者 | 致谢 |
+| --- | --- |
+| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/) | 感谢对 Figo 的支持。 |

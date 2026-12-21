@@ -399,3 +399,7 @@ components keep their own licenses; [NOTICE](NOTICE) lists them.
   Figo's; the method is theirs.
 - Icons come from open icon sets; each one's source and license is in
   `icons/index.json`.
+
+| Supporter | Thanks |
+| --- | --- |
+| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/) | Thank you for supporting Figo. |
