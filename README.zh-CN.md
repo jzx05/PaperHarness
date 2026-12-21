@@ -113,6 +113,8 @@ cp figo/config.example.toml config.toml     # 填入图像模型和视觉模型�
 大陆用户无法直接访问 Google 的 API，[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)
 （作者的推荐链接）。
 
+图像模型推荐用 `gemini-3-pro-image`（Nano Banana Pro）。`figo/config.example.toml` 里有全部字段。
+
 ```toml
 [[image.models]]
 api = "gemini"

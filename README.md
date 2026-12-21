@@ -129,6 +129,9 @@ In mainland China, where Google's API is not reachable directly,
 [register here](https://omniakey.com/zh/register?aff=RruWpOdr) (a referral
 link of the author's).
 
+For the image model, use `gemini-3-pro-image` (Nano Banana Pro); it is the one we
+recommend. `figo/config.example.toml` has the full set of fields.
+
 ```toml
 [[image.models]]
 api = "gemini"
