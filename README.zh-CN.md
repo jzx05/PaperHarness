@@ -29,7 +29,7 @@ LaTeX 项目、一份 PDF，或一段写清楚的想法。它先写出一份冻�
 
 | 支持者 | 致谢 |
 | --- | --- |
-| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/) | 感谢对 Figo 的支持。 |
+| <img src="docs/assets/rayin.png" width="160" alt="RayinAI"> [RayinAI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) | 感谢对 Figo 的支持。 |
 
 ### 一次真实运行
 
