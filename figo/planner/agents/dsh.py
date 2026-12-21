@@ -82,14 +82,18 @@ def _patch_file(run_dir: Path, mcp: list[str]) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
     # YAML is a superset of JSON; quoting every string with json.dumps keeps
     # paths and args with colons, spaces, or non-ASCII intact.
+    # A DSH overlay patch is a list of patch entries; ``insert`` appends new
+    # entries to the profile's composed list (a patch naming an existing id
+    # replaces fields on that entry instead).
     lines = [
-        "- id: figo-mcp",
-        "  name: '@deepseek-ai/dsh-mcp-client'",
-        "  config:",
-        "    serverName: figo",
-        "    transport: stdio",
-        f"    command: {json.dumps(mcp[0], ensure_ascii=False)}",
-        f"    args: {json.dumps(mcp[1:], ensure_ascii=False)}",
+        "- insert:",
+        "    - id: figo-mcp",
+        "      name: '@deepseek-ai/dsh-mcp-client'",
+        "      config:",
+        "        serverName: figo",
+        "        transport: stdio",
+        f"        command: {json.dumps(mcp[0], ensure_ascii=False)}",
+        f"        args: {json.dumps(mcp[1:], ensure_ascii=False)}",
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

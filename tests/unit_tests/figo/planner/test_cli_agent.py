@@ -140,6 +140,7 @@ def test_dsh_runs_headless_with_a_patch_for_figos_mcp_server(
     assert argv[:4] == ["dsh", "--profile", "headless", "--patch"]
     assert argv[-1] == "You draw figures.\n\n---\n\nDraw it."
     patch = Path(argv[4]).read_text(encoding="utf-8")
+    assert patch.startswith("- insert:\n")
     assert "@deepseek-ai/dsh-mcp-client" in patch
     assert "serverName: figo" in patch
     assert json.dumps(MCP[0]) in patch
