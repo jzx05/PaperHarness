@@ -32,7 +32,7 @@ every step.
 
 | Supporter | Thanks |
 | --- | --- |
-| <img src="docs/assets/rayin.png" width="220" alt="RayinAPI"> [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) | Thank you for supporting Figo! |
+| <img src="docs/assets/rayin.png" width="140" alt="RayinAPI"> [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) | Thank you for supporting Figo! |
 | <img src="docs/assets/lllyz906.png" width="48" alt="lllyz906"> [lllyz906](https://github.com/lllyz906) | Thank you for testing the model APIs! |
 
 ### One real run

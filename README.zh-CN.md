@@ -29,7 +29,7 @@ LaTeX 项目、一份 PDF，或一段写清楚的想法。它先写出一份冻�
 
 | 支持者 | 致谢 |
 | --- | --- |
-| <img src="docs/assets/rayin.png" width="220" alt="RayinAPI"> [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) | 感谢对 Figo 的支持！ |
+| <img src="docs/assets/rayin.png" width="140" alt="RayinAPI"> [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) | 感谢对 Figo 的支持！ |
 | <img src="docs/assets/lllyz906.png" width="48" alt="lllyz906"> [lllyz906](https://github.com/lllyz906) | 感谢帮忙测试模型 API！ |
 
 ### 一次真实运行
