@@ -146,8 +146,6 @@ banned-module-level-imports = [
 # Tests and one-off scripts run with their extras installed and print to the
 # terminal.
 "{tests,examples,preferences}/**" = ["TID253", "T20"]
-# The Windows bundle builder reports its steps to the build log.
-"packaging/**" = ["T20"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["figo"]

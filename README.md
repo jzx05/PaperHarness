@@ -301,7 +301,7 @@ pack's candidates, sessions, files and report are on the right. See
 |---|---|
 | **Works** | `/figo-paper` in pi and in `figo web`, end to end: clarifying questions → frozen spec → image-model candidates and the pick → blueprint report. `/figo-edit` revises an image round by round, and `/figo-edit <project>` rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)). `/figo-poster` from paper to a gated one-page `poster.pdf` ([docs/poster.md](docs/poster.md)). `figo web` lists, shows, starts, and continues all three |
 | **Built, awaiting a confirmed real run** | The compiler placing node names as the blueprint does; the curated icon library and its `place-icons` skill |
-| **Platforms** | Linux, macOS, and Windows: natively (see [docs/windows.md](docs/windows.md)) or inside WSL2. The release workflow builds a Windows installer (`Figo-Setup-<version>.exe`) and a portable zip |
+| **Platforms** | Linux, macOS, and Windows: natively (see [docs/windows.md](docs/windows.md)) or inside WSL2 |
 | **Agent backends** | pi (default), and external CLIs over an MCP bridge: Codex, DSH, and WorkBuddy (`--agent codex|dsh|workbuddy`, or `[agent] backend` in `config.toml`; [docs/agents.md](docs/agents.md)) |
 | **DSH** | A DSH plugin bundle in [dsh/](dsh/README.md) runs `/figo-paper`, `/figo-edit`, `/figo-poster`, figo's other commands, and the `figo_command` tool in DSH web, on Linux, macOS, and Windows |
 | **Docker** | `Dockerfile` builds `blueprint` and `full` images; `docker/figo-docker` runs figo in the checkout; releases push them to `ghcr.io` |

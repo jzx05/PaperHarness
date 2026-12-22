@@ -272,7 +272,7 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 |---|---|
 | **可用** | `/figo-paper` 在 pi 和 `figo web` 中端到端可用：澄清问题 → 冻结的 spec → 图像模型候选和挑选 → 蓝图报告。`/figo-edit` 一轮轮修改图片，`/figo-edit <project>` 重建 SVG，运行五道门槛，导出 SVG、PDF、PNG 和 draw.io（[docs/edit.md](docs/edit.md)）。`/figo-poster` 从论文到通过硬门槛的单页 `poster.pdf`（[docs/poster.md](docs/poster.md)）。`figo web` 能列出、展示、开始和继续这三种任务 |
 | **已实现，待真实运行确认** | 编译器按蓝图的方式放置节点名称；精选图标库及其 `place-icons` skill |
-| **平台** | Linux、macOS 和 Windows：原生运行（见 [docs/windows.md](docs/windows.md)）或 WSL2。发布流程会构建 Windows 安装包（`Figo-Setup-<version>.exe`）和便携 zip |
+| **平台** | Linux、macOS 和 Windows：原生运行（见 [docs/windows.md](docs/windows.md)）或 WSL2 |
 | **Agent 后端** | 默认 pi，也可通过 MCP 桥接外部 CLI：Codex、DSH、WorkBuddy（`--agent codex|dsh|workbuddy`，或 `config.toml` 的 `[agent] backend`；[docs/agents.md](docs/agents.md)） |
 | **DSH** | [dsh/](dsh/README.md) 中的 DSH 插件包在 DSH web 中提供 `/figo-paper`、`/figo-edit`、`/figo-poster`、figo 其他命令和 `figo_command` 工具，支持 Linux、macOS 和 Windows |
 | **Docker** | `Dockerfile` 构建 `blueprint` 和 `full` 镜像；`docker/figo-docker` 在检出目录里运行 figo；发布流程推送到 `ghcr.io` |
