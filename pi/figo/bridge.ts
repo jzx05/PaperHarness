@@ -5,7 +5,8 @@
 // directions. stderr carries figo's log; the last lines are kept to explain a
 // run that fails.
 
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { spawn } from "cross-spawn";
 import { createInterface } from "node:readline";
 
 export type Handler = (params: any) => unknown | Promise<unknown>;

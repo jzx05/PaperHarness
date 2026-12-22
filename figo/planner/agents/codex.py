@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Mapping
@@ -29,7 +30,13 @@ class CodexAgent(CliAgent):
     resumable = True
 
     def binary(self) -> str:
-        return os.environ.get("FIGO_CODEX", "codex")
+        chosen = os.environ.get("FIGO_CODEX")
+        if chosen:
+            return chosen
+        found = shutil.which("codex")
+        if not found:
+            return "codex"
+        return _native_launcher(found)
 
     def argv(
         self,
@@ -50,6 +57,11 @@ class CodexAgent(CliAgent):
             "-c", 'approval_policy="never"',
             "-c", f"mcp_servers.figo.command={json.dumps(mcp[0])}",
             "-c", f"mcp_servers.figo.args={_toml_array(mcp[1:])}",
+            # Codex starts MCP servers with a filtered environment (PYTHONPATH
+            # is dropped), so the packaged Windows build's interpreter cannot
+            # import figo without forwarding it.
+            "-c",
+            "mcp_servers.figo.env_vars=" + _toml_array(["PYTHONPATH", "PYTHONUTF8"]),
             "-c", 'mcp_servers.figo.default_tools_approval_mode="approve"',
         ]  # fmt: skip
         if thread is None:
@@ -134,6 +146,21 @@ class CodexAgent(CliAgent):
                 f"{result.stderr.strip()[-300:]}"
             )
         return turn.final_text
+
+
+def _native_launcher(path: str) -> str:
+    """The native codex binary behind npm's .cmd shim, when there is one.
+
+    cmd.exe strips quotes from the ``-c`` overrides when it runs a .cmd shim,
+    which breaks the TOML/JSON values (MCP server args, instructions). The
+    npm package ships the real codex.exe, so run that directly on Windows.
+    """
+    if os.name != "nt" or not path.lower().endswith((".cmd", ".bat")):
+        return path
+    package = Path(path).parent / "node_modules" / "@openai" / "codex"
+    pattern = "node_modules/@openai/codex-win32-*/vendor/*/bin/codex.exe"
+    found = sorted(package.glob(pattern))
+    return str(found[0]) if found else path
 
 
 def _toml_array(items: list[str]) -> str:

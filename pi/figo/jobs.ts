@@ -4,7 +4,8 @@
 // figo/cli/output.py `show` writes), stderr figo's log, whose last line is the
 // job's progress.
 
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { spawn } from "cross-spawn";
 import { createInterface } from "node:readline";
 
 /** What a command showed (figo/cli/output.py). */

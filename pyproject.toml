@@ -146,6 +146,8 @@ banned-module-level-imports = [
 # Tests and one-off scripts run with their extras installed and print to the
 # terminal.
 "{tests,examples,preferences}/**" = ["TID253", "T20"]
+# The Windows bundle builder reports its steps to the build log.
+"packaging/**" = ["T20"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["figo"]
@@ -193,8 +195,9 @@ test = { cmd = "pytest tests/unit_tests $PARALLEL", help = "offline unit tests" 
 e2e = { cmd = "pytest tests/e2e_tests $PARALLEL", help = "pi and browser end-to-end tests" }
 core = { cmd = "pytest tests/unit_tests/figo/test_core_imports.py", help = "the core imports without the extras" }
 pi = { sequence = ["npm --prefix pi run check", "npm --prefix pi test"], default_item_type = "cmd", help = "the pi extension's typecheck and tests" }
+dsh = { sequence = ["npm --prefix dsh run check", "npm --prefix dsh test"], default_item_type = "cmd", help = "the DSH plugin's syntax check and tests" }
 hooks = { cmd = "pre-commit run --all-files", help = "every pre-commit hook on every file" }
-check = { sequence = ["lint", "typecheck", "core", "test", "e2e", "pi"], help = "everything CI runs" }
+check = { sequence = ["lint", "typecheck", "core", "test", "e2e", "pi", "dsh"], help = "everything CI runs" }
 
 [tool.poe.tasks.cov]
 help = "unit and end-to-end tests with line and branch coverage of figo/"

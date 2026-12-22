@@ -65,7 +65,7 @@ def test_records_end_when_pi_exits(tmp_path: Path) -> None:
 def test_pi_runs_the_extension_in_rpc_mode(isolated_home: Path) -> None:
     settings = Settings.load()
     argv = pi_argv(settings)
-    assert argv[:3] == ["pi", "--mode", "rpc"]
+    assert Path(argv[0]).name.startswith("pi") and argv[1:3] == ["--mode", "rpc"]
     assert ["-e", str(settings.extension)] == argv[
         argv.index("-e") : argv.index("-e") + 2
     ]

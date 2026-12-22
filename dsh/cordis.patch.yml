@@ -1,0 +1,8 @@
+# dsh-figo: figo's task and commands in DSH. It talks to the `figo` command
+# line over its JSON-lines bridge; set figoBin (or FIGO_BIN) when `figo` is not
+# on PATH.
+- insert:
+    - id: figo
+      name: dsh-figo
+      config:
+        figoBin: ''

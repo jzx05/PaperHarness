@@ -16,6 +16,7 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 
+from figo.planner.pi import pi_command
 from figo.web.settings import Settings
 
 #: Seconds pi gets to exit after its stdin closes, before it is killed.
@@ -32,7 +33,7 @@ def pi_argv(settings: Settings) -> list[str]:
     get figo's commands twice, and pi refuses to start on the conflict.
     """
     return [
-        "pi", "--mode", "rpc", "-ne", "-e", str(settings.extension),
+        *pi_command(), "--mode", "rpc", "-ne", "-e", str(settings.extension),
         "--session-dir", str(settings.sessions), "--approve",
     ]  # fmt: skip
 

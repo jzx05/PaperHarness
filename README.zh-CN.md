@@ -3,7 +3,7 @@
 [English](README.md) · **简体中文**
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-![Platform: Linux | macOS | Windows (WSL2)](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows%20%28WSL2%29-lightgrey.svg)
+![Platform: Linux | macOS | Windows](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
 [![项目主页](https://img.shields.io/badge/website-figo--site-orange.svg)](https://jzx05.github.io/figo-site/)
@@ -95,64 +95,73 @@ c2，我们选了 c3。
 
 ## 快速开始
 
-Figo 运行在 Linux 和 macOS（见 [docs/macos.md](docs/macos.md)）上；Windows 上通过 WSL2 运行（见 [docs/windows.md](docs/windows.md)）。真实运行需要你自己的密钥：图像模型和视觉模型写在
-`config.toml`，pi 的对话模型写在 `~/.pi/agent/models.json`。密钥不会进入
-仓库：从模板 `figo/config.example.toml` 和 `pi/models.example.json` 复制。
+第一次使用？[docs/getting-started.md](docs/getting-started.md)（英文）按步骤讲解在
+Linux 和 Windows 上从克隆代码到画出第一张图，以及如何用 pi、DSH、Codex 或
+WorkBuddy 作为 agent。Figo 支持 Linux、macOS（见 [docs/macos.md](docs/macos.md)）和
+Windows（原生或 WSL2，见 [docs/windows.md](docs/windows.md)）。
 
-默认由 pi 驱动。也可以用外部 agent CLI 来跑——Codex、DSH 或 WorkBuddy——加上 `--agent codex`（或在 `config.toml` 里设置 `[agent] backend`）；figo 会把工具以 MCP server 的形式提供给该 CLI。详见 [docs/agents.md](docs/agents.md)。
+只需要准备两样东西：
+
+- **一个图像模型的密钥**：`/figo-paper` 用它画蓝图。Gemini 的密钥（或中转站的密钥），
+  写进 `config.toml`。
+- **一个 agent**：默认是 pi。已有的订阅（ChatGPT 会员、GitHub Copilot 等）可以在
+  pi 里用 `/login` 登录使用，也可以用 API 密钥。也可以改用 Codex、DSH 或 WorkBuddy
+  来跑（`--agent codex`，见 [docs/agents.md](docs/agents.md)）。
+
+没有图像模型密钥？只用 agent 也能把图片转成可编辑 SVG（`/figo-edit`）和做海报
+（`/figo-poster`），见
+[用订阅代替 API 密钥](docs/getting-started.md#using-a-subscription-instead-of-api-keys)。
 
 ### 1. 不用 Docker
 
-需要 Python 3.12 或更新版本、[uv](https://docs.astral.sh/uv/)，以及运行 pi 的 Node。
+uv（[安装方法](https://docs.astral.sh/uv/)）会自动准备 Python 3.12 以上版本；pi 需要 Node。
 
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
 uv sync --frozen --all-extras
 .venv/bin/playwright install chromium       # 负责渲染和测量的浏览器
-cp figo/config.example.toml config.toml     # 填入图像模型和视觉模型的密钥
+cp figo/config.example.toml config.toml     # 然后填入 api_key
 .venv/bin/figo doctor                       # 检查所有前置条件并给出修复方法
 .venv/bin/figo library pull                 # 范例库、海报库和 devset，约 1.2 GB
 ```
 
-数据集是公开的。如果某个 hub 限制匿名下载，设置 `MODELSCOPE_API_TOKEN`
-（或配合 `--hub huggingface` 设置 `HF_TOKEN`）。
-
-大陆用户无法直接访问 Google 的 API，[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)
-（作者的推荐链接）。
-
-图像模型推荐用 `gemini-3-pro-image`（Nano Banana Pro）。`figo/config.example.toml` 里有全部字段。
+`config.toml` 起步只需要这几行，其余可选项在模板里有说明：
 
 ```toml
 [[image.models]]
-api = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta"  # 或中转站地址
-model = "gemini-3-pro-image"                # Nano Banana Pro
-size = "2K"
-api_key = ""                                # 你的密钥，或用 key_env = "变量名"
-
-[[image.models]]
-api = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta"  # 或中转站地址
-model = "gemini-nano-banana-3"              # Nano Banana 3
-size = "2K"
-api_key = ""
-enabled = false                             # 用 `figo image use gemini-nano-banana-3` 切换
+model = "gemini-3-pro-image"        # Nano Banana Pro，推荐的图像模型
+api_key = "你的密钥"
+# base_url = "https://中转站地址/v1beta"   # 只有用中转站时才需要
 ```
 
-`/figo-edit` 的 `[[edit.models]]` 也可以用同一个 `base_url` 和密钥。
+大陆用户无法直接访问 Google 的 API，可以用中转站
+（[在这里注册](https://omniakey.com/zh/register?aff=RruWpOdr)，作者的推荐链接），
+并填上它的 `base_url`。
 
-然后安装 pi 1.10.0，并用 `pi install ./pi` 注册扩展（见
-[docs/pi.md](docs/pi.md)）。`/figo-paper` 不再需要别的东西。
-
-SVG 中的公式需要 TeX；没有 TeX 时，图里的公式按纯文本写出：
+然后安装 pi、注册扩展，并给 pi 配一个对话模型：
 
 ```bash
-# Linux
-sudo apt install texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre fonts-texgyre-math
-# macOS
-brew install --cask mactex-no-gui font-liberation
-docker/formula-fonts.sh ~/texmf             # 另外三套公式字体，按 SHA-256 锁定
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0
+pi install ./pi
+pi                                          # 先 /login 登录，再输入：/figo-paper 2302.03004
 ```
+
+想在 DeepSeek Harness（DSH）里使用同一套命令，安装 `dsh/` 里的插件包并启动
+`dsh web`（见 [dsh/README.md](dsh/README.md)）：
+
+```bash
+./dsh/install.sh       # dsh plugin --profile web add ./dsh
+dsh web
+```
+
+可选：
+
+- **公式**：SVG 中的公式需要 TeX，没有时按纯文本写出。Linux：`sudo apt install
+  texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre fonts-texgyre-math`；
+  macOS：`brew install --cask mactex-no-gui font-liberation`；再运行
+  `docker/formula-fonts.sh ~/texmf` 安装另外三套公式字体。
+- 如果 `figo library pull` 被限流，设置 `MODELSCOPE_API_TOKEN`（或配合
+  `--hub huggingface` 设置 `HF_TOKEN`）。
 
 ### 2. 用 Docker
 
@@ -192,8 +201,8 @@ docker build --network host --build-arg HTTPS_PROXY=http://proxy:3128 \
 **配置**（一次）：
 
 ```bash
-cp figo/config.example.toml config.toml                     # 填入图像模型和评审模型的密钥
-mkdir -p ~/.pi/agent && cp -n pi/models.example.json ~/.pi/agent/models.json   # 填入 pi 对话模型的密钥
+cp figo/config.example.toml config.toml                     # 填入 api_key
+mkdir -p ~/.pi/agent && cp -n pi/models.example.json ~/.pi/agent/models.json   # 对话模型的密钥；或跳过，在 pi 里 /login
 docker/figo-docker pi install /work/pi                      # 注册 figo 扩展
 docker/figo-docker figo doctor                              # 每一行都应显示 ok
 docker/figo-docker figo library pull                        # 库和 devset，约 1.2 GB
@@ -263,6 +272,10 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 |---|---|
 | **可用** | `/figo-paper` 在 pi 和 `figo web` 中端到端可用：澄清问题 → 冻结的 spec → 图像模型候选和挑选 → 蓝图报告。`/figo-edit` 一轮轮修改图片，`/figo-edit <project>` 重建 SVG，运行五道门槛，导出 SVG、PDF、PNG 和 draw.io（[docs/edit.md](docs/edit.md)）。`/figo-poster` 从论文到通过硬门槛的单页 `poster.pdf`（[docs/poster.md](docs/poster.md)）。`figo web` 能列出、展示、开始和继续这三种任务 |
 | **已实现，待真实运行确认** | 编译器按蓝图的方式放置节点名称；精选图标库及其 `place-icons` skill |
+| **平台** | Linux、macOS 和 Windows：原生运行（见 [docs/windows.md](docs/windows.md)）或 WSL2。发布流程会构建 Windows 安装包（`Figo-Setup-<version>.exe`）和便携 zip |
+| **Agent 后端** | 默认 pi，也可通过 MCP 桥接外部 CLI：Codex、DSH、WorkBuddy（`--agent codex|dsh|workbuddy`，或 `config.toml` 的 `[agent] backend`；[docs/agents.md](docs/agents.md)） |
+| **DSH** | [dsh/](dsh/README.md) 中的 DSH 插件包在 DSH web 中提供 `/figo-paper`、`/figo-edit`、`/figo-poster`、figo 其他命令和 `figo_command` 工具，支持 Linux、macOS 和 Windows |
+| **Docker** | `Dockerfile` 构建 `blueprint` 和 `full` 镜像；`docker/figo-docker` 在检出目录里运行 figo；发布流程推送到 `ghcr.io` |
 
 ## PaperBanana-Bench
 
@@ -308,8 +321,9 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 | [docs/skills.md](docs/skills.md) | 产品内智能体读取的 skills |
 | [docs/retrieval.md](docs/retrieval.md) | 范例检索 |
 | [docs/library-contributing.md](docs/library-contributing.md) | 向库中添加自己的图和海报 |
+| [docs/getting-started.md](docs/getting-started.md) | 新手上手：在 Linux 或 Windows 上从克隆代码到第一张图，使用 pi、DSH、Codex 或 WorkBuddy |
 | [docs/macos.md](docs/macos.md) | 在 macOS 上运行 Figo |
-| [docs/windows.md](docs/windows.md) | 在 Windows 上通过 WSL2 运行 Figo |
+| [docs/windows.md](docs/windows.md) | 在 Windows 上运行 Figo（原生或 WSL2） |
 | [docs/fonts.md](docs/fonts.md) | 字体和公式 |
 | [docs/drawio.md](docs/drawio.md) | draw.io 导出及其检查 |
 

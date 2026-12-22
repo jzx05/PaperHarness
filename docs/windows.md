@@ -1,15 +1,46 @@
 # Running Figo on Windows
 
-Figo runs on Windows inside **WSL2** (Windows Subsystem for Linux): a real
-Linux system that Windows runs beside itself. Everything Figo needs, from
-pi to the browser that measures figures, runs there as it does on Linux,
-and you open `figo web` in your Windows browser. Figo does not run as a
-native Windows program.
+Figo runs natively on Windows 10 (version 2004 or later) and Windows 11:
+Python, the browser that measures figures, pi, DSH, Codex, and WorkBuddy all
+run there. Paths with non-ASCII characters, such as `科研项目`, work.
 
-You need Windows 10 version 2004 or later, or Windows 11, and about 10 GB
-of free disk for Linux, Figo, and the libraries.
+**Setting up a new machine:** follow [getting-started.md](getting-started.md),
+which gives every step in PowerShell and sets up each agent. This page holds
+what is particular to Windows, and the WSL2 alternative.
 
-## 1. Install WSL2 and Ubuntu
+## What differs on Windows
+
+- Figo's commands are in `.venv\Scripts\` (`figo.exe`, `playwright.exe`);
+  activate the environment with `.venv\Scripts\Activate.ps1`.
+- In pi, and in DSH phases that allow a shell, the agent's shell is
+  PowerShell.
+- External agents' MCP bridge uses a loopback TCP port (`127.0.0.1`, guarded
+  by a per-run token) instead of a unix socket.
+- npm installs CLIs as `.cmd` launchers. Figo finds them on `PATH`; for Codex
+  it runs the `codex.exe` inside the npm package directly, because `cmd.exe`
+  would strip the quotes from Figo's MCP settings.
+- DSH installs plugins with pnpm. Install it with `npm install -g pnpm`:
+  `corepack enable pnpm` needs administrator rights when Node is under
+  `Program Files`.
+- `pi install ./pi` records the checkout in
+  `%USERPROFILE%\.pi\agent\settings.json`; the DSH plugin finds
+  `.venv\Scripts\figo.exe` by itself (`FIGO_BIN` overrides it).
+
+## Formulas and the exemplar library
+
+- **Formulas** are typeset with XeLaTeX and dvisvgm. Install
+  [TeX Live](https://tug.org/texlive/) for Windows and figo finds them on
+  `PATH`; without them formulas are skipped and the report says so.
+- **The exemplar library** is not in the repository: `figo library pull`
+  fetches it. If a hub rate-limits anonymous downloads, set
+  `MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
+
+## Running inside WSL2
+
+Figo also runs inside **WSL2** (Windows Subsystem for Linux): a real Linux
+system that Windows runs beside itself. You need Windows 10 version 2004 or
+later, or Windows 11, and about 10 GB of free disk for Linux, Figo, and the
+libraries.
 
 In **PowerShell, run as administrator**:
 
@@ -26,78 +57,30 @@ wsl -l -v          # the VERSION column should say 2
 ```
 
 From now on, every command runs in the **Ubuntu terminal** (Start menu →
-Ubuntu, or `wsl` in PowerShell), not in PowerShell.
-
-## 2. Keep your work in Linux
-
-Clone Figo into your Linux home, `~`, not under `/mnt/c/...`. Files on the
-Windows drive are reached through a bridge that is many times slower and
-does not watch for changes, so packs, the libraries, and the browser's
-measuring all slow down there.
-
-```bash
-cd ~
-```
-
-To see your Linux files from Windows, open `\\wsl$\Ubuntu-24.04\home\<you>`
-in Explorer, or run `explorer.exe .` in the Ubuntu terminal. Paths with
-non-ASCII characters, such as `科研项目`, work.
-
-## 3. Choose how to run Figo
-
-Both ways from the [README's quick start](../README.md#quick-start) work
-inside Ubuntu.
-
-### Without Docker
-
-Install the tools the quick start expects, then follow its steps
-"1. Without Docker" in the Ubuntu terminal:
-
-```bash
-sudo apt update && sudo apt install -y git curl build-essential
-curl -LsSf https://astral.sh/uv/install.sh | sh                  # uv, then open a new terminal
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -  # Node.js 22 for pi
-sudo apt install -y nodejs
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0   # the pi version Figo is tested with
-```
-
-Chromium needs a few Linux libraries that a fresh Ubuntu lacks; install them
-once after `uv sync`:
+Ubuntu, or `wsl` in PowerShell), not in PowerShell. Clone Figo into your
+Linux home, `~`, not under `/mnt/c/...` (the Windows drive bridge is slow and
+does not watch for changes), and follow the
+[README's quick start](../README.md#quick-start) there. After `uv sync`
+install Chromium's Linux libraries:
 
 ```bash
 sudo .venv/bin/playwright install-deps chromium
 ```
 
-### With Docker
-
-Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-on Windows, and in its settings turn on **Use the WSL 2 based engine** and,
-under **Resources → WSL integration**, your Ubuntu distribution. `docker`
-then works in the Ubuntu terminal, and you follow "2. With Docker" there.
-The `docker/figo-docker` script is a Linux shell script: run it from Ubuntu,
-not from PowerShell.
-
-## 4. Open figo web in your Windows browser
-
-`figo web` prints a URL such as `http://127.0.0.1:3090/?token=...`. WSL2
-forwards `127.0.0.1` from Windows into Linux, so open that URL in Edge or
-Chrome on Windows as it is.
-
-If the page does not load, WSL's networking may be set to not forward
-`localhost`. Find Linux's address with `hostname -I` and start the server on
-it, `figo web --host 0.0.0.0`, then open
-`http://<that address>:3090/?token=...`. Anyone on your network who has the
-token could then reach the page; prefer the forwarded `127.0.0.1`.
-
-When pi runs in Windows Terminal, figo's notifications ("your turn", "run
-finished") appear as Windows toasts.
+WSL2 forwards `127.0.0.1` into Windows, so a `figo web` URL opens in Edge or
+Chrome on Windows as it is. If not, start it with `--host 0.0.0.0` and use
+the address from `hostname -I`. The Docker way (`docker/figo-docker`) is a
+Linux shell script: run it from Ubuntu, not PowerShell.
 
 ## Troubleshooting
 
 | What you see | What to do |
 |---|---|
-| `wsl --install` says the feature is unavailable | Turn on virtualization in the BIOS/UEFI, then **Virtual Machine Platform** and **Windows Subsystem for Linux** in *Turn Windows features on or off* |
-| `figo doctor` says the browser is missing or will not start | `sudo .venv/bin/playwright install-deps chromium`, then `.venv/bin/playwright install chromium` |
-| Everything is very slow | The checkout is under `/mnt/c/`; clone it again under `~` |
+| `pi` is not recognized in PowerShell | Open a new terminal after `npm install -g`; check `pi --version` |
+| `figo doctor` says pi is not installed | Install pi as above, or set `FIGO_PI` to the `pi.cmd` path |
+| `figo doctor` says the browser is missing or will not start | `.venv\Scripts\playwright install chromium`, then run doctor again |
+| `dsh web`: `EADDRINUSE ... 127.0.0.1:3080` | A DSH web inside WSL holds the port through `wslrelay.exe`; stop it, or run `dsh web --port 3090` |
+| `corepack enable pnpm` fails with `EPERM` | Use `npm install -g pnpm` instead |
+| Everything is very slow (WSL) | The checkout is under `/mnt/c/`; clone it again under `~` |
 | WSL uses too much memory | Limit it in `%UserProfile%\.wslconfig` (`[wsl2]` then `memory=8GB`) and run `wsl --shutdown` |
 | `docker` is not found in Ubuntu | Turn on WSL integration for your distribution in Docker Desktop |

@@ -4,9 +4,11 @@ name: Release
 # version's section of CHANGELOG.md as its notes; GitHub attaches the source
 # archives. Then both Docker targets are pushed to GitHub's container
 # registry: ghcr.io/<owner>/figo:X.Y.Z and :latest (blueprint),
-# :X.Y.Z-full and :latest-full (full). Figo runs from a checkout (its fonts,
-# draw.io viewer, and pi extension sit beside the package), so no wheel is
-# attached. The tag must match figo.__version__.
+# :X.Y.Z-full and :latest-full (full), and the Windows bundle is built on
+# windows-latest: Figo-Setup-<version>.exe (Inno Setup, per user) and
+# figo-<version>-windows-x64.zip are attached to the release. Figo runs from a
+# checkout (its fonts, draw.io viewer, and pi extension sit beside the
+# package), so no wheel is attached. The tag must match figo.__version__.
 #
 #   (bump __version__ in figo/__init__.py, move CHANGELOG's Unreleased items under
 #   the new version, commit)
@@ -97,3 +99,37 @@ jobs:
           cache-from: |
             type=gha,scope=blueprint
             type=gha,scope=full
+
+  windows:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # attach the installer and the zip to the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build the bundle, the zip, and the installer
+        run: python packaging/windows/build.py
+      - name: Smoke-test the built bundle
+        shell: pwsh
+        run: |
+          $payload = (Get-ChildItem dist/windows -Directory -Filter 'figo-*-windows-x64')[0].FullName
+          $env:FIGO_HOME = "$payload\data"
+          $env:FIGO_CHECKOUT = $payload
+          $env:FIGO_BIN = "$payload\bin\figo.cmd"
+          $env:FIGO_PI = "$payload\bin\pi.cmd"
+          $env:PI_CODING_AGENT_DIR = "$payload\pi-agent"
+          $env:PLAYWRIGHT_BROWSERS_PATH = "$payload\browsers"
+          $env:Path = "$payload\bin;$env:Path"
+          $null = & "$payload\bin\figo.cmd" --help
+          $null = & "$payload\bin\figo.cmd" doctor --json
+          & "$payload\bin\pi.cmd" --version
+      - name: Upload the installer and the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$env:GITHUB_REF_NAME" (Get-ChildItem dist/windows/Figo-Setup-*.exe, dist/windows/figo-*-windows-x64.zip).FullName --clobber

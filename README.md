@@ -3,7 +3,7 @@
 **English** · [简体中文](README.zh-CN.md)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-![Platform: Linux | macOS | Windows (WSL2)](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows%20%28WSL2%29-lightgrey.svg)
+![Platform: Linux | macOS | Windows](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
 [![Website](https://img.shields.io/badge/website-figo--site-orange.svg)](https://jzx05.github.io/figo-site/)
@@ -107,73 +107,78 @@ Principles:
 
 ## Quick start
 
-Figo runs on Linux, on macOS ([docs/macos.md](docs/macos.md)), and on
-Windows inside WSL2 ([docs/windows.md](docs/windows.md)). A real run needs
-your own keys for an
-image model and a vision model in `config.toml`, and for pi's chat model in
-`~/.pi/agent/models.json`. Keys never enter the repository: copy the
-templates `figo/config.example.toml` and `pi/models.example.json`.
+New to Figo? [docs/getting-started.md](docs/getting-started.md) walks through
+every step on Linux and Windows, from a fresh clone to a first figure, with
+pi, DSH, Codex, or WorkBuddy as the agent. Figo runs on Linux, macOS
+([docs/macos.md](docs/macos.md)), and Windows, natively or inside WSL2
+([docs/windows.md](docs/windows.md)).
 
-pi is the default agent. A run can also be driven by an external agent CLI
-instead — Codex, DSH, or WorkBuddy — with `--agent codex` (or `[agent] backend`
-in `config.toml`); figo serves its tools to the CLI as an MCP server. See
-[docs/agents.md](docs/agents.md).
+You need two things:
+
+- **An image model key** for `/figo-paper`'s blueprints: a Gemini key (or a
+  relay's), written into `config.toml`.
+- **An agent**: pi by default. A subscription you already pay for (ChatGPT,
+  GitHub Copilot, ...) works through pi's `/login`; an API key works too.
+  Codex, DSH, and WorkBuddy can drive a run instead (`--agent codex`; see
+  [docs/agents.md](docs/agents.md)).
+
+No image key? Converting an image to SVG (`/figo-edit`) and `/figo-poster`
+run with the agent alone; see
+[Using a subscription](docs/getting-started.md#using-a-subscription-instead-of-api-keys).
 
 ### 1. Without Docker
 
-Python 3.12 or newer, [uv](https://docs.astral.sh/uv/), and Node for pi.
+Python 3.12 or newer comes with [uv](https://docs.astral.sh/uv/); pi needs
+Node.
 
 ```bash
 git clone https://github.com/jzx05/PaperHarness.git && cd PaperHarness
 uv sync --frozen --all-extras
 .venv/bin/playwright install chromium       # the browser that renders and measures
-cp figo/config.example.toml config.toml     # your image-model and vision-model keys
+cp figo/config.example.toml config.toml     # then fill in api_key
 .venv/bin/figo doctor                       # checks every prerequisite and prints fixes
 .venv/bin/figo library pull                 # the libraries and the devset, about 1.2 GB
 ```
 
-The libraries' dataset is public. If a hub rate-limits anonymous downloads,
-set `MODELSCOPE_API_TOKEN` (or `HF_TOKEN` with `--hub huggingface`).
-
-In mainland China, where Google's API is not reachable directly,
-[register here](https://omniakey.com/zh/register?aff=RruWpOdr) (a referral
-link of the author's).
-
-For the image model, use `gemini-3-pro-image` (Nano Banana Pro); it is the one we
-recommend. `figo/config.example.toml` has the full set of fields.
+`config.toml` needs only this to start; the template explains the optional
+rest:
 
 ```toml
 [[image.models]]
-api = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta"  # or your relay's
-model = "gemini-3-pro-image"                # Nano Banana Pro
-size = "2K"
-api_key = ""                                # your key, or key_env = "NAME"
-
-[[image.models]]
-api = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta"  # or your relay's
-model = "gemini-nano-banana-3"              # Nano Banana 3
-size = "2K"
-api_key = ""
-enabled = false                             # `figo image use gemini-nano-banana-3` switches
+model = "gemini-3-pro-image"        # Nano Banana Pro, the recommended image model
+api_key = "your key"
+# base_url = "https://your-relay.example/v1beta"   # only through a relay
 ```
 
-The same `base_url` and key serve `[[edit.models]]` for `/figo-edit`.
+In mainland China, where Google's API is not reachable directly, use a relay
+([register here](https://omniakey.com/zh/register?aff=RruWpOdr), a referral
+link of the author's) and set its `base_url`.
 
-Then install pi 1.10.0 and register the extension with `pi install ./pi`
-(see [docs/pi.md](docs/pi.md)). `/figo-paper` needs nothing more.
-
-Formulas in the SVG need TeX; without it a figure just writes them as
-plain text:
+Then install pi and register the extension, and give pi a chat model:
 
 ```bash
-# Linux
-sudo apt install texlive-xetex dvisvgm fonts-liberation tex-gyre fonts-texgyre fonts-texgyre-math
-# macOS
-brew install --cask mactex-no-gui font-liberation
-docker/formula-fonts.sh ~/texmf             # three more formula font sets, pinned by SHA-256
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0
+pi install ./pi
+pi                                          # /login to sign in, then: /figo-paper 2302.03004
 ```
+
+To use the same commands in DeepSeek Harness (DSH), install the plugin bundle
+from `dsh/` and start `dsh web` (see [dsh/README.md](dsh/README.md)):
+
+```bash
+./dsh/install.sh       # dsh plugin --profile web add ./dsh
+dsh web
+```
+
+Optional extras:
+
+- **Formulas** in the SVG need TeX; without it a figure writes them as plain
+  text. Linux: `sudo apt install texlive-xetex dvisvgm fonts-liberation
+  tex-gyre fonts-texgyre fonts-texgyre-math`; macOS: `brew install --cask
+  mactex-no-gui font-liberation`; then `docker/formula-fonts.sh ~/texmf` for
+  three more formula font sets.
+- If a hub rate-limits `figo library pull`, set `MODELSCOPE_API_TOKEN` (or
+  `HF_TOKEN` with `--hub huggingface`).
 
 ### 2. With Docker
 
@@ -215,8 +220,8 @@ Sizes are on disk once pulled; the download is compressed and smaller. The
 **Set it up** (once):
 
 ```bash
-cp figo/config.example.toml config.toml                     # fill in the image-model and judge keys
-mkdir -p ~/.pi/agent && cp -n pi/models.example.json ~/.pi/agent/models.json   # fill in pi's chat-model key
+cp figo/config.example.toml config.toml                     # fill in api_key
+mkdir -p ~/.pi/agent && cp -n pi/models.example.json ~/.pi/agent/models.json   # a chat-model key, or skip it and /login in pi
 docker/figo-docker pi install /work/pi                      # register the figo extension
 docker/figo-docker figo doctor                              # every row should say ok
 docker/figo-docker figo library pull                        # libraries and devset, about 1.2 GB
@@ -296,6 +301,10 @@ pack's candidates, sessions, files and report are on the right. See
 |---|---|
 | **Works** | `/figo-paper` in pi and in `figo web`, end to end: clarifying questions → frozen spec → image-model candidates and the pick → blueprint report. `/figo-edit` revises an image round by round, and `/figo-edit <project>` rebuilds the SVG, runs the five gates, and exports SVG, PDF, PNG, and draw.io ([docs/edit.md](docs/edit.md)). `/figo-poster` from paper to a gated one-page `poster.pdf` ([docs/poster.md](docs/poster.md)). `figo web` lists, shows, starts, and continues all three |
 | **Built, awaiting a confirmed real run** | The compiler placing node names as the blueprint does; the curated icon library and its `place-icons` skill |
+| **Platforms** | Linux, macOS, and Windows: natively (see [docs/windows.md](docs/windows.md)) or inside WSL2. The release workflow builds a Windows installer (`Figo-Setup-<version>.exe`) and a portable zip |
+| **Agent backends** | pi (default), and external CLIs over an MCP bridge: Codex, DSH, and WorkBuddy (`--agent codex|dsh|workbuddy`, or `[agent] backend` in `config.toml`; [docs/agents.md](docs/agents.md)) |
+| **DSH** | A DSH plugin bundle in [dsh/](dsh/README.md) runs `/figo-paper`, `/figo-edit`, `/figo-poster`, figo's other commands, and the `figo_command` tool in DSH web, on Linux, macOS, and Windows |
+| **Docker** | `Dockerfile` builds `blueprint` and `full` images; `docker/figo-docker` runs figo in the checkout; releases push them to `ghcr.io` |
 
 ## PaperBanana-Bench
 
@@ -329,6 +338,7 @@ Baselines are author-reported; sample and run settings differ, so compare magnit
 
 | Document | What it covers |
 |---|---|
+| [docs/getting-started.md](docs/getting-started.md) | From a fresh clone to a first figure on Linux or Windows, with pi, DSH, Codex, or WorkBuddy |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the pieces fit together |
 | [docs/design.md](docs/design.md) | Every design decision and why |
 | [docs/extending.md](docs/extending.md) | How to add a check, tool, model, font, task, backend, command, or skill |
@@ -342,7 +352,7 @@ Baselines are author-reported; sample and run settings differ, so compare magnit
 | [docs/retrieval.md](docs/retrieval.md) | Exemplar retrieval |
 | [docs/library-contributing.md](docs/library-contributing.md) | Adding your own figures and posters to the libraries |
 | [docs/macos.md](docs/macos.md) | Running Figo on macOS |
-| [docs/windows.md](docs/windows.md) | Running Figo on Windows, inside WSL2 |
+| [docs/windows.md](docs/windows.md) | Running Figo on Windows, natively or inside WSL2 |
 | [docs/fonts.md](docs/fonts.md) | Fonts and formulas |
 | [docs/drawio.md](docs/drawio.md) | The draw.io export and its check |
 

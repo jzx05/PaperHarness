@@ -40,6 +40,8 @@ def tex_install_hint() -> str:
     """How to install XeLaTeX and dvisvgm on this platform, for error messages."""
     if sys.platform == "darwin":
         return "brew install --cask mactex-no-gui"
+    if sys.platform == "win32":
+        return "install TeX Live (https://tug.org/texlive/), which brings xelatex and dvisvgm"
     return "apt install texlive-xetex dvisvgm"
 
 

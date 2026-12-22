@@ -24,6 +24,7 @@ its dependencies and works offline.
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import socket
 import sys
@@ -46,12 +47,19 @@ PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 LATEST_PROTOCOL = PROTOCOL_VERSIONS[0]
 
 
+def _use_tcp() -> bool:
+    """Windows listens on loopback TCP; everywhere else a unix socket."""
+    return os.name == "nt"
+
+
 class McpBridge:
     """Serves one toolkit to ``figo mcp serve`` children for one agent session.
 
-    Bind the socket under the run directory (mode 0600), start the listener in
-    a thread, and give :meth:`command` to the agent CLI as its stdio MCP
-    server. Leaving the context stops the listener and removes the socket.
+    On Linux and macOS the listener is a unix socket under the run directory
+    (mode 0600); on Windows it is a loopback TCP port, because AF_UNIX paths
+    are limited to 108 characters there and may be blocked by policy. Either
+    way the token is checked on every call. :meth:`command` is the agent
+    CLI's stdio MCP server argv; leaving the context stops the listener.
     """
 
     def __init__(self, toolkit: Toolkit, run_dir: Path) -> None:
@@ -61,19 +69,29 @@ class McpBridge:
         self.tools_path = run_dir / "mcp_tools.json"
         self._token = secrets.token_urlsafe(24)
         self._server: socket.socket | None = None
+        self._address: tuple[str, int] | None = None
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
 
+    @property
+    def endpoint(self) -> Path | tuple[str, int]:
+        """Where the bridge listens while serving: a TCP address on Windows,
+        the unix socket path elsewhere."""
+        return self._address if self._address is not None else self.socket_path
+
     def command(self) -> list[str]:
         """The argv of the MCP server the agent CLI starts (figo's own Python)."""
+        if self._address is not None:
+            endpoint = ["--host", self._address[0], "--port", str(self._address[1])]
+        else:
+            endpoint = ["--socket", str(self.socket_path)]
         return [
             sys.executable,
             "-m",
             "figo",
             "mcp",
             "serve",
-            "--socket",
-            str(self.socket_path),
+            *endpoint,
             "--token",
             self._token,
             "--tools",
@@ -94,11 +112,16 @@ class McpBridge:
         self.tools_path.write_text(
             json.dumps(tools, ensure_ascii=False), encoding="utf-8"
         )
-        if self.socket_path.exists():
-            self.socket_path.unlink()
-        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        server.bind(str(self.socket_path))
-        Path(self.socket_path).chmod(0o600)
+        if _use_tcp():
+            server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            server.bind(("127.0.0.1", 0))
+            self._address = server.getsockname()[:2]
+        else:
+            if self.socket_path.exists():
+                self.socket_path.unlink()
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(self.socket_path))
+            self.socket_path.chmod(0o600)
         server.listen(8)
         server.settimeout(0.2)
         self._server = server
@@ -113,7 +136,8 @@ class McpBridge:
             for thread in self._threads:
                 thread.join(timeout=5)
             server.close()
-            if self.socket_path.exists():
+            self._address = None
+            if not _use_tcp() and self.socket_path.exists():
                 self.socket_path.unlink()
 
     def _accept(self) -> None:
@@ -154,14 +178,23 @@ class McpBridge:
         return {"content": content_blocks(result), "is_error": result.is_error}
 
 
+Endpoint = Path | tuple[str, int]
+
+
 def call_bridge(
-    socket_path: Path, token: str, name: str, arguments: dict[str, Any]
+    endpoint: Endpoint, token: str, name: str, arguments: dict[str, Any]
 ) -> dict[str, Any]:
     """One ``tools/call`` forwarded to the figo process; the MCP result."""
     request = {"token": token, "name": name, "arguments": arguments}
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+    if isinstance(endpoint, tuple):
+        family = socket.AF_INET
+        target: str | tuple[str, int] = endpoint
+    else:
+        family = socket.AF_UNIX
+        target = str(endpoint)
+    with socket.socket(family, socket.SOCK_STREAM) as client:
         client.settimeout(600)
-        client.connect(str(socket_path))
+        client.connect(target)
         client.sendall((json.dumps(request, ensure_ascii=False) + "\n").encode())
         with client.makefile("r", encoding="utf-8") as reader:
             reply = json.loads(reader.readline())
@@ -175,13 +208,22 @@ def call_bridge(
     return {"content": reply["content"], "isError": bool(reply.get("is_error"))}
 
 
-def serve(socket_path: Path, token: str, tools_path: Path) -> int:
+def serve(
+    token: str,
+    tools_path: Path,
+    socket_path: Path | None = None,
+    host: str | None = None,
+    port: int | None = None,
+) -> int:
     """The MCP stdio server process: the agent CLI's ``tools`` server.
 
     Reads JSON-RPC messages from stdin and writes answers to stdout, one JSON
     object per line. Nothing else may be written to stdout in this process.
     """
     tools = json.loads(tools_path.read_text(encoding="utf-8"))
+    endpoint: Endpoint = (
+        (host or "127.0.0.1", int(port)) if port is not None else Path(str(socket_path))
+    )
     for line in sys.stdin:
         if not line.strip():
             continue
@@ -197,7 +239,7 @@ def serve(socket_path: Path, token: str, tools_path: Path) -> int:
             continue  # a notification (``notifications/initialized``, ...)
         try:
             result = _handle(
-                method, message.get("params") or {}, tools, socket_path, token
+                method, message.get("params") or {}, tools, endpoint, token
             )
             reply: dict[str, Any] = {
                 "jsonrpc": "2.0",
@@ -229,7 +271,7 @@ def _handle(
     method: str,
     params: dict[str, Any],
     tools: list[dict[str, Any]],
-    socket_path: Path,
+    endpoint: Endpoint,
     token: str,
 ) -> dict[str, Any]:
     if method == "initialize":
@@ -246,7 +288,7 @@ def _handle(
         return {"tools": tools}
     if method == "tools/call":
         return call_bridge(
-            socket_path,
+            endpoint,
             token,
             str(params.get("name", "")),
             params.get("arguments") or {},

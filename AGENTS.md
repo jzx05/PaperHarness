@@ -43,6 +43,9 @@ disagreements with documentation instead of assuming either is correct.
   `/figo-paper` runs the pipeline in a pi session with figo as its child process
   (`figo/planner/pi.py`); `/figo-<group>` and the chat model's `figo_command`
   tool run figo's other commands from its catalog. See `docs/pi.md`.
+- `dsh/`: the DeepSeek Harness plugin bundle (`dsh-figo`, plain ESM, no build):
+  the same commands, `figo_command` tool, and task phases over the same
+  JSON-lines bridge, loaded by DSH as a bundle patch (`dsh/README.md`).
 - `figo/web/`: `figo web`, the browser front end: a local server that runs
   `pi --mode rpc` with the extension and relays it to a page (`static/`,
   no build step). It holds no pipeline logic. See `docs/web.md`.

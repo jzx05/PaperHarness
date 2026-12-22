@@ -11,8 +11,12 @@ from pathlib import Path
 from typing import Any
 
 #: The source checkout this package runs from (an editable install); under a
-#: normal install this is ``site-packages``, which holds no data.
-CHECKOUT = Path(__file__).resolve().parents[2]
+#: normal install this is ``site-packages``, which holds no data. The Windows
+#: bundle sets ``FIGO_CHECKOUT`` to the folder that holds its ``pi/``
+#: extension, which then plays the checkout's part for ``figo web`` and doctor.
+CHECKOUT = Path(
+    os.environ.get("FIGO_CHECKOUT") or Path(__file__).resolve().parents[2]
+).resolve()
 #: Whether the package sits in a source tree (``figo/`` and ``pyproject.toml``
 #: side by side) rather than in a site-packages directory.
 IN_CHECKOUT = (CHECKOUT / "pyproject.toml").is_file() and (CHECKOUT / "figo").is_dir()

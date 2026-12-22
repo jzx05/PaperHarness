@@ -36,6 +36,7 @@ import base64
 import itertools
 import json
 import os
+import shutil
 import sys
 import threading
 from collections.abc import Callable, Iterator, Mapping
@@ -163,6 +164,17 @@ class Bridge:
             self._send(reply)
 
 
+def pi_command() -> list[str]:
+    """The argv prefix that runs pi: ``FIGO_PI`` (the Windows bundle sets it),
+    else ``pi`` on PATH. A Windows ``.cmd`` launcher runs directly: the OS
+    starts batch files in a shell, and quoting through cmd.exe /c would break
+    paths with spaces."""
+    chosen = os.environ.get("FIGO_PI") or shutil.which("pi")
+    if not chosen:
+        raise RuntimeError("pi is not on PATH: install the version docs/pi.md names")
+    return [chosen]
+
+
 _bridge: Bridge | None = None
 
 
@@ -175,7 +187,8 @@ def connect() -> Bridge:
     global _bridge
     if _bridge is None:
         sys.stdout.flush()
-        protocol = os.fdopen(os.dup(1), "w", encoding="utf-8")
+        # LF only: on Windows text mode would turn each line's end into CRLF.
+        protocol = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n")
         os.dup2(2, 1)
         _bridge = Bridge(sys.stdin, protocol)
     return _bridge

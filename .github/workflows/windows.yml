@@ -1,0 +1,63 @@
+name: Windows
+
+# The Windows adapter: figo, its pi extension, and pi's end-to-end test run on
+# a native Windows runner, so the platform stays supported between releases.
+# Nothing reaches a paid service: pi's end-to-end test uses the scripted model
+# in tests/fixtures/pi_scripted_model.ts.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.0"
+  NODE_VERSION: "24"
+
+jobs:
+  windows:
+    name: Windows tests
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: pi/package-lock.json
+      - name: Install figo with every extra
+        run: uv sync --frozen --all-extras
+      - name: Install Playwright's Chromium
+        run: uv run --no-sync playwright install chromium
+      - name: Install pi for the extension's end-to-end tests
+        shell: pwsh
+        run: |
+          npm ci --prefix pi
+          Add-Content -Path $env:GITHUB_PATH -Value "$GITHUB_WORKSPACE/pi/node_modules/.bin"
+      - name: Unit tests (planner, CLI, web)
+        run: uv run --no-sync pytest tests/unit_tests/figo/planner tests/unit_tests/figo/cli tests/unit_tests/figo/web -q
+      - name: pi extension
+        working-directory: pi
+        run: |
+          npm run check
+          npm test
+      - name: pi end-to-end on Windows
+        run: uv run --no-sync pytest tests/e2e_tests/test_pi_extension.py -q
+      - name: DSH plugin
+        working-directory: dsh
+        run: |
+          npm run check
+          npm test

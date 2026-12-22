@@ -459,7 +459,9 @@ export class FigureTask {
 			...request.tools.map((tool) => tool.name),
 			...READ_TOOLS,
 			...WRITE_TOOLS,
-			...(request.allow_bash ? ["bash"] : []),
+			// pi's shell tool is named for the platform: PowerShell on Windows,
+			// bash elsewhere (bash there needs Git Bash).
+			...(request.allow_bash ? [process.platform === "win32" ? "powershell" : "bash"] : []),
 			...mcpTools,
 		]);
 		const current = (this.phase = new Phase(request));

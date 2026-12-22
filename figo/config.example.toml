@@ -1,62 +1,70 @@
-# figo configuration: copy to config.toml (git ignores it) and fill in your keys.
-# Every key below is optional unless marked required. See docs/design.md §16.
+# Figo's settings. Copy this file to config.toml (git ignores it).
+#
+# To start, fill in one thing: api_key below. That is all /figo-paper needs.
+#   - Through a relay (for example where Google is not reachable): also
+#     uncomment base_url and set it to the relay's address.
+#   - With no key at all, converting an image to SVG (/figo-edit) and
+#     /figo-poster still run; the agent can be a subscription (see
+#     docs/getting-started.md).
+
+[[image.models]]
+model = "gemini-3-pro-image"              # Nano Banana Pro, the recommended image model
+api_key = ""                              # your key; or key_env = "NAME" to read it from the environment
+# base_url = "https://your-relay.example/v1beta"
+
+
+# ----------------------------------------------------------------------------
+# Everything below is optional: the values shown work as they are.
+# ----------------------------------------------------------------------------
 
 [image]
-# Layout directions each image model draws; candidates = models x directions (at most 6).
-directions = 4
-# The figure's width/height, e.g. "16:9"; without it you are asked.
-aspect = "16:9"
-# Ratios you may choose from; a Gemini model limits these to its own tiers.
-# aspects = ["1:1", "4:3", "16:9", "21:9"]
+directions = 4                            # blueprint candidates per image model (at most 6 in all)
+aspect = "16:9"                           # the figure's width/height; remove it to be asked each run
 
-# One table per image model (required: at least one). Two are set up: Nano
-# Banana Pro draws by default; Nano Banana 3 waits with enabled = false.
-# `figo image use <model>` (pi: /figo-Imager use) switches. Both together
-# draw twice the candidates, so they need directions = 3 or fewer.
-[[image.models]]
-api = "gemini"                            # "gemini" (the default) or "openai" (gpt-image)
-base_url = "https://generativelanguage.googleapis.com/v1beta"
-model = "gemini-3-pro-image"              # Nano Banana Pro
-size = "2K"                               # 1K, 2K, or 4K
-api_key = ""                              # or key_env = "NAME" to read it from the environment
+# Another image model, kept switched off; `figo image use <model>` switches.
+# Both on draw twice the candidates, so set directions = 3 or fewer.
+# [[image.models]]
+# model = "gemini-nano-banana-3"          # Nano Banana 3
+# api_key = ""
+# enabled = false
 
-[[image.models]]
-api = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta"
-model = "gemini-nano-banana-3"            # Nano Banana 3
-size = "2K"
-api_key = ""
-enabled = false                           # kept, draws nothing until `figo image use` picks it
+# gpt-image instead of Gemini:
+# [[image.models]]
+# api = "openai"
+# model = "gpt-image-2"
+# api_key = ""
 
-# Fallback endpoints, tried in order when a model's own requests fail (HTTP 429,
-# a timeout, a relay down). Name only what differs, usually the relay and its
-# key; api, model, size, and quality come from the first model.
+# Every image-model table also takes: api ("gemini", the default, or
+# "openai"), base_url (default: the API's own service), size ("1K", "2K" (the
+# default), or "4K"), and enabled.
+
+# Fallback endpoints, tried in order when the model's own requests fail (HTTP
+# 429, a timeout, a relay down). Name only what differs, usually the relay and
+# its key; the rest comes from the first model.
 # [[image.fallbacks]]
 # base_url = "https://another-relay.example/v1beta"
 # api_key = ""
 
-# The image models of /figo-edit (docs/edit.md): gpt-image (api = "openai", the
-# default here) or Gemini (api = "gemini"); only the regions of the plan you
-# confirm are pasted back. `figo editer use` (pi: /figo-Editer use) switches.
-#[[edit.models]]
-#base_url = "https://api.openai.com/v1"
-#model = "gpt-image-2"
-#api_key = "..."
+# The image models that revise an image, round by round, in /figo-edit
+# (docs/edit.md). gpt-image is the default api here. Converting an image to SVG
+# needs none. `figo editer use` switches.
+# [[edit.models]]
+# model = "gpt-image-2"
+# api_key = ""
 
-[agent]
-# The agent that drives figo's sessions: "pi" (the default; pi runs figo as
-# its extension), or an external CLI with figo's tools as an MCP server:
-# "codex" (codex exec), "dsh" (dsh --profile headless), or "workbuddy"
-# (CodeBuddy). `figo new --agent codex ...` or FIGO_AGENT picks one for a run.
+# The agent that drives figo's sessions: "pi" (the default), or an external
+# CLI that gets figo's tools over MCP: "codex", "dsh", or "workbuddy".
+# `--agent codex` or FIGO_AGENT picks one for a run.
+# [agent]
 # backend = "pi"
 
-[font]
 # The font set for formulas; tex-gyre-termes matches the figure's text face.
-set = "tex-gyre-termes"
+# [font]
+# set = "tex-gyre-termes"
 
-# The judge (`figo/judge.py`; `figo library label` / `analyze`, `poster label` /
-# `analyze`, `figo doctor`): a model from another vendor than the image model,
-# with a key of its own.
+# The judge: only `figo library label` / `analyze` (and the poster library's)
+# use it, to grow the libraries. A model from another vendor than the image
+# model, with a key of its own.
 # [[judges]]
 # api = "openai"                          # OpenAI-compatible /chat/completions, or "gemini"
 # base_url = "https://api.openai.com/v1"

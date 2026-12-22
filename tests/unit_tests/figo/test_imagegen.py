@@ -248,6 +248,15 @@ def test_settings_list_the_models_and_refuse_what_cannot_run() -> None:
     )
     with pytest.raises(ValueError, match="no image model"):
         ImageSettings.from_config({}, environ={})
+    # A model and a key are enough: the endpoint defaults to the API's own.
+    bare = {"image": {"models": [{"model": "b", "api_key": "k"}]}}
+    assert ImageSettings.from_config(bare, environ={}).models[0].base_url == (
+        "https://generativelanguage.googleapis.com/v1beta"
+    )
+    bare["image"]["models"][0]["api"] = "openai"
+    assert ImageSettings.from_config(bare, environ={}).models[0].base_url == (
+        "https://api.openai.com/v1"
+    )
     with pytest.raises(ValueError, match="no key"):
         ImageSettings.from_config(table, environ={})
     table["image"]["directions"] = 4

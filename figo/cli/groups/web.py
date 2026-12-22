@@ -6,7 +6,6 @@ No pi action: pi is what the web server drives, so it never starts one.
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 import threading
 import webbrowser
@@ -39,10 +38,12 @@ def _web(args: argparse.Namespace) -> int:
     from figo.web.settings import Settings
 
     settings = Settings.load(host=args.host, port=args.port)
-    if shutil.which("pi") is None:
-        raise RuntimeError(
-            "pi is not on PATH: install the version docs/pi.md names, then run figo web"
-        )
+    from figo.planner.pi import pi_command
+
+    try:
+        pi_command()
+    except RuntimeError as exc:
+        raise RuntimeError(f"{exc}, then run figo web") from exc
     log = settings.sessions / "pi-stderr.log"
     relay = Relay(PiProcess(pi_argv(settings), cwd=settings.checkout, log=log))
     relay.start()

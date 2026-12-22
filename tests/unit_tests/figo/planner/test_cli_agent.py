@@ -51,11 +51,20 @@ class GateToolkit(Toolkit):
 
 @pytest.fixture
 def fake_codex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    shim = tmp_path / "fake-codex"
-    shim.write_text(
-        f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_AGENT}" "$@"\n', encoding="utf-8"
-    )
-    shim.chmod(0o755)
+    if sys.platform == "win32":
+        # Windows runs a .cmd launcher through cmd.exe, not a shebang script.
+        shim = tmp_path / "fake-codex.cmd"
+        shim.write_text(
+            f'@echo off\r\n"{sys.executable}" "{FAKE_AGENT}" %*\r\n',
+            encoding="utf-8",
+        )
+    else:
+        shim = tmp_path / "fake-codex"
+        shim.write_text(
+            f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_AGENT}" "$@"\n',
+            encoding="utf-8",
+        )
+        shim.chmod(0o755)
     monkeypatch.setenv("FIGO_CODEX", str(shim))
     return shim
 
@@ -137,7 +146,8 @@ def test_dsh_runs_headless_with_a_patch_for_figos_mcp_server(
         allow_bash=False,
         allow_web=False,
     )
-    assert argv[:4] == ["dsh", "--profile", "headless", "--patch"]
+    assert Path(argv[0]).name in ("dsh", "dsh.cmd", "dsh.CMD")
+    assert argv[1:4] == ["--profile", "headless", "--patch"]
     assert argv[-1] == "You draw figures.\n\n---\n\nDraw it."
     patch = Path(argv[4]).read_text(encoding="utf-8")
     assert patch.startswith("- insert:\n")
@@ -261,6 +271,7 @@ def test_the_codex_command_line(
     assert 'mcp_servers.figo.default_tools_approval_mode="approve"' in overrides
     assert 'mcp_servers.figo.command="/usr/bin/python3"' in overrides
     assert "mcp_servers.figo.args=" in " ".join(overrides)
+    assert 'mcp_servers.figo.env_vars=["PYTHONPATH", "PYTHONUTF8"]' in overrides
     assert any(o.startswith("developer_instructions=") for o in overrides)
     resumed = agent.argv(
         prompt="Fix it.",

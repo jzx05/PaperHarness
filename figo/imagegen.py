@@ -43,6 +43,12 @@ logger = get_logger("imagegen")
 
 #: The image API of an entry that names none.
 DEFAULT_API = "gemini"
+#: The endpoint of an entry that names none: each API's own service. A relay
+#: sets ``base_url`` to its own.
+DEFAULT_BASE_URLS: dict[str, str] = {
+    "gemini": "https://generativelanguage.googleapis.com/v1beta",
+    "openai": "https://api.openai.com/v1",
+}
 #: What a ``[[image.fallbacks]]`` entry takes from the first model when it
 #: does not say; its endpoint and key are always its own.
 INHERITED = ("api", "model", "size", "quality")
@@ -199,7 +205,7 @@ class ImageSettings:
         if not table.get("models"):
             raise ValueError(
                 "no image model configured: add an [[image.models]] table to config.toml "
-                "(api, base_url, model, api_key); see docs/design.md §16"
+                "(model and api_key); see figo/config.example.toml"
             )
         # An entry with ``enabled = false`` stays configured but draws nothing
         # (``figo image use`` switches between entries).
@@ -283,9 +289,9 @@ def parse_model(
 ) -> ImageModel:
     where = f"[[{table}]] #{index + 1}"
     api = check_api(str(entry.get("api", DEFAULT_API)), where)
-    for key in ("model", "base_url"):
-        if not str(entry.get(key, "")).strip():
-            raise ValueError(f"{where}: {key} is missing")
+    if not str(entry.get("model", "")).strip():
+        raise ValueError(f"{where}: model is missing")
+    base_url = str(entry.get("base_url", "")).strip() or DEFAULT_BASE_URLS[api]
     size = str(entry.get("size", DEFAULT_SIZE)).upper()
     if size not in SIZES:
         raise ValueError(
@@ -301,7 +307,7 @@ def parse_model(
     return ImageModel(
         api=api,  # type: ignore[arg-type]
         model=str(entry["model"]),
-        base_url=str(entry["base_url"]).rstrip("/"),
+        base_url=base_url.rstrip("/"),
         quality=str(entry.get("quality", "high")),
         size=size,
         api_key=key,

@@ -362,7 +362,7 @@ User data and code live in the same directory (the repository root; an installed
 - After the gate passes, the figure is copied into the paper project at the path you name with `--copy-to`, e.g. `fig/method.pdf` (`.pdf`, `.png`, `.svg`, or `.drawio`). Nothing else is ever written into the paper project.
 - The template [`figo/config.example.toml`](../figo/config.example.toml) lists every key. The ones that carry decisions:
   - `[image]`: `directions` (layout directions per model; candidates = enabled models × directions, at most 6), `aspect` (empty means ask during clarification), `aspects` (allowed ratios; with Gemini, only its tiers).
-  - `[[image.models]]`: one table per image model: `api` (`openai` or `gemini`, default `gemini`), `base_url`, `model`, `size`, `quality` (openai only), `api_key` or `key_env`, `enabled`. `[[image.fallbacks]]` names only what differs from the first enabled model.
+  - `[[image.models]]`: one table per image model: `api` (`openai` or `gemini`, default `gemini`), `base_url` (default: the API's own service), `model`, `size`, `quality` (openai only), `api_key` or `key_env`, `enabled`. `[[image.fallbacks]]` names only what differs from the first enabled model.
   - `[[edit.models]]`: the image models (gpt-image or Gemini) of `/figo-edit`'s revise stage.
   - `[[judges]]`: the judge (§11); the first table is used, more as fallbacks.
   - `[font]`: the font set for formulas.

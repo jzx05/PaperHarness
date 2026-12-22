@@ -18,11 +18,24 @@ api_key = "{key}"
 """
 
 
-def test_a_missing_config_fails_with_the_fix(isolated_home: Path) -> None:
+def test_a_missing_config_warns_with_the_fix(isolated_home: Path) -> None:
+    # An agent on a subscription still converts images and makes posters.
     (isolated_home / "config.toml").unlink()
     check = doctor._config()
-    assert check.level == "fail"
+    assert check.level == "warn"
     assert "config.example.toml" in check.detail
+    assert doctor._images().level == "warn"
+
+
+def test_a_broken_config_fails(isolated_home: Path) -> None:
+    (isolated_home / "config.toml").write_text("[image\n", encoding="utf-8")
+    assert doctor._config().level == "fail"
+    assert doctor._images().level == "fail"
+    (isolated_home / "config.toml").write_text(
+        '[[image.models]]\nmodel = "m"\n', encoding="utf-8"
+    )
+    images = doctor._images()
+    assert images.level == "fail" and "no key" in images.detail
 
 
 @pytest.mark.parametrize(("key", "level"), [("sk-test", "fail"), ("sk-judge", "ok")])
@@ -47,7 +60,9 @@ def test_pi_must_be_the_pinned_version(
 ) -> None:
     import subprocess
 
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/bin/pi")
+    from figo.planner import pi as pi_planner
+
+    monkeypatch.setattr(pi_planner.shutil, "which", lambda name: "/bin/pi")
     monkeypatch.setattr(
         doctor.subprocess,
         "run",
@@ -72,9 +87,11 @@ def test_an_install_without_the_extension_has_no_pin_to_compare(
 ) -> None:
     import subprocess
 
+    from figo.planner import pi as pi_planner
+
     # A pip install has no pi/ folder beside the package.
     monkeypatch.setattr(doctor, "EXTENSION", tmp_path / "pi")
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/bin/pi")
+    monkeypatch.setattr(pi_planner.shutil, "which", lambda name: "/bin/pi")
     monkeypatch.setattr(
         doctor.subprocess,
         "run",

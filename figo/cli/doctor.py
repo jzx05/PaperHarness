@@ -8,20 +8,24 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from figo.planner.pi import pi_command
 from figo.utils.config import CHECKOUT, CONFIG_TEMPLATE, home_dir, load_config
 from figo.utils.extras import EXTRAS, install_hint, missing
 
 #: The extension, which pi loads from this checkout (``pi install ./pi``).
 EXTENSION = CHECKOUT / "pi"
-#: pi's settings, where ``pi install`` records packages.
-PI_SETTINGS = Path.home() / ".pi" / "agent" / "settings.json"
+#: pi's settings, where ``pi install`` records packages; the Windows bundle
+#: sets PI_CODING_AGENT_DIR to its own folder.
+PI_SETTINGS = (
+    Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi" / "agent")
+    / "settings.json"
+)
 
 
 @dataclass(frozen=True)
@@ -48,10 +52,13 @@ def run_checks() -> list[Check]:
 def _config() -> Check:
     path = home_dir() / "config.toml"
     if not path.is_file():
+        # Without it only the tasks that call an image model cannot run; the
+        # agent may be a subscription and needs no key here.
         return Check(
             "config",
-            "fail",
-            f"no {path}; run `cp {CONFIG_TEMPLATE} {path}` and fill in your keys",
+            "warn",
+            f"no {path}; /figo-paper needs one: run `cp {CONFIG_TEMPLATE} {path}` "
+            "and fill in api_key",
         )
     try:
         load_config()
@@ -75,7 +82,19 @@ def _images() -> Check:
     from figo.imagegen import ImageSettings
 
     try:
-        settings = ImageSettings.from_config()
+        config = load_config()
+    except ValueError as exc:
+        return Check("image models", "fail", str(exc))
+    if not config.get("image", {}).get("models"):
+        # /figo-edit's SVG conversion and /figo-poster draw no image.
+        return Check(
+            "image models",
+            "warn",
+            "none configured; /figo-paper and /figo-edit's revisions need one, "
+            "converting an image to SVG and /figo-poster do not",
+        )
+    try:
+        settings = ImageSettings.from_config(config)
     except (ValueError, OSError) as exc:
         return Check("image models", "fail", str(exc))
     names = ", ".join(model.model for model in settings.models)
@@ -121,12 +140,14 @@ def _browser() -> Check:
 
 
 def _pi() -> Check:
-    if shutil.which("pi") is None:
+    try:
+        command = pi_command()
+    except RuntimeError:
         return Check(
             "pi", "warn", "not installed; the terminal UI needs it (docs/pi.md)"
         )
     found = subprocess.run(
-        ["pi", "--version"], capture_output=True, text=True, check=False
+        [*command, "--version"], capture_output=True, text=True, check=False
     ).stdout.strip()
     if not EXTENSION.is_dir():
         # An installed figo ships no extension, so there is no pin to compare.
@@ -150,7 +171,9 @@ def _extension() -> Check:
     if not EXTENSION.is_dir():
         # An installed figo ships no extension: pi loads it from a checkout.
         return Check("pi extension", "warn", f"none at {EXTENSION}")
-    if shutil.which("pi") is None:
+    try:
+        pi_command()
+    except RuntimeError:
         return Check("pi extension", "warn", "pi is not installed")
     packages = []
     if PI_SETTINGS.is_file():
@@ -178,7 +201,7 @@ def _terminal_images() -> Check:
     return Check(
         "pictures",
         "warn",
-        "VS Code's terminal: add `export PI_IMAGE_PROTOCOL=iterm2` to your shell's "
-        "startup file (~/.bashrc, or ~/.zshrc on macOS) and "
+        "VS Code's terminal: set PI_IMAGE_PROTOCOL=iterm2 in your shell's "
+        "startup file (~/.bashrc, ~/.zshrc on macOS, $PROFILE on Windows) and "
         'set "terminal.integrated.enableImages": true',
     )

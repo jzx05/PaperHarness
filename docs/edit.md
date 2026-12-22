@@ -90,7 +90,7 @@ model = "gpt-image-..."
 api_key = "..."
 ```
 
-`api` is `openai` (gpt-image) by default and can be omitted, or `gemini` (the Nano Banana series, `base_url` ending in `/v1beta`); anything else is an error. With several enabled, the redraws of a round go through them in turn. In pi, `/figo-Editer` shows and switches them (beside `/figo-Imager` for the blueprint models), and the command line is `figo editer show|use`. With no edit model configured, `/figo-edit` fails at the start, saying where to configure one, rather than quietly switching to another model.
+`api` is `openai` (gpt-image) by default and can be omitted, or `gemini` (the Nano Banana series, `base_url` ending in `/v1beta`); anything else is an error. `base_url` defaults to the API's own service; set it for a relay. With several enabled, the redraws of a round go through them in turn. In pi, `/figo-Editer` shows and switches them (beside `/figo-Imager` for the blueprint models), and the command line is `figo editer show|use`. With no edit model configured, a revision fails at its start, saying where to configure one, rather than quietly switching to another model; converting an image to SVG needs none.
 
 ### Known limits
 

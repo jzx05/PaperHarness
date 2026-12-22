@@ -280,6 +280,26 @@ def test_a_run_typed_in_a_terminal_is_sent_to_pi(monkeypatch, capsys) -> None:
     assert "/figo-paper" in capsys.readouterr().err
 
 
+def test_an_external_agent_in_a_terminal_runs_with_no_ask(
+    monkeypatch, capsys, tmp_path
+) -> None:
+    from figo.cli.main import main
+
+    # main() sets FIGO_AGENT from --agent; setting it here restores it after.
+    monkeypatch.setenv("FIGO_AGENT", "pi")
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    missing = str(tmp_path / "missing.pdf")
+    with pytest.raises(SystemExit) as exited:
+        main(["new", missing, "--agent", "codex"])
+    assert exited.value.code == 2
+    assert "pass --no-ask" in capsys.readouterr().err
+    # With --no-ask the terminal is fine: the run gets as far as its input.
+    with pytest.raises(SystemExit):
+        main(["new", missing, "--agent", "codex", "--no-ask"])
+    err = capsys.readouterr().err
+    assert "--no-ask" not in err and "/figo-paper" not in err
+
+
 def test_the_spec_prompt_offers_clarification_only_when_asked(make_pack) -> None:
     from figo.figure.prompts import spec_prompts
 

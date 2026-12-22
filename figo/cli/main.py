@@ -61,10 +61,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             from figo.planner.pi import connect
 
             connect()
-        elif sys.stdin.isatty():
-            raise ValueError(
-                "an external agent backend asks no questions and needs no pi "
-                "dialogs: pass --no-ask, or run without a terminal on stdin"
+        elif sys.stdin.isatty() and not (
+            getattr(args, "no_ask", False) or getattr(args, "svg_only", False)
+        ):
+            # The external CLI runs with stdin closed and there are no pi
+            # dialogs, so a person at a terminal must say the defaults answer.
+            flag = "--svg-only" if args.command == "edit" else "--no-ask"
+            parser.error(
+                f"{args.command} with an external agent asks no questions: pass {flag}"
             )
     try:
         return int(args.handler(args) or 0)
@@ -78,9 +82,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _utf8_console() -> None:
-    """Write UTF-8 to stdout and stderr, whatever the locale, so paths like
-    ``科研项目`` survive pipes."""
-    for stream in (sys.stdout, sys.stderr):
+    """Use UTF-8 on stdin, stdout and stderr, whatever the locale, so paths
+    like ``科研项目`` survive pipes (Windows pipes default to the ANSI code
+    page, and the pi bridge's JSON lines travel over them)."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None:
             reconfigure(encoding="utf-8", errors="replace")

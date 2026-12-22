@@ -153,7 +153,7 @@ def test_the_socket_refuses_a_bad_token(tmp_path: Path) -> None:
     with McpBridge(toolkit, tmp_path).serving() as bridge:
         from figo.planner.mcp import call_bridge
 
-        reply = call_bridge(bridge.socket_path, "wrong", "finish", {})
+        reply = call_bridge(bridge.endpoint, "wrong", "finish", {})
     assert reply["isError"] is True
     assert "bad token" in reply["content"][0]["text"]
     assert toolkit.tool_counts["finish"] == 0
@@ -167,3 +167,25 @@ def test_an_unknown_mcp_method_is_an_error(tmp_path: Path) -> None:
     ):
         reply = client.request("resources/list")
     assert reply["error"]["code"] == -32601
+
+
+def test_on_windows_the_bridge_uses_loopback_tcp(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    """Windows has no reliable unix socket path; the bridge binds 127.0.0.1."""
+    import figo.planner.mcp as mcp_module
+
+    monkeypatch.setattr(mcp_module, "_use_tcp", lambda: True)
+    toolkit = _toolkit(tmp_path)
+    with McpBridge(toolkit, tmp_path).serving() as bridge:
+        assert bridge._address is not None
+        assert bridge._address[0] == "127.0.0.1"
+        command = bridge.command()
+        assert "--host" in command and "--port" in command
+        assert "--socket" not in command
+        with _client(bridge, tmp_path) as client:
+            listed = client.request("tools/list")
+            assert "look" in [tool["name"] for tool in listed["result"]["tools"]]
+            image = client.request("tools/call", {"name": "look", "arguments": {}})
+            assert image["result"]["content"][1]["type"] == "image"
+    assert not bridge.socket_path.exists()

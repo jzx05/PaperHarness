@@ -10,13 +10,16 @@ import { promisify } from "node:util";
 /** The checkout this extension lives in (pi/figo/cli.ts → the repo root). */
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** ``FIGO_BIN`` if set (the Docker image sets its own, since a mounted checkout
- * brings the host's .venv, whose scripts name the host's Python); else the
- * checkout's own environment, so the extension and figo come from one commit;
- * else ``figo`` on PATH. */
+/** ``FIGO_BIN`` if set (the Docker image and the Windows bundle set their own,
+ * since a mounted checkout brings the host's .venv, whose scripts name the
+ * host's Python); else the checkout's own environment, so the extension and
+ * figo come from one commit; else ``figo`` on PATH. */
 export function figoCommand(): string {
 	if (process.env.FIGO_BIN) return process.env.FIGO_BIN;
-	const venv = join(ROOT, ".venv", "bin", "figo");
+	const venv =
+		process.platform === "win32"
+			? join(ROOT, ".venv", "Scripts", "figo.exe")
+			: join(ROOT, ".venv", "bin", "figo");
 	return existsSync(venv) ? venv : "figo";
 }
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Mapping
@@ -26,7 +27,11 @@ class DshAgent(CliAgent):
     resumable = False
 
     def binary(self) -> str:
-        return os.environ.get("FIGO_DSH", "dsh")
+        chosen = os.environ.get("FIGO_DSH")
+        if chosen:
+            return chosen
+        # which() finds the .cmd launcher npm installs on Windows.
+        return shutil.which("dsh") or "dsh"
 
     def argv(
         self,

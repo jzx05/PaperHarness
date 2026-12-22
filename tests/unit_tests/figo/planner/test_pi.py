@@ -85,7 +85,7 @@ def test_requests_and_notifications_cross_the_bridge() -> None:
     fake.bridge.notify("pack", {"pack": "/tmp/p", "path": Path("/x")})
     assert fake.bridge.request("ping", {"n": 1}) == {"echo": ["ping", {"n": 1}]}
     assert fake.notes == [
-        {"method": "pack", "params": {"pack": "/tmp/p", "path": "/x"}}
+        {"method": "pack", "params": {"pack": "/tmp/p", "path": str(Path("/x"))}}
     ]
 
 
@@ -194,3 +194,16 @@ def test_the_visual_review_asks_pi_with_the_files_attached(monkeypatch) -> None:
     assert (method, params["prompt"]) == ("consult", "Review it.")
     files = {f["name"]: base64.b64decode(f["data"]) for f in params["files"]}
     assert files == {"render.png": b"\x89PNG", "spec.md": b"# Spec"}
+
+
+def test_pi_command_prefers_figo_pi(monkeypatch: pytest.MonkeyPatch) -> None:
+    from figo.planner import pi as pi_planner
+
+    monkeypatch.setenv("FIGO_PI", r"C:\figo\bin\pi.cmd")
+    assert pi_planner.pi_command() == [r"C:\figo\bin\pi.cmd"]
+    monkeypatch.delenv("FIGO_PI")
+    monkeypatch.setattr(pi_planner.shutil, "which", lambda name: "/opt/bin/pi")
+    assert pi_planner.pi_command() == ["/opt/bin/pi"]
+    monkeypatch.setattr(pi_planner.shutil, "which", lambda name: None)
+    with pytest.raises(RuntimeError, match="pi is not on PATH"):
+        pi_planner.pi_command()

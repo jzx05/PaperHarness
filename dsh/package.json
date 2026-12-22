@@ -1,0 +1,51 @@
+{
+  "name": "dsh-figo",
+  "description": "Figo in DeepSeek Harness: /figo-paper, /figo-edit, /figo-poster and figo's commands as a DSH plugin bundle",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "index.js",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "install.sh",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.3.0-rc.4 <0.4.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check index.js && node --check lib/*.js && node --check test/*.js"
+  },
+  "homepage": "https://github.com/jzx05/PaperHarness#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jzx05/PaperHarness.git",
+    "directory": "dsh"
+  },
+  "bugs": {
+    "url": "https://github.com/jzx05/PaperHarness/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "figo",
+    "figure",
+    "diagram",
+    "svg"
+  ]
+}
