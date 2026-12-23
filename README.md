@@ -25,6 +25,10 @@ and lets you pick the **blueprint**. A coding agent can then rebuild the
 blueprint as an editable SVG in an environment that measures and checks
 every step.
 
+Drive it from [pi](docs/pi.md), [DSH](dsh/README.md), Codex, or WorkBuddy,
+on Linux, macOS, or Windows, with an API key or a subscription you already
+have; see [Agents and platforms](#agents-and-platforms).
+
 <p align="center">
   <img src="docs/assets/showcase/c3.jpg" alt="A method figure Figo drew for CoPDT: a constraint prioritized prompt encoder above, return-to-go generation and a Decision Transformer policy below" width="100%">
 </p>
@@ -295,6 +299,42 @@ starts a figure, an edit, or a poster, the board shows each stage's
 pictures and asks its questions (pick a candidate by clicking it), and every
 pack's candidates, sessions, files and report are on the right. See
 [docs/web.md](docs/web.md).
+
+## Agents and platforms
+
+Figo measures, checks, and decides; an agent does the drawing work. Pick the
+agent you already use. Each gets the same tools and the same hard gate, so
+a run is judged the same way whichever one drives it.
+
+| Agent | How you run Figo | Questions and the blueprint pick |
+|---|---|---|
+| [pi](docs/pi.md) (default) | `/figo-paper` in the pi terminal, or `figo web` in a browser | Asked in dialogs |
+| [DSH](dsh/README.md) (DeepSeek Harness) | `/figo-paper` in DSH web, through the plugin in `dsh/` | Asked in question cards |
+| Codex, DSH, or WorkBuddy as a backend | `figo new <paper> --agent codex --no-ask` in a terminal | Recommended answers and blueprint |
+
+With `--agent codex`, `dsh`, or `workbuddy`, Figo starts that CLI for each
+session and gives it its tools as an MCP server (`figo mcp serve`). The CLI
+keeps its own model and login: `codex login`, CodeBuddy's `/login`, or
+DSH's `DEEPSEEK_API_KEY`. `[agent] backend` in `config.toml` makes one the
+default. See [docs/agents.md](docs/agents.md).
+
+```bash
+figo new 2302.03004 --agent codex --no-ask                     # spec and blueprint
+figo edit packs/paper/<project> --svg-only --agent codex       # editable SVG
+```
+
+**Subscriptions.** The agent can run on a plan you already pay for instead of
+an API key: ChatGPT, GitHub Copilot, Kimi Code, and others through pi's
+`/login`, ChatGPT through `codex login`, or a CodeBuddy account. The image
+model still needs its own key; without one, converting an image to SVG and
+`/figo-poster` run with the agent alone. See
+[Using a subscription](docs/getting-started.md#using-a-subscription-instead-of-api-keys).
+
+**Platforms.** Linux, macOS, and Windows. On Windows Figo runs natively in
+PowerShell, pi, DSH, Codex, and WorkBuddy included, or inside WSL2. Every
+step for Linux and Windows is in
+[docs/getting-started.md](docs/getting-started.md); what differs on Windows
+is in [docs/windows.md](docs/windows.md).
 
 ## Status
 

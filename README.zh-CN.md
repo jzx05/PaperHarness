@@ -22,6 +22,10 @@ LaTeX 项目、一份 PDF，或一段写清楚的想法。它先写出一份冻�
 （blueprint）。之后，编码智能体可以在一个每一步都会测量和检查的环境里，
 把蓝图重建成可编辑的 SVG。
 
+可以用 [pi](docs/pi.md)、[DSH](dsh/README.md)、Codex 或 WorkBuddy 来驱动它，支持
+Linux、macOS 和 Windows，用 API 密钥或已有的订阅都行，见
+[Agent 与平台](#agent-与平台)。
+
 <p align="center">
   <img src="docs/assets/showcase/c3.jpg" alt="Figo 为 CoPDT 画的方法图：上方是约束优先的 prompt 编码器，下方是 return-to-go 生成和 Decision Transformer 策略" width="100%">
 </p>
@@ -266,6 +270,39 @@ figo library analyze                        # 读一遍每张新图是怎么画�
 本地 URL，在页面背后驱动 pi：*New figure* 可以开始一张图、一次编辑或一张海报，
 看板展示每个阶段的图片并提出问题（点击候选即可挑选），右侧是每个包的候选、
 会话、文件和报告。见 [docs/web.md](docs/web.md)。
+
+## Agent 与平台
+
+Figo 负责测量、检查和判定；画图的活由 agent 来做。用你已经在用的 agent 就行。
+无论哪个 agent 来跑，拿到的工具和硬性检查（gate）都一样，所以评判标准也一样。
+
+| Agent | 怎么用 Figo | 澄清问题和蓝图选择 |
+|---|---|---|
+| [pi](docs/pi.md)（默认） | 在 pi 终端里输入 `/figo-paper`，或在浏览器里用 `figo web` | 弹出对话框问你 |
+| [DSH](dsh/README.md)（DeepSeek Harness） | 通过 `dsh/` 里的插件，在 DSH web 里输入 `/figo-paper` | 用问题卡片问你 |
+| Codex、DSH 或 WorkBuddy 作为后端 | 在终端运行 `figo new <论文> --agent codex --no-ask` | 自动采用推荐答案和推荐蓝图 |
+
+使用 `--agent codex`、`dsh` 或 `workbuddy` 时，Figo 会为每个会话启动对应的 CLI，
+并把自己的工具以 MCP server（`figo mcp serve`）的形式提供给它。模型和登录沿用
+CLI 自己的设置：`codex login`、CodeBuddy 里的 `/login`，或 DSH 的
+`DEEPSEEK_API_KEY`。在 `config.toml` 里设置 `[agent] backend` 可以把某个 agent
+设为默认。详见 [docs/agents.md](docs/agents.md)。
+
+```bash
+figo new 2302.03004 --agent codex --no-ask                     # 规格和蓝图
+figo edit packs/paper/<project> --svg-only --agent codex       # 可编辑 SVG
+```
+
+**订阅。** agent 可以用你已经付费的订阅，而不是 API 密钥：ChatGPT、GitHub
+Copilot、Kimi Code 等可在 pi 里用 `/login` 登录，ChatGPT 也可通过 `codex login`
+使用，WorkBuddy 用 CodeBuddy 账号。图像模型仍需要自己的密钥；没有的话，只靠
+agent 也能把图片转成 SVG 和制作海报（`/figo-poster`）。详见
+[用订阅代替 API 密钥](docs/getting-started.md#using-a-subscription-instead-of-api-keys)。
+
+**平台。** 支持 Linux、macOS 和 Windows。Windows 上 Figo 可以在 PowerShell 里
+原生运行（pi、DSH、Codex、WorkBuddy 都可以），也可以在 WSL2 里运行。Linux 和
+Windows 的完整步骤见 [docs/getting-started.md](docs/getting-started.md)（英文）；
+Windows 的特别之处见 [docs/windows.md](docs/windows.md)。
 
 ## 状态
 
