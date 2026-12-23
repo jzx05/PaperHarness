@@ -6,6 +6,40 @@ All notable changes to Figo are recorded here. The format follows
 that version's section as a GitHub release (`.github/workflows/release.yml`),
 with the source archives Figo runs from.
 
+## [0.3.0]
+
+### Added
+
+- External agents: `--agent codex|dsh|workbuddy` (or `[agent] backend` in
+  `config.toml`, or `FIGO_AGENT`) lets Codex, DSH (DeepSeek Harness), or
+  WorkBuddy (CodeBuddy) drive figo's sessions instead of pi. figo serves its
+  tools to the CLI as an MCP server (`figo mcp serve`); the gate still decides
+  when a session ends. See `docs/agents.md`.
+- A DSH plugin in `dsh/`: `/figo-paper`, `/figo-edit`, `/figo-poster`, figo's
+  other commands, and the `figo_command` tool in DSH web
+  (`./dsh/install.sh`, then `dsh web`).
+- Native Windows: figo, pi, and the external agents run in PowerShell
+  without WSL2. See `docs/windows.md`; WSL2 still works.
+- `docs/getting-started.md`: from a fresh clone to a first figure on Linux
+  or Windows, with pi, DSH, Codex, or WorkBuddy, including how to use a
+  subscription (ChatGPT, GitHub Copilot, ...) instead of API keys.
+- `docs/macos.md`: running Figo on macOS.
+
+### Changed
+
+- `config.toml` needs one line to start: the image model's `api_key`.
+  `base_url` defaults to the API's own service; set it only for a relay.
+  The template lists everything else as optional.
+- `figo doctor` warns instead of failing when `config.toml` or an image
+  model is missing: converting an image to SVG and `/figo-poster` run
+  without one.
+- A run typed in a terminal with an external agent takes `--no-ask`
+  (`--svg-only` for `figo edit`).
+
+### Removed
+
+- The pi-voice dictation extension.
+
 ## [0.2.0]
 
 ### Added
