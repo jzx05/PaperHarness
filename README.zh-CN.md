@@ -134,7 +134,7 @@ cp figo/config.example.toml config.toml     # 然后填入 api_key
 
 ```toml
 [[image.models]]
-model = "gemini-3-pro-image"        # Nano Banana Pro，推荐的图像模型
+model = "gemini-nano-banana-3"        # Nano Banana 3，推荐的图像模型
 api_key = "你的密钥"
 # base_url = "https://中转站地址/v1beta"   # 只有用中转站时才需要
 ```

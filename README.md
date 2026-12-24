@@ -150,7 +150,7 @@ rest:
 
 ```toml
 [[image.models]]
-model = "gemini-3-pro-image"        # Nano Banana Pro, the recommended image model
+model = "gemini-nano-banana-3"        # Nano Banana 3, the recommended image model
 api_key = "your key"
 # base_url = "https://your-relay.example/v1beta"   # only through a relay
 ```
