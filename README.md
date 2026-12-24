@@ -38,7 +38,6 @@ have; see [Agents and platforms](#agents-and-platforms).
 | --- | --- |
 | <img src="docs/assets/rayin.png" width="140" alt="RayinAPI"> [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) | Thank you for supporting Figo! |
 | <img src="docs/assets/lllyz906.png" width="48" alt="lllyz906"> [lllyz906](https://github.com/lllyz906) | Thank you for supporting Figo! |
-| <img src="docs/assets/lzt013.png" width="48" alt="lzt013"> [lzt013](https://github.com/lzt013) | Thank you for supporting Figo! |
 
 ### One real run
 
@@ -415,6 +414,7 @@ If you use Figo in your research, please cite it as described in
 
 - [jzx05](https://github.com/jzx05)
 - [lllyz906](https://github.com/lllyz906)
+- [lzt013](https://github.com/lzt013)
 
 ## License and acknowledgements
 
@@ -426,7 +426,7 @@ components keep their own licenses; [NOTICE](NOTICE) lists them.
   come from ResearchStudio-Reel
   ([upstream](https://github.com/microsoft/ResearchStudio), MIT).
 - Thanks to [lllyz906](https://github.com/lllyz906) for help testing the
-  model APIs, and to [lzt013](https://github.com/lzt013) and
+  model APIs, and to
   [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) for their
   support.
 - The showcase figure is drawn for CoPDT by Ruiqi Xue, Ziqian Zhang, Lihe

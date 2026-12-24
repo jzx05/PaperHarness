@@ -35,7 +35,6 @@ Linux、macOS 和 Windows，用 API 密钥或已有的订阅都行，见
 | --- | --- |
 | <img src="docs/assets/rayin.png" width="140" alt="RayinAPI"> [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) | 感谢对 Figo 的支持！ |
 | <img src="docs/assets/lllyz906.png" width="48" alt="lllyz906"> [lllyz906](https://github.com/lllyz906) | 感谢对 Figo 的支持！ |
-| <img src="docs/assets/lzt013.png" width="48" alt="lzt013"> [lzt013](https://github.com/lzt013) | 感谢对 Figo 的支持！ |
 
 ### 一次真实运行
 
@@ -376,6 +375,7 @@ Hugging Face 的 [`jzx116/figo-libraries`](https://huggingface.co/datasets/jzx11
 
 - [jzx05](https://github.com/jzx05)
 - [lllyz906](https://github.com/lllyz906)
+- [lzt013](https://github.com/lzt013)
 
 ## 许可证与致谢
 
@@ -385,7 +385,7 @@ Figo 采用 [Apache License 2.0](LICENSE) 许可。第三方组件保留各自�
 - 整体组织参照 Harness VLA（RPent，Apache-2.0）。
 - 若干机制、海报模板和海报任务的部分内容来自 ResearchStudio-Reel
   （[上游](https://github.com/microsoft/ResearchStudio)，MIT）。
-- 十分感谢 [lllyz906](https://github.com/lllyz906) 在模型 API 测试上提供的帮助与支持，也感谢 [lzt013](https://github.com/lzt013) 和 [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) 的支持。
+- 十分感谢 [lllyz906](https://github.com/lllyz906) 在模型 API 测试上提供的帮助与支持，也感谢 [RayinAPI](https://code1.rayinai.com/register?aff=GEVMSBFMK2AH) 的支持。
 - 展示图是为 CoPDT 画的，该论文作者为 Ruiqi Xue、Ziqian Zhang、Lihe Li、
   Cong Guan、Lei Yuan 和 Yang Yu（NeurIPS 2025）。图由 Figo 绘制；方法属于原作者。
 - 图标来自开源图标集；每个图标的来源和许可证记录在 `icons/index.json`。
