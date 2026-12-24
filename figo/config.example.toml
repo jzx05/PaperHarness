@@ -8,7 +8,7 @@
 #     docs/getting-started.md).
 
 [[image.models]]
-model = "gemini-3-pro-image"              # Nano Banana Pro, the recommended image model
+model = "gemini-nano-banana-3"            # Nano Banana 3, the recommended image model
 api_key = ""                              # your key; or key_env = "NAME" to read it from the environment
 # base_url = "https://your-relay.example/v1beta"
 

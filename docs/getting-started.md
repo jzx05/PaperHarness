@@ -115,7 +115,7 @@ Open `config.toml` in an editor and put your Gemini key into `api_key`:
 
 ```toml
 [[image.models]]
-model = "gemini-3-pro-image"
+model = "gemini-nano-banana-3"
 api_key = "your key"
 # base_url = "https://your-relay.example/v1beta"   # only through a relay
 ```
